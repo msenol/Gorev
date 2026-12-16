@@ -59,18 +59,18 @@ type Provider interface {
 // Reduces code duplication through composition (DRY principle)
 type BaseProvider struct {
 	providerType ProviderType
-	baseURL     string
-	apiKey      string
-	client      *OpenAICompatibleClient
+	baseURL      string
+	apiKey       string
+	client       *OpenAICompatibleClient
 }
 
 // NewBaseProvider creates a new base provider
 func NewBaseProvider(providerType ProviderType, apiKey string) *BaseProvider {
 	return &BaseProvider{
 		providerType: providerType,
-		baseURL:     ProviderBaseURL(providerType),
-		apiKey:      apiKey,
-		client:      NewOpenAICompatibleClient(ProviderBaseURL(providerType), apiKey),
+		baseURL:      ProviderBaseURL(providerType),
+		apiKey:       apiKey,
+		client:       NewOpenAICompatibleClient(ProviderBaseURL(providerType), apiKey),
 	}
 }
 
@@ -132,12 +132,12 @@ func (p *BaseProvider) HealthCheck(ctx context.Context) error {
 func (p *BaseProvider) Supports(feature string) bool {
 	// By default, all providers support these features
 	supportedFeatures := map[string]bool{
-		"chat":              true,
-		"task_creation":     true,
+		"chat":               true,
+		"task_creation":      true,
 		"task_decomposition": true,
-		"semantic_search":   true,
-		"time_estimation":   true,
-		"project_analytics": true,
+		"semantic_search":    true,
+		"time_estimation":    true,
+		"project_analytics":  true,
 	}
 
 	return supportedFeatures[feature]

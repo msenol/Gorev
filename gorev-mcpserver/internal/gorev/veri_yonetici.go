@@ -1910,15 +1910,15 @@ func (vy *VeriYonetici) repairMigrationState(tablesExist int) error {
 
 // AIProviderYap represents AI provider configuration for a project
 type AIProviderYap struct {
-	ID          string
-	ProjectID   string
-	Provider    string
+	ID              string
+	ProjectID       string
+	Provider        string
 	APIKeyEncrypted string
-	Model       string
-	Temperature float64
-	MaxTokens   int
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	Model           string
+	Temperature     float64
+	MaxTokens       int
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
 }
 
 // AISAProviderKaydet saves AI provider configuration for a project

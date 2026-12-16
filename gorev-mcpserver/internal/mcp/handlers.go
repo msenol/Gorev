@@ -4112,12 +4112,12 @@ func (h *Handlers) GorevAISearch(params map[string]interface{}) (*mcp.CallToolRe
 		searchEngine := gorev.NewSearchEngine(h.isYonetici.VeriYonetici(), db)
 
 		options := gorev.SearchOptions{
-			Query:            query,
-			UseFuzzySearch:   true,
-			FuzzyThreshold:   0.6,
-			MaxResults:       limit,
-			SortBy:           "relevance",
-			SortDirection:    "desc",
+			Query:          query,
+			UseFuzzySearch: true,
+			FuzzyThreshold: 0.6,
+			MaxResults:     limit,
+			SortBy:         "relevance",
+			SortDirection:  "desc",
 		}
 
 		response, err := searchEngine.Search(options)
@@ -4153,12 +4153,12 @@ func (h *Handlers) GorevAISearch(params map[string]interface{}) (*mcp.CallToolRe
 	searchEngine := gorev.NewSearchEngine(h.isYonetici.VeriYonetici(), db)
 
 	options := gorev.SearchOptions{
-		Query:            query,
-		UseFuzzySearch:   true,
-		FuzzyThreshold:   0.6,
-		MaxResults:       limit,
-		SortBy:           "relevance",
-		SortDirection:    "desc",
+		Query:          query,
+		UseFuzzySearch: true,
+		FuzzyThreshold: 0.6,
+		MaxResults:     limit,
+		SortBy:         "relevance",
+		SortDirection:  "desc",
 	}
 
 	response, err := searchEngine.Search(options)

@@ -155,7 +155,7 @@ func CheckFeature(feature string, aiConfigured bool) FeatureAvailability {
 type AIOperation string
 
 const (
-	AIOperationTaskCreation     AIOperation = "task_creation"
+	AIOperationTaskCreation      AIOperation = "task_creation"
 	AIOperationTaskDecomposition AIOperation = "task_decomposition"
 	AIOperationSemanticSearch    AIOperation = "semantic_search"
 	AIOperationTimeEstimation    AIOperation = "time_estimation"

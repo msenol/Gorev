@@ -375,9 +375,9 @@ const (
 	ActionChat      = "chat"
 	ActionSuggest   = "suggest"
 	ActionAnalyze   = "analyze"
-	ActionDecompose  = "decompose"
-	ActionSearchAI   = "search" // "search" to avoid conflict with gorev_search tool
-	ActionEstimate   = "estimate"
+	ActionDecompose = "decompose"
+	ActionSearchAI  = "search" // "search" to avoid conflict with gorev_search tool
+	ActionEstimate  = "estimate"
 )
 
 // Valid action sets for unified tool validation
