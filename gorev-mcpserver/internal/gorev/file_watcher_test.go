@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -676,6 +677,62 @@ func TestFileWatcher_StopAndClose(t *testing.T) {
 	err = fw2.Close()
 	if err != nil {
 		t.Errorf("Close() failed: %v", err)
+	}
+}
+
+// gorevGetirSayaci counts the task lookups the file watcher performs. The methods
+// the watcher does not call are inherited from MockVeriYonetici.
+type gorevGetirSayaci struct {
+	*MockVeriYonetici
+	gorevGetirCagri atomic.Int64
+}
+
+func (s *gorevGetirSayaci) GorevGetir(ctx context.Context, id string) (*Gorev, error) {
+	s.gorevGetirCagri.Add(1)
+	return s.MockVeriYonetici.GorevGetir(ctx, id)
+}
+
+// TestFileWatcher_StopDiscardsPendingEvents verifies that an event still waiting
+// for its debounce is dropped once the watcher has been stopped: a late callback
+// would keep using the task store after the watcher's owner shut it down.
+func TestFileWatcher_StopDiscardsPendingEvents(t *testing.T) {
+	setupTestI18n()
+
+	// A short debounce keeps the test quick; the waits below are sized from it
+	const debounce = 150 * time.Millisecond
+
+	vy := &gorevGetirSayaci{MockVeriYonetici: NewMockVeriYonetici()}
+	config := DefaultFileWatcherConfig()
+	config.DebounceDuration = debounce
+	fw, err := NewFileWatcher(vy, config)
+	if err != nil {
+		t.Fatalf("Failed to create FileWatcher: %v", err)
+	}
+
+	testFile := filepath.Join(t.TempDir(), "file.go")
+	if err := os.WriteFile(testFile, []byte("package main"), 0644); err != nil {
+		t.Fatalf("Failed to create test file: %v", err)
+	}
+	if err := fw.AddTaskPath("task-1", testFile); err != nil {
+		t.Fatalf("Failed to add task path: %v", err)
+	}
+
+	// Deliver an event straight into the watcher, so it does not depend on when
+	// the operating system reports a file change
+	fw.watcher.Events <- fsnotify.Event{Name: testFile, Op: fsnotify.Write}
+
+	// Give processEvents time to arm the debounce timer
+	time.Sleep(50 * time.Millisecond)
+
+	if err := fw.Stop(); err != nil {
+		t.Fatalf("Stop() failed: %v", err)
+	}
+
+	// The debounce would have expired by now
+	time.Sleep(debounce + 100*time.Millisecond)
+
+	if sayac := vy.gorevGetirCagri.Load(); sayac != 0 {
+		t.Errorf("Stop() should discard pending events, but the watcher looked up a task %d time(s) afterwards", sayac)
 	}
 }
 

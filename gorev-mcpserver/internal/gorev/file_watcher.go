@@ -262,10 +262,16 @@ func (fw *FileWatcher) processEvents() {
 			}
 
 			debounceMap[event.Name] = time.AfterFunc(fw.config.DebounceDuration, func() {
-				fw.handleFileEvent(event)
 				debounceMu.Lock()
 				delete(debounceMap, event.Name)
 				debounceMu.Unlock()
+
+				// Stop may have been called while the event was waiting
+				if fw.ctx.Err() != nil {
+					return
+				}
+
+				fw.handleFileEvent(event)
 			})
 			debounceMu.Unlock()
 
