@@ -228,32 +228,23 @@ func (s *APIServer) Shutdown(ctx context.Context) error {
 
 // Handler methods
 
-// getTasks retrieves all tasks with optional filtering
-func (s *APIServer) getTasks(c *fiber.Ctx) error {
-	// Create filters map based on query parameters
-	filters := make(map[string]interface{})
+// taskQueryFilters maps each task filter to the query parameters it goes by
+var taskQueryFilters = map[string][]string{
+	"status":   {"status", "durum"},
+	"priority": {"priority", "oncelik"},
+	"proje_id": {"proje_id", "project_id"},
+	"tag":      {"tag", "etiket"},
+	"search":   {"search"},
+	"sirala":   {"sirala"},
+	"filtre":   {"filtre"},
+}
 
-	// Handle standard query parameters
-	if durum := c.Query("durum"); durum != "" {
-		filters["durum"] = durum
-	}
-	if tumProjeler := c.QueryBool("tum_projeler"); tumProjeler {
+// getTasks retrieves all tasks with optional filtering and paging
+func (s *APIServer) getTasks(c *fiber.Ctx) error {
+	filters := make(map[string]interface{})
+	queryFilters(c, filters, taskQueryFilters)
+	if c.QueryBool("tum_projeler") {
 		filters["tum_projeler"] = true
-	}
-	if sirala := c.Query("sirala"); sirala != "" {
-		filters["sirala"] = sirala
-	}
-	if filtre := c.Query("filtre"); filtre != "" {
-		filters["filtre"] = filtre
-	}
-	if etiket := c.Query("etiket"); etiket != "" {
-		filters["etiket"] = etiket
-	}
-	if limit := c.QueryInt("limit", 50); limit > 0 {
-		filters["limit"] = limit
-	}
-	if offset := c.QueryInt("offset", 0); offset >= 0 {
-		filters["offset"] = offset
 	}
 
 	// Call business logic with workspace context
@@ -264,10 +255,13 @@ func (s *APIServer) getTasks(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to list tasks with filters %v: %v", filters, err))
 	}
 
+	limit, offset := paging(c)
+	page, total := paginate(gorevler, limit, offset)
+
 	return c.JSON(fiber.Map{
 		"success": true,
-		"data":    gorevler,
-		"total":   len(gorevler),
+		"data":    jsonList(page),
+		"total":   total,
 	})
 }
 
@@ -341,24 +335,14 @@ func (s *APIServer) updateTask(c *fiber.Ctx) error {
 	iy := s.getIsYoneticiFromContext(c)
 	ctx := s.getContextFromRequest(c)
 
-	// Build update params with proper field name mapping
+	// Build update params with proper field name mapping. Each field goes by its
+	// English name, or by the Turkish name older clients send.
 	params := make(map[string]interface{})
-
-	if durum, ok := req["durum"].(string); ok {
-		params["status"] = durum
-	}
-	if projeID, ok := req["proje_id"].(string); ok {
-		params["project_id"] = projeID
-	}
-	if oncelik, ok := req["oncelik"].(string); ok {
-		params["priority"] = oncelik
-	}
-	if baslik, ok := req["baslik"].(string); ok {
-		params["title"] = baslik
-	}
-	if aciklama, ok := req["aciklama"].(string); ok {
-		params["description"] = aciklama
-	}
+	copyString(params, req, "status", "durum", "status")
+	copyString(params, req, "project_id", "proje_id", "project_id")
+	copyString(params, req, "priority", "oncelik", "priority")
+	copyString(params, req, "title", "baslik", "title")
+	copyString(params, req, "description", "aciklama", "description")
 
 	if len(params) > 0 {
 		if err := iy.VeriYonetici().GorevGuncelle(ctx, id, params); err != nil {
@@ -402,7 +386,10 @@ func (s *APIServer) deleteTask(c *fiber.Ctx) error {
 func (s *APIServer) createTaskFromTemplate(c *fiber.Ctx) error {
 	var req struct {
 		TemplateID string            `json:"template_id"`
+		ProjeID    string            `json:"proje_id"`
+		ProjectID  string            `json:"project_id"`
 		Degerler   map[string]string `json:"degerler"`
+		Values     map[string]string `json:"values"`
 	}
 	if err := c.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
@@ -412,10 +399,33 @@ func (s *APIServer) createTaskFromTemplate(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "Template ID is required")
 	}
 
+	// The template values go by "degerler", or by "values" as the Web UI sends them
+	degerler := req.Degerler
+	if degerler == nil {
+		degerler = req.Values
+	}
+
 	// Create task from template using business logic with workspace context
 	iy := s.getIsYoneticiFromContext(c)
 	ctx := s.getContextFromRequest(c)
-	gorev, err := iy.TemplatedenGorevOlustur(ctx, req.TemplateID, req.Degerler)
+
+	// A project named by the request receives the task. Without one the task goes to
+	// the active project, which the Web UI has no way of setting.
+	projeID := req.ProjeID
+	if projeID == "" {
+		projeID = req.ProjectID
+	}
+	if projeID != "" {
+		if _, err := iy.VeriYonetici().ProjeGetir(ctx, projeID); err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("project %s does not exist", projeID))
+		}
+		if degerler == nil {
+			degerler = make(map[string]string)
+		}
+		degerler["project_id"] = projeID
+	}
+
+	gorev, err := iy.TemplatedenGorevOlustur(ctx, req.TemplateID, degerler)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to create task from template %s: %v", req.TemplateID, err))
 	}
@@ -468,7 +478,7 @@ func (s *APIServer) getProjects(c *fiber.Ctx) error {
 
 	return c.JSON(fiber.Map{
 		"success": true,
-		"data":    projeler,
+		"data":    jsonList(projeler),
 		"total":   len(projeler),
 	})
 }
@@ -495,25 +505,26 @@ func (s *APIServer) getProject(c *fiber.Ctx) error {
 
 // createProject creates a new project
 func (s *APIServer) createProject(c *fiber.Ctx) error {
-	var req struct {
-		Name       string `json:"isim"`
-		Definition string `json:"tanim"`
-	}
+	var req map[string]interface{}
 	if err := c.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
 	}
 
-	if req.Name == "" {
-		return fiber.NewError(fiber.StatusBadRequest, "Isim is required")
+	// The project name and definition go by their English names, or by the Turkish
+	// names older clients send
+	name, _ := stringField(req, "isim", "name")
+	definition, _ := stringField(req, "tanim", "definition")
+	if name == "" {
+		return fiber.NewError(fiber.StatusBadRequest, "Project name is required")
 	}
 
 	iy := s.getIsYoneticiFromContext(c)
 	ctx := s.getContextFromRequest(c)
 
 	// Create project using business logic
-	proje, err := iy.ProjeOlustur(ctx, req.Name, req.Definition)
+	proje, err := iy.ProjeOlustur(ctx, name, definition)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to create project '%s': %v", req.Name, err))
+		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to create project '%s': %v", name, err))
 	}
 
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
@@ -530,10 +541,9 @@ func (s *APIServer) getProjectTasks(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "Project ID is required")
 	}
 
+	// The project filter narrows the tasks to this project
 	filters := map[string]interface{}{
 		"proje_id": projeID,
-		"limit":    c.QueryInt("limit", 50),
-		"offset":   c.QueryInt("offset", 0),
 	}
 
 	iy := s.getIsYoneticiFromContext(c)
@@ -543,10 +553,13 @@ func (s *APIServer) getProjectTasks(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to list tasks for project %s: %v", projeID, err))
 	}
 
+	limit, offset := paging(c)
+	page, total := paginate(gorevler, limit, offset)
+
 	return c.JSON(fiber.Map{
 		"success": true,
-		"data":    gorevler,
-		"total":   len(gorevler),
+		"data":    jsonList(page),
+		"total":   total,
 	})
 }
 
@@ -589,7 +602,7 @@ func (s *APIServer) getTemplates(c *fiber.Ctx) error {
 
 	return c.JSON(fiber.Map{
 		"success": true,
-		"data":    templateler,
+		"data":    jsonList(templateler),
 		"total":   len(templateler),
 	})
 }
@@ -826,7 +839,7 @@ func (s *APIServer) getSubtasks(c *fiber.Ctx) error {
 
 	return c.JSON(fiber.Map{
 		"success": true,
-		"data":    subtasks,
+		"data":    jsonList(subtasks),
 		"total":   len(subtasks),
 	})
 }

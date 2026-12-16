@@ -309,34 +309,67 @@ func (vy *VeriYonetici) migrateDBWithFS(migrationsFS fs.FS) error {
 
 // GorevListele retrieves tasks based on filters
 func (vy *VeriYonetici) GorevListele(ctx context.Context, filters map[string]interface{}) ([]*Gorev, error) {
-	// Convert filters to old format for compatibility
-	status := ""
-	sirala := ""
-	filtre := ""
-	workspaceID := ""
+	// Filters that the query itself can apply
+	status := stringFilter(filters, "status")
+	sirala := stringFilter(filters, "sirala")
+	filtre := stringFilter(filters, "filtre")
+	workspaceID := stringFilter(filters, "workspace_id")
 
-	if v, ok := filters["status"]; ok {
-		if s, ok := v.(string); ok {
-			status = s
-		}
-	}
-	if v, ok := filters["sirala"]; ok {
-		if s, ok := v.(string); ok {
-			sirala = s
-		}
-	}
-	if v, ok := filters["filtre"]; ok {
-		if s, ok := v.(string); ok {
-			filtre = s
-		}
-	}
-	if v, ok := filters["workspace_id"]; ok {
-		if s, ok := v.(string); ok {
-			workspaceID = s
-		}
+	gorevler, err := vy.GorevleriGetirWithWorkspace(ctx, status, sirala, filtre, workspaceID)
+	if err != nil {
+		return nil, err
 	}
 
-	return vy.GorevleriGetirWithWorkspace(ctx, status, sirala, filtre, workspaceID)
+	// The remaining filters have no place in the query and narrow the loaded tasks
+	return filterGorevler(gorevler, filters), nil
+}
+
+// stringFilter returns the filter stored under key as a string, or "" when the
+// filter is absent or is not a string
+func stringFilter(filters map[string]interface{}, key string) string {
+	value, _ := filters[key].(string)
+	return value
+}
+
+// filterGorevler keeps the tasks that match the priority, project, tag and search
+// filters. The search filter matches part of the title or the description.
+func filterGorevler(gorevler []*Gorev, filters map[string]interface{}) []*Gorev {
+	priority := stringFilter(filters, "priority")
+	projeID := stringFilter(filters, "proje_id")
+	tag := stringFilter(filters, "tag")
+	search := strings.ToLower(stringFilter(filters, "search"))
+	if priority == "" && projeID == "" && tag == "" && search == "" {
+		return gorevler
+	}
+
+	kept := make([]*Gorev, 0, len(gorevler))
+	for _, gorev := range gorevler {
+		if priority != "" && gorev.Priority != priority {
+			continue
+		}
+		if projeID != "" && gorev.ProjeID != projeID {
+			continue
+		}
+		if tag != "" && !hasEtiket(gorev, tag) {
+			continue
+		}
+		if search != "" && !strings.Contains(strings.ToLower(gorev.Title), search) &&
+			!strings.Contains(strings.ToLower(gorev.Description), search) {
+			continue
+		}
+		kept = append(kept, gorev)
+	}
+	return kept
+}
+
+// hasEtiket reports whether the task carries the tag
+func hasEtiket(gorev *Gorev, tag string) bool {
+	for _, etiket := range gorev.Tags {
+		if etiket.Name == tag {
+			return true
+		}
+	}
+	return false
 }
 
 // GorevOlustur creates a new task
