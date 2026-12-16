@@ -32,6 +32,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Web UI**: creating projects and tasks, editing a task, filtering and searching did not reach
   the API because of the field names above. The edit dialog saves the title once it is confirmed
   instead of after the first keystroke.
+- **Full-text search never worked**: every search fell back to the fuzzy search. The
+  query addressed the FTS table under an alias that SQLite does not know, every row
+  failed to read because tasks without a project or a parent store NULL, and
+  punctuation and operators reached FTS5 as syntax. Search returns full-text matches
+  with their tags now, and looks the tags up after it closed its cursor.
+- **REST API answered 500 for what is not its fault**: a task, project, workspace or
+  template that does not exist gets `404` on every endpoint that addresses it. A due
+  date in another form, a missing value of a template, a workspace path that is no
+  directory and an unknown MCP tool get `400` or `404`.
+- `PUT /api/v1/tasks/:id` applies `due_date` and `tags` (`son_tarih`, `etiketler`);
+  both were ignored. A change of a field sets `updated_at`.
+- `make extension-lint` and `make extension-package` stop on a failure instead of
+  printing that the script is not available.
 
 ### Changed
 
@@ -39,13 +52,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`web-deps`).
 - The Playwright suites run against the real server (`gorev serve`, which serves the Web UI too) and
   register a workspace of their own.
+- CI runs `go test` with `-timeout 30m`: `internal/mcp` alone needs up to 15 minutes
+  under the race detector, longer than the default timeout.
+- `docs/api/rest-api-reference.md` is rewritten from the answers of a running server:
+  English field names, both field name conventions, paging, the error shapes, and the
+  endpoints that were missing. `cspell.json` learns the Turkish field names of the API.
 
 ### Tests
 
 - The `internal/gorev` test package compiles again: both `VeriYonetici` mocks were missing the AI
   provider methods.
 - Regression tests cover the task list deadlock, the file watcher stop and the workspace ordering.
-- `TestMCPServerPerformance` runs under the race detector with a budget scaled to it.
+- `TestMCPServerPerformance` works on a busy machine: it takes the fastest of three batches
+  and compares it with a budget of 50 ms, 500 ms under the race detector. Before, 7 ms on
+  an idle machine met a budget of 10 ms, and any other work on the machine failed it.
 
 ## [v0.18.0] - 2025-01-08
 
