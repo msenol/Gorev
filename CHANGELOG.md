@@ -5,6 +5,48 @@ All notable changes to Gorev will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Task lists could block the whole server**: `GorevleriGetirWithWorkspace`, `AltGorevleriGetir` and
+  `TumAltGorevleriGetir` looked tags and project names up while their result cursor was still open.
+  With every pooled connection held by such a cursor the lookups never returned. The cursor is
+  closed before the lookups now.
+- **File watcher handled events after it stopped**: debounced events that were still waiting are
+  discarded once the watcher is stopped.
+- **Workspaces**: the last accessed time was written while only a read lock was held, a data race
+  that `go test -race` reported. It and the task count are guarded by their own mutex now, and
+  `ListWorkspaces` lists workspaces in registration order instead of map order.
+- **REST API task lists**:
+  - The status filter never worked (the handler passed `durum`, the data layer read `status`).
+    Status, priority, project, tag and search filters are applied now.
+  - `limit` and `offset` page the result, and `total` counts the tasks before paging. A request
+    without them still receives the whole list.
+  - `/projects/:id/tasks` returned the tasks of every project. It returns the tasks of that project.
+  - Empty lists are `[]` instead of `null`.
+- **REST API request fields**: request bodies and queries accept the English field names that the
+  responses use, next to the Turkish names that older clients send (`status`/`durum`,
+  `title`/`baslik`, `isim`/`name`, `values`/`degerler`, ...). A task created from a template goes to
+  the project the request names, also when no project is active.
+- **Web UI**: creating projects and tasks, editing a task, filtering and searching did not reach
+  the API because of the field names above. The edit dialog saves the title once it is confirmed
+  instead of after the first keystroke.
+
+### Changed
+
+- `make lint` also lints the Web UI (`web-lint`), and `make deps` installs its dependencies
+  (`web-deps`).
+- The Playwright suites run against the real server (`gorev serve`, which serves the Web UI too) and
+  register a workspace of their own.
+
+### Tests
+
+- The `internal/gorev` test package compiles again: both `VeriYonetici` mocks were missing the AI
+  provider methods.
+- Regression tests cover the task list deadlock, the file watcher stop and the workspace ordering.
+- `TestMCPServerPerformance` runs under the race detector with a budget scaled to it.
+
 ## [v0.18.0] - 2025-01-08
 
 ### Added
