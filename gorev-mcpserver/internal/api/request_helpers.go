@@ -1,7 +1,11 @@
 package api
 
 import (
+	"strings"
+	"time"
+
 	"github.com/gofiber/fiber/v2"
+	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/gorev"
 )
 
@@ -39,6 +43,66 @@ func queryFilters(c *fiber.Ctx, filters map[string]interface{}, names map[string
 			}
 		}
 	}
+}
+
+// parseDueDate turns the due date of a request into a time. The request gives a
+// date in the ISO form, or a timestamp as the API returns one, of which only the
+// day is kept. An empty date means that the task has none (nil).
+func parseDueDate(dueDate string) (*time.Time, error) {
+	dueDate = strings.TrimSpace(dueDate)
+	if dueDate == "" {
+		return nil, nil
+	}
+
+	if len(dueDate) > len(constants.DateFormatISO) {
+		dueDate = dueDate[:len(constants.DateFormatISO)]
+	}
+	tarih, err := time.Parse(constants.DateFormatISO, dueDate)
+	if err != nil {
+		return nil, err
+	}
+	return &tarih, nil
+}
+
+// tagNames returns the tag names that body holds under one of names, and whether
+// the request carries one of them at all. A list holds the names, or objects with
+// an "isim" or "name"; a string holds the names separated by commas.
+func tagNames(body map[string]interface{}, names ...string) ([]string, bool) {
+	for _, name := range names {
+		value, exists := body[name]
+		if !exists {
+			continue
+		}
+		switch value := value.(type) {
+		case string:
+			return splitTags(value), true
+		case []interface{}:
+			var list []string
+			for _, item := range value {
+				switch item := item.(type) {
+				case string:
+					list = append(list, item)
+				case map[string]interface{}:
+					if isim, ok := stringField(item, "isim", "name"); ok {
+						list = append(list, isim)
+					}
+				}
+			}
+			return splitTags(strings.Join(list, ",")), true
+		}
+	}
+	return nil, false
+}
+
+// splitTags returns the names of a comma separated list, without the empty ones
+func splitTags(list string) []string {
+	var tags []string
+	for _, tag := range strings.Split(list, ",") {
+		if tag = strings.TrimSpace(tag); tag != "" {
+			tags = append(tags, tag)
+		}
+	}
+	return tags
 }
 
 // paging returns the page the request asks for. A limit or offset that the request

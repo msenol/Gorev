@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
-	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -13,6 +12,7 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/logger"
 	"github.com/gofiber/fiber/v2/middleware/recover"
 	"github.com/msenol/gorev/internal/api/middleware"
+	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/daemon"
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
@@ -334,6 +334,7 @@ func (s *APIServer) updateTask(c *fiber.Ctx) error {
 	// Mapping: durum -> status, proje_id -> project_id, oncelik -> priority
 	iy := s.getIsYoneticiFromContext(c)
 	ctx := s.getContextFromRequest(c)
+	vy := iy.VeriYonetici()
 
 	// Build update params with proper field name mapping. Each field goes by its
 	// English name, or by the Turkish name older clients send.
@@ -344,14 +345,39 @@ func (s *APIServer) updateTask(c *fiber.Ctx) error {
 	copyString(params, req, "title", "baslik", "title")
 	copyString(params, req, "description", "aciklama", "description")
 
+	// The due date is a date; an empty one clears it
+	if dueDate, ok := stringField(req, "due_date", "son_tarih"); ok {
+		tarih, err := parseDueDate(dueDate)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("due_date must be a date in the form %s", constants.DateFormatISO))
+		}
+		if tarih == nil {
+			params["due_date"] = nil
+		} else {
+			params["due_date"] = *tarih
+		}
+	}
+
 	if len(params) > 0 {
-		if err := iy.VeriYonetici().GorevGuncelle(ctx, id, params); err != nil {
+		params["updated_at"] = time.Now()
+		if err := vy.GorevGuncelle(ctx, id, params); err != nil {
 			return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to update task %s: %v", id, err))
 		}
 	}
 
+	// The tags named by the request replace the tags of the task
+	if tags, ok := tagNames(req, "tags", "etiketler"); ok {
+		etiketler, err := vy.EtiketleriGetirVeyaOlustur(ctx, tags)
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to prepare the tags of task %s: %v", id, err))
+		}
+		if err := vy.GorevEtiketleriniAyarla(ctx, id, etiketler); err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to set the tags of task %s: %v", id, err))
+		}
+	}
+
 	// Get updated task
-	gorev, err := iy.VeriYonetici().GorevGetir(ctx, id)
+	gorev, err := vy.GorevGetir(ctx, id)
 	if err != nil {
 		return fiber.NewError(fiber.StatusNotFound, fmt.Sprintf("failed to get updated task with ID %s: %v", id, err))
 	}
@@ -866,14 +892,8 @@ func (s *APIServer) createSubtask(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "Title is required")
 	}
 
-	// Parse etiketler string to []string
-	var etiketler []string
-	if req.Tags != "" {
-		// Simple split by comma
-		for _, e := range strings.Split(req.Tags, ",") {
-			etiketler = append(etiketler, strings.TrimSpace(e))
-		}
-	}
+	// The tags are given as a comma separated list
+	etiketler := splitTags(req.Tags)
 
 	// Create subtask using business logic with workspace context
 	iy := s.getIsYoneticiFromContext(c)

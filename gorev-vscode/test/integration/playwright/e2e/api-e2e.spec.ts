@@ -37,7 +37,7 @@ async function createProject(request: APIRequestContext, name = uniqueName('E2E 
 async function createTaskFromTemplate(
   request: APIRequestContext,
   fields: Record<string, string> = {},
-): Promise<{ id: string; title: string; status: string; priority: string; proje_id?: string }> {
+): Promise<{ id: string; title: string; status: string; priority: string; proje_id?: string; due_date?: string; tags?: Array<{ id: string; name: string }> }> {
   const templates = (await (await request.get(`${API_URL}/api/v1/templates`)).json()).data;
   expect(templates.length).toBeGreaterThan(0);
   const template = templates[0];
@@ -56,8 +56,9 @@ async function createTaskFromTemplate(
   return (await response.json()).data;
 }
 
-// updateTask changes a task and returns the task as the API reports it afterwards
-async function updateTask(request: APIRequestContext, taskId: string, updates: Record<string, string>) {
+// updateTask changes a task and returns the task as the API reports it afterwards.
+// The values are the fields of the request: strings, and lists for the tags.
+async function updateTask(request: APIRequestContext, taskId: string, updates: Record<string, unknown>) {
   const response = await request.put(`${API_URL}/api/v1/tasks/${taskId}`, { data: updates });
   expect(response.ok()).toBeTruthy();
   return (await response.json()).data;
@@ -252,6 +253,34 @@ test.describe('API E2E - Tasks', () => {
     const updated = await updateTask(request, task.id, { priority: newPriority });
     expect(updated.priority).toBe(newPriority);
     expect((await readTask(request, task.id)).priority).toBe(newPriority);
+  });
+
+  test('should update task due date and tags', async ({ request }) => {
+    const updated = await updateTask(request, task.id, { due_date: '2026-12-31', tags: ['e2e', 'api'] });
+    expect(updated.due_date).toContain('2026-12-31');
+    expect(updated.tags?.map((tag: { name: string }) => tag.name).sort()).toEqual(['api', 'e2e']);
+
+    const read = await readTask(request, task.id);
+    expect(read.due_date).toContain('2026-12-31');
+    expect(read.tags?.map((tag: { name: string }) => tag.name).sort()).toEqual(['api', 'e2e']);
+  });
+
+  test('should clear the due date and the tags of a task', async ({ request }) => {
+    await updateTask(request, task.id, { due_date: '2026-12-31', tags: ['e2e'] });
+
+    await updateTask(request, task.id, { due_date: '', tags: [] });
+    const read = await readTask(request, task.id);
+    expect(read.due_date).toBeUndefined();
+    expect(read.tags ?? []).toEqual([]);
+  });
+
+  test('should reject a due date in another form and leave the task alone', async ({ request }) => {
+    const before = await readTask(request, task.id);
+
+    const response = await request.put(`${API_URL}/api/v1/tasks/${task.id}`, { data: { due_date: '31.12.2026' } });
+    expect(response.status()).toBe(400);
+
+    expect((await readTask(request, task.id)).due_date).toBe(before.due_date);
   });
 
   test('should return 404 for non-existent task', async ({ request }) => {

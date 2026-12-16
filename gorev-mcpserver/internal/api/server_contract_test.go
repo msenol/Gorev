@@ -390,3 +390,102 @@ func TestCreateTaskFromTemplateNamesItsProject(t *testing.T) {
 	})
 	assert.Equal(t, http.StatusInternalServerError, status)
 }
+
+// readTask returns the task with the ID as the REST API reports it
+func readTask(t *testing.T, server *APIServer, taskID string) gorev.Gorev {
+	t.Helper()
+
+	_, envelope := callAPI(t, server, "GET", "/api/v1/tasks/"+taskID, nil)
+	var task gorev.Gorev
+	require.NoError(t, json.Unmarshal(envelope.Data, &task), "data: %s", envelope.Data)
+	return task
+}
+
+// tagNamesOf returns the sorted names of the tags of a task
+func tagNamesOf(task gorev.Gorev) []string {
+	names := make([]string, 0, len(task.Tags))
+	for _, tag := range task.Tags {
+		names = append(names, tag.Name)
+	}
+	sort.Strings(names)
+	return names
+}
+
+func TestUpdateTaskSetsDueDate(t *testing.T) {
+	server, vy := setupContractTestServer(t)
+	taskID := kaydetGorev(t, vy, kaydetProje(t, vy, "Proje A"), "Original", "", constants.TaskStatusPending, constants.PriorityMedium)
+
+	// updateDueDate sends the request and returns the status and the message of the response
+	updateDueDate := func(t *testing.T, body map[string]interface{}) (int, string) {
+		t.Helper()
+		status, envelope := callAPI(t, server, "PUT", "/api/v1/tasks/"+taskID, body)
+		return status, envelope.Message
+	}
+
+	tests := []struct {
+		name     string
+		body     map[string]interface{}
+		want     time.Time
+		wantNone bool
+	}{
+		{name: "a date in the ISO form", body: map[string]interface{}{"due_date": "2026-12-31"}, want: time.Date(2026, time.December, 31, 0, 0, 0, 0, time.UTC)},
+		{name: "a timestamp keeps its day", body: map[string]interface{}{"due_date": "2027-01-15T10:30:00+03:00"}, want: time.Date(2027, time.January, 15, 0, 0, 0, 0, time.UTC)},
+		{name: "under its Turkish name", body: map[string]interface{}{"son_tarih": "2027-03-05"}, want: time.Date(2027, time.March, 5, 0, 0, 0, 0, time.UTC)},
+		{name: "an empty date clears it", body: map[string]interface{}{"due_date": ""}, wantNone: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			status, message := updateDueDate(t, tt.body)
+			require.Equal(t, http.StatusOK, status, message)
+
+			task := readTask(t, server, taskID)
+			if tt.wantNone {
+				assert.Nil(t, task.DueDate)
+				return
+			}
+			require.NotNil(t, task.DueDate)
+			assert.True(t, task.DueDate.Equal(tt.want), "due date is %v, want %v", task.DueDate, tt.want)
+		})
+	}
+
+	t.Run("a date in another form is rejected and leaves the task alone", func(t *testing.T) {
+		status, message := updateDueDate(t, map[string]interface{}{"due_date": "2026-06-01"})
+		require.Equal(t, http.StatusOK, status, message)
+
+		status, message = updateDueDate(t, map[string]interface{}{"due_date": "31.12.2026"})
+		assert.Equal(t, http.StatusBadRequest, status, message)
+		assert.True(t, readTask(t, server, taskID).DueDate.Equal(time.Date(2026, time.June, 1, 0, 0, 0, 0, time.UTC)))
+	})
+}
+
+func TestUpdateTaskSetsTags(t *testing.T) {
+	server, vy := setupContractTestServer(t)
+	taskID := kaydetGorev(t, vy, kaydetProje(t, vy, "Proje A"), "Original", "", constants.TaskStatusPending, constants.PriorityMedium)
+
+	tests := []struct {
+		name string
+		body map[string]interface{}
+		want []string
+	}{
+		{name: "a list of names", body: map[string]interface{}{"tags": []string{"frontend", "acil"}}, want: []string{"acil", "frontend"}},
+		{name: "a comma separated string under the Turkish name", body: map[string]interface{}{"etiketler": "backend,  acil "}, want: []string{"acil", "backend"}},
+		{name: "objects with an isim or a name", body: map[string]interface{}{
+			"tags": []map[string]interface{}{{"id": "1", "isim": "tasarim"}, {"id": "2", "name": "review"}},
+		}, want: []string{"review", "tasarim"}},
+		{name: "an empty list removes the tags", body: map[string]interface{}{"tags": []string{}}, want: []string{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			status, envelope := callAPI(t, server, "PUT", "/api/v1/tasks/"+taskID, tt.body)
+			require.Equal(t, http.StatusOK, status, envelope.Message)
+
+			assert.Equal(t, tt.want, tagNamesOf(readTask(t, server, taskID)))
+		})
+	}
+
+	t.Run("the other fields stay as they were", func(t *testing.T) {
+		task := readTask(t, server, taskID)
+		assert.Equal(t, "Original", task.Title)
+		assert.Equal(t, constants.TaskStatusPending, task.Status)
+	})
+}
