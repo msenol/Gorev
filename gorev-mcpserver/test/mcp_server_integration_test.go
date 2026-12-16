@@ -287,8 +287,14 @@ func TestMCPServerPerformance(t *testing.T) {
 
 	t.Logf("Performed %d operations in %v (average: %v per operation)", operations, duration, avgDuration)
 
-	// Assert reasonable performance (should be much faster than 10ms per operation)
-	assert.Less(t, avgDuration, 10*time.Millisecond, "Average operation duration should be less than 10ms")
+	// Assert reasonable performance (should be much faster than 10ms per operation).
+	// The race detector slows the instrumented code down many times over, so its
+	// budget is scaled accordingly instead of skipping the test there.
+	budget := 10 * time.Millisecond
+	if testinghelpers.RaceDetectorEnabled {
+		budget *= 50
+	}
+	assert.Less(t, avgDuration, budget, "Average operation duration should be less than %v", budget)
 }
 
 // TestMCPServerErrorHandling tests server error handling
