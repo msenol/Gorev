@@ -4,16 +4,54 @@
  * Comprehensive E2E tests for the Gorev Web UI.
  * Uses the real Go server for integration testing.
  *
- * Run with: npx playwright test e2e/web-ui.spec.ts
- * With real server: SKIP_WEB_SERVER=true npx playwright test e2e/web-ui.spec.ts
+ * Run with: npm run test:e2e:ui   (needs `gorev serve` on http://localhost:5082)
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { TaskListPage } from '../page-objects';
+import { API_URL, LANGUAGE, TestWorkspace } from '../fixtures';
 
 // Test configuration
-const BASE_URL = process.env.WEB_UI_URL || 'http://localhost:5001';
-const API_URL = process.env.API_URL || 'http://localhost:5082';
+// The Web UI is served by the same server as the API
+const BASE_URL = process.env.WEB_UI_URL || API_URL;
+
+// The page asks for the same language as the requests of the suite
+test.use({ locale: LANGUAGE });
+
+let workspace: TestWorkspace;
+// The tasks of the workspace that the filter tests refer to
+let highPriorityTaskId: string;
+let completedTaskId: string;
+let searchableTaskId: string;
+
+// card is the task card of the given task
+function card(page: Page, taskId: string) {
+  return page.locator(`[data-task-id="${taskId}"]`);
+}
+
+test.beforeAll(async ({ request }) => {
+  // The suite works in a workspace of its own, holding tasks of every status and a subtask
+  workspace = await TestWorkspace.register(request, `E2E Web UI ${Date.now()}`);
+  const projectId = await workspace.createProject(request, 'Web UI Project');
+  await workspace.activateProject(request, projectId);
+
+  highPriorityTaskId = (await workspace.createTask(request, 'Pending task with a subtask', 'beklemede', 'yuksek')).id;
+  await workspace.createSubtask(request, highPriorityTaskId, 'Subtask of the pending task');
+  await workspace.createTask(request, 'Task in progress', 'devam_ediyor', 'orta');
+  completedTaskId = (await workspace.createTask(request, 'Completed task', 'tamamlandi', 'dusuk')).id;
+  searchableTaskId = (await workspace.createTask(request, 'Needle in the haystack', 'beklemede', 'orta')).id;
+});
+
+test.afterAll(async ({ request }) => {
+  if (workspace) {
+    await workspace.remove(request);
+  }
+});
+
+// Every test opens the workspace of the suite, whatever other workspaces the server has
+test.beforeEach(async ({ page }) => {
+  await workspace.openIn(page);
+});
 
 test.describe('Web UI - Task List', () => {
   let taskListPage: TaskListPage;
@@ -92,14 +130,11 @@ test.describe('Web UI - Task Search and Filter', () => {
   });
 
   test('should filter tasks by search term', async ({ page }) => {
-    const searchInput = page.locator('[data-testid="search-input"]');
-    await searchInput.fill('test');
+    await page.locator('[data-testid="search-input"]').fill('needle');
 
-    // Wait for debounce and filter
-    await page.waitForTimeout(600);
-
-    // Results should update (we can't know exact count without knowing data)
-    await expect(taskListPage.taskList).toBeVisible();
+    // Only the task whose title matches stays in the list
+    await expect(page.locator('[data-testid="task-item"]')).toHaveCount(1);
+    await expect(card(page, searchableTaskId)).toBeVisible();
   });
 
   test('should have status filter dropdown', async ({ page }) => {
@@ -121,34 +156,34 @@ test.describe('Web UI - Task Search and Filter', () => {
   });
 
   test('should filter by status', async ({ page }) => {
-    const statusFilter = page.locator('[data-testid="status-filter"]');
-    await statusFilter.selectOption('beklemede');
+    await page.locator('[data-testid="status-filter"]').selectOption('tamamlandi');
 
-    await page.waitForTimeout(500);
-    await expect(taskListPage.taskList).toBeVisible();
+    // Only the completed task stays in the list
+    await expect(page.locator('[data-testid="task-item"]')).toHaveCount(1);
+    await expect(card(page, completedTaskId)).toBeVisible();
   });
 
   test('should filter by priority', async ({ page }) => {
-    const priorityFilter = page.locator('[data-testid="priority-filter"]');
-    await priorityFilter.selectOption('yuksek');
+    await page.locator('[data-testid="priority-filter"]').selectOption('yuksek');
 
-    await page.waitForTimeout(500);
-    await expect(taskListPage.taskList).toBeVisible();
+    // Only the task with the high priority stays in the list
+    await expect(page.locator('[data-testid="task-item"]')).toHaveCount(1);
+    await expect(card(page, highPriorityTaskId)).toBeVisible();
   });
 
   test('should clear search when input is emptied', async ({ page }) => {
     const searchInput = page.locator('[data-testid="search-input"]');
 
     // Search for something
-    await searchInput.fill('test');
-    await page.waitForTimeout(600);
+    await searchInput.fill('needle');
+    await expect(page.locator('[data-testid="task-item"]')).toHaveCount(1);
 
     // Clear search
     await searchInput.clear();
-    await page.waitForTimeout(600);
 
-    // Should show all tasks again
-    await expect(taskListPage.taskList).toBeVisible();
+    // The other tasks are listed again
+    await expect(card(page, completedTaskId)).toBeVisible();
+    await expect(card(page, searchableTaskId)).toBeVisible();
   });
 });
 

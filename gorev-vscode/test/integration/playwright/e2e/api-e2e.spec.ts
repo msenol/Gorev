@@ -4,13 +4,81 @@
  * Comprehensive E2E tests for the Gorev REST API.
  * Uses the real Go server for integration testing.
  *
- * Run with: SKIP_WEB_SERVER=true npx playwright test e2e/api-e2e.spec.ts
+ * Run with: npm run test:e2e:api   (needs `gorev serve` on http://localhost:5082)
+ *
+ * Request bodies and queries use the English field names that the responses use.
+ * The API also accepts the Turkish names that older clients send.
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect, type APIRequestContext } from '@playwright/test';
 
 // Test configuration
 const API_URL = process.env.API_URL || 'http://localhost:5082';
+
+// The tests share the active project of the server, so they run in order
+test.describe.configure({ mode: 'default' });
+
+// uniqueName makes the names of created items recognizable across runs
+function uniqueName(prefix: string): string {
+  return `${prefix} ${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+// createProject stores a project and returns it
+async function createProject(request: APIRequestContext, name = uniqueName('E2E Project')) {
+  const response = await request.post(`${API_URL}/api/v1/projects`, {
+    data: { name, definition: 'Project created during E2E testing' },
+  });
+  expect(response.status()).toBe(201);
+  return (await response.json()).data;
+}
+
+// createTaskFromTemplate stores a task from the first template, with its required
+// fields filled in, and returns the task
+async function createTaskFromTemplate(
+  request: APIRequestContext,
+  fields: Record<string, string> = {},
+): Promise<{ id: string; title: string; status: string; priority: string; proje_id?: string }> {
+  const templates = (await (await request.get(`${API_URL}/api/v1/templates`)).json()).data;
+  expect(templates.length).toBeGreaterThan(0);
+  const template = templates[0];
+
+  const values: Record<string, string> = {};
+  for (const field of template.fields) {
+    if (field.required) {
+      values[field.name] = uniqueName(field.name);
+    }
+  }
+
+  const response = await request.post(`${API_URL}/api/v1/tasks/from-template`, {
+    data: { template_id: template.id, values, ...fields },
+  });
+  expect(response.status(), await response.text()).toBe(201);
+  return (await response.json()).data;
+}
+
+// updateTask changes a task and returns the task as the API reports it afterwards
+async function updateTask(request: APIRequestContext, taskId: string, updates: Record<string, string>) {
+  const response = await request.put(`${API_URL}/api/v1/tasks/${taskId}`, { data: updates });
+  expect(response.ok()).toBeTruthy();
+  return (await response.json()).data;
+}
+
+// readTask returns the task as the API reports it
+async function readTask(request: APIRequestContext, taskId: string) {
+  const response = await request.get(`${API_URL}/api/v1/tasks/${taskId}`);
+  expect(response.ok()).toBeTruthy();
+  return (await response.json()).data;
+}
+
+// listTasks returns the tasks that the task list endpoint returns for a query
+async function listTasks(request: APIRequestContext, query = ''): Promise<Array<Record<string, string>>> {
+  const response = await request.get(`${API_URL}/api/v1/tasks${query}`);
+  expect(response.ok()).toBeTruthy();
+  const data = await response.json();
+  expect(data.success).toBe(true);
+  expect(Array.isArray(data.data)).toBe(true);
+  return data.data;
+}
 
 test.describe('API E2E - Health and Status', () => {
   test('should return healthy status', async ({ request }) => {
@@ -28,16 +96,18 @@ test.describe('API E2E - Health and Status', () => {
     const data = await response.json();
     expect(data.success).toBe(true);
     expect(data.data).toHaveProperty('total_tasks');
-    expect(data.data).toHaveProperty('pending_tasks');
-    expect(data.data).toHaveProperty('in_progress_tasks');
-    expect(data.data).toHaveProperty('completed_tasks');
     expect(data.data).toHaveProperty('total_projects');
+    expect(data.data.status_counts).toEqual(
+      expect.objectContaining({
+        pending: expect.any(Number),
+        in_progress: expect.any(Number),
+        completed: expect.any(Number),
+      }),
+    );
   });
 });
 
 test.describe('API E2E - Projects', () => {
-  let createdProjectId: string | null = null;
-
   test('should list all projects', async ({ request }) => {
     const response = await request.get(`${API_URL}/api/v1/projects`);
     expect(response.ok()).toBeTruthy();
@@ -49,87 +119,72 @@ test.describe('API E2E - Projects', () => {
 
   test('should create a new project', async ({ request }) => {
     const projectData = {
-      name: `E2E Test Project ${Date.now()}`,
-      description: 'Project created during E2E testing',
+      name: uniqueName('E2E Test Project'),
+      definition: 'Project created during E2E testing',
     };
 
     const response = await request.post(`${API_URL}/api/v1/projects`, {
       data: projectData,
     });
 
-    expect(response.ok()).toBeTruthy();
+    expect(response.status()).toBe(201);
 
     const data = await response.json();
     expect(data.success).toBe(true);
     expect(data.data).toHaveProperty('id');
     expect(data.data.name).toBe(projectData.name);
-
-    createdProjectId = data.data.id;
+    expect(data.data.definition).toBe(projectData.definition);
   });
 
   test('should get project by ID', async ({ request }) => {
-    // First, create a project
-    const createResponse = await request.post(`${API_URL}/api/v1/projects`, {
-      data: {
-        name: `Test Project ${Date.now()}`,
-        description: 'Test',
-      },
-    });
-    const created = await createResponse.json();
-    const projectId = created.data.id;
+    const created = await createProject(request, uniqueName('Test Project'));
 
-    // Then fetch it
-    const response = await request.get(`${API_URL}/api/v1/projects/${projectId}`);
+    const response = await request.get(`${API_URL}/api/v1/projects/${created.id}`);
     expect(response.ok()).toBeTruthy();
 
     const data = await response.json();
     expect(data.success).toBe(true);
-    expect(data.data.id).toBe(projectId);
+    expect(data.data.id).toBe(created.id);
   });
 
   test('should set active project', async ({ request }) => {
-    // Get projects
-    const listResponse = await request.get(`${API_URL}/api/v1/projects`);
-    const listData = await listResponse.json();
+    const project = await createProject(request, uniqueName('Active Project'));
 
-    if (listData.data.length === 0) {
-      test.skip();
-      return;
-    }
-
-    const projectId = listData.data[0].id;
-    const response = await request.post(`${API_URL}/api/v1/projects/${projectId}/set-active`);
+    const response = await request.put(`${API_URL}/api/v1/projects/${project.id}/activate`);
     expect(response.ok()).toBeTruthy();
   });
 
   test('should get tasks for a project', async ({ request }) => {
-    // Get projects
-    const listResponse = await request.get(`${API_URL}/api/v1/projects`);
-    const listData = await listResponse.json();
+    // A template creates its task in the active project
+    const project = await createProject(request, uniqueName('Project With Tasks'));
+    const activation = await request.put(`${API_URL}/api/v1/projects/${project.id}/activate`);
+    expect(activation.ok()).toBeTruthy();
+    const task = await createTaskFromTemplate(request);
 
-    if (listData.data.length === 0) {
-      test.skip();
-      return;
-    }
-
-    const projectId = listData.data[0].id;
-    const response = await request.get(`${API_URL}/api/v1/projects/${projectId}/tasks`);
+    const response = await request.get(`${API_URL}/api/v1/projects/${project.id}/tasks`);
     expect(response.ok()).toBeTruthy();
 
     const data = await response.json();
     expect(data.success).toBe(true);
     expect(Array.isArray(data.data)).toBe(true);
+    expect(data.data.map((item: { id: string }) => item.id)).toContain(task.id);
+    for (const item of data.data) {
+      expect(item.proje_id).toBe(project.id);
+    }
   });
 });
 
 test.describe('API E2E - Tasks', () => {
-  test('should list all tasks', async ({ request }) => {
-    const response = await request.get(`${API_URL}/api/v1/tasks`);
-    expect(response.ok()).toBeTruthy();
+  let task: Awaited<ReturnType<typeof createTaskFromTemplate>>;
 
-    const data = await response.json();
-    expect(data.success).toBe(true);
-    expect(Array.isArray(data.data)).toBe(true);
+  test.beforeAll(async ({ request }) => {
+    task = await createTaskFromTemplate(request);
+    expect(task.status).toBe('beklemede');
+  });
+
+  test('should list all tasks', async ({ request }) => {
+    const tasks = await listTasks(request);
+    expect(tasks.map((item) => item.id)).toContain(task.id);
   });
 
   test('should list tasks with pagination', async ({ request }) => {
@@ -139,131 +194,64 @@ test.describe('API E2E - Tasks', () => {
     const data = await response.json();
     expect(data.success).toBe(true);
     expect(data.data.length).toBeLessThanOrEqual(5);
+    expect(data.total).toBeGreaterThanOrEqual(data.data.length);
   });
 
   test('should filter tasks by status', async ({ request }) => {
-    const response = await request.get(`${API_URL}/api/v1/tasks?status=beklemede`);
-    expect(response.ok()).toBeTruthy();
-
-    const data = await response.json();
-    expect(data.success).toBe(true);
-
-    // All returned tasks should have the filtered status
-    for (const task of data.data) {
-      expect(task.status).toBe('beklemede');
+    const pending = await listTasks(request, '?status=beklemede');
+    expect(pending.map((item) => item.id)).toContain(task.id);
+    for (const item of pending) {
+      expect(item.status).toBe('beklemede');
     }
+
+    const inProgress = await listTasks(request, '?status=devam_ediyor');
+    expect(inProgress.map((item) => item.id)).not.toContain(task.id);
   });
 
   test('should filter tasks by priority', async ({ request }) => {
-    const response = await request.get(`${API_URL}/api/v1/tasks?priority=yuksek`);
-    expect(response.ok()).toBeTruthy();
+    await updateTask(request, task.id, { priority: 'yuksek' });
 
-    const data = await response.json();
-    expect(data.success).toBe(true);
-
-    // All returned tasks should have the filtered priority
-    for (const task of data.data) {
-      expect(task.priority).toBe('yuksek');
+    const high = await listTasks(request, '?priority=yuksek');
+    expect(high.map((item) => item.id)).toContain(task.id);
+    for (const item of high) {
+      expect(item.priority).toBe('yuksek');
     }
+
+    const low = await listTasks(request, '?priority=dusuk');
+    expect(low.map((item) => item.id)).not.toContain(task.id);
   });
 
   test('should create task from template', async ({ request }) => {
-    // First get templates
-    const templatesResponse = await request.get(`${API_URL}/api/v1/templates`);
-    const templatesData = await templatesResponse.json();
+    const created = await createTaskFromTemplate(request);
 
-    if (!templatesData.data || templatesData.data.length === 0) {
-      test.skip();
-      return;
-    }
-
-    const template = templatesData.data[0];
-    const taskData = {
-      template_alias: template.alias || 'bug',
-      values: {
-        title: `E2E Test Task ${Date.now()}`,
-        description: 'Task created during E2E testing',
-      },
-      status: 'beklemede',
-      priority: 'orta',
-    };
-
-    const response = await request.post(`${API_URL}/api/v1/tasks/from-template`, {
-      data: taskData,
-    });
-
-    expect(response.ok()).toBeTruthy();
-
-    const data = await response.json();
-    expect(data.success).toBe(true);
-    expect(data.data).toHaveProperty('id');
+    expect(created).toHaveProperty('id');
+    expect((await readTask(request, created.id)).id).toBe(created.id);
   });
 
   test('should get task by ID', async ({ request }) => {
-    // Get tasks
-    const listResponse = await request.get(`${API_URL}/api/v1/tasks?limit=1`);
-    const listData = await listResponse.json();
-
-    if (listData.data.length === 0) {
-      test.skip();
-      return;
-    }
-
-    const taskId = listData.data[0].id;
-    const response = await request.get(`${API_URL}/api/v1/tasks/${taskId}`);
+    const response = await request.get(`${API_URL}/api/v1/tasks/${task.id}`);
     expect(response.ok()).toBeTruthy();
 
     const data = await response.json();
     expect(data.success).toBe(true);
-    expect(data.data.id).toBe(taskId);
+    expect(data.data.id).toBe(task.id);
   });
 
   test('should update task status', async ({ request }) => {
-    // Get a task
-    const listResponse = await request.get(`${API_URL}/api/v1/tasks?limit=1`);
-    const listData = await listResponse.json();
-
-    if (listData.data.length === 0) {
-      test.skip();
-      return;
-    }
-
-    const task = listData.data[0];
     const newStatus = task.status === 'beklemede' ? 'devam_ediyor' : 'beklemede';
 
-    const response = await request.put(`${API_URL}/api/v1/tasks/${task.id}`, {
-      data: { status: newStatus },
-    });
-
-    expect(response.ok()).toBeTruthy();
-
-    const data = await response.json();
-    expect(data.success).toBe(true);
-    expect(data.data.status).toBe(newStatus);
+    const updated = await updateTask(request, task.id, { status: newStatus });
+    expect(updated.status).toBe(newStatus);
+    expect((await readTask(request, task.id)).status).toBe(newStatus);
   });
 
   test('should update task priority', async ({ request }) => {
-    // Get a task
-    const listResponse = await request.get(`${API_URL}/api/v1/tasks?limit=1`);
-    const listData = await listResponse.json();
+    const current = await readTask(request, task.id);
+    const newPriority = current.priority === 'yuksek' ? 'orta' : 'yuksek';
 
-    if (listData.data.length === 0) {
-      test.skip();
-      return;
-    }
-
-    const task = listData.data[0];
-    const newPriority = task.priority === 'yuksek' ? 'orta' : 'yuksek';
-
-    const response = await request.put(`${API_URL}/api/v1/tasks/${task.id}`, {
-      data: { priority: newPriority },
-    });
-
-    expect(response.ok()).toBeTruthy();
-
-    const data = await response.json();
-    expect(data.success).toBe(true);
-    expect(data.data.priority).toBe(newPriority);
+    const updated = await updateTask(request, task.id, { priority: newPriority });
+    expect(updated.priority).toBe(newPriority);
+    expect((await readTask(request, task.id)).priority).toBe(newPriority);
   });
 
   test('should return 404 for non-existent task', async ({ request }) => {
@@ -273,18 +261,14 @@ test.describe('API E2E - Tasks', () => {
 });
 
 test.describe('API E2E - Subtasks', () => {
+  let parent: Awaited<ReturnType<typeof createTaskFromTemplate>>;
+
+  test.beforeAll(async ({ request }) => {
+    parent = await createTaskFromTemplate(request);
+  });
+
   test('should get subtasks for a task', async ({ request }) => {
-    // Get tasks with subtasks
-    const listResponse = await request.get(`${API_URL}/api/v1/tasks`);
-    const listData = await listResponse.json();
-
-    if (listData.data.length === 0) {
-      test.skip();
-      return;
-    }
-
-    const taskId = listData.data[0].id;
-    const response = await request.get(`${API_URL}/api/v1/tasks/${taskId}/subtasks`);
+    const response = await request.get(`${API_URL}/api/v1/tasks/${parent.id}/subtasks`);
     expect(response.ok()).toBeTruthy();
 
     const data = await response.json();
@@ -293,33 +277,26 @@ test.describe('API E2E - Subtasks', () => {
   });
 
   test('should create a subtask', async ({ request }) => {
-    // Get a parent task
-    const listResponse = await request.get(`${API_URL}/api/v1/tasks?limit=1`);
-    const listData = await listResponse.json();
-
-    if (listData.data.length === 0) {
-      test.skip();
-      return;
-    }
-
-    const parentId = listData.data[0].id;
     const subtaskData = {
-      title: `E2E Subtask ${Date.now()}`,
+      title: uniqueName('E2E Subtask'),
       description: 'Subtask created during E2E testing',
       status: 'beklemede',
       priority: 'orta',
     };
 
-    const response = await request.post(`${API_URL}/api/v1/tasks/${parentId}/subtasks`, {
+    const response = await request.post(`${API_URL}/api/v1/tasks/${parent.id}/subtasks`, {
       data: subtaskData,
     });
-
-    expect(response.ok()).toBeTruthy();
+    expect(response.status()).toBe(201);
 
     const data = await response.json();
     expect(data.success).toBe(true);
     expect(data.data).toHaveProperty('id');
-    expect(data.data.parent_id).toBe(parentId);
+    expect(data.data.parent_id).toBe(parent.id);
+    expect(data.data.title).toBe(subtaskData.title);
+
+    const subtasks = (await (await request.get(`${API_URL}/api/v1/tasks/${parent.id}/subtasks`)).json()).data;
+    expect(subtasks.map((item: { id: string }) => item.id)).toContain(data.data.id);
   });
 });
 
@@ -331,36 +308,25 @@ test.describe('API E2E - Templates', () => {
     const data = await response.json();
     expect(data.success).toBe(true);
     expect(Array.isArray(data.data)).toBe(true);
+    expect(data.data.length).toBeGreaterThan(0);
   });
 
   test('should have expected template structure', async ({ request }) => {
     const response = await request.get(`${API_URL}/api/v1/templates`);
     const data = await response.json();
 
-    if (data.data.length === 0) {
-      test.skip();
-      return;
-    }
-
     const template = data.data[0];
     expect(template).toHaveProperty('id');
     expect(template).toHaveProperty('name');
+    expect(template).toHaveProperty('fields');
   });
 });
 
 test.describe('API E2E - Dependencies', () => {
   test('should get task dependencies', async ({ request }) => {
-    // Get a task
-    const listResponse = await request.get(`${API_URL}/api/v1/tasks?limit=1`);
-    const listData = await listResponse.json();
+    const task = await createTaskFromTemplate(request);
 
-    if (listData.data.length === 0) {
-      test.skip();
-      return;
-    }
-
-    const taskId = listData.data[0].id;
-    const response = await request.get(`${API_URL}/api/v1/tasks/${taskId}/dependencies`);
+    const response = await request.get(`${API_URL}/api/v1/tasks/${task.id}/dependencies`);
 
     // May return 200 or 404 depending on implementation
     expect([200, 404]).toContain(response.status());
@@ -369,7 +335,10 @@ test.describe('API E2E - Dependencies', () => {
 
 test.describe('API E2E - CORS', () => {
   test('should include CORS headers', async ({ request }) => {
-    const response = await request.get(`${API_URL}/api/v1/health`);
+    // CORS headers are only sent to a request that names an origin the server allows
+    const response = await request.get(`${API_URL}/api/v1/health`, {
+      headers: { Origin: 'http://localhost:5001' },
+    });
 
     const headers = response.headers();
     expect(headers['access-control-allow-origin']).toBeDefined();
@@ -409,46 +378,28 @@ test.describe('API E2E - Concurrent Requests', () => {
 test.describe('API E2E - Data Consistency', () => {
   test('should maintain data consistency after create and read', async ({ request }) => {
     // Create a project
-    const createResponse = await request.post(`${API_URL}/api/v1/projects`, {
-      data: {
-        name: `Consistency Test ${Date.now()}`,
-        description: 'Testing data consistency',
-      },
-    });
-
-    const created = await createResponse.json();
-    const projectId = created.data.id;
+    const projectData = {
+      name: uniqueName('Consistency Test'),
+      definition: 'Testing data consistency',
+    };
+    const created = (await (await request.post(`${API_URL}/api/v1/projects`, { data: projectData })).json()).data;
 
     // Read it back
-    const readResponse = await request.get(`${API_URL}/api/v1/projects/${projectId}`);
-    const read = await readResponse.json();
+    const read = (await (await request.get(`${API_URL}/api/v1/projects/${created.id}`)).json()).data;
 
-    expect(read.data.id).toBe(projectId);
-    expect(read.data.name).toBe(created.data.name);
+    expect(read.id).toBe(created.id);
+    expect(read.name).toBe(projectData.name);
+    expect(read.definition).toBe(projectData.definition);
   });
 
   test('should maintain data consistency after update and read', async ({ request }) => {
-    // Get a task
-    const listResponse = await request.get(`${API_URL}/api/v1/tasks?limit=1`);
-    const listData = await listResponse.json();
-
-    if (listData.data.length === 0) {
-      test.skip();
-      return;
-    }
-
-    const taskId = listData.data[0].id;
-    const newTitle = `Updated Title ${Date.now()}`;
+    const task = await createTaskFromTemplate(request);
+    const newTitle = uniqueName('Updated Title');
 
     // Update it
-    await request.put(`${API_URL}/api/v1/tasks/${taskId}`, {
-      data: { title: newTitle },
-    });
+    await updateTask(request, task.id, { title: newTitle });
 
     // Read it back
-    const readResponse = await request.get(`${API_URL}/api/v1/tasks/${taskId}`);
-    const read = await readResponse.json();
-
-    expect(read.data.title).toBe(newTitle);
+    expect((await readTask(request, task.id)).title).toBe(newTitle);
   });
 });

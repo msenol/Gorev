@@ -10,7 +10,7 @@ export class BasePage {
   protected page: Page;
   protected baseUrl: string;
 
-  constructor(page: Page, baseUrl: string = 'http://localhost:5001') {
+  constructor(page: Page, baseUrl: string = 'http://localhost:5082') {
     this.page = page;
     this.baseUrl = baseUrl;
   }

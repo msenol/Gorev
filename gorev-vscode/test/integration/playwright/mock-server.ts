@@ -105,7 +105,9 @@ export class MockServer {
     });
 
     this.app.post('/api/v1/tasks/from-template', (req: Request, res: Response) => {
-      const task = this.createTask(req.body);
+      // Like the real API, the template values go by "values" or by "degerler"
+      const { values, degerler } = req.body;
+      const task = this.createTask(values ?? degerler ?? {});
       this.tasks.set(task.id, task);
       res.json({ success: true, data: task });
     });
