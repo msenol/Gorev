@@ -39,6 +39,9 @@ type VeriYonetici struct {
 	workspaceID  string // Workspace ID for event emission
 }
 
+// maxOpenConns is the size of the connection pool that every query shares
+const maxOpenConns = 5
+
 // configureSQLiteForConcurrency configures SQLite for better concurrent access
 func configureSQLiteForConcurrency(db *sql.DB) error {
 	// Enable WAL mode for better concurrent access
@@ -53,7 +56,7 @@ func configureSQLiteForConcurrency(db *sql.DB) error {
 
 	// Set connection pooling for better concurrency
 	// Lower max open connections to reduce contention
-	db.SetMaxOpenConns(5)
+	db.SetMaxOpenConns(maxOpenConns)
 	db.SetMaxIdleConns(2)
 	db.SetConnMaxLifetime(time.Hour)
 
@@ -684,23 +687,14 @@ func (vy *VeriYonetici) GorevleriGetirWithWorkspace(ctx context.Context, status,
 			gorev.WorkspaceID = wsID.String
 		}
 
-		// Etiketleri getir
-		etiketler, err := vy.gorevEtiketleriniGetir(gorev.ID)
-		if err != nil {
-			// Hata durumunda logla ve devam et, görevi etiketsiz döndür
-			//log.Printf("görev etiketleri getirilemedi: %v", err)
-		}
-		gorev.Tags = etiketler
-
-		// Proje adını getir (Web UI ve VS Code için)
-		if gorev.ProjeID != "" {
-			proje, err := vy.ProjeGetir(ctx, gorev.ProjeID)
-			if err == nil && proje != nil {
-				gorev.ProjeName = proje.Name
-			}
-		}
-
 		gorevler = append(gorevler, gorev)
+	}
+
+	releaseCursor(rows)
+
+	for _, gorev := range gorevler {
+		vy.gorevEtiketleriniYukle(gorev)
+		vy.gorevProjeAdiniYukle(ctx, gorev)
 	}
 
 	return gorevler, nil
@@ -730,6 +724,31 @@ func (vy *VeriYonetici) gorevEtiketleriniGetir(gorevID string) ([]*Etiket, error
 		etiketler = append(etiketler, e)
 	}
 	return etiketler, nil
+}
+
+// releaseCursor gives back the pooled connection a cursor holds. Call it before
+// per-task lookups: each of them needs a connection of its own, and nested under
+// open cursors on every connection they wait for a free one forever.
+func releaseCursor(rows *sql.Rows) {
+	_ = rows.Close()
+}
+
+// gorevEtiketleriniYukle attaches the tags of a task. The lookup is best effort:
+// the task is handed out without tags when it fails.
+func (vy *VeriYonetici) gorevEtiketleriniYukle(gorev *Gorev) {
+	etiketler, _ := vy.gorevEtiketleriniGetir(gorev.ID)
+	gorev.Tags = etiketler
+}
+
+// gorevProjeAdiniYukle attaches the name of the task's project (Web UI ve VS Code için)
+func (vy *VeriYonetici) gorevProjeAdiniYukle(ctx context.Context, gorev *Gorev) {
+	if gorev.ProjeID == "" {
+		return
+	}
+	proje, err := vy.ProjeGetir(ctx, gorev.ProjeID)
+	if err == nil && proje != nil {
+		gorev.ProjeName = proje.Name
+	}
 }
 
 func (vy *VeriYonetici) EtiketleriGetirVeyaOlustur(ctx context.Context, isimler []string) ([]*Etiket, error) {
@@ -1104,14 +1123,13 @@ func (vy *VeriYonetici) AltGorevleriGetir(ctx context.Context, parentID string) 
 			gorev.ParentID = parentID.String
 		}
 
-		// Etiketleri getir
-		etiketler, err := vy.gorevEtiketleriniGetir(gorev.ID)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			//log.Printf("Etiketler getirilemedi: %v", err)
-		}
-		gorev.Tags = etiketler
-
 		gorevler = append(gorevler, gorev)
+	}
+
+	releaseCursor(rows)
+
+	for _, gorev := range gorevler {
+		vy.gorevEtiketleriniYukle(gorev)
 	}
 
 	return gorevler, nil
@@ -1172,14 +1190,13 @@ func (vy *VeriYonetici) TumAltGorevleriGetir(ctx context.Context, parentID strin
 			gorev.ParentID = parentID.String
 		}
 
-		// Etiketleri getir
-		etiketler, err := vy.gorevEtiketleriniGetir(gorev.ID)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			//log.Printf("Etiketler getirilemedi: %v", err)
-		}
-		gorev.Tags = etiketler
-
 		gorevler = append(gorevler, gorev)
+	}
+
+	releaseCursor(rows)
+
+	for _, gorev := range gorevler {
+		vy.gorevEtiketleriniYukle(gorev)
 	}
 
 	return gorevler, nil
