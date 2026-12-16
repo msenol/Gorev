@@ -1,7 +1,7 @@
 # Gorev Project Root Makefile
-# Manages both gorev-mcpserver (Go) and gorev-vscode (TypeScript) modules
+# Manages gorev-mcpserver (Go), gorev-vscode (TypeScript) and gorev-web (React) modules
 
-.PHONY: all build clean test run install lint fmt deps server-build server-test server-run extension-build extension-test help
+.PHONY: all build clean test run install lint fmt deps server-build server-test server-run extension-build extension-test web-deps web-lint help
 
 # Default target
 all: deps build test
@@ -14,7 +14,7 @@ help:
 	@echo "  clean         - Clean build artifacts"
 	@echo "  deps          - Download and install dependencies"
 	@echo "  fmt           - Format code (Go + TypeScript)"
-	@echo "  lint          - Run linters on both modules"
+	@echo "  lint          - Run linters on server, extension and Web UI"
 	@echo ""
 	@echo "Server specific:"
 	@echo "  server-build  - Build Go server"
@@ -25,6 +25,10 @@ help:
 	@echo "  extension-build   - Compile TypeScript extension"
 	@echo "  extension-test    - Run extension tests"
 	@echo "  extension-package - Package extension for marketplace"
+	@echo ""
+	@echo "Web UI specific:"
+	@echo "  web-deps      - Install the Web UI dependencies (gorev-web)"
+	@echo "  web-lint      - Lint the Web UI (gorev-web)"
 
 # Combined targets
 build: server-build extension-build
@@ -33,11 +37,11 @@ test: server-test extension-test
 
 clean: server-clean extension-clean
 
-deps: server-deps extension-deps
+deps: server-deps extension-deps web-deps
 
 fmt: server-fmt extension-fmt
 
-lint: server-lint extension-lint
+lint: server-lint extension-lint web-lint
 
 # Server targets (Go)
 server-build:
@@ -85,6 +89,13 @@ extension-lint:
 
 extension-package:
 	cd gorev-vscode && npm run package || echo "Package script not available"
+
+# Web UI targets (gorev-web)
+web-deps:
+	cd gorev-web && npm install
+
+web-lint:
+	cd gorev-web && npm run lint
 
 # Release targets
 release-build:

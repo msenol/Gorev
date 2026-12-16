@@ -5,7 +5,7 @@
  * Handles workspace selection, switching, and automatic workspace header injection.
  */
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useState, useEffect, ReactNode } from 'react';
 import { WorkspaceContext as IWorkspaceContext, WorkspaceInfo } from '@/types';
 import { getWorkspaces, setWorkspaceContext as setApiWorkspaceContext } from '@/api/client';
 
@@ -52,7 +52,7 @@ export const WorkspaceProvider: React.FC<WorkspaceProviderProps> = ({ children }
   };
 
   // Select a workspace by ID
-  const selectWorkspace = (workspaceId: string) => {
+  const selectWorkspace = useCallback((workspaceId: string) => {
     const workspace = availableWorkspaces.find(w => w.id === workspaceId);
 
     if (workspace) {
@@ -68,7 +68,7 @@ export const WorkspaceProvider: React.FC<WorkspaceProviderProps> = ({ children }
       // Store in localStorage for persistence
       localStorage.setItem('gorev:selected-workspace', workspaceId);
     }
-  };
+  }, [availableWorkspaces]);
 
   // Refresh workspaces from server
   const refreshWorkspaces = async () => {
@@ -92,7 +92,7 @@ export const WorkspaceProvider: React.FC<WorkspaceProviderProps> = ({ children }
         selectWorkspace(availableWorkspaces[0].id);
       }
     }
-  }, [availableWorkspaces]);
+  }, [availableWorkspaces, currentWorkspace, selectWorkspace]);
 
   const value: WorkspaceContextValue = {
     currentWorkspace,

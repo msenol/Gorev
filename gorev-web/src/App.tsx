@@ -16,13 +16,14 @@ function App() {
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   const [taskFilter, setTaskFilter] = useState<TaskFilter>({});
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const workspaceId = currentWorkspace?.workspaceId;
 
   // Invalidate all queries when workspace changes
   useEffect(() => {
-    if (currentWorkspace) {
+    if (workspaceId) {
       queryClient.invalidateQueries();
     }
-  }, [currentWorkspace?.workspaceId]);
+  }, [workspaceId, queryClient]);
 
   // Load initial data (only after workspace is ready)
   const { data: projectsData, isLoading: projectsLoading } = useQuery({

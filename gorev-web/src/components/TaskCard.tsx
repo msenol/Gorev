@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Clock, Calendar, ChevronDown, ChevronRight, Link2, AlertCircle } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import { updateTask, deleteTask } from '@/api/client';
-import type { Task, TaskStatus, TaskPriority } from '@/types';
+import type { Task, TaskStatus, TaskPriority, UpdateTaskRequest } from '@/types';
 
 interface TaskCardProps {
   task: Task;
@@ -15,7 +15,7 @@ const TaskCard: React.FC<TaskCardProps> = ({ task, onUpdate }) => {
   const [showSubtasks, setShowSubtasks] = useState(false);
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, updates }: { id: string; updates: any }) =>
+    mutationFn: ({ id, updates }: { id: string; updates: UpdateTaskRequest }) =>
       updateTask(id, updates),
     onSuccess: () => {
       onUpdate();
