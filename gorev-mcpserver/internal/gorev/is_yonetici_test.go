@@ -34,6 +34,9 @@ type MockVeriYonetici struct {
 	allTasks          []*Gorev
 	tags              map[string]*Etiket
 
+	// AI Configuration specific data for tests (keyed by project ID)
+	aiProviderConfigs map[string]*AIProviderYap
+
 	// Control behavior
 	shouldFailGorevKaydet    bool
 	shouldFailGorevGetir     bool
@@ -983,6 +986,49 @@ func (m *MockVeriYonetici) GorevBagimlilikGetir(ctx context.Context, gorevID str
 	return nil, nil
 }
 
+// AI Configuration methods (same contract as VeriYonetici)
+
+func (m *MockVeriYonetici) AISAProviderKaydet(ctx context.Context, projectID, provider, apiKey, model string, temperature float64, maxTokens int) error {
+	if m.shouldReturnError {
+		return m.errorToReturn
+	}
+	if m.aiProviderConfigs == nil {
+		m.aiProviderConfigs = make(map[string]*AIProviderYap)
+	}
+	// Upsert, like the real implementation's INSERT ... ON CONFLICT
+	m.aiProviderConfigs[projectID] = &AIProviderYap{
+		ID:              fmt.Sprintf("mock-ai-provider-%s", projectID),
+		ProjectID:       projectID,
+		Provider:        provider,
+		APIKeyEncrypted: apiKey,
+		Model:           model,
+		Temperature:     temperature,
+		MaxTokens:       maxTokens,
+		CreatedAt:       time.Now(),
+		UpdatedAt:       time.Now(),
+	}
+	return nil
+}
+
+func (m *MockVeriYonetici) AISAProviderGetir(ctx context.Context, projectID string) (*AIProviderYap, error) {
+	if m.shouldReturnError {
+		return nil, m.errorToReturn
+	}
+	config, exists := m.aiProviderConfigs[projectID]
+	if !exists {
+		return nil, nil // Not configured
+	}
+	return config, nil
+}
+
+func (m *MockVeriYonetici) AISAConfigureKontrol(ctx context.Context, projectID string) bool {
+	config, err := m.AISAProviderGetir(ctx, projectID)
+	if err != nil || config == nil {
+		return false
+	}
+	return config.Provider != ""
+}
+
 func (m *MockVeriYonetici) BulkBuGoreveBagimliSayilariGetir(gorevIDs []string) (map[string]int, error) {
 	result := make(map[string]int)
 	for _, id := range gorevIDs {
@@ -1016,6 +1062,95 @@ func TestYeniIsYonetici(t *testing.T) {
 	if iy.veriYonetici == nil {
 		t.Error("veriYonetici not properly set")
 	}
+}
+
+// TestMockVeriYonetici_AISAProvider verifies that the mock honours the same contract as
+// VeriYonetici: an unconfigured project yields (nil, nil) and false, saving is an upsert
+// per project, and shouldReturnError is honoured.
+func TestMockVeriYonetici_AISAProvider(t *testing.T) {
+	setupTestI18n()
+	ctx := context.Background()
+
+	t.Run("unconfigured project is not configured", func(t *testing.T) {
+		m := NewMockVeriYonetici()
+
+		config, err := m.AISAProviderGetir(ctx, "proje-1")
+		if err != nil {
+			t.Fatalf("AISAProviderGetir() error = %v, want nil", err)
+		}
+		if config != nil {
+			t.Errorf("AISAProviderGetir() = %+v, want nil", config)
+		}
+		if m.AISAConfigureKontrol(ctx, "proje-1") {
+			t.Error("AISAConfigureKontrol() = true, want false")
+		}
+	})
+
+	t.Run("saved provider is returned and marks the project configured", func(t *testing.T) {
+		// Struct literal without the constructor: the map must be created lazily
+		m := &MockVeriYonetici{}
+		if err := m.AISAProviderKaydet(ctx, "proje-1", "openrouter", "anahtar", "model-x", 0.5, 1024); err != nil {
+			t.Fatalf("AISAProviderKaydet() error = %v", err)
+		}
+
+		config, err := m.AISAProviderGetir(ctx, "proje-1")
+		if err != nil {
+			t.Fatalf("AISAProviderGetir() error = %v", err)
+		}
+		if config == nil {
+			t.Fatal("AISAProviderGetir() = nil, want the saved config")
+		}
+		if config.ProjectID != "proje-1" || config.Provider != "openrouter" || config.Model != "model-x" {
+			t.Errorf("saved config = %+v, want proje-1/openrouter/model-x", config)
+		}
+		if config.Temperature != 0.5 || config.MaxTokens != 1024 {
+			t.Errorf("saved config = %+v, want temperature 0.5 and maxTokens 1024", config)
+		}
+		if !m.AISAConfigureKontrol(ctx, "proje-1") {
+			t.Error("AISAConfigureKontrol() = false, want true")
+		}
+		if m.AISAConfigureKontrol(ctx, "proje-2") {
+			t.Error("AISAConfigureKontrol() = true for another project, want false")
+		}
+	})
+
+	t.Run("saving again replaces the configuration", func(t *testing.T) {
+		m := NewMockVeriYonetici()
+		if err := m.AISAProviderKaydet(ctx, "proje-1", "openrouter", "anahtar", "model-x", 0.5, 1024); err != nil {
+			t.Fatalf("AISAProviderKaydet() error = %v", err)
+		}
+		if err := m.AISAProviderKaydet(ctx, "proje-1", "anannas", "anahtar-2", "model-y", 0.1, 512); err != nil {
+			t.Fatalf("AISAProviderKaydet() error = %v", err)
+		}
+
+		config, err := m.AISAProviderGetir(ctx, "proje-1")
+		if err != nil {
+			t.Fatalf("AISAProviderGetir() error = %v", err)
+		}
+		if len(m.aiProviderConfigs) != 1 {
+			t.Errorf("stored configs = %d, want 1", len(m.aiProviderConfigs))
+		}
+		if config == nil || config.Provider != "anannas" || config.Model != "model-y" {
+			t.Errorf("config = %+v, want the replaced anannas/model-y config", config)
+		}
+	})
+
+	t.Run("shouldReturnError is honoured", func(t *testing.T) {
+		expectedErr := errors.New("mock error")
+		m := NewMockVeriYonetici()
+		m.shouldReturnError = true
+		m.errorToReturn = expectedErr
+
+		if err := m.AISAProviderKaydet(ctx, "proje-1", "openrouter", "anahtar", "model-x", 0.5, 1024); !errors.Is(err, expectedErr) {
+			t.Errorf("AISAProviderKaydet() error = %v, want %v", err, expectedErr)
+		}
+		if config, err := m.AISAProviderGetir(ctx, "proje-1"); !errors.Is(err, expectedErr) || config != nil {
+			t.Errorf("AISAProviderGetir() = (%+v, %v), want (nil, %v)", config, err, expectedErr)
+		}
+		if m.AISAConfigureKontrol(ctx, "proje-1") {
+			t.Error("AISAConfigureKontrol() = true on error, want false")
+		}
+	})
 }
 
 func TestIsYonetici_GorevOlustur(t *testing.T) {

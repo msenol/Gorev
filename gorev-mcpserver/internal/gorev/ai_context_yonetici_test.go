@@ -391,9 +391,73 @@ func (m *MockVeriYoneticiAI) GorevBagimlilikGetir(ctx context.Context, taskID st
 	return args.Get(0).([]*Gorev), args.Error(1)
 }
 
+// AI Configuration methods
+
+func (m *MockVeriYoneticiAI) AISAProviderKaydet(ctx context.Context, projectID, provider, apiKey, model string, temperature float64, maxTokens int) error {
+	args := m.Called(projectID, provider, apiKey, model, temperature, maxTokens)
+	return args.Error(0)
+}
+
+func (m *MockVeriYoneticiAI) AISAProviderGetir(ctx context.Context, projectID string) (*AIProviderYap, error) {
+	args := m.Called(projectID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*AIProviderYap), args.Error(1)
+}
+
+func (m *MockVeriYoneticiAI) AISAConfigureKontrol(ctx context.Context, projectID string) bool {
+	args := m.Called(projectID)
+	return args.Bool(0)
+}
+
 func (m *MockVeriYoneticiAI) GetDB() (*sql.DB, error) {
 	args := m.Called()
 	return args.Get(0).(*sql.DB), args.Error(1)
+}
+
+// TestMockVeriYoneticiAI_AISAProvider verifies the argument contract of the AI
+// configuration mock methods, so test expectations can be written against them.
+func TestMockVeriYoneticiAI_AISAProvider(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("not configured", func(t *testing.T) {
+		mockVY := &MockVeriYoneticiAI{}
+		mockVY.On("AISAProviderGetir", "proje-1").Return(nil, nil).Once()
+		mockVY.On("AISAConfigureKontrol", "proje-1").Return(false).Once()
+
+		config, err := mockVY.AISAProviderGetir(ctx, "proje-1")
+		assert.NoError(t, err)
+		assert.Nil(t, config)
+		assert.False(t, mockVY.AISAConfigureKontrol(ctx, "proje-1"))
+		mockVY.AssertExpectations(t)
+	})
+
+	t.Run("configured", func(t *testing.T) {
+		expected := &AIProviderYap{ProjectID: "proje-1", Provider: "openrouter", Model: "model-x"}
+		mockVY := &MockVeriYoneticiAI{}
+		mockVY.On("AISAProviderKaydet", "proje-1", "openrouter", "anahtar", "model-x", 0.5, 1024).Return(nil).Once()
+		mockVY.On("AISAProviderGetir", "proje-1").Return(expected, nil).Once()
+		mockVY.On("AISAConfigureKontrol", "proje-1").Return(true).Once()
+
+		assert.NoError(t, mockVY.AISAProviderKaydet(ctx, "proje-1", "openrouter", "anahtar", "model-x", 0.5, 1024))
+		config, err := mockVY.AISAProviderGetir(ctx, "proje-1")
+		assert.NoError(t, err)
+		assert.Same(t, expected, config)
+		assert.True(t, mockVY.AISAConfigureKontrol(ctx, "proje-1"))
+		mockVY.AssertExpectations(t)
+	})
+
+	t.Run("error", func(t *testing.T) {
+		expectedErr := assert.AnError
+		mockVY := &MockVeriYoneticiAI{}
+		mockVY.On("AISAProviderGetir", "proje-1").Return(nil, expectedErr).Once()
+
+		config, err := mockVY.AISAProviderGetir(ctx, "proje-1")
+		assert.Nil(t, config)
+		assert.ErrorIs(t, err, expectedErr)
+		mockVY.AssertExpectations(t)
+	})
 }
 
 // TestSetActiveTask tests the SetActiveTask functionality
