@@ -15,9 +15,9 @@ import (
 const deadlockProje = "Kilitlenme Test Projesi"
 
 // TestConcurrentReadsDoNotDeadlock guards the reads that look tasks up per row
-// (tags, project name). A lookup needs a connection of its own, so it must not run
-// while the read's cursor still holds one: once every pooled connection is held by
-// an open cursor, the lookups wait forever.
+// (tags, project name, task details). A lookup needs a connection of its own, so
+// it must not run while the read's cursor still holds one: once every pooled
+// connection is held by an open cursor, the lookups wait forever.
 func TestConcurrentReadsDoNotDeadlock(t *testing.T) {
 	assertTagsLoaded := func(t *testing.T, tasks []*Gorev) {
 		t.Helper()
@@ -60,6 +60,26 @@ func TestConcurrentReadsDoNotDeadlock(t *testing.T) {
 			check:     assertTagsLoaded,
 			read: func(vy *VeriYonetici, root *Gorev) ([]*Gorev, error) {
 				return vy.TumAltGorevleriGetir(context.Background(), root.ID)
+			},
+		},
+		{
+			name:      "performFTSSearch",
+			wantTasks: 1,
+			check:     assertTagsLoaded,
+			read: func(vy *VeriYonetici, _ *Gorev) ([]*Gorev, error) {
+				db, err := vy.GetDB()
+				if err != nil {
+					return nil, err
+				}
+				results, err := NewSearchEngine(vy, db).performFTSSearch(SearchOptions{Query: "grandchild", MaxResults: 50})
+				if err != nil {
+					return nil, err
+				}
+				tasks := make([]*Gorev, 0, len(results))
+				for _, result := range results {
+					tasks = append(tasks, result.Task)
+				}
+				return tasks, nil
 			},
 		},
 	}

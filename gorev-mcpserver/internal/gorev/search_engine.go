@@ -4,12 +4,14 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"regexp"
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/msenol/gorev/internal/i18n"
 )
@@ -359,58 +361,77 @@ func (se *SearchEngine) performFTSSearch(options SearchOptions) ([]SearchResult,
 		return nil, nil
 	}
 
+	// SQLite only knows the MATCH column of an FTS5 table under the name of the
+	// table itself, so the table goes without an alias here. The table carries the
+	// ID of its task, which is a steadier key than the row numbers of two tables.
 	sqlQuery := `
 		SELECT g.id, g.title, g.description, g.status, g.priority, g.due_date,
 		       g.created_at, g.updated_at, g.project_id, g.parent_id,
 		       COALESCE(p.name, '') as proje_adi,
-		       fts.rank
-		FROM gorevler_fts fts
-		JOIN gorevler g ON fts.rowid = g.rowid
+		       gorevler_fts.rank
+		FROM gorevler_fts
+		JOIN gorevler g ON g.id = gorevler_fts.task_id
 		LEFT JOIN projeler p ON g.project_id = p.id
-		WHERE fts MATCH ?
-		ORDER BY fts.rank
+		WHERE gorevler_fts MATCH ?
+		ORDER BY gorevler_fts.rank
 		LIMIT ?
 	`
 
 	rows, err := se.db.Query(sqlQuery, query, options.MaxResults)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.ftsSearchFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.ftsSearchFailed", map[string]interface{}{"Error": err}))
 	}
-	defer rows.Close()
+	defer func() {
+		_ = rows.Close()
+	}()
 
-	var results []SearchResult
+	// The hits are collected before their tags are looked up: a lookup needs a
+	// pooled connection of its own and must not run under this open cursor.
+	// ftsHit is a matched task together with the rank FTS5 gave it.
+	type ftsHit struct {
+		task Gorev
+		rank float64
+	}
+
+	var hits []ftsHit
 	for rows.Next() {
-		var task Gorev
-		var projeAdi string
-		var rank float64
+		var hit ftsHit
+		// A task without a project or a parent stores NULL there
+		var projeID, parentID sql.NullString
 
 		err := rows.Scan(
-			&task.ID, &task.Title, &task.Description, &task.Status, &task.Priority,
-			&task.DueDate, &task.CreatedAt, &task.UpdatedAt,
-			&task.ProjeID, &task.ParentID, &projeAdi, &rank,
+			&hit.task.ID, &hit.task.Title, &hit.task.Description, &hit.task.Status, &hit.task.Priority,
+			&hit.task.DueDate, &hit.task.CreatedAt, &hit.task.UpdatedAt,
+			&projeID, &parentID, &hit.task.ProjeName, &hit.rank,
 		)
 		if err != nil {
-			log.Printf("%s", i18n.T("error.scanResultFailed", map[string]interface{}{"Error": err}))
-			continue
+			// A row that cannot be read points at a defect. Returning it beats
+			// handing out a search result that silently lacks tasks.
+			return nil, errors.New(i18n.T("error.scanResultFailed", map[string]interface{}{"Error": err}))
 		}
+		hit.task.ProjeID = projeID.String
+		hit.task.ParentID = parentID.String
+		hits = append(hits, hit)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, errors.New(i18n.T("error.ftsSearchFailed", map[string]interface{}{"Error": err}))
+	}
 
-		// Load tags - first get the task details which includes tags
+	var results []SearchResult
+	for _, hit := range hits {
+		task := hit.task
+
+		// Load the tags of the task
 		taskDetail, err := se.veriYonetici.GorevDetay(context.Background(), task.ID)
 		if err == nil && taskDetail != nil {
 			task.Tags = taskDetail.Tags
 		}
 
-		// Calculate relevance score based on FTS rank
-		relevanceScore := se.calculateFTSRelevance(rank, options.Query, &task)
-
-		// Determine matched fields
-		matchedFields := se.getMatchedFields(options.Query, &task)
-
 		results = append(results, SearchResult{
 			Task:           &task,
-			RelevanceScore: relevanceScore,
+			RelevanceScore: se.calculateFTSRelevance(hit.rank, options.Query, &task),
 			MatchType:      "fts",
-			MatchedFields:  matchedFields,
+			MatchedFields:  se.getMatchedFields(options.Query, &task),
 		})
 	}
 
@@ -558,28 +579,37 @@ func min(a, b, c int) int {
 	return c
 }
 
-// prepareFTSQuery prepares the query for FTS5 search
+// prepareFTSQuery turns the query into an FTS5 expression: every run of letters and
+// digits becomes a prefix term, and the terms are OR-ed. The rest of the query is
+// dropped, because FTS5 would read it as syntax: an operator such as NEAR, a column
+// filter such as "title:", or brackets.
 func (se *SearchEngine) prepareFTSQuery(query string) string {
-	query = strings.TrimSpace(query)
-	if query == "" {
-		return ""
-	}
-
-	// Split into words and add wildcard matching
-	words := strings.Fields(query)
-	var ftsTerms []string
-
-	for _, word := range words {
-		// Remove special characters that might break FTS
-		cleaned := strings.Trim(word, `"'*()[]{}`)
-		if len(cleaned) > 0 {
-			// Add wildcard for partial matching
-			ftsTerms = append(ftsTerms, cleaned+"*")
+	var terms []string
+	for _, word := range strings.Fields(query) {
+		for _, term := range searchTerms(word) {
+			terms = append(terms, term+"*")
 		}
 	}
 
 	// Join with OR for broad matching
-	return strings.Join(ftsTerms, " OR ")
+	return strings.Join(terms, " OR ")
+}
+
+// searchTerms returns the runs of letters and digits of a word, leaving out the
+// operators of FTS5: as search terms they would only match the word itself. A
+// combining mark belongs to its letter, as it does for the tokenizer of FTS5.
+func searchTerms(word string) []string {
+	switch strings.ToUpper(word) {
+	case "AND", "OR", "NOT", "NEAR":
+		return nil
+	}
+
+	return strings.FieldsFunc(word, isNotPartOfATerm)
+}
+
+// isNotPartOfATerm reports whether the rune ends a run of a word
+func isNotPartOfATerm(r rune) bool {
+	return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsMark(r)
 }
 
 // calculateFTSRelevance calculates relevance score for FTS results
