@@ -85,10 +85,10 @@ extension-fmt:
 	cd gorev-vscode && npm run format || echo "Format script not available"
 
 extension-lint:
-	cd gorev-vscode && npm run lint || echo "Lint script not available"
+	cd gorev-vscode && npm run lint
 
 extension-package:
-	cd gorev-vscode && npm run package || echo "Package script not available"
+	cd gorev-vscode && npm run package
 
 # Web UI targets (gorev-web)
 web-deps:
