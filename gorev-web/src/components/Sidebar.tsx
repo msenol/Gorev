@@ -59,6 +59,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             {/* All Projects */}
             <button
               onClick={() => onProjectSelect(null)}
+              data-testid="all-projects-button"
               className={`w-full text-left px-3 py-2 rounded-lg transition-colors ${
                 !selectedProject
                   ? 'bg-primary-50 text-primary-700 border border-primary-200'
@@ -79,6 +80,7 @@ const Sidebar: React.FC<SidebarProps> = ({
               <button
                 key={project.id}
                 onClick={() => onProjectSelect(project)}
+                data-testid="project-option"
                 className={`w-full text-left px-3 py-2 rounded-lg transition-colors ${
                   selectedProject?.id === project.id
                     ? 'bg-primary-50 text-primary-700 border border-primary-200'
@@ -109,6 +111,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                 onClick={() => setCreateTaskModalOpen(true)}
                 className="p-1 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100"
                 title="Yeni görev oluştur"
+                data-testid="create-task-button"
               >
                 <Plus className="h-4 w-4" />
               </button>

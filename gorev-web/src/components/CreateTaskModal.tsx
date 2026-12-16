@@ -50,7 +50,7 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
+    <div className="fixed inset-0 z-50 overflow-y-auto" data-testid="create-task-modal">
       <div className="flex min-h-screen items-center justify-center p-4">
         <div className="fixed inset-0 bg-black bg-opacity-25" onClick={onClose} />
 
@@ -81,6 +81,7 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                     <button
                       key={template.id}
                       onClick={() => setSelectedTemplate(template)}
+                      data-testid="template-option"
                       className="text-left p-4 border border-gray-200 rounded-lg hover:border-primary-300 hover:bg-primary-50 transition-colors"
                     >
                       <div className="flex items-center justify-between">
@@ -133,6 +134,7 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                             setFormData({ ...formData, [field.name]: e.target.value })
                           }
                           required={field.required}
+                          data-testid={`field-${field.name}`}
                           className="input-field"
                         >
                           <option value="">Seçiniz...</option>
@@ -150,6 +152,7 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                             setFormData({ ...formData, [field.name]: e.target.value })
                           }
                           required={field.required}
+                          data-testid={`field-${field.name}`}
                           className="input-field"
                         />
                       ) : (
@@ -160,6 +163,7 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                           }
                           required={field.required}
                           rows={field.name === 'aciklama' ? 4 : 2}
+                          data-testid={`field-${field.name}`}
                           className="input-field"
                           placeholder={field.description}
                         />
@@ -186,6 +190,7 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                     <button
                       type="submit"
                       disabled={createMutation.isPending}
+                      data-testid="submit-task-button"
                       className="btn-primary disabled:opacity-50"
                     >
                       {createMutation.isPending ? 'Oluşturuluyor...' : 'Görev Oluştur'}

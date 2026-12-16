@@ -12,11 +12,21 @@ interface TaskCardProps {
 const TaskCard: React.FC<TaskCardProps> = ({ task, onUpdate }) => {
   const [showActions, setShowActions] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  // The title while it is being edited. It is saved once, when the edit is confirmed.
+  const [draftTitle, setDraftTitle] = useState(task.title);
   const [showSubtasks, setShowSubtasks] = useState(false);
 
   const updateMutation = useMutation({
     mutationFn: ({ id, updates }: { id: string; updates: UpdateTaskRequest }) =>
       updateTask(id, updates),
+    onSuccess: () => {
+      onUpdate();
+      setIsEditing(false);
+    },
+  });
+
+  const saveTitleMutation = useMutation({
+    mutationFn: (title: string) => updateTask(task.id, { title }),
     onSuccess: () => {
       onUpdate();
       setIsEditing(false);
@@ -35,6 +45,20 @@ const TaskCard: React.FC<TaskCardProps> = ({ task, onUpdate }) => {
       id: task.id,
       updates: { status },
     });
+  };
+
+  const handleStartEdit = () => {
+    setDraftTitle(task.title);
+    setIsEditing(true);
+    setShowActions(false);
+  };
+
+  const handleSaveTitle = () => {
+    if (draftTitle === task.title) {
+      setIsEditing(false);
+      return;
+    }
+    saveTitleMutation.mutate(draftTitle);
   };
 
   const handleDelete = () => {
@@ -238,10 +262,7 @@ const TaskCard: React.FC<TaskCardProps> = ({ task, onUpdate }) => {
           {showActions && (
             <div className="absolute right-0 top-8 z-10 w-48 bg-white border border-gray-200 rounded-md shadow-lg" data-testid="context-menu">
               <button
-                onClick={() => {
-                  setIsEditing(true);
-                  setShowActions(false);
-                }}
+                onClick={handleStartEdit}
                 className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 flex items-center"
                 data-testid="menu-item-edit"
               >
@@ -272,13 +293,12 @@ const TaskCard: React.FC<TaskCardProps> = ({ task, onUpdate }) => {
                 </label>
                 <input
                   type="text"
-                  value={task.title}
-                  onChange={(e) => {
-                    // Basit başlık güncelleme
-                    updateMutation.mutate({
-                      id: task.id,
-                      updates: { title: e.target.value }
-                    });
+                  value={draftTitle}
+                  onChange={(e) => setDraftTitle(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      handleSaveTitle();
+                    }
                   }}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
                   data-testid="input-title"
@@ -309,8 +329,9 @@ const TaskCard: React.FC<TaskCardProps> = ({ task, onUpdate }) => {
                 İptal
               </button>
               <button
-                onClick={() => setIsEditing(false)}
-                className="px-4 py-2 text-white bg-primary-600 rounded-md hover:bg-primary-700"
+                onClick={handleSaveTitle}
+                disabled={saveTitleMutation.isPending || draftTitle.trim() === ''}
+                className="px-4 py-2 text-white bg-primary-600 rounded-md hover:bg-primary-700 disabled:opacity-50"
                 data-testid="save-button"
               >
                 Kaydet
