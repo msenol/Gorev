@@ -314,8 +314,8 @@ func TestUpdateTaskCount(t *testing.T) {
 	}
 
 	// Initial task count should be 0
-	if ws.TaskCount != 0 {
-		t.Errorf("Expected initial task count 0, got %d", ws.TaskCount)
+	if ws.TaskCount() != 0 {
+		t.Errorf("Expected initial task count 0, got %d", ws.TaskCount())
 	}
 
 	// Update task count
@@ -326,8 +326,8 @@ func TestUpdateTaskCount(t *testing.T) {
 
 	// Task count should still be 0 (no tasks created)
 	updatedWs, _ := wm.GetWorkspaceContext(ws.ID)
-	if updatedWs.TaskCount != 0 {
-		t.Errorf("Expected task count 0 after update, got %d", updatedWs.TaskCount)
+	if updatedWs.TaskCount() != 0 {
+		t.Errorf("Expected task count 0 after update, got %d", updatedWs.TaskCount())
 	}
 }
 
@@ -342,9 +342,7 @@ func TestCleanup(t *testing.T) {
 	}
 
 	// Set last accessed to old time
-	wm.mu.Lock()
-	ws.LastAccessed = time.Now().Add(-2 * time.Hour)
-	wm.mu.Unlock()
+	ws.markAccessedAt(time.Now().Add(-2 * time.Hour))
 
 	// Cleanup workspaces older than 1 hour
 	err = wm.Cleanup(1 * time.Hour)
@@ -454,7 +452,58 @@ func TestConcurrentAccess(t *testing.T) {
 		}()
 	}
 
+	// Concurrent reads of the workspace details, as the API handlers do
+	for i := 0; i < 10; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			workspace, err := wm.GetWorkspaceContext(ws.ID)
+			if err != nil {
+				t.Errorf("Concurrent GetWorkspaceContext failed: %v", err)
+				return
+			}
+			_ = workspace.ToWorkspaceInfo()
+		}()
+	}
+
+	// Concurrent task count updates, which the details above read back
+	for i := 0; i < 10; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := wm.UpdateTaskCount(ws.ID); err != nil {
+				t.Errorf("Concurrent UpdateTaskCount failed: %v", err)
+			}
+		}()
+	}
+
 	wg.Wait()
+}
+
+func TestListWorkspaces_RegistrationOrder(t *testing.T) {
+	// Map iteration order is random, so repeat: a list that follows it cannot pass
+	for i := 0; i < 20; i++ {
+		wm := NewWorkspaceManager()
+		base := time.Now()
+
+		// Inserted out of order; ws-3 and ws-4 share a timestamp and fall back to ID order
+		wm.workspaces["ws-5"] = &WorkspaceContext{ID: "ws-5", CreatedAt: base.Add(4 * time.Second)}
+		wm.workspaces["ws-3"] = &WorkspaceContext{ID: "ws-3", CreatedAt: base.Add(2 * time.Second)}
+		wm.workspaces["ws-1"] = &WorkspaceContext{ID: "ws-1", CreatedAt: base}
+		wm.workspaces["ws-4"] = &WorkspaceContext{ID: "ws-4", CreatedAt: base.Add(2 * time.Second)}
+		wm.workspaces["ws-2"] = &WorkspaceContext{ID: "ws-2", CreatedAt: base.Add(1 * time.Second)}
+
+		want := []string{"ws-1", "ws-2", "ws-3", "ws-4", "ws-5"}
+		workspaces := wm.ListWorkspaces()
+		if len(workspaces) != len(want) {
+			t.Fatalf("Expected %d workspaces, got %d", len(want), len(workspaces))
+		}
+		for idx, ws := range workspaces {
+			if ws.ID != want[idx] {
+				t.Fatalf("Iteration %d: workspaces[%d] = %s, want %s (registration order)", i, idx, ws.ID, want[idx])
+			}
+		}
+	}
 }
 
 func TestWorkspaceIDGeneration(t *testing.T) {

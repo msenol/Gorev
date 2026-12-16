@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"sync"
 	"time"
 
@@ -103,7 +104,7 @@ func (wm *WorkspaceManager) RegisterWorkspaceByID(workspaceID string, name strin
 
 	// Check if workspace already registered
 	if ws, exists := wm.workspaces[workspaceID]; exists {
-		ws.LastAccessed = time.Now()
+		ws.Touch()
 		return ws, nil
 	}
 
@@ -136,9 +137,9 @@ func (wm *WorkspaceManager) RegisterWorkspaceByID(workspaceID string, name strin
 		VeriYonetici: wm.centralizedDB, // Shared DB
 		IsYonetici:   isYonetici,
 		EventEmitter: eventEmitter,
-		LastAccessed: time.Now(),
 		CreatedAt:    time.Now(),
-		TaskCount:    taskCount,
+		lastAccessed: time.Now(),
+		taskCount:    taskCount,
 	}
 
 	wm.workspaces[workspaceID] = workspace
@@ -167,7 +168,7 @@ func (wm *WorkspaceManager) RegisterWorkspace(path string, name string) (*Worksp
 	// Check if workspace already registered
 	if ws, exists := wm.workspaces[workspaceID]; exists {
 		// Update last accessed time
-		ws.LastAccessed = time.Now()
+		ws.Touch()
 		return ws, nil
 	}
 
@@ -232,9 +233,9 @@ func (wm *WorkspaceManager) RegisterWorkspace(path string, name string) (*Worksp
 		VeriYonetici: veriYonetici,
 		IsYonetici:   isYonetici,
 		EventEmitter: eventEmitter,
-		LastAccessed: time.Now(),
 		CreatedAt:    time.Now(),
-		TaskCount:    taskCount,
+		lastAccessed: time.Now(),
+		taskCount:    taskCount,
 	}
 
 	wm.workspaces[workspaceID] = workspace
@@ -253,7 +254,7 @@ func (wm *WorkspaceManager) GetWorkspace(workspaceID string) (any, error) {
 	}
 
 	// Update last accessed time
-	workspace.LastAccessed = time.Now()
+	workspace.Touch()
 	return workspace, nil
 }
 
@@ -279,6 +280,15 @@ func (wm *WorkspaceManager) ListWorkspaces() []*WorkspaceContext {
 	for _, ws := range wm.workspaces {
 		workspaces = append(workspaces, ws)
 	}
+
+	// Map order is random: list workspaces in registration order so that callers,
+	// including the /api/workspaces response, get a stable result
+	sort.Slice(workspaces, func(i, j int) bool {
+		if workspaces[i].CreatedAt.Equal(workspaces[j].CreatedAt) {
+			return workspaces[i].ID < workspaces[j].ID
+		}
+		return workspaces[i].CreatedAt.Before(workspaces[j].CreatedAt)
+	})
 
 	return workspaces
 }
@@ -316,9 +326,7 @@ func (wm *WorkspaceManager) UpdateTaskCount(workspaceID string) error {
 		return err
 	}
 
-	wm.mu.Lock()
-	workspace.TaskCount = taskCount
-	wm.mu.Unlock()
+	workspace.SetTaskCount(taskCount)
 
 	return nil
 }
@@ -330,7 +338,7 @@ func (wm *WorkspaceManager) Cleanup(maxAge time.Duration) error {
 
 	now := time.Now()
 	for id, ws := range wm.workspaces {
-		if now.Sub(ws.LastAccessed) > maxAge {
+		if now.Sub(ws.LastAccessed()) > maxAge {
 			// Close database connection
 			if ws.VeriYonetici != nil {
 				_ = ws.VeriYonetici.Kapat()

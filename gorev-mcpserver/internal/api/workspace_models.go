@@ -1,6 +1,7 @@
 package api
 
 import (
+	"sync"
 	"time"
 
 	"github.com/msenol/gorev/internal/gorev"
@@ -23,9 +24,47 @@ type WorkspaceContext struct {
 	VeriYonetici *gorev.VeriYonetici `json:"-"`             // Database manager (not serialized)
 	IsYonetici   *gorev.IsYonetici   `json:"-"`             // Business logic manager (not serialized)
 	EventEmitter ws.EventEmitter     `json:"-"`             // Event emitter for real-time updates (not serialized)
-	LastAccessed time.Time           `json:"last_accessed"` // Last time this workspace was accessed
 	CreatedAt    time.Time           `json:"created_at"`    // When workspace was registered
-	TaskCount    int                 `json:"task_count"`    // Cached task count for UI
+
+	// mu guards the fields below, which keep changing while the workspace is in use:
+	// lastAccessed on every lookup, taskCount on every update. They are read and
+	// written only through the accessors below.
+	mu           sync.RWMutex
+	lastAccessed time.Time // Last time this workspace was accessed
+	taskCount    int       // Cached task count for UI
+}
+
+// Touch records that the workspace was accessed just now
+func (wc *WorkspaceContext) Touch() {
+	wc.markAccessedAt(time.Now())
+}
+
+// markAccessedAt records an access at the given time
+func (wc *WorkspaceContext) markAccessedAt(at time.Time) {
+	wc.mu.Lock()
+	wc.lastAccessed = at
+	wc.mu.Unlock()
+}
+
+// LastAccessed returns the time the workspace was last accessed
+func (wc *WorkspaceContext) LastAccessed() time.Time {
+	wc.mu.RLock()
+	defer wc.mu.RUnlock()
+	return wc.lastAccessed
+}
+
+// SetTaskCount updates the cached task count
+func (wc *WorkspaceContext) SetTaskCount(count int) {
+	wc.mu.Lock()
+	wc.taskCount = count
+	wc.mu.Unlock()
+}
+
+// TaskCount returns the cached task count
+func (wc *WorkspaceContext) TaskCount() int {
+	wc.mu.RLock()
+	defer wc.mu.RUnlock()
+	return wc.taskCount
 }
 
 // WorkspaceRegistration represents a workspace registration request
@@ -51,8 +90,8 @@ func (wc *WorkspaceContext) ToWorkspaceInfo() *WorkspaceInfo {
 		ID:           wc.ID,
 		Name:         wc.Name,
 		Path:         wc.Path,
-		TaskCount:    wc.TaskCount,
-		LastAccessed: wc.LastAccessed,
+		TaskCount:    wc.TaskCount(),
+		LastAccessed: wc.LastAccessed(),
 		CreatedAt:    wc.CreatedAt,
 	}
 }
