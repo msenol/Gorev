@@ -3,6 +3,7 @@ package api
 import (
 	"crypto/sha256"
 	"fmt"
+	"os"
 	"path/filepath"
 
 	"github.com/gofiber/fiber/v2"
@@ -70,7 +71,16 @@ func (s *APIServer) registerWorkspaceHandler(c *fiber.Ctx) error {
 			})
 		}
 
-		// Register workspace with path (validates path exists)
+		// A path that is not a directory on this machine cannot hold a workspace
+		if info, err := os.Stat(req.Path); err != nil || !info.IsDir() {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+				"success": false,
+				"error":   fmt.Sprintf("workspace path is not a directory: %s", req.Path),
+			})
+		}
+
+		// Register workspace with path. What fails from here on is the setup of
+		// the workspace itself, not the request.
 		workspace, err = s.workspaceManager.RegisterWorkspace(req.Path, req.Name)
 		if err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
@@ -135,6 +145,14 @@ func (s *APIServer) unregisterWorkspaceHandler(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 			"success": false,
 			"error":   "Workspace ID is required",
+		})
+	}
+
+	// A workspace that is not registered cannot be removed
+	if _, err := s.workspaceManager.GetWorkspaceContext(workspaceID); err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"success": false,
+			"error":   err.Error(),
 		})
 	}
 

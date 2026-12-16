@@ -388,7 +388,111 @@ func TestCreateTaskFromTemplateNamesItsProject(t *testing.T) {
 		"template_id": template.ID,
 		"values":      fieldValues(template),
 	})
-	assert.Equal(t, http.StatusInternalServerError, status)
+	assert.Equal(t, http.StatusBadRequest, status)
+}
+
+func TestCreateTaskFromTemplateRejectsWhatItCannotWorkWith(t *testing.T) {
+	server, vy := setupContractTestServer(t)
+	projeID := kaydetProje(t, vy, "Proje A")
+	template := firstTemplate(t, vy)
+	values := fieldValues(template)
+	// A value that leaves out the first required field
+	incomplete := fieldValues(template)
+	delete(incomplete, template.Fields[0].Name)
+
+	tests := []struct {
+		name       string
+		body       map[string]interface{}
+		wantStatus int
+	}{
+		{
+			name:       "a template that does not exist",
+			body:       map[string]interface{}{"template_id": "no-such-template", "values": values, "proje_id": projeID},
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name:       "a required field without a value",
+			body:       map[string]interface{}{"template_id": template.ID, "values": incomplete, "proje_id": projeID},
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:       "values that are left out entirely",
+			body:       map[string]interface{}{"template_id": template.ID, "proje_id": projeID},
+			wantStatus: http.StatusBadRequest,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			status, envelope := callAPI(t, server, "POST", "/api/v1/tasks/from-template", tt.body)
+			assert.Equal(t, tt.wantStatus, status, envelope.Message)
+		})
+	}
+
+	// None of the rejected requests left a task behind
+	tasks, err := vy.GorevListele(context.Background(), nil)
+	require.NoError(t, err)
+	assert.Empty(t, tasks)
+}
+
+// TestMissingResourcesAnswerNotFound goes after every endpoint that addresses a
+// task, a project or a workspace by its ID: a resource that does not exist is
+// answered with 404, not with an error of the server.
+func TestMissingResourcesAnswerNotFound(t *testing.T) {
+	server, vy := setupContractTestServer(t)
+	projeID := kaydetProje(t, vy, "Proje A")
+	taskID := kaydetGorev(t, vy, projeID, "Existing", "", constants.TaskStatusPending, constants.PriorityMedium)
+	otherID := kaydetGorev(t, vy, projeID, "Unrelated", "", constants.TaskStatusPending, constants.PriorityMedium)
+
+	tests := []struct {
+		name   string
+		method string
+		path   string
+		body   map[string]interface{}
+	}{
+		{name: "read a task", method: "GET", path: "/api/v1/tasks/no-such-task"},
+		{name: "update a task", method: "PUT", path: "/api/v1/tasks/no-such-task", body: map[string]interface{}{"status": "devam_ediyor"}},
+		{name: "delete a task", method: "DELETE", path: "/api/v1/tasks/no-such-task"},
+		{name: "create a subtask under a task", method: "POST", path: "/api/v1/tasks/no-such-task/subtasks", body: map[string]interface{}{"title": "Child"}},
+		{name: "change the parent of a task", method: "PUT", path: "/api/v1/tasks/no-such-task/parent", body: map[string]interface{}{"new_parent_id": ""}},
+		{name: "read the hierarchy of a task", method: "GET", path: "/api/v1/tasks/no-such-task/hierarchy"},
+		{name: "add a dependency to a task", method: "POST", path: "/api/v1/tasks/no-such-task/dependencies", body: map[string]interface{}{"kaynak_id": otherID, "baglanti_tipi": "onceki"}},
+		{name: "add a dependency on a task", method: "POST", path: "/api/v1/tasks/" + taskID + "/dependencies", body: map[string]interface{}{"kaynak_id": "no-such-task", "baglanti_tipi": "onceki"}},
+		{name: "remove a dependency of a task", method: "DELETE", path: "/api/v1/tasks/no-such-task/dependencies/" + otherID},
+		{name: "remove a dependency between unrelated tasks", method: "DELETE", path: "/api/v1/tasks/" + taskID + "/dependencies/" + otherID},
+		{name: "activate a project", method: "PUT", path: "/api/v1/projects/no-such-project/activate"},
+		{name: "remove a workspace", method: "DELETE", path: "/api/v1/workspaces/no-such-workspace"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			status, envelope := callAPI(t, server, tt.method, tt.path, tt.body)
+			assert.Equal(t, http.StatusNotFound, status, envelope.Message)
+		})
+	}
+
+	// The bridge names its workspace in a header, which the test calls leave out
+	t.Run("calling a tool that the bridge does not know", func(t *testing.T) {
+		req := httptest.NewRequest("POST", "/api/v1/mcp/no-such-tool", bytes.NewReader([]byte("{}")))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Workspace-Id", "test-workspace")
+		resp, err := server.app.Test(req)
+		require.NoError(t, err)
+		defer func() {
+			_ = resp.Body.Close()
+		}()
+		assert.Equal(t, http.StatusNotFound, resp.StatusCode)
+	})
+
+	t.Run("registering a path that is no directory is a bad request", func(t *testing.T) {
+		status, envelope := callAPI(t, server, "POST", "/api/v1/workspaces/register", map[string]interface{}{
+			"path": filepath.Join(t.TempDir(), "no-such-directory"),
+		})
+		assert.Equal(t, http.StatusBadRequest, status, envelope.Message)
+	})
+
+	// The existing task was left alone by all of it
+	task := readTask(t, server, taskID)
+	assert.Equal(t, "Existing", task.Title)
+	assert.Equal(t, constants.TaskStatusPending, task.Status)
 }
 
 // readTask returns the task with the ID as the REST API reports it

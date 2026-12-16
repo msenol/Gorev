@@ -289,6 +289,39 @@ test.describe('API E2E - Tasks', () => {
   });
 });
 
+// Test requests against resources that do not exist: every endpoint answers 404
+const MISSING = 'non-existent-id-12345';
+type Method = 'get' | 'post' | 'put' | 'delete';
+test.describe('API E2E - Missing Resources', () => {
+  const requests: Array<[Method, string, object | undefined]> = [
+    ['get', `/api/v1/tasks/${MISSING}`, undefined],
+    ['put', `/api/v1/tasks/${MISSING}`, { status: 'beklemede' }],
+    ['delete', `/api/v1/tasks/${MISSING}`, undefined],
+    ['get', `/api/v1/tasks/${MISSING}/hierarchy`, undefined],
+    ['post', `/api/v1/tasks/${MISSING}/subtasks`, { title: 'Child' }],
+    ['put', `/api/v1/tasks/${MISSING}/parent`, { new_parent_id: '' }],
+  ];
+
+  for (const [method, path, data] of requests) {
+    test(`should answer 404 for ${method.toUpperCase()} ${path}`, async ({ request }) => {
+      const response = data ? await request[method](`${API_URL}${path}`, { data }) : await request[method](`${API_URL}${path}`);
+      expect(response.status()).toBe(404);
+    });
+  }
+
+  test('should answer 404 for activating a project that does not exist', async ({ request }) => {
+    const response = await request.put(`${API_URL}/api/v1/projects/${MISSING}/activate`);
+    expect(response.status()).toBe(404);
+  });
+
+  test('should answer 404 for a template that does not exist', async ({ request }) => {
+    const response = await request.post(`${API_URL}/api/v1/tasks/from-template`, {
+      data: { template_id: 'no-such-template', values: {} },
+    });
+    expect(response.status()).toBe(404);
+  });
+});
+
 test.describe('API E2E - Subtasks', () => {
   let parent: Awaited<ReturnType<typeof createTaskFromTemplate>>;
 

@@ -398,6 +398,9 @@ func (s *APIServer) deleteTask(c *fiber.Ctx) error {
 
 	iy := s.getIsYoneticiFromContext(c)
 	ctx := s.getContextFromRequest(c)
+	if err := taskNotFound(ctx, iy.VeriYonetici(), id); err != nil {
+		return err
+	}
 	if err := iy.VeriYonetici().GorevSil(ctx, id); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to delete task with ID %s: %v", id, err))
 	}
@@ -431,9 +434,18 @@ func (s *APIServer) createTaskFromTemplate(c *fiber.Ctx) error {
 		degerler = req.Values
 	}
 
-	// Create task from template using business logic with workspace context
 	iy := s.getIsYoneticiFromContext(c)
 	ctx := s.getContextFromRequest(c)
+	vy := iy.VeriYonetici()
+
+	// The template goes by its ID or by its alias
+	template, err := vy.TemplateIDVeyaAliasIleGetir(ctx, req.TemplateID)
+	if err != nil {
+		return fiber.NewError(fiber.StatusNotFound, fmt.Sprintf("template %s not found", req.TemplateID))
+	}
+	if alan := missingRequiredField(template, degerler); alan != "" {
+		return fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("value for the required field %s of the template is missing", alan))
+	}
 
 	// A project named by the request receives the task. Without one the task goes to
 	// the active project, which the Web UI has no way of setting.
@@ -442,15 +454,18 @@ func (s *APIServer) createTaskFromTemplate(c *fiber.Ctx) error {
 		projeID = req.ProjectID
 	}
 	if projeID != "" {
-		if _, err := iy.VeriYonetici().ProjeGetir(ctx, projeID); err != nil {
+		if _, err := vy.ProjeGetir(ctx, projeID); err != nil {
 			return fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("project %s does not exist", projeID))
 		}
 		if degerler == nil {
 			degerler = make(map[string]string)
 		}
 		degerler["project_id"] = projeID
+	} else if aktifProjeID, err := vy.AktifProjeGetir(ctx); err != nil || aktifProjeID == "" {
+		return fiber.NewError(fiber.StatusBadRequest, "no project is active: activate a project or name one with proje_id")
 	}
 
+	// Create task from template using business logic with workspace context
 	gorev, err := iy.TemplatedenGorevOlustur(ctx, req.TemplateID, degerler)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to create task from template %s: %v", req.TemplateID, err))
@@ -598,6 +613,9 @@ func (s *APIServer) activateProject(c *fiber.Ctx) error {
 
 	iy := s.getIsYoneticiFromContext(c)
 	ctx := s.getContextFromRequest(c)
+	if err := projectNotFound(ctx, iy.VeriYonetici(), projeID); err != nil {
+		return err
+	}
 	if err := iy.VeriYonetici().AktifProjeAyarla(ctx, projeID); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to activate project with ID %s: %v", projeID, err))
 	}
@@ -898,6 +916,9 @@ func (s *APIServer) createSubtask(c *fiber.Ctx) error {
 	// Create subtask using business logic with workspace context
 	iy := s.getIsYoneticiFromContext(c)
 	ctx := s.getContextFromRequest(c)
+	if err := taskNotFound(ctx, iy.VeriYonetici(), parentID); err != nil {
+		return err
+	}
 	gorev, err := iy.AltGorevOlustur(ctx, parentID, req.Title, req.Description, req.Priority, req.DueDate, etiketler)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to create subtask under parent %s: %v", parentID, err))
@@ -927,6 +948,9 @@ func (s *APIServer) changeParent(c *fiber.Ctx) error {
 	// Change parent using business logic with workspace context
 	iy := s.getIsYoneticiFromContext(c)
 	ctx := s.getContextFromRequest(c)
+	if err := taskNotFound(ctx, iy.VeriYonetici(), taskID); err != nil {
+		return err
+	}
 	if err := iy.GorevUstDegistir(ctx, taskID, req.NewParentID); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to change parent for task %s: %v", taskID, err))
 	}
@@ -954,6 +978,9 @@ func (s *APIServer) getHierarchy(c *fiber.Ctx) error {
 	// Get hierarchy using business logic with workspace context
 	iy := s.getIsYoneticiFromContext(c)
 	ctx := s.getContextFromRequest(c)
+	if err := taskNotFound(ctx, iy.VeriYonetici(), taskID); err != nil {
+		return err
+	}
 	hierarchy, err := iy.GorevHiyerarsiGetir(ctx, taskID)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to get hierarchy for task %s: %v", taskID, err))
@@ -1046,6 +1073,13 @@ func (s *APIServer) addDependency(c *fiber.Ctx) error {
 	// Add dependency using business logic with workspace context
 	iy := s.getIsYoneticiFromContext(c)
 	ctx := s.getContextFromRequest(c)
+	// Both ends of the dependency have to exist
+	if err := taskNotFound(ctx, iy.VeriYonetici(), hedefID); err != nil {
+		return err
+	}
+	if err := taskNotFound(ctx, iy.VeriYonetici(), req.KaynakID); err != nil {
+		return err
+	}
 	if _, err := iy.GorevBagimlilikEkle(ctx, req.KaynakID, hedefID, req.BaglantiTipi); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to add dependency from %s to %s: %v", req.KaynakID, hedefID, err))
 	}
@@ -1068,6 +1102,15 @@ func (s *APIServer) removeDependency(c *fiber.Ctx) error {
 	// Remove dependency using VeriYonetici with workspace context
 	iy := s.getIsYoneticiFromContext(c)
 	ctx := s.getContextFromRequest(c)
+	if err := taskNotFound(ctx, iy.VeriYonetici(), hedefID); err != nil {
+		return err
+	}
+	if err := taskNotFound(ctx, iy.VeriYonetici(), kaynakID); err != nil {
+		return err
+	}
+	if err := dependencyNotFound(ctx, iy.VeriYonetici(), hedefID, kaynakID); err != nil {
+		return err
+	}
 	err := iy.VeriYonetici().BaglantiSil(ctx, kaynakID, hedefID)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to remove dependency: %v", err))

@@ -1,6 +1,8 @@
 package api
 
 import (
+	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -103,6 +105,51 @@ func splitTags(list string) []string {
 		}
 	}
 	return tags
+}
+
+// taskNotFound answers with 404 when the workspace does not hold the task with the
+// ID. The returned error is the answer of the handler; nil means the task exists.
+func taskNotFound(ctx context.Context, vy gorev.VeriYoneticiInterface, taskID string) error {
+	if _, err := vy.GorevGetir(ctx, taskID); err != nil {
+		return fiber.NewError(fiber.StatusNotFound, fmt.Sprintf("task with ID %s not found", taskID))
+	}
+	return nil
+}
+
+// projectNotFound answers with 404 when the workspace does not hold the project
+// with the ID. The returned error is the answer of the handler; nil means the
+// project exists.
+func projectNotFound(ctx context.Context, vy gorev.VeriYoneticiInterface, projeID string) error {
+	if _, err := vy.ProjeGetir(ctx, projeID); err != nil {
+		return fiber.NewError(fiber.StatusNotFound, fmt.Sprintf("project with ID %s not found", projeID))
+	}
+	return nil
+}
+
+// dependencyNotFound answers with 404 when the task does not depend on the source
+// task. The returned error is the answer of the handler; nil means it does.
+func dependencyNotFound(ctx context.Context, vy gorev.VeriYoneticiInterface, hedefID, kaynakID string) error {
+	baglantilar, err := vy.BaglantilariGetir(ctx, hedefID)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to find the dependency from %s to %s: %v", kaynakID, hedefID, err))
+	}
+	for _, baglanti := range baglantilar {
+		if baglanti.SourceID == kaynakID && baglanti.TargetID == hedefID {
+			return nil
+		}
+	}
+	return fiber.NewError(fiber.StatusNotFound, fmt.Sprintf("task %s does not depend on task %s", hedefID, kaynakID))
+}
+
+// missingRequiredField returns the first required field of the template that the
+// values do not carry, or "" when they carry all of them.
+func missingRequiredField(template *gorev.GorevTemplate, values map[string]string) string {
+	for _, alan := range template.Fields {
+		if _, ok := values[alan.Name]; alan.Required && !ok {
+			return alan.Name
+		}
+	}
+	return ""
 }
 
 // paging returns the page the request asks for. A limit or offset that the request

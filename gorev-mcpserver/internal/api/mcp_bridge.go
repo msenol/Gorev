@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"regexp"
@@ -73,13 +74,21 @@ func (s *APIServer) handleMCPToolCall(c *fiber.Ctx) error {
 	// Call the appropriate MCP tool handler
 	result, err := s.dispatchMCPTool(handlers, toolName, params, wsCtx)
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": fmt.Sprintf("Tool execution failed: %v", err),
+		status, what := fiber.StatusInternalServerError, "Tool execution failed"
+		if errors.Is(err, errUnknownTool) {
+			status, what = fiber.StatusNotFound, "Unknown tool"
+		}
+		return c.Status(status).JSON(fiber.Map{
+			"error": fmt.Sprintf("%s: %v", what, err),
 		})
 	}
 
 	return c.JSON(result)
 }
+
+// errUnknownTool tells a request for a tool the bridge does not dispatch apart
+// from a tool that failed
+var errUnknownTool = errors.New("unknown tool")
 
 // dispatchMCPTool dispatches MCP tool call to appropriate handler
 func (s *APIServer) dispatchMCPTool(handlers *mcp.Handlers, toolName string, params map[string]interface{}, wsCtx *WorkspaceContext) (interface{}, error) {
@@ -344,7 +353,7 @@ func (s *APIServer) dispatchMCPTool(handlers *mcp.Handlers, toolName string, par
 		return s.dispatchMCPTool(handlers, toolCallName, toolArgs, wsCtx)
 
 	default:
-		return nil, fmt.Errorf(i18n.T("error.unknownTool", map[string]interface{}{"Tool": toolName}))
+		return nil, fmt.Errorf("%w: %s", errUnknownTool, i18n.T("error.unknownTool", map[string]interface{}{"Tool": toolName}))
 	}
 
 	return result, err
