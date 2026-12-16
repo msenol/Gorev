@@ -107,6 +107,7 @@ func TestListTools(t *testing.T) {
 		"gorev_batch_update",
 		"gorev_nlp_query",
 		"gorev_intelligent_create",
+		"gorev_ai",
 		"gorev_file_watch_add",
 		"gorev_file_watch_remove",
 		"gorev_file_watch_list",
