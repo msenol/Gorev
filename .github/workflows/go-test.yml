@@ -45,8 +45,10 @@ jobs:
         working-directory: gorev-mcpserver
         args: --timeout=5m
 
+    # internal/mcp alone takes up to 15 minutes under the race detector, longer than
+    # the default timeout of 10 minutes
     - name: Run tests
-      run: go test -v -race -coverprofile=coverage.txt -covermode=atomic ./...
+      run: go test -v -race -coverprofile=coverage.txt -covermode=atomic -timeout 30m ./...
 
     - name: Upload coverage to Codecov
       uses: codecov/codecov-action@v3
