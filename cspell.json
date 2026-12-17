@@ -441,6 +441,7 @@
     "**/target/**",
     "**/out/**",
     "**/.vscode/**",
+    "**/.vscode-test/**",
     "**/.cache/**",
     "**/vendor/**",
     "**/third-party/**"
