@@ -2,6 +2,7 @@ const assert = require('assert');
 const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
 const { Config } = require('../../dist/utils/config');
+const { parseDueDate } = require('../../dist/utils/date');
 
 suite('Config Test Suite', () => {
   let helper;
@@ -53,6 +54,24 @@ suite('Config Test Suite', () => {
 
       assert(context.globalState.update.calledWithExactly('activeProject', 'p1'));
       assert(context.workspaceState.update.calledWithExactly('filter', 'status'));
+    });
+  });
+
+  suite('parseDueDate', () => {
+    test('reads a calendar date as the local start of that day', () => {
+      const due = parseDueDate('2026-03-14');
+
+      assert.deepStrictEqual(
+        [due.getFullYear(), due.getMonth(), due.getDate(), due.getHours(), due.getMinutes()],
+        [2026, 2, 14, 0, 0]
+      );
+    });
+
+    test('parses a timestamp as is', () => {
+      assert.strictEqual(
+        parseDueDate('2026-03-14T10:30:00Z').toISOString(),
+        '2026-03-14T10:30:00.000Z'
+      );
     });
   });
 });

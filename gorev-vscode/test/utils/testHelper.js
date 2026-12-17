@@ -215,6 +215,28 @@ class TestHelper {
   }
 
   /**
+   * Stub vscode.window.createStatusBarItem to hand out fake items that
+   * record what the extension writes to them. Returns the items created so far.
+   */
+  fakeStatusBarItems() {
+    const items = [];
+    this.sandbox.stub(vscode.window, 'createStatusBarItem').callsFake(() => {
+      const item = {
+        text: '',
+        tooltip: '',
+        command: undefined,
+        backgroundColor: undefined,
+        show: this.sandbox.stub(),
+        hide: this.sandbox.stub(),
+        dispose: this.sandbox.stub(),
+      };
+      items.push(item);
+      return item;
+    });
+    return items;
+  }
+
+  /**
    * Clean up after tests
    */
   cleanup() {

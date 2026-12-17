@@ -3,6 +3,7 @@ const os = require('os');
 const path = require('path');
 const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
+const { createFakeWebviewPanel, lastPosted } = require('../utils/fakeWebviewPanel');
 
 const { initializeL10n } = require('../../dist/utils/l10n');
 const { ExportDialog } = require('../../dist/ui/exportDialog');
@@ -39,7 +40,7 @@ suite('ExportDialog Test Suite', () => {
 
     await initializeL10n({ extensionPath: EXTENSION_ROOT });
 
-    panel = createPanel(sandbox);
+    panel = createFakeWebviewPanel(sandbox);
     send = (message) => panel.onMessage(message);
 
     const context = helper.createMockContext({ extensionUri: vscode.Uri.file(EXTENSION_ROOT) });
@@ -341,33 +342,5 @@ suite('ExportDialog Test Suite', () => {
   }
 
   /** The last message the dialog posted with this command */
-  function posted(command) {
-    const call = panel.webview.postMessage
-      .getCalls()
-      .filter((c) => c.args[0].command === command)
-      .pop();
-    assert(call, `nothing was posted with the command ${command}`);
-    return call.args[0];
-  }
+  const posted = (command) => lastPosted(panel, command);
 });
-
-/** A webview panel that records what the dialog posts and lets a test post to it */
-function createPanel(sandbox) {
-  const panel = {
-    webview: {
-      html: '',
-      postMessage: sandbox.stub().resolves(true),
-      onDidReceiveMessage: (handler) => {
-        panel.onMessage = handler;
-        return { dispose: () => {} };
-      },
-    },
-    onDidDispose: (handler) => {
-      panel.didDispose = handler;
-      return { dispose: () => {} };
-    },
-    dispose: sandbox.stub(),
-  };
-  sandbox.stub(vscode.window, 'createWebviewPanel').returns(panel);
-  return panel;
-}

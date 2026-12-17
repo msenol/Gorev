@@ -59,6 +59,16 @@ suite('Logger Test Suite', () => {
     assert(line.endsWith(`[WARN] {\n  "id": "abc"\n} [object Object]`), line);
   });
 
+  test('writes an error with its stack instead of an empty object', () => {
+    const failure = new TypeError('thing is undefined');
+
+    Logger.error('Failed to update:', failure);
+
+    const [line] = channel.appendLine.firstCall.args;
+    assert(line.includes(`[ERROR] Failed to update: TypeError: thing is undefined`));
+    assert(line.includes('logger.test.js'), 'the stack names where the error was thrown');
+  });
+
   test('logs info, warning and error at the default level but not debug', () => {
     Logger.debug('d');
     Logger.info('i');

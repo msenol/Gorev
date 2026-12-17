@@ -1,7 +1,350 @@
 const assert = require('assert');
+const path = require('path');
+const vscode = require('vscode');
+const TestHelper = require('../utils/testHelper');
+const { initializeL10n } = require('../../dist/utils/l10n');
+const { DragDropController } = require('../../dist/providers/dragDropController');
+const { GroupingStrategy } = require('../../dist/models/treeModels');
+const { DragDataType } = require('../../dist/utils/dragDropTypes');
 
-suite('Migration Suite', () => {
-  test('Test migration completed - placeholder test', () => {
-    assert.strictEqual(true, true);
+const ENGLISH = require('../../l10n/bundle.l10n.json');
+const EXTENSION_ROOT = path.resolve(__dirname, '../..');
+
+function task(id, overrides = {}) {
+  return {
+    id,
+    baslik: `Task ${id}`,
+    aciklama: '',
+    durum: 'beklemede',
+    oncelik: 'orta',
+    olusturma_tarihi: '2026-01-01T00:00:00Z',
+    guncelleme_tarihi: '2026-01-01T00:00:00Z',
+    ...overrides,
+  };
+}
+
+function item(gorev, groupKey) {
+  return { task: gorev, groupKey, parent: groupKey ? { groupKey } : undefined };
+}
+
+const STATUS_GROUP = item(undefined, 'devam_ediyor');
+const PRIORITY_GROUP = item(undefined, 'yuksek');
+const PROJECT_GROUP = item(undefined, 'p2');
+
+function putBody(mockAxios) {
+  return JSON.parse(mockAxios.history.put[0].data);
+}
+
+suite('DragDropController Test Suite', () => {
+  let helper;
+  let sandbox;
+  let client;
+  let mockAxios;
+  let stubs;
+  let controller;
+
+  setup(async () => {
+    helper = new TestHelper();
+    sandbox = helper.sandbox;
+    ({ client, mockAxios } = helper.createMockAPIClient());
+    stubs = helper.setupCommonStubs();
+    await initializeL10n({ extensionPath: EXTENSION_ROOT });
+    controller = new DragDropController(client);
+  });
+
+  teardown(() => {
+    helper.cleanup();
+  });
+
+  suite('handleDrag', () => {
+    test('offers one dragged task under the task mime type', async () => {
+      const transfer = new vscode.DataTransfer();
+
+      await controller.handleDrag([item(task('a'), 'beklemede')], transfer, undefined);
+
+      assert.deepStrictEqual(transfer.get(DragDataType.Task).value, {
+        type: DragDataType.Task,
+        task: task('a'),
+        sourceGroupKey: 'beklemede',
+      });
+      assert.strictEqual(transfer.get(DragDataType.Tasks), undefined);
+    });
+
+    test('offers several dragged tasks under the tasks mime type', async () => {
+      const transfer = new vscode.DataTransfer();
+
+      await controller.handleDrag(
+        [item(task('a'), 'beklemede'), item(task('b'))],
+        transfer,
+        undefined
+      );
+
+      assert.deepStrictEqual(transfer.get(DragDataType.Tasks).value, {
+        type: DragDataType.Tasks,
+        tasks: [task('a'), task('b')],
+        sourceGroupKey: 'beklemede',
+      });
+      assert.strictEqual(transfer.get(DragDataType.Task), undefined);
+    });
+
+    test('offers nothing when the items carry no task', async () => {
+      const transfer = new vscode.DataTransfer();
+
+      await controller.handleDrag([STATUS_GROUP], transfer, undefined);
+
+      assert.strictEqual(transfer.get(DragDataType.Task), undefined);
+      assert.strictEqual(transfer.get(DragDataType.Tasks), undefined);
+    });
+
+    test('declares the mime types it handles', () => {
+      assert.deepStrictEqual(controller.dragMimeTypes, [DragDataType.Task, DragDataType.Tasks]);
+      assert.deepStrictEqual(controller.dropMimeTypes, [DragDataType.Task, DragDataType.Tasks]);
+    });
+  });
+
+  suite('canDrop', () => {
+    function transferWith(gorev) {
+      const transfer = new vscode.DataTransfer();
+      transfer.set(
+        DragDataType.Task,
+        new vscode.DataTransferItem({ type: DragDataType.Task, task: gorev })
+      );
+      return transfer;
+    }
+
+    test('refuses a transfer without task data', () => {
+      assert.strictEqual(controller.canDrop(STATUS_GROUP, new vscode.DataTransfer()), false);
+    });
+
+    test('accepts a status group while grouping by status', () => {
+      assert.strictEqual(controller.canDrop(STATUS_GROUP, transferWith(task('a'))), true);
+    });
+
+    test('refuses a group of a grouping it cannot interpret', () => {
+      controller.setGroupingStrategy(GroupingStrategy.ByTag);
+      try {
+        assert.strictEqual(
+          controller.canDrop(item(undefined, 'ui'), transferWith(task('a'))),
+          false
+        );
+      } finally {
+        controller.setGroupingStrategy(GroupingStrategy.ByStatus);
+      }
+    });
+
+    test('accepts a task target and a root task dropped on empty space', () => {
+      assert.strictEqual(controller.canDrop(item(task('b')), transferWith(task('a'))), true);
+      assert.strictEqual(
+        controller.canDrop(undefined, transferWith(task('a', { parent_id: 'p' }))),
+        true
+      );
+      assert.strictEqual(controller.canDrop(undefined, transferWith(task('a'))), false);
+    });
+  });
+
+  suite('handleDrop', () => {
+    /** Drags the items and returns the transfer the controller filled */
+    async function dragged(...items) {
+      const transfer = new vscode.DataTransfer();
+      await controller.handleDrag(items, transfer, undefined);
+      return transfer;
+    }
+
+    test('changes the status of a task dropped on a status group', async () => {
+      mockAxios.onPut('/tasks/a').reply(200, { success: true });
+
+      await controller.handleDrop(STATUS_GROUP, await dragged(item(task('a'))), undefined);
+
+      assert.deepStrictEqual(putBody(mockAxios), { durum: 'devam_ediyor' });
+      assert(stubs.showErrorMessage.notCalled);
+      assert(stubs.showInformationMessage.notCalled);
+    });
+
+    test('does nothing when the task already has the status of the group', async () => {
+      await controller.handleDrop(
+        STATUS_GROUP,
+        await dragged(item(task('a', { durum: 'devam_ediyor' }))),
+        undefined
+      );
+
+      assert.strictEqual(mockAxios.history.put.length, 0);
+    });
+
+    test('changes the priority on a priority group of the current grouping', async () => {
+      mockAxios.onPut('/tasks/a').reply(200, { success: true });
+      controller.setGroupingStrategy(GroupingStrategy.ByPriority);
+
+      await controller.handleDrop(PRIORITY_GROUP, await dragged(item(task('a'))), undefined);
+
+      assert.deepStrictEqual(putBody(mockAxios), { oncelik: 'yuksek' });
+    });
+
+    test('moves a task to the project of a project group, or out of any project', async () => {
+      mockAxios.onPut('/tasks/a').reply(200, { success: true });
+      controller.setGroupingStrategy(GroupingStrategy.ByProject);
+
+      await controller.handleDrop(
+        PROJECT_GROUP,
+        await dragged(item(task('a', { proje_id: 'p1' }))),
+        undefined
+      );
+      await controller.handleDrop(
+        item(undefined, 'no-project'),
+        await dragged(item(task('a', { proje_id: 'p1' }))),
+        undefined
+      );
+
+      assert.deepStrictEqual(
+        mockAxios.history.put.map((request) => JSON.parse(request.data)),
+        [{ proje_id: 'p2' }, { proje_id: '' }]
+      );
+      assert.strictEqual(stubs.showInformationMessage.callCount, 2);
+      assert(
+        stubs.showInformationMessage.alwaysCalledWithExactly(
+          ENGLISH['dragDrop.taskMoved'].replace('{0}', 'Task a')
+        )
+      );
+    });
+
+    test('does nothing for a group of a grouping it cannot interpret', async () => {
+      controller.setGroupingStrategy(GroupingStrategy.ByTag);
+
+      await controller.handleDrop(item(undefined, 'ui'), await dragged(item(task('a'))), undefined);
+
+      assert.strictEqual(mockAxios.history.put.length, 0);
+    });
+
+    test('makes the task a subtask of the task it is dropped on', async () => {
+      mockAxios.onPut('/tasks/a/parent').reply(200, { success: true });
+      stubs.showQuickPick.resolves({ value: 'make_subtask' });
+
+      await controller.handleDrop(item(task('b')), await dragged(item(task('a'))), undefined);
+
+      const [options] = stubs.showQuickPick.firstCall.args;
+      assert.deepStrictEqual(
+        options.map((option) => option.value),
+        ['make_subtask', 'create_dependency']
+      );
+      assert.deepStrictEqual(putBody(mockAxios), { new_parent_id: 'b' });
+      assert(
+        stubs.showInformationMessage.calledOnceWithExactly(
+          ENGLISH['dragDrop.nowSubtaskOf'].replace('{0}', 'Task a').replace('{1}', 'Task b')
+        )
+      );
+    });
+
+    test('creates a dependency of the chosen type when dropped on a task', async () => {
+      mockAxios.onPost('/tasks/b/dependencies').reply(200, { success: true });
+      stubs.showQuickPick.onFirstCall().resolves({ value: 'create_dependency' });
+      stubs.showQuickPick.onSecondCall().resolves({ value: 'depends_on' });
+
+      await controller.handleDrop(item(task('b')), await dragged(item(task('a'))), undefined);
+
+      assert.deepStrictEqual(
+        stubs.showQuickPick.secondCall.args[0].map((option) => option.value),
+        ['blocks', 'depends_on', 'related']
+      );
+      assert.deepStrictEqual(JSON.parse(mockAxios.history.post[0].data), {
+        kaynak_id: 'a',
+        baglanti_tipi: 'depends_on',
+      });
+    });
+
+    test('reports a circular parent change in the words of the product', async () => {
+      mockAxios
+        .onPut('/tasks/a/parent')
+        .reply(400, { error: true, message: 'dairesel bağımlılık' });
+      stubs.showQuickPick.resolves({ value: 'make_subtask' });
+
+      await controller.handleDrop(item(task('b')), await dragged(item(task('a'))), undefined);
+
+      assert(stubs.showErrorMessage.calledOnceWithExactly(ENGLISH['dragDrop.circularDependency']));
+    });
+
+    test('a subtask dropped on empty space becomes a root task', async () => {
+      mockAxios.onPut('/tasks/a/parent').reply(200, { success: true });
+
+      await controller.handleDrop(
+        undefined,
+        await dragged(item(task('a', { parent_id: 'b' }))),
+        undefined
+      );
+
+      assert.deepStrictEqual(putBody(mockAxios), { new_parent_id: '' });
+      assert(
+        stubs.showInformationMessage.calledOnceWithExactly(
+          ENGLISH['dragDrop.nowRootTask'].replace('{0}', 'Task a')
+        )
+      );
+    });
+
+    test('a root task dropped on empty space stays as it is', async () => {
+      await controller.handleDrop(undefined, await dragged(item(task('a'))), undefined);
+
+      assert.strictEqual(mockAxios.history.put.length, 0);
+    });
+
+    test('refuses to drop a task on itself', async () => {
+      stubs.showQuickPick.resolves({ value: 'make_subtask' });
+
+      await controller.handleDrop(item(task('a')), await dragged(item(task('a'))), undefined);
+
+      assert(stubs.showWarningMessage.calledOnceWithExactly(ENGLISH['dragDrop.cannotSelfDepend']));
+      assert.strictEqual(mockAxios.history.put.length, 0);
+    });
+
+    test('shows the error when the change fails', async () => {
+      mockAxios.onPut('/tasks/a').reply(500, { error: true, message: 'boom' });
+
+      await controller.handleDrop(STATUS_GROUP, await dragged(item(task('a'))), undefined);
+
+      assert(
+        stubs.showErrorMessage.calledOnceWithExactly(
+          ENGLISH['dragDrop.dropFailed'].replace('{0}', 'API Error 500 at /tasks/a: boom')
+        )
+      );
+    });
+
+    test('several tasks dropped on a status group are all updated under a progress bar', async () => {
+      mockAxios.onPut(/\/tasks\/[ab]$/).reply(200, { success: true });
+      sandbox
+        .stub(vscode.window, 'withProgress')
+        .callsFake(async (_options, job) => job({ report: sandbox.stub() }));
+
+      await controller.handleDrop(
+        STATUS_GROUP,
+        await dragged(item(task('a')), item(task('b'))),
+        undefined
+      );
+
+      assert.deepStrictEqual(
+        mockAxios.history.put.map((request) => request.url),
+        ['/tasks/a', '/tasks/b']
+      );
+      assert(
+        stubs.showInformationMessage.calledOnceWithExactly(
+          ENGLISH['dragDrop.tasksMoved'].replace('{0}', '2')
+        )
+      );
+    });
+  });
+
+  suite('configuration', () => {
+    test('respects the allowStatusChange setting', async () => {
+      const config = vscode.workspace.getConfiguration('gorev.dragDrop');
+      await config.update('allowStatusChange', false, vscode.ConfigurationTarget.Global);
+      try {
+        const restricted = new DragDropController(client);
+        const transfer = new vscode.DataTransfer();
+        await restricted.handleDrag([item(task('a'))], transfer, undefined);
+
+        assert.strictEqual(restricted.canDrop(STATUS_GROUP, transfer), false);
+        await restricted.handleDrop(STATUS_GROUP, transfer, undefined);
+
+        assert.strictEqual(mockAxios.history.put.length, 0);
+      } finally {
+        await config.update('allowStatusChange', undefined, vscode.ConfigurationTarget.Global);
+      }
+    });
   });
 });
