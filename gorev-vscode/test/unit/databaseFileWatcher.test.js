@@ -23,18 +23,6 @@ suite('DatabaseFileWatcher Test Suite', () => {
   let requestRefresh;
   let watcher;
 
-  /** A fake file system watcher that hands out the handlers registered on it */
-  function fakeFileSystemWatcher() {
-    const fake = { handlers: {}, dispose: sandbox.stub() };
-    for (const event of EVENTS) {
-      fake[event] = (handler) => {
-        fake.handlers[event] = handler;
-        return { dispose: sandbox.stub() };
-      };
-    }
-    return fake;
-  }
-
   /**
    * Gives the workspace the given folders (the test host has none); returns
    * the stub, whose value a test changes later
@@ -58,12 +46,7 @@ suite('DatabaseFileWatcher Test Suite', () => {
     helper = new TestHelper();
     sandbox = helper.sandbox;
     clock = sandbox.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-    watchers = [];
-    sandbox.stub(vscode.workspace, 'createFileSystemWatcher').callsFake(() => {
-      const fake = fakeFileSystemWatcher();
-      watchers.push(fake);
-      return fake;
-    });
+    watchers = helper.fakeFileSystemWatchers();
     requestRefresh = sandbox.stub().resolves();
     watcher = new DatabaseFileWatcher({ requestRefresh });
   });

@@ -393,6 +393,27 @@ class TestHelper {
   }
 
   /**
+   * Stub vscode.workspace.createFileSystemWatcher to hand out fake watchers
+   * that record the handlers registered on them. Returns the watchers
+   * created so far.
+   */
+  fakeFileSystemWatchers() {
+    const watchers = [];
+    this.sandbox.stub(vscode.workspace, 'createFileSystemWatcher').callsFake(() => {
+      const watcher = { handlers: {}, dispose: this.sandbox.stub() };
+      for (const event of ['onDidChange', 'onDidCreate', 'onDidDelete']) {
+        watcher[event] = (handler) => {
+          watcher.handlers[event] = handler;
+          return { dispose: this.sandbox.stub() };
+        };
+      }
+      watchers.push(watcher);
+      return watcher;
+    });
+    return watchers;
+  }
+
+  /**
    * Clean up after tests
    */
   cleanup() {
