@@ -1163,6 +1163,9 @@ resolution, whatever the option.
 A template is known by its alias and its language, so a file that holds the default
 templates can be imported into a workspace that has them: they are not added twice.
 
+The AI interactions of the file are added for the tasks the import creates, with their
+timestamps. A task that exists already keeps its own, so that a file can be imported again.
+
 A dry run answers with the message `Dry run completed: nothing was imported`: the
 `imported_*` counts are 0 and `conflicts` names what an import with the same options
 would run into. An import that fails in part answers `500` with

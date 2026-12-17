@@ -880,6 +880,10 @@ them.
 A dry run reports the conflicts the import would run into, with the IDs the import would
 give.
 
+The AI interactions of the file (see `include_ai_context` of `gorev_export`) are added for
+the tasks the import creates, with their timestamps. A task that exists already keeps its
+own, whatever the resolution of its conflict, so that a file can be imported again.
+
 **Example**:
 
 ```json
