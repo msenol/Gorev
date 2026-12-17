@@ -17,13 +17,17 @@ interface ApiResponse<T = unknown> {
   total?: number;
 }
 
+/**
+ * The result of a tool call over the MCP bridge: the text the tool
+ * answered, and `isError` when it refused (a missing parameter, a task it
+ * could not find, an AI that is not configured)
+ */
 export interface MCPToolResult {
   content: {
     type: string;
     text: string;
   }[];
-  /** What the server answered, for a caller that reads the result as data */
-  data?: unknown;
+  isError?: boolean;
 }
 
 export interface Task {
@@ -723,285 +727,17 @@ export class ApiClient extends EventEmitter {
     return response.data as { success: boolean; language: string; message: string };
   }
 
-  // Convert API responses to MCP-like format for compatibility
-  async callTool(name: string, params?: Record<string, unknown>): Promise<MCPToolResult> {
-    Logger.info(`[ApiClient] Calling tool: ${name} with params:`, params);
+  /**
+   * Call a tool of the server the way its MCP bridge takes it: the name in
+   * the path and the parameters as the body. Answers the result of the tool,
+   * whose `isError` says that the tool refused; a call the server could not
+   * make at all rejects with an ApiError.
+   */
+  async callTool(name: string, params: Record<string, unknown> = {}): Promise<MCPToolResult> {
+    Logger.info(`[ApiClient] Calling tool: ${name}`, params);
 
-    try {
-      let result: ApiResponse<unknown>;
-
-      switch (name) {
-        case 'gorev_listele':
-          result = await this.getTasks(params as TaskFilter | undefined);
-          return this.convertToMCPFormat(result);
-
-        case 'proje_listele':
-          result = await this.getProjects();
-          return this.convertToMCPFormat(result);
-
-        case 'template_listele':
-          result = await this.getTemplates(params?.kategori as string | undefined);
-          return this.convertToMCPFormat(result);
-
-        case 'templateden_gorev_olustur':
-          result = await this.createTaskFromTemplate(
-            params as unknown as CreateTaskFromTemplateRequest
-          );
-          return this.convertToMCPFormat(result);
-
-        case 'gorev_guncelle':
-          result = await this.updateTask((params as { id: string }).id, {
-            durum: (params as { durum: 'beklemede' | 'devam_ediyor' | 'tamamlandi' }).durum,
-          });
-          return this.convertToMCPFormat(result);
-
-        case 'gorev_duzenle': {
-          // General task update - can update proje_id, durum, oncelik, etc.
-          const { id, ...updateFields } = params as {
-            id: string;
-            proje_id?: string;
-            durum?: string;
-            oncelik?: string;
-          };
-          result = await this.updateTask(id, updateFields as Partial<Task>);
-          return this.convertToMCPFormat(result);
-        }
-
-        case 'gorev_sil':
-          result = await this.deleteTask((params as { id: string }).id);
-          return this.convertToMCPFormat(result);
-
-        case 'gorev_ust_gorev_degistir': {
-          // Change parent task
-          const changeParentParams = params as { gorev_id: string; yeni_ust_gorev_id: string };
-          result = await this.changeParent(
-            changeParentParams.gorev_id,
-            changeParentParams.yeni_ust_gorev_id
-          );
-          return this.convertToMCPFormat(result);
-        }
-
-        case 'gorev_bagimlilik_ekle': {
-          // Add dependency - hedef_id is the task that will have the dependency, kaynak_id is the source
-          const depParams = params as {
-            kaynak_id: string;
-            hedef_id: string;
-            baglanti_tipi?: string;
-          };
-          result = await this.addDependency(depParams.hedef_id, {
-            kaynak_id: depParams.kaynak_id,
-            baglanti_tipi: depParams.baglanti_tipi,
-          });
-          return this.convertToMCPFormat(result);
-        }
-
-        case 'alt_gorev_olustur': {
-          // Create subtask (legacy parameter names)
-          const subtaskParams = params as {
-            ust_gorev_id: string;
-            baslik: string;
-            aciklama?: string;
-            oncelik?: string;
-          };
-          result = await this.createSubtask(subtaskParams.ust_gorev_id, {
-            baslik: subtaskParams.baslik,
-            aciklama: subtaskParams.aciklama,
-            oncelik: subtaskParams.oncelik,
-          });
-          return this.convertToMCPFormat(result);
-        }
-
-        case 'gorev_altgorev_olustur': {
-          // Create subtask (current MCP tool name)
-          const subtaskParams = params as {
-            parent_id: string;
-            baslik: string;
-            aciklama?: string;
-            oncelik?: string;
-            son_tarih?: string;
-            tags?: string;
-          };
-          result = await this.createSubtask(subtaskParams.parent_id, {
-            baslik: subtaskParams.baslik,
-            aciklama: subtaskParams.aciklama,
-            oncelik: subtaskParams.oncelik,
-            son_tarih: subtaskParams.son_tarih,
-            etiketler: subtaskParams.tags,
-          });
-          return this.convertToMCPFormat(result);
-        }
-
-        case 'gorev_hierarchy': {
-          // Unified hierarchy tool (v0.18.0)
-          const action = (params as { action: string }).action;
-          if (action === 'create_subtask') {
-            const hierarchyParams = params as {
-              parent_id: string;
-              title: string;
-              description?: string;
-              priority?: string;
-            };
-            result = await this.createSubtask(hierarchyParams.parent_id, {
-              baslik: hierarchyParams.title,
-              aciklama: hierarchyParams.description,
-              oncelik: hierarchyParams.priority,
-            });
-          } else if (action === 'show') {
-            const hierarchyParams = params as { task_id: string };
-            result = await this.getHierarchy(hierarchyParams.task_id);
-          } else {
-            // change_parent or unknown actions
-            result = {
-              success: false,
-              data: null,
-              message: `Hierarchy action '${action}' not implemented in REST API`,
-            };
-          }
-          return this.convertToMCPFormat(result);
-        }
-
-        case 'proje_olustur':
-          result = await this.createProject(params as { isim: string; tanim?: string });
-          return this.convertToMCPFormat(result);
-
-        case 'aktif_proje': {
-          // Unified active project tool (v0.18.0)
-          const action = (params as { action: string }).action;
-          if (action === 'set') {
-            result = await this.activateProject((params as { project_id: string }).project_id);
-          } else if (action === 'get') {
-            result = await this.getActiveProject();
-          } else if (action === 'clear') {
-            result = await this.removeActiveProject();
-          } else {
-            result = { success: false, data: null, message: `Unknown action: ${action}` };
-          }
-          return this.convertToMCPFormat(result);
-        }
-
-        // Legacy support for old tool names
-        case 'aktif_proje_ayarla':
-          result = await this.activateProject((params as { proje_id: string }).proje_id);
-          return this.convertToMCPFormat(result);
-
-        case 'ozet_goster':
-          result = await this.getSummary();
-          return this.convertToMCPFormat(result);
-
-        case 'gorev_export':
-          result = await this.exportData(params as unknown as ExportRequest);
-          return this.convertToMCPFormat(result);
-
-        case 'gorev_import':
-          result = await this.importData(params as unknown as ImportRequest);
-          return this.convertToMCPFormat(result);
-
-        // Unified context tool (v0.18.0)
-        case 'gorev_context': {
-          const action = (params as { action: string }).action;
-          if (action === 'set_active') {
-            // Set active task for AI context
-            result = { success: true, data: { message: 'Active task set via MCP' } };
-          } else if (action === 'get_active') {
-            result = { success: true, data: null };
-          } else if (action === 'recent') {
-            result = { success: true, data: [] };
-          } else if (action === 'summary') {
-            result = await this.getSummary();
-          } else {
-            result = { success: false, data: null, message: `Unknown action: ${action}` };
-          }
-          return this.convertToMCPFormat(result);
-        }
-
-        // Unified search tool (v0.18.0)
-        case 'gorev_search': {
-          const mode = (params as { mode: string }).mode;
-          if (mode === 'nlp' || mode === 'advanced' || mode === 'history') {
-            // Search requires MCP, redirect to MCP-only warning
-            Logger.warn(`[ApiClient] Tool 'gorev_search' mode '${mode}' requires MCP protocol`);
-            return {
-              content: [
-                {
-                  type: 'text',
-                  text: `Tool 'gorev_search' with mode '${mode}' is only available via MCP protocol, not REST API.`,
-                },
-              ],
-            };
-          }
-          // Fallback for unknown modes
-          return {
-            content: [
-              {
-                type: 'text',
-                text: `Unknown search mode: ${mode}. Use 'nlp', 'advanced', or 'history'.`,
-              },
-            ],
-          };
-        }
-
-        // Legacy MCP-only tools (deprecated in v0.18.0)
-        case 'gorev_set_active':
-        case 'gorev_get_active':
-        case 'gorev_nlp_query':
-        case 'gorev_context_summary':
-        case 'gorev_batch_update':
-          Logger.warn(`[ApiClient] Tool '${name}' is deprecated, use unified tools instead`);
-          return {
-            content: [
-              {
-                type: 'text',
-                text: `Tool '${name}' is deprecated. Use unified tools (gorev_context, gorev_bulk, gorev_search) instead.`,
-              },
-            ],
-          };
-
-        default:
-          throw new Error(`Unsupported tool: ${name}`);
-      }
-    } catch (error) {
-      Logger.error(`[ApiClient] Tool call failed for ${name}:`, error);
-      throw error;
-    }
-  }
-
-  private convertToMCPFormat(apiResponse: ApiResponse<unknown>): MCPToolResult {
-    // Convert API response to MCP tool result format
-    if (apiResponse.success) {
-      return {
-        content: [
-          {
-            type: 'text',
-            text: this.formatDataAsText(apiResponse.data),
-          },
-        ],
-        data: apiResponse.data,
-      };
-    } else {
-      throw new Error(apiResponse.message || 'API call failed');
-    }
-  }
-
-  private formatDataAsText(data: unknown): string {
-    if (Array.isArray(data)) {
-      if (data.length === 0) {
-        return 'No data found.';
-      }
-
-      // Format different types of arrays
-      if (data[0]?.baslik) {
-        // Tasks
-        return this.formatTasks(data);
-      } else if (data[0]?.name && data[0]?.task_count !== undefined) {
-        // Projects (use English field names from API)
-        return this.formatProjects(data);
-      } else if (data[0]?.fields) {
-        // Templates (use English field name from API)
-        return this.formatTemplates(data);
-      }
-    }
-
-    return JSON.stringify(data, null, 2);
+    const response = await this.axiosInstance.post(`/mcp/${name}`, params);
+    return response.data as MCPToolResult;
   }
 
   // Workspace Management API
@@ -1288,95 +1024,5 @@ export class ApiClient extends EventEmitter {
         pricing?: string;
       }[]
     >;
-  }
-
-  // Formatting helpers
-
-  private formatTasks(tasks: Task[]): string {
-    const grouped = tasks.reduce(
-      (acc, task) => {
-        if (!acc[task.durum]) acc[task.durum] = [];
-        acc[task.durum].push(task);
-        return acc;
-      },
-      {} as Record<string, Task[]>
-    );
-
-    const statusLabels = {
-      beklemede: '⏳ Beklemede',
-      devam_ediyor: '🔄 Devam Ediyor',
-      tamamlandi: '✅ Tamamlandı',
-    };
-
-    let output = '## Görev Listesi\n\n';
-
-    for (const [status, tasks] of Object.entries(grouped)) {
-      const label = statusLabels[status as keyof typeof statusLabels] || status;
-      output += `### ${label}\n\n`;
-
-      for (const task of tasks) {
-        const priority = task.oncelik === 'yuksek' ? '🔴' : task.oncelik === 'orta' ? '🟡' : '🟢';
-        output += `- **${task.baslik}** ${priority} (ID: ${task.id})\n`;
-        if (task.aciklama) {
-          output += `  ${task.aciklama}\n`;
-        }
-        if (task.proje_name) {
-          output += `  📁 ${task.proje_name}\n`;
-        }
-        output += '\n';
-      }
-    }
-
-    return output;
-  }
-
-  private formatProjects(projects: Project[]): string {
-    let output = '## Proje Listesi\n\n';
-
-    for (const project of projects) {
-      output += `### ${project.name}\n`;
-      if (project.definition) {
-        output += `${project.definition}\n`;
-      }
-      output += `📊 ${project.task_count} görev\n`;
-      if (project.is_active) {
-        output += '🟢 Aktif proje\n';
-      }
-      output += '\n';
-    }
-
-    return output;
-  }
-
-  private formatTemplates(templates: Template[]): string {
-    let output = "## 📋 Görev Template'leri\n\n";
-
-    const grouped = templates.reduce(
-      (acc, template) => {
-        if (!acc[template.category]) acc[template.category] = [];
-        acc[template.category].push(template);
-        return acc;
-      },
-      {} as Record<string, Template[]>
-    );
-
-    for (const [category, categoryTemplates] of Object.entries(grouped)) {
-      output += `### ${category}\n\n`;
-
-      for (const template of categoryTemplates) {
-        output += `#### ${template.name}\n`;
-        output += `- **ID:** \`${template.id}\`\n`;
-        output += `- **Açıklama:** ${template.definition}\n`;
-        if (template.alias) {
-          output += `- **Alias:** ${template.alias}\n`;
-        }
-        output += '\n';
-      }
-    }
-
-    output +=
-      "\n💡 **Kullanım:** `templateden_gorev_olustur` komutunu template ID'si ve alan değerleriyle kullanın.";
-
-    return output;
   }
 }

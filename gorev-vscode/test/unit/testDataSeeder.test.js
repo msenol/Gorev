@@ -16,6 +16,11 @@ const TEMPLATES = ['bug', 'feature', 'research', 'debt'].map((alias) => ({
   active: true,
 }));
 
+/** The result of a tool that answered `text` */
+function answered(text) {
+  return { content: [{ type: 'text', text }] };
+}
+
 /** A UUID that differs for every call, grouped by a prefix */
 function idFactory(prefix) {
   let count = 0;
@@ -50,19 +55,21 @@ suite('TestDataSeeder Test Suite', () => {
 
     ({ client, mockAxios } = helper.createMockAPIClient());
 
+    // The tools the seeder calls, answered the way the MCP bridge does
     mockAxios.onGet('/templates').reply(200, { success: true, data: TEMPLATES });
     mockAxios
-      .onPost('/projects')
-      .reply(() => [200, { success: true, data: { id: nextProject() } }]);
-    mockAxios.onPut(/\/projects\/[^/]+\/activate$/).reply(200, { success: true, data: {} });
+      .onPost('/mcp/proje_olustur')
+      .reply(() => [200, answered(`✓ Project created\nID: ${nextProject()}`)]);
+    mockAxios.onPost('/mcp/aktif_proje').reply(200, answered('✓ Active project set'));
     mockAxios
-      .onPost('/tasks/from-template')
-      .reply(() => [200, { success: true, data: { id: nextTask(), title: 'T' } }]);
-    mockAxios.onPut(/\/tasks\/[^/]+$/).reply(200, { success: true, data: {} });
-    mockAxios.onPost(/\/tasks\/[^/]+\/dependencies$/).reply(200, { success: true });
+      .onPost('/mcp/templateden_gorev_olustur')
+      .reply(() => [200, answered(`✓ Task created\nID: ${nextTask()}`)]);
+    mockAxios.onPost('/mcp/gorev_duzenle').reply(200, answered('✓ Task updated'));
+    mockAxios.onPost('/mcp/gorev_bagimlilik_ekle').reply(200, answered('✓ Dependency added'));
+    mockAxios.onPost('/mcp/gorev_guncelle').reply(200, answered('✓ Task updated'));
     mockAxios
-      .onPost(/\/tasks\/[^/]+\/subtasks$/)
-      .reply(() => [200, { success: true, data: { id: nextSubtask(), title: 'S' } }]);
+      .onPost('/mcp/gorev_hierarchy')
+      .reply(() => [200, answered(`✓ Subtask created\nID: ${nextSubtask()}`)]);
 
     seeder = new TestDataSeeder(client);
   });
@@ -89,57 +96,80 @@ suite('TestDataSeeder Test Suite', () => {
 
       await seeder.seedTestData();
 
+      // Every call went to the bridge of the server, under the name of a tool
       const posts = TestHelper.sent(mockAxios, 'post');
-      const projectIds = TestHelper.sent(mockAxios, 'post', '/projects').map(
+      assert(posts.every(([url]) => url.startsWith('/mcp/')));
+
+      const projectIds = TestHelper.sent(mockAxios, 'post', '/mcp/proje_olustur').map(
         ([, body]) => body.isim
       );
       assert.strictEqual(projectIds.length, 5);
       assert(projectIds.includes('🔧 Backend API'));
-      assert.deepStrictEqual(
-        TestHelper.sentUrls(mockAxios, 'put').filter((url) => url.endsWith('/activate')),
-        ['/projects/0000000a-0000-4000-8000-000000000001/activate']
-      );
+      // The first project becomes the active one
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'post', '/mcp/aktif_proje'), [
+        ['/mcp/aktif_proje', { action: 'set', proje_id: '0000000a-0000-4000-8000-000000000001' }],
+      ]);
 
-      const createdTasks = TestHelper.sent(mockAxios, 'post', '/tasks/from-template');
+      const createdTasks = TestHelper.sent(mockAxios, 'post', '/mcp/templateden_gorev_olustur');
       assert(createdTasks.length > 10);
       for (const [, body] of createdTasks) {
         assert(TEMPLATES.some((template) => template.id === body.template_id));
         assert.strictEqual(typeof body.degerler, 'object');
       }
+      // A task the seeder puts in its project: the task and the project by id
+      for (const [, body] of TestHelper.sent(mockAxios, 'post', '/mcp/gorev_duzenle')) {
+        assert(body.id.startsWith('0000000b-'));
+        assert(body.project_id.startsWith('0000000a-'));
+      }
 
       // Dependencies between the first tasks, in creation order
-      assert.deepStrictEqual(
-        posts.filter(([url]) => url.endsWith('/dependencies')),
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'post', '/mcp/gorev_bagimlilik_ekle'), [
         [
-          [`/tasks/${taskId(4)}/dependencies`, { kaynak_id: taskId(0), baglanti_tipi: 'blocks' }],
-          [`/tasks/${taskId(5)}/dependencies`, { kaynak_id: taskId(4), baglanti_tipi: 'blocks' }],
-          [
-            `/tasks/${taskId(8)}/dependencies`,
-            { kaynak_id: taskId(7), baglanti_tipi: 'depends_on' },
-          ],
-        ]
-      );
-
-      // Statuses of the tasks at the indexes the seeder picks
-      const statusUpdates = TestHelper.sent(mockAxios, 'put')
-        .filter(([url, body]) => /^\/tasks\/[^/]+$/.test(url) && body.durum)
-        .map(([url, body]) => [url, body.durum]);
-      assert.deepStrictEqual(statusUpdates, [
-        [`/tasks/${taskId(1)}`, 'devam_ediyor'],
-        [`/tasks/${taskId(4)}`, 'devam_ediyor'],
-        [`/tasks/${taskId(7)}`, 'devam_ediyor'],
-        [`/tasks/${taskId(2)}`, 'tamamlandi'],
-        [`/tasks/${taskId(10)}`, 'tamamlandi'],
+          '/mcp/gorev_bagimlilik_ekle',
+          { source_id: taskId(0), target_id: taskId(4), baglanti_tipi: 'blocks' },
+        ],
+        [
+          '/mcp/gorev_bagimlilik_ekle',
+          { source_id: taskId(4), target_id: taskId(5), baglanti_tipi: 'blocks' },
+        ],
+        [
+          '/mcp/gorev_bagimlilik_ekle',
+          { source_id: taskId(7), target_id: taskId(8), baglanti_tipi: 'depends_on' },
+        ],
       ]);
 
-      const subtasks = posts.filter(([url]) => url.endsWith('/subtasks'));
+      // Statuses of the tasks at the indexes the seeder picks
+      const statusUpdates = TestHelper.sent(mockAxios, 'post', '/mcp/gorev_guncelle').map(
+        ([, body]) => [body.id, body.durum]
+      );
+      assert.deepStrictEqual(statusUpdates, [
+        [taskId(1), 'devam_ediyor'],
+        [taskId(4), 'devam_ediyor'],
+        [taskId(7), 'devam_ediyor'],
+        [taskId(2), 'tamamlandi'],
+        [taskId(10), 'tamamlandi'],
+      ]);
+
+      const hierarchy = TestHelper.sent(mockAxios, 'post', '/mcp/gorev_hierarchy').map(
+        ([, body]) => body
+      );
+      const subtasks = hierarchy.filter((body) => body.action === 'create_subtask');
       assert(subtasks.length > 3);
-      for (const [url, body] of subtasks) {
+      for (const body of subtasks) {
         // Under a task, or under the first subtask for a nested one
-        assert(/^\/tasks\/0000000[bc]-/.test(url));
+        assert(/^0000000[bc]-/.test(body.parent_id));
         assert.strictEqual(typeof body.title, 'string');
+        assert.strictEqual(typeof body.priority, 'string');
       }
-      assert(subtasks.some(([url]) => url.startsWith('/tasks/0000000c-')));
+      assert(subtasks.some((body) => body.parent_id.startsWith('0000000c-')));
+
+      // The tasks of the hierarchy test are put under their parents
+      const parents = hierarchy.filter((body) => body.action === 'change_parent');
+      assert(parents.length > 0);
+      for (const body of parents) {
+        assert(body.task_id.startsWith('0000000b-'));
+        assert(body.new_parent_id.startsWith('0000000b-'));
+      }
 
       // One report per stage of the seeding, the last one saying so
       assert.strictEqual(progress.report.callCount, 10);
@@ -148,6 +178,24 @@ suite('TestDataSeeder Test Suite', () => {
         ENGLISH['testData.success'],
       ]);
       assert(helper.stubs.showErrorMessage.notCalled);
+    });
+
+    test('takes a tool that refused as a failed step, and goes on seeding', async () => {
+      // Registered after the routes of the setup, so it answers first
+      mockAxios.onPost('/mcp/proje_olustur').reply(200, {
+        content: [{ type: 'text', text: 'isim is required' }],
+        isError: true,
+      });
+      helper.stubs.showInformationMessage.onFirstCall().resolves(ENGLISH['testData.yesCreate']);
+
+      await seeder.seedTestData();
+
+      // No project came out of it, so none was made active; the tasks went on
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'post', '/mcp/aktif_proje'), []);
+      assert(TestHelper.sent(mockAxios, 'post', '/mcp/templateden_gorev_olustur').length > 10);
+      assert.deepStrictEqual(helper.stubs.showInformationMessage.lastCall.args, [
+        ENGLISH['testData.success'],
+      ]);
     });
 
     test('stops with a message when the templates cannot be loaded', async () => {

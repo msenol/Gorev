@@ -1,4 +1,4 @@
-import { ApiClient, MCPToolResult } from '../api/client';
+import { ApiClient } from '../api/client';
 import { t } from '../utils/l10n';
 import { GorevDurum, GorevOncelik } from '../models/common';
 import { Logger } from '../utils/logger';
@@ -47,6 +47,18 @@ export class TestDataSeeder {
       );
     }
     return id;
+  }
+
+  /**
+   * Run a tool of the server and answer the text it did; a tool that
+   * refuses is a failure of the step it belongs to, like a call that fails
+   */
+  private async runTool(name: string, params: Record<string, unknown>): Promise<string> {
+    const result = await this.apiClient.callTool(name, params);
+    if (result.isError) {
+      throw new Error(result.content[0]?.text ?? name);
+    }
+    return result.content[0]?.text ?? '';
   }
 
   /**
@@ -168,9 +180,8 @@ export class TestDataSeeder {
 
     for (const project of projects) {
       try {
-        const result = await this.apiClient.callTool('proje_olustur', project);
         // ID'yi response'tan çıkar - daha geniş bir regex kullan
-        const responseText = result.content[0].text;
+        const responseText = await this.runTool('proje_olustur', project);
         Logger.debug('Project creation response:', responseText);
 
         // UUID formatında ID ara
@@ -190,7 +201,7 @@ export class TestDataSeeder {
 
     // İlk projeyi aktif yap
     if (projectIds.length > 0) {
-      await this.apiClient.callTool('aktif_proje_ayarla', { proje_id: projectIds[0] });
+      await this.runTool('aktif_proje', { action: 'set', proje_id: projectIds[0] });
     }
 
     return projectIds;
@@ -443,12 +454,10 @@ export class TestDataSeeder {
     ]) {
       for (const task of taskGroup) {
         try {
-          const result = await this.apiClient.callTool('templateden_gorev_olustur', {
+          const responseText = await this.runTool('templateden_gorev_olustur', {
             template_id: task.templateId,
             degerler: task.degerler,
           });
-
-          const responseText = result.content[0].text;
           Logger.debug(`Template task creation response:`, responseText);
 
           const idMatch = responseText.match(
@@ -461,9 +470,9 @@ export class TestDataSeeder {
             // Assign to project if specified
             if (task.projectId) {
               try {
-                await this.apiClient.callTool('gorev_duzenle', {
+                await this.runTool('gorev_duzenle', {
                   id: taskId,
-                  proje_id: task.projectId,
+                  project_id: task.projectId,
                 });
                 Logger.info(`Assigned task to project: ${task.projectId}`);
               } catch (error) {
@@ -496,9 +505,9 @@ export class TestDataSeeder {
     for (const dep of dependencies) {
       if (taskIds[dep.kaynak] && taskIds[dep.hedef]) {
         try {
-          await this.apiClient.callTool('gorev_bagimlilik_ekle', {
-            kaynak_id: taskIds[dep.kaynak],
-            hedef_id: taskIds[dep.hedef],
+          await this.runTool('gorev_bagimlilik_ekle', {
+            source_id: taskIds[dep.kaynak],
+            target_id: taskIds[dep.hedef],
             baglanti_tipi: dep.tip,
           });
         } catch (error) {
@@ -517,7 +526,7 @@ export class TestDataSeeder {
     for (const index of inProgressTasks) {
       if (taskIds[index]) {
         try {
-          await this.apiClient.callTool('gorev_guncelle', {
+          await this.runTool('gorev_guncelle', {
             id: taskIds[index],
             durum: GorevDurum.DevamEdiyor,
           });
@@ -532,7 +541,7 @@ export class TestDataSeeder {
     for (const index of completedTasks) {
       if (taskIds[index]) {
         try {
-          await this.apiClient.callTool('gorev_guncelle', {
+          await this.runTool('gorev_guncelle', {
             id: taskIds[index],
             durum: GorevDurum.Tamamlandi,
           });
@@ -552,43 +561,44 @@ export class TestDataSeeder {
       const subtasks = [
         {
           parent_id: parentTaskIds[3],
-          baslik: 'Hero section mockup',
-          aciklama: 'Ana sayfa hero bölümü için Figma mockup hazırla',
-          oncelik: GorevOncelik.Yuksek,
+          title: 'Hero section mockup',
+          description: 'Ana sayfa hero bölümü için Figma mockup hazırla',
+          priority: GorevOncelik.Yuksek,
           tags: 'design,ui,mockup',
         },
         {
           parent_id: parentTaskIds[3],
-          baslik: 'Responsive grid sistemi',
-          aciklama: 'Bootstrap 5 veya Tailwind CSS ile responsive grid',
-          oncelik: GorevOncelik.Orta,
+          title: 'Responsive grid sistemi',
+          description: 'Bootstrap 5 veya Tailwind CSS ile responsive grid',
+          priority: GorevOncelik.Orta,
           tags: 'frontend,css,responsive',
         },
         {
           parent_id: parentTaskIds[3],
-          baslik: 'Animation ve transitions',
-          aciklama: 'Smooth scroll ve hover effect animasyonları',
-          oncelik: GorevOncelik.Dusuk,
+          title: 'Animation ve transitions',
+          description: 'Smooth scroll ve hover effect animasyonları',
+          priority: GorevOncelik.Dusuk,
           tags: 'frontend,animation,ux',
         },
       ];
 
       for (const subtask of subtasks) {
         try {
-          const result = await this.apiClient.callTool('gorev_altgorev_olustur', subtask);
+          const responseText = await this.runTool('gorev_hierarchy', {
+            action: 'create_subtask',
+            ...subtask,
+          });
 
           // İkinci seviye alt görev ekle
-          if (subtask.baslik === 'Hero section mockup') {
-            const responseText = result.content[0].text;
-            const idMatch = responseText.match(
-              /([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})/i
-            );
-            if (idMatch) {
-              await this.apiClient.callTool('gorev_altgorev_olustur', {
-                parent_id: idMatch[1],
-                baslik: 'Color palette seçimi',
-                aciklama: "Brand guidelines'a uygun renk paleti",
-                oncelik: GorevOncelik.Yuksek,
+          if (subtask.title === 'Hero section mockup') {
+            const firstLevelId = this.extractTaskId(responseText);
+            if (firstLevelId) {
+              await this.runTool('gorev_hierarchy', {
+                action: 'create_subtask',
+                parent_id: firstLevelId,
+                title: 'Color palette seçimi',
+                description: "Brand guidelines'a uygun renk paleti",
+                priority: GorevOncelik.Yuksek,
                 tags: 'design,branding',
               });
             }
@@ -604,24 +614,24 @@ export class TestDataSeeder {
       const subtasks = [
         {
           parent_id: parentTaskIds[4],
-          baslik: 'JWT token implementasyonu',
-          aciklama: 'Access ve refresh token yönetimi',
-          oncelik: GorevOncelik.Yuksek,
-          son_tarih: this.getDateString(3),
+          title: 'JWT token implementasyonu',
+          description: 'Access ve refresh token yönetimi',
+          priority: GorevOncelik.Yuksek,
+          due_date: this.getDateString(3),
           tags: 'backend,security,jwt',
         },
         {
           parent_id: parentTaskIds[4],
-          baslik: 'Password reset flow',
-          aciklama: 'Email ile şifre sıfırlama akışı',
-          oncelik: GorevOncelik.Orta,
+          title: 'Password reset flow',
+          description: 'Email ile şifre sıfırlama akışı',
+          priority: GorevOncelik.Orta,
           tags: 'backend,email,feature',
         },
       ];
 
       for (const subtask of subtasks) {
         try {
-          await this.apiClient.callTool('gorev_altgorev_olustur', subtask);
+          await this.runTool('gorev_hierarchy', { action: 'create_subtask', ...subtask });
         } catch (error) {
           Logger.error('Failed to create subtask:', error);
         }
@@ -664,21 +674,18 @@ export class TestDataSeeder {
 
       for (const task of additionalTasks) {
         try {
-          const result = await this.apiClient.callTool('templateden_gorev_olustur', {
+          const responseText = await this.runTool('templateden_gorev_olustur', {
             template_id: task.templateId,
             degerler: task.degerler,
           });
 
           // Assign to appropriate project if needed
           if (projectIds.length > 2) {
-            const responseText = result.content[0].text;
-            const idMatch = responseText.match(
-              /([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})/i
-            );
-            if (idMatch) {
-              await this.apiClient.callTool('gorev_duzenle', {
-                id: idMatch[1],
-                proje_id: projectIds[2], // Backend API project
+            const taskId = this.extractTaskId(responseText);
+            if (taskId) {
+              await this.runTool('gorev_duzenle', {
+                id: taskId,
+                project_id: projectIds[2], // Backend API project
               });
             }
           }
@@ -690,10 +697,6 @@ export class TestDataSeeder {
       Logger.error('Failed in createAdditionalTemplateExamples:', error);
     }
   }
-
-  // Note: AI context tools (gorev_set_active, gorev_nlp_query, gorev_context_summary,
-  // gorev_batch_update) are MCP-only and not available via REST API.
-  // They are used by AI assistants (Claude, Cursor, etc.), not by VS Code extension.
 
   /**
    * Bugünden itibaren belirtilen gün sayısı kadar sonraki tarihi döndür
@@ -764,8 +767,9 @@ export class TestDataSeeder {
           },
         };
 
-        const result = await this.apiClient.callTool('templateden_gorev_olustur', taskData);
-        const taskId = this.extractTaskId(result);
+        const taskId = this.extractTaskId(
+          await this.runTool('templateden_gorev_olustur', taskData)
+        );
         if (taskId) {
           taskIds.push(taskId);
 
@@ -773,9 +777,9 @@ export class TestDataSeeder {
           const projectId = projectIds[i % projectIds.length];
           if (projectId) {
             try {
-              await this.apiClient.callTool('gorev_duzenle', {
+              await this.runTool('gorev_duzenle', {
                 id: taskId,
-                proje_id: projectId,
+                project_id: projectId,
               });
             } catch {
               // Ignore project assignment errors
@@ -845,8 +849,9 @@ export class TestDataSeeder {
           },
         };
 
-        const result = await this.apiClient.callTool('templateden_gorev_olustur', taskData);
-        const taskId = this.extractTaskId(result);
+        const taskId = this.extractTaskId(
+          await this.runTool('templateden_gorev_olustur', taskData)
+        );
         if (taskId) {
           parentTaskIds.push(taskId);
           taskIds.push(taskId);
@@ -854,9 +859,9 @@ export class TestDataSeeder {
           // Assign to project
           if (projectIds[0]) {
             try {
-              await this.apiClient.callTool('gorev_duzenle', {
+              await this.runTool('gorev_duzenle', {
                 id: taskId,
-                proje_id: projectIds[0],
+                project_id: projectIds[0],
               });
             } catch {
               // Ignore project assignment errors
@@ -896,17 +901,18 @@ export class TestDataSeeder {
             },
           };
 
-          const result = await this.apiClient.callTool('templateden_gorev_olustur', taskData);
-          const taskId = this.extractTaskId(result);
+          const taskId = this.extractTaskId(
+            await this.runTool('templateden_gorev_olustur', taskData)
+          );
           if (taskId) {
             taskIds.push(taskId);
 
             // Assign to project first
             if (projectIds[0]) {
               try {
-                await this.apiClient.callTool('gorev_duzenle', {
+                await this.runTool('gorev_duzenle', {
                   id: taskId,
-                  proje_id: projectIds[0],
+                  project_id: projectIds[0],
                 });
               } catch {
                 // Ignore project assignment errors
@@ -914,9 +920,10 @@ export class TestDataSeeder {
             }
 
             // Set parent relationship
-            await this.apiClient.callTool('gorev_ust_gorev_degistir', {
-              gorev_id: taskId,
-              ust_gorev_id: parentId,
+            await this.runTool('gorev_hierarchy', {
+              action: 'change_parent',
+              task_id: taskId,
+              new_parent_id: parentId,
             });
 
             Logger.debug(`Created subtask: ${subtaskTemplate.title} under parent ${parentId}`);
@@ -934,11 +941,10 @@ export class TestDataSeeder {
   }
 
   /**
-   * Extract task ID from MCP response
+   * Extract the id of the task a tool created from the text it answered
    */
-  private extractTaskId(result: MCPToolResult): string | null {
+  private extractTaskId(responseText: string): string | null {
     try {
-      const responseText = result.content[0].text;
       const idMatch = responseText.match(
         /([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})/i
       );

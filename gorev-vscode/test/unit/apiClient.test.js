@@ -369,40 +369,64 @@ suite('ApiClient Test Suite', () => {
   });
 
   suite('callTool', () => {
-    test('gorev_listele returns the tasks it lists as data, next to the text', async () => {
-      mockAxios.onGet(/^\/tasks\?/).reply(200, { success: true, data: [API_TASK] });
+    const ANSWER = { content: [{ type: 'text', text: '✓ Done' }] };
+    const REFUSAL = { content: [{ type: 'text', text: 'provider is required' }], isError: true };
 
-      const result = await client.callTool('gorev_listele', { tum_projeler: true });
+    test('posts the parameters to the bridge of the server, under the name of the tool', async () => {
+      mockAxios.onPost('/mcp/gorev_ai').reply(200, ANSWER);
 
-      assert.strictEqual(result.isError, undefined);
-      assert.deepStrictEqual(result.data, [TASK]);
-      assert(result.content[0].text.includes('Write the release notes'));
-    });
+      const result = await client.callTool('gorev_ai', { action: 'chat', message: 'hi' });
 
-    test('gorev_guncelle updates the status of the task', async () => {
-      mockAxios.onPut('/tasks/t1').reply(200, { success: true, data: API_TASK });
-
-      await client.callTool('gorev_guncelle', { id: 't1', durum: 'tamamlandi' });
-
-      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put')[0], [
-        '/tasks/t1',
-        { durum: 'tamamlandi' },
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'post'), [
+        ['/mcp/gorev_ai', { action: 'chat', message: 'hi' }],
       ]);
+      assert.deepStrictEqual(result, ANSWER);
     });
 
-    test('proje_olustur creates the project and returns it as text', async () => {
-      mockAxios.onPost('/projects').reply(200, { success: true, data: { id: 'p1', name: 'Web' } });
+    test('sends an empty object of parameters to a tool that takes none', async () => {
+      mockAxios.onPost('/mcp/ozet_goster').reply(200, ANSWER);
 
-      const result = await client.callTool('proje_olustur', { isim: 'Web' });
+      await client.callTool('ozet_goster');
 
-      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'post')[0], ['/projects', { isim: 'Web' }]);
-      assert(result.content[0].text.includes('"id": "p1"'));
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'post'), [['/mcp/ozet_goster', {}]]);
     });
 
-    test('rejects a tool the REST bridge does not know', async () => {
-      await assert.rejects(() => client.callTool('gorev_olustur', {}), /Unsupported tool/);
+    test('answers a tool that refused as its result, not as a failed call', async () => {
+      mockAxios.onPost('/mcp/gorev_ai').reply(200, REFUSAL);
 
-      assert.strictEqual(mockAxios.history.post.length, 0);
+      const result = await client.callTool('gorev_ai', { action: 'configure' });
+
+      assert.strictEqual(result.isError, true);
+      assert.strictEqual(result.content[0].text, 'provider is required');
+    });
+
+    test('rejects with the error of the server when the call fails', async () => {
+      mockAxios.onPost('/mcp/no_such_tool').reply(404, { error: 'Unknown tool: no_such_tool' });
+
+      await assert.rejects(
+        () => client.callTool('no_such_tool'),
+        (error) => {
+          assert.strictEqual(error.statusCode, 404);
+          assert.strictEqual(error.apiError, 'Unknown tool: no_such_tool');
+          return true;
+        }
+      );
+    });
+
+    test('carries the headers of the workspace the bridge needs', async () => {
+      mockAxios.onPost('/mcp/gorev_ai').reply(200, ANSWER);
+      client.setWorkspaceHeaders({
+        workspaceId: 'ws-1',
+        workspacePath: '/work/project',
+        workspaceName: 'project',
+      });
+
+      await client.callTool('gorev_ai', { action: 'configure' });
+
+      const { headers } = mockAxios.history.post[0];
+      assert.strictEqual(headers['X-Workspace-Id'], 'ws-1');
+      assert.strictEqual(headers['X-Workspace-Path'], '/work/project');
+      assert.strictEqual(headers['X-Workspace-Name'], 'project');
     });
   });
 
