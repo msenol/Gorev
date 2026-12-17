@@ -1,6 +1,7 @@
 package i18n
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -90,11 +91,11 @@ func TWithLang(lang string, messageID string, templateData ...map[string]interfa
 	return msg
 }
 
-// T translates a message key with optional template data
-// Backward compatible function - uses default Turkish language
-// New code should prefer TWithLang() for explicit language control
+// T translates a message key with optional template data in the language of the
+// process, the one FromContext names for a context without a language. Code that
+// answers a request uses TWithLang(FromContext(ctx), ...) instead.
 func T(messageID string, templateData ...map[string]interface{}) string {
-	return TWithLang("tr", messageID, templateData...)
+	return TWithLang(FromContext(context.Background()), messageID, templateData...)
 }
 
 // SetLanguage changes the current language
@@ -109,25 +110,23 @@ func SetLanguage(lang string) error {
 	return nil
 }
 
-// GetCurrentLanguage returns the default language code
-// Deprecated: In multi-client architecture, language is per-request
-// This returns the system default only
+// GetCurrentLanguage returns the language of the process, the one T translates in
 func GetCurrentLanguage() string {
-	return "tr" // System default
+	return FromContext(context.Background())
 }
 
 // createLocalizerForLanguage creates a localizer for the specified language
 // This is a helper function used by TWithLang for per-request localization
 func createLocalizerForLanguage(bundle *i18n.Bundle, lang string) *i18n.Localizer {
 	// Validate and normalize language
-	if lang != "en" && lang != "tr" {
-		lang = "tr" // Default to Turkish for unsupported languages
+	if lang != "en" && lang != DefaultLanguage {
+		lang = DefaultLanguage // Default for unsupported languages
 	}
 
 	if lang == "en" {
-		return i18n.NewLocalizer(bundle, "en", "tr") // English with Turkish fallback
+		return i18n.NewLocalizer(bundle, "en", DefaultLanguage) // English with Turkish fallback
 	}
-	return i18n.NewLocalizer(bundle, "tr") // Turkish
+	return i18n.NewLocalizer(bundle, DefaultLanguage) // Turkish
 }
 
 // getLocaleFilePath returns the absolute path to a locale file

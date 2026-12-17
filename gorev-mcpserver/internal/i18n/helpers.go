@@ -3,12 +3,20 @@ package i18n
 import (
 	"context"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/msenol/gorev/internal/constants"
 )
 
 // ==================== CONTEXT HELPERS ====================
+
+// DefaultLanguage is the language used when neither the context nor the process
+// names one.
+const DefaultLanguage = "tr"
+
+// LanguageEnv is the environment variable that sets the language of the process.
+const LanguageEnv = "GOREV_LANG"
 
 // contextKey is a private type for context keys to avoid collisions
 type contextKey string
@@ -24,17 +32,21 @@ func WithLanguage(ctx context.Context, lang string) context.Context {
 	return context.WithValue(ctx, languageKey, lang)
 }
 
-// FromContext extracts the language from context, defaulting to Turkish
+// FromContext returns the language of the request: the one stored in the context,
+// else the one of the process (LanguageEnv), else DefaultLanguage. It is the one
+// rule for the language; TWithLang and T build on it.
 func FromContext(ctx context.Context) string {
-	if ctx == nil {
-		return "tr"
+	if ctx != nil {
+		if lang, ok := ctx.Value(languageKey).(string); ok && lang != "" {
+			return lang
+		}
 	}
 
-	if lang, ok := ctx.Value(languageKey).(string); ok && lang != "" {
+	if lang := os.Getenv(LanguageEnv); lang != "" {
 		return lang
 	}
 
-	return "tr"
+	return DefaultLanguage
 }
 
 // ==================== DRY i18n helper functions ====================

@@ -1,6 +1,7 @@
 package i18n
 
 import (
+	"context"
 	"testing"
 
 	"github.com/msenol/gorev/internal/constants"
@@ -167,13 +168,49 @@ func TestMultipleInitializations(t *testing.T) {
 // Test additional manager.go functions not covered by existing tests
 
 func TestGetCurrentLanguage(t *testing.T) {
-	// Note: GetCurrentLanguage is deprecated in new architecture
-	// It always returns "tr" (system default) regardless of per-request languages
+	// GetCurrentLanguage names the language of the process; a per-request language
+	// stored in a context does not change it
 	err := Initialize("en")
 	assert.NoError(t, err)
 
 	result := GetCurrentLanguage()
-	assert.Equal(t, "tr", result, "GetCurrentLanguage should return system default 'tr' (deprecated function)")
+	assert.Equal(t, "tr", result, "GetCurrentLanguage should return the language of the process")
+}
+
+// TestFromContext pins the one rule for the language: the context, then the
+// process (GOREV_LANG), then Turkish.
+func TestFromContext(t *testing.T) {
+	t.Run("Turkish when nothing names a language", func(t *testing.T) {
+		t.Setenv(LanguageEnv, "")
+		assert.Equal(t, "tr", FromContext(context.Background()))
+	})
+
+	t.Run("the context names the language", func(t *testing.T) {
+		t.Setenv(LanguageEnv, "")
+		assert.Equal(t, "en", FromContext(WithLanguage(context.Background(), "en")))
+	})
+
+	t.Run("the process names the language when the context does not", func(t *testing.T) {
+		t.Setenv(LanguageEnv, "en")
+		assert.Equal(t, "en", FromContext(context.Background()))
+		assert.Equal(t, "tr", FromContext(WithLanguage(context.Background(), "tr")))
+	})
+}
+
+// TestTFollowsTheProcessLanguage pins that T translates in the language of the
+// process, which GOREV_LANG sets
+func TestTFollowsTheProcessLanguage(t *testing.T) {
+	err := Initialize("tr")
+	assert.NoError(t, err)
+
+	data := map[string]interface{}{"Entity": "task", "Error": "test"}
+	t.Setenv(LanguageEnv, "en")
+	assert.Contains(t, T("common.validation.not_found", data), "not found")
+	assert.Equal(t, "en", GetCurrentLanguage())
+
+	t.Setenv(LanguageEnv, "tr")
+	assert.Contains(t, T("common.validation.not_found", data), "bulunamadı")
+	assert.Equal(t, "tr", GetCurrentLanguage())
 }
 
 func TestIsInitialized(t *testing.T) {
@@ -348,13 +385,14 @@ func TestTWithLangTemplateData(t *testing.T) {
 }
 
 func TestTBackwardCompatibility(t *testing.T) {
-	// Test that T() still works and defaults to Turkish
-	err := Initialize("en") // Initialize with English
+	// Initialize does not choose a language; T follows the process, which is
+	// Turkish when GOREV_LANG is unset
+	err := Initialize("en")
 	assert.NoError(t, err)
+	t.Setenv(LanguageEnv, "")
 
-	// T() should still return Turkish (backward compatible)
 	result := T("common.validation.not_found", map[string]interface{}{"Entity": "görev", "Error": "test"})
-	assert.Contains(t, result, "bulunamadı", "T() should default to Turkish for backward compatibility")
+	assert.Contains(t, result, "bulunamadı", "T() should answer in Turkish when GOREV_LANG is unset")
 }
 
 func TestGetCurrentLanguageWithUninitializedManager(t *testing.T) {

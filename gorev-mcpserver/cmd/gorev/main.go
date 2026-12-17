@@ -235,7 +235,7 @@ func detectLanguage() string {
 	}
 
 	// Priority 2: GOREV_LANG environment variable
-	if lang := os.Getenv("GOREV_LANG"); lang != "" {
+	if lang := os.Getenv(i18n.LanguageEnv); lang != "" {
 		if lang == "en" || lang == "tr" {
 			return lang
 		}

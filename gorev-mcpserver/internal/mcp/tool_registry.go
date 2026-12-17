@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"context"
 	"log/slog"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -23,16 +24,18 @@ func NewToolRegistry(handlers *Handlers) *ToolRegistry {
 
 // RegisterAllTools registers all MCP tools with the server
 func (tr *ToolRegistry) RegisterAllTools(s *server.MCPServer) {
-	tr.registerTaskManagementTools(s)
-	tr.registerProjectManagementTools(s)
-	tr.registerTemplateTools(s)
-	tr.registerUnifiedTools(s) // 8 unified tools replacing 27 individual tools
-	tr.registerFileWatcherTools(s)
-	tr.registerAdvancedTools(s)
+	// The descriptions follow the language of the process (GOREV_LANG)
+	lang := i18n.FromContext(context.Background())
+	tr.registerTaskManagementTools(s, lang)
+	tr.registerProjectManagementTools(s, lang)
+	tr.registerTemplateTools(s, lang)
+	tr.registerUnifiedTools(s, lang) // 8 unified tools replacing 27 individual tools
+	tr.registerFileWatcherTools(s, lang)
+	tr.registerAdvancedTools(s, lang)
 }
 
 // registerTaskManagementTools registers core task management tools
-func (tr *ToolRegistry) registerTaskManagementTools(s *server.MCPServer) {
+func (tr *ToolRegistry) registerTaskManagementTools(s *server.MCPServer, lang string) {
 	// Note: gorev_olustur was deprecated in v0.10.0 and removed in v0.11.1
 	// Use templateden_gorev_olustur instead
 
@@ -45,34 +48,34 @@ func (tr *ToolRegistry) registerTaskManagementTools(s *server.MCPServer) {
 			Properties: map[string]interface{}{
 				"status": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam("tr", "durum_filter"),
+					"description": i18n.TParam(lang, "durum_filter"),
 					"enum":        []string{constants.TaskStatusPending, constants.TaskStatusInProgress, constants.TaskStatusCompleted},
 				},
 				"sort": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam("tr", "sirala"),
+					"description": i18n.TParam(lang, "sirala"),
 					"enum":        []string{"due_date_asc", "due_date_desc"},
 				},
 				"filter": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam("tr", "filtre"),
+					"description": i18n.TParam(lang, "filtre"),
 					"enum":        []string{"urgent", "overdue"},
 				},
 				"tag": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam("tr", "etiket"),
+					"description": i18n.TParam(lang, "etiket"),
 				},
 				"all_projects": map[string]interface{}{
 					"type":        "boolean",
-					"description": i18n.TParam("tr", "tum_projeler"),
+					"description": i18n.TParam(lang, "tum_projeler"),
 				},
 				"limit": map[string]interface{}{
 					"type":        "number",
-					"description": i18n.TParam("tr", "limit"),
+					"description": i18n.TParam(lang, "limit"),
 				},
 				"offset": map[string]interface{}{
 					"type":        "number",
-					"description": i18n.TParam("tr", "offset"),
+					"description": i18n.TParam(lang, "offset"),
 				},
 			},
 		},
@@ -87,7 +90,7 @@ func (tr *ToolRegistry) registerTaskManagementTools(s *server.MCPServer) {
 			Properties: map[string]interface{}{
 				"id": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam("tr", "id_field"),
+					"description": i18n.TParam(lang, "id_field"),
 				},
 			},
 			Required: []string{"id"},
@@ -103,16 +106,16 @@ func (tr *ToolRegistry) registerTaskManagementTools(s *server.MCPServer) {
 			Properties: map[string]interface{}{
 				"id": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam("tr", "id_field"),
+					"description": i18n.TParam(lang, "id_field"),
 				},
 				"status": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam("tr", "durum"),
+					"description": i18n.TParam(lang, "durum"),
 					"enum":        constants.GetValidTaskStatuses(),
 				},
 				"priority": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam("tr", "oncelik"),
+					"description": i18n.TParam(lang, "oncelik"),
 					"enum":        constants.GetValidPriorities(),
 				},
 			},
@@ -129,24 +132,24 @@ func (tr *ToolRegistry) registerTaskManagementTools(s *server.MCPServer) {
 			Properties: map[string]interface{}{
 				"id": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam("tr", "id_field"),
+					"description": i18n.TParam(lang, "id_field"),
 				},
 				"title": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam("tr", "baslik"),
+					"description": i18n.TParam(lang, "baslik"),
 				},
 				"description": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam("tr", "aciklama"),
+					"description": i18n.TParam(lang, "aciklama"),
 				},
 				"priority": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam("tr", "oncelik"),
+					"description": i18n.TParam(lang, "oncelik"),
 					"enum":        constants.GetValidPriorities(),
 				},
 				"due_date": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam("tr", "son_tarih"),
+					"description": i18n.TParam(lang, "son_tarih"),
 				},
 			},
 			Required: []string{"id"},
@@ -162,11 +165,11 @@ func (tr *ToolRegistry) registerTaskManagementTools(s *server.MCPServer) {
 			Properties: map[string]interface{}{
 				"id": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TFieldID("tr", "task", "delete"),
+					"description": i18n.TFieldID(lang, "task", "delete"),
 				},
 				"confirm": map[string]interface{}{
 					"type":        "boolean",
-					"description": i18n.TParam("tr", "onay"),
+					"description": i18n.TParam(lang, "onay"),
 				},
 			},
 			Required: []string{"id", "confirm"},
@@ -175,7 +178,7 @@ func (tr *ToolRegistry) registerTaskManagementTools(s *server.MCPServer) {
 }
 
 // registerProjectManagementTools registers project management tools
-func (tr *ToolRegistry) registerProjectManagementTools(s *server.MCPServer) {
+func (tr *ToolRegistry) registerProjectManagementTools(s *server.MCPServer, lang string) {
 	// Proje oluştur
 	s.AddTool(mcp.Tool{
 		Name:        "proje_olustur",
@@ -185,11 +188,11 @@ func (tr *ToolRegistry) registerProjectManagementTools(s *server.MCPServer) {
 			Properties: map[string]interface{}{
 				"name": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TProjectField("tr", "name"),
+					"description": i18n.TProjectField(lang, "name"),
 				},
 				"definition": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TProjectField("tr", "description"),
+					"description": i18n.TProjectField(lang, "description"),
 				},
 			},
 			Required: []string{"name"},
@@ -215,15 +218,15 @@ func (tr *ToolRegistry) registerProjectManagementTools(s *server.MCPServer) {
 			Properties: map[string]interface{}{
 				"project_id": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TFieldID("tr", "project", "unique"),
+					"description": i18n.TFieldID(lang, "project", "unique"),
 				},
 				"limit": map[string]interface{}{
 					"type":        "number",
-					"description": i18n.TTaskCount("return_max", "fifty"),
+					"description": i18n.TTaskCount(lang, "return_max", "fifty"),
 				},
 				"offset": map[string]interface{}{
 					"type":        "number",
-					"description": i18n.TTaskCount("skip", "zero"),
+					"description": i18n.TTaskCount(lang, "skip", "zero"),
 				},
 			},
 			Required: []string{"project_id"},
@@ -234,7 +237,7 @@ func (tr *ToolRegistry) registerProjectManagementTools(s *server.MCPServer) {
 }
 
 // registerTemplateTools registers template-related tools
-func (tr *ToolRegistry) registerTemplateTools(s *server.MCPServer) {
+func (tr *ToolRegistry) registerTemplateTools(s *server.MCPServer, lang string) {
 	// Template listele
 	s.AddTool(mcp.Tool{
 		Name:        "template_listele",
@@ -244,7 +247,7 @@ func (tr *ToolRegistry) registerTemplateTools(s *server.MCPServer) {
 			Properties: map[string]interface{}{
 				"category": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TTemplate("tr", "filter"),
+					"description": i18n.TTemplate(lang, "filter"),
 				},
 			},
 		},
@@ -259,11 +262,11 @@ func (tr *ToolRegistry) registerTemplateTools(s *server.MCPServer) {
 			Properties: map[string]interface{}{
 				constants.ParamTemplateID: map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TTemplate("tr", "template_id"),
+					"description": i18n.TTemplate(lang, "template_id"),
 				},
 				constants.ParamValues: map[string]interface{}{
 					"type":        "object",
-					"description": i18n.TTemplate("tr", "fields"),
+					"description": i18n.TTemplate(lang, "fields"),
 				},
 			},
 			Required: []string{constants.ParamTemplateID, constants.ParamValues},
@@ -278,7 +281,7 @@ func (tr *ToolRegistry) registerTemplateTools(s *server.MCPServer) {
 // - gorev_nlp_query → gorev_search (mode: nlp)
 
 // registerFileWatcherTools registers file watcher tools
-func (tr *ToolRegistry) registerFileWatcherTools(s *server.MCPServer) {
+func (tr *ToolRegistry) registerFileWatcherTools(s *server.MCPServer, lang string) {
 	// Dosya izleme ekle
 	s.AddTool(mcp.Tool{
 		Name:        "gorev_file_watch_add",
@@ -288,11 +291,11 @@ func (tr *ToolRegistry) registerFileWatcherTools(s *server.MCPServer) {
 			Properties: map[string]interface{}{
 				"task_id": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TFieldID("tr", "task", "simple"),
+					"description": i18n.TFieldID(lang, "task", "simple"),
 				},
 				"file_path": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TFilePath("tr", "watch"),
+					"description": i18n.TFilePath(lang, "watch"),
 				},
 			},
 			Required: []string{"task_id", "file_path"},
@@ -308,11 +311,11 @@ func (tr *ToolRegistry) registerFileWatcherTools(s *server.MCPServer) {
 			Properties: map[string]interface{}{
 				"task_id": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TFieldID("tr", "task", "simple"),
+					"description": i18n.TFieldID(lang, "task", "simple"),
 				},
 				"file_path": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TFilePath("tr", "remove"),
+					"description": i18n.TFilePath(lang, "remove"),
 				},
 			},
 			Required: []string{"task_id", "file_path"},
@@ -328,7 +331,7 @@ func (tr *ToolRegistry) registerFileWatcherTools(s *server.MCPServer) {
 			Properties: map[string]interface{}{
 				"task_id": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TFieldID("tr", "task", "simple"),
+					"description": i18n.TFieldID(lang, "task", "simple"),
 				},
 			},
 			Required: []string{"task_id"},
@@ -352,7 +355,7 @@ func (tr *ToolRegistry) registerFileWatcherTools(s *server.MCPServer) {
 // - gorev_filter_profile_save, gorev_filter_profile_load, gorev_filter_profile_list, gorev_filter_profile_delete → gorev_filter_profile
 
 // registerAdvancedTools registers advanced and hierarchy tools
-func (tr *ToolRegistry) registerAdvancedTools(s *server.MCPServer) {
+func (tr *ToolRegistry) registerAdvancedTools(s *server.MCPServer, lang string) {
 	if tr.handlers.debug {
 		slog.Debug("Registering advanced tools")
 	}
@@ -368,7 +371,7 @@ func (tr *ToolRegistry) registerAdvancedTools(s *server.MCPServer) {
 			Properties: map[string]interface{}{
 				"source_id": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TFieldID("tr", "task", "dependent"),
+					"description": i18n.TFieldID(lang, "task", "dependent"),
 				},
 				"target_id": map[string]interface{}{
 					"type":        "string",
@@ -376,7 +379,7 @@ func (tr *ToolRegistry) registerAdvancedTools(s *server.MCPServer) {
 				},
 				"connection_type": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TBatch("tr", "dependency_type"),
+					"description": i18n.TBatch(lang, "dependency_type"),
 					"enum":        constants.GetValidDependencyTypes(),
 				},
 			},
@@ -525,7 +528,7 @@ func (tr *ToolRegistry) registerAdvancedTools(s *server.MCPServer) {
 
 // registerUnifiedTools registers optimized unified handlers
 // This replaces 27 individual tools with 7 unified handlers (37% reduction)
-func (tr *ToolRegistry) registerUnifiedTools(s *server.MCPServer) {
+func (tr *ToolRegistry) registerUnifiedTools(s *server.MCPServer, lang string) {
 	if tr.handlers.debug {
 		slog.Debug("Registering unified tools - 7 tools replacing 27 individual tools")
 	}
@@ -547,7 +550,7 @@ func (tr *ToolRegistry) registerUnifiedTools(s *server.MCPServer) {
 				},
 				"project_id": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam("tr", "project_id"),
+					"description": i18n.TParam(lang, "project_id"),
 				},
 			},
 			Required: []string{"action"},
@@ -572,7 +575,7 @@ func (tr *ToolRegistry) registerUnifiedTools(s *server.MCPServer) {
 				"ids": map[string]interface{}{
 					"type":        "array",
 					"items":       map[string]interface{}{"type": "string"},
-					"description": i18n.TParam("tr", "task_ids"),
+					"description": i18n.TParam(lang, "task_ids"),
 				},
 				"data": map[string]interface{}{
 					"type":        "object",
@@ -600,19 +603,19 @@ func (tr *ToolRegistry) registerUnifiedTools(s *server.MCPServer) {
 				},
 				"task_id": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam("tr", "task_id"),
+					"description": i18n.TParam(lang, "task_id"),
 				},
 				"parent_id": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam("tr", "parent_id"),
+					"description": i18n.TParam(lang, "parent_id"),
 				},
 				"title": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam("tr", "title"),
+					"description": i18n.TParam(lang, "title"),
 				},
 				"description": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam("tr", "description"),
+					"description": i18n.TParam(lang, "description"),
 				},
 			},
 			Required: []string{"action"},
@@ -636,19 +639,19 @@ func (tr *ToolRegistry) registerUnifiedTools(s *server.MCPServer) {
 				},
 				"profile_id": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam("tr", "profile_id"),
+					"description": i18n.TParam(lang, "profile_id"),
 				},
 				"name": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam("tr", "profile_name"),
+					"description": i18n.TParam(lang, "profile_name"),
 				},
 				"filters": map[string]interface{}{
 					"type":        "object",
-					"description": i18n.TParam("tr", "filters"),
+					"description": i18n.TParam(lang, "filters"),
 				},
 				"description": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam("tr", "description"),
+					"description": i18n.TParam(lang, "description"),
 				},
 			},
 			Required: []string{"action"},
@@ -672,7 +675,7 @@ func (tr *ToolRegistry) registerUnifiedTools(s *server.MCPServer) {
 				},
 				"ide_type": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam("tr", "ide_type"),
+					"description": i18n.TParam(lang, "ide_type"),
 					"enum":        []string{"vscode", "cursor", "windsurf", "all"},
 				},
 			},
@@ -697,11 +700,11 @@ func (tr *ToolRegistry) registerUnifiedTools(s *server.MCPServer) {
 				},
 				"task_id": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam("tr", "task_id"),
+					"description": i18n.TParam(lang, "task_id"),
 				},
 				"limit": map[string]interface{}{
 					"type":        "number",
-					"description": i18n.TParam("tr", "limit"),
+					"description": i18n.TParam(lang, "limit"),
 				},
 			},
 			Required: []string{"action"},
@@ -725,11 +728,11 @@ func (tr *ToolRegistry) registerUnifiedTools(s *server.MCPServer) {
 				},
 				"query": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam("tr", "query"),
+					"description": i18n.TParam(lang, "query"),
 				},
 				"filters": map[string]interface{}{
 					"type":        "object",
-					"description": i18n.TParam("tr", "filters"),
+					"description": i18n.TParam(lang, "filters"),
 				},
 			},
 			Required: []string{"mode"},

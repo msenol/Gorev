@@ -494,17 +494,19 @@ func (s *APIServer) getIsYoneticiFromContext(c *fiber.Ctx) *gorev.IsYonetici {
 	return iy
 }
 
-// getContextFromRequest extracts language from request and creates language-aware context
+// getContextFromRequest stores the language of the request in the context when the
+// Accept-Language header names a supported one. Without it the context carries no
+// language, and i18n.FromContext answers with the language of the process.
 func (s *APIServer) getContextFromRequest(c *fiber.Ctx) context.Context {
-	lang := c.Get("Accept-Language", "tr")
+	lang := c.Get("Accept-Language")
 	// Simple language code extraction (take first 2 chars)
 	if len(lang) >= 2 {
 		lang = lang[:2]
 	}
-	if lang != "tr" && lang != "en" {
-		lang = "tr" // default fallback
+	if lang == "tr" || lang == "en" {
+		return i18n.WithLanguage(c.UserContext(), lang)
 	}
-	return i18n.WithLanguage(c.UserContext(), lang)
+	return c.UserContext()
 }
 
 // getProjects retrieves all projects

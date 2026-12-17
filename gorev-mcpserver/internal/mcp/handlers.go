@@ -12,7 +12,6 @@ import (
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/msenol/gorev/internal/ai"
 	"github.com/msenol/gorev/internal/constants"
-	contextutil "github.com/msenol/gorev/internal/context"
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
 	"golang.org/x/text/cases"
@@ -99,13 +98,11 @@ func (h *Handlers) Close() error {
 	return nil
 }
 
-// extractLanguage extracts language preference with fallback priority:
-// 1. Environment variable GOREV_LANG (set by MCP client)
-// 2. Default "tr"
-// Note: context.Context not available in MCP handler signatures, so we use env var
+// extractLanguage returns the language of an MCP tool call: the MCP handler
+// signature carries no context, so it is the language of the process (GOREV_LANG),
+// the one rule of i18n.FromContext.
 func (h *Handlers) extractLanguage() string {
-	// Use context.Background() to trigger env var fallback in GetLanguage
-	return contextutil.GetLanguage(context.Background())
+	return i18n.FromContext(context.Background())
 }
 
 // gorevResponseSizeEstimate bir görev için tahmini response boyutunu hesaplar

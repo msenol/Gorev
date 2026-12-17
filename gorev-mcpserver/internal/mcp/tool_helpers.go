@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -151,7 +152,7 @@ func NewErrorFormatter() *ErrorFormatter {
 
 // FormatNotFoundError formats "not found" errors consistently
 func (ef *ErrorFormatter) FormatNotFoundError(entityType, id string) *mcp.CallToolResult {
-	return mcp.NewToolResultError(i18n.TEntityNotFoundByID("tr", entityType, id))
+	return mcp.NewToolResultError(i18n.TEntityNotFoundByID(i18n.FromContext(context.Background()), entityType, id))
 }
 
 // FormatOperationError formats operation errors consistently
@@ -165,7 +166,7 @@ func (ef *ErrorFormatter) FormatOperationError(operation string, err error) *mcp
 
 // FormatValidationError formats validation errors consistently
 func (ef *ErrorFormatter) FormatValidationError(message string) *mcp.CallToolResult {
-	return mcp.NewToolResultError(i18n.TValidation("tr", "validation_error", "", map[string]interface{}{
+	return mcp.NewToolResultError(i18n.TValidation(i18n.FromContext(context.Background()), "validation_error", "", map[string]interface{}{
 		"Message": message,
 	}))
 }
@@ -220,7 +221,8 @@ type CommonValidators struct {
 // NewCommonValidators creates a new common validators instance
 func NewCommonValidators() *CommonValidators {
 	return &CommonValidators{
-		paramValidator: NewParameterValidator("tr"), // Default to Turkish
+		// The validators answer in the language of the process
+		paramValidator: NewParameterValidator(i18n.FromContext(context.Background())),
 		errorFormatter: NewErrorFormatter(),
 	}
 }
