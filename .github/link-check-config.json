@@ -1,7 +1,7 @@
 {
   "ignorePatterns": [
     {
-      "pattern": "^#"
+      "pattern": "^#-"
     },
     {
       "pattern": "^https://github.com/msenol/[Gg]orev/(issues|discussions|releases|blob|tree)"
