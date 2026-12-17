@@ -17,6 +17,13 @@ export interface DebouncedFunction<T extends (...args: any[]) => any> {
   pending(): boolean;
 }
 
+/** The promise of a call that has not run yet, and how to settle it */
+interface PendingCall<T> {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+  reject: (reason: unknown) => void;
+}
+
 /**
  * Creates a debounced version of the provided function
  * @param func Function to debounce
@@ -37,10 +44,8 @@ export function debounce<T extends (...args: any[]) => any>(
   let result: ReturnType<T> | undefined;
   let isInvoking = false;
 
-  // Promise tracking for async support
-  let resolvePromise: ((value: ReturnType<T>) => void) | undefined;
-  let rejectPromise: ((reason: unknown) => void) | undefined;
-  let activePromise: Promise<ReturnType<T>> | undefined;
+  // The call waiting for the trailing edge, and the promise it will settle
+  let waiting: PendingCall<ReturnType<T>> | undefined;
 
   function shouldInvoke(time: number): boolean {
     if (lastCallTime === undefined) return true;
@@ -53,22 +58,12 @@ export function debounce<T extends (...args: any[]) => any>(
     return false;
   }
 
-  function resolvePending(value: ReturnType<T>): void {
-    if (resolvePromise) {
-      resolvePromise(value);
+  /** Settles the call that is waiting, if any, and forgets it */
+  function settleWaiting(settle: (call: PendingCall<ReturnType<T>>) => void): void {
+    if (waiting) {
+      settle(waiting);
     }
-    resolvePromise = undefined;
-    rejectPromise = undefined;
-    activePromise = undefined;
-  }
-
-  function rejectPending(reason: unknown): void {
-    if (rejectPromise) {
-      rejectPromise(reason);
-    }
-    resolvePromise = undefined;
-    rejectPromise = undefined;
-    activePromise = undefined;
+    waiting = undefined;
   }
 
   function invokeFunc(): ReturnType<T> {
@@ -87,15 +82,14 @@ export function debounce<T extends (...args: any[]) => any>(
     }
   }
 
-  function leadingEdge(): ReturnType<T> | undefined {
+  /** Starts a cycle: the leading edge of a call that runs now */
+  function startCycle(): void {
     lastCallTime = Date.now();
     lastInvokeTime = lastCallTime;
 
     if (maxWait !== undefined) {
       maxTimeoutId = setTimeout(timerExpired, maxWait);
     }
-
-    return immediate ? invokeFunc() : result;
   }
 
   function timerExpired(): void {
@@ -112,9 +106,9 @@ export function debounce<T extends (...args: any[]) => any>(
 
     if (lastArgs) {
       try {
-        resolvePending(invokeFunc());
+        settleWaiting((call) => call.resolve(invokeFunc()));
       } catch (error) {
-        rejectPending(error);
+        settleWaiting((call) => call.reject(error));
       }
     }
 
@@ -135,7 +129,7 @@ export function debounce<T extends (...args: any[]) => any>(
       maxTimeoutId = undefined;
     }
 
-    rejectPending(new Error('Debounced function cancelled'));
+    settleWaiting((call) => call.reject(new Error('Debounced function cancelled')));
 
     lastCallTime = undefined;
     lastArgs = undefined;
@@ -149,11 +143,11 @@ export function debounce<T extends (...args: any[]) => any>(
 
       if (lastArgs) {
         try {
-          const invokeResult = invokeFunc();
-          resolvePending(invokeResult);
-          return invokeResult;
+          const result = invokeFunc();
+          settleWaiting((call) => call.resolve(result));
+          return result;
         } catch (error) {
-          rejectPending(error);
+          settleWaiting((call) => call.reject(error));
           throw error;
         }
       }
@@ -172,32 +166,34 @@ export function debounce<T extends (...args: any[]) => any>(
     lastArgs = args;
     lastCallTime = time;
 
-    // Return existing promise if one is active
-    if (activePromise && !isInvokeNow) {
-      return activePromise;
+    // Calls during the wait share the promise of the call that is waiting
+    if (waiting && !isInvokeNow) {
+      return waiting.promise;
     }
 
-    // Create new promise for this invocation
-    const promise = new Promise<ReturnType<T>>((resolve, reject) => {
-      resolvePromise = resolve;
-      rejectPromise = reject;
+    // The promise of this call, settled once the function has run for it
+    let resolve!: (value: ReturnType<T>) => void;
+    let reject!: (reason: unknown) => void;
+    const promise = new Promise<ReturnType<T>>((res, rej) => {
+      resolve = res;
+      reject = rej;
     });
-    activePromise = promise;
+    waiting = { promise, resolve, reject };
 
     if (isInvokeNow) {
       if (timeoutId === undefined) {
-        try {
-          const invokeResult = leadingEdge();
-          if (!immediate && resolvePromise) {
-            // For non-immediate mode, we need to wait for trailing edge
-            timeoutId = setTimeout(timerExpired, delay);
-          } else if (immediate && resolvePromise) {
-            // Immediate mode: the call has run, resolve with its result
-            // (undefined for a function that returns nothing)
-            resolvePending(invokeResult as ReturnType<T>);
+        startCycle();
+        if (immediate) {
+          // The call has run: settle with its result, which is undefined
+          // for a function that returns nothing
+          try {
+            settleWaiting((call) => call.resolve(invokeFunc()));
+          } catch (error) {
+            settleWaiting((call) => call.reject(error));
           }
-        } catch (error) {
-          rejectPending(error);
+        } else {
+          // For non-immediate mode, we need to wait for trailing edge
+          timeoutId = setTimeout(timerExpired, delay);
         }
       }
     } else {
