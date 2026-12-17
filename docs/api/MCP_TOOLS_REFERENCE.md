@@ -20,48 +20,48 @@ Essential operations for task management, templates, projects, and dependencies.
 
 #### Templates (2)
 
-6. `template_listele` - List available templates
-7. `templateden_gorev_olustur` - Create task from template
+1. `template_listele` - List available templates
+2. `templateden_gorev_olustur` - Create task from template
 
 #### Projects (3)
 
-8. `proje_listele` - List all projects
-9. `proje_olustur` - Create new project
-10. `proje_gorevleri` - List tasks in project
+1. `proje_listele` - List all projects
+2. `proje_olustur` - Create new project
+3. `proje_gorevleri` - List tasks in project
 
 #### Dependencies (1)
 
-11. `gorev_bagimlilik_ekle` - Add task dependency relationship
+1. `gorev_bagimlilik_ekle` - Add task dependency relationship
 
 ### UNIFIED TOOLS (7)
 
 Consolidated handlers that replace multiple specialized tools through action-based routing.
 
-12. `aktif_proje` - Active project management (set|get|clear)
-13. `gorev_bulk` - Bulk operations (transition|tag|update)
-14. `gorev_hierarchy` - Task hierarchy operations (create_subtask|change_parent|show)
-15. `gorev_filter_profile` - Filter profile management (save|load|list|delete)
-16. `gorev_ide` - IDE extension management (detect|install|uninstall|status|update)
-17. `gorev_context` - AI context management (set_active|get_active|recent|summary)
-18. `gorev_search` - Task search (nlp|advanced|history)
+1. `aktif_proje` - Active project management (set|get|clear)
+2. `gorev_bulk` - Bulk operations (transition|tag|update)
+3. `gorev_hierarchy` - Task hierarchy operations (create_subtask|change_parent|show)
+4. `gorev_filter_profile` - Filter profile management (save|load|list|delete)
+5. `gorev_ide` - IDE extension management (detect|install|uninstall|status|update)
+6. `gorev_context` - AI context management (set_active|get_active|recent|summary)
+7. `gorev_search` - Task search (nlp|advanced|history)
 
 ### FILE WATCHER TOOLS (4)
 
 Individual tools for file watching operations.
 
-19. `gorev_file_watch_add` - Add file path to watch
-20. `gorev_file_watch_remove` - Remove file path from watch
-21. `gorev_file_watch_list` - List active file watches
-22. `gorev_file_watch_stats` - Show file watch statistics
+1. `gorev_file_watch_add` - Add file path to watch
+2. `gorev_file_watch_remove` - Remove file path from watch
+3. `gorev_file_watch_list` - List active file watches
+4. `gorev_file_watch_stats` - Show file watch statistics
 
 ### SPECIAL TOOLS (4)
 
 Advanced features for summaries, data management, and AI-powered operations.
 
-23. `ozet_goster` - Show workspace summary with HTML dashboard
-24. `gorev_suggestions` - Get AI-powered task suggestions
-25. `gorev_export` - Export tasks to various formats
-26. `gorev_import` - Import tasks from external sources
+1. `ozet_goster` - Show workspace summary with HTML dashboard
+2. `gorev_suggestions` - Get AI-powered task suggestions
+3. `gorev_export` - Export tasks to various formats
+4. `gorev_import` - Import tasks from external sources
 
 > **Template Aliases**: `bug`, `feature`, `research`, `refactor`, `test`, `doc`
 

@@ -227,10 +227,10 @@ npx @mehmetsenol/gorev-mcp-server --version
 
 1. **Initialize workspace**:
 
-```bash
-cd /path/to/your/project
-npx @mehmetsenol/gorev-mcp-server init
-```
+   ```bash
+   cd /path/to/your/project
+   npx @mehmetsenol/gorev-mcp-server init
+   ```
 
 2. **Create MCP config** (see examples above for your IDE)
 
@@ -309,9 +309,9 @@ Create a bug task using the bug template for login issue
 
 1. **Check NPM installation**:
 
-```bash
-npx @mehmetsenol/gorev-mcp-server --version
-```
+   ```bash
+   npx @mehmetsenol/gorev-mcp-server --version
+   ```
 
 2. **Verify config syntax** (JSON must be valid)
 
@@ -323,9 +323,9 @@ npx @mehmetsenol/gorev-mcp-server --version
 
 1. **Initialize workspace**:
 
-```bash
-npx @mehmetsenol/gorev-mcp-server init
-```
+   ```bash
+   npx @mehmetsenol/gorev-mcp-server init
+   ```
 
 2. **Check GOREV_DB_PATH** if using custom path
 

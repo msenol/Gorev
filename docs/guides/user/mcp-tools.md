@@ -20,36 +20,36 @@ Gorev'in sağladığı 48 MCP tool'unun detaylı açıklaması.
 
 ### Subtask Yönetimi (v0.8.0+)
 
-8. [gorev_altgorev_olustur](#gorev_altgorev_olustur) - Alt görev oluşturma
-9. [gorev_ust_degistir](#gorev_ust_degistir) - Görevin üst görevini değiştirme
-10. [gorev_hiyerarsi_goster](#gorev_hiyerarsi_goster) - Görev hiyerarşisini gösterme
+1. [gorev_altgorev_olustur](#gorev_altgorev_olustur) - Alt görev oluşturma
+2. [gorev_ust_degistir](#gorev_ust_degistir) - Görevin üst görevini değiştirme
+3. [gorev_hiyerarsi_goster](#gorev_hiyerarsi_goster) - Görev hiyerarşisini gösterme
 
 ### Görev Şablonları
 
-11. [template_listele](#template_listele) - Görev şablonlarını listeleme
-12. [templateden_gorev_olustur](#templateden_gorev_olustur) - Şablondan görev oluşturma
+1. [template_listele](#template_listele) - Görev şablonlarını listeleme
+2. [templateden_gorev_olustur](#templateden_gorev_olustur) - Şablondan görev oluşturma
 
 ### Proje Yönetimi
 
-13. [proje_olustur](#proje_olustur) - Yeni proje oluşturma
-14. [proje_listele](#proje_listele) - Tüm projeleri listeleme
-15. [proje_gorevleri](#proje_gorevleri) - Bir projenin görevlerini listeleme
-16. [proje_aktif_yap](#proje_aktif_yap) - Projeyi aktif olarak ayarlama
-17. [aktif_proje_goster](#aktif_proje_goster) - Aktif projeyi görüntüleme
-18. [aktif_proje_kaldir](#aktif_proje_kaldir) - Aktif proje ayarını kaldırma
+1. [proje_olustur](#proje_olustur) - Yeni proje oluşturma
+2. [proje_listele](#proje_listele) - Tüm projeleri listeleme
+3. [proje_gorevleri](#proje_gorevleri) - Bir projenin görevlerini listeleme
+4. [proje_aktif_yap](#proje_aktif_yap) - Projeyi aktif olarak ayarlama
+5. [aktif_proje_goster](#aktif_proje_goster) - Aktif projeyi görüntüleme
+6. [aktif_proje_kaldir](#aktif_proje_kaldir) - Aktif proje ayarını kaldırma
 
 ### Raporlama
 
-19. [ozet_goster](#ozet_goster) - Sistem özeti görüntüleme
+1. [ozet_goster](#ozet_goster) - Sistem özeti görüntüleme
 
 ### AI Context Management (v0.9.0+)
 
-20. [gorev_set_active](#ai-araçları) - Aktif görevi ayarlama ve otomatik durum yönetimi
-21. [gorev_get_active](#ai-araçları) - Aktif görevi görüntüleme
-22. [gorev_recent](#ai-araçları) - Son görüntülenen görevleri listeleme
-23. [gorev_context_summary](#ai-araçları) - AI oturum özeti
-24. [gorev_batch_update](#ai-araçları) - Toplu görev güncelleme
-25. [gorev_nlp_query](#ai-araçları) - Doğal dil ile görev arama
+1. [gorev_set_active](#ai-araçları) - Aktif görevi ayarlama ve otomatik durum yönetimi
+2. [gorev_get_active](#ai-araçları) - Aktif görevi görüntüleme
+3. [gorev_recent](#ai-araçları) - Son görüntülenen görevleri listeleme
+4. [gorev_context_summary](#ai-araçları) - AI oturum özeti
+5. [gorev_batch_update](#ai-araçları) - Toplu görev güncelleme
+6. [gorev_nlp_query](#ai-araçları) - Doğal dil ile görev arama
 
 > **Detaylı bilgi için**: [AI MCP Araçları Dokümantasyonu](../../tr/mcp-araclari-ai.md)
 

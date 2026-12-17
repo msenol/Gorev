@@ -371,34 +371,34 @@ interface GorevNlpQueryParams {
 
 1. **Always handle errors gracefully**
 
-```typescript
-try {
-  const result = await mcp.call("gorev_listele", params);
-} catch (error) {
-  if (error.code === "task_not_found") {
-    // Handle missing task
-  } else {
-    // Handle other errors
-  }
-}
-```
+   ```typescript
+   try {
+     const result = await mcp.call("gorev_listele", params);
+   } catch (error) {
+     if (error.code === "task_not_found") {
+       // Handle missing task
+     } else {
+       // Handle other errors
+     }
+   }
+   ```
 
 2. **Check parameter validity before calling**
 
-```typescript
-if (!isValidUUID(taskId)) {
-  throw new Error("Invalid task ID format");
-}
-```
+   ```typescript
+   if (!isValidUUID(taskId)) {
+     throw new Error("Invalid task ID format");
+   }
+   ```
 
 3. **Use dry_run for destructive operations**
 
-```typescript
-// Test import first
-await mcp.call("gorev_import", { ...params, dry_run: true });
-// Then do actual import
-await mcp.call("gorev_import", params);
-```
+   ```typescript
+   // Test import first
+   await mcp.call("gorev_import", { ...params, dry_run: true });
+   // Then do actual import
+   await mcp.call("gorev_import", params);
+   ```
 
 ## 📊 Response Formats
 

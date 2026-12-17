@@ -364,19 +364,19 @@ Code review ile başlamanı öneririm, PR 2 gündür bekliyor."
 
 ### Phase 2: Gelişmiş Özellikler (Q1 2026)
 
-4. **AI Workflow Generator** - Template kombinasyonları
-5. **AI Documentation Generator** - Otomatik rapor üretimi
-6. **AI Team Assistant** - Workload analizi
+1. **AI Workflow Generator** - Template kombinasyonları
+2. **AI Documentation Generator** - Otomatik rapor üretimi
+3. **AI Team Assistant** - Workload analizi
 
 ### Phase 3: İleri Seviye Entegrasyonlar (Q2 2026)
 
-7. **AI Meeting Notes Parser** - NLP ile not işleme
-8. **AI Code Review Integration** - Git entegrasyonu
-9. **AI Goal Decomposer** - Hedef parçalama
+1. **AI Meeting Notes Parser** - NLP ile not işleme
+2. **AI Code Review Integration** - Git entegrasyonu
+3. **AI Goal Decomposer** - Hedef parçalama
 
 ### Phase 4: Akıllı Asistan (Q3 2026)
 
-10. **AI Assistant Chat** - Konuşma arayüzü
+1. **AI Assistant Chat** - Konuşma arayüzü
 
 ---
 

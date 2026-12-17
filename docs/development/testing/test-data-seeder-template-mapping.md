@@ -26,11 +26,11 @@ The TestDataSeeder currently uses the deprecated `gorev_olustur` command directl
 
 ### New Templates (Need to be added to DB)
 
-5. **Bug Raporu v2** - Enhanced bug report
-6. **Spike Araştırma** - Time-boxed research
-7. **Performans Sorunu** - Performance issues
-8. **Güvenlik Düzeltmesi** - Security fixes
-9. **Refactoring** - Code quality improvements
+1. **Bug Raporu v2** - Enhanced bug report
+2. **Spike Araştırma** - Time-boxed research
+3. **Performans Sorunu** - Performance issues
+4. **Güvenlik Düzeltmesi** - Security fixes
+5. **Refactoring** - Code quality improvements
 
 ## Task Mapping Strategy
 

@@ -213,24 +213,24 @@ defer fw.watcher.Close()
 
 ### 📋 Orta Vadeli İyileştirmeler (1-2 Hafta)
 
-3. **Dependency Monitoring**:
+1. **Dependency Monitoring**:
    - Automated dependency scanning in CI/CD
    - Dependabot/Renovate bot setup
    - Security vulnerability alerts
 
-4. **Enhanced Logging**:
+2. **Enhanced Logging**:
    - Security-focused logging
    - Performance monitoring
    - Error tracking system
 
 ### 🔮 Uzun Vadeli İyileştirmeler (1-2 Ay)
 
-5. **Security Hardening**:
+1. **Security Hardening**:
    - Content Security Policy (CSP) for webviews
    - Additional input sanitization layers
    - Enhanced error handling
 
-6. **Performance Optimization**:
+2. **Performance Optimization**:
    - Database query optimization
    - Memory usage profiling
    - Bundle size optimization

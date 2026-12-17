@@ -610,7 +610,7 @@ jobs:
    - Include concurrent scenarios in integration tests
    - Don't just chase numbers
 
-5. **Performance Testing**
+6. **Performance Testing**
    - Test with large datasets (1000+ tasks)
    - Monitor memory usage
    - Check response times
