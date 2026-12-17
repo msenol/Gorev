@@ -568,18 +568,18 @@ func checkAndPromptIDEExtensions() {
 	defer cancel()
 
 	// GitHub'dan en son versiyon bilgisini al
-	latestExtension, err := installer.GetLatestExtensionInfo(ctx, "msenol", "Gorev")
+	latestExtension, err := installer.LatestExtensionInfo(ctx)
 	if err != nil {
 		return // Network hatası varsa sessizce çık
 	}
 
 	for ideType, ide := range detectedIDEs {
-		isInstalled, err := detector.IsExtensionInstalled(context.Background(), ideType, "mehmetsenol.gorev-vscode")
+		isInstalled, err := detector.IsExtensionInstalled(context.Background(), ideType, gorev.ExtensionID)
 		if err != nil || !isInstalled {
 			uninstalledIDEs = append(uninstalledIDEs, ideType)
 		} else {
 			// Version kontrolü
-			installedVersion, err := detector.GetExtensionVersion(context.Background(), ideType, "mehmetsenol.gorev-vscode")
+			installedVersion, err := detector.GetExtensionVersion(context.Background(), ideType, gorev.ExtensionID)
 			if err == nil && installedVersion != latestExtension.Version {
 				outdatedIDEs = append(outdatedIDEs, ideType)
 			}
@@ -895,7 +895,7 @@ func runIDEInstall(ideType string) error {
 
 	// Get latest extension info
 	ctx := context.Background()
-	extensionInfo, err := installer.GetLatestExtensionInfo(ctx, "msenol", "Gorev")
+	extensionInfo, err := installer.LatestExtensionInfo(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to get extension info: %w", err)
 	}
@@ -943,7 +943,7 @@ func runIDEUninstall(ideType string) error {
 
 	installer := gorev.NewExtensionInstaller(detector)
 
-	result, err := installer.UninstallExtension(context.Background(), gorev.IDEType(ideType), "mehmetsenol.gorev-vscode")
+	result, err := installer.UninstallExtension(context.Background(), gorev.IDEType(ideType), gorev.ExtensionID)
 	if err != nil {
 		return err
 	}
@@ -968,7 +968,7 @@ func runIDEStatus() error {
 	installer := gorev.NewExtensionInstaller(detector)
 
 	// Get latest version from GitHub
-	extensionInfo, err := installer.GetLatestExtensionInfo(ctx, "msenol", "Gorev")
+	extensionInfo, err := installer.LatestExtensionInfo(ctx)
 	var latestVersion string
 	if err == nil {
 		latestVersion = extensionInfo.Version
@@ -985,14 +985,14 @@ func runIDEStatus() error {
 		fmt.Printf("%s %s\n", icon, ide.Name)
 
 		// Check if extension is installed
-		isInstalled, err := detector.IsExtensionInstalled(context.Background(), ideType, "mehmetsenol.gorev-vscode")
+		isInstalled, err := detector.IsExtensionInstalled(context.Background(), ideType, gorev.ExtensionID)
 		if err != nil {
 			fmt.Printf("   Status: ❌ Error checking installation: %s\n", err)
 		} else if !isInstalled {
 			fmt.Printf("   Status: ❌ Not installed\n")
 		} else {
 			// Get installed version
-			installedVersion, err := detector.GetExtensionVersion(context.Background(), ideType, "mehmetsenol.gorev-vscode")
+			installedVersion, err := detector.GetExtensionVersion(context.Background(), ideType, gorev.ExtensionID)
 			if err != nil {
 				fmt.Printf("   Status: ✅ Installed (version unknown)\n")
 			} else {
@@ -1029,7 +1029,7 @@ func runIDEUpdate(ideType string) error {
 
 	// Get latest extension info
 	ctx := context.Background()
-	extensionInfo, err := installer.GetLatestExtensionInfo(ctx, "msenol", "Gorev")
+	extensionInfo, err := installer.LatestExtensionInfo(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to get extension info: %w", err)
 	}

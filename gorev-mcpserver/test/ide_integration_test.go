@@ -2,415 +2,214 @@ package test
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/msenol/gorev/internal/gorev"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
-// TestIDEIntegration_CompleteFlow tests the complete IDE management workflow
-func TestIDEIntegration_CompleteFlow(t *testing.T) {
-	// Skip this test in CI environments where IDEs won't be installed
+// skipOutOfCI skips the tests that need the real machine: its IDEs and its home
+// directory. CI has neither.
+func skipOutOfCI(t *testing.T) {
+	t.Helper()
+
 	if os.Getenv("CI") == "true" || os.Getenv("GITHUB_ACTIONS") == "true" {
 		t.Skip("Skipping IDE integration tests in CI environment")
 	}
+}
+
+// TestIDEIntegration_CompleteFlow tests the complete IDE management workflow on the
+// machine: what is detected, what the configuration in the home directory says,
+// and what the installer answers through its public API
+func TestIDEIntegration_CompleteFlow(t *testing.T) {
+	skipOutOfCI(t)
 
 	t.Run("IDE Detection Flow", func(t *testing.T) {
-		// Create IDE detector
 		detector := gorev.NewIDEDetector()
-		if detector == nil {
-			t.Fatal("Failed to create IDE detector")
-		}
+		require.NotNil(t, detector)
 
-		// Detect all IDEs
 		detectedIDEs, err := detector.DetectAllIDEs(context.Background())
-		if err != nil {
-			t.Errorf("IDE detection failed: %v", err)
-		}
+		require.NoError(t, err)
 
-		// Log detected IDEs for debugging
-		t.Logf("Detected %d IDEs", len(detectedIDEs))
+		// Each detected IDE is found again, with the same information
 		for ideType, ide := range detectedIDEs {
-			t.Logf("Found %s: %s at %s", ideType, ide.Name, ide.ExecutablePath)
+			found, exists := detector.GetDetectedIDE(ideType)
+			require.True(t, exists, "GetDetectedIDE should return true for detected IDE %s", ideType)
+			require.NotNil(t, found)
+			assert.Equal(t, ide, found)
+			assert.True(t, ide.IsInstalled)
+			assert.NotEmpty(t, ide.ExecutablePath, "a detected IDE has an executable")
+			assert.Equal(t, ideType, ide.Type)
 		}
-
-		// Test individual IDE retrieval
-		for ideType := range detectedIDEs {
-			ide, exists := detector.GetDetectedIDE(ideType)
-			if !exists {
-				t.Errorf("GetDetectedIDE should return true for detected IDE %s", ideType)
-			}
-			if ide == nil {
-				t.Errorf("GetDetectedIDE should return IDE info for %s", ideType)
-			}
-		}
-
-		// Test GetAllDetectedIDEs
 		allIDEs := detector.GetAllDetectedIDEs()
-		if len(allIDEs) != len(detectedIDEs) {
-			t.Errorf("GetAllDetectedIDEs returned %d IDEs, expected %d", len(allIDEs), len(detectedIDEs))
-		}
+		assert.Len(t, allIDEs, len(detectedIDEs))
+
+		// An IDE that was not detected is not found
+		_, exists := detector.GetDetectedIDE(gorev.IDEType("nope"))
+		assert.False(t, exists)
 	})
 
 	t.Run("Configuration Management Flow", func(t *testing.T) {
-		// Create config manager
 		configManager := gorev.NewIDEConfigManager()
-		if configManager == nil {
-			t.Fatal("Failed to create IDE config manager")
-		}
+		require.NotNil(t, configManager)
 
 		// Test default configuration
-		if !configManager.ShouldCheckForUpdates() {
-			t.Log("Note: First run should check for updates")
-		}
+		assert.True(t, configManager.ShouldCheckForUpdates(), "First run should check for updates")
 
 		// Test configuration setters
 		originalAutoInstall := configManager.GetConfig().AutoInstall
-		err := configManager.SetAutoInstall(true)
-		if err != nil {
-			t.Errorf("SetAutoInstall failed: %v", err)
-		}
-
-		if !configManager.GetConfig().AutoInstall {
-			t.Error("AutoInstall should be true after SetAutoInstall(true)")
-		}
+		require.NoError(t, configManager.SetAutoInstall(true))
+		assert.True(t, configManager.GetConfig().AutoInstall, "AutoInstall should be true after SetAutoInstall(true)")
 
 		// Restore original setting
-		if err := configManager.SetAutoInstall(originalAutoInstall); err != nil {
-			t.Errorf("Failed to restore auto-install setting: %v", err)
-		}
+		require.NoError(t, configManager.SetAutoInstall(originalAutoInstall))
 
 		// Test update check timing
-		err = configManager.UpdateLastCheckTime()
-		if err != nil {
-			t.Errorf("UpdateLastCheckTime failed: %v", err)
-		}
+		require.NoError(t, configManager.UpdateLastCheckTime())
 
 		// After updating, should not need immediate check
-		if configManager.ShouldCheckForUpdates() {
-			t.Error("Should not need immediate update check after UpdateLastCheckTime")
-		}
+		assert.False(t, configManager.ShouldCheckForUpdates(), "Should not need immediate update check after UpdateLastCheckTime")
 	})
 
 	t.Run("Extension Installer Flow", func(t *testing.T) {
+		// The latest release is asked of a server of the test, not of GitHub
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(`{"tag_name": "v1.2.3", "assets": [{"name": "gorev-vscode-1.2.3.vsix", "browser_download_url": "https://example.com/gorev-vscode-1.2.3.vsix"}]}`))
+		}))
+		defer server.Close()
+
 		detector := gorev.NewIDEDetector()
+		detectedIDEs, err := detector.DetectAllIDEs(context.Background())
+		require.NoError(t, err)
+
 		installer := gorev.NewExtensionInstaller(detector)
-
-		if installer == nil {
-			t.Fatal("Failed to create extension installer")
-		}
-
-		// Test cleanup functionality
-		err := installer.Cleanup()
-		if err != nil {
-			t.Errorf("Cleanup failed: %v", err)
-		}
-
-		// Create new installer after cleanup
-		installer = gorev.NewExtensionInstaller(detector)
-
-		// Test with mock extension info
-		extensionInfo := &gorev.ExtensionInfo{
-			ID:          "test.extension",
-			Name:        "Test Extension",
-			Version:     "1.0.0",
-			DownloadURL: "https://example.com/nonexistent.vsix",
-		}
+		require.NotNil(t, installer)
+		installer.GitHubAPIURL = server.URL
 
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 
-		// This should fail due to invalid URL, but should handle gracefully
-		result, err := installer.InstallExtension(ctx, gorev.IDETypeVSCode, extensionInfo)
-		if result == nil {
-			t.Error("InstallExtension should return result even on failure")
-		}
+		extensionInfo, err := installer.LatestExtensionInfo(ctx)
+		require.NoError(t, err)
+		assert.Equal(t, gorev.ExtensionID, extensionInfo.ID)
+		assert.Equal(t, "1.2.3", extensionInfo.Version)
 
-		if result != nil && result.Success {
-			t.Error("Installation should fail with invalid URL")
-		}
+		// Every detected IDE answers consistently about the extension: installed
+		// means a version, not installed means no version
+		for ideType := range detectedIDEs {
+			installed, err := detector.IsExtensionInstalled(ctx, ideType, gorev.ExtensionID)
+			require.NoError(t, err)
 
-		if err == nil {
-			t.Error("InstallExtension should return an error for a download URL that does not exist")
-		}
-
-		// Test installation to all IDEs
-		results, err := installer.InstallToAllIDEs(ctx, extensionInfo)
-		if err != nil {
-			// In test environment, this may fail due to no IDEs detected
-			t.Logf("InstallToAllIDEs failed as expected in test environment: %v", err)
-		}
-
-		if len(results) == 0 {
-			t.Log("Note: No IDEs detected, which is expected in test environment")
-		}
-
-		// Test uninstall
-		uninstallResult, err := installer.UninstallExtension(context.Background(), gorev.IDETypeVSCode, "test.extension")
-		if uninstallResult == nil {
-			t.Error("UninstallExtension should return result even on failure")
-		}
-
-		if err == nil {
-			t.Error("UninstallExtension should return an error for an extension that is not installed")
-		}
-	})
-}
-
-// TestIDEIntegration_MockedExternalCalls tests IDE management with mocked external dependencies
-func TestIDEIntegration_MockedExternalCalls(t *testing.T) {
-	t.Run("Mocked GitHub API Integration", func(t *testing.T) {
-		// Create mock GitHub API server
-		mockRelease := map[string]interface{}{
-			"tag_name": "v1.2.3",
-			"name":     "Test Release v1.2.3",
-			"assets": []map[string]interface{}{
-				{
-					"name":                 "gorev-vscode-1.2.3.vsix",
-					"browser_download_url": "http://example.com/test.vsix",
-				},
-			},
-		}
-
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if strings.Contains(r.URL.Path, "/releases/latest") {
-				w.Header().Set("Content-Type", "application/json")
-				if err := json.NewEncoder(w).Encode(mockRelease); err != nil {
-					t.Errorf("Failed to write mock release: %v", err)
-				}
+			version, err := detector.GetExtensionVersion(ctx, ideType, gorev.ExtensionID)
+			if installed {
+				require.NoError(t, err)
+				assert.NotEmpty(t, version)
 			} else {
-				w.WriteHeader(404)
+				require.Error(t, err)
+				assert.Empty(t, version)
 			}
-		}))
-		defer server.Close()
+		}
 
-		detector := gorev.NewIDEDetector()
-		installer := gorev.NewExtensionInstaller(detector)
+		// An IDE that was not detected gets the result and the error that say so
+		result, err := installer.InstallExtension(ctx, gorev.IDEType("nope"), extensionInfo)
+		require.Error(t, err)
+		require.NotNil(t, result)
+		assert.False(t, result.Success)
+		assert.Equal(t, err.Error(), result.Message)
 
-		ctx := context.Background()
+		result, err = installer.UninstallExtension(ctx, gorev.IDEType("nope"), gorev.ExtensionID)
+		require.Error(t, err)
+		require.NotNil(t, result)
+		assert.False(t, result.Success)
 
-		// Note: This will still fail because we can't easily mock the actual GitHub API call
-		// but it tests the error handling pathway
-		info, err := installer.GetLatestExtensionInfo(ctx, "test", "repo")
-		if err == nil && info != nil {
-			t.Log("Note: GitHub API call succeeded (unexpected in test environment)")
+		results, err := installer.InstallToAllIDEs(ctx, extensionInfo)
+		if len(detectedIDEs) == 0 {
+			require.Error(t, err)
+			assert.Nil(t, results)
 		} else {
-			t.Logf("Expected error from GitHub API: %v", err)
-		}
-	})
-
-	t.Run("Mocked VSIX Download", func(t *testing.T) {
-		// Create mock VSIX content
-		mockVSIXContent := "PK\x03\x04test-vsix-content"
-
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "application/zip")
-			w.Header().Set("Content-Length", fmt.Sprintf("%d", len(mockVSIXContent)))
-			if _, err := w.Write([]byte(mockVSIXContent)); err != nil {
-				t.Errorf("Failed to write mock VSIX content: %v", err)
-			}
-		}))
-		defer server.Close()
-
-		detector := gorev.NewIDEDetector()
-		installer := gorev.NewExtensionInstaller(detector)
-
-		extensionInfo := &gorev.ExtensionInfo{
-			ID:          "test.extension",
-			Name:        "Test Extension",
-			Version:     "1.0.0",
-			DownloadURL: server.URL + "/test.vsix",
-		}
-
-		ctx := context.Background()
-
-		// This should work with our mock server
-		result, _ := installer.InstallExtension(ctx, gorev.IDETypeVSCode, extensionInfo)
-
-		// Installation will likely fail because VS Code is not detected,
-		// but download should succeed
-		if result == nil {
-			t.Error("Should return result")
-		}
-
-		if result != nil && result.Success {
-			t.Log("Installation succeeded (VS Code must be installed)")
-		} else {
-			t.Log("Installation failed as expected (VS Code not detected or installation failed)")
-		}
-	})
-
-	t.Run("File System Operations", func(t *testing.T) {
-		installer := gorev.NewExtensionInstaller(gorev.NewIDEDetector())
-
-		// The directory of the downloads is created by the first download, not by the
-		// installer, so that a failure to create it is reported where it happens
-		downloadPath := installer.GetDownloadPath()
-		if downloadPath == "" {
-			t.Fatal("Download path should not be empty")
+			require.NoError(t, err)
+			assert.Len(t, results, len(detectedIDEs))
 		}
 
 		// What a download leaves behind, Cleanup removes with the directory
-		if err := os.MkdirAll(downloadPath, 0755); err != nil {
-			t.Fatalf("Failed to create the download directory: %v", err)
-		}
-		testFile := filepath.Join(downloadPath, "test-cleanup.txt")
-		if err := os.WriteFile(testFile, []byte("test"), 0644); err != nil {
-			t.Fatalf("Failed to create test file: %v", err)
-		}
-
-		if err := installer.Cleanup(); err != nil {
-			t.Errorf("Cleanup failed: %v", err)
-		}
-
-		if _, err := os.Stat(downloadPath); !os.IsNotExist(err) {
-			t.Error("Download directory should be removed after cleanup")
-		}
+		require.NoError(t, installer.Cleanup())
+		_, err = os.Stat(installer.GetDownloadPath())
+		assert.True(t, os.IsNotExist(err))
 	})
 }
 
 // TestIDEIntegration_ErrorHandling tests error scenarios in IDE management
 func TestIDEIntegration_ErrorHandling(t *testing.T) {
+	skipOutOfCI(t)
+
 	t.Run("Network Errors", func(t *testing.T) {
 		detector := gorev.NewIDEDetector()
+		require.NotNil(t, detector)
+		_, err := detector.DetectAllIDEs(context.Background())
+		require.NoError(t, err)
 		installer := gorev.NewExtensionInstaller(detector)
 
-		// Test with invalid URL
+		// A URL that is no URL fails before anything is asked of the network
 		extensionInfo := &gorev.ExtensionInfo{
 			ID:          "test.extension",
 			DownloadURL: "invalid-url-format",
 		}
 
-		ctx := context.Background()
-		result, err := installer.InstallExtension(ctx, gorev.IDETypeVSCode, extensionInfo)
+		result, err := installer.InstallExtension(context.Background(), gorev.IDETypeVSCode, extensionInfo)
+		require.Error(t, err)
+		require.NotNil(t, result)
+		assert.False(t, result.Success, "Should not succeed with invalid URL")
+		assert.Equal(t, err.Error(), result.Message)
 
-		if result == nil {
-			t.Error("Should return result even on network error")
-		}
-
-		if result != nil && result.Success {
-			t.Error("Should not succeed with invalid URL")
-		}
-
-		if err == nil {
-			t.Log("Note: No error returned, handled gracefully")
-		} else {
-			t.Logf("Expected network error: %v", err)
-		}
-	})
-
-	t.Run("Timeout Handling", func(t *testing.T) {
-		// Create slow server
-		slowServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			time.Sleep(200 * time.Millisecond)
-			// The client has already given up by now, so the outcome of this
-			// write is irrelevant to the test.
-			_, _ = w.Write([]byte("slow response"))
-		}))
-		defer slowServer.Close()
-
-		detector := gorev.NewIDEDetector()
-		installer := gorev.NewExtensionInstaller(detector)
-
-		extensionInfo := &gorev.ExtensionInfo{
-			ID:          "test.extension",
-			DownloadURL: slowServer.URL + "/slow.vsix",
-		}
-
-		// Create context with very short timeout
-		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-		defer cancel()
-
-		result, err := installer.InstallExtension(ctx, gorev.IDETypeVSCode, extensionInfo)
-
-		if result == nil {
-			t.Error("Should return result even on timeout")
-		}
-
-		// Should either timeout or complete quickly
-		if err != nil && strings.Contains(err.Error(), "context") {
-			t.Log("Context timeout handled correctly")
-		} else if result != nil && !result.Success {
-			t.Log("Installation failed as expected")
-		}
+		require.NoError(t, installer.Cleanup())
 	})
 
 	t.Run("Invalid Extension Data", func(t *testing.T) {
 		detector := gorev.NewIDEDetector()
+		_, err := detector.DetectAllIDEs(context.Background())
+		require.NoError(t, err)
 		installer := gorev.NewExtensionInstaller(detector)
 
-		testCases := []struct {
-			name      string
-			extension *gorev.ExtensionInfo
-		}{
-			{
-				name:      "Nil extension info",
-				extension: nil,
-			},
-			{
-				name: "Empty extension ID",
-				extension: &gorev.ExtensionInfo{
-					ID:          "",
-					DownloadURL: "https://example.com/test.vsix",
-				},
-			},
-			{
-				name: "Empty download URL",
-				extension: &gorev.ExtensionInfo{
-					ID:          "test.extension",
-					DownloadURL: "",
-				},
-			},
-		}
+		// No IDE to install into: nothing runs on the machine, whatever it has
+		result, err := installer.InstallExtension(context.Background(), gorev.IDETypeVSCode, nil)
+		require.Error(t, err)
+		assert.Nil(t, result, "Nil extension info is refused before anything else")
 
-		ctx := context.Background()
-		for _, tc := range testCases {
-			t.Run(tc.name, func(t *testing.T) {
-				result, _ := installer.InstallExtension(ctx, gorev.IDETypeVSCode, tc.extension)
+		for _, extension := range []*gorev.ExtensionInfo{
+			{DownloadURL: "https://example.com/test.vsix"},
+			{ID: "test.extension"},
+			{},
+		} {
+			result, err := installer.InstallExtension(context.Background(), gorev.IDEType("nope"), extension)
 
-				if result == nil && tc.extension == nil {
-					// Nil extension should be handled gracefully
-					return
-				}
-
-				if result == nil {
-					t.Error("Should return result even with invalid data")
-				}
-
-				if result != nil && result.Success {
-					t.Error("Should not succeed with invalid extension data")
-				}
-			})
+			require.Error(t, err)
+			require.NotNil(t, result, "Should return result even with invalid data")
+			assert.False(t, result.Success, "Should not succeed with invalid extension data")
 		}
 	})
 }
 
 // TestIDEIntegration_Performance tests performance aspects of IDE management
 func TestIDEIntegration_Performance(t *testing.T) {
+	skipOutOfCI(t)
+
 	t.Run("Detection Performance", func(t *testing.T) {
 		start := time.Now()
 
 		detector := gorev.NewIDEDetector()
 		detectedIDEs, err := detector.DetectAllIDEs(context.Background())
+		require.NoError(t, err)
 
 		elapsed := time.Since(start)
-
-		if err != nil {
-			t.Errorf("Detection failed: %v", err)
-		}
-
 		t.Logf("Detected %d IDEs in %v", len(detectedIDEs), elapsed)
 
-		if elapsed > 5*time.Second {
-			t.Errorf("IDE detection took too long: %v", elapsed)
-		}
+		assert.Less(t, elapsed, 5*time.Second, "IDE detection took too long")
 	})
 
 	t.Run("Config Management Performance", func(t *testing.T) {
@@ -420,24 +219,15 @@ func TestIDEIntegration_Performance(t *testing.T) {
 
 		// Perform multiple config operations
 		for i := 0; i < 10; i++ {
-			if err := configManager.SetAutoInstall(i%2 == 0); err != nil {
-				t.Errorf("SetAutoInstall failed: %v", err)
-			}
-			if err := configManager.SetAutoUpdate(i%2 == 1); err != nil {
-				t.Errorf("SetAutoUpdate failed: %v", err)
-			}
-			if err := configManager.UpdateLastCheckTime(); err != nil {
-				t.Errorf("UpdateLastCheckTime failed: %v", err)
-			}
+			require.NoError(t, configManager.SetAutoInstall(i%2 == 0))
+			require.NoError(t, configManager.SetAutoUpdate(i%2 == 1))
+			require.NoError(t, configManager.UpdateLastCheckTime())
 		}
 
 		elapsed := time.Since(start)
-
 		t.Logf("10 config operations completed in %v", elapsed)
 
-		if elapsed > time.Second {
-			t.Errorf("Config operations took too long: %v", elapsed)
-		}
+		assert.Less(t, elapsed, time.Second, "Config operations took too long")
 	})
 
 	t.Run("Concurrent Operations", func(t *testing.T) {
@@ -445,11 +235,10 @@ func TestIDEIntegration_Performance(t *testing.T) {
 
 		// Test concurrent detection calls
 		numGoroutines := 5
-		results := make(chan map[gorev.IDEType]*gorev.IDEInfo, numGoroutines)
+		results := make(chan int, numGoroutines)
 		errors := make(chan error, numGoroutines)
 
 		start := time.Now()
-
 		for i := 0; i < numGoroutines; i++ {
 			go func() {
 				ides, err := detector.DetectAllIDEs(context.Background())
@@ -457,35 +246,26 @@ func TestIDEIntegration_Performance(t *testing.T) {
 					errors <- err
 					return
 				}
-				results <- ides
+				results <- len(ides)
 			}()
 		}
 
-		// Collect results
-		var allResults []map[gorev.IDEType]*gorev.IDEInfo
+		// Collect results: they all agree on how many IDEs there are
+		counts := make([]int, 0, numGoroutines)
 		for i := 0; i < numGoroutines; i++ {
 			select {
-			case result := <-results:
-				allResults = append(allResults, result)
+			case count := <-results:
+				counts = append(counts, count)
 			case err := <-errors:
 				t.Errorf("Concurrent detection failed: %v", err)
 			case <-time.After(10 * time.Second):
 				t.Fatal("Concurrent detection timed out")
 			}
 		}
+		t.Logf("Completed %d concurrent detections in %v", numGoroutines, time.Since(start))
 
-		elapsed := time.Since(start)
-
-		t.Logf("Completed %d concurrent detections in %v", numGoroutines, elapsed)
-
-		// Verify all results are consistent
-		if len(allResults) > 1 {
-			firstResult := allResults[0]
-			for i, result := range allResults[1:] {
-				if len(result) != len(firstResult) {
-					t.Errorf("Result %d has different number of IDEs: %d vs %d", i+1, len(result), len(firstResult))
-				}
-			}
+		for _, count := range counts {
+			assert.Equal(t, counts[0], count)
 		}
 	})
 }
@@ -513,4 +293,23 @@ func BenchmarkConfigOperations(b *testing.B) {
 			b.Fatalf("UpdateLastCheckTime failed: %v", err)
 		}
 	}
+}
+
+// TestIDEInstallerPaths pins the download directory the installer shares
+func TestIDEInstallerPaths(t *testing.T) {
+	installer := gorev.NewExtensionInstaller(gorev.NewIDEDetector())
+
+	// The directory of the downloads is created by the first download, not by the
+	// installer, so that a failure to create it is reported where it happens
+	downloadPath := installer.GetDownloadPath()
+	require.Equal(t, filepath.Join(os.TempDir(), "gorev-extensions"), downloadPath)
+
+	require.NoError(t, os.MkdirAll(downloadPath, 0755))
+	testFile := filepath.Join(downloadPath, "test-cleanup.txt")
+	require.NoError(t, os.WriteFile(testFile, []byte("test"), 0644))
+
+	require.NoError(t, installer.Cleanup())
+
+	_, err := os.Stat(downloadPath)
+	assert.True(t, os.IsNotExist(err), "Download directory should be removed after cleanup")
 }

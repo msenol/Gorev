@@ -25,7 +25,7 @@ func DefaultIDEConfig() *IDEConfig {
 		AutoUpdate:      false,          // Default: don't auto-update
 		CheckInterval:   24 * time.Hour, // Check daily
 		SupportedIDEs:   []string{"vscode", "cursor", "windsurf"},
-		ExtensionID:     "mehmetsenol.gorev-vscode",
+		ExtensionID:     ExtensionID,
 		DisablePrompts:  false, // Show prompts by default
 		LastUpdateCheck: time.Time{},
 	}

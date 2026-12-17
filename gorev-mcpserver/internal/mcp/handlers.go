@@ -2694,7 +2694,7 @@ func (h *Handlers) IDEInstallExtension(params map[string]interface{}) (*mcp.Call
 	}()
 
 	// Get latest extension info from GitHub
-	extensionInfo, err := installer.GetLatestExtensionInfo(ctx, "msenol", "Gorev")
+	extensionInfo, err := installer.LatestExtensionInfo(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get extension info: %w", err)
 	}
@@ -2758,7 +2758,7 @@ func (h *Handlers) IDEUninstallExtension(params map[string]interface{}) (*mcp.Ca
 
 	extensionID, exists := params["extension_id"].(string)
 	if !exists {
-		extensionID = "mehmetsenol.gorev-vscode" // default
+		extensionID = gorev.ExtensionID // default
 	}
 
 	// Create detector and installer
@@ -2803,7 +2803,7 @@ func (h *Handlers) IDEExtensionStatus(params map[string]interface{}) (*mcp.CallT
 	installer := gorev.NewExtensionInstaller(detector)
 
 	// Get latest version from GitHub
-	extensionInfo, err := installer.GetLatestExtensionInfo(ctx, "msenol", "Gorev")
+	extensionInfo, err := installer.LatestExtensionInfo(ctx)
 	var latestVersion string
 	if err == nil {
 		latestVersion = extensionInfo.Version
@@ -2820,14 +2820,14 @@ func (h *Handlers) IDEExtensionStatus(params map[string]interface{}) (*mcp.CallT
 		fmt.Fprintf(&output, "## %s %s\n", getIDEIcon(ideType), ide.Name)
 
 		// Check if extension is installed
-		isInstalled, err := detector.IsExtensionInstalled(ctx, ideType, "mehmetsenol.gorev-vscode")
+		isInstalled, err := detector.IsExtensionInstalled(ctx, ideType, gorev.ExtensionID)
 		if err != nil {
 			fmt.Fprintf(&output, "- **Status**: ❌ Error checking installation: %s\n", err)
 		} else if !isInstalled {
 			output.WriteString("- **Status**: ❌ Not installed\n")
 		} else {
 			// Get installed version
-			installedVersion, err := detector.GetExtensionVersion(ctx, ideType, "mehmetsenol.gorev-vscode")
+			installedVersion, err := detector.GetExtensionVersion(ctx, ideType, gorev.ExtensionID)
 			if err != nil {
 				output.WriteString("- **Status**: ✅ Installed (version unknown)\n")
 			} else {
@@ -2878,7 +2878,7 @@ func (h *Handlers) IDEUpdateExtension(params map[string]interface{}) (*mcp.CallT
 	}()
 
 	// Get latest extension info
-	extensionInfo, err := installer.GetLatestExtensionInfo(ctx, "msenol", "Gorev")
+	extensionInfo, err := installer.LatestExtensionInfo(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get extension info: %w", err)
 	}
