@@ -269,7 +269,33 @@
     "dbOpenFailed": "Veritabanı açılamadı: {{.Error}}",
     "migrationDriverFailed": "Migration sürücüsü oluşturulamadı: {{.Error}}",
     "migrationInstanceFailed": "Migration örneği oluşturulamadı: {{.Error}}",
-    "migrationProcessFailed": "Migration işlemi başarısız: {{.Error}}"
+    "migrationProcessFailed": "Migration işlemi başarısız: {{.Error}}",
+    "dataManagerInit": "veri yöneticisi başlatılamadı: {{.Error}}",
+    "dataManagerCreate": "veri yöneticisi oluşturulamadı: {{.Error}}",
+    "toolCallFailed": "tool çağrısı başarısız: {{.Error}}",
+    "jsonOutputFailed": "JSON çıktısı oluşturulamadı: {{.Error}}",
+    "dataManagerNotInitialized": "veri yöneticisi başlatılmamış",
+    "invalidOutputPath": "geçersiz çıktı yolu: {{.Error}}",
+    "invalidFilePath": "geçersiz dosya yolu: {{.Error}}",
+    "subtasksCheckFailed": "alt görevler kontrol edilemedi: {{.Error}}",
+    "tasksFetchFailed": "görevler alınamadı: {{.Error}}",
+    "projectListFailed": "projeler listelenemedi: {{.Error}}",
+    "sourceTaskNotFound": "kaynak görev bulunamadı: {{.Error}}",
+    "targetTaskNotFound": "hedef görev bulunamadı: {{.Error}}",
+    "dependentTaskNotFound": "bağımlı görev bulunamadı: {{.Error}}",
+    "circularDependencyCheckFailed": "dairesel bağımlılık kontrol edilemedi: {{.Error}}",
+    "taskSaveFromTemplateFailed": "template'den görev kaydedilemedi: {{.Error}}",
+    "tagsCreateFromTemplateFailed": "template'den etiketler oluşturulamadı: {{.Error}}",
+    "taskTagsSetFromTemplateFailed": "template'den görev etiketleri ayarlanamadı: {{.Error}}",
+    "migrationTableFailed": "schema_migrations tablosu oluşturulamadı: {{.Error}}",
+    "migrationFileReadFailed": "migration dosyaları okunamadı: {{.Error}}",
+    "migrationCheckFailed": "{{.Version}} numaralı migration durumu kontrol edilemedi: {{.Error}}",
+    "migrationExecuteFailed": "{{.Version}} numaralı migration çalıştırılamadı: {{.Error}}",
+    "migrationRecordFailed": "{{.Version}} numaralı migration kaydedilemedi: {{.Error}}",
+    "transactionFailed": "transaction başlatılamadı: {{.Error}}",
+    "selectPrepFailed": "select statement hazırlanamadı: {{.Error}}",
+    "interactionQueryFailed": "interaction sorgusu başarısız: {{.Error}}",
+    "todayInteractionQueryFailed": "bugünkü interaction sorgusu başarısız: {{.Error}}"
   },
   "success": {
     "activeProjectSet": "✓ Aktif proje ayarlandı: {{.Project}}",
@@ -449,7 +475,9 @@
     "moreTasksLimit": "*... ve {{.Count}} görev daha (boyut limiti)*",
     "templateListHeader": "## 📋 Görev Template'leri",
     "templateUsageTip": "💡 **Kullanım:** `templateden_gorev_olustur` komutunu template ID'si ve alan değerleriyle kullanın.",
-    "noIDEsDetected": "Henüz IDE algılanamadı."
+    "noIDEsDetected": "Henüz IDE algılanamadı.",
+    "no_tasks_found": "Görev bulunamadı",
+    "tasks_found_count": "{{.Count}} görev bulundu"
   },
   "headers.projectList": "## Proje Listesi",
   "messages.noProjects": "Henüz proje bulunmuyor.",
@@ -471,7 +499,9 @@
       "not_found_id": "{{.Entity}} bulunamadı: {{.Id}}",
       "invalid_status": "geçersiz durum: {{.Status}}. Geçerli durumlar: {{.ValidStatuses}}",
       "invalid_priority": "geçersiz öncelik: {{.Priority}}",
-      "invalid_date": "geçersiz tarih formatı (YYYY-MM-DD bekleniyor): {{.Date}}"
+      "invalid_date": "geçersiz tarih formatı (YYYY-MM-DD bekleniyor): {{.Date}}",
+      "param_required_with_values": "{{.Param}} parametresi gerekli. Geçerli değerler: {{.Values}}",
+      "validation_error": "doğrulama hatası: {{.Message}}"
     },
     "operations": {
       "create_failed": "{{.Entity}} oluşturulamadı: {{.Error}}",
@@ -598,7 +628,9 @@
       "task_tags": "görev etiketleri",
       "ai_context": "AI context",
       "bulk_status_transition": "toplu durum değişikliği",
-      "bulk_tag_operation": "toplu etiket işlemi"
+      "bulk_tag_operation": "toplu etiket işlemi",
+      "link": "bağlantı",
+      "fields": "alanlar"
     },
     "suffixes": {
       "required": "parametresi gerekli",
@@ -710,7 +742,16 @@
       "ide_install": "Gorev extension'ını belirtilen IDE'ye kurar",
       "ide_uninstall": "Gorev extension'ını belirtilen IDE'den kaldırır",
       "ide_status": "IDE'lerdeki extension kurulum durumunu kontrol eder",
-      "ide_update": "Gorev extension'ını en son sürüme günceller"
+      "ide_update": "Gorev extension'ını en son sürüme günceller",
+      "gorev_suggestions": "AI destekli görev önerileri sunar: son tarih riskleri, sonraki aksiyonlar, benzer görevler ve template önerileri.",
+      "aktif_proje": "Aktif proje yönetimi. Aksiyonlar: set (çalışılacak projeyi ayarla), get (aktif projeyi göster), clear (aktif proje ayarını kaldır).",
+      "gorev_bulk": "Birden fazla görevde toplu işlem. İşlemler: transition (durum değiştir), tag (etiket ekle, kaldır veya değiştir), update (alanları güncelle).",
+      "gorev_hierarchy": "Görev hiyerarşisi işlemleri. Aksiyonlar: create_subtask (alt görev oluştur), change_parent (üst görevi değiştir), show (hiyerarşiyi göster).",
+      "gorev_filter_profile": "Filtre profili yönetimi. Aksiyonlar: save (kaydet), load (yükle), list (listele), delete (sil).",
+      "gorev_ide": "IDE extension yönetimi (VS Code, Cursor, Windsurf). Aksiyonlar: detect (algıla), install (kur), uninstall (kaldır), status (durum), update (güncelle).",
+      "gorev_context": "AI context yönetimi. Aksiyonlar: set_active (aktif görev ayarla), get_active (aktif görev), recent (son görevler), summary (özet).",
+      "gorev_search": "Görev arama. Modlar: nlp (doğal dil), advanced (FTS5 tam metin arama ve filtreler), history (arama geçmişi).",
+      "gorev_ai": "AI destekli görev işlemleri. Aksiyonlar: configure (yapılandır), chat (sohbet), suggest (öner), analyze (analiz et), decompose (alt görevlere böl), search (ara), estimate (tahmin et)."
     },
     "params": {
       "descriptions": {
@@ -744,7 +785,15 @@
         "baglanti_tipi": "Bağımlılık türü",
         "query": "Doğal dil sorgusu",
         "updates": "Güncelleme listesi",
-        "etiketler": "Virgülle ayrılmış etiket listesi"
+        "etiketler": "Virgülle ayrılmış etiket listesi",
+        "project_id": "Projenin benzersiz ID'si",
+        "task_ids": "İşlem yapılacak görevlerin ID'leri",
+        "title": "Başlık",
+        "description": "Açıklama",
+        "profile_id": "Filtre profilinin ID'si",
+        "profile_name": "Filtre profili adı",
+        "filters": "Arama ve filtre ölçütleri",
+        "ide_type": "IDE türü (vscode, cursor, windsurf veya all)"
       },
       "export": {
         "output_path": "Dışa aktarılan dosyanın kaydedileceği yol",

@@ -106,7 +106,7 @@ func (fpm *FilterProfileManager) GetProfile(id string) (*FilterProfile, error) {
 
 	if err != nil {
 		if err == sql.ErrNoRows {
-			return nil, errors.New(i18n.T("filter_profile_not_found", map[string]interface{}{"id": id}))
+			return nil, errors.New(i18n.T("error.filter_profile_not_found", map[string]interface{}{"id": id}))
 		}
 		return nil, errors.New(i18n.T("error.filterProfileGetFailed", map[string]interface{}{"Error": err}))
 	}
@@ -205,7 +205,7 @@ func (fpm *FilterProfileManager) DeleteProfile(id string) error {
 
 	// Don't allow deletion of default profiles
 	if existingProfile.IsDefault {
-		return errors.New(i18n.T("cannot_delete_default_profile"))
+		return errors.New(i18n.T("error.cannot_delete_default_profile"))
 	}
 
 	query := "DELETE FROM filter_profiles WHERE id = ?"
@@ -220,7 +220,7 @@ func (fpm *FilterProfileManager) DeleteProfile(id string) error {
 	}
 
 	if rowsAffected == 0 {
-		return errors.New(i18n.T("filter_profile_not_found", map[string]interface{}{"id": id}))
+		return errors.New(i18n.T("error.filter_profile_not_found", map[string]interface{}{"id": id}))
 	}
 
 	log.Printf("%s", i18n.T("success.filterProfileDeleted", map[string]interface{}{
@@ -234,7 +234,7 @@ func (fpm *FilterProfileManager) DeleteProfile(id string) error {
 func (fpm *FilterProfileManager) createFilterProfile(profile *FilterProfile) error {
 	// Validate input
 	if profile.Name == "" {
-		return errors.New(i18n.T("errors.filter_profile_name_required", nil))
+		return errors.New(i18n.T("error.filter_profile_name_required", nil))
 	}
 
 	// Check if name already exists
@@ -243,7 +243,7 @@ func (fpm *FilterProfileManager) createFilterProfile(profile *FilterProfile) err
 		return errors.New(i18n.T("error.filterProfileGetFailed", map[string]interface{}{"Error": err}))
 	}
 	if exists {
-		return errors.New(i18n.T("errors.filter_profile_name_exists", map[string]interface{}{
+		return errors.New(i18n.T("error.filter_profile_name_exists", map[string]interface{}{
 			"name": profile.Name,
 		}))
 	}
@@ -293,7 +293,7 @@ func (fpm *FilterProfileManager) createFilterProfile(profile *FilterProfile) err
 func (fpm *FilterProfileManager) updateFilterProfile(profile *FilterProfile) error {
 	// Validate input
 	if profile.Name == "" {
-		return errors.New(i18n.T("errors.filter_profile_name_required", nil))
+		return errors.New(i18n.T("error.filter_profile_name_required", nil))
 	}
 
 	// Check if name already exists (excluding current profile)
@@ -302,7 +302,7 @@ func (fpm *FilterProfileManager) updateFilterProfile(profile *FilterProfile) err
 		return errors.New(i18n.T("error.filterProfileGetFailed", map[string]interface{}{"Error": err}))
 	}
 	if exists {
-		return errors.New(i18n.T("errors.filter_profile_name_exists", map[string]interface{}{
+		return errors.New(i18n.T("error.filter_profile_name_exists", map[string]interface{}{
 			"name": profile.Name,
 		}))
 	}
@@ -339,7 +339,7 @@ func (fpm *FilterProfileManager) updateFilterProfile(profile *FilterProfile) err
 	}
 
 	if rowsAffected == 0 {
-		return errors.New(i18n.T("errors.filter_profile_not_found", map[string]interface{}{
+		return errors.New(i18n.T("error.filter_profile_not_found", map[string]interface{}{
 			"id": profile.ID,
 		}))
 	}
@@ -377,7 +377,7 @@ func (fpm *FilterProfileManager) GetFilterProfile(id int) (*FilterProfile, error
 
 	if err != nil {
 		if err == sql.ErrNoRows {
-			return nil, errors.New(i18n.T("errors.filter_profile_not_found", map[string]interface{}{
+			return nil, errors.New(i18n.T("error.filter_profile_not_found", map[string]interface{}{
 				"id": id,
 			}))
 		}
@@ -473,7 +473,7 @@ func (fpm *FilterProfileManager) DeleteFilterProfile(id int) error {
 	}
 
 	if profile.IsDefault {
-		return errors.New(i18n.T("errors.cannot_delete_default_profile", nil))
+		return errors.New(i18n.T("error.cannot_delete_default_profile", nil))
 	}
 
 	query := "DELETE FROM filter_profiles WHERE id = ?"
@@ -488,7 +488,7 @@ func (fpm *FilterProfileManager) DeleteFilterProfile(id int) error {
 	}
 
 	if rowsAffected == 0 {
-		return errors.New(i18n.T("errors.filter_profile_not_found", map[string]interface{}{
+		return errors.New(i18n.T("error.filter_profile_not_found", map[string]interface{}{
 			"id": id,
 		}))
 	}
@@ -518,7 +518,7 @@ func (fpm *FilterProfileManager) MarkProfileUsed(id int) error {
 	}
 
 	if rowsAffected == 0 {
-		return errors.New(i18n.T("errors.filter_profile_not_found", map[string]interface{}{
+		return errors.New(i18n.T("error.filter_profile_not_found", map[string]interface{}{
 			"id": id,
 		}))
 	}

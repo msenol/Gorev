@@ -97,21 +97,21 @@ func TestTValidation(t *testing.T) {
 			validationType: "required",
 			param:          "gorev_id",
 			extra:          nil,
-			expected:       "validation.required", // Returns key if not found
+			expected:       "gorev_id parametresi gerekli", // common.validation.required
 		},
 		{
 			name:           "Invalid validation with extra data",
 			validationType: "invalid",
 			param:          "status",
 			extra:          map[string]interface{}{"Values": "pending, completed"},
-			expected:       "validation.invalid",
+			expected:       "common.validation.invalid", // No such pattern: the key comes back
 		},
 		{
 			name:           "Empty validation type",
 			validationType: "",
 			param:          "test",
 			extra:          nil,
-			expected:       "validation.",
+			expected:       "common.validation.",
 		},
 	}
 

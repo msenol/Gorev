@@ -2,64 +2,37 @@ package i18n
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 
 	"github.com/nicksnyder/go-i18n/v2/i18n"
-	"golang.org/x/text/language"
 )
 
+// Manager holds the bundle of the loaded locale files and the message IDs they
+// carry. Localizers are created per request; the manager itself has no language.
 type Manager struct {
 	bundle *i18n.Bundle
-	// Note: localizer removed - we create per-request localizers for multi-client support
+	ids    map[string]bool // the message IDs of every loaded locale file
 }
 
 var globalManager *Manager
 
-// Initialize sets up the i18n system with the specified language
+// newManager builds the manager from a bundle and the locale files loaded into it
+func newManager(bundle *i18n.Bundle, files ...*i18n.MessageFile) *Manager {
+	ids := make(map[string]bool)
+	for _, file := range files {
+		for _, message := range file.Messages {
+			ids[message.ID] = true
+		}
+	}
+	return &Manager{bundle: bundle, ids: ids}
+}
+
+// Initialize loads the locale files, from the filesystem when they are there and
+// from the embedded copy otherwise
 func Initialize(lang string) error {
-	// Try embedded locales first for better reliability
-	err := initializeWithEmbedded(lang)
-	if err == nil {
-		return nil
-	}
-
-	// Fallback to original initialization for backward compatibility
-	bundle := i18n.NewBundle(language.Turkish) // Default language is Turkish
-	bundle.RegisterUnmarshalFunc("json", json.Unmarshal)
-
-	loadSuccess := false
-
-	// Load Turkish translations (default) - using flattened format for go-i18n compatibility
-	trPath := getLocaleFilePath("tr_flat.json")
-	if _, err := os.Stat(trPath); err == nil {
-		_, err = bundle.LoadMessageFile(trPath)
-		if err == nil {
-			loadSuccess = true
-		}
-	}
-
-	// Load English translations - using flattened format for go-i18n compatibility
-	enPath := getLocaleFilePath("en_flat.json")
-	if _, err := os.Stat(enPath); err == nil {
-		_, err = bundle.LoadMessageFile(enPath)
-		if err == nil {
-			loadSuccess = true
-		}
-	}
-
-	if !loadSuccess {
-		return fmt.Errorf("failed to load any translations from filesystem and embedded fallback failed: %w", err)
-	}
-
-	// Store bundle only (localizers created per-request)
-	globalManager = &Manager{
-		bundle: bundle,
-	}
-
-	return nil
+	return initializeWithEmbedded()
 }
 
 // TWithLang translates a message key with specified language and optional template data

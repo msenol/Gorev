@@ -298,16 +298,14 @@ func TestResponseBuilder(t *testing.T) {
 	t.Run("BuildTaskList - empty list", func(t *testing.T) {
 		result := builder.BuildTaskList([]interface{}{}, "Görev Listesi")
 		assert.Contains(t, result, "## Görev Listesi")
-		assert.Contains(t, result, "no_tasks_found")
+		assert.Contains(t, result, "Görev bulunamadı")
 	})
 
 	t.Run("BuildTaskList - with tasks", func(t *testing.T) {
 		tasks := []interface{}{"task1", "task2"}
 		result := builder.BuildTaskList(tasks, "Görev Listesi")
 		assert.Contains(t, result, "## Görev Listesi")
-		assert.Contains(t, result, "tasks_found_count")
-		// The i18n key doesn't exist, so it returns the key name instead of substituted value
-		assert.Contains(t, result, "messages.tasks_found_count")
+		assert.Contains(t, result, "2 görev bulundu")
 	})
 }
 

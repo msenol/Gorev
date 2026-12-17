@@ -13,71 +13,49 @@ import (
 //go:embed locales/*.json
 var embeddedLocales embed.FS
 
-// initializeWithEmbedded initializes i18n with embedded locales as fallback
-func initializeWithEmbedded(lang string) error {
+// initializeWithEmbedded loads the flat locale files from the filesystem when they
+// are there (development) and from the embedded copy otherwise. It is the only
+// loading path: the runtime reads the flat files, which carry the same keys as
+// the nested tr.json and en.json.
+func initializeWithEmbedded() error {
 	bundle := i18n.NewBundle(language.Turkish) // Default language is Turkish
 	bundle.RegisterUnmarshalFunc("json", json.Unmarshal)
 
-	loadSuccess := false
+	var files []*i18n.MessageFile
 	var lastErr error
 
-	// Try to load from filesystem first (for development) - using flattened format
-	trPath := getLocaleFilePath("tr_flat.json")
-	if _, err := os.Stat(trPath); err == nil {
-		if _, err := bundle.LoadMessageFile(trPath); err == nil {
-			loadSuccess = true
-		} else {
-			lastErr = err
-		}
-	}
-
-	enPath := getLocaleFilePath("en_flat.json")
-	if _, err := os.Stat(enPath); err == nil {
-		if _, err := bundle.LoadMessageFile(enPath); err == nil {
-			loadSuccess = true
-		} else {
-			lastErr = err
-		}
-	}
-
-	// If filesystem loading failed, use embedded data
-	if !loadSuccess {
-		// Load Turkish translations from embedded FS - using flattened format
-		trData, err := embeddedLocales.ReadFile("locales/tr_flat.json")
-		if err == nil {
-			if _, err := bundle.ParseMessageFileBytes(trData, "tr_flat.json"); err == nil {
-				loadSuccess = true
+	for _, name := range []string{"tr_flat.json", "en_flat.json"} {
+		path := getLocaleFilePath(name)
+		if data, err := os.ReadFile(path); err == nil {
+			// The filesystem has the file
+			if file, err := bundle.ParseMessageFileBytes(data, path); err == nil {
+				files = append(files, file)
+				continue
 			} else {
 				lastErr = err
 			}
-		} else {
-			lastErr = err
 		}
-
-		// Load English translations from embedded FS - using flattened format
-		enData, err := embeddedLocales.ReadFile("locales/en_flat.json")
-		if err == nil {
-			if _, err := bundle.ParseMessageFileBytes(enData, "en_flat.json"); err == nil {
-				loadSuccess = true
-			} else {
-				lastErr = err
-			}
+		// Else the embedded copy
+		data, err := embeddedLocales.ReadFile("locales/" + name)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		if file, err := bundle.ParseMessageFileBytes(data, name); err == nil {
+			files = append(files, file)
 		} else {
 			lastErr = err
 		}
 	}
 
-	if !loadSuccess {
+	if len(files) == 0 {
 		if lastErr != nil {
 			return fmt.Errorf("failed to load any locale files (neither filesystem nor embedded), last error: %w", lastErr)
 		}
 		return fmt.Errorf("failed to load any locale files (neither filesystem nor embedded)")
 	}
 
-	// Store bundle only (localizers created per-request)
-	globalManager = &Manager{
-		bundle: bundle,
-	}
+	globalManager = newManager(bundle, files...)
 
 	return nil
 }

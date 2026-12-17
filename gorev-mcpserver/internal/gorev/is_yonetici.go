@@ -500,7 +500,7 @@ func (iy *IsYonetici) AltGorevOlustur(ctx context.Context, parentID, baslik, aci
 	// Parent görevi kontrol et
 	parent, err := iy.veriYonetici.GorevGetir(ctx, parentID)
 	if err != nil {
-		return nil, errors.New(i18n.T("parentTaskNotFound"))
+		return nil, errors.New(i18n.T("error.parentTaskNotFound"))
 	}
 
 	var sonTarih *time.Time
@@ -556,7 +556,7 @@ func (iy *IsYonetici) GorevUstDegistir(ctx context.Context, gorevID, yeniParentI
 	if yeniParentID != "" {
 		parent, err := iy.veriYonetici.GorevGetir(ctx, yeniParentID)
 		if err != nil {
-			return errors.New(i18n.T("parentTaskNotFound"))
+			return errors.New(i18n.T("error.parentTaskNotFound"))
 		}
 
 		// Circular dependency kontrolü
@@ -565,7 +565,7 @@ func (iy *IsYonetici) GorevUstDegistir(ctx context.Context, gorevID, yeniParentI
 			return errors.New(i18n.T("error.circularDependencyCheckFailed", map[string]interface{}{"Error": err}))
 		}
 		if circular {
-			return errors.New(i18n.T("circularDependency"))
+			return errors.New(i18n.T("error.circularDependency"))
 		}
 
 		// Alt görev ve üst görev aynı projede olmalı

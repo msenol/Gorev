@@ -16,7 +16,7 @@ func (vy *VeriYonetici) AktifProjeAyarla(ctx context.Context, projeID string) er
 	var count int
 	err := vy.db.QueryRow("SELECT COUNT(*) FROM projeler WHERE id = ?", projeID).Scan(&count)
 	if err != nil {
-		return errors.New(i18n.TWithLang(lang, "error.check_failed", map[string]interface{}{"Entity": "proje", "Error": err}))
+		return errors.New(i18n.TCheckFailed(lang, "project", err))
 	}
 	if count == 0 {
 		return errors.New(i18n.TWithLang(lang, "error.projectNotFoundId", map[string]interface{}{"Id": projeID}))

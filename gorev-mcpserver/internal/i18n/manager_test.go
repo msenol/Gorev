@@ -465,7 +465,7 @@ func TestHasKey(t *testing.T) {
 	err := Initialize("tr")
 	assert.NoError(t, err)
 
-	// Test the HasKey function by checking actual embedded keys
+	// HasKey knows the keys of the loaded locale files
 	tests := []struct {
 		name     string
 		key      string
@@ -474,12 +474,12 @@ func TestHasKey(t *testing.T) {
 		{
 			name:     "Known parameter key",
 			key:      "tools.params.descriptions.gorev_id",
-			expected: true, // This is in the HasKey mock
+			expected: true,
 		},
 		{
 			name:     "Another known key",
 			key:      "tools.params.descriptions.template_id",
-			expected: true, // This should also be in the mock
+			expected: true,
 		},
 		{
 			name:     "Non-existing key",

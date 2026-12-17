@@ -299,7 +299,7 @@ func TestGorevAltGorevOlustur(t *testing.T) {
 				"title":     "Subtask with invalid parent",
 			},
 			expectError: true,
-			errorMsg:    "parentTaskNotFound", // i18n key or translated text
+			errorMsg:    "üst görev bulunamadı",
 		},
 		{
 			name: "with due date",
@@ -506,7 +506,7 @@ func TestGorevUstDegistir(t *testing.T) {
 				"new_parent_id": deepSubtaskID,
 			},
 			expectError: true,
-			errorMsg:    "circularDependency", // i18n key or translated text
+			errorMsg:    "dairesel bağımlılık tespit edildi",
 		},
 		{
 			name: "self as parent",
@@ -515,7 +515,7 @@ func TestGorevUstDegistir(t *testing.T) {
 				"new_parent_id": subtaskID,
 			},
 			expectError: true,
-			errorMsg:    "circularDependency", // i18n key or translated text
+			errorMsg:    "dairesel bağımlılık tespit edildi",
 		},
 	}
 

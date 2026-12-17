@@ -74,7 +74,7 @@ func TParam(lang string, paramName string) string {
 	return paramName + " parameter"
 }
 
-// TValidation gets validation message using DRY patterns
+// TValidation gets a validation message of the common patterns
 func TValidation(lang string, validationType string, param string, extra map[string]interface{}) string {
 	data := map[string]interface{}{
 		"Param": param,
@@ -85,7 +85,7 @@ func TValidation(lang string, validationType string, param string, extra map[str
 		data[k] = v
 	}
 
-	return TWithLang(lang, "validation."+validationType, data)
+	return TCommon(lang, "validation."+validationType, data)
 }
 
 // BuildFieldDescription builds field description using common patterns
@@ -139,46 +139,9 @@ func GetCommonSuffix(lang string, suffixType string) string {
 	return TCommon(lang, "suffixes."+suffixType, nil)
 }
 
-// HasKey checks if a translation key exists (mock implementation for now)
+// HasKey says whether a loaded locale has the message key; TParam chooses with it
 func HasKey(key string) bool {
-	// This would check if the key exists in the translation bundle
-	// For now, we'll use simple heuristics based on our known structure
-
-	commonParams := map[string]bool{
-		"tools.params.descriptions.id_field":       true,
-		"tools.params.descriptions.task_id":        true,
-		"tools.params.descriptions.parent_id":      true,
-		"tools.params.descriptions.gorev_id":       true,
-		"tools.params.descriptions.proje_id":       true,
-		"tools.params.descriptions.template_id":    true,
-		"tools.params.descriptions.durum":          true,
-		"tools.params.descriptions.baslik":         true,
-		"tools.params.descriptions.aciklama":       true,
-		"tools.params.descriptions.oncelik":        true,
-		"tools.params.descriptions.son_tarih":      true,
-		"tools.params.descriptions.onay":           true,
-		"tools.params.descriptions.durum_filter":   true,
-		"tools.params.descriptions.sirala":         true,
-		"tools.params.descriptions.filtre":         true,
-		"tools.params.descriptions.etiket":         true,
-		"tools.params.descriptions.tum_projeler":   true,
-		"tools.params.descriptions.limit":          true,
-		"tools.params.descriptions.offset":         true,
-		"tools.params.descriptions.isim":           true,
-		"tools.params.descriptions.tanim":          true,
-		"tools.params.descriptions.kategori":       true,
-		"tools.params.descriptions.degerler":       true,
-		"tools.params.descriptions.file_path":      true,
-		"tools.params.descriptions.baglanti_tipi":  true,
-		"tools.params.descriptions.query":          true,
-		"tools.params.descriptions.updates":        true,
-		"tools.params.descriptions.etiketler":      true,
-		"tools.params.descriptions.kaynak_id":      true,
-		"tools.params.descriptions.hedef_id":       true,
-		"tools.params.descriptions.yeni_parent_id": true,
-	}
-
-	return commonParams[key]
+	return globalManager != nil && globalManager.ids[key]
 }
 
 // GetEntityName gets entity name in current language
