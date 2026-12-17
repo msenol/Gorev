@@ -386,33 +386,37 @@ func (asm *AutoStateManager) executeAction(ctx context.Context, intent *QueryInt
 	}
 }
 
-// executeListAction lists tasks based on filters
+// executeListAction lists the tasks that match every filter of the intent and
+// fall in its time range
 func (asm *AutoStateManager) executeListAction(ctx context.Context, intent *QueryIntent) (interface{}, error) {
-	// Build query parameters from intent
-	filters := make(map[string]interface{})
-
-	// Apply filters from intent
-	for key, value := range intent.Filters {
-		filters[key] = value
-	}
-
-	// Apply time range if specified
-	if intent.TimeRange != nil {
-		if intent.TimeRange.Start != nil {
-			filters["created_after"] = intent.TimeRange.Start
-		}
-		if intent.TimeRange.End != nil {
-			filters["created_before"] = intent.TimeRange.End
-		}
-	}
-
-	// Get tasks from data manager
-	tasks, err := asm.veriYonetici.GorevListele(ctx, filters)
+	tasks, err := asm.veriYonetici.GorevListele(ctx, map[string]interface{}{})
 	if err != nil {
 		return nil, err
 	}
 
-	return tasks, nil
+	kept := make([]*Gorev, 0, len(tasks))
+	for _, task := range tasks {
+		if matchesFilters(task, intent.Filters) && inTimeRange(task.CreatedAt, intent.TimeRange) {
+			kept = append(kept, task)
+		}
+	}
+
+	return kept, nil
+}
+
+// inTimeRange reports whether the moment falls in the range; a nil range takes
+// every moment
+func inTimeRange(moment time.Time, timeRange *TimeRange) bool {
+	if timeRange == nil {
+		return true
+	}
+	if timeRange.Start != nil && moment.Before(*timeRange.Start) {
+		return false
+	}
+	if timeRange.End != nil && moment.After(*timeRange.End) {
+		return false
+	}
+	return true
 }
 
 // executeCreateAction creates a new task from natural language
@@ -442,16 +446,9 @@ func (asm *AutoStateManager) executeCreateAction(ctx context.Context, intent *Qu
 		taskParams["due_date"] = dueDate
 	}
 
-	// Apply filters as task properties
-	for key, value := range intent.Filters {
-		switch key {
-		case "priority":
-			taskParams["priority"] = value
-		case "category":
-			taskParams["category"] = value
-		case "tags":
-			taskParams["tags"] = value
-		}
+	// The priority the query asks for is the one of the new task
+	if oncelik, ok := intent.Filters["oncelik"].(string); ok {
+		taskParams["priority"] = oncelik
 	}
 
 	// Create the task
@@ -494,16 +491,12 @@ func (asm *AutoStateManager) executeUpdateAction(ctx context.Context, intent *Qu
 		updateParams["description"] = desc
 	}
 
-	// Apply filter changes as updates
-	for key, value := range intent.Filters {
-		switch key {
-		case "priority":
-			updateParams["priority"] = value
-		case "status":
-			updateParams["status"] = value
-		case "category":
-			updateParams["category"] = value
-		}
+	// The status and the priority the query asks for are written to the tasks
+	if durum, ok := intent.Filters["durum"].(string); ok {
+		updateParams["status"] = durum
+	}
+	if oncelik, ok := intent.Filters["oncelik"].(string); ok {
+		updateParams["priority"] = oncelik
 	}
 
 	for _, task := range tasks {

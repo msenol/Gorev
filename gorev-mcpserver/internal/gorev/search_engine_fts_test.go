@@ -199,3 +199,99 @@ func TestSearchUsesFullTextSearch(t *testing.T) {
 	_, err = se.Search(context.Background(), SearchOptions{Query: "it's NEAR(a): ***", MaxResults: 50})
 	require.NoError(t, err, "punctuation and keywords of the query language are no error")
 }
+
+// TestSearchAppliesTheFiltersOfTheQuery pins that the NLP mode applies the filters
+// it reads from a query to the results: a task matches the text and every filter
+func TestSearchAppliesTheFiltersOfTheQuery(t *testing.T) {
+	setupTestI18n()
+	se, vy, ids := setupSearchEngine(t)
+	ctx := context.Background()
+
+	// login stays beklemede and orta; notes is in progress; deploy is high priority
+	require.NoError(t, vy.GorevGuncelle(ctx, ids["notes"], map[string]interface{}{"status": constants.TaskStatusInProgress}))
+	require.NoError(t, vy.GorevGuncelle(ctx, ids["deploy"], map[string]interface{}{"priority": constants.PriorityHigh}))
+
+	tests := []struct {
+		name       string
+		query      string
+		wantTitles []string
+	}{
+		{
+			name:       "a status form in the Turkish key narrows the text search",
+			query:      "login durum:beklemede",
+			wantTitles: []string{"Fix the login button"},
+		},
+		{
+			name:       "a status form the matching task fails",
+			query:      "login durum:devam_ediyor",
+			wantTitles: []string{},
+		},
+		{
+			name:       "a priority form in the Turkish key with the Turkish letter",
+			query:      "login öncelik:orta",
+			wantTitles: []string{"Fix the login button"},
+		},
+		{
+			name:       "a tag form in the English alias",
+			query:      "etiket:frontend",
+			wantTitles: []string{"Fix the login button"},
+		},
+		{
+			name:       "a Turkish priority phrase alone lists the tasks of that priority",
+			query:      "yüksek öncelikli görevler",
+			wantTitles: []string{"Deploy the build"},
+		},
+		{
+			name:       "an English priority phrase alone lists the tasks of that priority",
+			query:      "high priority tasks",
+			wantTitles: []string{"Deploy the build"},
+		},
+		{
+			name:       "an English status phrase alone lists the tasks of that status",
+			query:      "in progress tasks",
+			wantTitles: []string{"Write the release notes"},
+		},
+		{
+			name:       "a Turkish status phrase next to a word of a title",
+			query:      "devam eden release",
+			wantTitles: []string{"Write the release notes"},
+		},
+		{
+			name:       "a phrase the matching task fails",
+			query:      "login yüksek öncelikli",
+			wantTitles: []string{},
+		},
+		{
+			name:       "every filter of a query applies together",
+			query:      "release durum:devam_ediyor oncelik:orta etiket:acil",
+			wantTitles: []string{},
+		},
+		{
+			name:       "a text the filters keep",
+			query:      "release durum:devam_ediyor oncelik:orta",
+			wantTitles: []string{"Write the release notes"},
+		},
+		{
+			name:       "a status the search does not know is searched as text",
+			query:      "login durum:foo",
+			wantTitles: []string{"Fix the login button"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			response, err := se.Search(ctx, SearchOptions{Query: tt.query, MaxResults: 50})
+			require.NoError(t, err)
+			assert.ElementsMatch(t, tt.wantTitles, searchTitles(response.Results))
+		})
+	}
+
+	t.Run("a filter of the caller is not replaced by the filter of the query", func(t *testing.T) {
+		response, err := se.Search(ctx, SearchOptions{
+			Query:   "login durum:beklemede",
+			Filters: map[string]interface{}{"durum": constants.TaskStatusCompleted},
+		})
+		require.NoError(t, err)
+		assert.Empty(t, searchTitles(response.Results))
+	})
+}

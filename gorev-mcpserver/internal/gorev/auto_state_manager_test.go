@@ -852,7 +852,7 @@ func TestAutoStateManager_ActionsApplyToEveryReferencedTask(t *testing.T) {
 			asm := YeniAutoStateManager(vy)
 
 			intent := intentWith(tc.action, tc.refs...)
-			intent.Filters["priority"] = constants.PriorityHigh
+			intent.Filters["oncelik"] = constants.PriorityHigh
 			result, err := asm.executeAction(ctx, intent)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
@@ -1007,4 +1007,97 @@ func TestAutoStateManager_ProcessNaturalLanguageQueryReportsReferences(t *testin
 	if vy.gorevler["3"].Status == constants.TaskStatusCompleted {
 		t.Error("task 3 was not referenced and must stay as it was")
 	}
+}
+
+func TestAutoStateManager_ListActionAppliesTheFiltersOfTheQuery(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("keeps the tasks of the status and the priority asked for", func(t *testing.T) {
+		vy := NewMockVeriYonetici()
+		newReferencedTasks(vy)
+		vy.gorevler["1"].Status = constants.TaskStatusInProgress
+		vy.gorevler["2"].Priority = constants.PriorityHigh
+		vy.gorevler["3"].Status = constants.TaskStatusInProgress
+		vy.gorevler["3"].Priority = constants.PriorityHigh
+		asm := YeniAutoStateManager(vy)
+
+		intent := intentWith("list")
+		intent.Filters["durum"] = constants.TaskStatusInProgress
+		intent.Filters["oncelik"] = constants.PriorityHigh
+		result, err := asm.executeAction(ctx, intent)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		tasks := result.([]*Gorev)
+		if len(tasks) != 1 || tasks[0].ID != "3" {
+			t.Errorf("expected task 3 only, got %v", tasks)
+		}
+	})
+
+	t.Run("keeps the tasks created in the time range", func(t *testing.T) {
+		vy := NewMockVeriYonetici()
+		asm := YeniAutoStateManager(vy)
+		now := time.Now()
+		vy.gorevler["old"] = &Gorev{ID: "old", Title: "Old", Status: constants.TaskStatusPending, CreatedAt: now.AddDate(0, 0, -2)}
+		vy.gorevler["new"] = &Gorev{ID: "new", Title: "New", Status: constants.TaskStatusPending, CreatedAt: now}
+
+		intent := intentWith("list")
+		start := now.AddDate(0, 0, -1)
+		intent.TimeRange = &TimeRange{Start: &start}
+		result, err := asm.executeAction(ctx, intent)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		tasks := result.([]*Gorev)
+		if len(tasks) != 1 || tasks[0].ID != "new" {
+			t.Errorf("expected the task of today only, got %v", tasks)
+		}
+	})
+}
+
+func TestAutoStateManager_CreateAndWriteThePriorityOfTheQuery(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("a created task gets the priority asked for", func(t *testing.T) {
+		vy := NewMockVeriYonetici()
+		asm := YeniAutoStateManager(vy)
+
+		intent := intentWith("create")
+		intent.Raw = "create task Fix login"
+		intent.Filters["oncelik"] = constants.PriorityHigh
+		result, err := asm.executeAction(ctx, intent)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if result != "Fix login" {
+			t.Errorf("expected the title of the new task, got %v", result)
+		}
+		if len(vy.gorevler) != 1 {
+			t.Fatalf("expected one task, got %d", len(vy.gorevler))
+		}
+		for _, task := range vy.gorevler {
+			if task.Priority != constants.PriorityHigh {
+				t.Errorf("expected the priority of the query, got %q", task.Priority)
+			}
+		}
+	})
+
+	t.Run("the status and the priority of the query are written to the tasks", func(t *testing.T) {
+		vy := NewMockVeriYonetici()
+		newReferencedTasks(vy)
+		asm := YeniAutoStateManager(vy)
+
+		intent := intentWith("update", "id:1", "id:3")
+		intent.Raw = "update task"
+		intent.Filters["durum"] = constants.TaskStatusInProgress
+		intent.Filters["oncelik"] = constants.PriorityLow
+		if _, err := asm.executeAction(ctx, intent); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		for _, id := range []string{"1", "3"} {
+			if vy.gorevler[id].Status != constants.TaskStatusInProgress || vy.gorevler[id].Priority != constants.PriorityLow {
+				t.Errorf("task %s: expected %s/%s, got %s/%s", id, constants.TaskStatusInProgress, constants.PriorityLow, vy.gorevler[id].Status, vy.gorevler[id].Priority)
+			}
+		}
+	})
 }

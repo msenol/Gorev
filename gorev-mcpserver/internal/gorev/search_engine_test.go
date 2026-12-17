@@ -12,7 +12,6 @@ import (
 // one at a time and together
 func TestSearchEngineMatchesFilters(t *testing.T) {
 	setupTestI18n()
-	se := &SearchEngine{}
 	due := time.Date(2030, 1, 2, 0, 0, 0, 0, time.UTC)
 	task := &Gorev{
 		Status:   constants.TaskStatusInProgress,
@@ -38,13 +37,13 @@ func TestSearchEngineMatchesFilters(t *testing.T) {
 		{name: "the due date", filters: map[string]interface{}{"son_tarih": "upcoming"}, want: true},
 		{name: "a task with a due date has no no_date", filters: map[string]interface{}{"son_tarih": "no_date"}, want: false},
 		{name: "several filters, one of which fails", filters: map[string]interface{}{"durum": "devam_ediyor", "oncelik": "dusuk"}, want: false},
-		{name: "a filter of the NLP vocabulary is not applied", filters: map[string]interface{}{"status": "open"}, want: true},
+		{name: "a filter of another name is not applied", filters: map[string]interface{}{"status": "open"}, want: true},
 		{name: "a value that is not a text is not applied", filters: map[string]interface{}{"durum": []string{"beklemede"}}, want: true},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, se.matchesFilters(task, tt.filters))
+			assert.Equal(t, tt.want, matchesFilters(task, tt.filters))
 		})
 	}
 }

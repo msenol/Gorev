@@ -1033,7 +1033,15 @@ func (m *MockVeriYonetici) GorevListele(ctx context.Context, filters map[string]
 }
 
 func (m *MockVeriYonetici) GorevOlustur(ctx context.Context, params map[string]interface{}) (string, error) {
-	return "test-id", nil
+	gorev := &Gorev{ID: "test-id", Status: constants.TaskStatusPending, CreatedAt: time.Now()}
+	if title, ok := params["title"].(string); ok {
+		gorev.Title = title
+	}
+	if priority, ok := params["priority"].(string); ok {
+		gorev.Priority = priority
+	}
+	m.gorevler[gorev.ID] = gorev
+	return gorev.ID, nil
 }
 
 func (m *MockVeriYonetici) GorevBagimlilikGetir(ctx context.Context, gorevID string) ([]*Gorev, error) {

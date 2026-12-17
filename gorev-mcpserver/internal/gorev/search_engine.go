@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -107,11 +106,9 @@ func (se *SearchEngine) Search(ctx context.Context, options SearchOptions) (*Sea
 				}
 			}
 
-			// Extract clean search terms (remove filter expressions)
-			cleanQuery := se.extractCleanSearchTerms(options.Query, intent)
-			if cleanQuery != "" {
-				options.Query = cleanQuery
-			}
+			// The filters of the query are applied to the results; the text that is
+			// left of the query without them is the one searched
+			options.Query = intent.Text
 		}
 	}
 
@@ -491,7 +488,7 @@ func (se *SearchEngine) applyFilters(results []SearchResult, filters map[string]
 	var filtered []SearchResult
 
 	for _, result := range results {
-		if se.matchesFilters(result.Task, filters) {
+		if matchesFilters(result.Task, filters) {
 			filtered = append(filtered, result)
 		}
 	}
@@ -529,9 +526,9 @@ var searchFilterSpecs = map[string]searchFilterSpec{
 var validDueDateFilters = []string{"today", "tomorrow", "this_week", "overdue", "upcoming", "no_date"}
 
 // matchesFilters reports whether the task matches every filter that the search
-// knows. A filter of another name, as the NLP processor makes them, and a value
-// that is not a text are not applied.
-func (se *SearchEngine) matchesFilters(task *Gorev, filters map[string]interface{}) bool {
+// knows, as a client sends them and as the NLP processor reads them from a query. A
+// filter of another name and a value that is not a text are not applied.
+func matchesFilters(task *Gorev, filters map[string]interface{}) bool {
 	for key, value := range filters {
 		spec, known := searchFilterSpecs[key]
 		if !known {
@@ -665,32 +662,6 @@ func (se *SearchEngine) generateSuggestions(originalQuery string, nlpIntent *Que
 	}
 
 	return suggestions
-}
-
-// extractCleanSearchTerms removes filter expressions from query to get clean search terms
-func (se *SearchEngine) extractCleanSearchTerms(query string, intent *QueryIntent) string {
-	if intent == nil {
-		return query
-	}
-
-	cleaned := query
-
-	// Remove tag expressions (etiket:value, tag:value)
-	tagRegex := regexp.MustCompile(`\b(etiket|tag):\w+\b`)
-	cleaned = tagRegex.ReplaceAllString(cleaned, "")
-
-	// Remove status expressions (durum:value, status:value)
-	statusRegex := regexp.MustCompile(`\b(durum|status):\w+\b`)
-	cleaned = statusRegex.ReplaceAllString(cleaned, "")
-
-	// Remove priority expressions (öncelik:value, priority:value)
-	priorityRegex := regexp.MustCompile(`\b(öncelik|priority):\w+\b`)
-	cleaned = priorityRegex.ReplaceAllString(cleaned, "")
-
-	// Clean up extra spaces
-	cleaned = regexp.MustCompile(`\s+`).ReplaceAllString(strings.TrimSpace(cleaned), " ")
-
-	return cleaned
 }
 
 // generateNoResultsSuggestions provides alternative queries when no results found
