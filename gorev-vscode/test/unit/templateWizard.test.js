@@ -69,7 +69,6 @@ suite('TemplateWizard Test Suite', () => {
   suite('show', () => {
     test('opens a panel with the wizard page and loads the templates', async () => {
       await show();
-      await TestHelper.settle();
 
       const [viewType, title, column, options] = vscode.window.createWebviewPanel.firstCall.args;
       assert.strictEqual(viewType, 'gorevTemplateWizard');

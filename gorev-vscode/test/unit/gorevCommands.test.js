@@ -129,7 +129,6 @@ suite('GorevCommands Test Suite', () => {
 
     test('opens the detail panel of the task and loads it', async () => {
       await commands.get(COMMANDS.SHOW_TASK_DETAIL)(treeItem());
-      await TestHelper.settle();
 
       assert.strictEqual(
         vscode.window.createWebviewPanel.firstCall.args[1],
@@ -142,7 +141,6 @@ suite('GorevCommands Test Suite', () => {
       mockAxios.onGet('/tasks/t1').reply(500, { error: true, message: 'boom' });
 
       await commands.get(COMMANDS.SHOW_TASK_DETAIL)(treeItem());
-      await TestHelper.settle();
 
       // The panel reports the failure itself; the command has nothing to add
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [[t('taskDetail.loadFailed')]]);
@@ -332,7 +330,6 @@ suite('GorevCommands Test Suite', () => {
       mockAxios.onGet('/tasks/t1/dependencies').reply(200, { success: true, data: [] });
       mockAxios.onGet(/^\/tasks\?/).reply(200, { success: true, data: [TASK] });
       await TaskDetailPanel.createOrShow(client, treeItem().task, vscode.Uri.file('/ext'));
-      await TestHelper.settle();
       mockAxios.resetHistory();
       helper.stubs.showQuickPick.onFirstCall().callsFake((items) => Promise.resolve(items[0]));
 

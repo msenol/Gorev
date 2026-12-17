@@ -56,8 +56,6 @@ suite('TaskDetailPanel Test Suite', () => {
     mockAxios.onGet('/tasks/t1/hierarchy').reply(200, { success: true, data: EMPTY_HIERARCHY });
     mockAxios.onGet('/tasks/t1/dependencies').reply(200, { success: true, data: [] });
     await TaskDetailPanel.createOrShow(client, API_TASK, vscode.Uri.file(EXTENSION_ROOT));
-    // The panel refreshes itself when it opens; wait for that refresh to settle
-    await TaskDetailPanel.refreshIfOpen('t1');
     mockAxios.resetHistory();
   });
 
@@ -74,6 +72,21 @@ suite('TaskDetailPanel Test Suite', () => {
       );
       assert(panel.webview.html.includes('Write the release notes'));
       assert(panel.webview.html.includes(ENGLISH['taskDetail.hierarchy']));
+    });
+
+    test('createOrShow() resolves once the first load is done', async () => {
+      const other = { ...API_TASK, id: 't2', title: 'Other' };
+      mockAxios.onGet('/tasks/t2').reply(200, { success: true, data: other });
+      mockAxios.onGet('/tasks/t2/hierarchy').reply(200, { success: true, data: EMPTY_HIERARCHY });
+      mockAxios.onGet('/tasks/t2/dependencies').reply(200, { success: true, data: [] });
+
+      await TaskDetailPanel.createOrShow(client, other, vscode.Uri.file(EXTENSION_ROOT));
+
+      assert(panel.webview.html.includes('Other'));
+      assert.deepStrictEqual(
+        mockAxios.history.get.map((request) => request.url),
+        ['/tasks/t2', '/tasks/t2/hierarchy', '/tasks/t2/dependencies']
+      );
     });
 
     test('refreshIfOpen() reloads the open task only for its id', async () => {
@@ -98,7 +111,6 @@ suite('TaskDetailPanel Test Suite', () => {
         });
         mockAxios.onGet('/tasks/due/dependencies').reply(200, { success: true, data: [] });
         await TaskDetailPanel.createOrShow(client, task, vscode.Uri.file(EXTENSION_ROOT));
-        await TaskDetailPanel.refreshIfOpen('due');
         return panel.webview.html.match(/due-date-badge ([^"\s]*)/)[1];
       }
 

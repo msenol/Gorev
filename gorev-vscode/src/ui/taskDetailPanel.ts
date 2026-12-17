@@ -14,6 +14,8 @@ export class TaskDetailPanel {
   private task: Gorev;
   private hierarchyInfo?: GorevHiyerarsi;
   private disposables: vscode.Disposable[] = [];
+  /** The load of the task the panel opens with; createOrShow() awaits it */
+  readonly firstLoad: Promise<void>;
 
   private constructor(
     panel: vscode.WebviewPanel,
@@ -25,7 +27,7 @@ export class TaskDetailPanel {
     this.task = task;
 
     // Set the webview's initial html content
-    this.update();
+    this.firstLoad = this.update();
 
     // Listen for when the panel is disposed
     this.panel.onDidDispose(() => this.dispose(), null, this.disposables);
@@ -85,6 +87,7 @@ export class TaskDetailPanel {
     };
 
     TaskDetailPanel.currentPanel = new TaskDetailPanel(panel, apiClient, task, extensionUri);
+    await TaskDetailPanel.currentPanel.firstLoad;
   }
 
   /**

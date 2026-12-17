@@ -11,6 +11,8 @@ export class TemplateWizard {
   private readonly panel: vscode.WebviewPanel;
   private template: Template | undefined;
   private readonly disposables: vscode.Disposable[] = [];
+  /** The first load of the templates; show() awaits it */
+  readonly firstLoad: Promise<void>;
 
   constructor(
     private readonly apiClient: ApiClient,
@@ -74,7 +76,7 @@ export class TemplateWizard {
     this.panel.onDidDispose(() => this.dispose(), null, this.disposables);
 
     // Load initial templates
-    this.loadTemplates();
+    this.firstLoad = this.loadTemplates();
   }
 
   public static async show(
@@ -93,6 +95,7 @@ export class TemplateWizard {
 
     // Create new panel
     TemplateWizard.currentPanel = new TemplateWizard(apiClient, extensionUri);
+    await TemplateWizard.currentPanel.firstLoad;
     if (templateId) {
       await TemplateWizard.currentPanel.selectTemplate(templateId);
     }

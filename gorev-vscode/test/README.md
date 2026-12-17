@@ -56,8 +56,8 @@ Every test file follows the same shape:
   resolve with an item and returns the items that were offered.
 - `initializeL10n({ extensionPath })` loads the English bundle, and `t()` from
   `dist/utils/l10n` gives the expected messages.
-- `TestHelper.settle()` waits for work the extension starts without awaiting it,
-  such as a panel loading its data.
+- `TestHelper.settle()` lets the work a timer started finish, such as the
+  refresh a debounced request of the refresh manager triggers.
 - `createFakeWebviewPanel(sandbox)` replaces `vscode.window.createWebviewPanel`
   with a panel whose `webview.html` and posted messages a test can read.
 
