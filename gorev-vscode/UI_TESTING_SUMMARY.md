@@ -2,52 +2,40 @@
 
 ## Overview
 
-This document summarizes the comprehensive UI testing suite implemented for the Gorev VS Code Extension, addressing the
-feedback that "VS Code tests are too simple, only checking loading, not UI functionality."
+This document summarizes the UI testing suite of the Gorev VS Code extension: the Playwright suites under
+`test/integration/playwright/` that drive the Web UI and the extension against a mock API server. It was written when
+those suites were added, in answer to the feedback that the tests "only check loading, not UI functionality".
+
+The unit tests of the extension are a separate suite and are described in [test/README.md](test/README.md): every file
+under `test/unit/` loads the compiled extension from `dist/` inside a headless VS Code and drives it through the real
+`vscode` API and the REST calls it makes. Counts are deliberately not repeated here; `npm test` and `npx playwright
+test --list` report them.
 
 ## Problem Statement
 
-**Original Issue**: The existing 104 tests only verified:
+When the UI suites were added, nothing tested the user-facing functionality of the extension:
 
-- ✅ Extension loads successfully
-- ✅ Commands are registered
-- ✅ Basic API client instantiation
-
-**Missing**: No tests for:
-
-- ❌ Tree view interactions (click, right-click, context menus)
-- ❌ Task creation workflows
-- ❌ Task editing and updates
-- ❌ Status changes
-- ❌ Search and filtering
-- ❌ Actual UI functionality
+- The unit tests loaded a `out/` directory that did not exist, so they passed without testing anything. They were made
+  real later (see [test/README.md](test/README.md)).
+- The Web UI had no tests at all: no tree view interactions, no task creation or editing, no status changes, no
+  search and filtering.
 
 ## Solution Implemented
 
 ### 1. Playwright-Based Test Framework
 
-**Package**: `@playwright/test` (v1.57.0)
+**Package**: `@playwright/test`
 
 **Key Benefits**:
 
-- ✅ Real browser automation (Chromium, Firefox, WebKit)
-- ✅ Headless and headed modes
-- ✅ Built-in screenshot/video on failure
-- ✅ Automatic waiting for elements
-- ✅ Network request interception
-- ✅ Multi-platform testing
+- Real browser automation (Chromium, Firefox, WebKit)
+- Headless and headed modes
+- Screenshot and video on failure
+- Automatic waiting for elements
+- Network request interception
 
-**Configuration**: `playwright.config.ts`
-
-```typescript
-// Key features
-- Parallel test execution
-- Automatic retries on CI
-- HTML, JSON, and JUnit reporters
-- Screenshots and videos on failure
-- Screenshot: 'only-on-failure'
-- Video: 'retain-on-failure'
-```
+**Configuration**: `playwright.config.ts`, with parallel execution, automatic retries on CI, HTML, JSON and JUnit
+reporters, screenshots and videos on failure.
 
 ### 2. Mock API Server
 
@@ -57,91 +45,40 @@ feedback that "VS Code tests are too simple, only checking loading, not UI funct
 
 **Features**:
 
-- Port: 5083 (configurable)
-- All major API endpoints (tasks, projects, templates, subtasks)
+- Port 5083 (configurable)
+- The major API endpoints (tasks, projects, templates, subtasks)
 - In-memory data store with test fixtures
-- CORS enabled for VS Code extension
-- Pre-populated with realistic test data
+- CORS enabled for the VS Code extension
+- Pre-populated with realistic test data (a project, tasks in every status, a subtask, two templates, an isolated
+  workspace)
 
-**Test Data Included**:
-
-- 1 test project
-- 3 tasks (completed, in_progress, pending)
-- 1 subtask with parent relationship
-- 2 templates (Bug Report, Feature Request)
-- Proper workspace isolation (workspace_id: "test-workspace")
-
-### 3. Comprehensive Test Suites
+### 3. Test Suites
 
 #### API Integration Tests
 
 **File**: `api-integration.spec.ts`
 
-**Coverage**:
-
-- ✅ Health check endpoint
-- ✅ Task CRUD (Create, Read, Update, Delete)
-- ✅ Subtask operations
-- ✅ Project operations
-- ✅ Template operations
-- ✅ Summary statistics
-- ✅ Pagination
-- ✅ Error handling (404, 400)
-- ✅ CORS headers
-- ✅ Concurrent requests
-- ✅ Data consistency
-
-**Total Tests**: 20
+**Coverage**: health check, task CRUD, subtask, project and template operations, summary statistics, pagination, error
+handling, CORS headers, concurrent requests and data consistency.
 
 #### Task Workflow Tests
 
 **File**: `task-workflow.spec.ts`
 
-**Coverage**:
-
-- ✅ Load tasks from API and display in tree view
-- ✅ Filter tasks by project
-- ✅ Create new task from template
-- ✅ Edit task via context menu
-- ✅ Update task status
-- ✅ Display subtasks hierarchy
-- ✅ Delete task
-- ✅ Search tasks by title
-- ✅ Refresh task list
-- ✅ Task priority display
-- ✅ Task statistics in sidebar
-
-**Total Tests**: 12
+**Coverage**: loading tasks into the tree view, filtering by project, creating a task from a template, editing through
+the context menu, status updates, subtask hierarchy, deletion, search, refresh, priority display and statistics.
 
 #### VS Code Extension Integration Tests
 
 **File**: `vscode-extension.spec.ts`
 
-**Coverage**:
-
-- ✅ API server connection
-- ✅ Task status transitions
-- ✅ Task creation with templates
-- ✅ Task deletion
-- ✅ Project management
-- ✅ Template loading
-- ✅ Subtask hierarchy
-- ✅ Summary statistics
-- ✅ Pagination
-- ✅ Field name handling (Turkish ↔ English)
-- ✅ Workspace isolation
-- ✅ CORS preflight
-- ✅ Error responses
-- ✅ Concurrent requests
-- ✅ Data consistency
-
-**Total Tests**: 22
-
-**Grand Total**: 54 new UI tests
+**Coverage**: the connection to the API server, status transitions, creation from templates, deletion, project
+management, template loading, subtask hierarchy, summary statistics, pagination, the Turkish and English field names,
+workspace isolation, CORS preflight, error responses and concurrent requests.
 
 ### 4. NPM Scripts
 
-Added to `package.json`:
+Defined in `package.json`:
 
 ```json
 {
@@ -150,55 +87,34 @@ Added to `package.json`:
     "test:ui:headed": "playwright test --headed",
     "test:ui:debug": "playwright test --debug",
     "test:api": "playwright test api-integration.spec.ts",
-    "test:workflow": "playwright test task-workflow.spec.ts",
-    "test:serve": "http-server ../gorev-web/dist -p 5001 -c-1"
+    "test:workflow": "playwright test task-workflow.spec.ts"
   }
 }
 ```
 
 ### 5. Documentation
 
-**File**: `test/integration/playwright/README.md`
+**File**: `test/integration/playwright/README.md`: usage guide, test categories, running instructions, how to write a
+test, debugging tips, CI integration examples and troubleshooting.
 
-**Contents**:
+## What the Suites Cover
 
-- Complete usage guide
-- Test categories explanation
-- Running instructions
-- Writing new tests guide
-- Debugging tips
-- CI integration examples
-- Best practices
-- Troubleshooting guide
-
-## Test Coverage Comparison
-
-### Before
-
-| Category | Test Count | Coverage |
+| Suite | What it drives | How to run it |
 |----------|-----------|----------|
-| Unit Tests | 104 | Basic loading |
-| API Client | 35 | 100% method coverage |
-| Providers | 22 | 100% data loading |
-| Commands | 17 | 100% execution |
-| **Total** | **104** | **Extension loading only** |
+| Unit tests | The compiled extension in a headless VS Code, through the `vscode` API and its REST calls | `npm test` |
+| API integration | The endpoints of the mock server | `npm run test:api` |
+| Task workflows | User workflows in the Web UI | `npm run test:workflow` |
+| Extension integration | The extension against the mock server | `npx playwright test vscode-extension.spec.ts` |
 
-### After
-
-| Category | Test Count | Coverage |
-|----------|-----------|----------|
-| Unit Tests | 537 | ✅ Compiled extension, driven through the `vscode` API and its REST calls |
-| API Integration | 20 | ✅ All API endpoints |
-| Task Workflows | 12 | ✅ User workflows |
-| Extension Integration | 22 | ✅ VS Code extension |
-| **Total** | **591** | ✅ **Complete UI functionality** |
+The task workflow suite runs against the real server (`gorev serve` serves the REST API and the embedded Web UI);
+the API integration and extension integration suites need only the mock server.
 
 ## Running the Tests
 
 ### Prerequisites
 
 ```bash
-cd /home/msenol/Projects/Gorev/gorev-vscode
+cd gorev-vscode
 npm install
 npx playwright install chromium
 ```
@@ -235,7 +151,7 @@ npx playwright test api-integration.spec.ts
 # Open HTML report
 open playwright-report/index.html
 
-# View JSON results
+# View the JUnit results
 cat test-results/results.xml
 ```
 
@@ -249,7 +165,7 @@ Tests run in actual browsers (Chromium, Firefox, WebKit), not simulated environm
 
 Mock API responses for offline testing and deterministic results.
 
-### 3. Screenshot & Video on Failure
+### 3. Screenshot and Video on Failure
 
 Automatic visual documentation when tests fail.
 
@@ -259,67 +175,53 @@ Tests run in parallel for faster execution.
 
 ### 5. CI/CD Integration
 
-- JUnit XML output for CI systems
-- Automatic retries on failure
-- Artifact upload for screenshots/videos
+JUnit XML output for CI systems, automatic retries on failure, artifact upload for screenshots and videos.
 
 ### 6. Debug Support
 
-- Headed mode for visual debugging
-- Playwright Inspector integration
-- Network request logging
-- Console output capture
+Headed mode for visual debugging, Playwright Inspector integration, network request logging and console output
+capture.
 
 ## Architecture
 
 ```text
 gorev-vscode/
 ├── test/
-│   ├── integration/
-│   │   └── playwright/
-│   │       ├── README.md                    # Documentation
-│   │       ├── playwright.config.ts         # Configuration
-│   │       ├── mock-server.ts               # Mock API server
-│   │       ├── api-integration.spec.ts      # API tests (20)
-│   │       ├── task-workflow.spec.ts        # Workflow tests (12)
-│   │       └── vscode-extension.spec.ts     # Extension tests (22)
-│   └── utils/                              # TestHelper and the fake webview panel
-├── package.json                             # Updated with Playwright scripts
-└── playwright.config.ts                     # Playwright config
+│   ├── unit/                               # Unit tests of the extension (npm test)
+│   ├── utils/                              # TestHelper and the fake webview panel
+│   └── integration/
+│       └── playwright/
+│           ├── README.md                   # Documentation
+│           ├── playwright.config.ts        # Configuration
+│           ├── mock-server.ts              # Mock API server
+│           ├── api-integration.spec.ts     # API tests
+│           ├── task-workflow.spec.ts       # Workflow tests
+│           └── vscode-extension.spec.ts    # Extension tests
+├── package.json                            # Playwright scripts
+└── playwright.config.ts                    # Playwright config
 ```
 
 ## Best Practices Implemented
 
 ### 1. Test Isolation
 
-- Each test is independent
-- Fresh data setup in `beforeEach`
-- Clean teardown in `afterEach`
+Each test is independent, with fresh data in `beforeEach` and a clean teardown in `afterEach`.
 
 ### 2. Realistic Test Data
 
-- Pre-populated mock data
-- Representative task hierarchies
-- Realistic user scenarios
+Pre-populated mock data, representative task hierarchies and realistic user scenarios.
 
 ### 3. Proper Waiting
 
-- Uses Playwright's auto-waiting
-- Explicit waits for specific elements
-- Timeout handling
+Playwright's auto-waiting, explicit waits for specific elements and timeout handling.
 
 ### 4. Error Handling
 
-- Tests both success and failure scenarios
-- Proper HTTP status code validation
-- Error message verification
+Success and failure scenarios, proper HTTP status code validation and error message verification.
 
 ### 5. Network Testing
 
-- Tests actual HTTP requests
-- Validates response structure
-- Checks CORS headers
-- Handles pagination
+Actual HTTP requests, response structure validation, CORS headers and pagination.
 
 ## CI/CD Integration Example
 
@@ -401,36 +303,28 @@ test('should update task status', async ({ page }) => {
 
 ### 1. Quality Assurance
 
-- ✅ Detects UI regressions early
-- ✅ Validates user workflows
-- ✅ Ensures API compatibility
+Detects UI regressions early, validates user workflows and ensures API compatibility.
 
 ### 2. Developer Confidence
 
-- ✅ Safe to refactor UI code
-- ✅ Catch breaking changes
-- ✅ Faster debugging with visual feedback
+Safe to refactor the UI code, catches breaking changes and speeds up debugging with visual feedback.
 
 ### 3. User Experience
 
-- ✅ Tests actual user interactions
-- ✅ Validates critical workflows
-- ✅ Ensures consistent behavior
+Tests actual user interactions, validates critical workflows and ensures consistent behavior.
 
 ### 4. Maintenance
 
-- ✅ Documentation for developers
-- ✅ Easy to add new tests
-- ✅ Reproducible test environment
+Documentation for developers, easy to add new tests and a reproducible test environment.
 
 ## Future Enhancements
 
 ### Planned Additions
 
-1. **WebView Testing**: Test task detail panels and template wizards
-2. **Keyboard Navigation**: Test accessibility features
-3. **Dark/Light Theme**: Test UI theme switching
-4. **Performance Tests**: Measure UI response times
+1. **WebView Testing**: test task detail panels and template wizards
+2. **Keyboard Navigation**: test accessibility features
+3. **Dark/Light Theme**: test UI theme switching
+4. **Performance Tests**: measure UI response times
 5. **Accessibility Tests**: WCAG compliance checking
 
 ### CI/CD Improvements
@@ -440,44 +334,21 @@ test('should update task status', async ({ page }) => {
 3. Automated test reporting
 4. Slack/Teams notifications on failure
 
-## Metrics
-
-| Metric | Before | After | Improvement |
-|--------|--------|-------|-------------|
-| Total Tests | 104 | 158 | +54 tests |
-| API Coverage | 0% | 100% | +100% |
-| UI Workflows | 0% | 90%+ | +90% |
-| User Interactions | 0% | 85%+ | +85% |
-| Error Scenarios | 0% | 80%+ | +80% |
-| Test Execution | N/A | Parallel | New feature |
-| Visual Debug | N/A | Screenshots | New feature |
-| CI Integration | N/A | Yes | New feature |
-
 ## Conclusion
 
-The implementation provides **comprehensive UI testing** that goes far beyond extension loading verification. With **54
-new tests** covering API integration, task workflows, and extension integration, the test suite now validates actual
-user-facing functionality.
-
-This addresses the feedback that "tests only check loading, not UI functionality" by providing:
-
-- Real browser automation
-- Complete workflow testing
-- API endpoint validation
-- User interaction simulation
-- Visual feedback on failures
-- CI/CD integration
-
-The test suite is **production-ready** and **easily extensible**, with comprehensive documentation and best practices in
-place.
+The Playwright suites test the Web UI and the extension the way a user works with them: real browser automation,
+complete workflows, API endpoint validation and user interaction simulation, with visual feedback on failures and a
+CI/CD integration. Together with the unit tests under `test/unit/`, they cover the user-facing functionality of the
+extension. The suites are production-ready and extensible, with documentation in `test/integration/playwright/README.md`
+and `test/README.md`.
 
 ## Quick Start
 
 ```bash
-cd /home/msenol/Projects/Gorev/gorev-vscode
+cd gorev-vscode
 npm install
 npx playwright install chromium
 npm run test:ui
 ```
 
-Open `playwright-report/index.html` to see results! 🎉
+Open `playwright-report/index.html` to see the results.
