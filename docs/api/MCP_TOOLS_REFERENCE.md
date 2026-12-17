@@ -60,8 +60,8 @@ Advanced features for summaries, data management, and AI-powered operations.
 
 1. `ozet_goster` - Show workspace summary with HTML dashboard
 2. `gorev_suggestions` - Get AI-powered task suggestions
-3. `gorev_export` - Export tasks to various formats
-4. `gorev_import` - Import tasks from external sources
+3. `gorev_export` - Write the tasks of the workspace to a JSON or CSV file
+4. `gorev_import` - Read an export file into the workspace
 
 > **Template Aliases**: `bug`, `feature`, `research`, `refactor`, `test`, `doc`
 
@@ -752,18 +752,36 @@ Show recent search queries:
 
 #### 22. gorev_export
 
-**Purpose**: Export tasks to various formats
+**Purpose**: Write the tasks of the workspace to a file on the machine the server runs on.
+A JSON file is what `gorev_import` reads. A CSV file holds one row per task, for a
+spreadsheet.
 
 **Parameters**:
 
-- `format` (required): "json" | "markdown" | "csv"
-- `proje_id` (optional): Export specific project only
+- `output_path` (required): Path of the file to write. A missing directory is created
+- `format` (optional): "json" (default) | "csv"
+- `include_completed` (optional): boolean (default: `true`)
+- `include_dependencies` (optional): boolean (default: `true`). The links between the exported
+  tasks
+- `include_templates` (optional): boolean (default: `false`). The templates of the workspace,
+  in a JSON file only
+- `include_ai_context` (optional): boolean (default: `false`). The AI interactions about the
+  exported tasks, in a JSON file only
+- `project_filter` (optional): Array of project IDs. Only the tasks of these projects
+- `date_range` (optional): `{ "from", "to" }` as RFC 3339 date-times. Only the tasks created
+  in the range
+
+A JSON file holds the projects, the tasks, their tags and tag links, the dependencies between
+the tasks, and the templates and the AI context that were asked for.
+
+**Output**: The path of the file and how many tasks, projects, tags and templates it holds
 
 **Example**:
 
 ```json
 {
-  "format": "markdown"
+  "output_path": "/home/user/gorev-backup.json",
+  "include_templates": true
 }
 ```
 
@@ -771,23 +789,37 @@ Show recent search queries:
 
 #### 23. gorev_import
 
-**Purpose**: Import tasks from external sources
+**Purpose**: Read a file written by `gorev_export` into the workspace
 
 **Parameters**:
 
-- `data` (required): Import data object
-- `format` (optional): Source format hint
+- `file_path` (required): Path of a JSON export file on the machine the server runs on
+- `import_mode` (optional): "merge" (default), the only mode. An import never replaces the
+  data of the workspace
+- `conflict_resolution` (optional): "skip" (default) | "overwrite" | "prompt", see below
+- `preserve_ids` (optional): boolean (default: `false`). Keep the IDs of the file. Without it
+  everything in the file gets new IDs, and the references between the records follow
+- `dry_run` (optional): boolean (default: `false`). Report what the file holds and what
+  exists already, and change nothing
+- `project_mapping` (optional): Object. For a project ID of the file, the ID of a project of
+  the workspace that its tasks go to
+
+A conflict is a project, a template or a task of the file that exists in the workspace
+already. `skip` and `prompt` keep what exists, `overwrite` replaces it with the version of
+the file. The answer lists every conflict with its resolution. A template is known by its
+alias and its language, so the default templates can be imported into a workspace that has
+them.
+
+A dry run reports the conflicts the import would run into, with the IDs the import would
+give.
 
 **Example**:
 
 ```json
 {
-  "data": {
-    "tasks": [
-      {"baslik": "Task 1", "oncelik": "yuksek"},
-      {"baslik": "Task 2", "oncelik": "orta"}
-    ]
-  }
+  "file_path": "/home/user/gorev-backup.json",
+  "conflict_resolution": "overwrite",
+  "dry_run": true
 }
 ```
 
