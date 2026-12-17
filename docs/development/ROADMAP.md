@@ -334,7 +334,7 @@ filter profiles.
 
 ## 🤝 Contributing
 
-We welcome contributions! Check our [development guide](docs/development/) for details on:
+We welcome contributions! Check our [development guide](contributing.md) for details on:
 
 - Setting up development environment
 - Testing procedures

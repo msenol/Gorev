@@ -46,12 +46,12 @@ Gorev'in sağladığı 48 MCP tool'unun detaylı açıklaması.
 
 ### AI Context Management (v0.9.0+)
 
-1. [gorev_set_active](#ai-araçları) - Aktif görevi ayarlama ve otomatik durum yönetimi
-2. [gorev_get_active](#ai-araçları) - Aktif görevi görüntüleme
-3. [gorev_recent](#ai-araçları) - Son görüntülenen görevleri listeleme
-4. [gorev_context_summary](#ai-araçları) - AI oturum özeti
-5. [gorev_batch_update](#ai-araçları) - Toplu görev güncelleme
-6. [gorev_nlp_query](#ai-araçları) - Doğal dil ile görev arama
+1. [gorev_set_active](#ai-context-management-v090) - Aktif görevi ayarlama ve otomatik durum yönetimi
+2. [gorev_get_active](#ai-context-management-v090) - Aktif görevi görüntüleme
+3. [gorev_recent](#ai-context-management-v090) - Son görüntülenen görevleri listeleme
+4. [gorev_context_summary](#ai-context-management-v090) - AI oturum özeti
+5. [gorev_batch_update](#ai-context-management-v090) - Toplu görev güncelleme
+6. [gorev_nlp_query](#ai-context-management-v090) - Doğal dil ile görev arama
 
 > **Detaylı bilgi için**: [AI MCP Araçları Dokümantasyonu](../features/ai-context-management.md)
 

@@ -13,7 +13,7 @@
 2. [System Components](#-system-components)
 3. [Data Flow Architecture](#-data-flow-architecture)
 4. [NLP Processing Pipeline](#-nlp-processing-pipeline)
-5. [Resource Management](#-resource-management)
+5. [Resource Management](#%EF%B8%8F-resource-management)
 6. [Security Architecture](#-security-architecture)
 7. [Scalability Design](#-scalability-design)
 8. [Deployment Architecture](#-deployment-architecture)
@@ -1119,7 +1119,7 @@ with sophistication**. The architecture's key strengths include:
 
 <div align="center">
 
-**[⬆ Back to Top](#-gorev-architecture-v20---system-design--component-interactions)**
+**[⬆ Back to Top](#%EF%B8%8F-gorev-architecture-v20---system-design--component-interactions)**
 
 Made with ❤️ by the Gorev Team | Enhanced by Claude (Anthropic)
 

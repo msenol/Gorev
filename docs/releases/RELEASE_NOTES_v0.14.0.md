@@ -275,8 +275,8 @@ Special thanks to all contributors who made v0.14.0 possible:
 ### Documentation
 
 - **[📚 Complete Documentation](https://github.com/msenol/gorev/tree/main/docs)**
-- **[🤖 Claude Integration Guide](CLAUDE.md)**
-- **[🛡️ Security Report](SECURITY_PERFORMANCE_REPORT.md)**
+- **[🤖 Claude Integration Guide](../../CLAUDE.md)**
+- **[🛡️ Security Report](../reports/SECURITY_PERFORMANCE_REPORT.md)**
 - **[📈 Architecture Overview](../architecture/architecture-v2.md)**
 
 ### Support

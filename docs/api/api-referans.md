@@ -8,12 +8,12 @@
 
 ## 📋 İçindekiler
 
-- [Genel Bakış](#genel-bakış)
-- [Authentication & Setup](#authentication--setup)
-- [MCP Tools Reference](#mcp-tools-reference)
-- [Error Handling](#error-handling)
-- [Response Formats](#response-formats)
-- [Rate Limiting](#rate-limiting)
+- [Genel Bakış](#-genel-bakış)
+- [Authentication & Setup](#-authentication--setup)
+- [MCP Tools Reference](#%EF%B8%8F-mcp-tools-reference)
+- [Error Handling](#-error-handling)
+- [Response Formats](#-response-formats)
+- [Rate Limiting](#-rate-limiting)
 - [Best Practices](#best-practices)
 
 ## 🔍 Genel Bakış

@@ -10,19 +10,19 @@
 
 ## 📑 Table of Contents
 
-1. [Executive Summary](#executive-summary)
-2. [System Requirements](#system-requirements)
-3. [Architecture Overview](#architecture-overview)
-4. [Component Specifications](#component-specifications)
-5. [Configuration Management](#configuration-management)
-6. [Database Schema](#database-schema)
-7. [API Specifications](#api-specifications)
-8. [Security & Compliance](#security--compliance)
-9. [Performance Requirements](#performance-requirements)
-10. [Monitoring & Observability](#monitoring--observability)
-11. [Deployment Architecture](#deployment-architecture)
-12. [Quality Assurance](#quality-assurance)
-13. [Migration & Compatibility](#migration--compatibility)
+1. [Executive Summary](#-executive-summary)
+2. [System Requirements](#-system-requirements)
+3. [Architecture Overview](#%EF%B8%8F-architecture-overview)
+4. [Component Specifications](#-component-specifications)
+5. [Configuration Management](#%EF%B8%8F-configuration-management)
+6. [Database Schema](#%EF%B8%8F-database-schema)
+7. [API Specifications](#-api-specifications)
+8. [Security & Compliance](#-security--compliance)
+9. [Performance Requirements](#-performance-requirements)
+10. [Monitoring & Observability](#-monitoring--observability)
+11. [Deployment Architecture](#-deployment-architecture)
+12. [Quality Assurance](#-quality-assurance)
+13. [Migration & Compatibility](#-migration--compatibility)
 
 ---
 

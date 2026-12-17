@@ -609,7 +609,7 @@ After these quick start examples, explore:
 
 - [**Full Interactive Demos**](./interactive-demos.md) - More complex workflows
 - [**API Integration Guide**](../api/integration-examples.md) - Production-ready clients
-- [**MCP Tools Reference**](../MCP_TOOLS_REFERENCE.md) - All 24 tools documented
+- [**MCP Tools Reference**](../api/MCP_TOOLS_REFERENCE.md) - All 24 tools documented
 - [**Architecture Docs**](../architecture/daemon-architecture.md) - System internals
 
 ---

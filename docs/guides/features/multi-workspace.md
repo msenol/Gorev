@@ -858,7 +858,7 @@ curl -X GET http://localhost:5082/api/workspaces
 ## Additional Resources
 
 - **Web UI Guide**: [Web UI Documentation](web-ui.md)
-- **API Reference**: [REST API Guide](../developer/api-reference.md)
+- **API Reference**: [REST API Guide](../../api/rest-api-reference.md)
 - **Template System**: [Template Guide](template-system.md)
 - **GitHub Issues**: https://github.com/msenol/gorev/issues
 

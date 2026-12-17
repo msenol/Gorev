@@ -457,6 +457,6 @@ export interface Task {
 ## 📚 References
 
 - [CLAUDE.md](../../CLAUDE.md) - Project conventions
-- [Database Schema](../architecture/architecture.md#database-schema)
+- [Database Schema](../api/reference.md#database-schema)
 - [API Reference](../api/rest-api-reference.md)
-- [Rule 15](../../CLAUDE.md#rule-15-comprehensive-problem-solving--zero-technical-debt)
+- [Rule 15](../../CLAUDE.md#-rule-15-comprehensive-problem-solving--zero-technical-debt)

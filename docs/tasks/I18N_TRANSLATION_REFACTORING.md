@@ -766,7 +766,7 @@ Tests Passing: 70/70 → 70/70
 ## 📚 References
 
 - [go-i18n Documentation](https://github.com/nicksnyder/go-i18n)
-- [Gorev i18n System](../gorev-mcpserver/internal/i18n/)
+- [Gorev i18n System](../../gorev-mcpserver/internal/i18n/)
 - [DRY Principles](https://en.wikipedia.org/wiki/Don%27t_repeat_yourself)
 - [i18n Best Practices](https://phrase.com/blog/posts/i18n-best-practices/)
 

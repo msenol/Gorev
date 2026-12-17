@@ -4,13 +4,13 @@
 
 ## 📋 İçindekiler
 
-1. [Hızlı Başlangıç](#hızlı-başlangıç)
-2. [Gelişmiş Arama](#gelişmiş-arama)
-3. [Filtre Profilleri](#filtre-profilleri)
-4. [Arama Geçmişi](#arama-geçmişi)
-5. [Akıllı Öneriler](#akıllı-öneriler)
-6. [Pratik Örnekler](#pratik-örnekler)
-7. [İpuçları ve Püf Noktaları](#ipuçları-ve-püf-noktaları)
+1. [Hızlı Başlangıç](#-hızlı-başlangıç)
+2. [Gelişmiş Arama](#-gelişmiş-arama)
+3. [Filtre Profilleri](#-filtre-profilleri)
+4. [Arama Geçmişi](#-arama-geçmişi)
+5. [Akıllı Öneriler](#-akıllı-öneriler)
+6. [Pratik Örnekler](#-pratik-örnekler)
+7. [İpuçları ve Püf Noktaları](#-i%CC%87puçları-ve-püf-noktaları)
 
 ## 🚀 Hızlı Başlangıç
 

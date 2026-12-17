@@ -8,14 +8,14 @@
 
 ## 📋 İçindekiler
 
-- [Hızlı Başlangıç](#hızlı-başlangıç)
-- [Geliştirme Ortamı Kurulumu](#geliştirme-ortamı-kurulumu)
-- [Proje Mimarisi](#proje-mimarisi)
-- [Kod Standartları](#kod-standartları)
-- [Test Stratejisi](#test-stratejisi)
-- [Contribution Süreci](#contribution-süreci)
-- [Debugging & Troubleshooting](#debugging--troubleshooting)
-- [Release Süreci](#release-süreci)
+- [Hızlı Başlangıç](#-hızlı-başlangıç)
+- [Geliştirme Ortamı Kurulumu](#%EF%B8%8F-geliştirme-ortamı-kurulumu)
+- [Proje Mimarisi](#%EF%B8%8F-proje-mimarisi)
+- [Kod Standartları](#-kod-standartları)
+- [Test Stratejisi](#-test-stratejisi)
+- [Contribution Süreci](#-contribution-süreci)
+- [Debugging & Troubleshooting](#-debugging--troubleshooting)
+- [Release Süreci](#-release-süreci)
 
 ## 🚀 Hızlı Başlangıç
 

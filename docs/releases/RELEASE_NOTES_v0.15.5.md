@@ -39,7 +39,7 @@ installation and usage significantly more reliable.
 ### NPM Package (gorev-npm)
 
 - **Version**: 0.15.5
-- **Package**: @mehmetsenol/gorev-mcp-server@0.15.5
+- **Package**: `@mehmetsenol/gorev-mcp-server@0.15.5`
 - **Fixed**: Database initialization in NPX environments
 - **Registry**: Published to npm registry
 
@@ -187,14 +187,14 @@ unzip gorev-v0.15.5-windows-amd64.zip
 
 ## 🤝 Contributing
 
-We welcome contributions! Please see our [contributing guidelines](../docs/development/contributing.md) for more information.
+We welcome contributions! Please see our [contributing guidelines](../development/contributing.md) for more information.
 
 ## 📞 Support
 
 For issues and questions:
 
 - **GitHub Issues**: [Create an issue](https://github.com/msenol/Gorev/issues)
-- **Documentation**: [Full documentation](../docs/README.md)
+- **Documentation**: [Full documentation](../README.md)
 - **Community**: Join our community discussions
 
 ---

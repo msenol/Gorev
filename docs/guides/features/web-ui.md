@@ -680,7 +680,7 @@ Submit feature requests with:
 
 ## Additional Resources
 
-- **API Reference**: [REST API Documentation](../developer/api-reference.md)
+- **API Reference**: [REST API Documentation](../../api/rest-api-reference.md)
 - **Multi-Workspace Guide**: [Multi-Workspace Support](multi-workspace.md)
 - **Template System**: [Template System Guide](template-system.md)
 - **GitHub Repository**: https://github.com/msenol/gorev

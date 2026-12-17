@@ -394,7 +394,7 @@ Based on v0.16.3 benchmarks:
 
 - [Daemon Architecture](./daemon-architecture.md) - Complete technical documentation
 - [API Integration Examples](../api/integration-examples.md) - Client implementation examples
-- [Performance Benchmarks](../reports/performance-benchmarks.md) - Detailed metrics
+- [Performance Benchmarks](../reports/SECURITY_PERFORMANCE_REPORT.md) - Detailed metrics
 
 ---
 

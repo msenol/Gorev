@@ -11,7 +11,7 @@
 
 1. [Overview](#-overview)
 2. [Testing Philosophy](#-testing-philosophy)
-3. [Test Suite Architecture](#-test-suite-architecture)
+3. [Test Suite Architecture](#%EF%B8%8F-test-suite-architecture)
 4. [New Test Files Analysis](#-new-test-files-analysis)
 5. [Testing Methodologies](#-testing-methodologies)
 6. [CI/CD Integration](#-cicd-integration)

@@ -10,7 +10,7 @@
 ## 📋 Table of Contents
 
 1. [Overview](#-overview)
-2. [Architecture](#-architecture)  
+2. [Architecture](#%EF%B8%8F-architecture)  
 3. [API Reference](#-api-reference)
 4. [Integration Guide](#-integration-guide)
 5. [Performance & Benchmarks](#-performance--benchmarks)
