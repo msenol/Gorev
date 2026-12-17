@@ -3,6 +3,7 @@ package gorev
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -28,7 +29,6 @@ type IDEInfo struct {
 	ExecutablePath string  `json:"executable_path"`
 	ConfigPath     string  `json:"config_path"`
 	ExtensionsPath string  `json:"extensions_path"`
-	Version        string  `json:"version,omitempty"`
 	IsInstalled    bool    `json:"is_installed"`
 }
 
@@ -187,9 +187,6 @@ func (d *IDEDetector) detectVSCode(ctx context.Context) (*IDEInfo, error) {
 		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.notFound", map[string]interface{}{"IDE": "VS Code"}))
 	}
 
-	// Try to get version
-	ide.Version = d.getIDEVersion(ide.ExecutablePath, []string{"--version"})
-
 	return ide, nil
 }
 
@@ -270,9 +267,6 @@ func (d *IDEDetector) detectCursor(ctx context.Context) (*IDEInfo, error) {
 	if !ide.IsInstalled {
 		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.notFound", map[string]interface{}{"IDE": "Cursor"}))
 	}
-
-	// Try to get version
-	ide.Version = d.getIDEVersion(ide.ExecutablePath, []string{"--version"})
 
 	return ide, nil
 }
@@ -355,17 +349,7 @@ func (d *IDEDetector) detectWindsurf(ctx context.Context) (*IDEInfo, error) {
 		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.notFound", map[string]interface{}{"IDE": "Windsurf"}))
 	}
 
-	// Try to get version
-	ide.Version = d.getIDEVersion(ide.ExecutablePath, []string{"--version"})
-
 	return ide, nil
-}
-
-// getIDEVersion attempts to get IDE version using command line
-func (d *IDEDetector) getIDEVersion(executablePath string, args []string) string {
-	// Bu fonksiyonu şimdilik basit tutuyoruz
-	// Daha sonra exec.Command kullanarak version alabilir
-	return "unknown"
 }
 
 // fileExists checks if a file exists
@@ -392,71 +376,65 @@ func dirExists(path string) bool {
 	return info.IsDir()
 }
 
-// IsExtensionInstalled checks if the Gorev extension is installed in the specified IDE
-func (d *IDEDetector) IsExtensionInstalled(ctx context.Context, ideType IDEType, extensionID string) (bool, error) {
-	ide, exists := d.detectedIDEs[ideType]
-	if !exists || !ide.IsInstalled {
-		return false, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.notDetected", map[string]interface{}{"IDE": string(ideType)}))
-	}
-
-	if ide.ExtensionsPath == "" {
-		return false, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.extensionsPathNotFound", map[string]interface{}{"IDE": ide.Name}))
-	}
-
-	// Check if extension directory exists
-	// Extension'lar genellikle şu formatta saklanır: publisherName.extensionName-version
-	// Bizim durumumuzda: mehmetsenol.gorev-vscode-x.y.z
-	extensionPattern := strings.Split(extensionID, ".")[1] // gorev-vscode kısmını al
-
-	entries, err := os.ReadDir(ide.ExtensionsPath)
-	if err != nil {
-		return false, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.cannotReadExtensions", map[string]interface{}{
-			"Path":  ide.ExtensionsPath,
-			"Error": err,
-		}))
-	}
-
-	for _, entry := range entries {
-		if entry.IsDir() && strings.Contains(entry.Name(), extensionPattern) {
-			return true, nil
-		}
-	}
-
-	return false, nil
+// installedExtension is an extension an IDE has, as its extensions directory names it
+type installedExtension struct {
+	directory string // the name of the directory: the ID, a dash and the version
+	version   string // what follows the ID and its dash
 }
 
-// GetExtensionVersion returns the installed version of the Gorev extension
+// IsExtensionInstalled says whether the IDE has the extension. An ID that names no
+// directory of the IDE is not installed; an IDE that was not detected, or whose
+// extensions directory cannot be read, is an error.
+func (d *IDEDetector) IsExtensionInstalled(ctx context.Context, ideType IDEType, extensionID string) (bool, error) {
+	_, installed, err := d.extensionDirectory(ctx, ideType, extensionID)
+	return installed != nil, err
+}
+
+// GetExtensionVersion answers with the version of the extension the IDE has, as the
+// name of its directory says it. An IDE without the extension is an error.
 func (d *IDEDetector) GetExtensionVersion(ctx context.Context, ideType IDEType, extensionID string) (string, error) {
-	ide, exists := d.detectedIDEs[ideType]
-	if !exists || !ide.IsInstalled {
-		return "", errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.notDetected", map[string]interface{}{"IDE": string(ideType)}))
-	}
-
-	if ide.ExtensionsPath == "" {
-		return "", errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.extensionsPathNotFound", map[string]interface{}{"IDE": ide.Name}))
-	}
-
-	// Extension directory'sini bul
-	extensionPattern := strings.Split(extensionID, ".")[1]
-
-	entries, err := os.ReadDir(ide.ExtensionsPath)
+	ide, installed, err := d.extensionDirectory(ctx, ideType, extensionID)
 	if err != nil {
 		return "", err
 	}
+	if installed == nil {
+		return "", errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.extensionNotInstalled", map[string]interface{}{
+			"Extension": extensionID,
+			"IDE":       ide.Name,
+		}))
+	}
+	return installed.version, nil
+}
 
+// extensionDirectory finds the extension in the extensions directory of the IDE and
+// answers with the IDE and with what it found, nothing when the IDE does not have
+// the extension. An IDE keeps an extension in a directory named <id>-<version>, the
+// publisher in lower case; the directory is found by the full ID, without regard to
+// case, so that another extension whose name contains it does not count.
+func (d *IDEDetector) extensionDirectory(ctx context.Context, ideType IDEType, extensionID string) (*IDEInfo, *installedExtension, error) {
+	lang := i18n.FromContext(ctx)
+
+	ide, exists := d.GetDetectedIDE(ideType)
+	if !exists || !ide.IsInstalled {
+		return nil, nil, errors.New(i18n.TWithLang(lang, "error.ide.notDetected", map[string]interface{}{"IDE": string(ideType)}))
+	}
+
+	if ide.ExtensionsPath == "" {
+		return nil, nil, errors.New(i18n.TWithLang(lang, "error.ide.extensionsPathNotFound", map[string]interface{}{"IDE": ide.Name}))
+	}
+
+	entries, err := os.ReadDir(ide.ExtensionsPath)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", i18n.TWithLang(lang, "error.ide.cannotReadExtensions", map[string]interface{}{"Path": ide.ExtensionsPath}), err)
+	}
+
+	prefix := strings.ToLower(extensionID) + "-"
 	for _, entry := range entries {
-		if entry.IsDir() && strings.Contains(entry.Name(), extensionPattern) {
-			// Extension directory name'inden version'ı çıkar
-			// Format: mehmetsenol.gorev-vscode-x.y.z
-			parts := strings.Split(entry.Name(), "-")
-			if len(parts) >= 2 {
-				return parts[len(parts)-1], nil
-			}
+		name := entry.Name()
+		if entry.IsDir() && strings.HasPrefix(strings.ToLower(name), prefix) {
+			return ide, &installedExtension{directory: name, version: name[len(prefix):]}, nil
 		}
 	}
 
-	return "", errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.extensionNotInstalled", map[string]interface{}{
-		"Extension": extensionID,
-		"IDE":       ide.Name,
-	}))
+	return ide, nil, nil
 }

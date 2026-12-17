@@ -188,7 +188,7 @@
   "error.ide.notFound": "{{.IDE}} bulunamadı",
   "error.ide.notDetected": "{{.IDE}} algılanamadı",
   "error.ide.extensionsPathNotFound": "{{.IDE}} için extension yolu bulunamadı",
-  "error.ide.cannotReadExtensions": "Extension dizini okunamadı {{.Path}}: {{.Error}}",
+  "error.ide.cannotReadExtensions": "Extension dizini okunamadı {{.Path}}",
   "error.ide.extensionNotInstalled": "{{.Extension}} extension'ı {{.IDE}}'de kurulu değil",
   "error.ide.downloadFailed": "{{.Extension}} indirilemedi: {{.Error}}",
   "error.ide.installFailed": "{{.Extension}} {{.IDE}}'de kurulamadı: {{.Error}}",

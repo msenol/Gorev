@@ -2658,9 +2658,6 @@ func (h *Handlers) IDEDetect(params map[string]interface{}) (*mcp.CallToolResult
 		fmt.Fprintf(&result, "- **Executable**: %s\n", ide.ExecutablePath)
 		fmt.Fprintf(&result, "- **Config Path**: %s\n", ide.ConfigPath)
 		fmt.Fprintf(&result, "- **Extensions Path**: %s\n", ide.ExtensionsPath)
-		if ide.Version != "unknown" && ide.Version != "" {
-			fmt.Fprintf(&result, "- **Version**: %s\n", ide.Version)
-		}
 		result.WriteString("\n")
 	}
 

@@ -176,7 +176,7 @@
       "notFound": "{{.IDE}} not found",
       "notDetected": "{{.IDE}} not detected",
       "extensionsPathNotFound": "Extensions path not found for {{.IDE}}",
-      "cannotReadExtensions": "Cannot read extensions directory {{.Path}}: {{.Error}}",
+      "cannotReadExtensions": "Cannot read extensions directory {{.Path}}",
       "extensionNotInstalled": "{{.Extension}} extension is not installed in {{.IDE}}",
       "downloadFailed": "Failed to download {{.Extension}}: {{.Error}}",
       "installFailed": "Failed to install {{.Extension}} to {{.IDE}}: {{.Error}}",

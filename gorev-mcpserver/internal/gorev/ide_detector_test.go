@@ -2,11 +2,16 @@ package gorev
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/msenol/gorev/internal/i18n"
 )
 
 func TestNewIDEDetector(t *testing.T) {
@@ -44,7 +49,6 @@ func TestIDEInfo(t *testing.T) {
 		ExecutablePath: "/usr/bin/code",
 		ConfigPath:     "/home/user/.config/Code",
 		ExtensionsPath: "/home/user/.vscode/extensions",
-		Version:        "1.80.0",
 		IsInstalled:    true,
 	}
 
@@ -238,103 +242,141 @@ func TestGetAllDetectedIDEsCoverage(t *testing.T) {
 	}
 }
 
-// TestIsExtensionInstalled tests extension installation detection
+// detectorWithExtensions answers with a detector that found one VS Code whose
+// extensions directory is a temporary one holding the given directories
+func detectorWithExtensions(t *testing.T, directories ...string) *IDEDetector {
+	t.Helper()
+
+	extensions := t.TempDir()
+	for _, name := range directories {
+		require.NoError(t, os.Mkdir(filepath.Join(extensions, name), 0755))
+	}
+
+	detector := NewIDEDetector()
+	detector.detectedIDEs[IDETypeVSCode] = &IDEInfo{
+		Type:           IDETypeVSCode,
+		Name:           "VS Code",
+		IsInstalled:    true,
+		ExtensionsPath: extensions,
+	}
+	return detector
+}
+
+// TestIsExtensionInstalled pins that an extension is found in the extensions
+// directory of an IDE by its full ID, without regard to the case of the publisher,
+// and that another extension whose name contains it does not count
 func TestIsExtensionInstalled(t *testing.T) {
-	detector := NewIDEDetector()
-
-	// Test with no IDEs detected
-	installed, err := detector.IsExtensionInstalled(context.Background(), IDETypeVSCode, "mehmetsenol.gorev-vscode")
-	if err == nil {
-		t.Error("Expected error when IDE is not detected")
-	}
-	if installed {
-		t.Error("Should return false when IDE is not detected")
-	}
-
-	// Test with IDE detected but no extensions path
-	detector.detectedIDEs[IDETypeVSCode] = &IDEInfo{
-		Type:        IDETypeVSCode,
-		Name:        "VS Code",
-		IsInstalled: true,
-	}
-	installed, err = detector.IsExtensionInstalled(context.Background(), IDETypeVSCode, "mehmetsenol.gorev-vscode")
-	if err == nil {
-		t.Error("Expected error when extensions path is empty")
-	}
-	if installed {
-		t.Error("Should return false when extensions path is empty")
+	tests := []struct {
+		name        string
+		directories []string
+		extensionID string
+		installed   bool
+	}{
+		{name: "installed", directories: []string{"mehmetsenol.gorev-vscode-1.2.3"}, extensionID: ExtensionID, installed: true},
+		{name: "publisher in upper case", directories: []string{"MehmetSenol.gorev-vscode-1.2.3"}, extensionID: "MehmetSenol.gorev-vscode", installed: true},
+		{name: "a helper whose name contains it", directories: []string{"someone.gorev-vscode-helper-1.0.0"}, extensionID: ExtensionID, installed: false},
+		{name: "another publisher", directories: []string{"someone.gorev-vscode-1.0.0"}, extensionID: ExtensionID, installed: false},
+		{name: "an ID without a dot", directories: []string{"gorev-vscode-1.0.0"}, extensionID: "gorev-vscode", installed: true},
+		{name: "an ID without a dot names nothing", extensionID: "gorev-vscode", installed: false},
+		{name: "nothing installed", extensionID: ExtensionID, installed: false},
+		{name: "an empty ID", extensionID: "", installed: false},
 	}
 
-	// Test with valid IDE info but non-existent extensions path
-	detector.detectedIDEs[IDETypeVSCode].ExtensionsPath = "/nonexistent/extensions/path"
-	installed, err = detector.IsExtensionInstalled(context.Background(), IDETypeVSCode, "mehmetsenol.gorev-vscode")
-	if err != nil {
-		t.Logf("Expected error for non-existent extensions path: %v", err)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			detector := detectorWithExtensions(t, tt.directories...)
+
+			installed, err := detector.IsExtensionInstalled(context.Background(), IDETypeVSCode, tt.extensionID)
+
+			require.NoError(t, err)
+			assert.Equal(t, tt.installed, installed)
+		})
 	}
-	if installed {
-		t.Error("Should return false for non-existent extensions path")
-	}
+
+	t.Run("a file named like the extension does not count", func(t *testing.T) {
+		detector := detectorWithExtensions(t)
+		require.NoError(t, os.WriteFile(filepath.Join(detector.detectedIDEs[IDETypeVSCode].ExtensionsPath, ExtensionID+"-1.2.3"), []byte("not a package"), 0644))
+
+		installed, err := detector.IsExtensionInstalled(context.Background(), IDETypeVSCode, ExtensionID)
+
+		require.NoError(t, err)
+		assert.False(t, installed)
+	})
 }
 
-// TestGetExtensionVersion tests extension version retrieval
+// TestGetExtensionVersion pins that the version of an installed extension is what
+// follows its ID in the name of its directory, a pre-release suffix included
 func TestGetExtensionVersion(t *testing.T) {
-	detector := NewIDEDetector()
-
-	// Test with no IDEs detected
-	version, err := detector.GetExtensionVersion(context.Background(), IDETypeVSCode, "mehmetsenol.gorev-vscode")
-	if err == nil {
-		t.Error("Expected error when IDE is not detected")
-	}
-	if version != "" {
-		t.Error("Should return empty version when IDE is not detected")
-	}
-
-	// Test with IDE detected but no extensions path
-	detector.detectedIDEs[IDETypeVSCode] = &IDEInfo{
-		Type:        IDETypeVSCode,
-		Name:        "VS Code",
-		IsInstalled: true,
-	}
-	version, err = detector.GetExtensionVersion(context.Background(), IDETypeVSCode, "mehmetsenol.gorev-vscode")
-	if err == nil {
-		t.Error("Expected error when extensions path is empty")
-	}
-	if version != "" {
-		t.Error("Should return empty version when extensions path is empty")
+	tests := []struct {
+		name      string
+		directory string
+		version   string
+	}{
+		{name: "a release", directory: "mehmetsenol.gorev-vscode-1.2.3", version: "1.2.3"},
+		{name: "a pre-release", directory: "mehmetsenol.gorev-vscode-1.2.3-beta", version: "1.2.3-beta"},
+		{name: "a platform", directory: "mehmetsenol.gorev-vscode-1.2.3-win32-x64", version: "1.2.3-win32-x64"},
+		{name: "the publisher in upper case", directory: "MehmetSenol.gorev-vscode-2.0.0", version: "2.0.0"},
 	}
 
-	// Test with valid IDE info but non-existent extensions path
-	detector.detectedIDEs[IDETypeVSCode].ExtensionsPath = "/nonexistent/extensions/path"
-	version, err = detector.GetExtensionVersion(context.Background(), IDETypeVSCode, "mehmetsenol.gorev-vscode")
-	if err == nil {
-		t.Log("Note: No error for non-existent extensions path (this is expected)")
-	}
-	if version != "" {
-		t.Error("Should return empty version for non-existent extensions path")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			detector := detectorWithExtensions(t, tt.directory)
+
+			version, err := detector.GetExtensionVersion(context.Background(), IDETypeVSCode, ExtensionID)
+
+			require.NoError(t, err)
+			assert.Equal(t, tt.version, version)
+		})
 	}
 }
 
-// TestGetIDEVersion tests the getIDEVersion method
-func TestGetIDEVersion(t *testing.T) {
-	detector := NewIDEDetector()
+// TestExtensionLookupErrors pins what the lookup of an extension reports: the
+// language of the request, the missing extension, and the cause of a directory
+// that cannot be read
+func TestExtensionLookupErrors(t *testing.T) {
+	require.NoError(t, i18n.Initialize())
 
-	// Test with non-existent executable
-	version := detector.getIDEVersion("/nonexistent/path", []string{"--version"})
-	if version != "unknown" {
-		t.Errorf("Expected 'unknown' version for non-existent executable, got '%s'", version)
-	}
+	t.Run("the IDE was not detected", func(t *testing.T) {
+		detector := NewIDEDetector()
 
-	// Test with empty path
-	version = detector.getIDEVersion("", []string{"--version"})
-	if version != "unknown" {
-		t.Errorf("Expected 'unknown' version for empty path, got '%s'", version)
-	}
+		installed, err := detector.IsExtensionInstalled(i18n.WithLanguage(context.Background(), "tr"), IDETypeCursor, ExtensionID)
 
-	// Test with different args
-	version = detector.getIDEVersion("/nonexistent/path", []string{"version"})
-	if version != "unknown" {
-		t.Errorf("Expected 'unknown' version with different args, got '%s'", version)
-	}
+		require.Error(t, err)
+		assert.Equal(t, "cursor algılanamadı", err.Error())
+		assert.False(t, installed)
+
+		_, err = detector.GetExtensionVersion(i18n.WithLanguage(context.Background(), "en"), IDETypeCursor, ExtensionID)
+		require.EqualError(t, err, "cursor not detected")
+	})
+
+	t.Run("the IDE has no extensions directory", func(t *testing.T) {
+		detector := NewIDEDetector()
+		detector.detectedIDEs[IDETypeVSCode] = &IDEInfo{Type: IDETypeVSCode, Name: "VS Code", IsInstalled: true}
+
+		_, err := detector.GetExtensionVersion(i18n.WithLanguage(context.Background(), "tr"), IDETypeVSCode, ExtensionID)
+
+		require.EqualError(t, err, "VS Code için extension yolu bulunamadı")
+	})
+
+	t.Run("the extensions directory cannot be read", func(t *testing.T) {
+		detector := detectorWithExtensions(t)
+		require.NoError(t, os.RemoveAll(detector.detectedIDEs[IDETypeVSCode].ExtensionsPath))
+
+		installed, err := detector.IsExtensionInstalled(i18n.WithLanguage(context.Background(), "en"), IDETypeVSCode, ExtensionID)
+
+		require.Error(t, err)
+		assert.True(t, errors.Is(err, fs.ErrNotExist), "the cause is wrapped: %v", err)
+		assert.Contains(t, err.Error(), "Cannot read extensions directory")
+		assert.False(t, installed)
+	})
+
+	t.Run("the extension is not installed", func(t *testing.T) {
+		detector := detectorWithExtensions(t)
+
+		_, err := detector.GetExtensionVersion(i18n.WithLanguage(context.Background(), "tr"), IDETypeVSCode, ExtensionID)
+
+		require.EqualError(t, err, "mehmetsenol.gorev-vscode extension'ı VS Code'de kurulu değil")
+	})
 }
 
 // TestFileExistsWithVariousInputs tests fileExists with different inputs

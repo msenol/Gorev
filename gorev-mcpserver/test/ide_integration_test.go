@@ -38,7 +38,7 @@ func TestIDEIntegration_CompleteFlow(t *testing.T) {
 		// Log detected IDEs for debugging
 		t.Logf("Detected %d IDEs", len(detectedIDEs))
 		for ideType, ide := range detectedIDEs {
-			t.Logf("Found %s: %s at %s (version: %s)", ideType, ide.Name, ide.ExecutablePath, ide.Version)
+			t.Logf("Found %s: %s at %s", ideType, ide.Name, ide.ExecutablePath)
 		}
 
 		// Test individual IDE retrieval

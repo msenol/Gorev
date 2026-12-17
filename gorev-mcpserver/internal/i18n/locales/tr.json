@@ -196,7 +196,7 @@
       "notFound": "{{.IDE}} bulunamadı",
       "notDetected": "{{.IDE}} algılanamadı",
       "extensionsPathNotFound": "{{.IDE}} için extension yolu bulunamadı",
-      "cannotReadExtensions": "Extension dizini okunamadı {{.Path}}: {{.Error}}",
+      "cannotReadExtensions": "Extension dizini okunamadı {{.Path}}",
       "extensionNotInstalled": "{{.Extension}} extension'ı {{.IDE}}'de kurulu değil",
       "downloadFailed": "{{.Extension}} indirilemedi: {{.Error}}",
       "installFailed": "{{.Extension}} {{.IDE}}'de kurulamadı: {{.Error}}",

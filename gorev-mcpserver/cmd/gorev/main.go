@@ -875,9 +875,6 @@ func runIDEDetect() error {
 		icon := getIDEIconForCLI(ideType)
 		fmt.Printf("\n%s %s\n", icon, ide.Name)
 		fmt.Printf("   Path: %s\n", ide.ExecutablePath)
-		if ide.Version != "unknown" && ide.Version != "" {
-			fmt.Printf("   Version: %s\n", ide.Version)
-		}
 	}
 	return nil
 }

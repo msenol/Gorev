@@ -168,7 +168,7 @@
   "error.ide.notFound": "{{.IDE}} not found",
   "error.ide.notDetected": "{{.IDE}} not detected",
   "error.ide.extensionsPathNotFound": "Extensions path not found for {{.IDE}}",
-  "error.ide.cannotReadExtensions": "Cannot read extensions directory {{.Path}}: {{.Error}}",
+  "error.ide.cannotReadExtensions": "Cannot read extensions directory {{.Path}}",
   "error.ide.extensionNotInstalled": "{{.Extension}} extension is not installed in {{.IDE}}",
   "error.ide.downloadFailed": "Failed to download {{.Extension}}: {{.Error}}",
   "error.ide.installFailed": "Failed to install {{.Extension}} to {{.IDE}}: {{.Error}}",
