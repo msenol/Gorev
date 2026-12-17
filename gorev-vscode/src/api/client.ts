@@ -324,6 +324,9 @@ export class ApiClient extends EventEmitter {
       if (this.connected) {
         this.emit('connected');
         Logger.info('[ApiClient] Connected to API server');
+      } else {
+        // A server that answers but is not healthy is not a connection
+        throw new Error(`Server is not healthy: ${healthData?.status ?? 'no status'}`);
       }
     } catch (error) {
       this.connected = false;
@@ -584,7 +587,12 @@ export class ApiClient extends EventEmitter {
   async getTemplates(kategori?: string): Promise<ApiResponse<Template[]>> {
     const params = kategori ? `?kategori=${encodeURIComponent(kategori)}` : '';
     const response = await this.axiosInstance.get(`/templates${params}`);
-    return response.data as ApiResponse<Template[]>;
+    const apiResponse = response.data as ApiResponse<Template[]>;
+    // The server sends "fields": null for a template defined without fields
+    return {
+      ...apiResponse,
+      data: apiResponse.data?.map((template) => ({ ...template, fields: template.fields ?? [] })),
+    };
   }
 
   // Summary API
@@ -1305,7 +1313,7 @@ export class ApiClient extends EventEmitter {
 
       for (const task of tasks) {
         const priority = task.oncelik === 'yuksek' ? '🔴' : task.oncelik === 'orta' ? '🟡' : '🟢';
-        output += `- **${task.baslik}** ${priority}\n`;
+        output += `- **${task.baslik}** ${priority} (ID: ${task.id})\n`;
         if (task.aciklama) {
           output += `  ${task.aciklama}\n`;
         }

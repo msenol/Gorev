@@ -1,17 +1,66 @@
 const assert = require('assert');
 const TestHelper = require('../utils/testHelper');
 
+const CHILD = TestHelper.apiTask({ id: 's1', title: 'Child', project_id: undefined });
+const API_TASK = TestHelper.apiTask({
+  due_date: '2026-06-30T00:00:00Z',
+  tags: [{ id: 'g1', name: 'urgent' }],
+  dependency_count: 2,
+  subtasks: [CHILD],
+});
+const TASK = {
+  id: 't1',
+  baslik: 'Write the release notes',
+  aciklama: 'Draft',
+  durum: 'beklemede',
+  oncelik: 'orta',
+  olusturma_tarihi: '2026-01-01T00:00:00Z',
+  guncelleme_tarihi: '2026-01-02T00:00:00Z',
+  son_tarih: '2026-06-30T00:00:00Z',
+  proje_id: 'p1',
+  proje_name: undefined,
+  parent_id: undefined,
+  etiketler: [{ id: 'g1', isim: 'urgent' }],
+  alt_gorevler: [
+    {
+      id: 's1',
+      baslik: 'Child',
+      aciklama: 'Draft',
+      durum: 'beklemede',
+      oncelik: 'orta',
+      olusturma_tarihi: '2026-01-01T00:00:00Z',
+      guncelleme_tarihi: '2026-01-02T00:00:00Z',
+      son_tarih: undefined,
+      proje_id: undefined,
+      proje_name: undefined,
+      parent_id: undefined,
+      etiketler: [],
+      alt_gorevler: undefined,
+      bagimli_gorev_sayisi: undefined,
+      tamamlanmamis_bagimlilik_sayisi: undefined,
+      bu_goreve_bagimli_sayisi: undefined,
+      bagimliliklar: undefined,
+    },
+  ],
+  bagimli_gorev_sayisi: 2,
+  tamamlanmamis_bagimlilik_sayisi: undefined,
+  bu_goreve_bagimli_sayisi: undefined,
+  bagimliliklar: undefined,
+};
+
+function sent(mockAxios, method, index = 0) {
+  const request = mockAxios.history[method][index];
+  return [request.url, request.data ? JSON.parse(request.data) : undefined];
+}
+
 suite('ApiClient Test Suite', () => {
   let helper;
-  let mockApiClient;
+  let client;
   let mockAxios;
 
   setup(() => {
     helper = new TestHelper();
-    const result = helper.createMockAPIClient();
-    mockApiClient = result.client;
-    mockAxios = result.mockAxios;
-    helper.setupMockAPIClient(mockAxios);
+    ({ client, mockAxios } = helper.createMockAPIClient());
   });
 
   teardown(() => {
@@ -19,114 +68,308 @@ suite('ApiClient Test Suite', () => {
   });
 
   suite('Connection', () => {
-    test('should create API client instance', () => {
-      assert(mockApiClient);
-      assert.strictEqual(mockApiClient.baseURL, 'http://localhost:5082');
+    test('connects to a healthy server and tells its listeners', async () => {
+      mockAxios.onGet('/health').reply(200, { status: 'ok' });
+      const events = [];
+      client.on('connected', () => events.push('connected'));
+
+      await client.connect();
+
+      assert.strictEqual(client.isConnected(), true);
+      assert.deepStrictEqual(events, ['connected']);
+      assert.deepStrictEqual(sent(mockAxios, 'get'), ['/health', undefined]);
     });
 
-    test('should have axios instance', () => {
-      assert(mockApiClient.axiosInstance);
+    test('does not connect to a server that answers but is not healthy', async () => {
+      mockAxios.onGet('/health').reply(200, { status: 'starting' });
+
+      await assert.rejects(() => client.connect(), /Server is not healthy: starting/);
+
+      assert.strictEqual(client.isConnected(), false);
     });
 
-    test('should respond to health check', async () => {
-      const response = await mockApiClient.axiosInstance.get('/health');
-      assert.strictEqual(response.status, 200);
-      assert.strictEqual(response.data.status, 'ok');
-    });
-  });
+    test('does not connect to a server that cannot be reached', async () => {
+      mockAxios.onGet('/health').reply(500, { error: true, message: 'down' });
 
-  suite('Task Operations', () => {
-    test('should fetch tasks', async () => {
-      const response = await mockApiClient.axiosInstance.get('/tasks');
-      assert.strictEqual(response.status, 200);
-      assert(response.data.success);
-      assert(Array.isArray(response.data.data));
+      await assert.rejects(() => client.connect(), /API Error 500 at \/health: down/);
+
+      assert.strictEqual(client.isConnected(), false);
     });
 
-    test('should fetch single task', async () => {
-      const response = await mockApiClient.axiosInstance.get('/tasks/test-id');
-      assert.strictEqual(response.status, 200);
-      assert(response.data.success);
-      assert(response.data.data);
-    });
+    test('disconnects and tells its listeners', () => {
+      const events = [];
+      client.on('disconnected', () => events.push('disconnected'));
 
-    test('should create task', async () => {
-      const response = await mockApiClient.axiosInstance.post('/tasks', {
-        baslik: 'Test Task',
-      });
-      assert.strictEqual(response.status, 200);
-      assert(response.data.success);
-    });
+      client.disconnect();
 
-    test('should update task', async () => {
-      const response = await mockApiClient.axiosInstance.put('/tasks/test-id', {
-        durum: 'tamamlandi',
-      });
-      assert.strictEqual(response.status, 200);
-      assert(response.data.success);
-    });
-
-    test('should delete task', async () => {
-      const response = await mockApiClient.axiosInstance.delete('/tasks/test-id');
-      assert.strictEqual(response.status, 200);
-      assert(response.data.success);
+      assert.strictEqual(client.isConnected(), false);
+      assert.deepStrictEqual(events, ['disconnected']);
     });
   });
 
-  suite('Project Operations', () => {
-    test('should fetch projects', async () => {
-      const response = await mockApiClient.axiosInstance.get('/projects');
-      assert.strictEqual(response.status, 200);
-      assert(response.data.success);
+  suite('Tasks', () => {
+    test('lists the tasks of the server in the shape of the extension', async () => {
+      mockAxios.onGet(/^\/tasks\?/).reply(200, { success: true, data: [API_TASK] });
+
+      const result = await client.getTasks({ durum: 'beklemede', limit: 10 });
+
+      assert.strictEqual(result.success, true);
+      assert.deepStrictEqual(result.data, [TASK]);
+      assert.deepStrictEqual(sent(mockAxios, 'get'), [
+        '/tasks?durum=beklemede&limit=10',
+        undefined,
+      ]);
     });
 
-    test('should fetch active project', async () => {
-      const response = await mockApiClient.axiosInstance.get('/projects/active');
-      assert.strictEqual(response.status, 200);
-      assert(response.data.success);
+    test('lists all projects when asked to', async () => {
+      mockAxios.onGet(/^\/tasks\?/).reply(200, { success: true, data: [] });
+
+      await client.getTasks({ tum_projeler: true });
+
+      assert.strictEqual(sent(mockAxios, 'get')[0], '/tasks?tum_projeler=true');
     });
 
-    test('should create project', async () => {
-      const response = await mockApiClient.axiosInstance.post('/projects', {
-        isim: 'Test Project',
+    test('loads one task', async () => {
+      mockAxios.onGet('/tasks/t1').reply(200, { success: true, data: API_TASK });
+
+      const result = await client.getTask('t1');
+
+      assert.deepStrictEqual(result.data, TASK);
+    });
+
+    test('creates a task from a template', async () => {
+      mockAxios.onPost('/tasks/from-template').reply(200, { success: true, data: API_TASK });
+
+      const result = await client.createTaskFromTemplate({
+        template_id: 'tpl-bug',
+        degerler: { hata: 'Login fails' },
       });
-      assert.strictEqual(response.status, 200);
-      assert(response.data.success);
+
+      assert.deepStrictEqual(result.data?.id, 't1');
+      assert.deepStrictEqual(sent(mockAxios, 'post'), [
+        '/tasks/from-template',
+        { template_id: 'tpl-bug', degerler: { hata: 'Login fails' } },
+      ]);
+    });
+
+    test('updates a task', async () => {
+      mockAxios.onPut('/tasks/t1').reply(200, { success: true, data: API_TASK });
+
+      await client.updateTask('t1', { durum: 'tamamlandi' });
+
+      assert.deepStrictEqual(sent(mockAxios, 'put'), ['/tasks/t1', { durum: 'tamamlandi' }]);
+    });
+
+    test('deletes a task', async () => {
+      mockAxios.onDelete('/tasks/t1').reply(200, { success: true });
+
+      await client.deleteTask('t1');
+
+      assert.deepStrictEqual(sent(mockAxios, 'delete'), ['/tasks/t1', undefined]);
+    });
+
+    test('creates a subtask with the field names of the server', async () => {
+      mockAxios.onPost('/tasks/t1/subtasks').reply(200, { success: true, data: CHILD });
+
+      await client.createSubtask('t1', {
+        baslik: 'Child',
+        aciklama: 'Draft',
+        oncelik: 'yuksek',
+        son_tarih: '2026-07-01',
+        etiketler: 'a,b',
+      });
+
+      assert.deepStrictEqual(sent(mockAxios, 'post'), [
+        '/tasks/t1/subtasks',
+        {
+          title: 'Child',
+          description: 'Draft',
+          priority: 'yuksek',
+          due_date: '2026-07-01',
+          etiketler: 'a,b',
+        },
+      ]);
+    });
+
+    test('changes the parent of a task, to the root included', async () => {
+      mockAxios.onPut('/tasks/t1/parent').reply(200, { success: true, data: API_TASK });
+
+      await client.changeParent('t1', 'p9');
+      await client.changeParent('t1', '');
+
+      assert.deepStrictEqual(
+        mockAxios.history.put.map((r) => [r.url, JSON.parse(r.data)]),
+        [
+          ['/tasks/t1/parent', { new_parent_id: 'p9' }],
+          ['/tasks/t1/parent', { new_parent_id: '' }],
+        ]
+      );
+    });
+
+    test('loads the hierarchy of a task', async () => {
+      mockAxios.onGet('/tasks/t1/hierarchy').reply(200, {
+        success: true,
+        data: {
+          gorev: API_TASK,
+          parent_tasks: [TestHelper.apiTask({ id: 'p0', title: 'Parent' })],
+          total_subtasks: 3,
+          completed_subtasks: 1,
+          progress_percentage: 33,
+        },
+      });
+
+      const result = await client.getHierarchy('t1');
+
+      assert.deepStrictEqual(result.data.gorev, TASK);
+      assert.strictEqual(result.data.parent_tasks[0].baslik, 'Parent');
+      assert.deepStrictEqual(
+        [
+          result.data.total_subtasks,
+          result.data.completed_subtasks,
+          result.data.progress_percentage,
+        ],
+        [3, 1, 33]
+      );
+    });
+
+    test('adds and removes a dependency', async () => {
+      mockAxios.onPost('/tasks/t1/dependencies').reply(200, { success: true });
+      mockAxios.onDelete('/tasks/t1/dependencies/s1').reply(200, { success: true });
+
+      await client.addDependency('t1', { kaynak_id: 's1', baglanti_tipi: 'bagimli' });
+      await client.removeDependency('t1', 's1');
+
+      assert.deepStrictEqual(sent(mockAxios, 'post'), [
+        '/tasks/t1/dependencies',
+        { kaynak_id: 's1', baglanti_tipi: 'bagimli' },
+      ]);
+      assert.deepStrictEqual(sent(mockAxios, 'delete'), ['/tasks/t1/dependencies/s1', undefined]);
+    });
+
+    test('lists the dependencies of a task as the server sends them', async () => {
+      const dependencies = [{ source_id: 's1', target_id: 't1', connection_type: 'bagimli' }];
+      mockAxios.onGet('/tasks/t1/dependencies').reply(200, { success: true, data: dependencies });
+
+      const result = await client.getDependencies('t1');
+
+      assert.deepStrictEqual(result.data, dependencies);
     });
   });
 
-  suite('Template Operations', () => {
-    test('should fetch templates', async () => {
-      const response = await mockApiClient.axiosInstance.get('/templates');
-      assert.strictEqual(response.status, 200);
-      assert(response.data.success);
-    });
+  suite('Projects', () => {
+    const API_PROJECT = { id: 'p1', name: 'Web', definition: 'Site', task_count: 3 };
 
-    test('should create task from template', async () => {
-      const response = await mockApiClient.axiosInstance.post('/tasks/from-template', {
-        template_id: 'test',
-        degerler: {},
-      });
-      assert.strictEqual(response.status, 200);
-      assert(response.data.success);
+    test('lists, creates and activates projects, and manages the active one', async () => {
+      mockAxios.onGet('/projects').reply(200, { success: true, data: [API_PROJECT] });
+      mockAxios.onPost('/projects').reply(200, { success: true, data: API_PROJECT });
+      mockAxios.onPut('/projects/p1/activate').reply(200, { success: true, data: API_PROJECT });
+      mockAxios.onGet('/active-project').reply(200, { success: true, data: API_PROJECT });
+      mockAxios.onDelete('/active-project').reply(200, { success: true });
+
+      const listed = await client.getProjects();
+      const created = await client.createProject({ isim: 'Web', tanim: 'Site' });
+      await client.activateProject('p1');
+      const active = await client.getActiveProject();
+      await client.removeActiveProject();
+
+      assert.deepStrictEqual(listed.data, [API_PROJECT]);
+      assert.strictEqual(created.data.id, 'p1');
+      assert.deepStrictEqual(sent(mockAxios, 'post'), [
+        '/projects',
+        { isim: 'Web', tanim: 'Site' },
+      ]);
+      assert.deepStrictEqual(sent(mockAxios, 'put'), ['/projects/p1/activate', undefined]);
+      assert.strictEqual(active.data.name, 'Web');
+      assert.deepStrictEqual(
+        mockAxios.history.get.map((r) => r.url),
+        ['/projects', '/active-project']
+      );
+      assert.deepStrictEqual(sent(mockAxios, 'delete'), ['/active-project', undefined]);
     });
   });
 
-  suite('Export/Import Operations', () => {
-    test('should export data', async () => {
-      const response = await mockApiClient.axiosInstance.post('/export', {
-        format: 'json',
+  suite('Templates', () => {
+    test('lists the templates as the server sends them, without fields becoming null', async () => {
+      mockAxios.onGet('/templates').reply(200, {
+        success: true,
+        data: [
+          { id: 'tpl-bug', name: 'Bug fix', fields: null, active: true },
+          { id: 'tpl-doc', name: 'Doc', fields: [], active: true },
+        ],
       });
-      assert.strictEqual(response.status, 200);
-      assert(response.data.success);
+
+      const result = await client.getTemplates();
+
+      assert.deepStrictEqual(
+        result.data.map((template) => [template.id, template.fields]),
+        [
+          ['tpl-bug', []],
+          ['tpl-doc', []],
+        ]
+      );
+      assert.strictEqual(sent(mockAxios, 'get')[0], '/templates');
     });
 
-    test('should import data', async () => {
-      const response = await mockApiClient.axiosInstance.post('/import', {
-        data: {},
+    test('filters the templates by category', async () => {
+      mockAxios.onGet(/^\/templates\?/).reply(200, { success: true, data: [] });
+
+      await client.getTemplates('development & ops');
+
+      assert.strictEqual(sent(mockAxios, 'get')[0], '/templates?kategori=development%20%26%20ops');
+    });
+  });
+
+  suite('Summary', () => {
+    test('loads the summary of the server', async () => {
+      mockAxios.onGet('/summary').reply(200, {
+        success: true,
+        data: { total_tasks: 12, total_projects: 3, completion_rate: 41.5 },
       });
-      assert.strictEqual(response.status, 200);
-      assert(response.data.success);
+
+      const result = await client.getSummary();
+
+      assert.deepStrictEqual(result.data, {
+        total_tasks: 12,
+        total_projects: 3,
+        completion_rate: 41.5,
+      });
+    });
+  });
+
+  suite('callTool', () => {
+    test('gorev_listele names the id of every task it lists', async () => {
+      mockAxios.onGet(/^\/tasks\?/).reply(200, { success: true, data: [API_TASK] });
+
+      const result = await client.callTool('gorev_listele', { tum_projeler: true });
+
+      assert.strictEqual(result.isError, undefined);
+      assert(
+        result.content[0].text.includes('- **Write the release notes** 🟡 (ID: t1)'),
+        result.content[0].text
+      );
+    });
+
+    test('gorev_guncelle updates the status of the task', async () => {
+      mockAxios.onPut('/tasks/t1').reply(200, { success: true, data: API_TASK });
+
+      await client.callTool('gorev_guncelle', { id: 't1', durum: 'tamamlandi' });
+
+      assert.deepStrictEqual(sent(mockAxios, 'put'), ['/tasks/t1', { durum: 'tamamlandi' }]);
+    });
+
+    test('proje_olustur creates the project and returns it as text', async () => {
+      mockAxios.onPost('/projects').reply(200, { success: true, data: { id: 'p1', name: 'Web' } });
+
+      const result = await client.callTool('proje_olustur', { isim: 'Web' });
+
+      assert.deepStrictEqual(sent(mockAxios, 'post'), ['/projects', { isim: 'Web' }]);
+      assert(result.content[0].text.includes('"id": "p1"'));
+    });
+
+    test('rejects a tool the REST bridge does not know', async () => {
+      await assert.rejects(() => client.callTool('gorev_olustur', {}), /Unsupported tool/);
+
+      assert.strictEqual(mockAxios.history.post.length, 0);
     });
   });
 
@@ -145,7 +388,7 @@ suite('ApiClient Test Suite', () => {
         },
       });
 
-      const result = await mockApiClient.exportData({
+      const result = await client.exportData({
         output_path: '/tmp/gorev-export.csv',
         format: 'csv',
         include_templates: false,
@@ -190,7 +433,7 @@ suite('ApiClient Test Suite', () => {
         },
       });
 
-      const result = await mockApiClient.importData({
+      const result = await client.importData({
         file_path: '/tmp/backup.json',
         dry_run: true,
         conflict_resolution: 'skip',
@@ -211,7 +454,7 @@ suite('ApiClient Test Suite', () => {
       });
 
       await assert.rejects(
-        () => mockApiClient.exportData({ output_path: '/tmp' }),
+        () => client.exportData({ output_path: '/tmp' }),
         (error) => {
           assert.strictEqual(error.name, 'ApiError');
           assert.strictEqual(error.statusCode, 400);
@@ -232,7 +475,7 @@ suite('ApiClient Test Suite', () => {
       });
 
       await assert.rejects(
-        () => mockApiClient.importData({ file_path: '/tmp/backup.json' }),
+        () => client.importData({ file_path: '/tmp/backup.json' }),
         (error) => {
           assert.strictEqual(error.apiError, 'Import failed: database is locked');
           assert.strictEqual(error.isServerError(), true);
@@ -245,7 +488,7 @@ suite('ApiClient Test Suite', () => {
       mockAxios.onPost('/export').reply(404, { error: 'Export not found' });
 
       await assert.rejects(
-        () => mockApiClient.exportData({ output_path: '/tmp/x.json' }),
+        () => client.exportData({ output_path: '/tmp/x.json' }),
         (error) => {
           assert.strictEqual(error.apiError, 'Export not found');
           assert.strictEqual(error.isNotFound(), true);
@@ -258,7 +501,7 @@ suite('ApiClient Test Suite', () => {
       mockAxios.onPost('/export').networkError();
 
       await assert.rejects(
-        () => mockApiClient.exportData({ output_path: '/tmp/x.json' }),
+        () => client.exportData({ output_path: '/tmp/x.json' }),
         (error) => {
           assert.strictEqual(error.isAxiosError, true);
           assert.strictEqual(error.message, 'Network Error');
@@ -271,7 +514,7 @@ suite('ApiClient Test Suite', () => {
       mockAxios.onPost('/import').timeout();
 
       await assert.rejects(
-        () => mockApiClient.importData({ file_path: '/tmp/backup.json' }),
+        () => client.importData({ file_path: '/tmp/backup.json' }),
         (error) => {
           assert.strictEqual(error.code, 'ECONNABORTED');
           return true;
