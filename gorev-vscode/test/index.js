@@ -1,8 +1,30 @@
 const path = require('path');
 const fs = require('fs');
+const vscode = require('vscode');
+
+const EXTENSION_ID = `${require('../package.json').publisher}.${require('../package.json').name}`;
+// The extension tries to start its server before it finishes activating
+const ACTIVATION_TIMEOUT_MS = 30000;
+const POLL_INTERVAL_MS = 200;
+
+/**
+ * The extension under test activates in the host once the workbench has
+ * started, and reports its startup (no server is running here) with
+ * notifications and command registrations. The tests stub those, so the
+ * activation has to finish before the first test runs.
+ */
+async function waitForActivation() {
+  const extension = vscode.extensions.getExtension(EXTENSION_ID);
+  const deadline = Date.now() + ACTIVATION_TIMEOUT_MS;
+  while (extension && !extension.isActive && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+  }
+}
 
 module.exports = {
   run: async function () {
+    await waitForActivation();
+
     // Create the mocha test
     const Mocha = require('mocha');
 
