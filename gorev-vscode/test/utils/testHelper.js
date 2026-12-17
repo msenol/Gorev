@@ -121,121 +121,13 @@ class TestHelper {
   }
 
   /**
-   * Setup mock API client with default responses
+   * Answer the routes the data commands need: no projects, an empty
+   * summary, an export and an import that succeed. A test adds the routes
+   * it is about on top.
    */
   setupMockAPIClient(mockAxios) {
-    // Health check
-    mockAxios.onGet('/health').reply(200, { status: 'ok' });
+    mockAxios.onGet('/projects').reply(200, { success: true, data: [], total: 0 });
 
-    // Task operations
-    mockAxios.onGet(/\/tasks\/[^/]+$/).reply(200, {
-      success: true,
-      data: {
-        id: 'test-id',
-        baslik: 'Test Task',
-        aciklama: 'Test Description',
-        durum: 'beklemede',
-        oncelik: 'orta',
-        olusturma_tarihi: '2025-01-01T00:00:00Z',
-        guncelleme_tarihi: '2025-01-01T00:00:00Z',
-      },
-    });
-
-    mockAxios.onGet('/tasks').reply(200, {
-      success: true,
-      data: [],
-      total: 0,
-    });
-
-    mockAxios.onPost('/tasks').reply(200, {
-      success: true,
-      message: '✅ Görev başarıyla oluşturuldu!',
-    });
-
-    mockAxios.onPut(/\/tasks\/[^/]+$/).reply(200, {
-      success: true,
-      message: '✅ Görev güncellendi!',
-    });
-
-    mockAxios.onDelete(/\/tasks\/[^/]+$/).reply(200, {
-      success: true,
-      message: '✅ Görev silindi!',
-    });
-
-    mockAxios.onPost('/tasks/subtask').reply(200, {
-      success: true,
-      message: '✅ Alt görev oluşturuldu!',
-    });
-
-    mockAxios.onGet(/\/tasks\/[^/]+\/hierarchy$/).reply(200, {
-      success: true,
-      data: {
-        task: {},
-        parents: [],
-        children: [],
-        stats: { total: 0, completed: 0, in_progress: 0 },
-      },
-    });
-
-    // Project operations
-    mockAxios.onGet(/\/projects\/[^/]+$/).reply(200, {
-      success: true,
-      data: {
-        id: 'test-project-id',
-        isim: 'Test Project',
-        tanim: 'Test Description',
-      },
-    });
-
-    mockAxios.onGet('/projects').reply(200, {
-      success: true,
-      data: [],
-      total: 0,
-    });
-
-    mockAxios.onPost('/projects').reply(200, {
-      success: true,
-      message: '✅ Proje başarıyla oluşturuldu!',
-    });
-
-    mockAxios.onGet(/\/projects\/[^/]+\/tasks$/).reply(200, {
-      success: true,
-      data: [],
-      total: 0,
-    });
-
-    mockAxios.onGet('/projects/active').reply(200, {
-      success: true,
-      data: null,
-    });
-
-    mockAxios.onPost('/projects/active').reply(200, {
-      success: true,
-      message: '✅ Aktif proje ayarlandı!',
-    });
-
-    // Template operations
-    mockAxios.onGet(/\/templates\/[^/]+$/).reply(200, {
-      success: true,
-      data: {
-        id: 'test-template-id',
-        isim: 'Test Template',
-        kategori: 'Test',
-      },
-    });
-
-    mockAxios.onGet('/templates').reply(200, {
-      success: true,
-      data: [],
-      total: 0,
-    });
-
-    mockAxios.onPost('/tasks/from-template').reply(200, {
-      success: true,
-      message: '✅ Template kullanılarak görev oluşturuldu!',
-    });
-
-    // Summary
     mockAxios.onGet('/summary').reply(200, {
       success: true,
       data: {
@@ -272,12 +164,6 @@ class TestHelper {
         imported_tags: 0,
         imported_templates: 0,
       },
-    });
-
-    // Dependencies
-    mockAxios.onPost('/tasks/dependency').reply(200, {
-      success: true,
-      message: '✅ Bağımlılık eklendi!',
     });
 
     return mockAxios;
