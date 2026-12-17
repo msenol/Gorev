@@ -87,6 +87,27 @@ suite('TaskDetailPanel Test Suite', () => {
       );
     });
 
+    test('marks the due date badge of an overdue task, and of one due today', async () => {
+      /** Opens a task due on the given date and returns the class of its due date badge */
+      async function dueDateClass(days, status = 'beklemede') {
+        const task = { ...API_TASK, id: 'due', due_date: TestHelper.isoDate(days), status };
+        mockAxios.onGet('/tasks/due').reply(200, { success: true, data: task });
+        mockAxios.onGet('/tasks/due/hierarchy').reply(200, {
+          success: true,
+          data: { ...EMPTY_HIERARCHY, gorev: task },
+        });
+        mockAxios.onGet('/tasks/due/dependencies').reply(200, { success: true, data: [] });
+        await TaskDetailPanel.createOrShow(client, task, vscode.Uri.file(EXTENSION_ROOT));
+        await TaskDetailPanel.refreshIfOpen('due');
+        return panel.webview.html.match(/due-date-badge ([^"\s]*)/)[1];
+      }
+
+      assert.strictEqual(await dueDateClass(-1), 'overdue');
+      assert.strictEqual(await dueDateClass(0), 'due-today');
+      assert.strictEqual(await dueDateClass(5), '');
+      assert.strictEqual(await dueDateClass(-1, 'tamamlandi'), '');
+    });
+
     test('createOrShow() replaces the panel of another task', async () => {
       const other = { ...API_TASK, id: 't2', title: 'Other' };
       mockAxios.onGet('/tasks/t2').reply(200, { success: true, data: other });

@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { Gorev, GorevDurum, GorevOncelik } from '../models/gorev';
 import { ICONS, COLORS, CONTEXT_VALUES } from '../utils/constants';
-import { parseDueDate } from '../utils/date';
+import { DUE_SOON_DAYS, dueDateBucket, daysUntilDue } from '../utils/date';
 
 export class GorevTreeItem extends vscode.TreeItem {
   constructor(
@@ -39,13 +39,9 @@ export class GorevTreeItem extends vscode.TreeItem {
     const parts = [];
 
     if (this.task.son_tarih) {
-      const dueDate = parseDueDate(this.task.son_tarih);
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-
-      if (dueDate < today) {
+      if (dueDateBucket(this.task.son_tarih) === 'overdue') {
         parts.push('⚠️ Overdue');
-      } else if (dueDate.getTime() - today.getTime() <= 7 * 24 * 60 * 60 * 1000) {
+      } else if (daysUntilDue(this.task.son_tarih) <= DUE_SOON_DAYS) {
         parts.push('⏰ Due soon');
       }
     }

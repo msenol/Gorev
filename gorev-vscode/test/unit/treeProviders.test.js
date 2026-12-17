@@ -15,6 +15,7 @@ const {
   TaskTreeViewItem,
   EmptyTreeViewItem,
 } = require('../../dist/providers/enhancedGorevTreeProvider');
+const { GorevTreeItem } = require('../../dist/providers/gorevTreeProvider');
 const { DragDataType } = require('../../dist/utils/dragDropTypes');
 const { RefreshTarget } = require('../../dist/managers/refreshManager');
 
@@ -83,6 +84,45 @@ suite('TreeProviders Test Suite', () => {
 
   teardown(() => {
     helper.cleanup();
+  });
+
+  suite('GorevTreeItem', () => {
+    test('describes a task with a due date as overdue or due soon within a week', () => {
+      sandbox.useFakeTimers({ now: new Date('2026-12-17T04:00:00Z') });
+      const item = (days) =>
+        new GorevTreeItem(
+          {
+            id: 't1',
+            baslik: 'Due',
+            durum: 'beklemede',
+            son_tarih: TestHelper.isoDate(days, new Date(2026, 11, 17)),
+          },
+          vscode.TreeItemCollapsibleState.None
+        );
+
+      assert.deepStrictEqual(
+        [-3, 0, 7, 8].map((days) => item(days).description),
+        ['⚠️ Overdue', '⏰ Due soon', '⏰ Due soon', '']
+      );
+      assert.strictEqual(item(-3).tooltip.includes('Due'), true);
+    });
+
+    test('names the tags of a task without a due date', () => {
+      const item = new GorevTreeItem(
+        {
+          id: 't1',
+          baslik: 'Tags',
+          durum: 'beklemede',
+          etiketler: [
+            { id: '1', isim: 'api' },
+            { id: '2', isim: 'ui' },
+          ],
+        },
+        vscode.TreeItemCollapsibleState.None
+      );
+
+      assert.strictEqual(item.description, '[api, ui]');
+    });
   });
 
   suite('ProjeTreeProvider', () => {

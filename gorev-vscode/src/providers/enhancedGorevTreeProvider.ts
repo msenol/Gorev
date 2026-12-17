@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { t } from '../utils/l10n';
-import { parseDueDate } from '../utils/date';
+import { DUE_SOON_DAYS, dueDateBucket, daysUntilDue, parseDueDate } from '../utils/date';
 import { ApiClient, ApiError, Task, Project } from '../api/client';
 import { Gorev, GorevDurum, GorevOncelik } from '../models/gorev';
 import {
@@ -12,7 +12,6 @@ import {
   TaskSelection,
   TreeViewEvents,
   TreeViewUtils,
-  startOfToday,
 } from '../models/treeModels';
 import { GroupingStrategyProvider } from './groupingStrategy';
 import { DragDropController } from './dragDropController';
@@ -968,12 +967,7 @@ export class GroupTreeViewItem extends vscode.TreeItem {
 
     // Grup metadata'sı
     const completedCount = tasks.filter((t) => t.durum === GorevDurum.Tamamlandi).length;
-    const overdueCount = tasks.filter(
-      (t) =>
-        t.son_tarih &&
-        parseDueDate(t.son_tarih) < startOfToday() &&
-        t.durum !== GorevDurum.Tamamlandi
-    ).length;
+    const overdueCount = TreeViewUtils.filterTasks(tasks, { overdue: true }).length;
 
     // Icon ve açıklama
     this.iconPath = GroupingStrategyProvider.getGroupIcon(groupKey, groupType);
@@ -1144,30 +1138,26 @@ export class TaskTreeViewItem extends vscode.TreeItem {
       }
     }
 
-    // Due date with smart formatting
-    if (this.task.son_tarih) {
-      const dueDate = parseDueDate(this.task.son_tarih);
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const tomorrow = new Date(today);
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      const diffTime = dueDate.getTime() - today.getTime();
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    // Due date: the bucket it lies in, or the date itself once it is far off
+    if (this.task.son_tarih && this.task.durum !== GorevDurum.Tamamlandi) {
+      const bucket = dueDateBucket(this.task.son_tarih);
+      const days = daysUntilDue(this.task.son_tarih);
 
-      if (this.task.durum !== GorevDurum.Tamamlandi) {
-        if (dueDate < today) {
-          parts.push(`📅 ${Math.abs(diffDays)}g gecikmiş!`);
-        } else if (dueDate.toDateString() === today.toDateString()) {
-          parts.push('📅 Bugün!');
-        } else if (dueDate.toDateString() === tomorrow.toDateString()) {
-          parts.push('📅 Yarın');
-        } else if (diffDays <= 7) {
-          parts.push(`📅 ${diffDays}g kaldı`);
-        } else {
-          // Format as date for distant dates
-          const dateStr = dueDate.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
-          parts.push(`📅 ${dateStr}`);
-        }
+      if (bucket === 'overdue') {
+        parts.push(`📅 ${Math.abs(days)}g gecikmiş!`);
+      } else if (bucket === 'today') {
+        parts.push('📅 Bugün!');
+      } else if (bucket === 'tomorrow') {
+        parts.push('📅 Yarın');
+      } else if (days <= DUE_SOON_DAYS) {
+        parts.push(`📅 ${days}g kaldı`);
+      } else {
+        // Format as date for distant dates
+        const dateStr = parseDueDate(this.task.son_tarih).toLocaleDateString('tr-TR', {
+          day: 'numeric',
+          month: 'short',
+        });
+        parts.push(`📅 ${dateStr}`);
       }
     }
 
@@ -1251,15 +1241,12 @@ export class TaskTreeViewItem extends vscode.TreeItem {
       `**${t('enhancedTree.priority')}** ${priorityBadge} <span style="color: ${priorityColor}">${this.task.oncelik}</span>\n\n`
     );
 
-    // Due date with smart formatting
+    // Due date: the bucket it lies in, or the date itself once it is far off
     if (this.task.son_tarih) {
-      const dueDate = parseDueDate(this.task.son_tarih);
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const diffTime = dueDate.getTime() - today.getTime();
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      const bucket = dueDateBucket(this.task.son_tarih);
+      const days = daysUntilDue(this.task.son_tarih);
 
-      let dueDateText = dueDate.toLocaleDateString('tr-TR', {
+      let dueDateText = parseDueDate(this.task.son_tarih).toLocaleDateString('tr-TR', {
         weekday: 'long',
         year: 'numeric',
         month: 'long',
@@ -1267,14 +1254,14 @@ export class TaskTreeViewItem extends vscode.TreeItem {
       });
 
       if (this.task.durum !== GorevDurum.Tamamlandi) {
-        if (diffDays < 0) {
-          dueDateText = `⚠️ <span style="color: red">${t('enhancedTree.daysOverdue', Math.abs(diffDays).toString())}</span>`;
-        } else if (diffDays === 0) {
+        if (bucket === 'overdue') {
+          dueDateText = `⚠️ <span style="color: red">${t('enhancedTree.daysOverdue', Math.abs(days).toString())}</span>`;
+        } else if (bucket === 'today') {
           dueDateText = `📅 <span style="color: orange">${t('enhancedTree.today')}</span>`;
-        } else if (diffDays === 1) {
+        } else if (bucket === 'tomorrow') {
           dueDateText = `📅 <span style="color: orange">${t('enhancedTree.tomorrow')}</span>`;
-        } else if (diffDays <= 7) {
-          dueDateText = `📅 ${t('enhancedTree.daysLeft', diffDays.toString())}`;
+        } else if (days <= DUE_SOON_DAYS) {
+          dueDateText = `📅 ${t('enhancedTree.daysLeft', days.toString())}`;
         }
       }
 

@@ -30,6 +30,17 @@ class TestHelper {
     };
   }
 
+  /**
+   * A local calendar date (YYYY-MM-DD) the given number of days from today,
+   * or from `from` when a test freezes the clock somewhere else
+   */
+  static isoDate(daysFromToday, from = new Date()) {
+    const date = new Date(from);
+    date.setDate(date.getDate() + daysFromToday);
+    const part = (value) => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${part(date.getMonth() + 1)}-${part(date.getDate())}`;
+  }
+
   constructor() {
     this.sandbox = sinon.createSandbox();
     this.stubs = {};

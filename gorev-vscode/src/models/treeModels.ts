@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { Gorev, GorevDurum, GorevOncelik } from './gorev';
-import { parseDueDate } from '../utils/date';
+import { dueDateBucket, parseDueDate } from '../utils/date';
 
 /**
  * Gruplama stratejileri
@@ -150,12 +150,6 @@ export interface GroupMetadata {
   averageCompletionTime?: number;
 }
 
-export function startOfToday(): Date {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return today;
-}
-
 /**
  * TreeView için utility fonksiyonlar
  */
@@ -211,18 +205,8 @@ export class TreeViewUtils {
   private static getDueDateGroup(dueDate?: string): string {
     if (!dueDate) return 'no-due-date';
 
-    const due = parseDueDate(dueDate);
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const nextWeek = new Date(today);
-    nextWeek.setDate(nextWeek.getDate() + 7);
-
-    if (due < today) return 'overdue';
-    if (due >= today && due < tomorrow) return 'today';
-    if (due >= tomorrow && due < nextWeek) return 'this-week';
-    return 'later';
+    const bucket = dueDateBucket(dueDate);
+    return bucket === 'tomorrow' ? 'this-week' : bucket;
   }
 
   /**
@@ -331,29 +315,21 @@ export class TreeViewUtils {
       if (filter.overdue) {
         const isOverdue =
           task.son_tarih &&
-          parseDueDate(task.son_tarih) < startOfToday() &&
+          dueDateBucket(task.son_tarih) === 'overdue' &&
           task.durum !== GorevDurum.Tamamlandi;
         if (!isOverdue) return false;
       }
 
       // Bugün biten görevler
       if (filter.dueToday) {
-        if (!task.son_tarih) return false;
-        const today = startOfToday();
-        const tomorrow = new Date(today);
-        tomorrow.setDate(tomorrow.getDate() + 1);
-        const dueDate = parseDueDate(task.son_tarih);
-        if (dueDate < today || dueDate >= tomorrow) return false;
+        if (!task.son_tarih || dueDateBucket(task.son_tarih) !== 'today') return false;
       }
 
-      // Bu hafta biten görevler
+      // Bu hafta biten görevler: bugünden sonraki yedi güne kadar
       if (filter.dueThisWeek) {
         if (!task.son_tarih) return false;
-        const today = startOfToday();
-        const nextWeek = new Date(today);
-        nextWeek.setDate(nextWeek.getDate() + 7);
-        const dueDate = parseDueDate(task.son_tarih);
-        if (dueDate < today || dueDate >= nextWeek) return false;
+        const bucket = dueDateBucket(task.son_tarih);
+        if (bucket === 'overdue' || bucket === 'later') return false;
       }
 
       // Etiketli görevler

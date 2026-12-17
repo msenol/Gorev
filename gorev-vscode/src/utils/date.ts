@@ -1,3 +1,5 @@
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
 /**
  * Parses a due date the way the user reads it.
  *
@@ -14,4 +16,46 @@ export function parseDueDate(value: string): Date {
   }
 
   return new Date(value);
+}
+
+/** The local midnight that starts today */
+function startOfToday(): Date {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+/** The calendar day of a date in local time, counted from the epoch */
+function calendarDay(date: Date): number {
+  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / MS_PER_DAY;
+}
+
+/**
+ * The days between today and a due date, counted in calendar days: 0 for a
+ * date due today, negative for an overdue one.
+ *
+ * Calendar days rather than elapsed time, so that a date a week away is 7
+ * days away even when the clocks change in between, and a timestamp counts
+ * by the day it falls on rather than by its hour.
+ */
+export function daysUntilDue(sonTarih: string): number {
+  return calendarDay(parseDueDate(sonTarih)) - calendarDay(startOfToday());
+}
+
+export type DueDateBucket = 'overdue' | 'today' | 'tomorrow' | 'this-week' | 'later';
+
+/** A task due within this many days counts as due soon, the seventh day included */
+export const DUE_SOON_DAYS = 7;
+
+/**
+ * Where a due date lies relative to today: before today, today, tomorrow,
+ * within the rest of the week or beyond.
+ */
+export function dueDateBucket(sonTarih: string): DueDateBucket {
+  const days = daysUntilDue(sonTarih);
+
+  if (days < 0) return 'overdue';
+  if (days === 0) return 'today';
+  if (days === 1) return 'tomorrow';
+  if (days < 7) return 'this-week';
+  return 'later';
 }

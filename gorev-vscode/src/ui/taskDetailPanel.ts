@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { t } from '../utils/l10n';
-import { parseDueDate } from '../utils/date';
+import { dueDateBucket } from '../utils/date';
 import { ApiClient } from '../api/client';
 import { Gorev, GorevDurum, GorevOncelik, GorevHiyerarsi } from '../models/gorev';
 import { Logger } from '../utils/logger';
@@ -1790,17 +1790,12 @@ export class TaskDetailPanel {
   private getDueDateClass(): string {
     if (!this.task.son_tarih) return '';
 
-    const due = parseDueDate(this.task.son_tarih);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const bucket = dueDateBucket(this.task.son_tarih);
 
-    if (due < today && this.task.durum !== GorevDurum.Tamamlandi) {
-      return 'overdue';
-    } else if (due.toDateString() === today.toDateString()) {
-      return 'due-today';
+    if (bucket === 'overdue') {
+      return this.task.durum === GorevDurum.Tamamlandi ? '' : 'overdue';
     }
-
-    return '';
+    return bucket === 'today' ? 'due-today' : '';
   }
 
   private formatDate(dateStr?: string): string {

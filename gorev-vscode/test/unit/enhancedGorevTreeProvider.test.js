@@ -8,6 +8,8 @@ const {
   TaskTreeViewItem,
 } = require('../../dist/providers/enhancedGorevTreeProvider');
 const { GroupingStrategy, SortingCriteria } = require('../../dist/models/treeModels');
+
+const ENGLISH = require('../../l10n/bundle.l10n.json');
 const { RefreshManager, RefreshTarget } = require('../../dist/managers/refreshManager');
 
 const PROJECT = {
@@ -46,6 +48,7 @@ suite('EnhancedGorevTreeProvider Test Suite', () => {
   let client;
   let mockAxios;
   let provider;
+  let today;
 
   setup(async () => {
     helper = new TestHelper();
@@ -220,6 +223,51 @@ suite('EnhancedGorevTreeProvider Test Suite', () => {
 
       assert(handleDrag.calledOnceWithExactly(items, transfer, undefined));
       assert(handleDrop.calledOnceWithExactly(target, transfer, undefined));
+    });
+  });
+
+  suite('due dates', () => {
+    /** A pending task due on the given date, read at its description and tooltip */
+    function due(son_tarih, durum = 'beklemede') {
+      const item = new TaskTreeViewItem(
+        { id: 'due', baslik: 'Due', durum, oncelik: 'orta', son_tarih },
+        {
+          selectedTasks: new Set(),
+        }
+      );
+      return {
+        description: item.description.split(' │ ')[1] || '',
+        tooltip: item.tooltip.value.match(/\*\*Son Tarih:\*\* (.*)/)[1],
+      };
+    }
+
+    setup(() => {
+      sandbox.useFakeTimers({ now: new Date('2026-12-17T04:00:00Z') });
+      today = (days) => TestHelper.isoDate(days, new Date(2026, 11, 17));
+    });
+
+    test('a pending task is described by how far off its due date is', () => {
+      assert.deepStrictEqual(
+        [-3, 0, 1, 7, 8].map((days) => due(today(days)).description),
+        ['📅 3g gecikmiş!', '📅 Bugün!', '📅 Yarın', '📅 7g kaldı', '📅 25 Ara']
+      );
+      assert.deepStrictEqual(
+        [-3, 0, 1, 7, 8].map((days) => due(today(days)).tooltip),
+        [
+          `⚠️ <span style="color: red">${ENGLISH['enhancedTree.daysOverdue'].replace('{0}', '3')}</span>`,
+          `📅 <span style="color: orange">${ENGLISH['enhancedTree.today']}</span>`,
+          `📅 <span style="color: orange">${ENGLISH['enhancedTree.tomorrow']}</span>`,
+          `📅 ${ENGLISH['enhancedTree.daysLeft'].replace('{0}', '7')}`,
+          '25 Aralık 2026 Cuma',
+        ]
+      );
+    });
+
+    test('a completed task shows the date only', () => {
+      assert.deepStrictEqual(due(today(-3), 'tamamlandi'), {
+        description: '',
+        tooltip: '14 Aralık 2026 Pazartesi',
+      });
     });
   });
 

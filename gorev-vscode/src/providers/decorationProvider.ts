@@ -3,7 +3,7 @@ import { Gorev, GorevDurum, GorevOncelik } from '../models/gorev';
 import { TaskTreeViewItem } from './enhancedGorevTreeProvider';
 import { COLORS } from '../utils/constants';
 import { t } from '../utils/l10n';
-import { parseDueDate } from '../utils/date';
+import { dueDateBucket, daysUntilDue } from '../utils/date';
 
 /**
  * Task decoration provider for visual enhancements
@@ -153,60 +153,39 @@ export class TaskDecorationProvider implements vscode.FileDecorationProvider {
       return undefined;
     }
 
-    const dueDate = parseDueDate(task.son_tarih);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const dayAfterTomorrow = new Date(tomorrow);
-    dayAfterTomorrow.setDate(dayAfterTomorrow.getDate() + 1);
-    const nextWeek = new Date(today);
-    nextWeek.setDate(nextWeek.getDate() + 7);
+    const days = daysUntilDue(task.son_tarih);
 
-    // Calculate days difference
-    const diffTime = dueDate.getTime() - today.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-    if (dueDate < today) {
-      // Overdue
-      return {
-        badge: `📅 ${t('decoration.daysOverdueShort', Math.abs(diffDays))}`,
-        color: 'errorForeground',
-        tooltip: t('decoration.daysOverdue', Math.abs(diffDays)),
-      };
-    } else if (dueDate >= today && dueDate < tomorrow) {
-      // Due today
-      return {
-        badge: `📅 ${t('decoration.today')}`,
-        color: 'warningForeground',
-        tooltip: t('decoration.dueToday'),
-      };
-    } else if (dueDate >= tomorrow && dueDate < dayAfterTomorrow) {
-      // Due tomorrow
-      return {
-        badge: `📅 ${t('decoration.tomorrow')}`,
-        color: 'warningForeground',
-        tooltip: t('decoration.dueTomorrow'),
-      };
-    } else if (dueDate < nextWeek) {
-      // Due this week
-      return {
-        badge: `📅 ${t('decoration.daysShort', diffDays)}`,
-        color: 'editorWarning.foreground',
-        tooltip: t('decoration.dueInDays', diffDays),
-      };
-    } else {
-      // Due later
-      const weeks = Math.floor(diffDays / 7);
-      if (weeks > 0) {
+    switch (dueDateBucket(task.son_tarih)) {
+      case 'overdue':
+        return {
+          badge: `📅 ${t('decoration.daysOverdueShort', Math.abs(days))}`,
+          color: 'errorForeground',
+          tooltip: t('decoration.daysOverdue', Math.abs(days)),
+        };
+      case 'today':
+        return {
+          badge: `📅 ${t('decoration.today')}`,
+          color: 'warningForeground',
+          tooltip: t('decoration.dueToday'),
+        };
+      case 'tomorrow':
+        return {
+          badge: `📅 ${t('decoration.tomorrow')}`,
+          color: 'warningForeground',
+          tooltip: t('decoration.dueTomorrow'),
+        };
+      case 'this-week':
+        return {
+          badge: `📅 ${t('decoration.daysShort', days)}`,
+          color: 'editorWarning.foreground',
+          tooltip: t('decoration.dueInDays', days),
+        };
+      case 'later': {
+        // A date in this bucket is at least a week away
+        const weeks = Math.floor(days / 7);
         return {
           badge: `📅 ${t('decoration.weeksShort', weeks)}`,
           tooltip: t('decoration.dueInWeeks', weeks),
-        };
-      } else {
-        return {
-          badge: `📅 ${diffDays}g`,
-          tooltip: `${diffDays} gün içinde teslim`,
         };
       }
     }
