@@ -83,7 +83,7 @@ interface ApiDependency {
 }
 
 // Map API task (English fields) to frontend Task (Turkish fields)
-function mapApiTaskToTask(apiTask: ApiTask): Task {
+export function mapApiTaskToTask(apiTask: ApiTask): Task {
   return {
     id: apiTask.id,
     baslik: apiTask.title,
