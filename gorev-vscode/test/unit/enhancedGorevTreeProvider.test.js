@@ -290,6 +290,15 @@ suite('EnhancedGorevTreeProvider Test Suite', () => {
       });
     });
 
+    test('dispose() disposes its listener for configuration changes', () => {
+      const listener = { dispose: sandbox.stub() };
+      sandbox.stub(vscode.workspace, 'onDidChangeConfiguration').returns(listener);
+
+      new EnhancedGorevTreeProvider(client).dispose();
+
+      assert(listener.dispose.calledOnce);
+    });
+
     test('dispose() removes the provider from the refresh manager', () => {
       const unregister = sandbox.stub(RefreshManager.getInstance(), 'unregisterProvider');
 

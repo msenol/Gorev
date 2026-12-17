@@ -66,6 +66,7 @@ export class EnhancedGorevTreeProvider
 
   // Configuration change debouncing
   private debouncedConfigChange: ReturnType<typeof debounceConfig>;
+  private configSubscription: vscode.Disposable;
 
   constructor(private apiClient: ApiClient) {
     // Initialize API client
@@ -98,7 +99,7 @@ export class EnhancedGorevTreeProvider
 
     // Konfigürasyon değişikliklerini dinle (tek listener, RefreshManager ile koordineli)
     this.loadConfiguration();
-    vscode.workspace.onDidChangeConfiguration((e) => {
+    this.configSubscription = vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('gorev.treeView')) {
         this.debouncedConfigChange();
       }
@@ -727,6 +728,7 @@ export class EnhancedGorevTreeProvider
    */
   dispose(): void {
     this.debouncedConfigChange.cancel();
+    this.configSubscription.dispose();
     this.clearCache();
 
     // Unregister from RefreshManager
