@@ -104,27 +104,19 @@ export class ExportDialog {
     }
   }
 
+  /** Loads projects and tags for the filters; both log their own failures */
   private async loadInitialData(): Promise<void> {
     if (!this.panel) return;
 
-    try {
-      // Load projects and tags for filter options
-      await this.loadProjects();
-      await this.loadTags();
+    await this.loadProjects();
+    await this.loadTags();
 
-      // Set default output path
-      const defaultPath = this.getDefaultOutputPath();
-      this.panel.webview.postMessage({
-        command: 'setDefaultPath',
-        path: defaultPath,
-      });
-    } catch (error) {
-      Logger.error('Failed to load initial export dialog data', error);
-      this.panel.webview.postMessage({
-        command: 'showError',
-        message: t('error.loadFailed', { error: String(error) }),
-      });
-    }
+    // Set default output path
+    const defaultPath = this.getDefaultOutputPath();
+    this.panel.webview.postMessage({
+      command: 'setDefaultPath',
+      path: defaultPath,
+    });
   }
 
   private async loadProjects(): Promise<void> {
@@ -148,17 +140,13 @@ export class ExportDialog {
   private async loadTags(): Promise<void> {
     if (!this.panel) return;
 
-    try {
-      // TODO: Replace with REST API getTags() when available
-      // For now, using empty array - tags will be available when REST endpoint is added
-      const tags: string[] = [];
-      this.panel.webview.postMessage({
-        command: 'setTags',
-        tags: tags,
-      });
-    } catch (error) {
-      Logger.error('Failed to load tags for export dialog', error);
-    }
+    // TODO: Replace with REST API getTags() when available
+    // For now, using empty array - tags will be available when REST endpoint is added
+    const tags: string[] = [];
+    this.panel.webview.postMessage({
+      command: 'setTags',
+      tags: tags,
+    });
   }
 
   private async validateExportOptions(options: Record<string, unknown>): Promise<void> {
@@ -175,18 +163,15 @@ export class ExportDialog {
   private async estimateExportSize(options: Record<string, unknown>): Promise<void> {
     if (!this.panel) return;
 
-    try {
-      const sizeEstimate = await estimateExportSize(
-        this.apiClient,
-        options as Partial<ExportRequest>
-      );
-      this.panel.webview.postMessage({
-        command: 'sizeEstimate',
-        size: sizeEstimate,
-      });
-    } catch (error) {
-      Logger.error('Failed to estimate export size', error);
-    }
+    // The helper answers "Unknown" itself when the summary cannot be read
+    const sizeEstimate = await estimateExportSize(
+      this.apiClient,
+      options as Partial<ExportRequest>
+    );
+    this.panel.webview.postMessage({
+      command: 'sizeEstimate',
+      size: sizeEstimate,
+    });
   }
 
   private async selectOutputPath(format: string): Promise<void> {
@@ -303,47 +288,6 @@ export class ExportDialog {
       const downloadsPath = path.join(os.homedir(), 'Downloads');
       return path.join(downloadsPath, defaultFileName);
     }
-  }
-
-  private parseProjectList(text: string): { id: string; name: string; isActive: boolean }[] {
-    const projects: { id: string; name: string; isActive: boolean }[] = [];
-    const lines = text.split('\n');
-
-    for (const line of lines) {
-      // Parse project lines with format: "- Project Name (ID: xxx) ✅"
-      const match = line.match(/^\s*-\s*(.+?)\s*\(ID:\s*([^)]+)\)\s*(✅)?/);
-      if (match) {
-        projects.push({
-          id: match[2].trim(),
-          name: match[1].trim(),
-          isActive: !!match[3],
-        });
-      }
-    }
-
-    return projects;
-  }
-
-  private parseTagsFromSummary(text: string): string[] {
-    const tags: string[] = [];
-
-    // Look for tag patterns in summary text
-    const tagMatches = text.match(/etiket[^:]*:\s*([^.\n]+)/gi);
-    if (tagMatches) {
-      for (const match of tagMatches) {
-        const tagList = match.split(':')[1];
-        if (tagList) {
-          const individualTags = tagList
-            .split(',')
-            .map((t) => t.trim())
-            .filter((t) => t);
-          tags.push(...individualTags);
-        }
-      }
-    }
-
-    // Remove duplicates and return
-    return [...new Set(tags)];
   }
 
   private getWebviewContent(): string {
@@ -733,10 +677,6 @@ export class ExportDialog {
                 case 'exportFailed':
                     showExportResult(false, null, message.error);
                     break;
-                    
-                case 'showError':
-                    showError(message.message);
-                    break;
             }
         });
 
@@ -935,12 +875,6 @@ export class ExportDialog {
                 exportBtn.textContent = '${t('export.retry')}';
             }
             
-            resultDiv.style.display = 'block';
-        }
-
-        function showError(message) {
-            const resultDiv = document.getElementById('exportResult');
-            resultDiv.innerHTML = '<div class="error">' + message + '</div>';
             resultDiv.style.display = 'block';
         }
 
