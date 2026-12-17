@@ -283,7 +283,7 @@ suite('ImportWizard Test Suite', () => {
 
     test('imports and reports the counts, then refreshes the views', async () => {
       sandbox.useFakeTimers();
-      const { report } = stubProgress();
+      const { report } = helper.stubProgress();
       mockAxios.onPost('/import').reply(200, {
         success: true,
         message: 'Import completed successfully',
@@ -331,7 +331,7 @@ suite('ImportWizard Test Suite', () => {
 
     test('still completes the import when a refresh of the views fails', async () => {
       sandbox.useFakeTimers();
-      stubProgress();
+      helper.stubProgress();
       providers.gorevTreeProvider.refresh.rejects(new Error('tree is gone'));
       mockAxios.onPost('/import').reply(200, { success: true, message: 'ok', data: IMPORT_RESULT });
 
@@ -467,7 +467,7 @@ suite('ImportWizard Test Suite', () => {
     });
 
     test('shows the message of a 500 answer on the import and refreshes nothing', async () => {
-      stubProgress();
+      helper.stubProgress();
       mockAxios.onPost('/import').reply(500, {
         error: true,
         message: 'Import failed: database is locked',
@@ -508,10 +508,6 @@ suite('ImportWizard Test Suite', () => {
       assert.strictEqual(posted('dryRunFailed').error, 'Error: Dry run refused');
     });
   });
-
-  function stubProgress() {
-    return helper.stubProgress();
-  }
 
   /** The last message the wizard posted with this command */
   const posted = (command) => lastPosted(panel, command);

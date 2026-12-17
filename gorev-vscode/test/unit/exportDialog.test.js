@@ -86,7 +86,7 @@ suite('ExportDialog Test Suite', () => {
     test('ignores every message once the panel is disposed', async () => {
       panel.didDispose();
       const saveDialog = helper.stubSaveDialog();
-      stubProgress();
+      helper.stubProgress();
 
       for (const command of ['loadProjects', 'loadTags', 'selectOutputPath']) {
         await send({ command });
@@ -210,7 +210,7 @@ suite('ExportDialog Test Suite', () => {
   suite('export', () => {
     test('exports and offers to open the file the server wrote', async () => {
       sandbox.useFakeTimers();
-      const { report } = stubProgress();
+      const { report } = helper.stubProgress();
       const executeCommand = helper.stubExecuteCommand();
       mockAxios.onPost('/export').reply(200, {
         success: true,
@@ -258,7 +258,7 @@ suite('ExportDialog Test Suite', () => {
 
     test('reveals the file when the user asks for the folder', async () => {
       sandbox.useFakeTimers();
-      stubProgress();
+      helper.stubProgress();
       const executeCommand = helper.stubExecuteCommand();
       mockAxios.onPost('/export').reply(200, { success: true, message: 'ok', data: EXPORT_RESULT });
       helper.stubs.showInformationMessage.onCall(0).resolves('Open Folder');
@@ -291,7 +291,7 @@ suite('ExportDialog Test Suite', () => {
     });
 
     test('shows the message of a 200 answer that reports no success', async () => {
-      stubProgress();
+      helper.stubProgress();
       mockAxios.onPost('/export').reply(200, { success: false, message: 'Export refused' });
 
       await send({ command: 'startExport', options: { output_path: '/tmp/gorev-export.json' } });
@@ -301,7 +301,7 @@ suite('ExportDialog Test Suite', () => {
     });
 
     test('shows the message of a 500 answer', async () => {
-      stubProgress();
+      helper.stubProgress();
       mockAxios.onPost('/export').reply(500, {
         error: true,
         message: 'Export failed: cannot write /tmp/gorev-export.json',
@@ -326,7 +326,7 @@ suite('ExportDialog Test Suite', () => {
     });
 
     test('shows the message of a 400 answer', async () => {
-      stubProgress();
+      helper.stubProgress();
       mockAxios.onPost('/export').reply(400, {
         error: true,
         message: 'Invalid output path',
@@ -340,10 +340,6 @@ suite('ExportDialog Test Suite', () => {
       );
     });
   });
-
-  function stubProgress() {
-    return helper.stubProgress();
-  }
 
   /** The last message the dialog posted with this command */
   const posted = (command) => lastPosted(panel, command);
