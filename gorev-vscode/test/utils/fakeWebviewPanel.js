@@ -6,30 +6,40 @@ const vscode = require('vscode');
  * lets a test deliver the messages the webview would send. Stubs
  * vscode.window.createWebviewPanel to return it.
  *
- * panel.onMessage(message) delivers a message from the webview, and
- * panel.didDispose() reports that the user closed the panel.
+ * panel.onMessage(message) delivers a message from the webview,
+ * panel.viewStateChanged() a change of the view, and panel.didDispose()
+ * reports that the user closed the panel. A listener the extension
+ * registers hands out a disposable that records its disposal in
+ * panel.listenerDisposables and goes into the array the caller passed, as
+ * the API of VS Code does.
  */
 function createFakeWebviewPanel(sandbox) {
+  /** A listener registration that keeps the handler as `name` on the panel */
+  const listener = (name) => (handler, _thisArg, disposables) => {
+    panel[name] = handler;
+    const disposable = { dispose: sandbox.stub() };
+    panel.listenerDisposables.push(disposable);
+    if (disposables) {
+      disposables.push(disposable);
+    }
+    return disposable;
+  };
+
   const panel = {
     title: '',
     iconPath: undefined,
     visible: true,
+    listenerDisposables: [],
     webview: {
       html: '',
       cspSource: 'https://webview.test/',
       asWebviewUri: (uri) => uri.with({ scheme: 'https' }),
       postMessage: sandbox.stub().resolves(true),
-      onDidReceiveMessage: (handler) => {
-        panel.onMessage = handler;
-        return { dispose: () => {} };
-      },
+      onDidReceiveMessage: listener('onMessage'),
     },
     reveal: sandbox.stub(),
-    onDidChangeViewState: () => ({ dispose: () => {} }),
-    onDidDispose: (handler) => {
-      panel.didDispose = handler;
-      return { dispose: () => {} };
-    },
+    onDidChangeViewState: listener('viewStateChanged'),
+    onDidDispose: listener('didDispose'),
     dispose: sandbox.stub(),
   };
   sandbox.stub(vscode.window, 'createWebviewPanel').returns(panel);
