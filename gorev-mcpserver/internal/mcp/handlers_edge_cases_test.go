@@ -303,7 +303,7 @@ func TestGorevOlustur_EdgeCases(t *testing.T) {
 			{"Single tag", "important", false},
 			{"Multiple tags", "important,urgent,bug", false},
 			{"Tags with spaces", "important, urgent, bug", false},
-			{"Duplicate tags", "important,urgent,important,urgent", true}, // Duplicate tags should cause error
+			{"Duplicate tags", "important,urgent,important,urgent", false}, // A tag given twice is one link
 			{"Tags with special chars", "important!,urgent@,#bug", false},
 			{"Very long tag", strings.Repeat("a", constants.TestStringMedium), false},
 		}

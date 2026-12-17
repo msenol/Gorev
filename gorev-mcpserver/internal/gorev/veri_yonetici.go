@@ -832,6 +832,9 @@ func (vy *VeriYonetici) EtiketleriGetirVeyaOlustur(ctx context.Context, isimler 
 	return etiketler, tx.Commit()
 }
 
+// GorevEtiketleriniAyarla replaces the tags of a task with the given ones. A link that
+// stays is left as it is: every link that is inserted or deleted refreshes the row of
+// the task in the full-text index (migration 000015), so only what changed is written.
 func (vy *VeriYonetici) GorevEtiketleriniAyarla(ctx context.Context, gorevID string, etiketler []*Etiket) error {
 	// Use retry logic for the entire transaction
 	return retryOnBusy(func() error {
@@ -844,24 +847,22 @@ func (vy *VeriYonetici) GorevEtiketleriniAyarla(ctx context.Context, gorevID str
 			_ = tx.Rollback()
 		}()
 
-		// Mevcut bağlantıları sil
-		if _, err := tx.Exec("DELETE FROM gorev_etiketleri WHERE task_id = ?", gorevID); err != nil {
-			return errors.New(i18n.T("error.currentTagsRemoveFailed", map[string]interface{}{"Error": err}))
-		}
-
-		// Yeni bağlantıları ekle
-		stmt, err := tx.Prepare("INSERT INTO gorev_etiketleri (task_id, tag_id) VALUES (?, ?)")
-		if err != nil {
-			return errors.New(i18n.T("error.insertPrepFailed", map[string]interface{}{"Error": err}))
-		}
-		defer func() {
-			_ = stmt.Close()
-		}()
-
+		// Eksik olan bağlantıları ekle; olan bir bağlantı OR IGNORE ile olduğu gibi kalır
+		kalacak := make([]interface{}, 0, len(etiketler))
 		for _, etiket := range etiketler {
-			if _, err := stmt.Exec(gorevID, etiket.ID); err != nil {
+			if _, err := tx.Exec("INSERT OR IGNORE INTO gorev_etiketleri (task_id, tag_id) VALUES (?, ?)", gorevID, etiket.ID); err != nil {
 				return errors.New(i18n.T("error.taskTagAddFailed", map[string]interface{}{"Tag": etiket.Name, "Error": err}))
 			}
+			kalacak = append(kalacak, etiket.ID)
+		}
+
+		// İstenmeyen bağlantıları sil
+		sorgu := "DELETE FROM gorev_etiketleri WHERE task_id = ?"
+		if len(kalacak) > 0 {
+			sorgu += " AND tag_id NOT IN (" + strings.TrimSuffix(strings.Repeat("?, ", len(kalacak)), ", ") + ")"
+		}
+		if _, err := tx.Exec(sorgu, append([]interface{}{gorevID}, kalacak...)...); err != nil {
+			return errors.New(i18n.T("error.currentTagsRemoveFailed", map[string]interface{}{"Error": err}))
 		}
 
 		return tx.Commit()
