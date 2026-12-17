@@ -61,8 +61,6 @@
   "command.importData": "Veri İçe Aktar",
   "command.exportCurrentView": "Mevcut Görünümü Dışa Aktar",
   "command.quickExport": "Hızlı Dışa Aktar",
-  "command.initWorkspaceDatabase": "Workspace Veritabanı Başlat",
-  "command.switchDatabaseMode": "Veritabanı Modunu Değiştir",
 
   "view.tasks": "Görevler",
   "view.projects": "Projeler",

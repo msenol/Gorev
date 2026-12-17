@@ -61,8 +61,6 @@
   "command.importData": "Import Data",
   "command.exportCurrentView": "Export Current View",
   "command.quickExport": "Quick Export",
-  "command.initWorkspaceDatabase": "Initialize Workspace Database",
-  "command.switchDatabaseMode": "Switch Database Mode",
 
   "view.tasks": "Tasks",
   "view.projects": "Projects",

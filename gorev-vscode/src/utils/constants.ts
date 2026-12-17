@@ -90,8 +90,6 @@ export const COMMANDS = {
   IMPORT_DATA: 'gorev.importData',
   EXPORT_CURRENT_VIEW: 'gorev.exportCurrentView',
   QUICK_EXPORT: 'gorev.quickExport',
-
-  // Database commands
 } as const;
 
 export const VIEWS = {
