@@ -221,7 +221,6 @@
   "error.failedToExportTemplates": "Template'ler dışa aktarılamadı: {{.Error}}",
   "error.failedToExportTaskTags": "Görev etiketleri dışa aktarılamadı: {{.Error}}",
   "error.failedToExportDependencies": "Bağımlılıklar dışa aktarılamadı: {{.Error}}",
-  "error.failedToAnalyzeConflicts": "Çakışmalar analiz edilemedi: {{.Error}}",
   "error.outputPathRequired": "Çıktı yolu gerekli",
   "error.fileNotFound": "Dosya bulunamadı: {{.Path}}",
   "error.invalidFormat": "Geçersiz format: {{.Format}}",

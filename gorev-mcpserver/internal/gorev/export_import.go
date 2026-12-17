@@ -598,11 +598,7 @@ func (iy *IsYonetici) ImportData(ctx context.Context, options ImportOptions) (*I
 
 	// A dry run reports what an import would run into; it changes nothing
 	if options.DryRun {
-		conflicts, err := iy.analyzeImportConflicts(ctx, importData, options, plan)
-		if err != nil {
-			return nil, errors.New(i18n.T("error.failedToAnalyzeConflicts", map[string]interface{}{"Error": err}))
-		}
-		result.Conflicts = conflicts
+		result.Conflicts = iy.analyzeImportConflicts(ctx, importData, options, plan)
 		return result, nil
 	}
 
@@ -903,7 +899,7 @@ func (iy *IsYonetici) validateImportData(importData *ExportFormat) error {
 // analyzeImportConflicts reports what an import would run into: every project,
 // template and task of the file that exists in the workspace already, with what
 // would happen to it. Nothing is written.
-func (iy *IsYonetici) analyzeImportConflicts(ctx context.Context, importData *ExportFormat, options ImportOptions, plan *importPlan) ([]ConflictResolution, error) {
+func (iy *IsYonetici) analyzeImportConflicts(ctx context.Context, importData *ExportFormat, options ImportOptions, plan *importPlan) []ConflictResolution {
 	conflicts := []ConflictResolution{}
 	hicbirSeyYazmaz := func() error { return nil }
 
@@ -931,7 +927,7 @@ func (iy *IsYonetici) analyzeImportConflicts(ctx context.Context, importData *Ex
 		}
 	}
 
-	return conflicts, nil
+	return conflicts
 }
 
 // importProjects imports the projects of the file under the IDs the plan gives
