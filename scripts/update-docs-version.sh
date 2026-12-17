@@ -134,7 +134,7 @@ update_documentation_versions() {
 
         if [[ -f "$file" ]]; then
             if grep -qE "v?[0-9]+\.[0-9]+\.[0-9]+\+?" "$file"; then
-                update_version_in_file "$file" "v[0-9]\+\.[0-9]\+\.[0-9]\+" "s/$sed_pattern" "$description"
+                update_version_in_file "$file" "v[0-9]\+\.[0-9]\+\.[0-9]\+" "$sed_pattern" "$description"
                 updated_files+=("$file")
             fi
         fi
