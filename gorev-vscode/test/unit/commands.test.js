@@ -36,6 +36,7 @@ const ACTIVATE_COMMANDS = [
   'gorev.ai.chat',
   'gorev.ai.analyzeProject',
   'gorev.ai.estimateTask',
+  'gorev.mcp.call',
 ];
 
 suite('Commands Test Suite', () => {
@@ -88,6 +89,19 @@ suite('Commands Test Suite', () => {
         'gorev.debug.clearTestData',
         ...ACTIVATE_COMMANDS,
       ]);
+    });
+
+    test('the mcp call command is declared with a title from both bundles, out of the palette', () => {
+      const declared = MANIFEST.contributes.commands.find((c) => c.command === 'gorev.mcp.call');
+      assert.strictEqual(declared.title, '%command.mcpCall%');
+      const english = require('../../package.nls.json')['command.mcpCall'];
+      const turkish = require('../../package.nls.tr.json')['command.mcpCall'];
+      assert(english && turkish && english !== turkish);
+      // An internal command: the palette offers it to nobody
+      assert.deepStrictEqual(
+        MANIFEST.contributes.menus.commandPalette.filter((e) => e.command === 'gorev.mcp.call'),
+        [{ command: 'gorev.mcp.call', when: 'false' }]
+      );
     });
 
     test('every registered command is declared in the manifest', () => {

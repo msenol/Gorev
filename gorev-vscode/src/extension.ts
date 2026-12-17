@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { ApiClient } from './api/client';
+import { ApiClient, MCPToolResult } from './api/client';
 import { UnifiedServerManager } from './managers/unifiedServerManager';
 import { EnhancedGorevTreeProvider } from './providers/enhancedGorevTreeProvider';
 import { ProjeTreeProvider } from './providers/projeTreeProvider';
@@ -10,6 +10,7 @@ import { StatusBarManager } from './ui/statusBar';
 import { FilterToolbar } from './ui/filterToolbar';
 import { Logger } from './utils/logger';
 import { Config } from './utils/config';
+import { COMMANDS } from './utils/constants';
 import { initializeL10n, t } from './utils/l10n';
 import {
   RefreshManager,
@@ -217,6 +218,21 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
   // Initialize AI components (Rule 15 compliance - gracefully degrades if AI not configured)
   aiPanelProvider = AIPanelProvider.getInstance(context.extensionUri, context);
   aiStatusBar = AIStatusBar.getInstance(apiClient);
+
+  // The one way to a tool of the server: the AI panel and the AI status bar
+  // call the AI tool through it. It answers the result of the tool, whose
+  // isError says that the tool refused; a call that fails rejects.
+  context.subscriptions.push(
+    vscode.commands.registerCommand(
+      COMMANDS.MCP_CALL,
+      async (tool: string, params?: Record<string, unknown>): Promise<MCPToolResult> => {
+        if (typeof tool !== 'string' || !tool) {
+          throw new Error(t('mcp.toolNameRequired'));
+        }
+        return apiClient.callTool(tool, params);
+      }
+    )
+  );
 
   // Register AI commands
   context.subscriptions.push(

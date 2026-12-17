@@ -60,6 +60,7 @@
   "command.exportData": "Export Data",
   "command.importData": "Import Data",
   "command.exportCurrentView": "Export Current View",
+  "command.mcpCall": "Call a Tool of the Server",
   "command.quickExport": "Quick Export",
 
   "view.tasks": "Tasks",

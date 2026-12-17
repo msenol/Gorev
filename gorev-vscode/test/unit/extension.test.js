@@ -349,6 +349,55 @@ suite('Extension Test Suite', () => {
     });
   });
 
+  suite('the mcp call command', () => {
+    const ANSWER = { content: [{ type: 'text', text: '✓ Done' }] };
+    const REFUSAL = { content: [{ type: 'text', text: 'provider is required' }], isError: true };
+
+    test('calls the tool on the bridge of the server and answers its result', async () => {
+      await start();
+      mockAxios.onPost('/mcp/gorev_ai').reply(200, ANSWER);
+
+      const result = await commands.get('gorev.mcp.call')('gorev_ai', {
+        action: 'chat',
+        message: 'hi',
+      });
+
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'post'), [
+        ['/mcp/gorev_ai', { action: 'chat', message: 'hi' }],
+      ]);
+      assert.deepStrictEqual(result, ANSWER);
+    });
+
+    test('answers a tool that refused as its result, not as a failed call', async () => {
+      await start();
+      mockAxios.onPost('/mcp/gorev_ai').reply(200, REFUSAL);
+
+      const result = await commands.get('gorev.mcp.call')('gorev_ai', { action: 'configure' });
+
+      assert.deepStrictEqual(result, REFUSAL);
+    });
+
+    test('rejects with the error of the server when the call fails', async () => {
+      await start();
+      mockAxios.onPost('/mcp/no_such_tool').reply(404, { error: 'Unknown tool: no_such_tool' });
+
+      await assert.rejects(
+        () => commands.get('gorev.mcp.call')('no_such_tool'),
+        /Unknown tool: no_such_tool/
+      );
+    });
+
+    test('refuses a call that names no tool, before it reaches the server', async () => {
+      await start();
+      const call = commands.get('gorev.mcp.call');
+      const message = TestHelper.ENGLISH['mcp.toolNameRequired'];
+
+      await assert.rejects(() => call(), { message });
+      await assert.rejects(() => call(''), { message });
+      assert.strictEqual(mockAxios.history.post.length, 0);
+    });
+  });
+
   suite('deactivate', () => {
     test('disposes the tasks view, the server manager, the status bars and the refresh manager', async () => {
       await start();

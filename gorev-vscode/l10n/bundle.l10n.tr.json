@@ -788,6 +788,7 @@
   "ai.timeEstimate": "\"{0}\" için süre tahmini: {1} saat (güven: %{2})\n\nGerekçe: {3}",
   "ai.estimationNotConfigured": "Bu proje için AI tahmini yapılandırılmamış.",
   "ai.estimateFailed": "Görev tahmin edilemedi: {0}",
+  "mcp.toolNameRequired": "Aracın adı gereklidir.",
   "connection.workspaceRegistered": "Gorev: \"{0}\" çalışma alanı başarıyla kaydedildi",
   "connection.apiServerUnreachable": "Gorev: API sunucusuna bağlanılamadı. Lütfen sunucunun çalıştığından emin olun.",
   "connection.apiServerNotRunning": "Gorev API sunucusu çalışmıyor. Lütfen sunucuyu şu komutla başlatın: ./gorev serve --api-port 5082",

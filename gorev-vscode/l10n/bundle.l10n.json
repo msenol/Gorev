@@ -788,6 +788,7 @@
   "ai.timeEstimate": "Time Estimate for \"{0}\": {1}h (confidence: {2}%)\n\nReasoning: {3}",
   "ai.estimationNotConfigured": "AI estimation is not configured for this project.",
   "ai.estimateFailed": "Failed to estimate task: {0}",
+  "mcp.toolNameRequired": "The name of the tool is required.",
   "connection.workspaceRegistered": "Gorev: Workspace \"{0}\" registered successfully",
   "connection.apiServerUnreachable": "Gorev: Could not connect to API server. Please make sure the server is running.",
   "connection.apiServerNotRunning": "Gorev API server is not running. Please start the server with: ./gorev serve --api-port 5082",

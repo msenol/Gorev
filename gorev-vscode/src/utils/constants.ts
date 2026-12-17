@@ -40,6 +40,7 @@ export const COMMANDS = {
   SHOW_SUMMARY: 'gorev.showSummary',
   CONNECT: 'gorev.connect',
   DISCONNECT: 'gorev.disconnect',
+  MCP_CALL: 'gorev.mcp.call',
 
   // Enhanced TreeView commands
   SELECT_TASK: 'gorev.selectTask',

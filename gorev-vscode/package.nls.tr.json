@@ -60,6 +60,7 @@
   "command.exportData": "Veri Dışa Aktar",
   "command.importData": "Veri İçe Aktar",
   "command.exportCurrentView": "Mevcut Görünümü Dışa Aktar",
+  "command.mcpCall": "Sunucunun Bir Aracını Çağır",
   "command.quickExport": "Hızlı Dışa Aktar",
 
   "view.tasks": "Görevler",

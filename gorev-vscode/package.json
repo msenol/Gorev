@@ -812,6 +812,11 @@
         "command": "gorev.ai.estimateTask",
         "title": "Estimate Task Time",
         "category": "Gorev AI"
+      },
+      {
+        "command": "gorev.mcp.call",
+        "title": "%command.mcpCall%",
+        "category": "Gorev"
       }
     ],
     "viewsContainers": {
@@ -1062,6 +1067,10 @@
         {
           "command": "gorev.debug.clearTestData",
           "when": "gorev.connected && debugMode"
+        },
+        {
+          "command": "gorev.mcp.call",
+          "when": "false"
         }
       ]
     },
