@@ -37,7 +37,6 @@ func TestUnifiedToolsNameTheirActionsInTheProcessLanguage(t *testing.T) {
 		"gorev_bulk":           {h.GorevBulk, "operation", constants.ValidBulkOperationActions},
 		"gorev_hierarchy":      {h.GorevHierarchy, "action", constants.ValidHierarchyActions},
 		"gorev_filter_profile": {h.GorevFilterProfile, "action", constants.ValidFilterProfileActions},
-		"gorev_file_watch":     {h.GorevFileWatch, "action", constants.ValidFileWatchActions},
 		"gorev_ide":            {h.IDEManage, "action", constants.ValidIDEActions},
 		"gorev_context":        {h.GorevContext, "action", constants.ValidContextActions},
 		"gorev_search":         {h.GorevSearch, "mode", constants.ValidSearchModes},

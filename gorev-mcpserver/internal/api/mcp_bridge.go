@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
+	"log/slog"
 	"regexp"
 	"strings"
 
@@ -43,8 +43,8 @@ func (s *APIServer) handleMCPToolCall(c *fiber.Ctx) error {
 
 	if err != nil {
 		// Fallback to global isYonetici (same behavior as REST API handlers)
-		fmt.Fprintf(os.Stderr, "[MCP Bridge] Workspace %s not found, using global isYonetici for tool: %s\n",
-			workspaceID.(string), toolName)
+		slog.Debug("Workspace not found, the tool runs on the global workspace",
+			"workspace_id", workspaceID.(string), "tool", toolName)
 		handlers = mcp.YeniHandlers(s.isYonetici)
 
 		// Create minimal workspace context for event emission
@@ -54,9 +54,7 @@ func (s *APIServer) handleMCPToolCall(c *fiber.Ctx) error {
 			EventEmitter: ws.NewHubEventEmitter(s.wsHub),
 		}
 	} else {
-		// Debug: Log EventEmitter type
-		fmt.Fprintf(os.Stderr, "[MCP Bridge] Tool: %s, Workspace: %s, EventEmitter type: %T\n",
-			toolName, wsCtx.ID, wsCtx.EventEmitter)
+		slog.Debug("MCP bridge tool call", "tool", toolName, "workspace_id", wsCtx.ID)
 
 		// Get business logic manager from workspace context
 		isYonetici := wsCtx.IsYonetici
@@ -162,10 +160,8 @@ func (s *APIServer) dispatchMCPTool(ctx context.Context, handlers *mcp.Handlers,
 		if err == nil {
 			// Extract task ID from result and emit task created event
 			if taskID := extractTaskIDFromResult(result); taskID != "" {
-				fmt.Fprintf(os.Stderr, "[MCP Bridge] ✅ Emitting task_created event: workspace=%s, taskID=%s\n", wsCtx.ID, taskID)
 				wsCtx.EventEmitter.EmitTaskCreated(wsCtx.ID, taskID, params)
 			} else {
-				fmt.Fprintf(os.Stderr, "[MCP Bridge] ⚠ Could not extract task ID, emitting workspace_sync instead\n")
 				// Fallback to workspace sync if ID extraction fails
 				wsCtx.EventEmitter.EmitWorkspaceSync(wsCtx.ID)
 			}
@@ -221,8 +217,6 @@ func (s *APIServer) dispatchMCPTool(ctx context.Context, handlers *mcp.Handlers,
 		result, err = handlers.GorevFileWatchList(params)
 	case "gorev_file_watch_stats":
 		result, err = handlers.GorevFileWatchStats(params)
-	case "gorev_file_watch":
-		result, err = handlers.GorevFileWatch(params)
 
 	// Unified IDE management handler
 	case "gorev_ide":
@@ -256,16 +250,6 @@ func (s *APIServer) dispatchMCPTool(ctx context.Context, handlers *mcp.Handlers,
 		result, err = handlers.GorevAI(params)
 	case "gorev_suggestions":
 		result, err = handlers.GorevSuggestions(params)
-	case "gorev_intelligent_create":
-		result, err = handlers.GorevIntelligentCreate(params)
-		if err == nil {
-			// Extract task ID and emit task created event
-			if taskID := extractTaskIDFromResult(result); taskID != "" {
-				wsCtx.EventEmitter.EmitTaskCreated(wsCtx.ID, taskID, params)
-			} else {
-				wsCtx.EventEmitter.EmitWorkspaceSync(wsCtx.ID)
-			}
-		}
 
 	// MCP Protocol methods
 	case "initialize":
@@ -322,7 +306,7 @@ func (s *APIServer) dispatchMCPTool(ctx context.Context, handlers *mcp.Handlers,
 		}
 
 		// Recursively call dispatchMCPTool with the actual tool name
-		fmt.Fprintf(os.Stderr, "[MCP Bridge] tools/call executing: %s with args: %v\n", toolCallName, toolArgs)
+		slog.Debug("MCP bridge tool call", "tool", toolCallName, "workspace_id", wsCtx.ID)
 		return s.dispatchMCPTool(ctx, handlers, toolCallName, toolArgs, wsCtx)
 
 	default:
