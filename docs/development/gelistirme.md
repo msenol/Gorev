@@ -121,7 +121,7 @@ VS Code settings (`.vscode/settings.json`):
 
 ### Klasör Yapısı
 
-```
+```text
 gorev/
 ├── gorev-mcpserver/           # Ana MCP server (Go)
 │   ├── cmd/gorev/             # CLI entry point

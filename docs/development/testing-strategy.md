@@ -119,7 +119,7 @@ func TestDatabaseOperations(t *testing.T) {
 
 ### 📁 Directory Structure
 
-```
+```text
 gorev-mcpserver/
 ├── internal/
 │   ├── gorev/
@@ -1326,7 +1326,7 @@ func TestTaskManager_WithExternalAPI(t *testing.T) {
 
 #### 1. **Test File Structure**
 
-```
+```text
 internal/gorev/
 ├── task_manager.go
 ├── task_manager_test.go          # Core functionality tests
@@ -1429,7 +1429,7 @@ func seedTestDatabase(t *testing.T, db *Database) {
 
 **Symptoms**:
 
-```
+```text
 Test A passes when run alone
 Test A fails when run with Test B
 Random test failures in CI/CD
@@ -1465,7 +1465,7 @@ func TestTaskOperations(t *testing.T) {
 
 **Symptoms**:
 
-```
+```text
 go test -race -count=10 ./...
 WARNING: DATA RACE
 Read at 0x... by goroutine 2:
@@ -1519,7 +1519,7 @@ func TestConcurrentOperations(t *testing.T) {
 
 **Symptoms**:
 
-```
+```text
 Too many open files
 Database connection pool exhausted
 Memory usage continuously increasing

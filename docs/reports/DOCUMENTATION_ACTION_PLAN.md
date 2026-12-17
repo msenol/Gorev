@@ -135,7 +135,7 @@ ls -lh CLAUDE.md
 
 **Example additions needed**:
 
-```markdown
+````markdown
 ## GET /api/tasks
 
 **Request**:
@@ -151,15 +151,17 @@ curl http://localhost:5082/api/tasks
 }
 ```
 
-```
+````
 
 ---
 
 ### 3. Improve Contributing Guide
+
 **Priority**: 🟡 MEDIUM
 **Effort**: 1-2 hours
 
 **Add to docs/development/contributing.md**:
+
 - Step-by-step development environment setup
 - Common development scenarios
 - Debugging tips
@@ -171,16 +173,19 @@ curl http://localhost:5082/api/tasks
 ## 📅 Long-Term Enhancements (Next Month)
 
 ### 1. Automated Documentation Checks
+
 **Priority**: 🟡 MEDIUM
 **Effort**: 4-6 hours
 
 **Implement**:
+
 - Link checker in GitHub Actions CI/CD
 - Version consistency validator
 - CLAUDE.md size check in pre-commit hook
 - Broken reference detector
 
 **Example pre-commit hook**:
+
 ```bash
 #!/bin/bash
 # .git/hooks/pre-commit
@@ -202,7 +207,7 @@ fi
 
 **Structure**:
 
-```
+```text
 docs/examples/
 ├── README.md
 ├── basic-usage/

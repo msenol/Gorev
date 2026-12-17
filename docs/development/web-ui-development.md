@@ -12,7 +12,7 @@ The Gorev Web UI is a modern React application that provides a browser-based int
 
 ### Module Structure
 
-```
+```text
 gorev-web/
 ├── src/
 │   ├── api/
@@ -392,7 +392,7 @@ console.log(`🌍 MCP server language changed to: ${lang}`);
 
 **1. API Connection Failed**
 
-```
+```text
 Error: Failed to fetch
 ```
 
@@ -400,7 +400,7 @@ Error: Failed to fetch
 
 **2. CORS Error**
 
-```
+```text
 Access to fetch at 'http://localhost:5082' from origin 'http://localhost:5001' has been blocked by CORS policy
 ```
 
@@ -408,7 +408,7 @@ Access to fetch at 'http://localhost:5082' from origin 'http://localhost:5001' h
 
 **3. Build Errors**
 
-```
+```text
 Error: Cannot find module '@tanstack/react-query'
 ```
 

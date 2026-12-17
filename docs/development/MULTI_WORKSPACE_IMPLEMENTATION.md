@@ -44,7 +44,7 @@ Implemented comprehensive multi-workspace support for the Gorev task management 
 
 **API Endpoints**:
 
-```
+```http
 POST   /api/v1/workspaces/register
 GET    /api/v1/workspaces
 GET    /api/v1/workspaces/:id
@@ -99,7 +99,7 @@ serverManager.initialize()
 
 **Build Output**:
 
-```
+```text
 ✓ Web UI built successfully
   index.html       0.91 kB
   index.css       20.18 kB
@@ -142,7 +142,7 @@ serverManager.initialize()
 
 **Test Results**:
 
-```
+```text
 PASS: TestE2E_WorkspaceDatabaseIsolation (0.57s)
 PASS: TestE2E_ConcurrentWorkspaceAccess (1.38s)
 PASS: TestE2E_WorkspaceHeaderInjection (0.27s)
@@ -205,7 +205,7 @@ api.interceptors.request.use((config) => {
 
 ### Workspace Context Flow
 
-```
+```text
 1. VS Code Extension Activation
    ↓
 2. UnifiedServerManager.initialize()

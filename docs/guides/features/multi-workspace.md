@@ -33,7 +33,7 @@ A **workspace** is a project directory containing:
 
 **Example**:
 
-```
+```text
 /projects/my-app/
 ├── .gorev/
 │   └── gorev.db        # Workspace-specific database
@@ -47,7 +47,7 @@ A **workspace** is a project directory containing:
 
 Each workspace is identified by a **SHA256 hash** of its absolute path:
 
-```
+```text
 Workspace Path:  /home/user/projects/my-app
 SHA256 Hash:     4a5d7c9b8f3e2a1d6c4b3a9f8e7d6c5b4a3d2c1b9f8e7d6c5b4a3d2c1b9f8e7d6
 Workspace ID:    4a5d7c9b (first 8 characters used for display)
@@ -96,7 +96,7 @@ gorev init
 
 **Output**:
 
-```
+```text
 ✓ Created workspace directory: /path/to/your/project/.gorev
 ✓ Initialized database: gorev.db
 ✓ Workspace registered: my-project (ID: 4a5d7c9b)
@@ -112,7 +112,7 @@ gorev workspace list
 
 **Output**:
 
-```
+```text
 Registered Workspaces:
   1. my-project (ID: 4a5d7c9b)
      Path: /path/to/your/project
@@ -156,7 +156,7 @@ The Gorev VS Code extension automatically:
 
 **Status Bar** shows:
 
-```
+```text
 Gorev: my-project (15 tasks)
 ```
 
@@ -172,7 +172,7 @@ All TreeView panels (Tasks, Projects, Templates) filter to current workspace:
 
 Open multiple workspace folders in VS Code:
 
-```
+```text
 File → Add Folder to Workspace
 ```
 
@@ -194,7 +194,7 @@ Navigate to http://localhost:5082
 
 **Top-right corner** shows workspace dropdown:
 
-```
+```text
 ┌────────────────────────────┐
 │  my-project (15 tasks)   ▼ │
 ├────────────────────────────┤
@@ -351,7 +351,7 @@ CREATE TABLE search_history (...);
 
 All Web UI → REST API requests include:
 
-```
+```http
 X-Workspace-Id: 4a5d7c9b8f3e2a1d
 X-Workspace-Path: /home/user/projects/my-app
 X-Workspace-Name: my-app
@@ -406,7 +406,7 @@ func GetWorkspaceDB(c *fiber.Ctx) (*sql.DB, error) {
 
 Before v0.16.0, Gorev used a single global database:
 
-```
+```text
 ~/.gorev/gorev.db  # All tasks for all projects
 ```
 
@@ -524,7 +524,7 @@ gorev workspace archive --id 4a5d7c9b
 
 Exports workspace data to JSON and marks as archived:
 
-```
+```text
 ~/.gorev/archives/my-project-2025-10-05.json
 ```
 
@@ -536,7 +536,7 @@ Exports workspace data to JSON and marks as archived:
 
 **Recommended**:
 
-```
+```text
 /projects/
 ├── project-a/
 │   └── .gorev/gorev.db    # Workspace A
@@ -548,7 +548,7 @@ Exports workspace data to JSON and marks as archived:
 
 **Avoid**:
 
-```
+```text
 /projects/
 └── .gorev/gorev.db        # Single database for all projects
 ```
@@ -589,7 +589,7 @@ gorev export \
 
 Commit MCP config to version control:
 
-```
+```text
 project-root/
 ├── .kilocode/
 │   └── mcp.json           # Commit this
@@ -600,7 +600,7 @@ project-root/
 
 **.gitignore**:
 
-```
+```gitignore
 .gorev/gorev.db
 .gorev/gorev.db-shm
 .gorev/gorev.db-wal

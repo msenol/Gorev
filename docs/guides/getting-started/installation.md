@@ -286,7 +286,7 @@ gorev serve --test
 
 Restart your MCP editor and test with your AI assistant:
 
-```
+```text
 "Is Gorev working? Create a test task."
 ```
 

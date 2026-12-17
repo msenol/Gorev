@@ -69,7 +69,7 @@ Ensure all required fields are present:
 
 ### Create/Update .vscodeignore
 
-```
+```gitignore
 .vscode/**
 .vscode-test/**
 src/**
@@ -121,7 +121,7 @@ vsce publish 0.3.0
 
 Your extension will be available at:
 
-```
+```text
 https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode
 ```
 

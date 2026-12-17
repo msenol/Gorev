@@ -29,7 +29,7 @@ Gorev MCP Server, Model Context Protocol (MCP) standardını kullanarak AI asist
 
 ### Server Endpoint
 
-```
+```bash
 npx @mehmetsenol/gorev-mcp-server@latest
 ```
 

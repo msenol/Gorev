@@ -52,7 +52,7 @@ API Komutları:
 
 **Sorun**: Uzun konuşmalarda hangi görev üzerinde çalışıldığının takibi
 
-```
+```text
 Örnek Senaryo:
 - AI: "123 ID'li görevi oluşturdum"
 - (10 mesaj sonra)
@@ -66,7 +66,7 @@ API Komutları:
 
 **Sorun**: Görev durumlarını güncellemeyi unutma
 
-```
+```text
 Tipik Akış:
 1. Görev oluştur → "beklemede"
 2. Görev üzerinde çalış → (durum güncelleme yok)
@@ -79,7 +79,7 @@ Tipik Akış:
 
 **Sorun**: Birden fazla ilişkili görevi tek tek güncelleme zorunluluğu
 
-```
+```text
 Mevcut:
 - Her görev için ayrı API çağrısı
 - ID'leri hatırlama zorluğu
@@ -90,7 +90,7 @@ Mevcut:
 
 **Sorun**: 147 görevin mental modelini oluşturma zorluğu
 
-```
+```text
 İhtiyaç:
 - Proje bazlı görev dağılımı
 - İlerleme görselleştirmesi

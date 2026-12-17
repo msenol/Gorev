@@ -38,7 +38,7 @@ gorev daemon --detach
 
 Open your browser and navigate to:
 
-```
+```text
 http://localhost:5082
 ```
 
@@ -99,7 +99,7 @@ graph LR
 
 **HTTP Headers**:
 
-```
+```http
 X-Workspace-Id: <sha256-hash>
 X-Workspace-Path: /path/to/workspace
 X-Workspace-Name: Project Name
@@ -264,7 +264,7 @@ npm run dev
 
 3. **Access**:
 
-```
+```text
 http://localhost:5001  # Dev server with hot reload
 http://localhost:5082  # Production embedded UI (from Go binary)
 ```
@@ -283,7 +283,7 @@ http://localhost:5082  # Production embedded UI (from Go binary)
 
 ### Project Structure
 
-```
+```text
 gorev-web/
 ├── src/
 │   ├── api/

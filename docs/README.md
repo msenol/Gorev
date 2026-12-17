@@ -137,7 +137,7 @@ Legacy Turkish documentation has been preserved in the `legacy/tr/` directory:
 
 ## 📦 Documentation Structure
 
-```
+```text
 docs/
 ├── README.md                          # This file - Documentation index
 ├── guides/                            # User guides (English)

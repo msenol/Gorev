@@ -110,7 +110,7 @@
 
 ### Files Modified
 
-```
+```text
 Total files changed: 98
 Documentation files: 5
 New documentation files: 2
@@ -119,7 +119,7 @@ Test files updated: 25
 
 ### Lines Changed
 
-```
+```text
 CHANGELOG.md:                     +38 lines
 docs/tr/mcp-araclari-ai.md:       ±9 lines
 docs/api/MCP_TOOLS_REFERENCE.md:  ±2 lines
@@ -187,7 +187,7 @@ New documentation:                +200+ lines
 
 ## 📚 Documentation Hierarchy
 
-```
+```text
 /
 ├── README.md (Main entry point)
 ├── CHANGELOG.md (Version history) ← UPDATED

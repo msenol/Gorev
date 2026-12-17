@@ -8,7 +8,8 @@ This document describes the markdown linting setup for Gorev project documentati
 
 ## Overview
 
-Gorev uses [markdownlint-cli](https://github.com/igorshubovych/markdownlint-cli) to enforce consistent markdown formatting across all documentation files.
+Gorev uses [markdownlint-cli](https://github.com/igorshubovych/markdownlint-cli) to enforce consistent
+markdown formatting across all documentation files.
 
 **Configuration File:** `.markdownlint.json`
 **Linting Script:** `scripts/lint-docs.sh`
@@ -99,31 +100,30 @@ The following HTML elements are permitted in markdown files:
 
 **Problem:**
 
-```markdown
+````markdown
 ```
-
 code here
-
 ```
-```
+````
 
 **Fix:**
 
-```markdown
+````markdown
 ```bash
 code here
 ```
-
-```
+````
 
 ### MD013: Line Too Long
 
-**Problem:**
-```markdown
-This is a very long line that exceeds 120 characters and should be broken into multiple lines for better readability and maintainability.
-```
+**Problem:** a line longer than 120 characters. Table rows are the only lines
+MD013 leaves alone, so the offending line is shown in one:
 
-**Fix:**
+| A 137-character line |
+| -------------------- |
+| This is a very long line that exceeds 120 characters and should be broken into multiple lines for better readability and maintainability. |
+
+**Fix:** wrap prose at natural sentence boundaries, 120 columns at most:
 
 ```markdown
 This is a very long line that exceeds 120 characters and should be broken
@@ -232,24 +232,22 @@ git diff
 
 Always specify language for code blocks:
 
-```markdown
+````markdown
 ✅ Good:
 ```bash
 npm install
 ```
 
 ❌ Bad:
-
 ```
 npm install
 ```
-
-```
+````
 
 ### 3. Line Length for Code vs Prose
 
 - **Prose text:** Break at natural sentence boundaries
-- **Code blocks:** Line length rule disabled in code
+- **Code blocks:** Same 120-character limit; split shell commands with `\`
 - **URLs:** Allowed to exceed limit (MD013 ignores them)
 - **Tables:** Line length disabled for tables
 

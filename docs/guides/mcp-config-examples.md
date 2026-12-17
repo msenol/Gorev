@@ -244,15 +244,15 @@ npx @mehmetsenol/gorev-mcp-server init
 
 Use these commands in your AI assistant:
 
-```
+```text
 List all my projects
 ```
 
-```
+```text
 Show me available task templates
 ```
 
-```
+```text
 Create a new project called "Test Project"
 ```
 
@@ -297,7 +297,7 @@ Quick shortcuts for common task templates:
 
 **Usage example**:
 
-```
+```text
 Create a bug task using the bug template for login issue
 ```
 
@@ -402,7 +402,7 @@ Create workspace-specific config:
 
 When MCP server is running, Web UI is available at:
 
-```
+```text
 http://localhost:5082
 ```
 

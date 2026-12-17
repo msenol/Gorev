@@ -74,7 +74,7 @@ gorev template show bug
 
 **Template ile basit görev:**
 
-```
+```text
 Bug template'i kullanarak görev oluştur:
 Başlık: Giriş sayfasında düğme çalışmıyor
 Açıklama: Ana sayfadaki giriş düğmesi tıklanmıyor
@@ -84,7 +84,7 @@ Ortam: production
 
 **Template alias kullanarak:**
 
-```
+```text
 "feature" template'i ile yeni özellik görevi oluştur:
 Başlık: Kullanıcı profil sayfası
 Açıklama: Kullanıcıların profillerini düzenleyebilecekleri sayfa
@@ -92,7 +92,7 @@ Açıklama: Kullanıcıların profillerini düzenleyebilecekleri sayfa
 
 **Mevcut template'leri görmek için:**
 
-```
+```text
 Kullanılabilir template'leri listele
 ```
 
@@ -100,13 +100,13 @@ Kullanılabilir template'leri listele
 
 **Tüm görevler:**
 
-```
+```text
 Görevleri listele
 ```
 
 **Duruma göre filtreleme:**
 
-```
+```text
 Beklemedeki görevleri göster
 Devam eden görevleri listele
 Tamamlanmış görevleri göster
@@ -114,7 +114,7 @@ Tamamlanmış görevleri göster
 
 ### Görev Durumu Güncelleme
 
-```
+```text
 [görev-id] görevini "devam ediyor" olarak güncelle
 [görev-id] görevini tamamlandı olarak işaretle
 ```
@@ -123,13 +123,13 @@ Tamamlanmış görevleri göster
 
 **Proje oluşturma:**
 
-```
+```text
 "Web Uygulaması" adında yeni bir proje oluştur
 ```
 
 **Proje özeti:**
 
-```
+```text
 Proje özetini göster
 Genel durumu özetle
 ```
@@ -140,7 +140,7 @@ Genel durumu özetle
 
 1. **Proje Bazlı Çalışma:**
 
-   ```
+   ```text
    1. "Backend API" projesi oluştur
    2. Bu proje için görevler ekle:
       - Kullanıcı authentication endpoint'i
@@ -150,14 +150,14 @@ Genel durumu özetle
 
 2. **Öncelik Yönetimi:**
 
-   ```
+   ```text
    Yüksek öncelikli görevleri listele
    En acil 3 görevi göster
    ```
 
 3. **Durum Takibi:**
 
-   ```
+   ```text
    Bugün tamamlanan görevleri göster
    Devam eden görevlerin özetini ver
    ```
@@ -166,7 +166,7 @@ Genel durumu özetle
 
 #### Sprint Planlama
 
-```
+```text
 1. "Sprint 1" projesi oluştur
 2. Sprint görevlerini ekle (her biri için tahmini süre)
 3. Görevleri öncelik sırasına göre listele
@@ -175,7 +175,7 @@ Genel durumu özetle
 
 #### Bug Takibi
 
-```
+```text
 1. "Buglar" projesi oluştur
 2. Yüksek öncelikli bug görevi ekle:
    - Başlık: "Login sayfası 404 hatası"
@@ -186,7 +186,7 @@ Genel durumu özetle
 
 #### Günlük Planlama
 
-```
+```text
 1. Bugünkü görevleri listele
 2. En yüksek öncelikli görevi seç
 3. "Devam ediyor" olarak işaretle
@@ -223,7 +223,7 @@ Genel durumu özetle
 
 ### Hızlı Başlangıç
 
-```
+```text
 "Todo uygulaması" projesi oluştur ve şu görevleri ekle:
 - Frontend tasarımı (orta öncelik)
 - Backend API geliştirme (yüksek öncelik)  
@@ -234,7 +234,7 @@ Genel durumu özetle
 
 ### Durum Raporu
 
-```
+```text
 Şu bilgileri ver:
 - Toplam görev sayısı
 - Duruma göre dağılım
@@ -244,7 +244,7 @@ Genel durumu özetle
 
 ### Temizlik
 
-```
+```text
 Tamamlanmış görevleri listele ve hangilerinin arşivlenebileceğini belirt
 ```
 
@@ -252,13 +252,13 @@ Tamamlanmış görevleri listele ve hangilerinin arşivlenebileceğini belirt
 
 ### Görev ID'si Bulma
 
-```
+```text
 "API test" içeren görevi bul ve ID'sini göster
 ```
 
 ### Toplu Güncelleme
 
-```
+```text
 "Backend" projesindeki tüm bekleyen görevleri listele
 ```
 
@@ -276,7 +276,7 @@ cp ~/.gorev/data/gorev.db ~/.gorev/data/gorev.db.backup
 
 Hazır şablonlar kullanarak tutarlı görevler oluşturabilirsiniz:
 
-```
+```text
 "Bug raporu şablonundan yeni görev oluştur"
 "Feature request şablonunu kullanarak yeni özellik isteği oluştur"
 "Mevcut görev şablonlarını listele"
@@ -286,7 +286,7 @@ Hazır şablonlar kullanarak tutarlı görevler oluşturabilirsiniz:
 
 Görevlerinize son tarih ekleyip, acil görevleri filtreleyebilirsiniz:
 
-```
+```text
 "25 Temmuz 2025 tarihine kadar bitirilmesi gereken yeni görev oluştur"
 "Acil görevleri listele" (7 gün içinde bitenler)
 "Gecikmiş görevleri göster"
@@ -297,7 +297,7 @@ Görevlerinize son tarih ekleyip, acil görevleri filtreleyebilirsiniz:
 
 Görevleri etiketlerle kategorize edebilirsiniz:
 
-```
+```text
 "Frontend ve kritik etiketleriyle yeni görev oluştur"
 "Frontend etiketli görevleri listele"
 ```
@@ -306,7 +306,7 @@ Görevleri etiketlerle kategorize edebilirsiniz:
 
 Görevler arası bağımlılıklar tanımlayabilirsiniz:
 
-```
+```text
 "3 numaralı görev 1 ve 2 numaralı görevlere bağımlı olsun"
 "5 numaralı görevin bağımlılıklarını göster"
 ```

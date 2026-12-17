@@ -63,7 +63,7 @@ npx @mehmetsenol/gorev-mcp-server init
 
 **Output**:
 
-```
+```text
 ✓ Created .gorev/ directory
 ✓ Initialized database: gorev.db
 ✓ Workspace registered: my-project
@@ -77,7 +77,7 @@ npx @mehmetsenol/gorev-mcp-server@latest
 
 **Output**:
 
-```
+```text
 🚀 Gorev MCP Server v0.16.0
 📦 Web UI: http://localhost:5082
 🔌 MCP: Listening on stdio
@@ -158,7 +158,7 @@ npx @mehmetsenol/gorev-mcp-server task create \
 
 In Claude:
 
-```
+```text
 List all my tasks
 ```
 
@@ -203,7 +203,7 @@ npx @mehmetsenol/gorev-mcp-server project create --name "My Project"
 
 **AI Assistant**:
 
-```
+```text
 Create a new project called "Backend API"
 ```
 
@@ -219,7 +219,7 @@ npx @mehmetsenol/gorev-mcp-server task list
 
 **AI Assistant**:
 
-```
+```text
 Show me all my tasks
 ```
 
@@ -235,7 +235,7 @@ npx @mehmetsenol/gorev-mcp-server task update --id <ID> --status completed
 
 **AI Assistant**:
 
-```
+```text
 Mark the login button task as completed
 ```
 
@@ -353,7 +353,7 @@ npx @mehmetsenol/gorev-mcp-server task list  # Uses project-b database
 
 Use natural language:
 
-```
+```text
 "Create a bug task for login issue"
 "Show me high priority tasks"
 "Mark authentication task as in progress"

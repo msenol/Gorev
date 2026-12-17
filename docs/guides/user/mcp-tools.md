@@ -647,7 +647,7 @@ Bu araç parametre almaz.
 
 Aktif proje yoksa:
 
-```
+```text
 Henüz aktif proje ayarlanmamış.
 ```
 
@@ -836,7 +836,7 @@ Yeni araç önerileri için [GitHub Issues](https://github.com/msenol/gorev/issu
 
 Önerilen durum geçiş sırası:
 
-```
+```text
 beklemede → devam_ediyor → tamamlandi
 ```
 

@@ -234,7 +234,7 @@ Projelerdeki riskleri proaktif olarak tespit ve yönetme.
 
 #### Risk Formülü
 
-```
+```text
 Risk Score = (Impact × Probability × Time_Sensitivity) / Mitigation_Factor
 
 Impact: 1-10 (proje üzerindeki etki)
@@ -338,7 +338,7 @@ Konuşma tabanlı doğal dil arayüzü ile görev yönetimi.
 
 #### Örnek Diyalog
 
-```
+```text
 Kullanıcı: "Bugün ne yapmalıyım?"
 AI: "3 yüksek öncelikli görevin var:
 1. API dokümantasyonu (2 saat tahmini)

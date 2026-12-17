@@ -36,7 +36,7 @@ Complete migration of all hardcoded strings (Turkish and English) to the i18n tr
 
 ### Existing i18n Infrastructure
 
-```
+```text
 ✅ Library: nicksnyder/go-i18n/v2
 ✅ Manager: internal/i18n/manager.go
 ✅ Helper: internal/i18n/helpers.go
@@ -59,7 +59,7 @@ Complete migration of all hardcoded strings (Turkish and English) to the i18n tr
 
 ### Most Affected Files
 
-```
+```text
 internal/mcp/handlers.go              ~343 strings  ⚠️  CRITICAL
 internal/gorev/veri_yonetici.go       ~120 strings
 internal/gorev/template_yonetici.go   ~80 strings
@@ -83,7 +83,7 @@ internal/constants/messages.go        ~35 strings
 
 ### Proposed Key Hierarchy
 
-```
+```text
 root/
 ├── common/                    # DRY patterns (MOST REUSED)
 │   ├── validation/            # Input validation messages
@@ -204,7 +204,7 @@ return mcp.NewToolResultError(i18n.T("common.validation.not_found", map[string]i
 
 #### Deliverables
 
-```
+```text
 ✅ docs/i18n/DRY_PATTERN_LIBRARY.md
 ✅ Updated tr.json with ~50 new common.* keys
 ✅ Updated en.json with ~50 new common.* keys
@@ -287,7 +287,7 @@ return mcp.NewToolResultText(i18n.T("common.operations.update_success", map[stri
 
 #### Deliverables
 
-```
+```text
 ✅ Migrated handlers.go (0 hardcoded user-facing strings)
 ✅ Added ~150 new translation keys (using DRY patterns)
 ✅ All tests passing (70/70)
@@ -379,7 +379,7 @@ return mcp.NewToolResultText(i18n.T("common.operations.update_success", map[stri
 
 #### Deliverables
 
-```
+```text
 ✅ 18 migrated business logic files
 ✅ ~200 new translation keys (many DRY reused)
 ✅ All 70 tests passing
@@ -401,7 +401,7 @@ return mcp.NewToolResultText(i18n.T("common.operations.update_success", map[stri
 
 #### Files
 
-```
+```text
 internal/api/server.go              ~40 strings
 internal/api/workspace_manager.go   ~25 strings
 internal/api/mcp_bridge.go          ~15 strings
@@ -440,7 +440,7 @@ internal/api/mcp_bridge.go          ~15 strings
 
 #### Deliverables
 
-```
+```text
 ✅ 3 migrated API files
 ✅ ~30 new API-specific keys
 ✅ HTTP responses work in both languages
@@ -455,7 +455,7 @@ internal/api/mcp_bridge.go          ~15 strings
 
 #### Files
 
-```
+```text
 internal/constants/messages.go      ~35 strings (status/priority labels)
 internal/constants/param_names.go   ~15 strings (descriptions)
 internal/mcp/tool_helpers.go        ~25 strings (formatters)
@@ -489,7 +489,7 @@ func GetStatusLabel(status string) string {
 
 #### Deliverables
 
-```
+```text
 ✅ Status/priority labels i18n-ready
 ✅ Helper functions updated
 ✅ Constants migrated
@@ -503,7 +503,7 @@ func GetStatusLabel(status string) string {
 
 #### Files
 
-```
+```text
 cmd/gorev/main.go                   ~40 strings
 cmd/gorev/mcp_commands.go           ~30 strings
 internal/mcp/tool_registry.go       ~50 strings
@@ -550,7 +550,7 @@ internal/mcp/tool_registry.go       ~50 strings
 
 #### Deliverables
 
-```
+```text
 ✅ Translation coverage: 100%
 ✅ Missing keys: 0
 ✅ Orphaned keys: Cleaned up
@@ -739,7 +739,7 @@ return i18n.T("common.operations.create_success", map[string]interface{}{
 
 ### Metrics Dashboard
 
-```
+```text
 Translation Coverage: 0% → 100%
 Hardcoded Strings: ~1200 → 0
 Translation Keys: 695 → ~900 (with DRY reuse)

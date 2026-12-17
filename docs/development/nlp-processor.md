@@ -48,7 +48,7 @@ The **NLP Processor** is Gorev's advanced natural language processing engine des
 
 ### 🧩 Core Components
 
-```
+```text
 ┌─────────────────┐    ┌──────────────────┐    ┌─────────────────┐
 │   Query Input   │───▶│  NLP Processor   │───▶│  MCP Handlers   │
 │                 │    │                  │    │                 │
@@ -471,7 +471,7 @@ The NLP Processor maintains **95% test coverage** across all functionality with 
 
 ### 🏗️ Test Structure
 
-```
+```text
 internal/gorev/
 ├── nlp_processor_test.go              # Main test suite
 ├── nlp_processor_benchmark_test.go    # Performance benchmarks  
@@ -782,7 +782,7 @@ intent.Confidence = 0.3 // Too low for reliable processing
 
 **Symptoms**:
 
-```
+```text
 Query: "yeni task oluştur"
 Detected: English (should be Turkish)
 ```
@@ -820,7 +820,7 @@ func (nlp *NLPProcessor) handleMixedLanguage(query string) (*QueryIntent, error)
 
 **Symptoms**:
 
-```
+```text
 "tomorrow deadline" → No time range detected
 "yarın son tarih"   → TimeRange is nil
 ```
@@ -856,7 +856,7 @@ func (nlp *NLPProcessor) parseTimeExpressions(query string) *TimeRange {
 
 **Symptoms**:
 
-```
+```text
 Memory usage: 50MB+ per processor instance
 Garbage collection: Frequent GC pauses
 ```

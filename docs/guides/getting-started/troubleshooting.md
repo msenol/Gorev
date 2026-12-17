@@ -35,7 +35,7 @@ ps aux | grep gorev
 
 **Symptoms**:
 
-```
+```text
 Error: spawn npx ENOENT
 ```
 
@@ -62,7 +62,7 @@ npx @mehmetsenol/gorev-mcp-server --version
 
 **Symptoms**:
 
-```
+```text
 npm ERR! 404 '@mehmetsenol/gorev-mcp-server' is not in the npm registry
 ```
 
@@ -113,7 +113,7 @@ Invoke-WebRequest -Uri "https://github.com/msenol/gorev/releases/latest/download
 
 **Symptoms**:
 
-```
+```text
 Error: listen EADDRINUSE: address already in use :::5082
 ```
 
@@ -138,7 +138,7 @@ npx @mehmetsenol/gorev-mcp-server serve --api-port 8080
 
 **Symptoms**:
 
-```
+```text
 panic: runtime error: invalid memory address
 ```
 
@@ -192,7 +192,7 @@ echo '{"method":"tools/list"}' | npx @mehmetsenol/gorev-mcp-server serve
 
 **Symptoms**:
 
-```
+```text
 Error: database is locked (code 5)
 ```
 
@@ -220,7 +220,7 @@ cd /tmp/workspace
 
 **Symptoms**:
 
-```
+```text
 Error: database disk image is malformed
 ```
 
@@ -250,7 +250,7 @@ npx @mehmetsenol/gorev-mcp-server import --input backup.json
 
 **Symptoms**:
 
-```
+```text
 Error: migration failed at version 003
 ```
 
@@ -305,7 +305,7 @@ npx @mehmetsenol/gorev-mcp-server --version
 
 **Symptoms**:
 
-```
+```text
 Network Error: Failed to fetch
 ERR_CONNECTION_REFUSED
 ```
@@ -550,7 +550,7 @@ EOF
 
 **Symptoms**:
 
-```
+```text
 Error: template not found: bug
 ```
 
@@ -575,7 +575,7 @@ sqlite3 .gorev/gorev.db < gorev-mcpserver/internal/veri/migrations/002_default_t
 
 **Symptoms**:
 
-```
+```text
 Error: Required field 'baslik' is missing
 ```
 
@@ -662,7 +662,7 @@ watch -n 1 'ps aux | grep gorev'
 
 **Symptoms**:
 
-```
+```text
 Error: export timed out after 30s
 ```
 
@@ -689,7 +689,7 @@ sqlite3 .gorev/gorev.db ".dump" > database-dump.sql
 
 **Symptoms**:
 
-```
+```text
 Warning: 15 tasks skipped due to conflicts
 ```
 

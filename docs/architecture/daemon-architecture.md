@@ -98,7 +98,7 @@ graph TB
 
 ### Process Flow Diagram
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────────┐
 │                      Gorev Daemon Process                        │
 │                         (Port 5082)                              │
@@ -328,7 +328,7 @@ The MCP proxy allows **multiple MCP clients** (Claude Code, Windsurf, Cursor) to
 
 ### Architecture
 
-```
+```text
 ┌─────────────┐       ┌─────────────┐       ┌─────────────┐
 │ Client 1    │       │ Client 2    │       │ Client 3    │
 │ (Claude)    │       │ (Windsurf)  │       │ (Cursor)    │

@@ -17,7 +17,7 @@ The MCP server is using `log.Printf()` statements that output to stderr, which i
 
 2. When running the server manually:
 
-   ```
+   ```text
    2025/07/09 21:55:03 Migration öncesi veritabanı versiyonu: 6, dirty: false
    2025/07/09 21:55:03 Migration sonrası veritabanı versiyonu: 6, dirty: false
    2025/07/09 21:55:03 Veritabanı başarıyla migrate edildi.

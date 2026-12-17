@@ -112,7 +112,7 @@ gorev task create --template bug \
 
 **AI Assistant Prompt**:
 
-```
+```text
 Create a bug task for login button not responding in production
 ```
 
@@ -141,7 +141,7 @@ Create a bug task for login button not responding in production
 
 **Example**:
 
-```
+```text
 Title: Dark mode theme support
 Target User: All users
 User Story: As a user, I want to switch between light and dark themes so that I can reduce eye strain in low-light environments
@@ -177,7 +177,7 @@ Acceptance Criteria:
 
 **Example**:
 
-```
+```text
 Research Question: Should we migrate from REST to GraphQL?
 Hypothesis: GraphQL will reduce API calls by 50% and improve mobile performance
 Method:
@@ -214,7 +214,7 @@ Success Criteria:
 
 **Example**:
 
-```
+```text
 Title: Extract authentication logic into middleware
 Current State: Auth checks scattered across 15 route handlers
 Target State: Centralized auth middleware with role-based access control
@@ -245,7 +245,7 @@ Test Plan: Unit tests for middleware, integration tests for protected routes
 
 **Example**:
 
-```
+```text
 Title: API endpoint integration tests
 Test Type: integration
 Scope: All REST API endpoints in /api/tasks/*
@@ -280,7 +280,7 @@ Expected Coverage: 90%+ for all API routes
 
 **Example**:
 
-```
+```text
 Title: Web UI user guide
 Document Type: Guide
 Target Audience: End users (developers using Gorev)
@@ -306,7 +306,7 @@ gorev template list
 
 **Output**:
 
-```
+```text
 Available Templates:
 
 Technical:
@@ -405,7 +405,7 @@ gorev task create --template 39f28dbd-10f3-454c-8b35-52ae6b7ea391 \
 
 #### Natural Language Prompts
 
-```
+```text
 Create a bug task for the login button issue in production
 ```
 
@@ -418,23 +418,23 @@ AI assistant automatically:
 
 **More Examples**:
 
-```
+```text
 Create a feature task for dark mode support
 ```
 
-```
+```text
 Create a research task to investigate GraphQL migration
 ```
 
-```
+```text
 Create a refactoring task to clean up the authentication code
 ```
 
-```
+```text
 Create test cases for the new API endpoints
 ```
 
-```
+```text
 Create documentation for the multi-workspace feature
 ```
 
@@ -563,7 +563,7 @@ Templates support **placeholder substitution** in title patterns:
 
 Validation error if missing:
 
-```
+```text
 Error: Required field 'baslik' is missing
 ```
 
@@ -579,7 +579,7 @@ Error: Required field 'baslik' is missing
 
 Validation error if invalid:
 
-```
+```text
 Error: Invalid value 'urgent' for field 'oncelik'. Must be one of: dusuk, orta, yuksek
 ```
 
@@ -841,7 +841,7 @@ gorev template show --alias bug | grep oncelik
 
 ### Quick Reference Card
 
-```
+```text
 bug       → Bug Raporu           → 🐛 Technical
 feature   → Özellik Geliştirme   → ✨ Feature
 research  → Araştırma            → 🔍 Research
@@ -871,7 +871,7 @@ gorev task create --template bug ...
 
 **AI Assistant**:
 
-```
+```text
 Use the bug template to create a task
 ```
 
