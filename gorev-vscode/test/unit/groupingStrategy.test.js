@@ -1,9 +1,12 @@
 const assert = require('assert');
 const vscode = require('vscode');
+const TestHelper = require('../utils/testHelper');
 const { GroupingStrategyProvider } = require('../../dist/providers/groupingStrategy');
 const { GroupingStrategy } = require('../../dist/models/treeModels');
 const { GorevOncelik } = require('../../dist/models/common');
 const { COLORS, ICONS } = require('../../dist/utils/constants');
+
+const ENGLISH = TestHelper.ENGLISH;
 
 function iconName(icon) {
   return icon.id;
@@ -24,40 +27,40 @@ suite('GroupingStrategy Test Suite', () => {
     test('names the status groups', () => {
       assert.strictEqual(
         provider.getGroupLabel('beklemede', GroupingStrategy.ByStatus),
-        'Beklemede'
+        ENGLISH['status.pending']
       );
       assert.strictEqual(
         provider.getGroupLabel('devam_ediyor', GroupingStrategy.ByStatus),
-        'Devam Ediyor'
+        ENGLISH['status.inProgress']
       );
       assert.strictEqual(
         provider.getGroupLabel('tamamlandi', GroupingStrategy.ByStatus),
-        'Tamamlandı'
+        ENGLISH['status.completed']
       );
     });
 
     test('names the priority groups', () => {
       assert.strictEqual(
         provider.getGroupLabel('yuksek', GroupingStrategy.ByPriority),
-        'Yüksek Öncelik'
+        ENGLISH['grouping.highPriority']
       );
       assert.strictEqual(
         provider.getGroupLabel('orta', GroupingStrategy.ByPriority),
-        'Orta Öncelik'
+        ENGLISH['grouping.mediumPriority']
       );
       assert.strictEqual(
         provider.getGroupLabel('dusuk', GroupingStrategy.ByPriority),
-        'Düşük Öncelik'
+        ENGLISH['grouping.lowPriority']
       );
     });
 
     test('names the due date groups', () => {
       const labels = {
-        overdue: 'Gecikmiş',
-        today: 'Bugün',
-        'this-week': 'Bu Hafta',
-        later: 'Daha Sonra',
-        'no-due-date': 'Tarihsiz',
+        overdue: ENGLISH['grouping.overdue'],
+        today: ENGLISH['grouping.today'],
+        'this-week': ENGLISH['grouping.thisWeek'],
+        later: ENGLISH['grouping.later'],
+        'no-due-date': ENGLISH['grouping.noDueDate'],
       };
 
       Object.entries(labels).forEach(([key, label]) =>
@@ -67,16 +70,22 @@ suite('GroupingStrategy Test Suite', () => {
 
     test('names tag and project groups after the tag or project', () => {
       assert.strictEqual(provider.getGroupLabel('ui', GroupingStrategy.ByTag), '#ui');
-      assert.strictEqual(provider.getGroupLabel('no-tag', GroupingStrategy.ByTag), 'Etiketsiz');
+      assert.strictEqual(
+        provider.getGroupLabel('no-tag', GroupingStrategy.ByTag),
+        ENGLISH['grouping.noTag']
+      );
       assert.strictEqual(provider.getGroupLabel('p1', GroupingStrategy.ByProject), 'p1');
       assert.strictEqual(
         provider.getGroupLabel('no-project', GroupingStrategy.ByProject),
-        'Projesiz'
+        ENGLISH['grouping.noProject']
       );
     });
 
     test('calls an ungrouped list all tasks and passes unknown keys through', () => {
-      assert.strictEqual(provider.getGroupLabel('all', GroupingStrategy.None), 'Tüm Görevler');
+      assert.strictEqual(
+        provider.getGroupLabel('all', GroupingStrategy.None),
+        ENGLISH['grouping.allTasks']
+      );
       assert.strictEqual(provider.getGroupLabel('other', GroupingStrategy.ByStatus), 'other');
     });
   });
@@ -158,10 +167,10 @@ suite('GroupingStrategy Test Suite', () => {
 
   suite('getGroupDescription', () => {
     test('counts the tasks and flags the due date buckets', () => {
-      assert.strictEqual(provider.getGroupDescription('beklemede', 3), '3 görev');
-      assert.strictEqual(provider.getGroupDescription('overdue', 2), '2 görev • Gecikmiş!');
-      assert.strictEqual(provider.getGroupDescription('today', 1), '1 görev • Bugün');
-      assert.strictEqual(provider.getGroupDescription('this-week', 4), '4 görev • Bu hafta');
+      assert.strictEqual(provider.getGroupDescription('beklemede', 3), '3 tasks');
+      assert.strictEqual(provider.getGroupDescription('overdue', 2), '2 tasks • Overdue!');
+      assert.strictEqual(provider.getGroupDescription('today', 1), '1 tasks • Today');
+      assert.strictEqual(provider.getGroupDescription('this-week', 4), '4 tasks • This week');
     });
   });
 

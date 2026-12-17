@@ -263,13 +263,13 @@ suite('TreeProviders Test Suite', () => {
       ]);
       assert.deepStrictEqual(
         items.map((item) => item.label),
-        ['Devam Ediyor', 'Beklemede']
+        [ENGLISH['status.inProgress'], ENGLISH['status.pending']]
       );
       items.forEach((item) => {
         assert(/^group:/.test(item.contextValue), `${item.label} is a group`);
         assert.strictEqual(item.collapsibleState, vscode.TreeItemCollapsibleState.Expanded);
       });
-      assert.strictEqual(items[0].description, '2 2 görev');
+      assert.strictEqual(items[0].description, '2 2 tasks');
       assert.strictEqual(items[0].contextValue, 'group:status:devam_ediyor');
       assert.strictEqual(provider.getTreeItem(items[0]), items[0]);
     });

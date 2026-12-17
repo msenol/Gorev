@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { GroupingStrategy } from '../models/treeModels';
 import { GorevDurum, GorevOncelik } from '../models/common';
 import { COLORS } from '../utils/constants';
+import { t } from '../utils/l10n';
 
 /**
  * Gruplama stratejileri için label ve icon sağlayıcı
@@ -19,11 +20,11 @@ export class GroupingStrategyProvider {
       case GroupingStrategy.ByDueDate:
         return this.getDueDateLabel(groupKey);
       case GroupingStrategy.ByTag:
-        return groupKey === 'no-tag' ? 'Etiketsiz' : `#${groupKey}`;
+        return groupKey === 'no-tag' ? t('grouping.noTag') : `#${groupKey}`;
       case GroupingStrategy.ByProject:
-        return groupKey === 'no-project' ? 'Projesiz' : groupKey;
+        return groupKey === 'no-project' ? t('grouping.noProject') : groupKey;
       default:
-        return 'Tüm Görevler';
+        return t('grouping.allTasks');
     }
   }
 
@@ -51,25 +52,23 @@ export class GroupingStrategyProvider {
    * Grup için açıklama döndürür
    */
   static getGroupDescription(groupKey: string, taskCount: number): string {
-    const countText = `${taskCount} görev`;
-
     switch (groupKey) {
       case 'overdue':
-        return `${countText} • Gecikmiş!`;
+        return t('grouping.overdueDescription', taskCount);
       case 'today':
-        return `${countText} • Bugün`;
+        return t('grouping.todayDescription', taskCount);
       case 'this-week':
-        return `${countText} • Bu hafta`;
+        return t('grouping.thisWeekDescription', taskCount);
       default:
-        return countText;
+        return t('grouping.taskCount', taskCount);
     }
   }
 
   private static getStatusLabel(status: string): string {
     const labels: { [key: string]: string } = {
-      [GorevDurum.Beklemede]: 'Beklemede',
-      [GorevDurum.DevamEdiyor]: 'Devam Ediyor',
-      [GorevDurum.Tamamlandi]: 'Tamamlandı',
+      [GorevDurum.Beklemede]: t('status.pending'),
+      [GorevDurum.DevamEdiyor]: t('status.inProgress'),
+      [GorevDurum.Tamamlandi]: t('status.completed'),
     };
     return labels[status] || status;
   }
@@ -89,9 +88,9 @@ export class GroupingStrategyProvider {
 
   private static getPriorityLabel(priority: string): string {
     const labels: { [key: string]: string } = {
-      [GorevOncelik.Yuksek]: 'Yüksek Öncelik',
-      [GorevOncelik.Orta]: 'Orta Öncelik',
-      [GorevOncelik.Dusuk]: 'Düşük Öncelik',
+      [GorevOncelik.Yuksek]: t('grouping.highPriority'),
+      [GorevOncelik.Orta]: t('grouping.mediumPriority'),
+      [GorevOncelik.Dusuk]: t('grouping.lowPriority'),
     };
     return labels[priority] || priority;
   }
@@ -124,11 +123,11 @@ export class GroupingStrategyProvider {
 
   private static getDueDateLabel(groupKey: string): string {
     const labels: { [key: string]: string } = {
-      overdue: 'Gecikmiş',
-      today: 'Bugün',
-      'this-week': 'Bu Hafta',
-      later: 'Daha Sonra',
-      'no-due-date': 'Tarihsiz',
+      overdue: t('grouping.overdue'),
+      today: t('grouping.today'),
+      'this-week': t('grouping.thisWeek'),
+      later: t('grouping.later'),
+      'no-due-date': t('grouping.noDueDate'),
     };
     return labels[groupKey] || groupKey;
   }
