@@ -1,4 +1,5 @@
 const assert = require('assert');
+const fs = require('fs');
 const path = require('path');
 const { initializeL10n, t, getCurrentLocale } = require('../../dist/utils/l10n');
 
@@ -41,6 +42,29 @@ suite('L10n Test Suite', () => {
   test('takes the first value of an object given to a positional placeholder', () => {
     assert.strictEqual(t('statusBar.tasksCount', { count: 7 }), '7 tasks');
     assert.strictEqual(t('statusBar.tasksCount', {}), '{0} tasks');
+  });
+
+  test('every key the extension uses is in the English and the Turkish bundle', () => {
+    const root = path.resolve(__dirname, '../..');
+    const used = new Set();
+    const sources = (dir) =>
+      fs.readdirSync(dir, { withFileTypes: true }).forEach((entry) => {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          sources(full);
+        } else if (entry.name.endsWith('.ts')) {
+          for (const match of fs.readFileSync(full, 'utf8').matchAll(/\bt\(\s*'([^']+)'/g)) {
+            used.add(match[1]);
+          }
+        }
+      });
+    sources(path.join(root, 'src'));
+    const turkish = require(path.join(root, 'l10n/bundle.l10n.tr.json'));
+
+    const missing = [...used].filter((key) => !(key in ENGLISH_BUNDLE) && !(key in turkish));
+    assert(used.size > 0);
+    assert.deepStrictEqual(missing, []);
+    assert.deepStrictEqual(Object.keys(turkish).sort(), Object.keys(ENGLISH_BUNDLE).sort());
   });
 
   test('leaves a placeholder that has no value', () => {

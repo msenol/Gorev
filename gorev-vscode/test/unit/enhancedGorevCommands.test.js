@@ -353,7 +353,7 @@ suite('EnhancedGorevCommands Test Suite', () => {
       commands.get(COMMANDS.SELECT_ALL)();
 
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('selectAll.currentlySelected', '2')],
+        [t('selectAll.currentlySelected', { count: '2' })],
       ]);
     });
 
