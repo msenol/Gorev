@@ -2,7 +2,6 @@ package gorev
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -393,6 +392,7 @@ func (nlp *NLPProcessor) FormatResponse(action string, results interface{}, lang
 			"update_success":   "Görev güncellendi: %s",
 			"complete_success": "Görev tamamlandı: %s",
 			"delete_success":   "Görev silindi: %s",
+			"status_success":   "Görev: %s (%s)",
 			"error":            "İşlem sırasında hata oluştu: %s",
 		},
 		"en": {
@@ -402,6 +402,7 @@ func (nlp *NLPProcessor) FormatResponse(action string, results interface{}, lang
 			"update_success":   "Task updated: %s",
 			"complete_success": "Task completed: %s",
 			"delete_success":   "Task deleted: %s",
+			"status_success":   "Task: %s (%s)",
 			"error":            "Error occurred during operation: %s",
 		},
 	}
@@ -412,21 +413,12 @@ func (nlp *NLPProcessor) FormatResponse(action string, results interface{}, lang
 	}
 
 	switch action {
-	case "list":
-		if results == nil {
+	case "list", "search":
+		tasks, _ := results.([]*Gorev)
+		if len(tasks) == 0 {
 			return template["list_empty"]
 		}
-		// Assume results is a slice
-		if tasksJson, ok := results.([]byte); ok {
-			var tasks []interface{}
-			if err := json.Unmarshal(tasksJson, &tasks); err == nil {
-				if len(tasks) == 0 {
-					return template["list_empty"]
-				}
-				return fmt.Sprintf(template["list_found"], len(tasks))
-			}
-		}
-		return template["list_empty"]
+		return fmt.Sprintf(template["list_found"], len(tasks))
 
 	case "create":
 		if title, ok := results.(string); ok {
@@ -434,23 +426,21 @@ func (nlp *NLPProcessor) FormatResponse(action string, results interface{}, lang
 		}
 		return template["create_success"]
 
-	case "update":
-		if title, ok := results.(string); ok {
-			return fmt.Sprintf(template["update_success"], title)
+	case "update", "complete", "delete":
+		outcome, _ := results.(*taskActionOutcome)
+		lines := make([]string, 0, len(outcome.Tasks)+len(outcome.Unresolved))
+		for _, task := range outcome.Tasks {
+			lines = append(lines, fmt.Sprintf(template[action+"_success"], task.Title))
 		}
-		return template["update_success"]
+		return joinOutcome(lines, outcome)
 
-	case "complete":
-		if title, ok := results.(string); ok {
-			return fmt.Sprintf(template["complete_success"], title)
+	case "status":
+		outcome, _ := results.(*taskActionOutcome)
+		lines := make([]string, 0, len(outcome.Tasks)+len(outcome.Unresolved))
+		for _, task := range outcome.Tasks {
+			lines = append(lines, fmt.Sprintf(template["status_success"], task.Title, task.Status))
 		}
-		return template["complete_success"]
-
-	case "delete":
-		if title, ok := results.(string); ok {
-			return fmt.Sprintf(template["delete_success"], title)
-		}
-		return template["delete_success"]
+		return joinOutcome(lines, outcome)
 
 	default:
 		if err, ok := results.(error); ok {
@@ -458,6 +448,15 @@ func (nlp *NLPProcessor) FormatResponse(action string, results interface{}, lang
 		}
 		return template["error"]
 	}
+}
+
+// joinOutcome adds one line per reference that named no task to the lines of an
+// action's outcome, so that nothing the query asked for goes unmentioned
+func joinOutcome(lines []string, outcome *taskActionOutcome) string {
+	for _, unresolved := range outcome.Unresolved {
+		lines = append(lines, unresolved.Reason)
+	}
+	return strings.Join(lines, "\n")
 }
 
 // ValidateIntent checks if the parsed intent is actionable

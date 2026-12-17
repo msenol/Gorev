@@ -546,7 +546,7 @@ func (m *MockVeriYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, e
 	}
 	gorev, ok := m.gorevler[id]
 	if !ok {
-		return nil, errors.New(i18n.TEntityNotFound("tr", "task", errors.New("not found")))
+		return nil, &NotFoundError{Message: i18n.TEntityNotFound("tr", "task", errors.New("not found"))}
 	}
 	return gorev, nil
 }

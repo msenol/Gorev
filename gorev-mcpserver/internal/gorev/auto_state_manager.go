@@ -2,6 +2,7 @@ package gorev
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"log"
 	"strconv"
@@ -473,21 +474,9 @@ func (asm *AutoStateManager) executeCreateAction(ctx context.Context, intent *Qu
 	return title, nil
 }
 
-// executeUpdateAction updates an existing task
+// executeUpdateAction updates the tasks the references of the intent name
 func (asm *AutoStateManager) executeUpdateAction(ctx context.Context, intent *QueryIntent) (interface{}, error) {
-	refs, ok := intent.Parameters["task_references"].([]string)
-	if !ok || len(refs) == 0 {
-		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.taskReferenceRequiredUpdate"))
-	}
-
-	// For now, handle the first reference
-	taskID, err := asm.resolveTaskReference(ctx, refs[0])
-	if err != nil {
-		return nil, err
-	}
-
-	// Get current task
-	task, err := asm.veriYonetici.GorevDetay(ctx, taskID)
+	tasks, unresolved, err := asm.referencedTasks(ctx, intent, "error.taskReferenceRequiredUpdate")
 	if err != nil {
 		return nil, err
 	}
@@ -517,76 +506,53 @@ func (asm *AutoStateManager) executeUpdateAction(ctx context.Context, intent *Qu
 		}
 	}
 
-	// Update the task
-	err = asm.veriYonetici.GorevGuncelle(ctx, taskID, updateParams)
-	if err != nil {
-		return nil, err
+	for _, task := range tasks {
+		if err := asm.veriYonetici.GorevGuncelle(ctx, task.ID, updateParams); err != nil {
+			return nil, err
+		}
 	}
 
-	return task.Title, nil
+	return &taskActionOutcome{Tasks: tasks, Unresolved: unresolved}, nil
 }
 
-// executeCompleteAction marks a task as completed
+// executeCompleteAction marks the tasks the references of the intent name as completed
 func (asm *AutoStateManager) executeCompleteAction(ctx context.Context, intent *QueryIntent) (interface{}, error) {
-	refs, ok := intent.Parameters["task_references"].([]string)
-	if !ok || len(refs) == 0 {
-		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.taskReferenceRequiredCompletion"))
-	}
-
-	taskID, err := asm.resolveTaskReference(ctx, refs[0])
+	tasks, unresolved, err := asm.referencedTasks(ctx, intent, "error.taskReferenceRequiredCompletion")
 	if err != nil {
 		return nil, err
 	}
 
-	// Get task details
-	task, err := asm.veriYonetici.GorevDetay(ctx, taskID)
-	if err != nil {
-		return nil, err
+	for _, task := range tasks {
+		if err := asm.veriYonetici.GorevGuncelle(ctx, task.ID, map[string]interface{}{"status": constants.TaskStatusCompleted}); err != nil {
+			return nil, err
+		}
+
+		// Trigger auto-completion check for parent
+		if err := asm.OnTaskCompleted(ctx, task.ID); err != nil {
+			log.Printf("Failed to check parent completion: taskID=%s, error=%v", task.ID, err)
+		}
 	}
 
-	// Complete the task
-	err = asm.veriYonetici.GorevGuncelle(ctx, taskID, map[string]interface{}{"status": constants.TaskStatusCompleted})
-	if err != nil {
-		return nil, err
-	}
-
-	// Trigger auto-completion check for parent
-	err = asm.OnTaskCompleted(ctx, taskID)
-	if err != nil {
-		log.Printf("Failed to check parent completion: taskID=%s, error=%v", taskID, err)
-	}
-
-	return task.Title, nil
+	return &taskActionOutcome{Tasks: tasks, Unresolved: unresolved}, nil
 }
 
-// executeDeleteAction deletes a task
+// executeDeleteAction deletes the tasks the references of the intent name
 func (asm *AutoStateManager) executeDeleteAction(ctx context.Context, intent *QueryIntent) (interface{}, error) {
-	refs, ok := intent.Parameters["task_references"].([]string)
-	if !ok || len(refs) == 0 {
-		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.taskReferenceRequiredDeletion"))
-	}
-
-	taskID, err := asm.resolveTaskReference(ctx, refs[0])
+	tasks, unresolved, err := asm.referencedTasks(ctx, intent, "error.taskReferenceRequiredDeletion")
 	if err != nil {
 		return nil, err
 	}
 
-	// Get task details before deletion
-	task, err := asm.veriYonetici.GorevDetay(ctx, taskID)
-	if err != nil {
-		return nil, err
+	for _, task := range tasks {
+		if err := asm.veriYonetici.GorevSil(ctx, task.ID); err != nil {
+			return nil, err
+		}
+
+		// Clear any active timers
+		asm.clearInactivityTimer(task.ID)
 	}
 
-	// Delete the task
-	err = asm.veriYonetici.GorevSil(ctx, taskID)
-	if err != nil {
-		return nil, err
-	}
-
-	// Clear any active timers
-	asm.clearInactivityTimer(taskID)
-
-	return task.Title, nil
+	return &taskActionOutcome{Tasks: tasks, Unresolved: unresolved}, nil
 }
 
 // executeSearchAction searches for tasks
@@ -595,72 +561,140 @@ func (asm *AutoStateManager) executeSearchAction(ctx context.Context, intent *Qu
 	return asm.executeListAction(ctx, intent)
 }
 
-// executeStatusAction shows status of specific tasks
+// executeStatusAction shows the status of the tasks the references of the intent
+// name, or of the workspace when the query names none
 func (asm *AutoStateManager) executeStatusAction(ctx context.Context, intent *QueryIntent) (interface{}, error) {
-	if refs, ok := intent.Parameters["task_references"].([]string); ok && len(refs) > 0 {
-		taskID, err := asm.resolveTaskReference(ctx, refs[0])
-		if err != nil {
-			return nil, err
-		}
-
-		task, err := asm.veriYonetici.GorevDetay(ctx, taskID)
-		if err != nil {
-			return nil, err
-		}
-
-		return map[string]interface{}{
-			"task":   task,
-			"status": task.Status,
-		}, nil
+	refs, _ := intent.Parameters["task_references"].([]string)
+	if len(refs) == 0 {
+		return asm.executeListAction(ctx, intent)
 	}
 
-	// Return general status
-	return asm.executeListAction(ctx, intent)
+	tasks, unresolved, err := asm.resolveTaskReferences(ctx, refs)
+	if err != nil {
+		return nil, err
+	}
+	return &taskActionOutcome{Tasks: tasks, Unresolved: unresolved}, nil
 }
 
-// resolveTaskReference resolves a task reference to a task ID
-func (asm *AutoStateManager) resolveTaskReference(ctx context.Context, ref string) (string, error) {
-	if strings.HasPrefix(ref, "id:") {
-		return strings.TrimPrefix(ref, "id:"), nil
+// taskActionOutcome is what an action made of the task references of a query
+type taskActionOutcome struct {
+	// Tasks are the tasks the action was applied to
+	Tasks []*Gorev `json:"tasks"`
+	// Unresolved are the references that name no task, with the reason
+	Unresolved []*UnresolvedReference `json:"unresolved"`
+}
+
+// UnresolvedReference is a task reference that names no task. It is the error of a
+// lookup that finds nothing, and an action reports it next to the tasks it found
+type UnresolvedReference struct {
+	Reference string `json:"reference"`
+	Reason    string `json:"reason"`
+}
+
+func (u *UnresolvedReference) Error() string {
+	return u.Reason
+}
+
+// referencedTasks resolves the task references of the intent to the tasks they name.
+// A query without a reference fails with the message under missingKey
+func (asm *AutoStateManager) referencedTasks(ctx context.Context, intent *QueryIntent, missingKey string) ([]*Gorev, []*UnresolvedReference, error) {
+	refs, ok := intent.Parameters["task_references"].([]string)
+	if !ok || len(refs) == 0 {
+		return nil, nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), missingKey))
+	}
+	return asm.resolveTaskReferences(ctx, refs)
+}
+
+// resolveTaskReferences resolves every reference to the tasks it names, each task once
+// however many references name it. The references that name no task come back as
+// unresolved; an error means a lookup failed and nothing was resolved
+func (asm *AutoStateManager) resolveTaskReferences(ctx context.Context, refs []string) ([]*Gorev, []*UnresolvedReference, error) {
+	tasks := make([]*Gorev, 0, len(refs))
+	seen := make(map[string]bool, len(refs))
+	var unresolved []*UnresolvedReference
+	for _, ref := range refs {
+		found, err := asm.resolveTaskReference(ctx, ref)
+		var notFound *UnresolvedReference
+		switch {
+		case errors.As(err, &notFound):
+			unresolved = append(unresolved, notFound)
+		case err != nil:
+			return nil, nil, err
+		}
+		for _, task := range found {
+			if !seen[task.ID] {
+				seen[task.ID] = true
+				tasks = append(tasks, task)
+			}
+		}
+	}
+	return tasks, unresolved, nil
+}
+
+// resolveTaskReference resolves one reference to the tasks it names. parseTaskReferences
+// writes an ID as id:<ID>, a quoted title as title:<title> and a recent task as
+// recent:<count>; anything else is an ID. A reference that names no task fails with an
+// *UnresolvedReference
+func (asm *AutoStateManager) resolveTaskReference(ctx context.Context, ref string) ([]*Gorev, error) {
+	switch {
+	case strings.HasPrefix(ref, "title:"):
+		return asm.tasksByTitle(ctx, ref)
+	case strings.HasPrefix(ref, "recent:"):
+		return asm.recentTasks(ctx, ref)
+	}
+	return asm.tasksByID(ctx, ref)
+}
+
+// tasksByID returns the task with the ID an id:<ID> or bare reference names
+func (asm *AutoStateManager) tasksByID(ctx context.Context, ref string) ([]*Gorev, error) {
+	id := strings.TrimPrefix(ref, "id:")
+	task, err := asm.veriYonetici.GorevDetay(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, &UnresolvedReference{Reference: ref, Reason: i18n.TEntityNotFoundByID(i18n.FromContext(ctx), "task", id)}
+	}
+	if err != nil {
+		return nil, err
+	}
+	return []*Gorev{task}, nil
+}
+
+// tasksByTitle returns the most recent task with the title a reference names. The
+// search filter of the listing keeps the tasks that mention the title; the match is
+// on the title itself, without regard to case
+func (asm *AutoStateManager) tasksByTitle(ctx context.Context, ref string) ([]*Gorev, error) {
+	title := strings.TrimPrefix(ref, "title:")
+	tasks, err := asm.veriYonetici.GorevListele(ctx, map[string]interface{}{"search": title})
+	if err != nil {
+		return nil, err
+	}
+	for _, task := range tasks {
+		if strings.EqualFold(task.Title, title) {
+			return []*Gorev{task}, nil
+		}
+	}
+	return nil, &UnresolvedReference{Reference: ref, Reason: i18n.TWithLang(i18n.FromContext(ctx), "error.noTaskFoundWithTitle", map[string]interface{}{"Title": title})}
+}
+
+// recentTasks returns the count most recent tasks a recent:<count> reference names. The
+// listing gives the tasks by creation date, the most recent first
+func (asm *AutoStateManager) recentTasks(ctx context.Context, ref string) ([]*Gorev, error) {
+	count := 1
+	if c, err := strconv.Atoi(strings.TrimPrefix(ref, "recent:")); err == nil {
+		count = c
+	}
+	if count < 1 {
+		count = 1
 	}
 
-	if strings.HasPrefix(ref, "title:") {
-		title := strings.TrimPrefix(ref, "title:")
-		// Search for task by title - this would need implementation in VeriYonetici
-		tasks, err := asm.veriYonetici.GorevListele(ctx, map[string]interface{}{
-			"title_search": title,
-			"limit":        1,
-		})
-		if err != nil {
-			return "", err
-		}
-		if len(tasks) == 0 {
-			return "", errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.noTaskFoundWithTitle", map[string]interface{}{"Title": title}))
-		}
-		return tasks[0].ID, nil
+	tasks, err := asm.veriYonetici.GorevListele(ctx, map[string]interface{}{})
+	if err != nil {
+		return nil, err
 	}
-
-	if strings.HasPrefix(ref, "recent:") {
-		countStr := strings.TrimPrefix(ref, "recent:")
-		count := 1
-		if c, err := strconv.Atoi(countStr); err == nil {
-			count = c
-		}
-
-		// Get recent tasks
-		tasks, err := asm.veriYonetici.GorevListele(ctx, map[string]interface{}{
-			"order_by": "created_desc",
-			"limit":    count,
-		})
-		if err != nil {
-			return "", err
-		}
-		if len(tasks) == 0 {
-			return "", errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.noRecentTasksFound"))
-		}
-		return tasks[0].ID, nil
+	if len(tasks) == 0 {
+		return nil, &UnresolvedReference{Reference: ref, Reason: i18n.TWithLang(i18n.FromContext(ctx), "error.noRecentTasksFound")}
 	}
-
-	// Default: treat as direct task ID
-	return ref, nil
+	if len(tasks) > count {
+		tasks = tasks[:count]
+	}
+	return tasks, nil
 }
