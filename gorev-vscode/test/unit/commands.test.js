@@ -86,7 +86,7 @@ suite('Commands Test Suite', () => {
 
   suite('showSummary', () => {
     test('warns when the server is not connected', async () => {
-      sandbox.stub(client, 'isConnected').returns(false);
+      helper.stubConnected(client, false);
 
       await commands.get('gorev.showSummary')();
 
@@ -97,7 +97,7 @@ suite('Commands Test Suite', () => {
     });
 
     test('shows the summary of the server in a panel', async () => {
-      sandbox.stub(client, 'isConnected').returns(true);
+      helper.stubConnected(client);
       mockAxios.onGet('/summary').reply(200, { success: true, data: SUMMARY });
 
       await commands.get('gorev.showSummary')();
@@ -111,7 +111,7 @@ suite('Commands Test Suite', () => {
     });
 
     test('reports a summary that cannot be loaded', async () => {
-      sandbox.stub(client, 'isConnected').returns(true);
+      helper.stubConnected(client);
       mockAxios.onGet('/summary').reply(500, { error: true, message: 'down' });
 
       await commands.get('gorev.showSummary')();

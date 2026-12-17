@@ -23,11 +23,7 @@ suite('Config Test Suite', () => {
     });
 
     test('update() writes the setting globally unless told otherwise', async () => {
-      const config = {
-        get: sandbox.stub().returns('from config'),
-        update: sandbox.stub().resolves(),
-      };
-      sandbox.stub(vscode.workspace, 'getConfiguration').withArgs('gorev').returns(config);
+      const config = helper.fakeConfiguration({ apiHost: 'from config' });
 
       await Config.update('apiPort', 6000);
       await Config.update('apiPort', 6001, false);

@@ -199,11 +199,7 @@ suite('TemplateCommands Test Suite', () => {
     let provider;
 
     setup(() => {
-      provider = {
-        refresh: sandbox.stub().resolves(),
-        getName: () => 'test templates',
-        supportsTarget: (target) => target === RefreshTarget.TEMPLATES,
-      };
+      provider = helper.fakeRefreshProvider('test templates', [RefreshTarget.TEMPLATES]);
       RefreshManager.getInstance().registerProvider([RefreshTarget.TEMPLATES], provider);
     });
 
@@ -291,7 +287,7 @@ suite('TemplateCommands Test Suite', () => {
 
     test('writes the template as JSON to the chosen file', async () => {
       const target = vscode.Uri.file(path.join(exportDir, 'Bug_fix.json'));
-      sandbox.stub(vscode.window, 'showSaveDialog').resolves(target);
+      helper.stubSaveDialog(target);
       const item = templateItem(BUG);
 
       await commands.get(COMMANDS.EXPORT_TEMPLATE)(item);
@@ -305,7 +301,7 @@ suite('TemplateCommands Test Suite', () => {
     });
 
     test('writes nothing when the dialog is cancelled', async () => {
-      sandbox.stub(vscode.window, 'showSaveDialog').resolves(undefined);
+      helper.stubSaveDialog(undefined);
 
       await commands.get(COMMANDS.EXPORT_TEMPLATE)(templateItem(BUG));
 
@@ -314,7 +310,7 @@ suite('TemplateCommands Test Suite', () => {
     });
 
     test('does nothing without an item', async () => {
-      const saveDialog = sandbox.stub(vscode.window, 'showSaveDialog');
+      const saveDialog = helper.stubSaveDialog();
 
       await commands.get(COMMANDS.EXPORT_TEMPLATE)();
 

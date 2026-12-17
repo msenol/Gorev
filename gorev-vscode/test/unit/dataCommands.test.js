@@ -42,7 +42,7 @@ suite('DataCommands Test Suite', () => {
     commands = helper.captureCommands();
     mockContext = helper.createMockContext();
     mockProviders = helper.fakeProviders();
-    sandbox.stub(mockApiClient, 'isConnected').returns(true);
+    helper.stubConnected(mockApiClient);
 
     dataCommands.registerDataCommands(mockContext, mockApiClient, mockProviders);
   });
@@ -115,7 +115,7 @@ suite('DataCommands Test Suite', () => {
 
   suite('Export Current View Command', () => {
     test('exports the view to the chosen file and offers to open it', async () => {
-      sandbox.stub(vscode.window, 'showSaveDialog').resolves(vscode.Uri.file('/tmp/view.csv'));
+      helper.stubSaveDialog(vscode.Uri.file('/tmp/view.csv'));
       mockAxios.onPost('/export').reply(200, {
         success: true,
         message: 'Export completed successfully',
@@ -135,7 +135,7 @@ suite('DataCommands Test Suite', () => {
     });
 
     test('filters by the project the command was run from', async () => {
-      sandbox.stub(vscode.window, 'showSaveDialog').resolves(vscode.Uri.file('/tmp/view.json'));
+      helper.stubSaveDialog(vscode.Uri.file('/tmp/view.json'));
       mockAxios.onPost('/export').reply(200, { success: true, message: 'ok', data: EXPORT_RESULT });
       helper.stubs.showInformationMessage.resolves(undefined);
 
@@ -150,7 +150,7 @@ suite('DataCommands Test Suite', () => {
     });
 
     test('reports the stages of an export in shares that fill the progress bar', async () => {
-      sandbox.stub(vscode.window, 'showSaveDialog').resolves(vscode.Uri.file('/tmp/view.json'));
+      helper.stubSaveDialog(vscode.Uri.file('/tmp/view.json'));
       mockAxios.onPost('/export').reply(200, { success: true, message: 'ok', data: EXPORT_RESULT });
       helper.stubs.showInformationMessage.resolves(undefined);
 
@@ -172,7 +172,7 @@ suite('DataCommands Test Suite', () => {
     });
 
     test('does not filter when the element has no project context', async () => {
-      sandbox.stub(vscode.window, 'showSaveDialog').resolves(vscode.Uri.file('/tmp/view.json'));
+      helper.stubSaveDialog(vscode.Uri.file('/tmp/view.json'));
       mockAxios.onPost('/export').reply(200, { success: true, message: 'ok', data: EXPORT_RESULT });
       helper.stubs.showInformationMessage.resolves(undefined);
 
@@ -182,7 +182,7 @@ suite('DataCommands Test Suite', () => {
     });
 
     test('shows a fallback when a 200 answer reports no success and no message', async () => {
-      sandbox.stub(vscode.window, 'showSaveDialog').resolves(vscode.Uri.file('/tmp/view.json'));
+      helper.stubSaveDialog(vscode.Uri.file('/tmp/view.json'));
       mockAxios.onPost('/export').reply(200, { success: false });
 
       await commands.get(COMMANDS.EXPORT_CURRENT_VIEW)();
@@ -193,7 +193,7 @@ suite('DataCommands Test Suite', () => {
     });
 
     test('does not export when the user cancels the save dialog', async () => {
-      sandbox.stub(vscode.window, 'showSaveDialog').resolves(undefined);
+      helper.stubSaveDialog(undefined);
 
       await commands.get(COMMANDS.EXPORT_CURRENT_VIEW)();
 
@@ -202,7 +202,7 @@ suite('DataCommands Test Suite', () => {
     });
 
     test('shows the message of a 200 answer that reports no success', async () => {
-      sandbox.stub(vscode.window, 'showSaveDialog').resolves(vscode.Uri.file('/tmp/view.json'));
+      helper.stubSaveDialog(vscode.Uri.file('/tmp/view.json'));
       mockAxios.onPost('/export').reply(200, { success: false, message: 'Export refused' });
 
       await commands.get(COMMANDS.EXPORT_CURRENT_VIEW)();
@@ -212,7 +212,7 @@ suite('DataCommands Test Suite', () => {
     });
 
     test('shows the message of a 500 answer', async () => {
-      sandbox.stub(vscode.window, 'showSaveDialog').resolves(vscode.Uri.file('/tmp/view.json'));
+      helper.stubSaveDialog(vscode.Uri.file('/tmp/view.json'));
       mockAxios.onPost('/export').reply(500, {
         error: true,
         message: 'Export failed: database is locked',

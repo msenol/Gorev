@@ -46,7 +46,7 @@ suite('DebugConfig Test Suite', () => {
 
   suite('showDebugInfo', () => {
     test('says nothing while the debug wrapper is off', () => {
-      const channel = { appendLine: sandbox.stub() };
+      const channel = helper.fakeOutputChannel();
 
       showDebugInfo(channel);
 
@@ -63,7 +63,7 @@ suite('DebugConfig Test Suite', () => {
       await config.update('debug.logPath', logDir, vscode.ConfigurationTarget.Global);
       helper.setupCommonStubs();
       const open = helper.stubExecuteCommand();
-      const channel = { appendLine: sandbox.stub() };
+      const channel = helper.fakeOutputChannel();
 
       try {
         showDebugInfo(channel);
@@ -92,7 +92,7 @@ suite('DebugConfig Test Suite', () => {
         path.join(os.tmpdir(), 'gorev-no-such-dir'),
         vscode.ConfigurationTarget.Global
       );
-      const channel = { appendLine: sandbox.stub() };
+      const channel = helper.fakeOutputChannel();
 
       showDebugInfo(channel);
 

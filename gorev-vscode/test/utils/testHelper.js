@@ -327,6 +327,53 @@ class TestHelper {
   }
 
   /**
+   * Stub the connection state of an API client as connected (or not);
+   * the returned stub can be switched with .returns()
+   */
+  stubConnected(client, connected = true) {
+    return this.sandbox.stub(client, 'isConnected').returns(connected);
+  }
+
+  /**
+   * Stub vscode.window.showSaveDialog (showOpenDialog) to resolve with the
+   * given uri or uris; undefined (an empty array) is a dismissed dialog
+   */
+  stubSaveDialog(result) {
+    return this.sandbox.stub(vscode.window, 'showSaveDialog').resolves(result);
+  }
+
+  stubOpenDialog(uris) {
+    return this.sandbox.stub(vscode.window, 'showOpenDialog').resolves(uris);
+  }
+
+  /**
+   * Stub vscode.workspace.getConfiguration to hand out a configuration
+   * reading `values`: get(key, fallback) answers the value or the fallback,
+   * update(key, value) writes the value. Returns the stubs and the values.
+   */
+  fakeConfiguration(values = {}) {
+    const get = this.sandbox.stub().callsFake((key, fallback) => values[key] ?? fallback);
+    const update = this.sandbox.stub().callsFake((key, value) => {
+      values[key] = value;
+      return Promise.resolve();
+    });
+    this.sandbox.stub(vscode.workspace, 'getConfiguration').callsFake(() => ({ get, update }));
+    return { get, update, values };
+  }
+
+  /**
+   * A refresh provider for the RefreshManager: refresh is a stub resolving
+   * to undefined, and it supports the given targets
+   */
+  fakeRefreshProvider(name, targets) {
+    return {
+      refresh: this.sandbox.stub().resolves(),
+      getName: () => name,
+      supportsTarget: (target) => targets.includes(target),
+    };
+  }
+
+  /**
    * Fake tree providers, status bar and filter toolbar for the command
    * registration functions: each method is a stub resolving to undefined.
    */

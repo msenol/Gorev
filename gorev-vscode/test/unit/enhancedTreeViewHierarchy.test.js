@@ -35,7 +35,7 @@ suite('EnhancedTreeViewHierarchy Test Suite', () => {
     helper = new TestHelper();
     sandbox = helper.sandbox;
     ({ client, mockAxios } = helper.createMockAPIClient());
-    sandbox.stub(client, 'isConnected').returns(true);
+    helper.stubConnected(client);
     mockAxios.onGet('/projects').reply(200, { success: true, data: [] });
     mockAxios.onGet(/\/tasks\?/).reply(200, { success: true, data: TASKS, total: TASKS.length });
     provider = new EnhancedGorevTreeProvider(client);

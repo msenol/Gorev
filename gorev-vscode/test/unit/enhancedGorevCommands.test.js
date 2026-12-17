@@ -316,8 +316,7 @@ suite('EnhancedGorevCommands Test Suite', () => {
     let config;
 
     setup(() => {
-      config = { get: sandbox.stub().returns(true), update: sandbox.stub().resolves() };
-      sandbox.stub(vscode.workspace, 'getConfiguration').returns(config);
+      config = helper.fakeConfiguration({ showCompleted: true });
     });
 
     test('hides the completed tasks when they are shown', async () => {

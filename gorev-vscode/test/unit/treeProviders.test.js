@@ -57,7 +57,7 @@ suite('TreeProviders Test Suite', () => {
     helper = new TestHelper();
     sandbox = helper.sandbox;
     ({ client, mockAxios } = helper.createMockAPIClient());
-    sandbox.stub(client, 'isConnected').returns(true);
+    helper.stubConnected(client);
   });
 
   teardown(() => {

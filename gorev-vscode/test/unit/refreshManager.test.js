@@ -7,15 +7,6 @@ const {
   RefreshTarget,
 } = require('../../dist/managers/refreshManager');
 
-function fakeProvider(sandbox, name, targets) {
-  const refresh = sandbox.stub().resolves();
-  return {
-    refresh,
-    getName: () => name,
-    supportsTarget: (target) => targets.includes(target),
-  };
-}
-
 suite('RefreshManager Test Suite', () => {
   let helper;
   let sandbox;
@@ -70,8 +61,8 @@ suite('RefreshManager Test Suite', () => {
       enableBatching: true,
       enableDeduplication: true,
     });
-    tasks = fakeProvider(sandbox, 'tasks', [RefreshTarget.TASKS]);
-    projects = fakeProvider(sandbox, 'projects', [RefreshTarget.PROJECTS]);
+    tasks = helper.fakeRefreshProvider('tasks', [RefreshTarget.TASKS]);
+    projects = helper.fakeRefreshProvider('projects', [RefreshTarget.PROJECTS]);
     manager.registerProvider([RefreshTarget.TASKS], tasks);
     manager.registerProvider([RefreshTarget.PROJECTS], projects);
   });

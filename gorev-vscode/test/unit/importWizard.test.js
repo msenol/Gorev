@@ -85,11 +85,7 @@ suite('ImportWizard Test Suite', () => {
     panel = createFakeWebviewPanel(sandbox);
     send = (message) => panel.onMessage(message);
 
-    providers = {
-      gorevTreeProvider: { refresh: sandbox.stub().resolves() },
-      projeTreeProvider: { refresh: sandbox.stub().resolves() },
-      templateTreeProvider: { refresh: sandbox.stub().resolves() },
-    };
+    providers = helper.fakeProviders();
     const context = helper.createMockContext({
       extensionUri: vscode.Uri.file(TestHelper.EXTENSION_ROOT),
     });
@@ -378,7 +374,7 @@ suite('ImportWizard Test Suite', () => {
 
     test('ignores every message once the panel is disposed', async () => {
       panel.didDispose();
-      const openDialog = sandbox.stub(vscode.window, 'showOpenDialog');
+      const openDialog = helper.stubOpenDialog();
 
       for (const command of ['selectFile', 'loadProjects', 'performDryRun', 'startImport']) {
         await send({ command, filePath: '/tmp/backup.json', options: {} });
@@ -391,7 +387,7 @@ suite('ImportWizard Test Suite', () => {
     });
 
     test('analyses the file the user picks', async () => {
-      sandbox.stub(vscode.window, 'showOpenDialog').resolves([vscode.Uri.file('/tmp/picked.json')]);
+      helper.stubOpenDialog([vscode.Uri.file('/tmp/picked.json')]);
       mockAxios.onPost('/import').reply(200, { success: true, data: DRY_RUN_RESULT });
 
       await send({ command: 'selectFile' });
@@ -402,7 +398,7 @@ suite('ImportWizard Test Suite', () => {
     });
 
     test('does nothing when the user cancels the file dialog', async () => {
-      sandbox.stub(vscode.window, 'showOpenDialog').resolves([]);
+      helper.stubOpenDialog([]);
 
       await send({ command: 'selectFile' });
 

@@ -85,7 +85,7 @@ suite('ExportDialog Test Suite', () => {
 
     test('ignores every message once the panel is disposed', async () => {
       panel.didDispose();
-      const saveDialog = sandbox.stub(vscode.window, 'showSaveDialog');
+      const saveDialog = helper.stubSaveDialog();
       stubProgress();
 
       for (const command of ['loadProjects', 'loadTags', 'selectOutputPath']) {
@@ -190,7 +190,7 @@ suite('ExportDialog Test Suite', () => {
     });
 
     test('sets the output path the user picks', async () => {
-      sandbox.stub(vscode.window, 'showSaveDialog').resolves(vscode.Uri.file('/tmp/chosen.csv'));
+      helper.stubSaveDialog(vscode.Uri.file('/tmp/chosen.csv'));
 
       await send({ command: 'selectOutputPath', format: 'csv' });
 
@@ -198,7 +198,7 @@ suite('ExportDialog Test Suite', () => {
     });
 
     test('keeps the output path when the user cancels the dialog', async () => {
-      sandbox.stub(vscode.window, 'showSaveDialog').resolves(undefined);
+      helper.stubSaveDialog(undefined);
       const postedBefore = panel.webview.postMessage.callCount;
 
       await send({ command: 'selectOutputPath', format: 'json' });

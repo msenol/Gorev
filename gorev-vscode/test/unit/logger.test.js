@@ -6,24 +6,22 @@ const loggerPath = require.resolve('../../dist/utils/logger');
 
 // Logger creates its output channel when the module is evaluated, so the
 // module is loaded again with the channel captured to see what it writes.
-function loadLogger(sandbox, channel) {
+function loadLogger(helper) {
   delete require.cache[loggerPath];
-  sandbox.stub(vscode.window, 'createOutputChannel').returns(channel);
-  return require(loggerPath);
+  const channels = helper.fakeOutputChannels();
+  const logger = require(loggerPath);
+  return { ...logger, channel: channels[0] };
 }
 
 suite('Logger Test Suite', () => {
   let helper;
-  let sandbox;
   let channel;
   let Logger;
   let LogLevel;
 
   setup(() => {
     helper = new TestHelper();
-    sandbox = helper.sandbox;
-    channel = { appendLine: sandbox.stub(), show: sandbox.stub() };
-    ({ Logger, LogLevel } = loadLogger(sandbox, channel));
+    ({ Logger, LogLevel, channel } = loadLogger(helper));
   });
 
   teardown(() => {

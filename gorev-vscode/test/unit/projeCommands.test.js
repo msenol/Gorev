@@ -212,11 +212,7 @@ suite('ProjeCommands Test Suite', () => {
     let provider;
 
     setup(() => {
-      provider = {
-        refresh: sandbox.stub().resolves(),
-        getName: () => 'test projects',
-        supportsTarget: (target) => target === RefreshTarget.PROJECTS,
-      };
+      provider = helper.fakeRefreshProvider('test projects', [RefreshTarget.PROJECTS]);
       RefreshManager.getInstance().registerProvider([RefreshTarget.PROJECTS], provider);
     });
 

@@ -18,7 +18,6 @@ const COMMAND_IDS = [
 
 suite('MCPDebugCommands Test Suite', () => {
   let helper;
-  let sandbox;
   let commands;
   let config;
   let values;
@@ -42,21 +41,13 @@ suite('MCPDebugCommands Test Suite', () => {
 
   setup(async () => {
     helper = new TestHelper();
-    sandbox = helper.sandbox;
     helper.setupCommonStubs();
     helper.stubExecuteCommand();
 
     commands = helper.captureCommands();
     logDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gorev-logs-'));
     values = { 'debug.logPath': logDir };
-    config = {
-      get: sandbox.stub().callsFake((key, fallback) => values[key] ?? fallback),
-      update: sandbox.stub().callsFake((key, value) => {
-        values[key] = value;
-        return Promise.resolve();
-      }),
-    };
-    sandbox.stub(vscode.workspace, 'getConfiguration').returns(config);
+    config = helper.fakeConfiguration(values);
     channels = helper.fakeOutputChannels();
     registerMCPDebugCommands(helper.createMockContext());
   });
