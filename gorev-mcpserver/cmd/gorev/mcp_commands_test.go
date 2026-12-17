@@ -2,59 +2,19 @@ package main
 
 import (
 	"encoding/json"
-	"io"
-	"os"
 	"strings"
 	"testing"
 
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/i18n"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
-
-// Test helper to capture stdout/stderr
-func captureOutput(f func()) (string, string) {
-	oldStdout := os.Stdout
-	oldStderr := os.Stderr
-
-	rOut, wOut, _ := os.Pipe()
-	rErr, wErr, _ := os.Pipe()
-
-	os.Stdout = wOut
-	os.Stderr = wErr
-
-	outChan := make(chan string)
-	errChan := make(chan string)
-
-	go func() {
-		var buf strings.Builder
-		_, _ = io.Copy(&buf, rOut)
-		outChan <- buf.String()
-	}()
-
-	go func() {
-		var buf strings.Builder
-		_, _ = io.Copy(&buf, rErr)
-		errChan <- buf.String()
-	}()
-
-	f()
-
-	_ = wOut.Close()
-	_ = wErr.Close()
-	os.Stdout = oldStdout
-	os.Stderr = oldStderr
-
-	stdout := <-outChan
-	stderr := <-errChan
-
-	return stdout, stderr
-}
 
 // Setup test environment
 func setupTestEnvironment(t *testing.T) {
 	// Initialize i18n for tests
-	i18n.Initialize(constants.DefaultTestLanguage)
+	require.NoError(t, i18n.Initialize(constants.DefaultTestLanguage))
 }
 
 // Test the main MCP command creation
