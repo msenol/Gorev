@@ -60,6 +60,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An error message that contains a `%` is no longer garbled: it went through a format function.
 - The best-effort steps of the server (recording a task view, recording a bulk operation) log
   a failure instead of dropping it.
+- **An import with new IDs lost the references between the records**: `gorev_import` and
+  `POST /api/v1/import` gave every project, tag, template and task a new ID but left the
+  references on the IDs of the file, so the tasks had no project, a subtask named a parent that
+  did not exist, and the tags and the dependencies were never written. The references are
+  rewritten to the new IDs now, a task is written after its parent, and the task-tag links and
+  the dependencies are imported. Overwrite updates a project, a template or a task that exists
+  instead of inserting it again, and an export lists a dependency once, not once per task it
+  names.
 
 ### Changed
 
