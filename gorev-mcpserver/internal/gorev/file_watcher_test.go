@@ -676,8 +676,9 @@ func (s *gorevGetirSayaci) GorevGetir(ctx context.Context, id string) (*Gorev, e
 func TestFileWatcher_StopDiscardsPendingEvents(t *testing.T) {
 	setupTestI18n()
 
-	// A short debounce keeps the test quick; the waits below are sized from it
-	const debounce = 150 * time.Millisecond
+	// The debounce has to outlast the time between the event being sent and the
+	// watcher being stopped, however busy the machine running the test is
+	const debounce = time.Second
 
 	vy := &gorevGetirSayaci{MockVeriYonetici: NewMockVeriYonetici()}
 	config := DefaultFileWatcherConfig()
@@ -696,17 +697,15 @@ func TestFileWatcher_StopDiscardsPendingEvents(t *testing.T) {
 	}
 
 	// Deliver an event straight into the watcher, so it does not depend on when
-	// the operating system reports a file change
+	// the operating system reports a file change, and stop at once. Whether the
+	// event loop reads the event before the stop or after it, the callback that
+	// waits for the debounce finds the watcher stopped
 	fw.watcher.Events <- fsnotify.Event{Name: testFile, Op: fsnotify.Write}
-
-	// Give processEvents time to arm the debounce timer
-	time.Sleep(50 * time.Millisecond)
-
 	if err := fw.Stop(); err != nil {
 		t.Fatalf("Stop() failed: %v", err)
 	}
 
-	// The debounce would have expired by now
+	// Wait for the moment the callback would have been called at
 	time.Sleep(debounce + 100*time.Millisecond)
 
 	if sayac := vy.gorevGetirCagri.Load(); sayac != 0 {

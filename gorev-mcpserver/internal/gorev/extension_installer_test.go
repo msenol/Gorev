@@ -466,6 +466,8 @@ func TestExtensionInstaller_ListInstalledExtensions(t *testing.T) {
 func TestExtensionInstaller_Cleanup(t *testing.T) {
 	detector := NewIDEDetector()
 	installer := NewExtensionInstaller(detector)
+	// A directory nothing else uses: the download directory is shared by every installer
+	installer.downloadPath = t.TempDir()
 
 	// Create test file in download directory
 	testFile := filepath.Join(installer.downloadPath, "test-file.txt")

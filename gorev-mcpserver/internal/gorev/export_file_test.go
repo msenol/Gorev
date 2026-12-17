@@ -49,7 +49,7 @@ func storeAwkwardTask(t *testing.T, vy *VeriYonetici) (*Proje, *Gorev) {
 }
 
 func TestExportToCSVKeepsWhatACsvReaderReads(t *testing.T) {
-	_ = i18n.Initialize(constants.DefaultTestLanguage)
+	_ = i18n.Initialize()
 	ctx := context.Background()
 	vy := openFileVeriYonetici(t)
 	iy := YeniIsYonetici(vy)
@@ -83,7 +83,7 @@ func TestExportToCSVKeepsWhatACsvReaderReads(t *testing.T) {
 }
 
 func TestASaveThatFailsLeavesTheFileThatWasThere(t *testing.T) {
-	_ = i18n.Initialize(constants.DefaultTestLanguage)
+	_ = i18n.Initialize()
 	ctx := context.Background()
 	iy := YeniIsYonetici(openFileVeriYonetici(t))
 
