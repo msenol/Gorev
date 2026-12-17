@@ -54,11 +54,13 @@ Every test file follows the same shape:
   (`mockAxios.onGet('/tasks/t1').reply(...)`) and asserts on
   `mockAxios.history`, so that the test checks the request and not a mock.
 - Commands are not registered for real, because the extension itself activates
-  in the test host: `helper.captureCommands()` returns the callbacks by id.
+  in the test host: `helper.captureCommands()` returns the callbacks by id, and
+  `helper.createMockContext()` a context rooted at `TestHelper.EXTENSION_ROOT`.
 - `helper.pickQuickPick(call, choose)` makes the nth quick pick of a test
   resolve with an item and returns the items that were offered.
-- `initializeL10n({ extensionPath })` loads the English bundle, and `t()` from
-  `dist/utils/l10n` gives the expected messages.
+- `TestHelper.ENGLISH` is the English message bundle: the expected message of
+  a key is `ENGLISH['key']`, with its `{0}` placeholders replaced by hand. The
+  runner initialises l10n once, so no test loads it.
 - `TestHelper.settle()` lets the work a timer started finish, such as the
   refresh a debounced request of the refresh manager triggers.
 - `createFakeWebviewPanel(sandbox)` replaces `vscode.window.createWebviewPanel`

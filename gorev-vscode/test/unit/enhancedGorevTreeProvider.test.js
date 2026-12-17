@@ -1,15 +1,13 @@
 const assert = require('assert');
-const path = require('path');
 const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
-const { initializeL10n } = require('../../dist/utils/l10n');
 const {
   EnhancedGorevTreeProvider,
   TaskTreeViewItem,
 } = require('../../dist/providers/enhancedGorevTreeProvider');
 const { GroupingStrategy, SortingCriteria } = require('../../dist/models/treeModels');
 
-const ENGLISH = require('../../l10n/bundle.l10n.json');
+const ENGLISH = TestHelper.ENGLISH;
 const { RefreshManager, RefreshTarget } = require('../../dist/managers/refreshManager');
 
 const PROJECT = {
@@ -55,7 +53,6 @@ suite('EnhancedGorevTreeProvider Test Suite', () => {
     sandbox = helper.sandbox;
     ({ client, mockAxios } = helper.createMockAPIClient());
     sandbox.stub(client, 'isConnected').returns(true);
-    await initializeL10n({ extensionPath: path.resolve(__dirname, '../..') });
     mockAxios.onGet('/projects').reply(200, { success: true, data: [PROJECT] });
     mockAxios.onGet(/\/tasks\?/).reply(200, { success: true, data: TASKS, total: TASKS.length });
     provider = new EnhancedGorevTreeProvider(client);

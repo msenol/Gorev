@@ -1,13 +1,10 @@
 const assert = require('assert');
-const path = require('path');
 const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
 const { createFakeWebviewPanel, lastPosted } = require('../utils/fakeWebviewPanel');
-const { initializeL10n } = require('../../dist/utils/l10n');
 const { TaskDetailPanel } = require('../../dist/ui/taskDetailPanel');
 
-const ENGLISH = require('../../l10n/bundle.l10n.json');
-const EXTENSION_ROOT = path.resolve(__dirname, '../..');
+const ENGLISH = TestHelper.ENGLISH;
 
 // The shape the server answers with for a task
 const API_TASK = {
@@ -51,11 +48,14 @@ suite('TaskDetailPanel Test Suite', () => {
     stubs = helper.setupCommonStubs();
     helper.stubExecuteCommand();
     panel = createFakeWebviewPanel(sandbox);
-    await initializeL10n({ extensionPath: EXTENSION_ROOT });
     mockAxios.onGet('/tasks/t1').reply(200, { success: true, data: API_TASK });
     mockAxios.onGet('/tasks/t1/hierarchy').reply(200, { success: true, data: EMPTY_HIERARCHY });
     mockAxios.onGet('/tasks/t1/dependencies').reply(200, { success: true, data: [] });
-    await TaskDetailPanel.createOrShow(client, API_TASK, vscode.Uri.file(EXTENSION_ROOT));
+    await TaskDetailPanel.createOrShow(
+      client,
+      API_TASK,
+      vscode.Uri.file(TestHelper.EXTENSION_ROOT)
+    );
     mockAxios.resetHistory();
   });
 
@@ -80,7 +80,7 @@ suite('TaskDetailPanel Test Suite', () => {
       mockAxios.onGet('/tasks/t2/hierarchy').reply(200, { success: true, data: EMPTY_HIERARCHY });
       mockAxios.onGet('/tasks/t2/dependencies').reply(200, { success: true, data: [] });
 
-      await TaskDetailPanel.createOrShow(client, other, vscode.Uri.file(EXTENSION_ROOT));
+      await TaskDetailPanel.createOrShow(client, other, vscode.Uri.file(TestHelper.EXTENSION_ROOT));
 
       assert(panel.webview.html.includes('Other'));
       assert.deepStrictEqual(
@@ -110,7 +110,11 @@ suite('TaskDetailPanel Test Suite', () => {
           data: { ...EMPTY_HIERARCHY, gorev: task },
         });
         mockAxios.onGet('/tasks/due/dependencies').reply(200, { success: true, data: [] });
-        await TaskDetailPanel.createOrShow(client, task, vscode.Uri.file(EXTENSION_ROOT));
+        await TaskDetailPanel.createOrShow(
+          client,
+          task,
+          vscode.Uri.file(TestHelper.EXTENSION_ROOT)
+        );
         return panel.webview.html.match(/due-date-badge ([^"\s]*)/)[1];
       }
 
@@ -126,7 +130,7 @@ suite('TaskDetailPanel Test Suite', () => {
       mockAxios.onGet('/tasks/t2/hierarchy').reply(404, { error: true, message: 'none' });
       mockAxios.onGet('/tasks/t2/dependencies').reply(200, { success: true, data: [] });
 
-      await TaskDetailPanel.createOrShow(client, other, vscode.Uri.file(EXTENSION_ROOT));
+      await TaskDetailPanel.createOrShow(client, other, vscode.Uri.file(TestHelper.EXTENSION_ROOT));
 
       assert(panel.dispose.calledOnce);
       assert.strictEqual(vscode.window.createWebviewPanel.callCount, 2);

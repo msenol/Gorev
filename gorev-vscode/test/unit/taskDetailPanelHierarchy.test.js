@@ -1,13 +1,10 @@
 const assert = require('assert');
-const path = require('path');
 const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
 const { createFakeWebviewPanel } = require('../utils/fakeWebviewPanel');
-const { initializeL10n } = require('../../dist/utils/l10n');
 const { TaskDetailPanel } = require('../../dist/ui/taskDetailPanel');
 
-const ENGLISH = require('../../l10n/bundle.l10n.json');
-const EXTENSION_ROOT = path.resolve(__dirname, '../..');
+const ENGLISH = TestHelper.ENGLISH;
 
 // The shapes the server answers with (English field names)
 function apiTask(id, overrides = {}) {
@@ -72,11 +69,10 @@ suite('TaskDetailPanelHierarchy Test Suite', () => {
     ({ client, mockAxios } = helper.createMockAPIClient());
     helper.setupCommonStubs();
     panel = createFakeWebviewPanel(sandbox);
-    await initializeL10n({ extensionPath: EXTENSION_ROOT });
     mockAxios.onGet('/tasks/t1').reply(200, { success: true, data: TASK });
     mockAxios.onGet('/tasks/t1/hierarchy').reply(200, { success: true, data: HIERARCHY });
     mockAxios.onGet('/tasks/t1/dependencies').reply(200, { success: true, data: DEPENDENCIES });
-    await TaskDetailPanel.createOrShow(client, TASK, vscode.Uri.file(EXTENSION_ROOT));
+    await TaskDetailPanel.createOrShow(client, TASK, vscode.Uri.file(TestHelper.EXTENSION_ROOT));
     await TaskDetailPanel.refreshIfOpen('t1');
   });
 

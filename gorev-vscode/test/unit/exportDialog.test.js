@@ -5,11 +5,8 @@ const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
 const { createFakeWebviewPanel, lastPosted } = require('../utils/fakeWebviewPanel');
 
-const { initializeL10n } = require('../../dist/utils/l10n');
-const ENGLISH = require('../../l10n/bundle.l10n.json');
+const ENGLISH = TestHelper.ENGLISH;
 const { ExportDialog } = require('../../dist/ui/exportDialog');
-
-const EXTENSION_ROOT = path.resolve(__dirname, '../..');
 
 const EXPORT_RESULT = {
   path: '/tmp/gorev-export.json',
@@ -39,12 +36,12 @@ suite('ExportDialog Test Suite', () => {
     mockAxios = result.mockAxios;
     helper.setupMockAPIClient(mockAxios);
 
-    await initializeL10n({ extensionPath: EXTENSION_ROOT });
-
     panel = createFakeWebviewPanel(sandbox);
     send = (message) => panel.onMessage(message);
 
-    const context = helper.createMockContext({ extensionUri: vscode.Uri.file(EXTENSION_ROOT) });
+    const context = helper.createMockContext({
+      extensionUri: vscode.Uri.file(TestHelper.EXTENSION_ROOT),
+    });
     dialog = new ExportDialog(context, mockApiClient);
     await dialog.show();
   });

@@ -1,15 +1,11 @@
 const assert = require('assert');
-const path = require('path');
 const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
 const { createFakeWebviewPanel, lastPosted } = require('../utils/fakeWebviewPanel');
 
-const { initializeL10n } = require('../../dist/utils/l10n');
-const ENGLISH = require('../../l10n/bundle.l10n.json');
+const ENGLISH = TestHelper.ENGLISH;
 const { summarizeImportResult } = require('../../dist/ui/importResult');
 const { ImportWizard } = require('../../dist/ui/importWizard');
-
-const EXTENSION_ROOT = path.resolve(__dirname, '../..');
 
 /** A dry run: nothing is imported, the conflicts name what exists already */
 const DRY_RUN_RESULT = {
@@ -84,8 +80,7 @@ suite('ImportWizard Test Suite', () => {
     helper.setupMockAPIClient(mockAxios);
 
     // The wizard translates the type and resolution of a conflict; the test
-    // host runs in English, so the English bundle is what t() reads.
-    await initializeL10n({ extensionPath: EXTENSION_ROOT });
+    // host runs in English, so the English bundle says what it shows.
 
     panel = createFakeWebviewPanel(sandbox);
     send = (message) => panel.onMessage(message);
@@ -96,7 +91,7 @@ suite('ImportWizard Test Suite', () => {
       templateTreeProvider: { refresh: sandbox.stub().resolves() },
     };
     const context = helper.createMockContext({
-      extensionUri: vscode.Uri.file(EXTENSION_ROOT),
+      extensionUri: vscode.Uri.file(TestHelper.EXTENSION_ROOT),
     });
     wizard = new ImportWizard(context, mockApiClient, providers);
     await wizard.show();

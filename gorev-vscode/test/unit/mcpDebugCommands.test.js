@@ -5,7 +5,8 @@ const path = require('path');
 const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
 
-const { initializeL10n, t } = require('../../dist/utils/l10n');
+const ENGLISH = TestHelper.ENGLISH;
+
 const { registerMCPDebugCommands } = require('../../dist/commands/mcpDebugCommands');
 
 const COMMAND_IDS = [
@@ -44,8 +45,6 @@ suite('MCPDebugCommands Test Suite', () => {
     sandbox = helper.sandbox;
     helper.setupCommonStubs();
     helper.stubExecuteCommand();
-
-    await initializeL10n({ extensionPath: path.resolve(__dirname, '../..') });
 
     commands = helper.captureCommands();
     logDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gorev-logs-'));
@@ -92,7 +91,7 @@ suite('MCPDebugCommands Test Suite', () => {
         ['debug.useWrapper', true, vscode.ConfigurationTarget.Workspace],
       ]);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('mcpDebug.toggleMessage', t('mcpDebug.enabled'))],
+        [ENGLISH['mcpDebug.toggleMessage'].replace('{0}', ENGLISH['mcpDebug.enabled'])],
       ]);
       assert(output().lines.includes(`Debug logs will be written to: ${logDir}`));
     });
@@ -104,7 +103,7 @@ suite('MCPDebugCommands Test Suite', () => {
 
       assert.strictEqual(config.update.args[0][1], false);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('mcpDebug.toggleMessage', t('mcpDebug.disabled'))],
+        [ENGLISH['mcpDebug.toggleMessage'].replace('{0}', ENGLISH['mcpDebug.disabled'])],
       ]);
       assert.strictEqual(channels.length, 0);
     });
@@ -123,9 +122,21 @@ suite('MCPDebugCommands Test Suite', () => {
       assert.deepStrictEqual(
         offered[0].map((item) => [item.label, item.description, item.detail]),
         [
-          ['stdout-1.log', t('mcpDebug.outputMessages'), t('mcpDebug.bytes', '3')],
-          ['stdin-2.log', t('mcpDebug.inputMessages'), t('mcpDebug.bytes', '2')],
-          ['mcp-session-2026.log', t('mcpDebug.mainDebugLog'), t('mcpDebug.bytes', '5')],
+          [
+            'stdout-1.log',
+            ENGLISH['mcpDebug.outputMessages'],
+            ENGLISH['mcpDebug.bytes'].replace('{0}', '3'),
+          ],
+          [
+            'stdin-2.log',
+            ENGLISH['mcpDebug.inputMessages'],
+            ENGLISH['mcpDebug.bytes'].replace('{0}', '2'),
+          ],
+          [
+            'mcp-session-2026.log',
+            ENGLISH['mcpDebug.mainDebugLog'],
+            ENGLISH['mcpDebug.bytes'].replace('{0}', '5'),
+          ],
         ]
       );
       assert.deepStrictEqual(helper.stubs.executeCommand.args, [
@@ -139,7 +150,7 @@ suite('MCPDebugCommands Test Suite', () => {
       await commands.get('gorev.showDebugLogs')();
 
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('mcpDebug.noLogsFound')],
+        [ENGLISH['mcpDebug.noLogsFound']],
       ]);
       assert(helper.stubs.showQuickPick.notCalled);
     });
@@ -149,7 +160,11 @@ suite('MCPDebugCommands Test Suite', () => {
 
       await commands.get('gorev.showDebugLogs')();
 
-      assert(helper.stubs.showErrorMessage.args[0][0].startsWith(t('mcpDebug.readLogsFailed', '')));
+      assert(
+        helper.stubs.showErrorMessage.args[0][0].startsWith(
+          ENGLISH['mcpDebug.readLogsFailed'].replace('{0}', '')
+        )
+      );
     });
   });
 
@@ -160,19 +175,19 @@ suite('MCPDebugCommands Test Suite', () => {
       written('stdout-1.log');
       written('trace.log');
       written('notes.txt');
-      helper.stubs.showWarningMessage.onFirstCall().resolves(t('mcpDebug.yes'));
+      helper.stubs.showWarningMessage.onFirstCall().resolves(ENGLISH['mcpDebug.yes']);
 
       await commands.get('gorev.clearDebugLogs')();
 
       assert.deepStrictEqual(fs.readdirSync(logDir), ['notes.txt']);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('mcpDebug.clearedLogs', '4')],
+        [ENGLISH['mcpDebug.clearedLogs'].replace('{0}', '4')],
       ]);
     });
 
     test('keeps the logs when declined', async () => {
       written('mcp-session-1.log');
-      helper.stubs.showWarningMessage.onFirstCall().resolves(t('mcpDebug.no'));
+      helper.stubs.showWarningMessage.onFirstCall().resolves(ENGLISH['mcpDebug.no']);
 
       await commands.get('gorev.clearDebugLogs')();
 
@@ -182,12 +197,14 @@ suite('MCPDebugCommands Test Suite', () => {
 
     test('reports a log directory that cannot be read', async () => {
       values['debug.logPath'] = path.join(logDir, 'missing');
-      helper.stubs.showWarningMessage.onFirstCall().resolves(t('mcpDebug.yes'));
+      helper.stubs.showWarningMessage.onFirstCall().resolves(ENGLISH['mcpDebug.yes']);
 
       await commands.get('gorev.clearDebugLogs')();
 
       assert(
-        helper.stubs.showErrorMessage.args[0][0].startsWith(t('mcpDebug.clearLogsFailed', ''))
+        helper.stubs.showErrorMessage.args[0][0].startsWith(
+          ENGLISH['mcpDebug.clearLogsFailed'].replace('{0}', '')
+        )
       );
     });
   });
@@ -198,11 +215,11 @@ suite('MCPDebugCommands Test Suite', () => {
 
       assert(output().show.calledOnce);
       assert.strictEqual(output().lines.length, 3);
-      assert.strictEqual(output().lines[0], t('mcpDebug.testingConnection'));
+      assert.strictEqual(output().lines[0], ENGLISH['mcpDebug.testingConnection']);
       assert(output().lines[1].startsWith('Time: '));
-      assert.strictEqual(output().lines[2], t('mcpDebug.noServerPath'));
+      assert.strictEqual(output().lines[2], ENGLISH['mcpDebug.noServerPath']);
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        [t('mcpDebug.configureServerPath')],
+        [ENGLISH['mcpDebug.configureServerPath']],
       ]);
     });
 
@@ -212,11 +229,11 @@ suite('MCPDebugCommands Test Suite', () => {
       await commands.get('gorev.testConnection')();
 
       assert.deepStrictEqual(output().lines.slice(2), [
-        t('mcpDebug.serverPath', path.join(logDir, 'missing-gorev')),
-        t('mcpDebug.serverNotFound'),
+        ENGLISH['mcpDebug.serverPath'].replace('{0}', path.join(logDir, 'missing-gorev')),
+        ENGLISH['mcpDebug.serverNotFound'],
       ]);
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        [t('mcpDebug.serverNotFoundAt', path.join(logDir, 'missing-gorev'))],
+        [ENGLISH['mcpDebug.serverNotFoundAt'].replace('{0}', path.join(logDir, 'missing-gorev'))],
       ]);
     });
 
@@ -232,11 +249,11 @@ suite('MCPDebugCommands Test Suite', () => {
       await commands.get('gorev.testConnection')();
 
       assert.deepStrictEqual(output().lines.slice(2), [
-        t('mcpDebug.serverPath', server),
-        t('mcpDebug.serverExecutable'),
-        t('mcpDebug.serverResponded'),
-        t('mcpDebug.responsePreview', '{"jsonrpc":"2.0","id":1}'),
-        t('mcpDebug.testComplete'),
+        ENGLISH['mcpDebug.serverPath'].replace('{0}', server),
+        ENGLISH['mcpDebug.serverExecutable'],
+        ENGLISH['mcpDebug.serverResponded'],
+        ENGLISH['mcpDebug.responsePreview'].replace('{0}', '{"jsonrpc":"2.0","id":1}'),
+        ENGLISH['mcpDebug.testComplete'],
       ]);
     });
   });

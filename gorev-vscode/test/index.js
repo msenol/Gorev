@@ -35,9 +35,20 @@ async function waitForActivation() {
   }
 }
 
+/**
+ * Loads the English messages once for every test: the extension reads its
+ * messages through l10n, and the tests compare against the bundle
+ */
+async function initializeL10n() {
+  const { EXTENSION_ROOT } = require('./utils/testHelper');
+  const { initializeL10n: load } = require('../dist/utils/l10n');
+  await load({ extensionPath: EXTENSION_ROOT });
+}
+
 module.exports = {
   run: async function () {
     await waitForActivation();
+    await initializeL10n();
 
     // Create the mocha test
     const Mocha = require('mocha');

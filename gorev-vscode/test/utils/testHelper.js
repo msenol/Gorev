@@ -1,8 +1,14 @@
+const path = require('path');
 const vscode = require('vscode');
 const sinon = require('sinon');
 const MockAdapter = require('axios-mock-adapter');
 
 class TestHelper {
+  /** The root of the extension: the compiled code in dist/, the bundle in l10n/ */
+  static EXTENSION_ROOT = path.resolve(__dirname, '../..');
+
+  /** The English messages of the extension, by key; the test host runs in English */
+  static ENGLISH = require('../../l10n/bundle.l10n.json');
   /**
    * Wait for the pending promises of the extension to settle: work the
    * extension starts without awaiting it (a panel loading its data) is done.
@@ -386,7 +392,7 @@ class TestHelper {
   }
 
   /**
-   * Create a mock context for commands
+   * Create a mock context for commands, rooted at the extension
    */
   createMockContext(data = {}) {
     return {
@@ -399,8 +405,8 @@ class TestHelper {
         get: this.sandbox.stub(),
         update: this.sandbox.stub(),
       },
-      extensionPath: __dirname,
-      extensionUri: vscode.Uri.file(__dirname),
+      extensionPath: TestHelper.EXTENSION_ROOT,
+      extensionUri: vscode.Uri.file(TestHelper.EXTENSION_ROOT),
       ...data,
     };
   }

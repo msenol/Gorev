@@ -1,8 +1,6 @@
 const assert = require('assert');
-const path = require('path');
 const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
-const { initializeL10n } = require('../../dist/utils/l10n');
 const { ProjeTreeProvider, ProjeTreeItem } = require('../../dist/providers/projeTreeProvider');
 const {
   TemplateTreeProvider,
@@ -19,8 +17,7 @@ const { GorevTreeItem } = require('../../dist/providers/gorevTreeProvider');
 const { DragDataType } = require('../../dist/utils/dragDropTypes');
 const { RefreshTarget } = require('../../dist/managers/refreshManager');
 
-const ENGLISH = require('../../l10n/bundle.l10n.json');
-const EXTENSION_ROOT = path.resolve(__dirname, '../..');
+const ENGLISH = TestHelper.ENGLISH;
 
 // The shapes the server answers with (English field names)
 const PROJECT = {
@@ -79,7 +76,6 @@ suite('TreeProviders Test Suite', () => {
     sandbox = helper.sandbox;
     ({ client, mockAxios } = helper.createMockAPIClient());
     sandbox.stub(client, 'isConnected').returns(true);
-    await initializeL10n({ extensionPath: EXTENSION_ROOT });
   });
 
   teardown(() => {

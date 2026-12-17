@@ -4,9 +4,10 @@ const os = require('os');
 const path = require('path');
 const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
+
+const ENGLISH = TestHelper.ENGLISH;
 const { createFakeWebviewPanel, lastPosted } = require('../utils/fakeWebviewPanel');
 
-const { initializeL10n, t } = require('../../dist/utils/l10n');
 const { COMMANDS } = require('../../dist/utils/constants');
 const { registerTemplateCommands } = require('../../dist/commands/templateCommands');
 const { TemplateWizard } = require('../../dist/ui/templateWizard');
@@ -70,7 +71,6 @@ suite('TemplateCommands Test Suite', () => {
     helper.stubExecuteCommand();
 
     ({ client, mockAxios } = helper.createMockAPIClient());
-    await initializeL10n({ extensionPath: path.resolve(__dirname, '../..') });
 
     commands = helper.captureCommands();
     providers = helper.fakeProviders();
@@ -179,7 +179,7 @@ suite('TemplateCommands Test Suite', () => {
       await commands.get(COMMANDS.QUICK_CREATE_FROM_TEMPLATE)();
 
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('template.noTemplatesDefined')],
+        [ENGLISH['template.noTemplatesDefined']],
       ]);
       assert(helper.stubs.showQuickPick.notCalled);
     });
@@ -190,7 +190,7 @@ suite('TemplateCommands Test Suite', () => {
       await commands.get(COMMANDS.QUICK_CREATE_FROM_TEMPLATE)();
 
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        [`${t('template.listLoadFailed')}: down`],
+        [`${ENGLISH['template.listLoadFailed']}: down`],
       ]);
     });
   });
@@ -215,19 +215,21 @@ suite('TemplateCommands Test Suite', () => {
       await commands.get(COMMANDS.REFRESH_TEMPLATES)();
 
       assert(provider.refresh.calledOnce);
-      assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [[t('template.refreshed')]]);
+      assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
+        [ENGLISH['template.refreshed']],
+      ]);
     });
   });
 
   suite('initDefaultTemplates', () => {
     test('loads the defaults after the confirmation', async () => {
       mockAxios.onPost('/api/v1/template/init').reply(200, { success: true });
-      helper.stubs.showWarningMessage.onFirstCall().resolves(t('template.initConfirmYes'));
+      helper.stubs.showWarningMessage.onFirstCall().resolves(ENGLISH['template.initConfirmYes']);
 
       await commands.get(COMMANDS.INIT_DEFAULT_TEMPLATES)();
 
       assert.deepStrictEqual(helper.stubs.showWarningMessage.args, [
-        [t('template.initConfirm'), { modal: true }, t('template.initConfirmYes')],
+        [ENGLISH['template.initConfirm'], { modal: true }, ENGLISH['template.initConfirmYes']],
       ]);
       assert.deepStrictEqual(
         mockAxios.history.post.map((request) => [request.url, JSON.parse(request.data)]),
@@ -235,7 +237,7 @@ suite('TemplateCommands Test Suite', () => {
       );
       assert(providers.templateTreeProvider.refresh.calledOnce);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('template.defaultsLoaded')],
+        [ENGLISH['template.defaultsLoaded']],
       ]);
     });
 
@@ -250,11 +252,13 @@ suite('TemplateCommands Test Suite', () => {
 
     test('shows the error of the server', async () => {
       mockAxios.onPost('/api/v1/template/init').reply(500, { error: true, message: 'exists' });
-      helper.stubs.showWarningMessage.onFirstCall().resolves(t('template.initConfirmYes'));
+      helper.stubs.showWarningMessage.onFirstCall().resolves(ENGLISH['template.initConfirmYes']);
 
       await commands.get(COMMANDS.INIT_DEFAULT_TEMPLATES)();
 
-      assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [[t('template.initFailed')]]);
+      assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
+        [ENGLISH['template.initFailed']],
+      ]);
       assert(providers.templateTreeProvider.refresh.notCalled);
     });
   });
@@ -298,7 +302,9 @@ suite('TemplateCommands Test Suite', () => {
       const [options] = vscode.window.showSaveDialog.firstCall.args;
       assert.strictEqual(options.defaultUri.path, '/Bug_fix.json');
       assert.deepStrictEqual(JSON.parse(fs.readFileSync(target.fsPath, 'utf-8')), item.template);
-      assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [[t('template.exported')]]);
+      assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
+        [ENGLISH['template.exported']],
+      ]);
     });
 
     test('writes nothing when the dialog is cancelled', async () => {

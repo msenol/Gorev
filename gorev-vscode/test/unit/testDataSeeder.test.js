@@ -1,9 +1,9 @@
 const assert = require('assert');
-const path = require('path');
 const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
 
-const { initializeL10n, t } = require('../../dist/utils/l10n');
+const ENGLISH = TestHelper.ENGLISH;
+
 const { TestDataSeeder } = require('../../dist/debug/testDataSeeder');
 
 const TEMPLATES = ['bug', 'feature', 'research', 'debt'].map((alias) => ({
@@ -53,7 +53,6 @@ suite('TestDataSeeder Test Suite', () => {
     progress = helper.stubProgress();
 
     ({ client, mockAxios } = helper.createMockAPIClient());
-    await initializeL10n({ extensionPath: path.resolve(__dirname, '../..') });
 
     mockAxios.onGet('/templates').reply(200, { success: true, data: TEMPLATES });
     mockAxios
@@ -78,19 +77,19 @@ suite('TestDataSeeder Test Suite', () => {
 
   suite('seedTestData', () => {
     test('creates nothing when the user declines', async () => {
-      helper.stubs.showInformationMessage.onFirstCall().resolves(t('testData.no'));
+      helper.stubs.showInformationMessage.onFirstCall().resolves(ENGLISH['testData.no']);
 
       await seeder.seedTestData();
 
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('testData.confirmSeed'), t('testData.yesCreate'), t('testData.no')],
+        [ENGLISH['testData.confirmSeed'], ENGLISH['testData.yesCreate'], ENGLISH['testData.no']],
       ]);
       assert.strictEqual(mockAxios.history.get.length, 0);
       assert.strictEqual(mockAxios.history.post.length, 0);
     });
 
     test('creates the projects, the tasks from the templates, their relations and reports the progress', async () => {
-      helper.stubs.showInformationMessage.onFirstCall().resolves(t('testData.yesCreate'));
+      helper.stubs.showInformationMessage.onFirstCall().resolves(ENGLISH['testData.yesCreate']);
 
       await seeder.seedTestData();
 
@@ -152,21 +151,26 @@ suite('TestDataSeeder Test Suite', () => {
 
       // One report per stage of the seeding, the last one saying so
       assert.strictEqual(progress.report.callCount, 10);
-      assert.strictEqual(progress.report.lastCall.args[0].message, t('testData.completed'));
+      assert.strictEqual(progress.report.lastCall.args[0].message, ENGLISH['testData.completed']);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.lastCall.args, [
-        t('testData.success'),
+        ENGLISH['testData.success'],
       ]);
       assert(helper.stubs.showErrorMessage.notCalled);
     });
 
     test('stops with a message when the templates cannot be loaded', async () => {
       mockAxios.onGet('/templates').reply(500, { error: true, message: 'down' });
-      helper.stubs.showInformationMessage.onFirstCall().resolves(t('testData.yesCreate'));
+      helper.stubs.showInformationMessage.onFirstCall().resolves(ENGLISH['testData.yesCreate']);
 
       await seeder.seedTestData();
 
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        [t('testData.failed', 'Failed to fetch templates. Make sure the server is running.')],
+        [
+          ENGLISH['testData.failed'].replace(
+            '{0}',
+            'Failed to fetch templates. Make sure the server is running.'
+          ),
+        ],
       ]);
       assert.strictEqual(mockAxios.history.post.length, 0);
     });
@@ -174,12 +178,12 @@ suite('TestDataSeeder Test Suite', () => {
 
   suite('clearTestData', () => {
     test('deletes nothing when the user declines', async () => {
-      helper.stubs.showWarningMessage.onFirstCall().resolves(t('testData.no'));
+      helper.stubs.showWarningMessage.onFirstCall().resolves(ENGLISH['testData.no']);
 
       await seeder.clearTestData();
 
       assert.deepStrictEqual(helper.stubs.showWarningMessage.args, [
-        [t('testData.confirmClear'), t('testData.yesDelete'), t('testData.no')],
+        [ENGLISH['testData.confirmClear'], ENGLISH['testData.yesDelete'], ENGLISH['testData.no']],
       ]);
       assert.strictEqual(mockAxios.history.get.length, 0);
     });
@@ -194,7 +198,7 @@ suite('TestDataSeeder Test Suite', () => {
         ],
       });
       mockAxios.onDelete(/\/tasks\/[abc][123]$/).reply(200, { success: true });
-      helper.stubs.showWarningMessage.onFirstCall().resolves(t('testData.yesDelete'));
+      helper.stubs.showWarningMessage.onFirstCall().resolves(ENGLISH['testData.yesDelete']);
 
       await seeder.clearTestData();
 
@@ -202,7 +206,9 @@ suite('TestDataSeeder Test Suite', () => {
         mockAxios.history.delete.map((request) => request.url),
         ['/tasks/a1', '/tasks/b2', '/tasks/c3']
       );
-      assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [[t('testData.cleared')]]);
+      assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
+        [ENGLISH['testData.cleared']],
+      ]);
     });
 
     test('goes on deleting when one task cannot be deleted', async () => {
@@ -212,7 +218,7 @@ suite('TestDataSeeder Test Suite', () => {
       });
       mockAxios.onDelete('/tasks/a1').reply(500, { error: true, message: 'has subtasks' });
       mockAxios.onDelete('/tasks/b2').reply(200, { success: true });
-      helper.stubs.showWarningMessage.onFirstCall().resolves(t('testData.yesDelete'));
+      helper.stubs.showWarningMessage.onFirstCall().resolves(ENGLISH['testData.yesDelete']);
 
       await seeder.clearTestData();
 
@@ -220,18 +226,23 @@ suite('TestDataSeeder Test Suite', () => {
         mockAxios.history.delete.map((request) => request.url),
         ['/tasks/a1', '/tasks/b2']
       );
-      assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [[t('testData.cleared')]]);
+      assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
+        [ENGLISH['testData.cleared']],
+      ]);
     });
 
     test('reports a list that cannot be read', async () => {
       mockAxios.onGet(/^\/tasks\?/).reply(500, { error: true, message: 'down' });
-      helper.stubs.showWarningMessage.onFirstCall().resolves(t('testData.yesDelete'));
+      helper.stubs.showWarningMessage.onFirstCall().resolves(ENGLISH['testData.yesDelete']);
 
       await seeder.clearTestData();
 
       assert.strictEqual(
         helper.stubs.showErrorMessage.args[0][0],
-        t('testData.clearFailed', 'API Error 500 at /tasks?tum_projeler=true: down')
+        ENGLISH['testData.clearFailed'].replace(
+          '{0}',
+          'API Error 500 at /tasks?tum_projeler=true: down'
+        )
       );
       assert.strictEqual(mockAxios.history.delete.length, 0);
     });

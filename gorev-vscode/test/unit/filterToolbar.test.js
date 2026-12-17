@@ -1,12 +1,9 @@
 const assert = require('assert');
-const path = require('path');
 const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
-const { initializeL10n } = require('../../dist/utils/l10n');
 const { FilterToolbar } = require('../../dist/ui/filterToolbar');
 
-const ENGLISH = require('../../l10n/bundle.l10n.json');
-const EXTENSION_ROOT = path.resolve(__dirname, '../..');
+const ENGLISH = TestHelper.ENGLISH;
 
 const PROJECTS = [
   { id: 'p1', name: 'Website', definition: '', created_at: '2026-01-01T00:00:00Z', task_count: 1 },
@@ -61,7 +58,6 @@ suite('FilterToolbar Test Suite', () => {
     items = helper.fakeStatusBarItems();
     pick = fakeQuickPick(sandbox);
     onFilterChange = sandbox.stub();
-    await initializeL10n({ extensionPath: EXTENSION_ROOT });
     mockAxios.onGet('/projects').reply(200, { success: true, data: PROJECTS });
     toolbar = new FilterToolbar(client, onFilterChange);
   });

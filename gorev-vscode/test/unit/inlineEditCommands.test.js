@@ -1,9 +1,9 @@
 const assert = require('assert');
-const path = require('path');
 const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
 
-const { initializeL10n, t } = require('../../dist/utils/l10n');
+const ENGLISH = TestHelper.ENGLISH;
+
 const { COMMANDS } = require('../../dist/utils/constants');
 const { registerInlineEditCommands } = require('../../dist/commands/inlineEditCommands');
 const { GorevTreeItem } = require('../../dist/providers/gorevTreeProvider');
@@ -39,7 +39,6 @@ suite('InlineEditCommands Test Suite', () => {
     helper.stubExecuteCommand();
 
     ({ client, mockAxios } = helper.createMockAPIClient());
-    await initializeL10n({ extensionPath: path.resolve(__dirname, '../..') });
 
     commands = helper.captureCommands();
     providers = helper.fakeProviders();
@@ -76,7 +75,7 @@ suite('InlineEditCommands Test Suite', () => {
       assert.strictEqual(helper.stubs.showInputBox.firstCall.args[0].value, 'Release notes');
       assert.deepStrictEqual(puts(mockAxios), [['/tasks/t1', { baslik: 'New title' }]]);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('inlineEdit.taskTitleUpdated')],
+        [ENGLISH['inlineEdit.taskTitleUpdated']],
       ]);
       assert(tree.refresh.calledOnce);
     });
@@ -119,7 +118,7 @@ suite('InlineEditCommands Test Suite', () => {
         await commands.get(COMMANDS.EDIT_TASK_TITLE)();
 
         assert.deepStrictEqual(helper.stubs.showWarningMessage.args, [
-          [t('inlineEdit.selectTaskToEdit')],
+          [ENGLISH['inlineEdit.selectTaskToEdit']],
         ]);
         assert(helper.stubs.showInputBox.notCalled);
         assert(tree.refresh.notCalled);
@@ -136,7 +135,7 @@ suite('InlineEditCommands Test Suite', () => {
 
       assert.deepStrictEqual(puts(mockAxios), [['/tasks/t1', { durum: 'tamamlandi' }]]);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('inlineEdit.taskStatusUpdated')],
+        [ENGLISH['inlineEdit.taskStatusUpdated']],
       ]);
       assert.deepStrictEqual(helper.stubs.executeCommand.args, [['gorev.refreshTasks']]);
       assert(tree.refresh.calledOnce);
@@ -184,7 +183,7 @@ suite('InlineEditCommands Test Suite', () => {
 
       assert.deepStrictEqual(puts(mockAxios), [['/tasks/t1', { oncelik: 'yuksek' }]]);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('inlineEdit.taskPriorityUpdated')],
+        [ENGLISH['inlineEdit.taskPriorityUpdated']],
       ]);
       assert(tree.refresh.calledOnce);
     });
@@ -236,7 +235,7 @@ suite('InlineEditCommands Test Suite', () => {
         await commands.get(commandId)();
 
         assert.deepStrictEqual(helper.stubs.showWarningMessage.args, [
-          [t('inlineEdit.selectTask')],
+          [ENGLISH['inlineEdit.selectTask']],
         ]);
         assert(helper.stubs.showQuickPick.notCalled);
         assert(helper.stubs.showInputBox.notCalled);

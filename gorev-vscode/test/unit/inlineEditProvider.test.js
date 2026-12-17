@@ -1,12 +1,9 @@
 const assert = require('assert');
-const path = require('path');
 const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
-const { initializeL10n } = require('../../dist/utils/l10n');
 const { InlineEditProvider } = require('../../dist/providers/inlineEditProvider');
 
-const ENGLISH = require('../../l10n/bundle.l10n.json');
-const EXTENSION_ROOT = path.resolve(__dirname, '../..');
+const ENGLISH = TestHelper.ENGLISH;
 
 const TASK = {
   id: 't1',
@@ -34,7 +31,6 @@ suite('InlineEditProvider Test Suite', () => {
     ({ client, mockAxios } = helper.createMockAPIClient());
     stubs = helper.setupCommonStubs();
     helper.stubExecuteCommand();
-    await initializeL10n({ extensionPath: EXTENSION_ROOT });
     provider = new InlineEditProvider(client);
   });
 

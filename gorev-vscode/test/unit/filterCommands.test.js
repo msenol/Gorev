@@ -1,9 +1,9 @@
 const assert = require('assert');
-const path = require('path');
 const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
 
-const { initializeL10n, t } = require('../../dist/utils/l10n');
+const ENGLISH = TestHelper.ENGLISH;
+
 const { registerFilterCommands } = require('../../dist/commands/filterCommands');
 
 suite('FilterCommands Test Suite', () => {
@@ -20,7 +20,6 @@ suite('FilterCommands Test Suite', () => {
     helper.setupCommonStubs();
 
     ({ client, mockAxios } = helper.createMockAPIClient());
-    await initializeL10n({ extensionPath: path.resolve(__dirname, '../..') });
 
     commands = helper.captureCommands();
     providers = helper.fakeProviders();
@@ -87,7 +86,7 @@ suite('FilterCommands Test Suite', () => {
         [{ showAllProjects: false, durum: 'beklemede' }],
       ]);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('filter.showingActiveProject')],
+        [ENGLISH['filter.showingActiveProject']],
       ]);
     });
 
@@ -100,7 +99,7 @@ suite('FilterCommands Test Suite', () => {
         [{ showAllProjects: true }],
       ]);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('filter.showingAllProjects')],
+        [ENGLISH['filter.showingAllProjects']],
       ]);
     });
   });
@@ -118,7 +117,7 @@ suite('FilterCommands Test Suite', () => {
         commands.get(commandId)();
 
         assert.deepStrictEqual(providers.gorevTreeProvider.updateFilter.args, [[filter]]);
-        assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [[t(messageKey)]]);
+        assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [[ENGLISH[messageKey]]]);
       });
     }
   });
@@ -134,7 +133,7 @@ suite('FilterCommands Test Suite', () => {
 
       assert.deepStrictEqual(providers.gorevTreeProvider.updateFilter.args, [[{ projeId: 'p1' }]]);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('filter.showingActiveProject')],
+        [ENGLISH['filter.showingActiveProject']],
       ]);
     });
 
@@ -145,7 +144,7 @@ suite('FilterCommands Test Suite', () => {
 
       assert(providers.gorevTreeProvider.updateFilter.notCalled);
       assert.deepStrictEqual(helper.stubs.showWarningMessage.args, [
-        [t('filter.activeProjectNotFound')],
+        [ENGLISH['filter.activeProjectNotFound']],
       ]);
     });
 
@@ -156,7 +155,7 @@ suite('FilterCommands Test Suite', () => {
 
       assert(providers.gorevTreeProvider.updateFilter.notCalled);
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        [t('filter.activeProjectFetchFailed')],
+        [ENGLISH['filter.activeProjectFetchFailed']],
       ]);
     });
   });
@@ -171,7 +170,7 @@ suite('FilterCommands Test Suite', () => {
         [{ tags: ['urgent'] }],
       ]);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('filter.showingTagged', 'urgent')],
+        [ENGLISH['filter.showingTagged'].replace('{0}', 'urgent')],
       ]);
     });
 

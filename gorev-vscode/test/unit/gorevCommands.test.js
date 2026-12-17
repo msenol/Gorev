@@ -1,10 +1,10 @@
 const assert = require('assert');
-const path = require('path');
 const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
+
+const ENGLISH = TestHelper.ENGLISH;
 const { createFakeWebviewPanel } = require('../utils/fakeWebviewPanel');
 
-const { initializeL10n, t } = require('../../dist/utils/l10n');
 const { COMMANDS } = require('../../dist/utils/constants');
 const { registerGorevCommands } = require('../../dist/commands/gorevCommands');
 const { TaskDetailPanel } = require('../../dist/ui/taskDetailPanel');
@@ -57,7 +57,6 @@ suite('GorevCommands Test Suite', () => {
     helper.stubExecuteCommand();
 
     ({ client, mockAxios } = helper.createMockAPIClient());
-    await initializeL10n({ extensionPath: path.resolve(__dirname, '../..') });
 
     commands = helper.captureCommands();
     providers = helper.fakeProviders();
@@ -106,7 +105,7 @@ suite('GorevCommands Test Suite', () => {
 
       assert(providers.gorevTreeProvider.refresh.calledOnce);
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        [`${t('error.refreshTasks')}: Error: offline`],
+        [`${ENGLISH['error.refreshTasks']}: Error: offline`],
       ]);
     });
   });
@@ -132,7 +131,7 @@ suite('GorevCommands Test Suite', () => {
 
       assert.strictEqual(
         vscode.window.createWebviewPanel.firstCall.args[1],
-        t('taskDetail.taskTitle', 'Release notes')
+        ENGLISH['taskDetail.taskTitle'].replace('{0}', 'Release notes')
       );
       assert.strictEqual(requests(mockAxios, 'get', '/tasks/t1').length, 1);
     });
@@ -143,7 +142,9 @@ suite('GorevCommands Test Suite', () => {
       await commands.get(COMMANDS.SHOW_TASK_DETAIL)(treeItem());
 
       // The panel reports the failure itself; the command has nothing to add
-      assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [[t('taskDetail.loadFailed')]]);
+      assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
+        [ENGLISH['taskDetail.loadFailed']],
+      ]);
       assert.strictEqual(panel.webview.html, '');
     });
   });
@@ -157,7 +158,7 @@ suite('GorevCommands Test Suite', () => {
 
       assert.deepStrictEqual(bodies(mockAxios, 'put', '/tasks/t1'), [{ durum: 'devam_ediyor' }]);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('success.taskStatusUpdated')],
+        [ENGLISH['success.taskStatusUpdated']],
       ]);
       assert(providers.gorevTreeProvider.refresh.calledOnce);
     });
@@ -179,7 +180,7 @@ suite('GorevCommands Test Suite', () => {
       await commands.get(COMMANDS.UPDATE_TASK_STATUS)(treeItem());
 
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        [`${t('error.updateTaskStatus')}: cannot update`],
+        [`${ENGLISH['error.updateTaskStatus']}: cannot update`],
       ]);
       assert(providers.gorevTreeProvider.refresh.notCalled);
     });
@@ -187,19 +188,23 @@ suite('GorevCommands Test Suite', () => {
 
   suite('deleting', () => {
     test('asks for confirmation before deleting', async () => {
-      helper.stubs.showWarningMessage.onFirstCall().resolves(t('confirm.no'));
+      helper.stubs.showWarningMessage.onFirstCall().resolves(ENGLISH['confirm.no']);
 
       await commands.get(COMMANDS.DELETE_TASK)(treeItem());
 
       assert.deepStrictEqual(helper.stubs.showWarningMessage.args, [
-        [t('confirm.deleteTask', 'Release notes'), t('confirm.yes'), t('confirm.no')],
+        [
+          ENGLISH['confirm.deleteTask'].replace('{0}', 'Release notes'),
+          ENGLISH['confirm.yes'],
+          ENGLISH['confirm.no'],
+        ],
       ]);
       assert.strictEqual(mockAxios.history.delete.length, 0);
     });
 
     test('deletes a confirmed task and refreshes the tree', async () => {
       mockAxios.onDelete('/tasks/t1').reply(200, { success: true });
-      helper.stubs.showWarningMessage.onFirstCall().resolves(t('confirm.yes'));
+      helper.stubs.showWarningMessage.onFirstCall().resolves(ENGLISH['confirm.yes']);
 
       await commands.get(COMMANDS.DELETE_TASK)(treeItem());
 
@@ -208,19 +213,19 @@ suite('GorevCommands Test Suite', () => {
         ['/tasks/t1']
       );
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('success.taskDeleted')],
+        [ENGLISH['success.taskDeleted']],
       ]);
       assert(providers.gorevTreeProvider.refresh.calledOnce);
     });
 
     test('shows the error of the server', async () => {
       mockAxios.onDelete('/tasks/t1').reply(500, { error: true, message: 'has subtasks' });
-      helper.stubs.showWarningMessage.onFirstCall().resolves(t('confirm.yes'));
+      helper.stubs.showWarningMessage.onFirstCall().resolves(ENGLISH['confirm.yes']);
 
       await commands.get(COMMANDS.DELETE_TASK)(treeItem());
 
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        [`${t('error.deleteTask')}: has subtasks`],
+        [`${ENGLISH['error.deleteTask']}: has subtasks`],
       ]);
     });
   });
@@ -233,8 +238,8 @@ suite('GorevCommands Test Suite', () => {
       await command(treeItem());
 
       const options = helper.stubs.showInputBox.firstCall.args[0];
-      assert.strictEqual(options.prompt, t('input.subtaskTitle'));
-      assert.strictEqual(options.validateInput('  '), t('validation.subtaskTitleRequired'));
+      assert.strictEqual(options.prompt, ENGLISH['input.subtaskTitle']);
+      assert.strictEqual(options.validateInput('  '), ENGLISH['validation.subtaskTitleRequired']);
       assert.strictEqual(options.validateInput('Title'), null);
       assert.strictEqual(mockAxios.history.post.length, 0);
     });
@@ -251,7 +256,7 @@ suite('GorevCommands Test Suite', () => {
         { title: 'Draft the notes', description: 'First pass', priority: 'yuksek' },
       ]);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('success.subtaskCreated')],
+        [ENGLISH['success.subtaskCreated']],
       ]);
       assert(providers.gorevTreeProvider.refresh.calledOnce);
     });
@@ -299,13 +304,13 @@ suite('GorevCommands Test Suite', () => {
 
       assert.deepStrictEqual(
         options.items.map((item) => item.label),
-        [t('parent.noParent'), 'Same project']
+        [ENGLISH['parent.noParent'], 'Same project']
       );
       assert.deepStrictEqual(bodies(mockAxios, 'put', '/tasks/t1/parent'), [
         { new_parent_id: 't3' },
       ]);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('success.parentChanged')],
+        [ENGLISH['success.parentChanged']],
       ]);
       assert(providers.gorevTreeProvider.refresh.calledOnce);
     });
@@ -354,7 +359,7 @@ suite('GorevCommands Test Suite', () => {
       await commands.get(COMMANDS.CHANGE_PARENT)(treeItem());
 
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        [`${t('error.changeParent')}: no list`],
+        [`${ENGLISH['error.changeParent']}: no list`],
       ]);
     });
   });
@@ -367,7 +372,7 @@ suite('GorevCommands Test Suite', () => {
 
       assert.deepStrictEqual(bodies(mockAxios, 'put', '/tasks/t1/parent'), [{ new_parent_id: '' }]);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('success.taskIsRootNow')],
+        [ENGLISH['success.taskIsRootNow']],
       ]);
       assert(providers.gorevTreeProvider.refresh.calledOnce);
     });
@@ -378,7 +383,7 @@ suite('GorevCommands Test Suite', () => {
       await commands.get(COMMANDS.REMOVE_PARENT)({ task: treeItem().task });
 
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        [`${t('error.removeParent')}: no parent`],
+        [`${ENGLISH['error.removeParent']}: no parent`],
       ]);
     });
   });
@@ -402,12 +407,12 @@ suite('GorevCommands Test Suite', () => {
         options.items.map((item) => item.label),
         ['○ Other project', '✓ Done already']
       );
-      assert.strictEqual(options.items[1].description, t('status.completed'));
+      assert.strictEqual(options.items[1].description, ENGLISH['status.completed']);
       assert.deepStrictEqual(bodies(mockAxios, 'post', '/tasks/t1/dependencies'), [
         { kaynak_id: 't4', baglanti_tipi: 'bagimli' },
       ]);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('success.dependencyAdded')],
+        [ENGLISH['success.dependencyAdded']],
       ]);
       assert(providers.gorevTreeProvider.refresh.calledOnce);
     });
@@ -418,7 +423,7 @@ suite('GorevCommands Test Suite', () => {
       await commands.get(COMMANDS.ADD_DEPENDENCY)({ task: treeItem().task });
 
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('info.noTasksForDependency')],
+        [ENGLISH['info.noTasksForDependency']],
       ]);
       assert.strictEqual(mockAxios.history.post.length, 0);
     });
@@ -429,7 +434,7 @@ suite('GorevCommands Test Suite', () => {
       await commands.get(COMMANDS.ADD_DEPENDENCY)(treeItem());
 
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        [`${t('error.addDependency')}: no list`],
+        [`${ENGLISH['error.addDependency']}: no list`],
       ]);
     });
   });

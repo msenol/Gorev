@@ -1,9 +1,9 @@
 const assert = require('assert');
-const path = require('path');
 const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
 
-const { initializeL10n, t } = require('../../dist/utils/l10n');
+const ENGLISH = TestHelper.ENGLISH;
+
 const { COMMANDS } = require('../../dist/utils/constants');
 const { registerEnhancedGorevCommands } = require('../../dist/commands/enhancedGorevCommands');
 
@@ -39,7 +39,6 @@ suite('EnhancedGorevCommands Test Suite', () => {
     helper.setupCommonStubs();
 
     ({ client, mockAxios } = helper.createMockAPIClient());
-    await initializeL10n({ extensionPath: path.resolve(__dirname, '../..') });
 
     commands = helper.captureCommands();
     const providers = helper.fakeProviders();
@@ -98,12 +97,12 @@ suite('EnhancedGorevCommands Test Suite', () => {
       await commands.get(COMMANDS.SET_GROUPING)();
 
       assert.deepStrictEqual(labels(offered[0]), [
-        t('grouping.none'),
-        t('grouping.byStatus'),
-        t('grouping.byPriority'),
-        t('grouping.byProject'),
-        t('grouping.byTag'),
-        t('grouping.byDueDate'),
+        ENGLISH['grouping.none'],
+        ENGLISH['grouping.byStatus'],
+        ENGLISH['grouping.byPriority'],
+        ENGLISH['grouping.byProject'],
+        ENGLISH['grouping.byTag'],
+        ENGLISH['grouping.byDueDate'],
       ]);
       assert.deepStrictEqual(tree.setGrouping.args, [[offered[0][3].value]]);
     });
@@ -125,13 +124,16 @@ suite('EnhancedGorevCommands Test Suite', () => {
       await commands.get(COMMANDS.SET_SORTING)();
 
       assert.deepStrictEqual(labels(criteria[0]), [
-        t('sorting.byTitle'),
-        t('sorting.byPriority'),
-        t('sorting.byDueDate'),
-        t('sorting.byCreatedDate'),
-        t('sorting.byStatus'),
+        ENGLISH['sorting.byTitle'],
+        ENGLISH['sorting.byPriority'],
+        ENGLISH['sorting.byDueDate'],
+        ENGLISH['sorting.byCreatedDate'],
+        ENGLISH['sorting.byStatus'],
       ]);
-      assert.deepStrictEqual(labels(orders[0]), [t('sorting.ascending'), t('sorting.descending')]);
+      assert.deepStrictEqual(labels(orders[0]), [
+        ENGLISH['sorting.ascending'],
+        ENGLISH['sorting.descending'],
+      ]);
       assert.deepStrictEqual(tree.setSorting.args, [[criteria[0][2].value, false]]);
     });
 
@@ -174,7 +176,7 @@ suite('EnhancedGorevCommands Test Suite', () => {
 
       assert.deepStrictEqual(
         labels(offered[0]),
-        actions.map(([, key]) => t(key))
+        actions.map(([, key]) => ENGLISH[key])
       );
     });
 
@@ -194,7 +196,7 @@ suite('EnhancedGorevCommands Test Suite', () => {
 
       assert.strictEqual(
         helper.stubs.showInputBox.firstCall.args[0].prompt,
-        t('filter.searchPrompt')
+        ENGLISH['filter.searchPrompt']
       );
       assert.deepStrictEqual(tree.updateFilter.args, [[{ searchQuery: 'login' }]]);
     });
@@ -209,9 +211,9 @@ suite('EnhancedGorevCommands Test Suite', () => {
       assert.deepStrictEqual(
         statuses[0].map((item) => [item.label, item.picked]),
         [
-          [t('status.pending'), true],
-          [t('status.inProgress'), true],
-          [t('status.completed'), false],
+          [ENGLISH['status.pending'], true],
+          [ENGLISH['status.inProgress'], true],
+          [ENGLISH['status.completed'], false],
         ]
       );
       assert.deepStrictEqual(tree.updateFilter.args, [[{ durum: 'devam_ediyor' }]]);
@@ -224,9 +226,9 @@ suite('EnhancedGorevCommands Test Suite', () => {
       await commands.get(COMMANDS.FILTER_TASKS)();
 
       assert.deepStrictEqual(labels(priorities[0]), [
-        t('priority.high'),
-        t('priority.medium'),
-        t('priority.low'),
+        ENGLISH['priority.high'],
+        ENGLISH['priority.medium'],
+        ENGLISH['priority.low'],
       ]);
       assert.deepStrictEqual(tree.updateFilter.args, [[{ oncelik: 'dusuk' }]]);
     });
@@ -311,7 +313,9 @@ suite('EnhancedGorevCommands Test Suite', () => {
       commands.get(COMMANDS.CLEAR_FILTER)();
 
       assert.deepStrictEqual(tree.updateFilter.args, [[{}]]);
-      assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [[t('filter.cleared')]]);
+      assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
+        [ENGLISH['filter.cleared']],
+      ]);
     });
   });
 
@@ -330,7 +334,7 @@ suite('EnhancedGorevCommands Test Suite', () => {
         ['showCompleted', false, vscode.ConfigurationTarget.Global],
       ]);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('toggle.hidingCompleted')],
+        [ENGLISH['toggle.hidingCompleted']],
       ]);
     });
 
@@ -341,7 +345,7 @@ suite('EnhancedGorevCommands Test Suite', () => {
 
       assert.strictEqual(config.update.args[0][1], true);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('toggle.showingCompleted')],
+        [ENGLISH['toggle.showingCompleted']],
       ]);
     });
   });
@@ -353,7 +357,7 @@ suite('EnhancedGorevCommands Test Suite', () => {
       commands.get(COMMANDS.SELECT_ALL)();
 
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('selectAll.currentlySelected', { count: '2' })],
+        [ENGLISH['selectAll.currentlySelected'].replace('{count}', '2')],
       ]);
     });
 
@@ -362,7 +366,7 @@ suite('EnhancedGorevCommands Test Suite', () => {
 
       assert(tree.clearSelection.calledOnce);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('selectAll.allCleared')],
+        [ENGLISH['selectAll.allCleared']],
       ]);
     });
   });
@@ -373,7 +377,9 @@ suite('EnhancedGorevCommands Test Suite', () => {
 
       await commands.get(COMMANDS.BULK_UPDATE_STATUS)();
 
-      assert.deepStrictEqual(helper.stubs.showWarningMessage.args, [[t('bulk.noTasksSelected')]]);
+      assert.deepStrictEqual(helper.stubs.showWarningMessage.args, [
+        [ENGLISH['bulk.noTasksSelected']],
+      ]);
       assert.strictEqual(mockAxios.history.put.length, 0);
     });
 
@@ -395,7 +401,11 @@ suite('EnhancedGorevCommands Test Suite', () => {
         [{ increment: 50, message: '2/2' }],
       ]);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('bulk.updatedTasks', '2', t('status.inProgress'))],
+        [
+          ENGLISH['bulk.updatedTasks']
+            .replace('{0}', '2')
+            .replace('{1}', ENGLISH['status.inProgress']),
+        ],
       ]);
       assert(tree.refresh.calledOnce);
     });
@@ -421,7 +431,7 @@ suite('EnhancedGorevCommands Test Suite', () => {
       await commands.get(COMMANDS.BULK_UPDATE_STATUS)();
 
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        [t('bulk.failedToUpdate', 'API Error 500 at /tasks/a: locked')],
+        [ENGLISH['bulk.failedToUpdate'].replace('{0}', 'API Error 500 at /tasks/a: locked')],
       ]);
       assert(helper.stubs.showInformationMessage.notCalled);
       assert(tree.refresh.notCalled);
@@ -434,18 +444,24 @@ suite('EnhancedGorevCommands Test Suite', () => {
 
       await commands.get(COMMANDS.BULK_DELETE)();
 
-      assert.deepStrictEqual(helper.stubs.showWarningMessage.args, [[t('bulk.noTasksSelected')]]);
+      assert.deepStrictEqual(helper.stubs.showWarningMessage.args, [
+        [ENGLISH['bulk.noTasksSelected']],
+      ]);
       assert.strictEqual(mockAxios.history.delete.length, 0);
     });
 
     test('asks before deleting and keeps the tasks when declined', async () => {
       tree.getSelectedTasks.returns(TASKS);
-      helper.stubs.showWarningMessage.onFirstCall().resolves(t('confirm.no'));
+      helper.stubs.showWarningMessage.onFirstCall().resolves(ENGLISH['confirm.no']);
 
       await commands.get(COMMANDS.BULK_DELETE)();
 
       assert.deepStrictEqual(helper.stubs.showWarningMessage.args, [
-        [t('bulk.deleteConfirm', '2'), t('confirm.yes'), t('confirm.no')],
+        [
+          ENGLISH['bulk.deleteConfirm'].replace('{0}', '2'),
+          ENGLISH['confirm.yes'],
+          ENGLISH['confirm.no'],
+        ],
       ]);
       assert.strictEqual(mockAxios.history.delete.length, 0);
     });
@@ -454,7 +470,7 @@ suite('EnhancedGorevCommands Test Suite', () => {
       const progress = helper.stubProgress();
       tree.getSelectedTasks.returns(TASKS);
       mockAxios.onDelete(/\/tasks\/[ab]$/).reply(200, { success: true });
-      helper.stubs.showWarningMessage.onFirstCall().resolves(t('confirm.yes'));
+      helper.stubs.showWarningMessage.onFirstCall().resolves(ENGLISH['confirm.yes']);
 
       await commands.get(COMMANDS.BULK_DELETE)();
 
@@ -463,7 +479,7 @@ suite('EnhancedGorevCommands Test Suite', () => {
         ['/tasks/a', '/tasks/b']
       );
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('bulk.deletedTasks', '2')],
+        [ENGLISH['bulk.deletedTasks'].replace('{0}', '2')],
       ]);
       assert(tree.refresh.calledOnce);
     });
@@ -472,12 +488,12 @@ suite('EnhancedGorevCommands Test Suite', () => {
       const progress = helper.stubProgress();
       tree.getSelectedTasks.returns(TASKS);
       mockAxios.onDelete('/tasks/a').reply(500, { error: true, message: 'has subtasks' });
-      helper.stubs.showWarningMessage.onFirstCall().resolves(t('confirm.yes'));
+      helper.stubs.showWarningMessage.onFirstCall().resolves(ENGLISH['confirm.yes']);
 
       await commands.get(COMMANDS.BULK_DELETE)();
 
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        [t('bulk.failedToDelete', 'API Error 500 at /tasks/a: has subtasks')],
+        [ENGLISH['bulk.failedToDelete'].replace('{0}', 'API Error 500 at /tasks/a: has subtasks')],
       ]);
       assert(helper.stubs.showInformationMessage.notCalled);
       assert.strictEqual(mockAxios.history.delete.length, 1);

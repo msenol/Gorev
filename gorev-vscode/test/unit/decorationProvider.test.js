@@ -1,13 +1,11 @@
 const assert = require('assert');
-const path = require('path');
 const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
-const { initializeL10n } = require('../../dist/utils/l10n');
 const { TaskDecorationProvider } = require('../../dist/providers/decorationProvider');
 const { TaskTreeViewItem } = require('../../dist/providers/enhancedGorevTreeProvider');
 const { COLORS } = require('../../dist/utils/constants');
 
-const ENGLISH = require('../../l10n/bundle.l10n.json');
+const ENGLISH = TestHelper.ENGLISH;
 
 function isoDate(daysFromToday) {
   const date = new Date();
@@ -41,7 +39,6 @@ suite('DecorationProvider Test Suite', () => {
   setup(async () => {
     helper = new TestHelper();
     provider = new TaskDecorationProvider();
-    await initializeL10n({ extensionPath: path.resolve(__dirname, '../..') });
   });
 
   teardown(() => {

@@ -1,13 +1,10 @@
 const assert = require('assert');
-const path = require('path');
 const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
 const { createFakeWebviewPanel, lastPosted } = require('../utils/fakeWebviewPanel');
-const { initializeL10n } = require('../../dist/utils/l10n');
 const { TemplateWizard } = require('../../dist/ui/templateWizard');
 
-const ENGLISH = require('../../l10n/bundle.l10n.json');
-const EXTENSION_ROOT = path.resolve(__dirname, '../..');
+const ENGLISH = TestHelper.ENGLISH;
 
 // The shape the server answers with
 const TEMPLATES = [
@@ -53,7 +50,6 @@ suite('TemplateWizard Test Suite', () => {
     stubs = helper.setupCommonStubs();
     helper.stubExecuteCommand();
     panel = createFakeWebviewPanel(sandbox);
-    await initializeL10n({ extensionPath: EXTENSION_ROOT });
     mockAxios.onGet('/templates').reply(200, { success: true, data: TEMPLATES });
   });
 
@@ -63,7 +59,7 @@ suite('TemplateWizard Test Suite', () => {
   });
 
   function show(templateId) {
-    return TemplateWizard.show(client, vscode.Uri.file(EXTENSION_ROOT), templateId);
+    return TemplateWizard.show(client, vscode.Uri.file(TestHelper.EXTENSION_ROOT), templateId);
   }
 
   suite('show', () => {

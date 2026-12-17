@@ -1,15 +1,12 @@
 const assert = require('assert');
-const path = require('path');
 const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
 const { createFakeWebviewPanel } = require('../utils/fakeWebviewPanel');
 
-const { initializeL10n } = require('../../dist/utils/l10n');
 const { registerCommands } = require('../../dist/commands');
 const { registerDebugCommands } = require('../../dist/commands/debugCommands');
 const { registerMCPDebugCommands } = require('../../dist/commands/mcpDebugCommands');
 
-const EXTENSION_ROOT = path.resolve(__dirname, '../..');
 const MANIFEST = require('../../package.json');
 const SUMMARY = {
   total_tasks: 12,
@@ -45,7 +42,6 @@ suite('Commands Test Suite', () => {
     helper.stubExecuteCommand();
 
     ({ client, mockAxios } = helper.createMockAPIClient());
-    await initializeL10n({ extensionPath: EXTENSION_ROOT });
 
     commands = helper.captureCommands();
     helper.fakeStatusBarItems();

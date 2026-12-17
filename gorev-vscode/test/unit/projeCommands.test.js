@@ -1,9 +1,9 @@
 const assert = require('assert');
-const path = require('path');
 const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
 
-const { initializeL10n, t } = require('../../dist/utils/l10n');
+const ENGLISH = TestHelper.ENGLISH;
+
 const { COMMANDS } = require('../../dist/utils/constants');
 const { registerProjeCommands } = require('../../dist/commands/projeCommands');
 const { RefreshManager, RefreshTarget } = require('../../dist/managers/refreshManager');
@@ -38,7 +38,6 @@ suite('ProjeCommands Test Suite', () => {
     helper.setupCommonStubs();
 
     ({ client, mockAxios } = helper.createMockAPIClient());
-    await initializeL10n({ extensionPath: path.resolve(__dirname, '../..') });
 
     commands = helper.captureCommands();
     providers = helper.fakeProviders();
@@ -65,8 +64,8 @@ suite('ProjeCommands Test Suite', () => {
       await commands.get(COMMANDS.CREATE_PROJECT)();
 
       const options = helper.stubs.showInputBox.firstCall.args[0];
-      assert.strictEqual(options.prompt, t('project.namePrompt'));
-      assert.strictEqual(options.validateInput('  '), t('project.nameRequired'));
+      assert.strictEqual(options.prompt, ENGLISH['project.namePrompt']);
+      assert.strictEqual(options.validateInput('  '), ENGLISH['project.nameRequired']);
       assert.strictEqual(options.validateInput('Web'), null);
       assert.strictEqual(mockAxios.history.post.length, 0);
     });
@@ -83,7 +82,7 @@ suite('ProjeCommands Test Suite', () => {
         [['/projects', { isim: 'Web', tanim: 'The site' }]]
       );
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('project.createdSuccess')],
+        [ENGLISH['project.createdSuccess']],
       ]);
       assert(providers.projeTreeProvider.refresh.calledOnce);
     });
@@ -106,7 +105,7 @@ suite('ProjeCommands Test Suite', () => {
       await commands.get(COMMANDS.CREATE_PROJECT)();
 
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        [t('project.createFailed', 'exists')],
+        [ENGLISH['project.createFailed'].replace('{0}', 'exists')],
       ]);
       assert(providers.projeTreeProvider.refresh.notCalled);
     });
@@ -123,7 +122,7 @@ suite('ProjeCommands Test Suite', () => {
         ['/projects/p1/activate']
       );
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('project.nowActive', 'Web')],
+        [ENGLISH['project.nowActive'].replace('{0}', 'Web')],
       ]);
       assert(providers.projeTreeProvider.refresh.calledOnce);
       assert(providers.gorevTreeProvider.refresh.calledOnce);
@@ -132,14 +131,14 @@ suite('ProjeCommands Test Suite', () => {
 
     test('offers to deactivate the project that is already active', async () => {
       mockAxios.onDelete('/active-project').reply(200, { success: true });
-      helper.stubs.showQuickPick.onFirstCall().resolves(t('project.deactivateOption'));
+      helper.stubs.showQuickPick.onFirstCall().resolves(ENGLISH['project.deactivateOption']);
 
       await commands.get(COMMANDS.SET_ACTIVE_PROJECT)(projectItem(WEB, true));
 
       assert.deepStrictEqual(helper.stubs.showQuickPick.args, [
         [
-          [t('project.deactivateOption'), t('project.cancelOption')],
-          { placeHolder: t('project.alreadyActivePrompt') },
+          [ENGLISH['project.deactivateOption'], ENGLISH['project.cancelOption']],
+          { placeHolder: ENGLISH['project.alreadyActivePrompt'] },
         ],
       ]);
       assert.deepStrictEqual(
@@ -147,12 +146,12 @@ suite('ProjeCommands Test Suite', () => {
         ['/active-project']
       );
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('project.deactivated')],
+        [ENGLISH['project.deactivated']],
       ]);
     });
 
     test('keeps the active project when the offer is cancelled', async () => {
-      helper.stubs.showQuickPick.onFirstCall().resolves(t('project.cancelOption'));
+      helper.stubs.showQuickPick.onFirstCall().resolves(ENGLISH['project.cancelOption']);
 
       await commands.get(COMMANDS.SET_ACTIVE_PROJECT)(projectItem(WEB, true));
 
@@ -172,17 +171,17 @@ suite('ProjeCommands Test Suite', () => {
       assert.deepStrictEqual(
         items.map((item) => [item.label, item.description, item.detail]),
         [
-          ['Web', t('project.taskCount', '3'), undefined],
-          ['API', t('project.taskCount', '0'), undefined],
+          ['Web', ENGLISH['project.taskCount'].replace('{0}', '3'), undefined],
+          ['API', ENGLISH['project.taskCount'].replace('{0}', '0'), undefined],
         ]
       );
-      assert.strictEqual(options.placeHolder, t('project.selectToActivate'));
+      assert.strictEqual(options.placeHolder, ENGLISH['project.selectToActivate']);
       assert.deepStrictEqual(
         mockAxios.history.put.map((r) => r.url),
         ['/projects/p2/activate']
       );
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        [t('project.nowActive', 'API')],
+        [ENGLISH['project.nowActive'].replace('{0}', 'API')],
       ]);
     });
 
@@ -192,7 +191,7 @@ suite('ProjeCommands Test Suite', () => {
       await commands.get(COMMANDS.SET_ACTIVE_PROJECT)();
 
       assert.deepStrictEqual(helper.stubs.showWarningMessage.args, [
-        [t('project.noProjectsFound')],
+        [ENGLISH['project.noProjectsFound']],
       ]);
       assert(helper.stubs.showQuickPick.notCalled);
     });
@@ -213,7 +212,7 @@ suite('ProjeCommands Test Suite', () => {
       await commands.get(COMMANDS.SET_ACTIVE_PROJECT)(projectItem(WEB));
 
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        [t('project.updateActiveFailed', 'locked')],
+        [ENGLISH['project.updateActiveFailed'].replace('{0}', 'locked')],
       ]);
       assert(providers.projeTreeProvider.refresh.notCalled);
     });
@@ -239,7 +238,9 @@ suite('ProjeCommands Test Suite', () => {
       await commands.get(COMMANDS.REFRESH_PROJECTS)();
 
       assert(provider.refresh.calledOnce);
-      assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [[t('project.refreshed')]]);
+      assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
+        [ENGLISH['project.refreshed']],
+      ]);
     });
   });
 });

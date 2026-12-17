@@ -1,13 +1,10 @@
 const assert = require('assert');
-const path = require('path');
 const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
-const { initializeL10n } = require('../../dist/utils/l10n');
 const { StatusBarManager } = require('../../dist/ui/statusBar');
 const { COMMANDS } = require('../../dist/utils/constants');
 
-const ENGLISH = require('../../l10n/bundle.l10n.json');
-const EXTENSION_ROOT = path.resolve(__dirname, '../..');
+const ENGLISH = TestHelper.ENGLISH;
 
 function color(item) {
   return item.backgroundColor && item.backgroundColor.id;
@@ -21,7 +18,6 @@ suite('StatusBar Test Suite', () => {
   setup(async () => {
     helper = new TestHelper();
     items = helper.fakeStatusBarItems();
-    await initializeL10n({ extensionPath: EXTENSION_ROOT });
     manager = new StatusBarManager();
   });
 

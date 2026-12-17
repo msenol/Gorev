@@ -1,14 +1,11 @@
 const assert = require('assert');
-const path = require('path');
 const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
-const { initializeL10n } = require('../../dist/utils/l10n');
 const { DragDropController } = require('../../dist/providers/dragDropController');
 const { GroupingStrategy } = require('../../dist/models/treeModels');
 const { DragDataType } = require('../../dist/utils/dragDropTypes');
 
-const ENGLISH = require('../../l10n/bundle.l10n.json');
-const EXTENSION_ROOT = path.resolve(__dirname, '../..');
+const ENGLISH = TestHelper.ENGLISH;
 
 function task(id, overrides = {}) {
   return {
@@ -48,7 +45,6 @@ suite('DragDropController Test Suite', () => {
     sandbox = helper.sandbox;
     ({ client, mockAxios } = helper.createMockAPIClient());
     stubs = helper.setupCommonStubs();
-    await initializeL10n({ extensionPath: EXTENSION_ROOT });
     controller = new DragDropController(client);
   });
 

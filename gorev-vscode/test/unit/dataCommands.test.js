@@ -4,8 +4,7 @@ const os = require('os');
 const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
 
-const { initializeL10n } = require('../../dist/utils/l10n');
-const ENGLISH = require('../../l10n/bundle.l10n.json');
+const ENGLISH = TestHelper.ENGLISH;
 const { COMMANDS } = require('../../dist/utils/constants');
 const dataCommands = require('../../dist/commands/dataCommands');
 const { ImportWizard } = require('../../dist/ui/importWizard');
@@ -39,8 +38,6 @@ suite('DataCommands Test Suite', () => {
 
     ({ client: mockApiClient, mockAxios } = helper.createMockAPIClient());
     helper.setupMockAPIClient(mockAxios);
-
-    await initializeL10n({ extensionPath: path.resolve(__dirname, '../..') });
 
     commands = helper.captureCommands();
     mockContext = helper.createMockContext();
