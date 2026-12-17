@@ -13,6 +13,7 @@ import (
 	"github.com/msenol/gorev/internal/gorev"
 	mcphandlers "github.com/msenol/gorev/internal/mcp"
 	testinghelpers "github.com/msenol/gorev/internal/testing"
+	"github.com/stretchr/testify/require"
 )
 
 // setupTestDB creates a test database, closes it when the test ends and
@@ -27,6 +28,49 @@ func setupTestDB(t *testing.T) *gorev.VeriYonetici {
 	veriYonetici, cleanup := testinghelpers.SetupTestDatabase(t, config)
 	t.Cleanup(cleanup)
 	return veriYonetici
+}
+
+// setupTestDBOnFile creates a test database on disk and closes it when the test
+// ends. An import reads back what it wrote from several pooled connections,
+// which a ":memory:" database gives a database of their own.
+func setupTestDBOnFile(t *testing.T) *gorev.VeriYonetici {
+	config := &testinghelpers.TestDatabaseConfig{
+		UseTempFile:     true,
+		MigrationsPath:  constants.TestMigrationsPathIntegration,
+		CreateTemplates: true,
+		InitializeI18n:  true,
+	}
+	veriYonetici, cleanup := testinghelpers.SetupTestDatabase(t, config)
+	t.Cleanup(cleanup)
+	return veriYonetici
+}
+
+// TestGorevImportWithNewIDsKeepsTheShapeOfTheFile imports, through the import
+// tool and with its default options, a file the export tool wrote: the tasks
+// are in their project, the subtask under its parent, the tags on their tasks
+// and the dependency between the two, and no ID of the file is used again.
+func TestGorevImportWithNewIDsKeepsTheShapeOfTheFile(t *testing.T) {
+	source := setupTestDBOnFile(t)
+	shape := testinghelpers.SeedExportShape(t, source)
+	exportPath := filepath.Join(t.TempDir(), "shape_export.json")
+
+	result, err := mcphandlers.YeniHandlers(gorev.YeniIsYonetici(source)).GorevExport(map[string]interface{}{"output_path": exportPath})
+	require.NoError(t, err)
+	require.False(t, result.IsError, result.Content)
+
+	target := setupTestDBOnFile(t)
+	result, err = mcphandlers.YeniHandlers(gorev.YeniIsYonetici(target)).GorevImport(map[string]interface{}{"file_path": exportPath})
+	require.NoError(t, err)
+	require.False(t, result.IsError, result.Content)
+
+	// The shape of the file, under the project the import created, and no ID of
+	// the file used again
+	projeler, err := target.ProjeleriGetir(context.Background())
+	require.NoError(t, err)
+	require.Len(t, projeler, 1)
+	for _, id := range testinghelpers.ShapeIDsInWorkspace(t, target, projeler[0].ID) {
+		require.NotContains(t, shape.IDs(), id, "an ID of the file is used again")
+	}
 }
 
 func TestGorevExportMCPTool(t *testing.T) {

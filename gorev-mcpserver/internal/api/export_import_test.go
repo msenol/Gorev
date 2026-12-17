@@ -130,7 +130,7 @@ func TestImportDryRunReportsTheFileAndChangesNothing(t *testing.T) {
 func TestImportReadsTheFileIntoAnEmptyWorkspace(t *testing.T) {
 	source, vy := setupContractTestServer(t)
 	proje := kaydetProje(t, vy, "Proje A")
-	kaydetGorev(t, vy, proje, "First", "", constants.TaskStatusPending, constants.PriorityMedium)
+	kaydetGorev(t, vy, proje, "First", "", constants.TaskStatusPending, constants.PriorityMedium, "acil")
 	kaydetGorev(t, vy, proje, "Second", "", constants.TaskStatusPending, constants.PriorityMedium)
 	file := exportWorkspace(t, source)
 
@@ -145,10 +145,49 @@ func TestImportReadsTheFileIntoAnEmptyWorkspace(t *testing.T) {
 	assert.Equal(t, 1, result.TotalProjects)
 	assert.Equal(t, 2, result.ImportedTasks)
 	assert.Equal(t, 1, result.ImportedProjects)
+	assert.Equal(t, 1, result.ImportedTags)
 	assert.Empty(t, result.Errors)
 
 	_, tasks, _ := callTasks(t, target, "GET", "/api/v1/tasks", nil)
 	assert.ElementsMatch(t, []string{"First", "Second"}, titlesOf(tasks))
+
+	// The project the import created holds both tasks, and the tag of the file is on its task
+	_, envelope = callAPI(t, target, "GET", "/api/v1/projects", nil)
+	var projeler []gorev.Proje
+	require.NoError(t, json.Unmarshal(envelope.Data, &projeler))
+	require.Len(t, projeler, 1)
+	assert.Equal(t, "Proje A", projeler[0].Name)
+	for _, task := range tasks {
+		assert.Equal(t, projeler[0].ID, task.ProjeID)
+		assert.Equal(t, "Proje A", task.ProjeName)
+	}
+	for _, task := range tasks {
+		if task.Title == "First" {
+			assert.Equal(t, []string{"acil"}, tagNamesOf(task))
+		} else {
+			assert.Empty(t, task.Tags)
+		}
+	}
+
+	// The default options give every record a new ID: none of the file is used again
+	content, err := os.ReadFile(file)
+	require.NoError(t, err)
+	var exported gorev.ExportFormat
+	require.NoError(t, json.Unmarshal(content, &exported))
+	idsInFile := []string{exported.Projects[0].ID}
+	for _, task := range exported.Tasks {
+		idsInFile = append(idsInFile, task.ID)
+	}
+	idsInWorkspace := []string{projeler[0].ID}
+	for _, task := range tasks {
+		idsInWorkspace = append(idsInWorkspace, task.ID)
+		for _, tag := range task.Tags {
+			idsInWorkspace = append(idsInWorkspace, tag.ID)
+		}
+	}
+	for _, id := range idsInWorkspace {
+		assert.NotContains(t, idsInFile, id)
+	}
 }
 
 func TestImportAnswersBadRequestForWhatItCannotDo(t *testing.T) {
