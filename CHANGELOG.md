@@ -45,6 +45,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   both were ignored. A change of a field sets `updated_at`.
 - `make extension-lint` and `make extension-package` stop on a failure instead of
   printing that the script is not available.
+- **Binary builds lacked a database migration**: the server embedded a second copy of the
+  migrations that stopped at version 13, so a database created by a binary install never
+  got the AI configuration tables. The migrations are embedded from one directory now
+  (`internal/veri/migrations`), and a test fails when the binary does not carry all of them.
+- **Tags added to a task were missing from the full-text search**: only writing the task
+  itself refreshed the search index. Migration `000015_sync_fts_tags` keeps it in step with
+  the tags of a task.
+- **Lists could come back shortened without an error**: the database reads behind the task,
+  project, template, link, profile and AI interaction lists did not look at the error of the
+  read and returned what they had read before it failed. They return the error now.
+- **A failed setup left the database open**: when the configuration or the migrations of a
+  database failed, its connection stayed open. It is closed now.
+- An error message that contains a `%` is no longer garbled: it went through a format function.
+- The best-effort steps of the server (recording a task view, recording a bulk operation) log
+  a failure instead of dropping it.
 
 ### Changed
 
@@ -57,6 +72,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `docs/api/rest-api-reference.md` is rewritten from the answers of a running server:
   English field names, both field name conventions, paging, the error shapes, and the
   endpoints that were missing. `cspell.json` learns the Turkish field names of the API.
+- `make lint` reports nothing. It reported 673 findings; the output caps of golangci-lint
+  (50 per linter, 3 per message) showed about 100 of them, and `.golangci.yml` removes the
+  caps. Unchecked errors are handled, and code without a caller is gone: `ensureDaemonRunning`,
+  `stopDaemon`, `getDaemonStatus`, `Proxy.unregisterClient` and two methods of
+  `IntelligentTaskCreator`.
 
 ### Tests
 
@@ -66,6 +86,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TestMCPServerPerformance` works on a busy machine: it takes the fastest of three batches
   and compares it with a budget of 50 ms, 500 ms under the race detector. Before, 7 ms on
   an idle machine met a budget of 10 ms, and any other work on the machine failed it.
+- The test files pass the linter as well. Tests check the errors they dropped, close what they
+  open in `t.Cleanup`, and take temporary directories and databases from `t.TempDir()`.
+- The `cmd/gorev` tests no longer rename the database under the real home directory out of
+  their way and no longer write the IDE configuration into it: they run with a temporary
+  home directory.
+- The benchmarks run again. `go test` does not run them, and nobody had: the update benchmark
+  still used the column name `durum`, and the MCP benchmarks set up a database without any
+  table and asserted wall-clock times. They use a database file and report their times now.
+- `TestHierarchyWithPagination` created no task and compared its counts with zero. It
+  creates ten root tasks and checks the size of every page now. The same went for
+  `TestIsYonetici_GorevListele_WithBulkDependencies`: it builds real links and checks
+  the three dependency counts of every task.
+- The test helpers of the MCP package live in a test file. They were compiled into the
+  server, the `testing` package included.
 
 ## [v0.18.0] - 2025-01-08
 
