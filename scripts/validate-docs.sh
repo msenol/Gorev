@@ -196,11 +196,11 @@ check_version_consistency() {
     fi
 
     if [[ -f "gorev-npm/package.json" ]]; then
-        package_json_version=$(grep '"version"' gorev-npm/package.json | cut -d'"' -f4)
+        package_json_version=$(grep -m1 '"version"' gorev-npm/package.json | cut -d'"' -f4)
     fi
 
     if [[ -f "server.json" ]]; then
-        server_json_version=$(grep '"version"' server.json | cut -d'"' -f4)
+        server_json_version=$(grep -m1 '"version"' server.json | cut -d'"' -f4)
     fi
 
     if [[ -f "CHANGELOG.md" ]]; then

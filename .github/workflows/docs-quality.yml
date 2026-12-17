@@ -133,11 +133,11 @@ jobs:
         fi
 
         if [ -f "gorev-npm/package.json" ]; then
-          PACKAGE_JSON_VERSION=$(grep '"version"' gorev-npm/package.json | cut -d'"' -f4)
+          PACKAGE_JSON_VERSION=$(grep -m1 '"version"' gorev-npm/package.json | cut -d'"' -f4)
         fi
 
         if [ -f "server.json" ]; then
-          SERVER_JSON_VERSION=$(grep '"version"' server.json | cut -d'"' -f4)
+          SERVER_JSON_VERSION=$(grep -m1 '"version"' server.json | cut -d'"' -f4)
         fi
 
         if [ -f "CHANGELOG.md" ]; then
