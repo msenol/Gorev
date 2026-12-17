@@ -149,24 +149,30 @@ export class L10nManager {
   }
 
   /**
-   * Replace placeholders in translation
+   * Replace placeholders in translation: "{0}" takes the argument at that
+   * position, "{name}" the key of an object argument
    */
   private replacePlaceholders(
     text: string,
     args: (string | number | boolean | Record<string, unknown>)[]
   ): string {
-    return text.replace(/\{(\d+)\}/g, (match, index) => {
-      const argIndex = parseInt(index, 10);
-      const arg = args[argIndex];
-      if (arg !== undefined) {
-        if (typeof arg === 'object') {
-          // For object parameters, try to extract the first value
-          const values = Object.values(arg);
-          return values.length > 0 ? String(values[0]) : match;
-        }
-        return String(arg);
+    const namedArgs = args.filter(
+      (arg): arg is Record<string, unknown> => typeof arg === 'object' && arg !== null
+    );
+
+    return text.replace(/\{(\w+)\}/g, (match, placeholder: string) => {
+      const arg = /^\d+$/.test(placeholder)
+        ? args[parseInt(placeholder, 10)]
+        : namedArgs.find((named) => named[placeholder] !== undefined)?.[placeholder];
+      if (arg === undefined || arg === null) {
+        return match;
       }
-      return match;
+      if (typeof arg === 'object') {
+        // For object parameters, try to extract the first value
+        const values = Object.values(arg);
+        return values.length > 0 ? String(values[0]) : match;
+      }
+      return String(arg);
     });
   }
 
