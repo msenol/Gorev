@@ -35,16 +35,6 @@ export class AIStatusBar {
     this.statusBarItem.name = 'Gorev AI Status';
     this.statusBarItem.command = 'gorev.ai.togglePanel';
 
-    // Register command to toggle AI panel
-    vscode.commands.registerCommand('gorev.ai.togglePanel', () => {
-      vscode.commands.executeCommand('gorev.ai.showPanel');
-    });
-
-    // Register command to configure AI
-    vscode.commands.registerCommand('gorev.ai.configure', () => {
-      vscode.commands.executeCommand('gorev.ai.showPanel');
-    });
-
     // Initial update
     this.update();
   }

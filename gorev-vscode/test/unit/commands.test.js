@@ -28,6 +28,16 @@ function declaredCommands() {
   return MANIFEST.contributes.commands.map((command) => command.command);
 }
 
+/** The commands activate registers itself; registerCommands registers the rest */
+const ACTIVATE_COMMANDS = [
+  'gorev.ai.showPanel',
+  'gorev.ai.togglePanel',
+  'gorev.ai.configure',
+  'gorev.ai.chat',
+  'gorev.ai.analyzeProject',
+  'gorev.ai.estimateTask',
+];
+
 suite('Commands Test Suite', () => {
   let helper;
   let sandbox;
@@ -63,23 +73,49 @@ suite('Commands Test Suite', () => {
     test('every command of the manifest is registered', () => {
       registerDebugCommands(helper.createMockContext(), client, providers);
 
+      // The AI commands are activate's own; the suite after activation checks them
       const missing = declaredCommands().filter((command) => !commands.has(command));
-      assert.deepStrictEqual(missing, []);
+      assert.deepStrictEqual(missing, ACTIVATE_COMMANDS);
     });
 
     test('only the development-only commands stay out of the default registration', () => {
       const unregistered = declaredCommands().filter((command) => !commands.has(command));
 
-      // They are registered by registerDebugCommands in the development mode only
+      // The debug commands are registered by registerDebugCommands in the
+      // development mode only, the AI commands by activate
       assert.deepStrictEqual(unregistered, [
         'gorev.debug.seedTestData',
         'gorev.debug.clearTestData',
+        ...ACTIVATE_COMMANDS,
       ]);
     });
 
     test('every registered command is declared in the manifest', () => {
       const undeclared = [...commands.keys()].filter(
         (command) => !declaredCommands().includes(command)
+      );
+
+      assert.deepStrictEqual(undeclared, []);
+    });
+  });
+
+  // The commands of the manifest and the extension have to match in both
+  // directions, checked against what the test host registered when it
+  // activated the extension for real
+  suite('after activation', () => {
+    test('every command the manifest declares is registered', async () => {
+      const registered = await vscode.commands.getCommands();
+      const missing = declaredCommands().filter((command) => !registered.includes(command));
+
+      // The development mode alone registers the test data commands: the
+      // manifest hides them behind the debugMode context it sets
+      assert.deepStrictEqual(missing, ['gorev.debug.seedTestData', 'gorev.debug.clearTestData']);
+    });
+
+    test('the extension registers no gorev command the manifest does not declare', async () => {
+      const registered = await vscode.commands.getCommands();
+      const undeclared = registered.filter(
+        (command) => command.startsWith('gorev.') && !declaredCommands().includes(command)
       );
 
       assert.deepStrictEqual(undeclared, []);

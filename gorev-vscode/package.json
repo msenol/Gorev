@@ -782,6 +782,36 @@
         "title": "%command.quickExport%",
         "category": "Gorev",
         "icon": "$(export)"
+      },
+      {
+        "command": "gorev.ai.showPanel",
+        "title": "Show AI Panel",
+        "category": "Gorev AI"
+      },
+      {
+        "command": "gorev.ai.togglePanel",
+        "title": "Toggle AI Panel",
+        "category": "Gorev AI"
+      },
+      {
+        "command": "gorev.ai.configure",
+        "title": "Configure AI",
+        "category": "Gorev AI"
+      },
+      {
+        "command": "gorev.ai.chat",
+        "title": "AI Chat",
+        "category": "Gorev AI"
+      },
+      {
+        "command": "gorev.ai.analyzeProject",
+        "title": "Analyze Project with AI",
+        "category": "Gorev AI"
+      },
+      {
+        "command": "gorev.ai.estimateTask",
+        "title": "Estimate Task Time",
+        "category": "Gorev AI"
       }
     ],
     "viewsContainers": {

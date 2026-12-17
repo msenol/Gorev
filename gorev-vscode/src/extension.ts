@@ -239,6 +239,10 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
       }
     }),
 
+    vscode.commands.registerCommand('gorev.ai.togglePanel', () =>
+      vscode.commands.executeCommand('gorev.ai.showPanel')
+    ),
+
     vscode.commands.registerCommand('gorev.ai.configure', async () => {
       try {
         await vscode.commands.executeCommand('gorev.ai.showPanel');
