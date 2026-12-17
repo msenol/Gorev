@@ -213,7 +213,7 @@ suite('ExportDialog Test Suite', () => {
     test('exports and offers to open the file the server wrote', async () => {
       sandbox.useFakeTimers();
       stubProgress();
-      const executeCommand = sandbox.stub(vscode.commands, 'executeCommand').resolves();
+      const executeCommand = helper.stubExecuteCommand();
       mockAxios.onPost('/export').reply(200, {
         success: true,
         message: 'Export completed successfully',
@@ -253,7 +253,7 @@ suite('ExportDialog Test Suite', () => {
     test('reveals the file when the user asks for the folder', async () => {
       sandbox.useFakeTimers();
       stubProgress();
-      const executeCommand = sandbox.stub(vscode.commands, 'executeCommand').resolves();
+      const executeCommand = helper.stubExecuteCommand();
       mockAxios.onPost('/export').reply(200, { success: true, message: 'ok', data: EXPORT_RESULT });
       helper.stubs.showInformationMessage.onCall(0).resolves('Open Folder');
 
@@ -271,7 +271,7 @@ suite('ExportDialog Test Suite', () => {
         panel.didDispose();
         return task({ report: sandbox.stub() });
       });
-      const executeCommand = sandbox.stub(vscode.commands, 'executeCommand').resolves();
+      const executeCommand = helper.stubExecuteCommand();
       mockAxios.onPost('/export').reply(200, { success: true, message: 'ok', data: EXPORT_RESULT });
       helper.stubs.showInformationMessage.resolves(undefined);
       const postedBefore = panel.webview.postMessage.callCount;
@@ -336,9 +336,7 @@ suite('ExportDialog Test Suite', () => {
   });
 
   function stubProgress() {
-    sandbox
-      .stub(vscode.window, 'withProgress')
-      .callsFake(async (_options, task) => task({ report: sandbox.stub() }));
+    helper.stubProgress();
   }
 
   /** The last message the dialog posted with this command */

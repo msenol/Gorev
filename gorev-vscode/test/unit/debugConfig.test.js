@@ -62,7 +62,7 @@ suite('DebugConfig Test Suite', () => {
       await config.update('debug.useWrapper', true, vscode.ConfigurationTarget.Global);
       await config.update('debug.logPath', logDir, vscode.ConfigurationTarget.Global);
       helper.setupCommonStubs();
-      const open = sandbox.stub(vscode.commands, 'executeCommand').resolves();
+      const open = helper.stubExecuteCommand();
       const channel = { appendLine: sandbox.stub() };
 
       try {

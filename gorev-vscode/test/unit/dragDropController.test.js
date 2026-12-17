@@ -307,9 +307,7 @@ suite('DragDropController Test Suite', () => {
 
     test('several tasks dropped on a status group are all updated under a progress bar', async () => {
       mockAxios.onPut(/\/tasks\/[ab]$/).reply(200, { success: true });
-      sandbox
-        .stub(vscode.window, 'withProgress')
-        .callsFake(async (_options, job) => job({ report: sandbox.stub() }));
+      helper.stubProgress();
 
       await controller.handleDrop(
         STATUS_GROUP,

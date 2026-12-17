@@ -3,6 +3,33 @@ const sinon = require('sinon');
 const MockAdapter = require('axios-mock-adapter');
 
 class TestHelper {
+  /**
+   * Wait for the pending promises of the extension to settle: work the
+   * extension starts without awaiting it (a panel loading its data) is done.
+   */
+  static settle() {
+    return new Promise((resolve) => setImmediate(resolve));
+  }
+
+  /**
+   * A task in the shape the REST server sends it (English field names),
+   * with the given fields replaced.
+   */
+  static apiTask(overrides = {}) {
+    return {
+      id: 't1',
+      title: 'Write the release notes',
+      description: 'Draft',
+      status: 'beklemede',
+      priority: 'orta',
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-02T00:00:00Z',
+      project_id: 'p1',
+      tags: [],
+      ...overrides,
+    };
+  }
+
   constructor() {
     this.sandbox = sinon.createSandbox();
     this.stubs = {};
@@ -12,7 +39,7 @@ class TestHelper {
    * Create a mock API client with axios mock adapter
    */
   createMockAPIClient() {
-    // The compiled extension lives in dist (tsconfig outDir); pretest compiles it
+    // The compiled extension lives in dist (tsconfig outDir); the npm test script compiles it
     const clientModule = require('../../dist/api/client');
     const ApiClient = clientModule.ApiClient;
 
@@ -215,6 +242,74 @@ class TestHelper {
   }
 
   /**
+   * Make the nth quick pick resolve with an item of the pick: an index, or a
+   * function choosing from the offered items. Returns the items of every
+   * quick pick made so far.
+   */
+  pickQuickPick(call, choose) {
+    const offered = [];
+    this.stubs.showQuickPick.onCall(call).callsFake((items) => {
+      offered.push(items);
+      return Promise.resolve(typeof choose === 'function' ? choose(items) : items[choose]);
+    });
+    return offered;
+  }
+
+  /**
+   * Fake tree providers, status bar and filter toolbar for the command
+   * registration functions: each method is a stub resolving to undefined.
+   */
+  fakeProviders() {
+    const method = () => this.sandbox.stub().resolves();
+    const tree = (extra) => Object.assign({ refresh: method() }, extra);
+    return {
+      gorevTreeProvider: tree({
+        updateFilter: method(),
+        getFilter: method(),
+        selectTask: method(),
+        setGrouping: method(),
+        setSorting: method(),
+        clearSelection: method(),
+        getSelectedTasks: method(),
+      }),
+      projeTreeProvider: tree(),
+      templateTreeProvider: tree(),
+      statusBarManager: {
+        update: method(),
+        setConnected: method(),
+        setDisconnected: method(),
+        setConnecting: method(),
+      },
+      filterToolbar: {
+        showSearchInput: method(),
+        showFilterMenu: method(),
+        showFilterProfiles: method(),
+        clearAllFilters: method(),
+      },
+    };
+  }
+
+  /**
+   * Run a withProgress task at once with a recording progress object.
+   * Returns the stub and the record function of the progress.
+   */
+  stubProgress() {
+    const report = this.sandbox.stub();
+    const withProgress = this.sandbox
+      .stub(vscode.window, 'withProgress')
+      .callsFake(async (_options, task) => task({ report }));
+    return { withProgress, report };
+  }
+
+  /**
+   * Stub vscode.commands.executeCommand (resolves) and return the stub
+   */
+  stubExecuteCommand() {
+    this.stubs.executeCommand = this.sandbox.stub(vscode.commands, 'executeCommand').resolves();
+    return this.stubs.executeCommand;
+  }
+
+  /**
    * Stub vscode.window.createStatusBarItem to hand out fake items that
    * record what the extension writes to them. Returns the items created so far.
    */
@@ -258,6 +353,7 @@ class TestHelper {
         update: this.sandbox.stub(),
       },
       extensionPath: __dirname,
+      extensionUri: vscode.Uri.file(__dirname),
       ...data,
     };
   }

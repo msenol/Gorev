@@ -51,7 +51,7 @@ suite('TemplateWizard Test Suite', () => {
     sandbox = helper.sandbox;
     ({ client, mockAxios } = helper.createMockAPIClient());
     stubs = helper.setupCommonStubs();
-    sandbox.stub(vscode.commands, 'executeCommand').resolves();
+    helper.stubExecuteCommand();
     panel = createFakeWebviewPanel(sandbox);
     await initializeL10n({ extensionPath: EXTENSION_ROOT });
     mockAxios.onGet('/templates').reply(200, { success: true, data: TEMPLATES });
@@ -62,9 +62,6 @@ suite('TemplateWizard Test Suite', () => {
     helper.cleanup();
   });
 
-  /** The wizard loads its templates without awaiting; give that a moment */
-  const settle = () => new Promise((resolve) => setImmediate(resolve));
-
   function show(templateId) {
     return TemplateWizard.show(client, vscode.Uri.file(EXTENSION_ROOT), templateId);
   }
@@ -72,7 +69,7 @@ suite('TemplateWizard Test Suite', () => {
   suite('show', () => {
     test('opens a panel with the wizard page and loads the templates', async () => {
       await show();
-      await settle();
+      await TestHelper.settle();
 
       const [viewType, title, column, options] = vscode.window.createWebviewPanel.firstCall.args;
       assert.strictEqual(viewType, 'gorevTemplateWizard');

@@ -32,32 +32,17 @@ suite('DataCommands Test Suite', () => {
     helper = new TestHelper();
     sandbox = helper.sandbox;
     helper.setupCommonStubs();
+    helper.stubExecuteCommand();
+    helper.stubProgress();
 
-    const result = helper.createMockAPIClient();
-    mockApiClient = result.client;
-    mockAxios = result.mockAxios;
+    ({ client: mockApiClient, mockAxios } = helper.createMockAPIClient());
     helper.setupMockAPIClient(mockAxios);
 
     await initializeL10n({ extensionPath: path.resolve(__dirname, '../..') });
 
-    // The commands are captured instead of registered: a second registration
-    // of the same command fails in the test host.
-    commands = new Map();
-    sandbox.stub(vscode.commands, 'registerCommand').callsFake((id, callback) => {
-      commands.set(id, callback);
-      return { dispose: sandbox.stub() };
-    });
-    helper.stubs.executeCommand = sandbox.stub(vscode.commands, 'executeCommand').resolves();
-    sandbox
-      .stub(vscode.window, 'withProgress')
-      .callsFake(async (_options, task) => task({ report: sandbox.stub() }));
-
+    commands = helper.captureCommands();
     mockContext = helper.createMockContext();
-    mockProviders = {
-      gorevTreeProvider: { refresh: sandbox.stub().resolves() },
-      projeTreeProvider: { refresh: sandbox.stub().resolves() },
-      templateTreeProvider: { refresh: sandbox.stub().resolves() },
-    };
+    mockProviders = helper.fakeProviders();
     sandbox.stub(mockApiClient, 'isConnected').returns(true);
 
     dataCommands.registerDataCommands(mockContext, mockApiClient, mockProviders);

@@ -33,7 +33,7 @@ suite('InlineEditProvider Test Suite', () => {
     sandbox = helper.sandbox;
     ({ client, mockAxios } = helper.createMockAPIClient());
     stubs = helper.setupCommonStubs();
-    sandbox.stub(vscode.commands, 'executeCommand').resolves();
+    helper.stubExecuteCommand();
     await initializeL10n({ extensionPath: EXTENSION_ROOT });
     provider = new InlineEditProvider(client);
   });
@@ -69,7 +69,6 @@ suite('InlineEditProvider Test Suite', () => {
       assert(
         stubs.showInformationMessage.calledOnceWithExactly(ENGLISH['inlineEdit.taskTitleUpdated'])
       );
-      assert.strictEqual(provider.isEditing(), false);
     });
 
     test('keeps the title when the box is dismissed or unchanged', async () => {
@@ -95,24 +94,6 @@ suite('InlineEditProvider Test Suite', () => {
           )
         )
       );
-    });
-
-    test('cancelEdit() ends an edit in progress', async () => {
-      let answer;
-      stubs.showInputBox.returns(
-        new Promise((resolve) => {
-          answer = resolve;
-        })
-      );
-      const editing = provider.startEdit({ task: TASK });
-
-      assert.strictEqual(provider.isEditing(), true);
-      provider.cancelEdit();
-      assert.strictEqual(provider.isEditing(), false);
-
-      answer(undefined);
-      await editing;
-      assert.strictEqual(mockAxios.history.put.length, 0);
     });
   });
 

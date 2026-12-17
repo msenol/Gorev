@@ -49,7 +49,7 @@ suite('TaskDetailPanel Test Suite', () => {
     sandbox = helper.sandbox;
     ({ client, mockAxios } = helper.createMockAPIClient());
     stubs = helper.setupCommonStubs();
-    sandbox.stub(vscode.commands, 'executeCommand').resolves();
+    helper.stubExecuteCommand();
     panel = createFakeWebviewPanel(sandbox);
     await initializeL10n({ extensionPath: EXTENSION_ROOT });
     mockAxios.onGet('/tasks/t1').reply(200, { success: true, data: API_TASK });

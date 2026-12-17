@@ -510,9 +510,7 @@ suite('ImportWizard Test Suite', () => {
   });
 
   function stubProgress() {
-    sandbox
-      .stub(vscode.window, 'withProgress')
-      .callsFake(async (_options, task) => task({ report: sandbox.stub() }));
+    helper.stubProgress();
   }
 
   /** The last message the wizard posted with this command */

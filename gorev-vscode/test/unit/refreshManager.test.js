@@ -44,19 +44,14 @@ suite('RefreshManager Test Suite', () => {
   async function advance(milliseconds) {
     clock.tick(milliseconds);
     clock.tick(1);
-    await new Promise((resolve) => setImmediate(resolve));
-  }
-
-  /** Lets the bookkeeping of a refresh that already ran finish */
-  function settle() {
-    return new Promise((resolve) => setImmediate(resolve));
+    await TestHelper.settle();
   }
 
   /** Runs an immediate refresh to completion */
   async function runImmediate(promise) {
     clock.tick(0);
     await promise;
-    await settle();
+    await TestHelper.settle();
   }
 
   setup(() => {
@@ -175,7 +170,7 @@ suite('RefreshManager Test Suite', () => {
       request(RefreshReason.MANUAL, [RefreshTarget.TASKS], RefreshPriority.CRITICAL);
 
       clock.tick(0);
-      await settle();
+      await TestHelper.settle();
 
       assert.strictEqual(tasks.refresh.callCount, 2);
       assert.strictEqual(manager.getStats().pendingRequests, 0);
