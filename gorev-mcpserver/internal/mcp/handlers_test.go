@@ -129,8 +129,8 @@ func callTool(t *testing.T, handlers *Handlers, toolName string, params map[stri
 		result, err = handlers.ProjeListele(params)
 	case "proje_gorevleri":
 		result, err = handlers.ProjeGorevleri(params)
-	case "proje_aktif_yap":
-		result, err = handlers.AktifProjeAyarla(params)
+	case "aktif_proje":
+		result, err = handlers.AktifProje(params)
 	case "aktif_proje_ayarla":
 		result, err = handlers.AktifProjeAyarla(params)
 	case "aktif_proje_goster":
@@ -191,7 +191,8 @@ func TestMCPHandlers_Integration(t *testing.T) {
 		require.NotEmpty(t, projectID, "Project ID should be extracted from result")
 
 		// 2. Set active project
-		result = callTool(t, handlers, "proje_aktif_yap", map[string]interface{}{
+		result = callTool(t, handlers, "aktif_proje", map[string]interface{}{
+			"action":     "set",
 			"project_id": projectID,
 		})
 		assert.False(t, result.IsError)
@@ -486,7 +487,8 @@ func TestMCPHandlers_ProjectManagement(t *testing.T) {
 		assert.Contains(t, contentText, "Proje B")
 
 		// Set active project
-		result = callTool(t, handlers, "proje_aktif_yap", map[string]interface{}{
+		result = callTool(t, handlers, "aktif_proje", map[string]interface{}{
+			"action":     "set",
 			"project_id": projectIDs[0],
 		})
 		assert.False(t, result.IsError)
@@ -513,7 +515,8 @@ func TestMCPHandlers_ProjectManagement(t *testing.T) {
 		assert.Contains(t, getResultText(result), "Project A Research")
 
 		// Switch active project
-		result = callTool(t, handlers, "proje_aktif_yap", map[string]interface{}{
+		result = callTool(t, handlers, "aktif_proje", map[string]interface{}{
+			"action":     "set",
 			"project_id": projectIDs[1],
 		})
 		assert.False(t, result.IsError)
@@ -1408,7 +1411,8 @@ func TestTemplateMandatoryWorkflow(t *testing.T) {
 		projectID := extractProjectIDFromText(projectText)
 		require.NotEmpty(t, projectID)
 
-		setActiveResult := callTool(t, handlers, "proje_aktif_yap", map[string]interface{}{
+		setActiveResult := callTool(t, handlers, "aktif_proje", map[string]interface{}{
+			"action":     "set",
 			"project_id": projectID,
 		})
 		assert.False(t, setActiveResult.IsError)

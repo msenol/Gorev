@@ -36,9 +36,7 @@ Gorev'in sağladığı 48 MCP tool'unun detaylı açıklaması.
 1. [proje_olustur](#proje_olustur) - Yeni proje oluşturma
 2. [proje_listele](#proje_listele) - Tüm projeleri listeleme
 3. [proje_gorevleri](#proje_gorevleri) - Bir projenin görevlerini listeleme
-4. [proje_aktif_yap](#proje_aktif_yap) - Projeyi aktif olarak ayarlama
-5. [aktif_proje_goster](#aktif_proje_goster) - Aktif projeyi görüntüleme
-6. [aktif_proje_kaldir](#aktif_proje_kaldir) - Aktif proje ayarını kaldırma
+4. [aktif_proje](#aktif_proje) - Aktif projeyi ayarlama, görüntüleme ve kaldırma
 
 ### Raporlama
 
@@ -585,29 +583,54 @@ Bu araç parametre almaz.
 
 ---
 
-## proje_aktif_yap
+## aktif_proje
 
-Bir projeyi aktif proje olarak ayarlar. Aktif proje ayarlandığında, `templateden_gorev_olustur` ve `gorev_listele`
-komutları varsayılan olarak bu projeyi kullanır.
+Aktif projeyi yönetir: ayarlar, gösterir veya kaldırır. `aktif_proje_ayarla`, `aktif_proje_goster` ve
+`aktif_proje_kaldir` araçlarının yerini tek araçta, `action` parametresiyle alır.
+
+Aktif proje ayarlandığında, `templateden_gorev_olustur` ve `gorev_listele` komutları varsayılan olarak bu projeyi
+kullanır. Aktif proje ayarı kaldırıldığında görev oluşturma ve listeleme işlemleri tüm projeler üzerinde çalışır.
 
 ### Parametreler
 
 | Parametre | Tip | Zorunlu | Açıklama |
 |-----------|-----|---------|----------|
-| `proje_id` | string | ✅ | Aktif yapılacak proje ID'si |
+| `action` | string | ✅ | `set`, `get` veya `clear` |
+| `project_id` | string | `set` için | Aktif yapılacak proje ID'si (`proje_id` da kabul edilir) |
 
 ### Örnek Kullanım
 
 ```json
 {
-  "name": "proje_aktif_yap",
+  "name": "aktif_proje",
   "arguments": {
-    "proje_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+    "action": "set",
+    "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+  }
+}
+```
+
+```json
+{
+  "name": "aktif_proje",
+  "arguments": {
+    "action": "get"
+  }
+}
+```
+
+```json
+{
+  "name": "aktif_proje",
+  "arguments": {
+    "action": "clear"
   }
 }
 ```
 
 ### Yanıt
+
+`set`:
 
 ```json
 {
@@ -618,26 +641,7 @@ komutları varsayılan olarak bu projeyi kullanır.
 }
 ```
 
----
-
-## aktif_proje_goster
-
-Mevcut aktif projeyi ve detaylarını gösterir.
-
-### Parametreler
-
-Bu araç parametre almaz.
-
-### Örnek Kullanım
-
-```json
-{
-  "name": "aktif_proje_goster",
-  "arguments": {}
-}
-```
-
-### Yanıt
+`get`:
 
 ```markdown
 ## Aktif Proje
@@ -654,26 +658,7 @@ Aktif proje yoksa:
 Henüz aktif proje ayarlanmamış.
 ```
 
----
-
-## aktif_proje_kaldir
-
-Aktif proje ayarını kaldırır. Bu işlemden sonra görev oluşturma ve listeleme işlemleri tüm projeler üzerinde çalışır.
-
-### Parametreler
-
-Bu araç parametre almaz.
-
-### Örnek Kullanım
-
-```json
-{
-  "name": "aktif_proje_kaldir",
-  "arguments": {}
-}
-```
-
-### Yanıt
+`clear`:
 
 ```json
 {

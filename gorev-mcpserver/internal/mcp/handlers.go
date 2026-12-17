@@ -1932,8 +1932,6 @@ func (h *Handlers) CallTool(toolName string, params map[string]interface{}) (*mc
 		return h.ProjeListele(params)
 	case "proje_gorevleri":
 		return h.ProjeGorevleri(params)
-	case "proje_aktif_yap":
-		return h.AktifProjeAyarla(params)
 	case "ozet_goster":
 		return h.OzetGoster(params)
 	case "template_listele":

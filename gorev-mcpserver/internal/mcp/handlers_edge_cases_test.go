@@ -580,7 +580,8 @@ func TestConcurrency_EdgeCases(t *testing.T) {
 				defer wg.Done()
 
 				projectID := projectIDs[index%3]
-				result := callTool(t, handlers, "proje_aktif_yap", map[string]interface{}{
+				result := callTool(t, handlers, "aktif_proje", map[string]interface{}{
+					"action":     "set",
 					"project_id": projectID,
 				})
 

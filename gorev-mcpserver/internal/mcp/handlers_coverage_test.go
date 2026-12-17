@@ -767,23 +767,24 @@ func TestCallTool(t *testing.T) {
 			expectError: false,
 		},
 		{
-			name:     "call proje_aktif_yap",
-			toolName: "proje_aktif_yap",
+			name:     "call aktif_proje set",
+			toolName: "aktif_proje",
 			params: map[string]interface{}{
+				"action":     "set",
 				"project_id": projID,
 			},
 			expectError: false,
 		},
 		{
-			name:        "call aktif_proje_goster",
-			toolName:    "aktif_proje_goster",
-			params:      map[string]interface{}{},
+			name:        "call aktif_proje get",
+			toolName:    "aktif_proje",
+			params:      map[string]interface{}{"action": "get"},
 			expectError: false,
 		},
 		{
-			name:        "call aktif_proje_kaldir",
-			toolName:    "aktif_proje_kaldir",
-			params:      map[string]interface{}{},
+			name:        "call aktif_proje clear",
+			toolName:    "aktif_proje",
+			params:      map[string]interface{}{"action": "clear"},
 			expectError: false,
 		},
 		{

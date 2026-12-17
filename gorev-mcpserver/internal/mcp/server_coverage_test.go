@@ -90,7 +90,7 @@ func TestListTools(t *testing.T) {
 	}
 
 	// The tools that replaced the ones of v0.16.0 are the ones listed
-	for _, name := range []string{"gorev_altgorev_olustur", "proje_aktif_yap", "gorev_batch_update", "gorev_set_active", "gorev_nlp_query", "gorev_search_history"} {
+	for _, name := range []string{"gorev_altgorev_olustur", "gorev_batch_update", "gorev_set_active", "gorev_nlp_query", "gorev_search_history"} {
 		assert.NotContains(t, registered, name)
 	}
 	for _, name := range []string{"gorev_hierarchy", "aktif_proje", "gorev_bulk", "gorev_context", "gorev_search", "gorev_filter_profile", "gorev_file_watch_add"} {

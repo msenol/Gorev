@@ -419,7 +419,6 @@ func TestMCPListCommandListsTheRegisteredTools(t *testing.T) {
 		assert.Contains(t, printed, "\n"+tool.Name+"\n", tool.Name)
 	}
 	assert.NotContains(t, printed, "gorev_altgorev_olustur")
-	assert.NotContains(t, printed, "proje_aktif_yap")
 	assert.Contains(t, printed, "Kullanılabilir MCP Araçları:")
 	assert.Contains(t, printed, "  Parametreler:")
 	assert.Contains(t, printed, "    - id (string): Görevin benzersiz ID'si")
