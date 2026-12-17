@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/msenol/gorev/internal/constants"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -75,4 +77,52 @@ func TestGorevEtiketleriniAyarla_WritesOnlyChangedLinks(t *testing.T) {
 		assert.Equal(t, step.silinen, sonraSil-onceSil, "%s: links removed", step.name)
 		assert.ElementsMatch(t, step.indeks, indekstekiEtiketler(), "%s: tags in the search index", step.name)
 	}
+}
+
+// TestGorevGuncelle_RefreshesTheSearchIndexForTextOnly checks that an update of a task
+// refreshes its row in the full-text search index only when the title or the
+// description changes (migration 000016): the row is found by a scan of the index, so
+// an update of the status must not pay for a refresh.
+func TestGorevGuncelle_RefreshesTheSearchIndexForTextOnly(t *testing.T) {
+	vy := openFileVeriYonetici(t)
+	ctx := context.Background()
+	db, err := vy.GetDB()
+	require.NoError(t, err)
+
+	task := &Gorev{ID: uuid.New().String(), Title: "Original title"}
+	require.NoError(t, vy.GorevKaydet(ctx, task))
+
+	// A mark in the index row that only a refresh of the row overwrites
+	isaretle := func() {
+		_, err := db.Exec("UPDATE gorevler_fts SET title = 'mark' WHERE task_id = ?", task.ID)
+		require.NoError(t, err)
+	}
+	indekstekiBaslik := func() string {
+		var title string
+		require.NoError(t, db.QueryRow("SELECT title FROM gorevler_fts WHERE task_id = ?", task.ID).Scan(&title))
+		return title
+	}
+
+	// An update that changes neither the title nor the description leaves the row alone
+	isaretle()
+	require.NoError(t, vy.GorevGuncelle(ctx, task.ID, map[string]interface{}{
+		"status":     constants.TaskStatusInProgress,
+		"updated_at": time.Now(),
+	}))
+	assert.Equal(t, "mark", indekstekiBaslik(), "a status update refreshed the index row")
+
+	// A new description refreshes the row
+	require.NoError(t, vy.GorevGuncelle(ctx, task.ID, map[string]interface{}{
+		"description": "Changed",
+		"updated_at":  time.Now(),
+	}))
+	assert.Equal(t, "Original title", indekstekiBaslik())
+
+	// A new title refreshes the row
+	isaretle()
+	require.NoError(t, vy.GorevGuncelle(ctx, task.ID, map[string]interface{}{
+		"title":      "New title",
+		"updated_at": time.Now(),
+	}))
+	assert.Equal(t, "New title", indekstekiBaslik())
 }
