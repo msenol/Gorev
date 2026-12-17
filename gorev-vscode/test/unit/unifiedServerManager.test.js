@@ -581,6 +581,19 @@ suite('UnifiedServerManager Test Suite', () => {
       ]);
     });
 
+    test('a spawn that failed leaves nothing to stop', async () => {
+      createManager(await unusedPort());
+      const ready = manager.initialize();
+      await TestHelper.waitFor(() => spawn.called, 'the server was not spawned');
+      processes[0].emit('error', new Error('spawn npx ENOENT'));
+      await assert.rejects(ready, /Failed to start server/);
+
+      await manager.dispose();
+
+      assert.deepStrictEqual(TestHelper.sentUrls(mockAxios, 'get'), []);
+      assert.deepStrictEqual(processes[0].signals, []);
+    });
+
     test('a failed spawn of the local mode offers the settings, one of the docker mode the Docker docs', async () => {
       config.values['gorev.connectionMode'] = 'local';
       createManager(await unusedPort());

@@ -533,6 +533,8 @@ export class UnifiedServerManager extends EventEmitter {
         this.serverProcess.on('error', (error) => {
           Logger.error('[UnifiedServerManager] Server process spawn error:', error);
           this.showStartError(error);
+          // Nothing runs that a later dispose could stop
+          this.serverProcess = undefined;
           reject(new Error(`Failed to start server: ${error.message}`));
         });
 
