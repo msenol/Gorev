@@ -986,12 +986,14 @@ export class TaskDetailPanel {
     // Home link
     breadcrumbHtml += `
             <a href="#" class="breadcrumb-item">
-                <i class="codicon codicon-home"></i> Ana Sayfa
+                <i class="codicon codicon-home"></i> ${t('taskDetail.breadcrumbHome')}
             </a>
             <i class="codicon codicon-chevron-right"></i>`;
 
     // Project breadcrumb - use project ID as fallback since project names are not cached in this panel
-    const projectName = this.task.proje_id ? `Proje ${this.task.proje_id}` : 'Projeler';
+    const projectName = this.task.proje_id
+      ? t('taskDetail.breadcrumbProject', this.task.proje_id)
+      : t('taskDetail.breadcrumbProjects');
     breadcrumbHtml += `<a href="#" class="breadcrumb-item">${this.escapeHtml(projectName)}</a>`;
 
     // Add parent task chain if available from hierarchy info

@@ -81,7 +81,8 @@ suite('TaskDetailPanelHierarchy Test Suite', () => {
     const start = html.indexOf('breadcrumb-navigation');
     const breadcrumb = html.slice(start, html.indexOf('</div>', start));
 
-    assert(breadcrumb.includes('Projeler'));
+    assert(breadcrumb.includes(`codicon-home"></i> ${ENGLISH['taskDetail.breadcrumbHome']}`));
+    assert(breadcrumb.includes(ENGLISH['taskDetail.breadcrumbProjects']));
     assert(breadcrumb.indexOf('Program') < breadcrumb.indexOf('Task root'));
     assert(breadcrumb.includes('<span class="breadcrumb-current">Write the release notes</span>'));
   });
