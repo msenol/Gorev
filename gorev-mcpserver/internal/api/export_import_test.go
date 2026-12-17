@@ -1,0 +1,178 @@
+package api
+
+import (
+	"encoding/json"
+	"net/http"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/msenol/gorev/internal/constants"
+	"github.com/msenol/gorev/internal/gorev"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// exportWorkspace writes the workspace of the server to a file and returns its path
+func exportWorkspace(t *testing.T, server *APIServer) string {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), "export.json")
+	status, envelope := callAPI(t, server, "POST", "/api/v1/export", map[string]interface{}{"output_path": path})
+	require.Equal(t, http.StatusOK, status, envelope.Message)
+	return path
+}
+
+func TestExportWritesTheFileAndReportsWhatItWrote(t *testing.T) {
+	server, vy := setupContractTestServer(t)
+	first := kaydetProje(t, vy, "Proje A")
+	second := kaydetProje(t, vy, "Proje B")
+	kaydetGorev(t, vy, first, "Pending in A", "", constants.TaskStatusPending, constants.PriorityMedium, "one")
+	kaydetGorev(t, vy, first, "Done in A", "", constants.TaskStatusCompleted, constants.PriorityHigh)
+	kaydetGorev(t, vy, second, "Pending in B", "", constants.TaskStatusPending, constants.PriorityLow)
+
+	tests := []struct {
+		name     string
+		body     map[string]interface{}
+		tasks    int
+		projects int
+	}{
+		{name: "the defaults include the completed tasks", tasks: 3, projects: 2},
+		{name: "completed tasks left out", body: map[string]interface{}{"include_completed": false}, tasks: 2, projects: 2},
+		{name: "one project only", body: map[string]interface{}{"project_filter": []string{first}}, tasks: 2, projects: 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "export.json")
+			body := tt.body
+			if body == nil {
+				body = map[string]interface{}{}
+			}
+			body["output_path"] = path
+
+			status, envelope := callAPI(t, server, "POST", "/api/v1/export", body)
+			require.Equal(t, http.StatusOK, status, envelope.Message)
+			assert.Equal(t, "Export completed successfully", envelope.Message)
+
+			var reported map[string]interface{}
+			require.NoError(t, json.Unmarshal(envelope.Data, &reported))
+			assert.Equal(t, float64(tt.tasks), reported["tasks"])
+			assert.Equal(t, float64(tt.projects), reported["projects"])
+			assert.Equal(t, "json", reported["format"])
+			assert.Equal(t, path, reported["path"])
+
+			// The file holds what the response announced
+			content, err := os.ReadFile(path)
+			require.NoError(t, err)
+			var exported gorev.ExportFormat
+			require.NoError(t, json.Unmarshal(content, &exported))
+			assert.Len(t, exported.Tasks, tt.tasks)
+			assert.Len(t, exported.Projects, tt.projects)
+		})
+	}
+}
+
+func TestExportAnswersBadRequestForWhatItCannotDo(t *testing.T) {
+	server, _ := setupContractTestServer(t)
+
+	tests := []struct {
+		name string
+		body map[string]interface{}
+	}{
+		{name: "without a path", body: map[string]interface{}{}},
+		{name: "in an unknown format", body: map[string]interface{}{
+			"output_path": filepath.Join(t.TempDir(), "export.xml"),
+			"format":      "xml",
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			status, envelope := callAPI(t, server, "POST", "/api/v1/export", tt.body)
+
+			assert.Equal(t, http.StatusBadRequest, status)
+			assert.False(t, envelope.Success)
+			assert.NotEmpty(t, envelope.Message)
+		})
+	}
+}
+
+// TestImportDryRunReportsTheFileAndChangesNothing checks a dry run on the workspace
+// the file was exported from: it names what the file holds and what exists already.
+func TestImportDryRunReportsTheFileAndChangesNothing(t *testing.T) {
+	server, vy := setupContractTestServer(t)
+	proje := kaydetProje(t, vy, "Proje A")
+	kaydetGorev(t, vy, proje, "First", "", constants.TaskStatusPending, constants.PriorityMedium)
+	kaydetGorev(t, vy, proje, "Second", "", constants.TaskStatusPending, constants.PriorityMedium)
+	file := exportWorkspace(t, server)
+
+	status, envelope := callAPI(t, server, "POST", "/api/v1/import", map[string]interface{}{"file_path": file, "dry_run": true})
+	require.Equal(t, http.StatusOK, status, envelope.Message)
+	assert.Equal(t, "Dry run completed: nothing was imported", envelope.Message)
+
+	var result gorev.ImportResult
+	require.NoError(t, json.Unmarshal(envelope.Data, &result))
+	assert.True(t, result.Success)
+	assert.Equal(t, 2, result.TotalTasks)
+	assert.Equal(t, 1, result.TotalProjects)
+	assert.Equal(t, 0, result.ImportedTasks)
+
+	// The project and both tasks of the file exist in this workspace already
+	require.Len(t, result.Conflicts, 3)
+	for _, conflict := range result.Conflicts {
+		assert.Equal(t, "skip", conflict.Resolution)
+	}
+
+	_, tasks, total := callTasks(t, server, "GET", "/api/v1/tasks", nil)
+	assert.Len(t, tasks, 2)
+	assert.Equal(t, 2, total)
+}
+
+func TestImportReadsTheFileIntoAnEmptyWorkspace(t *testing.T) {
+	source, vy := setupContractTestServer(t)
+	proje := kaydetProje(t, vy, "Proje A")
+	kaydetGorev(t, vy, proje, "First", "", constants.TaskStatusPending, constants.PriorityMedium)
+	kaydetGorev(t, vy, proje, "Second", "", constants.TaskStatusPending, constants.PriorityMedium)
+	file := exportWorkspace(t, source)
+
+	target, _ := setupContractTestServer(t)
+	status, envelope := callAPI(t, target, "POST", "/api/v1/import", map[string]interface{}{"file_path": file})
+	require.Equal(t, http.StatusOK, status, envelope.Message)
+	assert.Equal(t, "Import completed successfully", envelope.Message)
+
+	var result gorev.ImportResult
+	require.NoError(t, json.Unmarshal(envelope.Data, &result))
+	assert.Equal(t, 2, result.TotalTasks)
+	assert.Equal(t, 1, result.TotalProjects)
+	assert.Equal(t, 2, result.ImportedTasks)
+	assert.Equal(t, 1, result.ImportedProjects)
+	assert.Empty(t, result.Errors)
+
+	_, tasks, _ := callTasks(t, target, "GET", "/api/v1/tasks", nil)
+	assert.ElementsMatch(t, []string{"First", "Second"}, titlesOf(tasks))
+}
+
+func TestImportAnswersBadRequestForWhatItCannotDo(t *testing.T) {
+	server, _ := setupContractTestServer(t)
+
+	file := filepath.Join(t.TempDir(), "empty.json")
+	require.NoError(t, os.WriteFile(file, []byte("{}"), 0o600))
+
+	tests := []struct {
+		name string
+		body map[string]interface{}
+	}{
+		{name: "without a path", body: map[string]interface{}{}},
+		{name: "for a file that does not exist", body: map[string]interface{}{"file_path": filepath.Join(t.TempDir(), "missing.json")}},
+		{name: "in an unknown mode", body: map[string]interface{}{"file_path": file, "import_mode": "replace_all"}},
+		{name: "with an unknown conflict resolution", body: map[string]interface{}{"file_path": file, "conflict_resolution": "rename"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			status, envelope := callAPI(t, server, "POST", "/api/v1/import", tt.body)
+
+			assert.Equal(t, http.StatusBadRequest, status)
+			assert.False(t, envelope.Success)
+			assert.NotEmpty(t, envelope.Message)
+		})
+	}
+}

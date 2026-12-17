@@ -25,7 +25,6 @@ type APIServer struct {
 	port             string
 	isYonetici       *gorev.IsYonetici     // Legacy single workspace manager (deprecated)
 	workspaceManager *WorkspaceManager     // Multi-workspace manager
-	handlers         interface{}           // MCP Handlers for export/import operations
 	wsHub            *ws.Hub               // WebSocket hub for real-time updates
 	clientTracker    *daemon.ClientTracker // Active client tracking for smart shutdown
 }
@@ -109,11 +108,6 @@ var serverStartTime = time.Now()
 // App returns the underlying Fiber app instance
 func (s *APIServer) App() *fiber.App {
 	return s.app
-}
-
-// SetHandlers sets the MCP handlers for export/import operations
-func (s *APIServer) SetHandlers(handlers interface{}) {
-	s.handlers = handlers
 }
 
 // setupRoutes configures all API routes

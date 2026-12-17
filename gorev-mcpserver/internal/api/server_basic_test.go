@@ -163,13 +163,3 @@ func TestServerApp(t *testing.T) {
 	assert.NotNil(t, app)
 	assert.Equal(t, server.app, app)
 }
-
-// TestSetHandlers tests SetHandlers method
-func TestSetHandlers(t *testing.T) {
-	server := setupBasicTestServer(t)
-
-	mockHandlers := struct{}{}
-	server.SetHandlers(mockHandlers)
-
-	assert.NotNil(t, server.handlers)
-}

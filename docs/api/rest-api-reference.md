@@ -1,6 +1,6 @@
 # REST API Reference
 
-**Last Updated:** 16 December 2026
+**Last Updated:** 17 December 2026
 **API Version:** v1
 **Base URL:** `http://localhost:5082/api/v1`
 **Framework:** Fiber (Go)
@@ -1063,16 +1063,97 @@ Change that language.
 
 ### Export and Import
 
-#### POST `/api/v1/export` and POST `/api/v1/import`
+The defaults of both endpoints are those of the MCP tools `gorev_export` and
+`gorev_import`. The paths belong to the machine of the server: `~` is the home directory
+of its user, and a relative path is resolved against its working directory.
 
-**Status:** not available. Both endpoints answer `503 Service Unavailable` in the current
-version: the server registers no export and import service for them.
+#### POST `/api/v1/export`
+
+Write the data of the workspace to a file.
+
+**Request Body:**
+
+| Field                  | Type     | Default | Notes                                               |
+|------------------------|----------|---------|-----------------------------------------------------|
+| `output_path`          | string   |         | Required                                            |
+| `format`               | string   | `json`  | `json` or `csv`                                     |
+| `include_completed`    | boolean  | `true`  | Export the completed tasks too                      |
+| `include_dependencies` | boolean  | `true`  | Export the dependencies between the exported tasks  |
+| `include_templates`    | boolean  | `false` | Export the templates                                |
+| `include_ai_context`   | boolean  | `false` | Export the AI context of the exported tasks         |
+| `project_filter`       | string[] | all     | IDs of the projects to export                       |
+
+**Example Response:**
 
 ```json
-{ "error": true, "message": "export service not available" }
+{
+  "success": true,
+  "message": "Export completed successfully",
+  "data": {
+    "path": "/home/user/gorev-backup.json",
+    "format": "json",
+    "tasks": 42,
+    "projects": 3,
+    "tags": 7,
+    "templates": 0
+  }
+}
 ```
 
-Exporting and importing work through the MCP tools `gorev_export` and `gorev_import`.
+`tasks`, `projects`, `tags` and `templates` count what the file holds. The file has the
+form that `gorev_export` writes, so `POST /api/v1/import` can read it back.
+
+#### POST `/api/v1/import`
+
+Read a file written by an export into the workspace.
+
+**Request Body:**
+
+| Field                 | Type    | Default | Notes                                                                  |
+|-----------------------|---------|---------|------------------------------------------------------------------------|
+| `file_path`           | string  |         | Required. The file must exist                                         |
+| `import_mode`         | string  | `merge` | `merge` is the only mode                                               |
+| `conflict_resolution` | string  | `skip`  | `skip`, `overwrite` or `prompt`, see below                             |
+| `dry_run`             | boolean | `false` | Report what the file holds and what exists already, and change nothing |
+| `preserve_ids`        | boolean | `false` | Keep the IDs of the file. Without it everything in the file gets new IDs |
+| `project_mapping`     | object  |         | IDs of projects of the workspace, by the IDs the file uses for projects |
+
+**Example Response:**
+
+```json
+{
+  "success": true,
+  "message": "Import completed successfully",
+  "data": {
+    "success": true,
+    "total_tasks": 42,
+    "total_projects": 3,
+    "imported_tasks": 42,
+    "imported_projects": 3,
+    "imported_tags": 7,
+    "imported_templates": 0,
+    "conflicts": [],
+    "errors": [],
+    "warnings": []
+  }
+}
+```
+
+`total_tasks` and `total_projects` count what the file holds; the `imported_*` fields
+count what was added to the workspace. A conflict is a project or a task of the file
+that exists in the workspace already:
+
+```json
+{ "type": "task", "existing": { "...": "..." }, "incoming": { "...": "..." }, "resolution": "skip" }
+```
+
+`skip` keeps what exists, `overwrite` replaces it with the version of the file, and
+`prompt` keeps it and reports the conflict for the caller to resolve.
+
+A dry run answers with the message `Dry run completed: nothing was imported`: the
+`imported_*` counts are 0 and `conflicts` names what would collide. An import that fails
+in part answers `500` with `{ "error": true, "message": "...", "data": { "...": "..." } }`,
+where `data` is the object above with `success` set to `false` and the errors listed.
 
 ---
 
@@ -1116,7 +1197,6 @@ not know, `500` when the tool fails.
 | 405         | The route exists, but not for that method                        |
 | 500         | The server failed                                                |
 | 501         | Not implemented (`POST /api/v1/tasks`)                           |
-| 503         | Not available (export and import)                                |
 
 ### Common Error Responses
 

@@ -289,45 +289,6 @@ func TestDependencyOperations(t *testing.T) {
 	})
 }
 
-// TestExportImport tests export and import operations
-func TestExportImport(t *testing.T) {
-	server, _ := setupComprehensiveTestServer(t)
-
-	// Export
-	t.Run("ExportData", func(t *testing.T) {
-		payload := map[string]interface{}{
-			"format":               "json",
-			"include_completed":    true,
-			"include_dependencies": true,
-		}
-		body, _ := json.Marshal(payload)
-
-		req := httptest.NewRequest("POST", "/api/v1/export", bytes.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
-		resp, err := server.app.Test(req)
-
-		require.NoError(t, err)
-		assert.NotNil(t, resp)
-	})
-
-	// Import
-	t.Run("ImportData", func(t *testing.T) {
-		payload := map[string]interface{}{
-			"data":                "{}",
-			"import_mode":         "merge",
-			"conflict_resolution": "skip",
-		}
-		body, _ := json.Marshal(payload)
-
-		req := httptest.NewRequest("POST", "/api/v1/import", bytes.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
-		resp, err := server.app.Test(req)
-
-		require.NoError(t, err)
-		assert.NotNil(t, resp)
-	})
-}
-
 // TestServerStartMethods tests Start and StartAsync
 func TestServerStartMethods(t *testing.T) {
 	server, _ := setupComprehensiveTestServer(t)

@@ -98,6 +98,29 @@ type ImportOptions struct {
 	DryRun             bool              `json:"dry_run"`
 }
 
+// DefaultExportOptions returns the options of an export for which only the path was
+// given: JSON with the completed tasks and the dependencies, without the templates
+// and without the AI context. The MCP tool and the REST API both start from them.
+func DefaultExportOptions(outputPath string) ExportOptions {
+	return ExportOptions{
+		Format:              "json",
+		OutputPath:          outputPath,
+		IncludeCompleted:    true,
+		IncludeDependencies: true,
+	}
+}
+
+// DefaultImportOptions returns the options of an import for which only the path was
+// given: the file is merged into the workspace and a task that exists already is
+// skipped. The MCP tool and the REST API both start from them.
+func DefaultImportOptions(filePath string) ImportOptions {
+	return ImportOptions{
+		FilePath:           filePath,
+		ImportMode:         "merge",
+		ConflictResolution: "skip",
+	}
+}
+
 // DateRange represents a date range for filtering
 type DateRange struct {
 	From *time.Time `json:"from,omitempty"`
@@ -116,6 +139,8 @@ type ConflictResolution struct {
 // ImportResult contains the result of an import operation
 type ImportResult struct {
 	Success           bool                 `json:"success"`
+	TotalTasks        int                  `json:"total_tasks"`    // tasks in the file
+	TotalProjects     int                  `json:"total_projects"` // projects in the file
 	ImportedTasks     int                  `json:"imported_tasks"`
 	ImportedProjects  int                  `json:"imported_projects"`
 	ImportedTags      int                  `json:"imported_tags"`
@@ -278,7 +303,7 @@ func (iy *IsYonetici) ExportData(ctx context.Context, options ExportOptions) (*E
 // SaveExportToFile saves export data to a file
 func (iy *IsYonetici) SaveExportToFile(ctx context.Context, exportData *ExportFormat, options ExportOptions) error {
 	// Validate export file options
-	if err := iy.validateExportFileOptions(options); err != nil {
+	if err := iy.ValidateExportOptions(options); err != nil {
 		return errors.New(i18n.T("error.invalidExportOptions", map[string]interface{}{"Error": err}))
 	}
 
@@ -447,8 +472,8 @@ func (iy *IsYonetici) validateExportDataOptions(options ExportOptions) error {
 	return nil
 }
 
-// validateExportFileOptions validates export file options (requires output path)
-func (iy *IsYonetici) validateExportFileOptions(options ExportOptions) error {
+// ValidateExportOptions validates export file options (requires output path)
+func (iy *IsYonetici) ValidateExportOptions(options ExportOptions) error {
 	if options.OutputPath == "" {
 		return errors.New(i18n.T("error.outputPathRequired", nil))
 	}
@@ -527,7 +552,7 @@ func (iy *IsYonetici) ImportData(ctx context.Context, options ImportOptions) (*I
 	}
 
 	// Validate import options
-	if err := iy.validateImportOptions(options); err != nil {
+	if err := iy.ValidateImportOptions(options); err != nil {
 		return nil, errors.New(i18n.T("error.invalidImportOptions", map[string]interface{}{"Error": err}))
 	}
 
@@ -543,10 +568,12 @@ func (iy *IsYonetici) ImportData(ctx context.Context, options ImportOptions) (*I
 	}
 
 	result := &ImportResult{
-		Success:   true,
-		Conflicts: []ConflictResolution{},
-		Errors:    []string{},
-		Warnings:  []string{},
+		Success:       true,
+		TotalTasks:    len(importData.Tasks),
+		TotalProjects: len(importData.Projects),
+		Conflicts:     []ConflictResolution{},
+		Errors:        []string{},
+		Warnings:      []string{},
 	}
 
 	// If dry run, analyze conflicts without making changes
@@ -656,8 +683,8 @@ func (iy *IsYonetici) loadImportData(filePath string) (*ExportFormat, error) {
 	return &importData, nil
 }
 
-// validateImportOptions validates import options
-func (iy *IsYonetici) validateImportOptions(options ImportOptions) error {
+// ValidateImportOptions validates import options
+func (iy *IsYonetici) ValidateImportOptions(options ImportOptions) error {
 	if options.FilePath == "" {
 		return errors.New(i18n.T("error.filePathRequired", nil))
 	}

@@ -2582,29 +2582,22 @@ func (h *Handlers) GorevExport(params map[string]interface{}) (*mcp.CallToolResu
 		return mcp.NewToolResultError(i18n.T("error.outputPathRequired", nil)), nil
 	}
 
-	format, _ := params["format"].(string)
-	if format == "" {
-		format = "json"
+	// The options start from the defaults; every flag that was given replaces its default
+	options := gorev.DefaultExportOptions(outputPath)
+	if val, _ := params["format"].(string); val != "" {
+		options.Format = val
 	}
-
-	includeCompleted := true
 	if val, ok := params["include_completed"].(bool); ok {
-		includeCompleted = val
+		options.IncludeCompleted = val
 	}
-
-	includeDependencies := true
 	if val, ok := params["include_dependencies"].(bool); ok {
-		includeDependencies = val
+		options.IncludeDependencies = val
 	}
-
-	includeTemplates := false
 	if val, ok := params["include_templates"].(bool); ok {
-		includeTemplates = val
+		options.IncludeTemplates = val
 	}
-
-	includeAIContext := false
 	if val, ok := params["include_ai_context"].(bool); ok {
-		includeAIContext = val
+		options.IncludeAIContext = val
 	}
 
 	// Parse project filter
@@ -2637,18 +2630,9 @@ func (h *Handlers) GorevExport(params map[string]interface{}) (*mcp.CallToolResu
 		}
 	}
 
-	// Create export options
-	options := gorev.ExportOptions{
-		Format:              format,
-		OutputPath:          outputPath,
-		DateRange:           dateRange,
-		ProjectFilter:       projectFilter,
-		IncludeCompleted:    includeCompleted,
-		IncludeDependencies: includeDependencies,
-		IncludeMetadata:     true,
-		IncludeAIContext:    includeAIContext,
-		IncludeTemplates:    includeTemplates,
-	}
+	options.ProjectFilter = projectFilter
+	options.DateRange = dateRange
+	options.IncludeMetadata = true
 
 	// Export data
 	exportData, err := h.isYonetici.ExportData(ctx, options)
@@ -2663,7 +2647,7 @@ func (h *Handlers) GorevExport(params map[string]interface{}) (*mcp.CallToolResu
 
 	// Create summary
 	summary := i18n.T("export.success", map[string]interface{}{
-		"Format":    format,
+		"Format":    options.Format,
 		"Path":      outputPath,
 		"Tasks":     exportData.Metadata.TotalTasks,
 		"Projects":  exportData.Metadata.TotalProjects,
@@ -2696,47 +2680,31 @@ func (h *Handlers) GorevImport(params map[string]interface{}) (*mcp.CallToolResu
 		return mcp.NewToolResultError(i18n.T("error.filePathRequired", nil)), nil
 	}
 
-	importMode, _ := params["import_mode"].(string)
-	if importMode == "" {
-		importMode = "merge"
+	// The options start from the defaults; every field that was given replaces its default
+	options := gorev.DefaultImportOptions(filePath)
+	if val, _ := params["import_mode"].(string); val != "" {
+		options.ImportMode = val
 	}
-
-	conflictResolution, _ := params["conflict_resolution"].(string)
-	if conflictResolution == "" {
-		conflictResolution = "skip"
+	if val, _ := params["conflict_resolution"].(string); val != "" {
+		options.ConflictResolution = val
 	}
-
-	preserveIDs := false
 	if val, ok := params["preserve_ids"].(bool); ok {
-		preserveIDs = val
+		options.PreserveIDs = val
 	}
-
-	dryRun := false
 	if val, ok := params["dry_run"].(bool); ok {
-		dryRun = val
+		options.DryRun = val
 	}
 
 	// Parse project mapping
-	var projectMapping map[string]string
 	if val, ok := params["project_mapping"]; ok {
 		if mappingInterface, ok := val.(map[string]interface{}); ok {
-			projectMapping = make(map[string]string)
+			options.ProjectMapping = make(map[string]string)
 			for k, v := range mappingInterface {
 				if vStr, ok := v.(string); ok {
-					projectMapping[k] = vStr
+					options.ProjectMapping[k] = vStr
 				}
 			}
 		}
-	}
-
-	// Create import options
-	options := gorev.ImportOptions{
-		FilePath:           filePath,
-		ImportMode:         importMode,
-		ConflictResolution: conflictResolution,
-		PreserveIDs:        preserveIDs,
-		ProjectMapping:     projectMapping,
-		DryRun:             dryRun,
 	}
 
 	// Import data
@@ -2747,7 +2715,7 @@ func (h *Handlers) GorevImport(params map[string]interface{}) (*mcp.CallToolResu
 
 	// Create summary
 	var summary strings.Builder
-	if dryRun {
+	if options.DryRun {
 		fmt.Fprintf(&summary, "🔍 **%s**\n\n", i18n.T("import.dryRunResults", nil))
 	} else {
 		fmt.Fprintf(&summary, "✅ **%s**\n\n", i18n.T("import.success", nil))
