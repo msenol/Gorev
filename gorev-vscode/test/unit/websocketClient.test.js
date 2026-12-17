@@ -2,7 +2,7 @@ const assert = require('assert');
 const WebSocket = require('ws');
 const TestHelper = require('../utils/testHelper');
 
-const { WebSocketClient, ChangeEventType } = require('../../dist/managers/websocketClient');
+const { WebSocketClient } = require('../../dist/managers/websocketClient');
 const {
   RefreshManager,
   RefreshReason,
@@ -173,15 +173,16 @@ suite('WebSocketClient Test Suite', () => {
   });
 
   suite('messages', () => {
+    // What the server sends over the socket, by what the client refreshes for it
     const TARGETS = {
-      [ChangeEventType.TASK_CREATED]: RefreshTarget.TASKS,
-      [ChangeEventType.TASK_UPDATED]: RefreshTarget.TASKS,
-      [ChangeEventType.TASK_DELETED]: RefreshTarget.TASKS,
-      [ChangeEventType.PROJECT_CREATED]: RefreshTarget.PROJECTS,
-      [ChangeEventType.PROJECT_UPDATED]: RefreshTarget.PROJECTS,
-      [ChangeEventType.PROJECT_DELETED]: RefreshTarget.PROJECTS,
-      [ChangeEventType.TEMPLATE_CHANGED]: RefreshTarget.TEMPLATES,
-      [ChangeEventType.WORKSPACE_SYNC]: RefreshTarget.ALL,
+      task_created: RefreshTarget.TASKS,
+      task_updated: RefreshTarget.TASKS,
+      task_deleted: RefreshTarget.TASKS,
+      project_created: RefreshTarget.PROJECTS,
+      project_updated: RefreshTarget.PROJECTS,
+      project_deleted: RefreshTarget.PROJECTS,
+      template_changed: RefreshTarget.TEMPLATES,
+      workspace_sync: RefreshTarget.ALL,
     };
     let socket;
 
@@ -209,7 +210,7 @@ suite('WebSocketClient Test Suite', () => {
 
       socket.send(event('something_else', { entity_type: undefined, action: undefined }));
       // Messages arrive in order: once the task event was handled, so was the one before it
-      socket.send(event(ChangeEventType.TASK_CREATED));
+      socket.send(event('task_created'));
       await refreshed;
 
       assert.deepStrictEqual(requestRefresh.args, [realTimeRefresh([RefreshTarget.TASKS])]);
@@ -222,7 +223,7 @@ suite('WebSocketClient Test Suite', () => {
       const refreshed = nextCall(requestRefresh);
 
       socket.send('not json');
-      socket.send(event(ChangeEventType.TASK_CREATED));
+      socket.send(event('task_created'));
       await refreshed;
 
       assert.deepStrictEqual(requestRefresh.args, [realTimeRefresh([RefreshTarget.TASKS])]);
@@ -236,7 +237,7 @@ suite('WebSocketClient Test Suite', () => {
       const refreshed = nextCall(requestRefresh);
 
       socket.send('null');
-      socket.send(event(ChangeEventType.TASK_CREATED));
+      socket.send(event('task_created'));
       await refreshed;
 
       assert.deepStrictEqual(requestRefresh.args, [realTimeRefresh([RefreshTarget.TASKS])]);
