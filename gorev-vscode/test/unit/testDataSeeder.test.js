@@ -192,9 +192,9 @@ suite('TestDataSeeder Test Suite', () => {
       mockAxios.onGet(/^\/tasks\?/).reply(200, {
         success: true,
         data: [
-          TestHelper.apiTask({ id: 'a1', status: 'beklemede' }),
-          TestHelper.apiTask({ id: 'b2', status: 'devam_ediyor' }),
-          TestHelper.apiTask({ id: 'c3', status: 'tamamlandi' }),
+          TestHelper.apiTask('a1', { status: 'beklemede' }),
+          TestHelper.apiTask('b2', { status: 'devam_ediyor' }),
+          TestHelper.apiTask('c3', { status: 'tamamlandi' }),
         ],
       });
       mockAxios.onDelete(/\/tasks\/[abc][123]$/).reply(200, { success: true });
@@ -214,7 +214,7 @@ suite('TestDataSeeder Test Suite', () => {
     test('goes on deleting when one task cannot be deleted', async () => {
       mockAxios.onGet(/^\/tasks\?/).reply(200, {
         success: true,
-        data: [TestHelper.apiTask({ id: 'a1' }), TestHelper.apiTask({ id: 'b2' })],
+        data: [TestHelper.apiTask('a1'), TestHelper.apiTask('b2')],
       });
       mockAxios.onDelete('/tasks/a1').reply(500, { error: true, message: 'has subtasks' });
       mockAxios.onDelete('/tasks/b2').reply(200, { success: true });

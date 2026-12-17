@@ -6,38 +6,26 @@ const { TaskDetailPanel } = require('../../dist/ui/taskDetailPanel');
 
 const ENGLISH = TestHelper.ENGLISH;
 
-// The shapes the server answers with (English field names)
-function apiTask(id, overrides = {}) {
-  return {
-    id,
-    title: `Task ${id}`,
-    description: '',
-    status: 'beklemede',
-    priority: 'orta',
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: '2026-01-01T00:00:00Z',
-    ...overrides,
-  };
-}
-
-const ROOT = apiTask('root');
-const TASK = apiTask('t1', {
+const ROOT = TestHelper.apiTask('root');
+// The task of the panel belongs to no project, so the breadcrumb starts at the root
+const TASK = TestHelper.apiTask('t1', {
   title: 'Write the release notes',
   parent_id: 'root',
+  project_id: undefined,
   subtasks: [
-    apiTask('done', { title: 'Draft', status: 'tamamlandi', parent_id: 't1' }),
-    apiTask('doing', { title: 'Review', status: 'devam_ediyor', parent_id: 't1' }),
-    apiTask('nested', {
+    TestHelper.apiTask('done', { title: 'Draft', status: 'tamamlandi', parent_id: 't1' }),
+    TestHelper.apiTask('doing', { title: 'Review', status: 'devam_ediyor', parent_id: 't1' }),
+    TestHelper.apiTask('nested', {
       title: 'Publish',
       parent_id: 't1',
-      subtasks: [apiTask('deep', { parent_id: 'nested' })],
+      subtasks: [TestHelper.apiTask('deep', { parent_id: 'nested' })],
     }),
   ],
 });
 
 const HIERARCHY = {
   gorev: TASK,
-  parent_tasks: [apiTask('top', { title: 'Program' }), ROOT],
+  parent_tasks: [TestHelper.apiTask('top', { title: 'Program' }), ROOT],
   total_subtasks: 3,
   completed_subtasks: 1,
   in_progress_subtasks: 1,

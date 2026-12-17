@@ -1,8 +1,16 @@
 const assert = require('assert');
 const TestHelper = require('../utils/testHelper');
 
-const CHILD = TestHelper.apiTask({ id: 's1', title: 'Child', project_id: undefined });
-const API_TASK = TestHelper.apiTask({
+const CHILD = TestHelper.apiTask('s1', {
+  title: 'Child',
+  description: 'Draft',
+  updated_at: '2026-01-02T00:00:00Z',
+  project_id: undefined,
+});
+const API_TASK = TestHelper.apiTask('t1', {
+  title: 'Write the release notes',
+  description: 'Draft',
+  updated_at: '2026-01-02T00:00:00Z',
   due_date: '2026-06-30T00:00:00Z',
   tags: [{ id: 'g1', name: 'urgent' }],
   dependency_count: 2,
@@ -228,7 +236,7 @@ suite('ApiClient Test Suite', () => {
         success: true,
         data: {
           gorev: API_TASK,
-          parent_tasks: [TestHelper.apiTask({ id: 'p0', title: 'Parent' })],
+          parent_tasks: [TestHelper.apiTask('p0', { title: 'Parent' })],
           total_subtasks: 3,
           completed_subtasks: 1,
           progress_percentage: 33,

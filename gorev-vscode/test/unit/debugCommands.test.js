@@ -106,7 +106,7 @@ suite('DebugCommands Test Suite', () => {
     test('deletes every task of the server when the clearing is confirmed', async () => {
       mockAxios.onGet(/^\/tasks\?/).reply(200, {
         success: true,
-        data: [TestHelper.apiTask({ id: 'a1' }), TestHelper.apiTask({ id: 'b2' })],
+        data: [TestHelper.apiTask('a1'), TestHelper.apiTask('b2')],
       });
       mockAxios.onDelete(/\/tasks\/[ab][12]$/).reply(200, { success: true });
       helper.stubs.showWarningMessage.onFirstCall().resolves(ENGLISH['testData.yesDelete']);

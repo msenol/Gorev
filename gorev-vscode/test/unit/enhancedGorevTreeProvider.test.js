@@ -18,24 +18,10 @@ const PROJECT = {
   task_count: 3,
 };
 
-function apiTask(id, overrides = {}) {
-  return {
-    id,
-    title: `Task ${id}`,
-    description: '',
-    status: 'beklemede',
-    priority: 'orta',
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: '2026-01-01T00:00:00Z',
-    project_id: 'p1',
-    ...overrides,
-  };
-}
-
 const TASKS = [
-  apiTask('high', { status: 'devam_ediyor', priority: 'yuksek' }),
-  apiTask('low', { status: 'devam_ediyor', priority: 'dusuk' }),
-  apiTask('other-project', { project_id: 'p2' }),
+  TestHelper.apiTask('high', { status: 'devam_ediyor', priority: 'yuksek' }),
+  TestHelper.apiTask('low', { status: 'devam_ediyor', priority: 'dusuk' }),
+  TestHelper.apiTask('other-project', { project_id: 'p2' }),
 ];
 
 const taskIds = (items) => items.map((item) => item.task.id);
@@ -113,7 +99,7 @@ suite('EnhancedGorevTreeProvider Test Suite', () => {
     test('hides completed tasks when they are configured away', async () => {
       mockAxios.onGet(/\/tasks\?/).reply(200, {
         success: true,
-        data: [...TASKS, apiTask('done', { status: 'tamamlandi' })],
+        data: [...TASKS, TestHelper.apiTask('done', { status: 'tamamlandi' })],
         total: 4,
       });
       const config = vscode.workspace.getConfiguration('gorev.treeView');

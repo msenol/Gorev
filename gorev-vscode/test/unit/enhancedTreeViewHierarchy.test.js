@@ -9,33 +9,19 @@ const { GroupingStrategy, SortingCriteria } = require('../../dist/models/treeMod
 
 const ENGLISH = TestHelper.ENGLISH;
 
-function apiTask(id, overrides = {}) {
-  return {
-    id,
-    title: `Task ${id}`,
-    description: '',
-    status: 'beklemede',
-    priority: 'orta',
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: '2026-01-01T00:00:00Z',
-    project_id: 'p1',
-    ...overrides,
-  };
-}
-
 // A root with a nested subtask, a subtask whose root is not in the list, and a lone task
 const TASKS = [
-  apiTask('root', {
+  TestHelper.apiTask('root', {
     subtasks: [
-      apiTask('level1', {
+      TestHelper.apiTask('level1', {
         parent_id: 'root',
-        subtasks: [apiTask('level2', { parent_id: 'level1' })],
+        subtasks: [TestHelper.apiTask('level2', { parent_id: 'level1' })],
       }),
     ],
   }),
-  apiTask('orphan', { parent_id: 'missing-root' }),
-  apiTask('lone', { due_date: '2026-03-01' }),
-  apiTask('blocked', { dependency_count: 2, uncompleted_dependency_count: 1 }),
+  TestHelper.apiTask('orphan', { parent_id: 'missing-root' }),
+  TestHelper.apiTask('lone', { due_date: '2026-03-01' }),
+  TestHelper.apiTask('blocked', { dependency_count: 2, uncompleted_dependency_count: 1 }),
 ];
 
 const taskIds = (items) => items.map((item) => item.task.id);
@@ -96,8 +82,8 @@ suite('EnhancedTreeViewHierarchy Test Suite', () => {
       mockAxios.onGet(/\/tasks\?/).reply(200, {
         success: true,
         data: [
-          apiTask('older', { created_at: '2025-01-01T00:00:00Z' }),
-          apiTask('newer', { created_at: '2026-06-01T00:00:00Z' }),
+          TestHelper.apiTask('older', { created_at: '2025-01-01T00:00:00Z' }),
+          TestHelper.apiTask('newer', { created_at: '2026-06-01T00:00:00Z' }),
         ],
         total: 2,
       });

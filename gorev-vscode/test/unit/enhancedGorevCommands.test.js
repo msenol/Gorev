@@ -8,8 +8,8 @@ const { COMMANDS } = require('../../dist/utils/constants');
 const { registerEnhancedGorevCommands } = require('../../dist/commands/enhancedGorevCommands');
 
 const TASKS = [
-  TestHelper.apiTask({ id: 'a', title: 'First' }),
-  TestHelper.apiTask({ id: 'b', title: 'Second' }),
+  TestHelper.apiTask('a', { title: 'First' }),
+  TestHelper.apiTask('b', { title: 'Second' }),
 ];
 
 const byValue = (value) => (items) => items.find((item) => item.value === value);

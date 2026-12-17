@@ -29,24 +29,17 @@ const PROJECT = {
   task_count: 2,
 };
 
-function apiTask(id, overrides = {}) {
-  return {
-    id,
-    title: `Task ${id}`,
-    description: '',
-    status: 'beklemede',
-    priority: 'orta',
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: '2026-01-01T00:00:00Z',
-    project_id: 'p1',
-    ...overrides,
-  };
-}
-
 const TASKS = [
-  apiTask('doing-high', { status: 'devam_ediyor', priority: 'yuksek', title: 'Write docs' }),
-  apiTask('doing-low', { status: 'devam_ediyor', priority: 'dusuk', title: 'Ship it' }),
-  apiTask('pending', { title: 'Review', subtasks: [apiTask('child', { title: 'Child' })] }),
+  TestHelper.apiTask('doing-high', {
+    status: 'devam_ediyor',
+    priority: 'yuksek',
+    title: 'Write docs',
+  }),
+  TestHelper.apiTask('doing-low', { status: 'devam_ediyor', priority: 'dusuk', title: 'Ship it' }),
+  TestHelper.apiTask('pending', {
+    title: 'Review',
+    subtasks: [TestHelper.apiTask('child', { title: 'Child' })],
+  }),
 ];
 
 const TEMPLATE = {
@@ -299,7 +292,7 @@ suite('TreeProviders Test Suite', () => {
       mockAxios.onGet(/\/tasks\?/).reply((config) => {
         const offset = Number(new URL(config.url, 'http://localhost').searchParams.get('offset'));
         const page = Array.from({ length: offset === 0 ? 100 : 50 }, (_, i) =>
-          apiTask(`t${offset + i}`)
+          TestHelper.apiTask(`t${offset + i}`)
         );
         return [200, { success: true, data: page, total: 150 }];
       });

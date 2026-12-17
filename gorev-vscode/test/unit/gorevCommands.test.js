@@ -10,15 +10,13 @@ const { registerGorevCommands } = require('../../dist/commands/gorevCommands');
 const { TaskDetailPanel } = require('../../dist/ui/taskDetailPanel');
 const { GorevTreeItem } = require('../../dist/providers/gorevTreeProvider');
 
-const TASK = TestHelper.apiTask({ id: 't1', title: 'Release notes', project_id: 'p1' });
-const OTHER_PROJECT_TASK = TestHelper.apiTask({
-  id: 't2',
+const TASK = TestHelper.apiTask('t1', { title: 'Release notes', project_id: 'p1' });
+const OTHER_PROJECT_TASK = TestHelper.apiTask('t2', {
   title: 'Other project',
   project_id: 'p2',
 });
-const SAME_PROJECT_TASK = TestHelper.apiTask({ id: 't3', title: 'Same project', project_id: 'p1' });
-const COMPLETED_TASK = TestHelper.apiTask({
-  id: 't4',
+const SAME_PROJECT_TASK = TestHelper.apiTask('t3', { title: 'Same project', project_id: 'p1' });
+const COMPLETED_TASK = TestHelper.apiTask('t4', {
   title: 'Done already',
   project_id: 'p1',
   status: 'tamamlandi',
