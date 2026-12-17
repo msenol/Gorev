@@ -36,8 +36,16 @@ async function createProject(request: APIRequestContext, name = uniqueName('E2E 
 // fields filled in, and returns the task
 async function createTaskFromTemplate(
   request: APIRequestContext,
-  fields: Record<string, string> = {},
-): Promise<{ id: string; title: string; status: string; priority: string; proje_id?: string; due_date?: string; tags?: Array<{ id: string; name: string }> }> {
+  fields: Record<string, string> = {}
+): Promise<{
+  id: string;
+  title: string;
+  status: string;
+  priority: string;
+  proje_id?: string;
+  due_date?: string;
+  tags?: Array<{ id: string; name: string }>;
+}> {
   const templates = (await (await request.get(`${API_URL}/api/v1/templates`)).json()).data;
   expect(templates.length).toBeGreaterThan(0);
   const template = templates[0];
@@ -58,7 +66,11 @@ async function createTaskFromTemplate(
 
 // updateTask changes a task and returns the task as the API reports it afterwards.
 // The values are the fields of the request: strings, and lists for the tags.
-async function updateTask(request: APIRequestContext, taskId: string, updates: Record<string, unknown>) {
+async function updateTask(
+  request: APIRequestContext,
+  taskId: string,
+  updates: Record<string, unknown>
+) {
   const response = await request.put(`${API_URL}/api/v1/tasks/${taskId}`, { data: updates });
   expect(response.ok()).toBeTruthy();
   return (await response.json()).data;
@@ -72,7 +84,10 @@ async function readTask(request: APIRequestContext, taskId: string) {
 }
 
 // listTasks returns the tasks that the task list endpoint returns for a query
-async function listTasks(request: APIRequestContext, query = ''): Promise<Array<Record<string, string>>> {
+async function listTasks(
+  request: APIRequestContext,
+  query = ''
+): Promise<Array<Record<string, string>>> {
   const response = await request.get(`${API_URL}/api/v1/tasks${query}`);
   expect(response.ok()).toBeTruthy();
   const data = await response.json();
@@ -103,7 +118,7 @@ test.describe('API E2E - Health and Status', () => {
         pending: expect.any(Number),
         in_progress: expect.any(Number),
         completed: expect.any(Number),
-      }),
+      })
     );
   });
 });
@@ -256,7 +271,10 @@ test.describe('API E2E - Tasks', () => {
   });
 
   test('should update task due date and tags', async ({ request }) => {
-    const updated = await updateTask(request, task.id, { due_date: '2026-12-31', tags: ['e2e', 'api'] });
+    const updated = await updateTask(request, task.id, {
+      due_date: '2026-12-31',
+      tags: ['e2e', 'api'],
+    });
     expect(updated.due_date).toContain('2026-12-31');
     expect(updated.tags?.map((tag: { name: string }) => tag.name).sort()).toEqual(['api', 'e2e']);
 
@@ -277,7 +295,9 @@ test.describe('API E2E - Tasks', () => {
   test('should reject a due date in another form and leave the task alone', async ({ request }) => {
     const before = await readTask(request, task.id);
 
-    const response = await request.put(`${API_URL}/api/v1/tasks/${task.id}`, { data: { due_date: '31.12.2026' } });
+    const response = await request.put(`${API_URL}/api/v1/tasks/${task.id}`, {
+      data: { due_date: '31.12.2026' },
+    });
     expect(response.status()).toBe(400);
 
     expect((await readTask(request, task.id)).due_date).toBe(before.due_date);
@@ -304,7 +324,9 @@ test.describe('API E2E - Missing Resources', () => {
 
   for (const [method, path, data] of requests) {
     test(`should answer 404 for ${method.toUpperCase()} ${path}`, async ({ request }) => {
-      const response = data ? await request[method](`${API_URL}${path}`, { data }) : await request[method](`${API_URL}${path}`);
+      const response = data
+        ? await request[method](`${API_URL}${path}`, { data })
+        : await request[method](`${API_URL}${path}`);
       expect(response.status()).toBe(404);
     });
   }
@@ -357,7 +379,9 @@ test.describe('API E2E - Subtasks', () => {
     expect(data.data.parent_id).toBe(parent.id);
     expect(data.data.title).toBe(subtaskData.title);
 
-    const subtasks = (await (await request.get(`${API_URL}/api/v1/tasks/${parent.id}/subtasks`)).json()).data;
+    const subtasks = (
+      await (await request.get(`${API_URL}/api/v1/tasks/${parent.id}/subtasks`)).json()
+    ).data;
     expect(subtasks.map((item: { id: string }) => item.id)).toContain(data.data.id);
   });
 });
@@ -444,10 +468,13 @@ test.describe('API E2E - Data Consistency', () => {
       name: uniqueName('Consistency Test'),
       definition: 'Testing data consistency',
     };
-    const created = (await (await request.post(`${API_URL}/api/v1/projects`, { data: projectData })).json()).data;
+    const created = (
+      await (await request.post(`${API_URL}/api/v1/projects`, { data: projectData })).json()
+    ).data;
 
     // Read it back
-    const read = (await (await request.get(`${API_URL}/api/v1/projects/${created.id}`)).json()).data;
+    const read = (await (await request.get(`${API_URL}/api/v1/projects/${created.id}`)).json())
+      .data;
 
     expect(read.id).toBe(created.id);
     expect(read.name).toBe(projectData.name);

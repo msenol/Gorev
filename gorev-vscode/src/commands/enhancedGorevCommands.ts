@@ -304,7 +304,7 @@ export function registerEnhancedGorevCommands(
   context.subscriptions.push(
     vscode.commands.registerCommand(COMMANDS.BULK_UPDATE_STATUS, async () => {
       const selectedTasks = treeProvider.getSelectedTasks();
-      
+
       if (selectedTasks.length === 0) {
         vscode.window.showWarningMessage(t('bulk.noTasksSelected'));
         return;
@@ -360,7 +360,7 @@ export function registerEnhancedGorevCommands(
   context.subscriptions.push(
     vscode.commands.registerCommand(COMMANDS.BULK_DELETE, async () => {
       const selectedTasks = treeProvider.getSelectedTasks();
-      
+
       if (selectedTasks.length === 0) {
         vscode.window.showWarningMessage(t('bulk.noTasksSelected'));
         return;

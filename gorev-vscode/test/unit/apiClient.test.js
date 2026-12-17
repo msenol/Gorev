@@ -52,7 +52,7 @@ suite('ApiClient Test Suite', () => {
 
     test('should create task', async () => {
       const response = await mockApiClient.axiosInstance.post('/tasks', {
-        baslik: 'Test Task'
+        baslik: 'Test Task',
       });
       assert.strictEqual(response.status, 200);
       assert(response.data.success);
@@ -60,7 +60,7 @@ suite('ApiClient Test Suite', () => {
 
     test('should update task', async () => {
       const response = await mockApiClient.axiosInstance.put('/tasks/test-id', {
-        durum: 'tamamlandi'
+        durum: 'tamamlandi',
       });
       assert.strictEqual(response.status, 200);
       assert(response.data.success);
@@ -88,7 +88,7 @@ suite('ApiClient Test Suite', () => {
 
     test('should create project', async () => {
       const response = await mockApiClient.axiosInstance.post('/projects', {
-        isim: 'Test Project'
+        isim: 'Test Project',
       });
       assert.strictEqual(response.status, 200);
       assert(response.data.success);
@@ -105,7 +105,7 @@ suite('ApiClient Test Suite', () => {
     test('should create task from template', async () => {
       const response = await mockApiClient.axiosInstance.post('/tasks/from-template', {
         template_id: 'test',
-        degerler: {}
+        degerler: {},
       });
       assert.strictEqual(response.status, 200);
       assert(response.data.success);
@@ -115,7 +115,7 @@ suite('ApiClient Test Suite', () => {
   suite('Export/Import Operations', () => {
     test('should export data', async () => {
       const response = await mockApiClient.axiosInstance.post('/export', {
-        format: 'json'
+        format: 'json',
       });
       assert.strictEqual(response.status, 200);
       assert(response.data.success);
@@ -123,7 +123,7 @@ suite('ApiClient Test Suite', () => {
 
     test('should import data', async () => {
       const response = await mockApiClient.axiosInstance.post('/import', {
-        data: {}
+        data: {},
       });
       assert.strictEqual(response.status, 200);
       assert(response.data.success);

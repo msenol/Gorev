@@ -27,7 +27,7 @@ suite('InlineEditCommands Test Suite', () => {
     mockProviders = {
       gorevTreeProvider: { refresh: sandbox.stub() },
       projeTreeProvider: { refresh: sandbox.stub() },
-      templateTreeProvider: { refresh: sandbox.stub() }
+      templateTreeProvider: { refresh: sandbox.stub() },
     };
 
     sandbox.stub(mockApiClient, 'isConnected').returns(true);
@@ -52,7 +52,7 @@ suite('InlineEditCommands Test Suite', () => {
 
   test('should handle inline editing', () => {
     mockAxios.onPut(/\/tasks\/[^/]+$/).reply(200, {
-      success: true
+      success: true,
     });
 
     assert(true);

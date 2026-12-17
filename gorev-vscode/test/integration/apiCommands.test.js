@@ -7,7 +7,7 @@ let ApiClient;
 let gorevCommands;
 let projeCommands;
 
-suite('API Commands Integration Tests', function() {
+suite('API Commands Integration Tests', function () {
   this.timeout(15000);
 
   let sandbox;
@@ -15,7 +15,7 @@ suite('API Commands Integration Tests', function() {
   let mockAxios;
   let stubs;
 
-  suiteSetup(async function() {
+  suiteSetup(async function () {
     // Import compiled modules
     const clientModule = require('../../out/api/client');
     ApiClient = clientModule.ApiClient;
@@ -25,7 +25,7 @@ suite('API Commands Integration Tests', function() {
     projeCommands = require('../../out/commands/projeCommands');
   });
 
-  setup(function() {
+  setup(function () {
     sandbox = sinon.createSandbox();
     apiClient = new ApiClient('http://localhost:5082');
     mockAxios = new MockAdapter(apiClient.axiosInstance);
@@ -37,7 +37,7 @@ suite('API Commands Integration Tests', function() {
       showWarningMessage: sandbox.stub(vscode.window, 'showWarningMessage'),
       showInputBox: sandbox.stub(vscode.window, 'showInputBox'),
       showQuickPick: sandbox.stub(vscode.window, 'showQuickPick'),
-      withProgress: sandbox.stub(vscode.window, 'withProgress')
+      withProgress: sandbox.stub(vscode.window, 'withProgress'),
     };
 
     // Make withProgress pass through
@@ -46,7 +46,7 @@ suite('API Commands Integration Tests', function() {
     });
   });
 
-  teardown(function() {
+  teardown(function () {
     sandbox.restore();
     mockAxios.restore();
     if (apiClient) {
@@ -54,16 +54,16 @@ suite('API Commands Integration Tests', function() {
     }
   });
 
-  suite('Task Commands', function() {
-    test('UPDATE_TASK_STATUS should update task status', async function() {
+  suite('Task Commands', function () {
+    test('UPDATE_TASK_STATUS should update task status', async function () {
       // Mock tree item
       const treeItem = {
         task: {
           id: 'task-1',
           baslik: 'Test Task',
           durum: 'beklemede',
-          oncelik: 'yuksek'
-        }
+          oncelik: 'yuksek',
+        },
       };
 
       // Mock user selection
@@ -75,8 +75,8 @@ suite('API Commands Integration Tests', function() {
         data: {
           id: 'task-1',
           baslik: 'Test Task',
-          durum: 'devam_ediyor'
-        }
+          durum: 'devam_ediyor',
+        },
       });
 
       // Execute command
@@ -86,12 +86,12 @@ suite('API Commands Integration Tests', function() {
       assert(stubs.showInformationMessage.called);
     });
 
-    test('DELETE_TASK should delete task', async function() {
+    test('DELETE_TASK should delete task', async function () {
       const treeItem = {
         task: {
           id: 'task-1',
-          baslik: 'Task to Delete'
-        }
+          baslik: 'Task to Delete',
+        },
       };
 
       // Mock confirmation
@@ -100,7 +100,7 @@ suite('API Commands Integration Tests', function() {
       // Mock API response
       mockAxios.onDelete('/tasks/task-1').reply(200, {
         success: true,
-        message: 'Task deleted'
+        message: 'Task deleted',
       });
 
       // Execute command
@@ -110,21 +110,22 @@ suite('API Commands Integration Tests', function() {
       assert(stubs.showInformationMessage.called);
     });
 
-    test('CREATE_SUBTASK should create subtask', async function() {
+    test('CREATE_SUBTASK should create subtask', async function () {
       const parentItem = {
         task: {
           id: 'parent-1',
-          baslik: 'Parent Task'
-        }
+          baslik: 'Parent Task',
+        },
       };
 
       // Mock user inputs
       stubs.showInputBox
-        .onCall(0).resolves('Subtask Title')  // baslik
-        .onCall(1).resolves('Subtask Description');  // aciklama
+        .onCall(0)
+        .resolves('Subtask Title') // baslik
+        .onCall(1)
+        .resolves('Subtask Description'); // aciklama
 
-      stubs.showQuickPick
-        .onCall(0).resolves({ value: 'yuksek' });  // oncelik
+      stubs.showQuickPick.onCall(0).resolves({ value: 'yuksek' }); // oncelik
 
       // Mock API response
       mockAxios.onPost('/tasks/parent-1/subtasks').reply(201, {
@@ -132,8 +133,8 @@ suite('API Commands Integration Tests', function() {
         data: {
           id: 'subtask-1',
           baslik: 'Subtask Title',
-          parent_id: 'parent-1'
-        }
+          parent_id: 'parent-1',
+        },
       });
 
       // Execute command
@@ -143,33 +144,35 @@ suite('API Commands Integration Tests', function() {
       assert(stubs.showInformationMessage.called);
     });
 
-    test('CHANGE_PARENT should change task parent', async function() {
+    test('CHANGE_PARENT should change task parent', async function () {
       const taskItem = {
         task: {
           id: 'task-1',
-          baslik: 'Task to Move'
-        }
+          baslik: 'Task to Move',
+        },
       };
 
       // Mock available tasks
-      mockAxios.onGet('/tasks', {
-        params: { tum_projeler: true }
-      }).reply(200, {
-        success: true,
-        data: [
-          {
-            id: 'task-2',
-            baslik: 'Potential Parent',
-            durum: 'devam_ediyor'
-          }
-        ],
-        total: 1
-      });
+      mockAxios
+        .onGet('/tasks', {
+          params: { tum_projeler: true },
+        })
+        .reply(200, {
+          success: true,
+          data: [
+            {
+              id: 'task-2',
+              baslik: 'Potential Parent',
+              durum: 'devam_ediyor',
+            },
+          ],
+          total: 1,
+        });
 
       // Mock user selection
       stubs.showQuickPick.resolves({
         id: 'task-2',
-        baslik: 'Potential Parent'
+        baslik: 'Potential Parent',
       });
 
       // Mock API response
@@ -177,8 +180,8 @@ suite('API Commands Integration Tests', function() {
         success: true,
         data: {
           id: 'task-1',
-          parent_id: 'task-2'
-        }
+          parent_id: 'task-2',
+        },
       });
 
       // Execute command
@@ -188,13 +191,13 @@ suite('API Commands Integration Tests', function() {
       assert(stubs.showInformationMessage.called);
     });
 
-    test('REMOVE_PARENT should remove task parent', async function() {
+    test('REMOVE_PARENT should remove task parent', async function () {
       const taskItem = {
         task: {
           id: 'task-1',
           baslik: 'Task with Parent',
-          parent_id: 'parent-1'
-        }
+          parent_id: 'parent-1',
+        },
       };
 
       // Mock API response
@@ -202,8 +205,8 @@ suite('API Commands Integration Tests', function() {
         success: true,
         data: {
           id: 'task-1',
-          parent_id: null
-        }
+          parent_id: null,
+        },
       });
 
       // Execute command
@@ -213,39 +216,41 @@ suite('API Commands Integration Tests', function() {
       assert(stubs.showInformationMessage.called);
     });
 
-    test('ADD_DEPENDENCY should add dependency', async function() {
+    test('ADD_DEPENDENCY should add dependency', async function () {
       const taskItem = {
         task: {
           id: 'task-1',
-          baslik: 'Dependent Task'
-        }
+          baslik: 'Dependent Task',
+        },
       };
 
       // Mock available tasks
-      mockAxios.onGet('/tasks', {
-        params: { tum_projeler: true }
-      }).reply(200, {
-        success: true,
-        data: [
-          {
-            id: 'task-2',
-            baslik: 'Dependency Task',
-            durum: 'tamamlandi'
-          }
-        ],
-        total: 1
-      });
+      mockAxios
+        .onGet('/tasks', {
+          params: { tum_projeler: true },
+        })
+        .reply(200, {
+          success: true,
+          data: [
+            {
+              id: 'task-2',
+              baslik: 'Dependency Task',
+              durum: 'tamamlandi',
+            },
+          ],
+          total: 1,
+        });
 
       // Mock user selection
       stubs.showQuickPick.resolves({
         id: 'task-2',
-        baslik: 'Dependency Task'
+        baslik: 'Dependency Task',
       });
 
       // Mock API response
       mockAxios.onPost('/tasks/task-1/dependencies').reply(201, {
         success: true,
-        message: 'Dependency added'
+        message: 'Dependency added',
       });
 
       // Execute command
@@ -256,12 +261,14 @@ suite('API Commands Integration Tests', function() {
     });
   });
 
-  suite('Project Commands', function() {
-    test('CREATE_PROJECT should create project', async function() {
+  suite('Project Commands', function () {
+    test('CREATE_PROJECT should create project', async function () {
       // Mock user inputs
       stubs.showInputBox
-        .onCall(0).resolves('New Project')  // isim
-        .onCall(1).resolves('Project Description');  // tanim
+        .onCall(0)
+        .resolves('New Project') // isim
+        .onCall(1)
+        .resolves('Project Description'); // tanim
 
       // Mock API response
       mockAxios.onPost('/projects').reply(201, {
@@ -269,8 +276,8 @@ suite('API Commands Integration Tests', function() {
         data: {
           id: 'new-proj',
           isim: 'New Project',
-          tanim: 'Project Description'
-        }
+          tanim: 'Project Description',
+        },
       });
 
       // Execute command
@@ -280,18 +287,18 @@ suite('API Commands Integration Tests', function() {
       assert(stubs.showInformationMessage.called);
     });
 
-    test('SET_ACTIVE_PROJECT should activate project', async function() {
+    test('SET_ACTIVE_PROJECT should activate project', async function () {
       const projectItem = {
         project: {
           id: 'proj-1',
-          isim: 'Project to Activate'
-        }
+          isim: 'Project to Activate',
+        },
       };
 
       // Mock API response
       mockAxios.onPost('/active-project').reply(200, {
         success: true,
-        message: 'Project activated'
+        message: 'Project activated',
       });
 
       // Execute command
@@ -301,7 +308,7 @@ suite('API Commands Integration Tests', function() {
       assert(stubs.showInformationMessage.called);
     });
 
-    test('SET_ACTIVE_PROJECT should remove active project when none', async function() {
+    test('SET_ACTIVE_PROJECT should remove active project when none', async function () {
       // Mock projects list
       mockAxios.onGet('/projects').reply(200, {
         success: true,
@@ -309,10 +316,10 @@ suite('API Commands Integration Tests', function() {
           {
             id: 'proj-1',
             isim: 'Project 1',
-            is_active: false
-          }
+            is_active: false,
+          },
         ],
-        total: 1
+        total: 1,
       });
 
       // User cancels selection
@@ -321,7 +328,7 @@ suite('API Commands Integration Tests', function() {
       // Mock API response
       mockAxios.onDelete('/active-project').reply(200, {
         success: true,
-        message: 'Active project removed'
+        message: 'Active project removed',
       });
 
       // Execute command
@@ -332,13 +339,13 @@ suite('API Commands Integration Tests', function() {
     });
   });
 
-  suite('Error Handling', function() {
-    test('should handle API errors in task update', async function() {
+  suite('Error Handling', function () {
+    test('should handle API errors in task update', async function () {
       const treeItem = {
         task: {
           id: 'task-1',
-          baslik: 'Test Task'
-        }
+          baslik: 'Test Task',
+        },
       };
 
       stubs.showQuickPick.resolves({ value: 'devam_ediyor' });
@@ -346,7 +353,7 @@ suite('API Commands Integration Tests', function() {
       // Mock API error
       mockAxios.onPut('/tasks/task-1').reply(500, {
         success: false,
-        error: 'Internal server error'
+        error: 'Internal server error',
       });
 
       // Execute command
@@ -356,10 +363,8 @@ suite('API Commands Integration Tests', function() {
       assert(stubs.showErrorMessage.called);
     });
 
-    test('should handle network errors in project creation', async function() {
-      stubs.showInputBox
-        .onCall(0).resolves('New Project')
-        .onCall(1).resolves('Description');
+    test('should handle network errors in project creation', async function () {
+      stubs.showInputBox.onCall(0).resolves('New Project').onCall(1).resolves('Description');
 
       // Mock network error
       mockAxios.onPost('/projects').networkError();
@@ -371,12 +376,12 @@ suite('API Commands Integration Tests', function() {
       assert(stubs.showErrorMessage.called);
     });
 
-    test('should handle user cancellation gracefully', async function() {
+    test('should handle user cancellation gracefully', async function () {
       const treeItem = {
         task: {
           id: 'task-1',
-          baslik: 'Test Task'
-        }
+          baslik: 'Test Task',
+        },
       };
 
       // User cancels
@@ -389,19 +394,19 @@ suite('API Commands Integration Tests', function() {
       assert(!stubs.showErrorMessage.called);
     });
 
-    test('should handle not found errors', async function() {
+    test('should handle not found errors', async function () {
       const treeItem = {
         task: {
           id: 'nonexistent',
-          baslik: 'Nonexistent Task'
-        }
+          baslik: 'Nonexistent Task',
+        },
       };
 
       stubs.showQuickPick.resolves({ value: 'tamamlandi' });
 
       mockAxios.onPut('/tasks/nonexistent').reply(404, {
         success: false,
-        error: 'Task not found'
+        error: 'Task not found',
       });
 
       await gorevCommands.updateTaskStatusCommand(apiClient, treeItem);
@@ -412,18 +417,16 @@ suite('API Commands Integration Tests', function() {
     });
   });
 
-  suite('Command Integration Flow', function() {
-    test('should create subtask and update parent hierarchy', async function() {
+  suite('Command Integration Flow', function () {
+    test('should create subtask and update parent hierarchy', async function () {
       const parentItem = {
         task: {
           id: 'parent-1',
-          baslik: 'Parent Task'
-        }
+          baslik: 'Parent Task',
+        },
       };
 
-      stubs.showInputBox
-        .onCall(0).resolves('Subtask')
-        .onCall(1).resolves('Description');
+      stubs.showInputBox.onCall(0).resolves('Subtask').onCall(1).resolves('Description');
 
       stubs.showQuickPick.onCall(0).resolves({ value: 'orta' });
 
@@ -433,8 +436,8 @@ suite('API Commands Integration Tests', function() {
         data: {
           id: 'subtask-1',
           baslik: 'Subtask',
-          parent_id: 'parent-1'
-        }
+          parent_id: 'parent-1',
+        },
       });
 
       // Mock hierarchy refresh
@@ -444,8 +447,8 @@ suite('API Commands Integration Tests', function() {
           gorev: { id: 'parent-1', baslik: 'Parent Task' },
           alt_gorevler: [{ id: 'subtask-1', baslik: 'Subtask' }],
           toplam_alt_gorev: 1,
-          tamamlanan_alt_gorev: 0
-        }
+          tamamlanan_alt_gorev: 0,
+        },
       });
 
       await gorevCommands.createSubtaskCommand(apiClient, parentItem);
@@ -453,30 +456,32 @@ suite('API Commands Integration Tests', function() {
       assert(stubs.showInformationMessage.called);
     });
 
-    test('should handle chained dependency additions', async function() {
+    test('should handle chained dependency additions', async function () {
       const taskItem = {
         task: {
           id: 'task-3',
-          baslik: 'Task 3'
-        }
+          baslik: 'Task 3',
+        },
       };
 
-      mockAxios.onGet('/tasks', {
-        params: { tum_projeler: true }
-      }).reply(200, {
-        success: true,
-        data: [
-          { id: 'task-1', baslik: 'Task 1', durum: 'tamamlandi' },
-          { id: 'task-2', baslik: 'Task 2', durum: 'tamamlandi' }
-        ],
-        total: 2
-      });
+      mockAxios
+        .onGet('/tasks', {
+          params: { tum_projeler: true },
+        })
+        .reply(200, {
+          success: true,
+          data: [
+            { id: 'task-1', baslik: 'Task 1', durum: 'tamamlandi' },
+            { id: 'task-2', baslik: 'Task 2', durum: 'tamamlandi' },
+          ],
+          total: 2,
+        });
 
       stubs.showQuickPick.resolves({ id: 'task-1', baslik: 'Task 1' });
 
       mockAxios.onPost('/tasks/task-3/dependencies').reply(201, {
         success: true,
-        message: 'Dependency added'
+        message: 'Dependency added',
       });
 
       await gorevCommands.addDependencyCommand(apiClient, taskItem);

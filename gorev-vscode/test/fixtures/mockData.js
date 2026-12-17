@@ -10,7 +10,7 @@ module.exports = {
       son_tarih: '2025-07-01',
       etiketler: ['test', 'mock'],
       olusturma_tarih: '2025-06-28T10:00:00Z',
-      guncelleme_tarih: '2025-06-28T10:00:00Z'
+      guncelleme_tarih: '2025-06-28T10:00:00Z',
     },
     {
       id: '123e4567-e89b-12d3-a456-426614174001',
@@ -21,7 +21,7 @@ module.exports = {
       proje_id: 'proj-123',
       etiketler: ['urgent'],
       olusturma_tarih: '2025-06-28T11:00:00Z',
-      guncelleme_tarih: '2025-06-28T11:00:00Z'
+      guncelleme_tarih: '2025-06-28T11:00:00Z',
     },
     {
       id: '123e4567-e89b-12d3-a456-426614174002',
@@ -31,8 +31,8 @@ module.exports = {
       oncelik: 'dusuk',
       proje_id: 'proj-456',
       olusturma_tarih: '2025-06-28T09:00:00Z',
-      guncelleme_tarih: '2025-06-28T12:00:00Z'
-    }
+      guncelleme_tarih: '2025-06-28T12:00:00Z',
+    },
   ],
 
   mockProjects: [
@@ -41,15 +41,15 @@ module.exports = {
       isim: 'Test Project 1',
       tanim: 'First test project',
       olusturma_tarih: '2025-06-01T10:00:00Z',
-      guncelleme_tarih: '2025-06-01T10:00:00Z'
+      guncelleme_tarih: '2025-06-01T10:00:00Z',
     },
     {
       id: 'proj-456',
       isim: 'Test Project 2',
       tanim: 'Second test project',
       olusturma_tarih: '2025-06-01T11:00:00Z',
-      guncelleme_tarih: '2025-06-01T11:00:00Z'
-    }
+      guncelleme_tarih: '2025-06-01T11:00:00Z',
+    },
   ],
 
   mockTemplates: [
@@ -58,55 +58,57 @@ module.exports = {
       isim: 'Bug Report',
       tanim: 'Template for bug reports',
       varsayilan_baslik: '🐛 [{{module}}] {{title}}',
-      aciklama_template: '## Bug Description\\n{{description}}\\n\\n## Steps to Reproduce\\n{{steps}}',
+      aciklama_template:
+        '## Bug Description\\n{{description}}\\n\\n## Steps to Reproduce\\n{{steps}}',
       alanlar: [
         {
           isim: 'title',
           tur: 'metin',
-          zorunlu: true
+          zorunlu: true,
         },
         {
           isim: 'module',
           tur: 'metin',
-          zorunlu: true
+          zorunlu: true,
         },
         {
           isim: 'priority',
           tur: 'secim',
           zorunlu: true,
           varsayilan: 'orta',
-          secenekler: ['dusuk', 'orta', 'yuksek']
-        }
+          secenekler: ['dusuk', 'orta', 'yuksek'],
+        },
       ],
       kategori: 'Teknik',
-      aktif: true
+      aktif: true,
     },
     {
       id: 'template-456',
       isim: 'Feature Request',
       tanim: 'Template for feature requests',
       varsayilan_baslik: '✨ {{title}}',
-      aciklama_template: '## Feature Description\\n{{description}}\\n\\n## User Story\\n{{userStory}}',
+      aciklama_template:
+        '## Feature Description\\n{{description}}\\n\\n## User Story\\n{{userStory}}',
       alanlar: [
         {
           isim: 'title',
           tur: 'metin',
-          zorunlu: true
+          zorunlu: true,
         },
         {
           isim: 'description',
           tur: 'metin',
-          zorunlu: true
+          zorunlu: true,
         },
         {
           isim: 'effort',
           tur: 'secim',
-          secenekler: ['small', 'medium', 'large']
-        }
+          secenekler: ['small', 'medium', 'large'],
+        },
       ],
       kategori: 'Özellik',
-      aktif: true
-    }
+      aktif: true,
+    },
   ],
 
   mockDependencies: [
@@ -115,8 +117,8 @@ module.exports = {
       hedef_id: '123e4567-e89b-12d3-a456-426614174000',
       hedef_baslik: 'Test Task 1',
       hedef_durum: 'beklemede',
-      baglanti_tip: 'engelliyor'
-    }
+      baglanti_tip: 'engelliyor',
+    },
   ],
 
   mockSummary: {
@@ -125,15 +127,16 @@ module.exports = {
     devamEden: 5,
     bekleyen: 10,
     toplamProje: 3,
-    aktifProje: 'Test Project 1'
+    aktifProje: 'Test Project 1',
   },
 
   // Mock MCP responses
   mockMCPResponses: {
     gorev_listele: {
-      content: [{
-        type: 'text',
-        text: `## 📋 Görev Listesi
+      content: [
+        {
+          type: 'text',
+          text: `## 📋 Görev Listesi
 
 ### Bekleyen Görevler (2)
 
@@ -150,14 +153,16 @@ module.exports = {
   ID: 123e4567-e89b-12d3-a456-426614174001
   Proje: Test Project 1
   Etiketler: urgent
-  Another test task`
-      }]
+  Another test task`,
+        },
+      ],
     },
 
     proje_listele: {
-      content: [{
-        type: 'text',
-        text: `## 📁 Proje Listesi
+      content: [
+        {
+          type: 'text',
+          text: `## 📁 Proje Listesi
 
 ### 🔒 Test Project 1
 **ID:** proj-123
@@ -167,14 +172,16 @@ module.exports = {
 ### 📁 Test Project 2
 **ID:** proj-456
 **Tanım:** Second test project
-**Görev Sayısı:** Toplam: 1, Tamamlanan: 1, Devam Eden: 0, Bekleyen: 0`
-      }]
+**Görev Sayısı:** Toplam: 1, Tamamlanan: 1, Devam Eden: 0, Bekleyen: 0`,
+        },
+      ],
     },
 
     template_listele: {
-      content: [{
-        type: 'text',
-        text: `## 📋 Görev Template'leri
+      content: [
+        {
+          type: 'text',
+          text: `## 📋 Görev Template'leri
 
 ### Teknik
 
@@ -196,14 +203,16 @@ module.exports = {
 - **Alanlar:**
   - \`title\` (text) *(zorunlu)*
   - \`description\` (text) *(zorunlu)*
-  - \`effort\` (select) - seçenekler: small, medium, large`
-      }]
+  - \`effort\` (select) - seçenekler: small, medium, large`,
+        },
+      ],
     },
 
     ozet_goster: {
-      content: [{
-        type: 'text',
-        text: `## 📊 Özet Bilgiler
+      content: [
+        {
+          type: 'text',
+          text: `## 📊 Özet Bilgiler
 
 Toplam görev sayısı: 25
 Tamamlanan: 10
@@ -216,8 +225,9 @@ Aktif proje: Test Project 1
 ### 📈 İstatistikler
 - Tamamlanma oranı: %40
 - Ortalama görev süresi: 3.5 gün
-- Bu hafta tamamlanan: 7`
-      }]
-    }
-  }
+- Bu hafta tamamlanan: 7`,
+        },
+      ],
+    },
+  },
 };

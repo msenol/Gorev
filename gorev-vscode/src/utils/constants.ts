@@ -10,12 +10,12 @@ export const ICONS = {
   TASK_PENDING: 'circle-outline',
   TASK_IN_PROGRESS: 'sync~spin',
   TASK_COMPLETED: 'check',
-  
+
   // Priority icons
   PRIORITY_HIGH: 'flame',
   PRIORITY_MEDIUM: 'dash',
   PRIORITY_LOW: 'arrow-down',
-  
+
   // General icons
   PROJECT: 'folder',
   PROJECT_ACTIVE: 'folder-opened',
@@ -46,7 +46,7 @@ export const COMMANDS = {
   UPDATE_TASK_STATUS: 'gorev.updateTaskStatus',
   DELETE_TASK: 'gorev.deleteTask',
   QUICK_CREATE_TASK: 'gorev.quickCreateTask',
-  
+
   // Project commands
   CREATE_PROJECT: 'gorev.createProject',
   SET_ACTIVE_PROJECT: 'gorev.setActiveProject',
@@ -56,7 +56,7 @@ export const COMMANDS = {
   SHOW_SUMMARY: 'gorev.showSummary',
   CONNECT: 'gorev.connect',
   DISCONNECT: 'gorev.disconnect',
-  
+
   // Enhanced TreeView commands
   SELECT_TASK: 'gorev.selectTask',
   SET_GROUPING: 'gorev.setGrouping',
@@ -68,14 +68,14 @@ export const COMMANDS = {
   DESELECT_ALL: 'gorev.deselectAll',
   BULK_UPDATE_STATUS: 'gorev.bulkUpdateStatus',
   BULK_DELETE: 'gorev.bulkDelete',
-  
+
   // Inline edit commands
   EDIT_TASK_TITLE: 'gorev.editTaskTitle',
   QUICK_STATUS_CHANGE: 'gorev.quickStatusChange',
   QUICK_PRIORITY_CHANGE: 'gorev.quickPriorityChange',
   QUICK_DATE_CHANGE: 'gorev.quickDateChange',
   DETAILED_EDIT: 'gorev.detailedEdit',
-  
+
   // Template commands
   OPEN_TEMPLATE_WIZARD: 'gorev.openTemplateWizard',
   CREATE_FROM_TEMPLATE: 'gorev.createFromTemplate',
@@ -84,7 +84,7 @@ export const COMMANDS = {
   INIT_DEFAULT_TEMPLATES: 'gorev.initDefaultTemplates',
   SHOW_TEMPLATE_DETAILS: 'gorev.showTemplateDetails',
   EXPORT_TEMPLATE: 'gorev.exportTemplate',
-  
+
   // Data export/import commands
   EXPORT_DATA: 'gorev.exportData',
   IMPORT_DATA: 'gorev.importData',

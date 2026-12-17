@@ -7,7 +7,7 @@ import { Logger } from '../utils/logger';
 export class GorevTreeProvider implements vscode.TreeDataProvider<GorevTreeItem> {
   private _onDidChangeTreeData = new vscode.EventEmitter<GorevTreeItem | undefined | null | void>();
   readonly onDidChangeTreeData = this._onDidChangeTreeData.event;
-  
+
   private tasks: Gorev[] = [];
 
   constructor(private apiClient: ApiClient) {}
@@ -54,7 +54,7 @@ export class GorevTreeProvider implements vscode.TreeDataProvider<GorevTreeItem>
         const result = await this.apiClient.getTasks({
           tum_projeler: true,
           limit: pageSize,
-          offset: offset
+          offset: offset,
         });
 
         if (!result.success || !result.data) {
@@ -69,7 +69,9 @@ export class GorevTreeProvider implements vscode.TreeDataProvider<GorevTreeItem>
           hasMoreTasks = false;
         }
 
-        Logger.debug(`[GorevTreeProvider] Fetched ${result.data.length} tasks (total: ${this.tasks.length})`);
+        Logger.debug(
+          `[GorevTreeProvider] Fetched ${result.data.length} tasks (total: ${this.tasks.length})`
+        );
 
         // Update offset
         offset += pageSize;
@@ -87,12 +89,12 @@ export class GorevTreeProvider implements vscode.TreeDataProvider<GorevTreeItem>
 
   private parseTasksFromContent(content: string): Gorev[] {
     const tasks: Gorev[] = [];
-    
+
     // Check for empty task list
     if (content.includes('Henüz görev bulunmuyor')) {
       return tasks;
     }
-    
+
     // Split content into lines for processing
     const lines = content.split('\n');
     let currentTask: Partial<Gorev> | null = null;
@@ -100,12 +102,12 @@ export class GorevTreeProvider implements vscode.TreeDataProvider<GorevTreeItem>
 
     for (const rawLine of lines) {
       const line = rawLine.trim();
-      
+
       // Skip empty lines and headers
       if (!line || line.startsWith('##')) {
         continue;
       }
-      
+
       // Check if this is a task line (starts with "- [")
       const taskMatch = line.match(/^- \[([^\]]+)\] (.+) \(([^)]+) öncelik\)$/);
       if (taskMatch) {
@@ -116,7 +118,7 @@ export class GorevTreeProvider implements vscode.TreeDataProvider<GorevTreeItem>
           }
           tasks.push(currentTask as Gorev);
         }
-        
+
         // Start new task
         const [, durum, baslik, oncelik] = taskMatch;
         currentTask = {
@@ -128,19 +130,19 @@ export class GorevTreeProvider implements vscode.TreeDataProvider<GorevTreeItem>
         descriptionLines = [];
         continue;
       }
-      
+
       // Check for ID line
       if (line.startsWith('ID:') && currentTask) {
         currentTask.id = line.substring(3).trim();
         continue;
       }
-      
+
       // Check for project line
       if (line.startsWith('Proje:') && currentTask) {
         // Just skip the project name, as we already have proje_id in the task
         continue;
       }
-      
+
       // Check for due date in description
       if (line.includes('Son tarih:') && currentTask) {
         const dateMatch = line.match(/Son tarih: (\d{4}-\d{2}-\d{2})/);
@@ -149,25 +151,25 @@ export class GorevTreeProvider implements vscode.TreeDataProvider<GorevTreeItem>
         }
         continue;
       }
-      
+
       // Check for tags in description
       if (line.includes('Etiketler:') && currentTask) {
         const tagsMatch = line.match(/Etiketler: (.+)/);
         if (tagsMatch) {
-          currentTask.etiketler = tagsMatch[1].split(',').map(tag => ({
+          currentTask.etiketler = tagsMatch[1].split(',').map((tag) => ({
             id: `tag-${Date.now()}-${Math.random()}`,
-            isim: tag.trim()
+            isim: tag.trim(),
           }));
         }
         continue;
       }
-      
+
       // If we're in a task and the line is indented or part of description
       if (currentTask && line && !line.startsWith('-')) {
         descriptionLines.push(line);
       }
     }
-    
+
     // Don't forget the last task
     if (currentTask && currentTask.id) {
       if (descriptionLines.length > 0) {
@@ -175,27 +177,27 @@ export class GorevTreeProvider implements vscode.TreeDataProvider<GorevTreeItem>
       }
       tasks.push(currentTask as Gorev);
     }
-    
+
     return tasks;
   }
-  
+
   private mapDurum(durum: string): GorevDurum {
     const durumMap: { [key: string]: GorevDurum } = {
-      'beklemede': GorevDurum.Beklemede,
-      'devam_ediyor': GorevDurum.DevamEdiyor,
-      'tamamlandi': GorevDurum.Tamamlandi,
+      beklemede: GorevDurum.Beklemede,
+      devam_ediyor: GorevDurum.DevamEdiyor,
+      tamamlandi: GorevDurum.Tamamlandi,
     };
-    
+
     return durumMap[durum.toLowerCase()] || GorevDurum.Beklemede;
   }
-  
+
   private mapOncelik(oncelik: string): GorevOncelik {
     const oncelikMap: { [key: string]: GorevOncelik } = {
-      'dusuk': GorevOncelik.Dusuk,
-      'orta': GorevOncelik.Orta,
-      'yuksek': GorevOncelik.Yuksek,
+      dusuk: GorevOncelik.Dusuk,
+      orta: GorevOncelik.Orta,
+      yuksek: GorevOncelik.Yuksek,
     };
-    
+
     return oncelikMap[oncelik.toLowerCase()] || GorevOncelik.Orta;
   }
 }
@@ -203,10 +205,11 @@ export class GorevTreeProvider implements vscode.TreeDataProvider<GorevTreeItem>
 export class GorevTreeItem extends vscode.TreeItem {
   constructor(
     public readonly task: Gorev,
-    public readonly collapsibleState: vscode.TreeItemCollapsibleState = vscode.TreeItemCollapsibleState.None
+    public readonly collapsibleState: vscode.TreeItemCollapsibleState = vscode
+      .TreeItemCollapsibleState.None
   ) {
     super(task.baslik, collapsibleState);
-    
+
     this.tooltip = this.getTooltip();
     this.description = this.getDescription();
     this.iconPath = this.getIcon();
@@ -219,43 +222,43 @@ export class GorevTreeItem extends vscode.TreeItem {
       `Status: ${this.task.durum}`,
       `Priority: ${this.task.oncelik}`,
     ];
-    
+
     if (this.task.son_tarih) {
       lines.push(`Due: ${this.task.son_tarih}`);
     }
-    
+
     if (this.task.aciklama) {
       lines.push('', this.task.aciklama);
     }
-    
+
     return lines.join('\n');
   }
 
   private getDescription(): string {
     const parts = [];
-    
+
     if (this.task.son_tarih) {
       const dueDate = new Date(this.task.son_tarih);
       const today = new Date();
       today.setHours(0, 0, 0, 0);
-      
+
       if (dueDate < today) {
         parts.push('⚠️ Overdue');
       } else if (dueDate.getTime() - today.getTime() <= 7 * 24 * 60 * 60 * 1000) {
         parts.push('⏰ Due soon');
       }
     }
-    
+
     if (this.task.etiketler && this.task.etiketler.length > 0) {
-      parts.push(`[${this.task.etiketler.map(t => t.isim).join(', ')}]`);
+      parts.push(`[${this.task.etiketler.map((t) => t.isim).join(', ')}]`);
     }
-    
+
     return parts.join(' ');
   }
 
   private getIcon(): vscode.ThemeIcon {
     let iconId: string;
-    
+
     switch (this.task.durum) {
       case GorevDurum.Tamamlandi:
         iconId = ICONS.TASK_COMPLETED;
@@ -266,9 +269,9 @@ export class GorevTreeItem extends vscode.TreeItem {
       default:
         iconId = ICONS.TASK_PENDING;
     }
-    
+
     const icon = new vscode.ThemeIcon(iconId);
-    
+
     // Apply color based on priority
     let color: string | undefined;
     switch (this.task.oncelik) {
@@ -282,11 +285,11 @@ export class GorevTreeItem extends vscode.TreeItem {
         color = COLORS.LOW_PRIORITY;
         break;
     }
-    
+
     if (color) {
       return new vscode.ThemeIcon(iconId, new vscode.ThemeColor(color));
     }
-    
+
     return icon;
   }
 }

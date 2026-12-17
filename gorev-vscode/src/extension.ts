@@ -10,7 +10,12 @@ import { FilterToolbar } from './ui/filterToolbar';
 import { Logger } from './utils/logger';
 import { Config } from './utils/config';
 import { initializeL10n } from './utils/l10n';
-import { RefreshManager, RefreshTarget, RefreshReason, RefreshPriority } from './managers/refreshManager';
+import {
+  RefreshManager,
+  RefreshTarget,
+  RefreshReason,
+  RefreshPriority,
+} from './managers/refreshManager';
 import { measureAsync } from './utils/performance';
 import { debounceConfig } from './utils/debounce';
 import { DatabaseFileWatcher } from './managers/databaseFileWatcher';
@@ -125,7 +130,7 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
     treeDataProvider: gorevTreeProvider,
     showCollapseAll: true,
     canSelectMany: true,
-    dragAndDropController: gorevTreeProvider
+    dragAndDropController: gorevTreeProvider,
   });
 
   const projectsView = vscode.window.createTreeView('gorevProjects', {
@@ -208,7 +213,9 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
     }
   } catch (error) {
     Logger.error('[Extension] Failed to connect to API server:', error);
-    vscode.window.showWarningMessage('Gorev API server is not running. Please start the server with: ./gorev serve --api-port 5082');
+    vscode.window.showWarningMessage(
+      'Gorev API server is not running. Please start the server with: ./gorev serve --api-port 5082'
+    );
   }
 
   // Set up refresh interval with RefreshManager
@@ -242,7 +249,7 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
     statusBarManager.show();
     context.subscriptions.push(statusBarManager);
   }
-  
+
   // Show filter toolbar
   filterToolbar.show();
   context.subscriptions.push(filterToolbar);
@@ -260,7 +267,9 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
         const projectId = activeProjectResponse.data?.id;
 
         if (!projectId) {
-          vscode.window.showWarningMessage('AI features require an active project. Please activate a project first.');
+          vscode.window.showWarningMessage(
+            'AI features require an active project. Please activate a project first.'
+          );
           return;
         }
 
@@ -287,7 +296,7 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
         if (!message) {
           message = await vscode.window.showInputBox({
             prompt: 'Enter your message for AI',
-            placeHolder: 'Ask AI anything about your tasks...'
+            placeHolder: 'Ask AI anything about your tasks...',
           });
 
           if (!message) {
@@ -309,14 +318,16 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
         const project = activeProjectResponse.data;
 
         if (!project) {
-          vscode.window.showWarningMessage('AI features require an active project. Please activate a project first.');
+          vscode.window.showWarningMessage(
+            'AI features require an active project. Please activate a project first.'
+          );
           return;
         }
 
         // Get project statistics
         const tasksResponse = await apiClient.getProjectTasks(project.id);
         const tasks = tasksResponse.data || [];
-        const completedCount = tasks.filter(t => t.durum === 'tamamlandi').length;
+        const completedCount = tasks.filter((t) => t.durum === 'tamamlandi').length;
         const pendingCount = tasks.length - completedCount;
 
         // Call AI analyze via API
@@ -325,7 +336,7 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
           project_name: project.name,
           task_count: tasks.length,
           completed_count: completedCount,
-          pending_count: pendingCount
+          pending_count: pendingCount,
         });
 
         if (result.success && result.data) {
@@ -335,7 +346,7 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
           // Send analyze results to panel
           vscode.commands.executeCommand('gorev.ai.showPanel', {
             action: 'analyze',
-            data: result.data
+            data: result.data,
           });
         } else {
           vscode.window.showWarningMessage('AI analysis is not configured for this project.');
@@ -358,14 +369,14 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
             return;
           }
 
-          const quickPickItems = tasks.map(task => ({
+          const quickPickItems = tasks.map((task) => ({
             label: task.baslik,
             description: task.proje_name || '',
-            taskId: task.id
+            taskId: task.id,
           }));
 
           const selected = await vscode.window.showQuickPick(quickPickItems, {
-            placeHolder: 'Select a task to estimate time'
+            placeHolder: 'Select a task to estimate time',
           });
 
           if (!selected) {
@@ -389,15 +400,15 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
           task_id: task.id,
           title: task.baslik,
           description: task.aciklama || '',
-          tags: task.etiketler?.map(t => t.isim)
+          tags: task.etiketler?.map((t) => t.isim),
         });
 
         if (result.success && result.data) {
           const estimation = result.data;
           vscode.window.showInformationMessage(
             `Time Estimate for "${task.baslik}": ${estimation.estimated_hours}h ` +
-            `(confidence: ${Math.round(estimation.confidence * 100)}%)\n\n` +
-            `Reasoning: ${estimation.reasoning}`
+              `(confidence: ${Math.round(estimation.confidence * 100)}%)\n\n` +
+              `Reasoning: ${estimation.reasoning}`
           );
         } else {
           vscode.window.showWarningMessage('AI estimation is not configured for this project.');
@@ -458,10 +469,12 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
           webSocketClient.disconnect();
         }
         outputChannel.dispose();
-      }
+      },
     });
 
-    Logger.info(`[Extension] WebSocket client initialized for workspace: ${workspaceContext.workspaceId}`);
+    Logger.info(
+      `[Extension] WebSocket client initialized for workspace: ${workspaceContext.workspaceId}`
+    );
   } else {
     Logger.warn('[Extension] WebSocket client not initialized - no workspace context');
   }

@@ -27,7 +27,7 @@ suite('StatusBar Test Suite', () => {
       command: '',
       show: sandbox.stub(),
       hide: sandbox.stub(),
-      dispose: sandbox.stub()
+      dispose: sandbox.stub(),
     });
   });
 
@@ -61,7 +61,7 @@ suite('StatusBar Test Suite', () => {
   test('should handle connection status updates', () => {
     mockAxios.onGet('/summary').reply(200, {
       success: true,
-      data: { total_tasks: 0 }
+      data: { total_tasks: 0 },
     });
 
     assert(true);

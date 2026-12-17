@@ -29,7 +29,7 @@ export interface GorevDetay extends Gorev {
 
 export interface GorevHiyerarsi {
   gorev: Gorev;
-  parent_tasks: Gorev[];  // Backend sends "parent_tasks" not "ust_gorevler"
+  parent_tasks: Gorev[]; // Backend sends "parent_tasks" not "ust_gorevler"
   total_subtasks: number;
   completed_subtasks: number;
   in_progress_subtasks: number;

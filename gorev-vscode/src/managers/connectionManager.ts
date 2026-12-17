@@ -6,7 +6,7 @@ export enum ConnectionMode {
   AUTO = 'auto',
   LOCAL = 'local',
   DOCKER = 'docker',
-  REMOTE = 'remote'
+  REMOTE = 'remote',
 }
 
 export interface ConnectionConfig {
@@ -32,7 +32,7 @@ export class ConnectionManager {
 
   async ensureConnection(config: ConnectionConfig): Promise<boolean> {
     const apiURL = `http://${config.apiHost}:${config.apiPort}`;
-    
+
     Logger.info(`🔍 Checking daemon at ${apiURL}`);
 
     // 1. Try direct connection first
@@ -66,30 +66,34 @@ export class ConnectionManager {
 
   private async connectRemote(config: ConnectionConfig): Promise<boolean> {
     const apiURL = `http://${config.apiHost}:${config.apiPort}`;
-    
-    await vscode.window.showErrorMessage(
-      t('connection.remoteNotConnected', { host: config.apiHost, port: config.apiPort }),
-      t('wizard.learnMore')
-    ).then(selection => {
-      if (selection === t('wizard.learnMore')) {
-        vscode.env.openExternal(vscode.Uri.parse('https://github.com/msenol/Gorev/blob/main/docs/remote-setup.md'));
-      }
-    });
+
+    await vscode.window
+      .showErrorMessage(
+        t('connection.remoteNotConnected', { host: config.apiHost, port: config.apiPort }),
+        t('wizard.learnMore')
+      )
+      .then((selection) => {
+        if (selection === t('wizard.learnMore')) {
+          vscode.env.openExternal(
+            vscode.Uri.parse('https://github.com/msenol/Gorev/blob/main/docs/remote-setup.md')
+          );
+        }
+      });
 
     return false;
   }
 
   private async startDocker(config: ConnectionConfig): Promise<boolean> {
     const composeFile = config.dockerComposeFile || './docker-compose.yml';
-    
+
     if (!config.dockerComposeFile || config.dockerComposeFile === './docker-compose.yml') {
       // Create default docker-compose.yml if it doesn't exist
-      if (!await this.fileExists(composeFile)) {
+      if (!(await this.fileExists(composeFile))) {
         await this.createDefaultDockerCompose(composeFile);
       }
     }
 
-    if (!await this.commandExists('docker-compose')) {
+    if (!(await this.commandExists('docker-compose'))) {
       await vscode.window.showErrorMessage(
         t('connection.dockerNotFound'),
         t('wizard.installDocker')
@@ -101,10 +105,7 @@ export class ConnectionManager {
     terminal.sendText(`docker-compose -f "${composeFile}" up -d`);
     terminal.show();
 
-    await vscode.window.showInformationMessage(
-      t('connection.dockerStarting'),
-      t('wizard.wait')
-    );
+    await vscode.window.showInformationMessage(t('connection.dockerStarting'), t('wizard.wait'));
 
     // Wait for daemon
     return await this.waitForDaemon(config, 30);
@@ -112,7 +113,7 @@ export class ConnectionManager {
 
   private async startLocal(config: ConnectionConfig): Promise<boolean> {
     let serverPath = config.serverPath;
-    
+
     if (!serverPath) {
       // Try to find in PATH
       if (await this.commandExists('gorev')) {
@@ -123,7 +124,7 @@ export class ConnectionManager {
           t('wizard.installGorev'),
           t('wizard.cancel')
         );
-        
+
         if (install === t('wizard.installGorev')) {
           await this.showInstallationInstructions();
         }
@@ -131,8 +132,10 @@ export class ConnectionManager {
       }
     }
 
-    if (!await this.fileExists(serverPath) && serverPath !== 'gorev') {
-      await vscode.window.showErrorMessage(t('connection.serverPathNotFound', { path: serverPath }));
+    if (!(await this.fileExists(serverPath)) && serverPath !== 'gorev') {
+      await vscode.window.showErrorMessage(
+        t('connection.serverPathNotFound', { path: serverPath })
+      );
       return false;
     }
 
@@ -140,10 +143,7 @@ export class ConnectionManager {
     terminal.sendText(`"${serverPath}" daemon --detach --port ${config.apiPort}`);
     terminal.show();
 
-    await vscode.window.showInformationMessage(
-      t('connection.localStarting'),
-      t('wizard.wait')
-    );
+    await vscode.window.showInformationMessage(t('connection.localStarting'), t('wizard.wait'));
 
     return await this.waitForDaemon(config, 15);
   }
@@ -155,8 +155,11 @@ export class ConnectionManager {
     }
 
     // 2. Try Docker if docker-compose.yml exists
-    if (await this.fileExists('./docker-compose.yml') && await this.commandExists('docker-compose')) {
-      Logger.info("📄 Found docker-compose.yml, trying Docker mode...");
+    if (
+      (await this.fileExists('./docker-compose.yml')) &&
+      (await this.commandExists('docker-compose'))
+    ) {
+      Logger.info('📄 Found docker-compose.yml, trying Docker mode...');
       if (await this.startDocker(config)) {
         return true;
       }
@@ -181,7 +184,7 @@ export class ConnectionManager {
       } catch (e) {
         // Continue waiting
       }
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      await new Promise((resolve) => setTimeout(resolve, 1000));
     }
 
     await vscode.window.showErrorMessage(t('connection.timeout'));
@@ -228,7 +231,9 @@ export class ConnectionManager {
     );
 
     if (action === t('wizard.openNpm')) {
-      vscode.env.openExternal(vscode.Uri.parse('https://www.npmjs.com/package/@mehmetsenol/gorev-mcp-server'));
+      vscode.env.openExternal(
+        vscode.Uri.parse('https://www.npmjs.com/package/@mehmetsenol/gorev-mcp-server')
+      );
     } else if (action === t('wizard.copyCommand')) {
       await vscode.env.clipboard.writeText('npm install -g @mehmetsenol/gorev-mcp-server');
       vscode.window.showInformationMessage(t('wizard.commandCopied'));

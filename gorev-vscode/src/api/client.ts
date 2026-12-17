@@ -6,7 +6,7 @@ import {
   WorkspaceInfo,
   WorkspaceRegistration,
   WorkspaceRegistrationResponse,
-  WorkspaceListResponse
+  WorkspaceListResponse,
 } from '../models/workspace';
 import { Bagimlilik, GorevDurum } from '../models/gorev';
 
@@ -94,7 +94,7 @@ function mapApiTaskToTask(apiTask: ApiTask): Task {
     proje_id: apiTask.project_id || apiTask.proje_id,
     proje_name: apiTask.proje_name,
     parent_id: apiTask.parent_id,
-    etiketler: apiTask.tags?.map(t => ({ id: t.id, isim: t.name })),
+    etiketler: apiTask.tags?.map((t) => ({ id: t.id, isim: t.name })),
     alt_gorevler: apiTask.subtasks?.map(mapApiTaskToTask), // Map nested subtasks
     bagimli_gorev_sayisi: apiTask.dependency_count,
     tamamlanmamis_bagimlilik_sayisi: apiTask.uncompleted_dependency_count,
@@ -313,7 +313,10 @@ export class ApiClient extends EventEmitter {
           config.headers['X-Workspace-Name'] = this.workspaceContext.workspaceName;
         }
 
-        Logger.debug(`[ApiClient] Request: ${config.method?.toUpperCase()} ${config.url}`, config.data);
+        Logger.debug(
+          `[ApiClient] Request: ${config.method?.toUpperCase()} ${config.url}`,
+          config.data
+        );
         return config;
       },
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -327,7 +330,10 @@ export class ApiClient extends EventEmitter {
     this.axiosInstance.interceptors.response.use(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (response: any) => {
-        Logger.debug(`[ApiClient] Response: ${response.status} ${response.config.url}`, response.data);
+        Logger.debug(
+          `[ApiClient] Response: ${response.status} ${response.config.url}`,
+          response.data
+        );
         return response;
       },
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -336,11 +342,15 @@ export class ApiClient extends EventEmitter {
         if (error.response) {
           const statusCode = error.response.status;
           const endpoint = error.config?.url || 'unknown';
-          const responseData = error.response.data as { error?: boolean | string; message?: string };
+          const responseData = error.response.data as {
+            error?: boolean | string;
+            message?: string;
+          };
           // Backend returns { error: true, message: "..." } - use message field
-          const errorMessage = responseData?.message ||
-                               (typeof responseData?.error === 'string' ? responseData.error : null) ||
-                               error.message;
+          const errorMessage =
+            responseData?.message ||
+            (typeof responseData?.error === 'string' ? responseData.error : null) ||
+            error.message;
 
           Logger.error(`[ApiClient] API Error ${statusCode} at ${endpoint}:`, errorMessage);
 
@@ -373,13 +383,18 @@ export class ApiClient extends EventEmitter {
     }
   }
 
-  async registerClient(clientId: string, clientType: string, workspaceId: string, ttlSeconds = 300): Promise<boolean> {
+  async registerClient(
+    clientId: string,
+    clientType: string,
+    workspaceId: string,
+    ttlSeconds = 300
+  ): Promise<boolean> {
     try {
       const response = await this.axiosInstance.post('/daemon/clients/register', {
         client_id: clientId,
         client_type: clientType,
         workspace_id: workspaceId,
-        ttl_seconds: ttlSeconds
+        ttl_seconds: ttlSeconds,
       });
       const data = response.data as { success: boolean; client_id: string };
       return data.success === true;
@@ -392,7 +407,7 @@ export class ApiClient extends EventEmitter {
   async unregisterClient(clientId: string): Promise<boolean> {
     try {
       const response = await this.axiosInstance.post('/daemon/clients/unregister', {
-        client_id: clientId
+        client_id: clientId,
       });
       const data = response.data as { success: boolean; client_id: string };
       return data.success === true;
@@ -406,7 +421,7 @@ export class ApiClient extends EventEmitter {
     try {
       const response = await this.axiosInstance.post('/daemon/heartbeat', {
         client_id: clientId,
-        ttl_seconds: ttlSeconds
+        ttl_seconds: ttlSeconds,
       });
       const data = response.data as { success: boolean; client_id: string };
       return data.success === true;
@@ -436,7 +451,7 @@ export class ApiClient extends EventEmitter {
     // Map API response (English fields) to frontend format (Turkish fields)
     return {
       ...apiResponse,
-      data: apiResponse.data?.map(mapApiTaskToTask) || []
+      data: apiResponse.data?.map(mapApiTaskToTask) || [],
     };
   }
 
@@ -447,7 +462,9 @@ export class ApiClient extends EventEmitter {
     // Map API response (English fields) to frontend format (Turkish fields)
     return {
       ...apiResponse,
-      data: apiResponse.data ? mapApiTaskToTask(apiResponse.data) : apiResponse.data as unknown as Task
+      data: apiResponse.data
+        ? mapApiTaskToTask(apiResponse.data)
+        : (apiResponse.data as unknown as Task),
     };
   }
 
@@ -458,7 +475,9 @@ export class ApiClient extends EventEmitter {
     // Map API response (English fields) to frontend format (Turkish fields)
     return {
       ...apiResponse,
-      data: apiResponse.data ? mapApiTaskToTask(apiResponse.data) : apiResponse.data as unknown as Task
+      data: apiResponse.data
+        ? mapApiTaskToTask(apiResponse.data)
+        : (apiResponse.data as unknown as Task),
     };
   }
 
@@ -474,7 +493,9 @@ export class ApiClient extends EventEmitter {
     // Map API response (English fields) to frontend format (Turkish fields)
     return {
       ...apiResponse,
-      data: apiResponse.data ? mapApiTaskToTask(apiResponse.data) : apiResponse.data as unknown as Task
+      data: apiResponse.data
+        ? mapApiTaskToTask(apiResponse.data)
+        : (apiResponse.data as unknown as Task),
     };
   }
 
@@ -505,13 +526,15 @@ export class ApiClient extends EventEmitter {
     if (filters?.durum) params.append('durum', filters.durum);
     if (filters?.oncelik) params.append('oncelik', filters.oncelik);
 
-    const response = await this.axiosInstance.get(`/projects/${projectId}/tasks?${params.toString()}`);
+    const response = await this.axiosInstance.get(
+      `/projects/${projectId}/tasks?${params.toString()}`
+    );
     const apiResponse = response.data as ApiResponse<ApiTask[]>;
 
     // Map API response (English fields) to frontend format (Turkish fields)
     return {
       ...apiResponse,
-      data: apiResponse.data?.map(mapApiTaskToTask) || []
+      data: apiResponse.data?.map(mapApiTaskToTask) || [],
     };
   }
 
@@ -528,31 +551,41 @@ export class ApiClient extends EventEmitter {
   }
 
   // Summary API
-  async getSummary(): Promise<ApiResponse<{
-    projects: number;
-    tasks: number;
-    templates: number;
-  }>> {
+  async getSummary(): Promise<
+    ApiResponse<{
+      projects: number;
+      tasks: number;
+      templates: number;
+    }>
+  > {
     const response = await this.axiosInstance.get('/summary');
-    return response.data as ApiResponse<{ projects: number; tasks: number; templates: number; }>;
+    return response.data as ApiResponse<{ projects: number; tasks: number; templates: number }>;
   }
 
   // Export/Import API
-  async exportData(request: ExportRequest): Promise<ApiResponse<{
-    file_path: string;
-    exported_count: number;
-  }>> {
+  async exportData(request: ExportRequest): Promise<
+    ApiResponse<{
+      file_path: string;
+      exported_count: number;
+    }>
+  > {
     const response = await this.axiosInstance.post('/export', request);
-    return response.data as ApiResponse<{ file_path: string; exported_count: number; }>;
+    return response.data as ApiResponse<{ file_path: string; exported_count: number }>;
   }
 
-  async importData(request: ImportRequest): Promise<ApiResponse<{
-    imported_count: number;
-    skipped_count: number;
-    errors: string[];
-  }>> {
+  async importData(request: ImportRequest): Promise<
+    ApiResponse<{
+      imported_count: number;
+      skipped_count: number;
+      errors: string[];
+    }>
+  > {
     const response = await this.axiosInstance.post('/import', request);
-    return response.data as ApiResponse<{ imported_count: number; skipped_count: number; errors: string[]; }>;
+    return response.data as ApiResponse<{
+      imported_count: number;
+      skipped_count: number;
+      errors: string[];
+    }>;
   }
 
   // Subtask API
@@ -563,7 +596,7 @@ export class ApiClient extends EventEmitter {
       description: data.aciklama,
       priority: data.oncelik,
       due_date: data.son_tarih,
-      etiketler: data.etiketler // Backend still uses Turkish for tags
+      etiketler: data.etiketler, // Backend still uses Turkish for tags
     };
     const response = await this.axiosInstance.post(`/tasks/${parentId}/subtasks`, apiData);
     const apiResponse = response.data as ApiResponse<ApiTask>;
@@ -571,27 +604,31 @@ export class ApiClient extends EventEmitter {
     // Map API response (English fields) to frontend format (Turkish fields)
     return {
       ...apiResponse,
-      data: apiResponse.data ? mapApiTaskToTask(apiResponse.data) : apiResponse.data as unknown as Task
+      data: apiResponse.data
+        ? mapApiTaskToTask(apiResponse.data)
+        : (apiResponse.data as unknown as Task),
     };
   }
 
   async changeParent(taskId: string, newParentId: string): Promise<ApiResponse<Task>> {
     const response = await this.axiosInstance.put(`/tasks/${taskId}/parent`, {
-      new_parent_id: newParentId
+      new_parent_id: newParentId,
     });
     const apiResponse = response.data as ApiResponse<ApiTask>;
 
     // Map API response (English fields) to frontend format (Turkish fields)
     return {
       ...apiResponse,
-      data: apiResponse.data ? mapApiTaskToTask(apiResponse.data) : apiResponse.data as unknown as Task
+      data: apiResponse.data
+        ? mapApiTaskToTask(apiResponse.data)
+        : (apiResponse.data as unknown as Task),
     };
   }
 
   async getHierarchy(taskId: string): Promise<ApiResponse<TaskHierarchy>> {
     const response = await this.axiosInstance.get(`/tasks/${taskId}/hierarchy`);
     const apiResponse = response.data as ApiResponse<ApiTaskHierarchy>;
-    
+
     // Map API response to frontend format
     if (apiResponse.success && apiResponse.data) {
       const mappedData: TaskHierarchy = {
@@ -608,7 +645,7 @@ export class ApiClient extends EventEmitter {
         data: mappedData,
       };
     }
-    
+
     return apiResponse as unknown as ApiResponse<TaskHierarchy>;
   }
 
@@ -645,7 +682,9 @@ export class ApiClient extends EventEmitter {
     return response.data as { success: boolean; language: string };
   }
 
-  async setLanguage(language: 'tr' | 'en'): Promise<{ success: boolean; language: string; message: string }> {
+  async setLanguage(
+    language: 'tr' | 'en'
+  ): Promise<{ success: boolean; language: string; message: string }> {
     const response = await this.axiosInstance.post('/language', { language });
     return response.data as { success: boolean; language: string; message: string };
   }
@@ -671,19 +710,25 @@ export class ApiClient extends EventEmitter {
           return this.convertToMCPFormat(result);
 
         case 'templateden_gorev_olustur':
-          result = await this.createTaskFromTemplate(params as unknown as CreateTaskFromTemplateRequest);
+          result = await this.createTaskFromTemplate(
+            params as unknown as CreateTaskFromTemplateRequest
+          );
           return this.convertToMCPFormat(result);
 
         case 'gorev_guncelle':
-          result = await this.updateTask(
-            (params as { id: string }).id,
-            { durum: (params as { durum: 'beklemede' | 'devam_ediyor' | 'tamamlandi' }).durum }
-          );
+          result = await this.updateTask((params as { id: string }).id, {
+            durum: (params as { durum: 'beklemede' | 'devam_ediyor' | 'tamamlandi' }).durum,
+          });
           return this.convertToMCPFormat(result);
 
         case 'gorev_duzenle': {
           // General task update - can update proje_id, durum, oncelik, etc.
-          const { id, ...updateFields } = params as { id: string; proje_id?: string; durum?: string; oncelik?: string };
+          const { id, ...updateFields } = params as {
+            id: string;
+            proje_id?: string;
+            durum?: string;
+            oncelik?: string;
+          };
           result = await this.updateTask(id, updateFields as Partial<Task>);
           return this.convertToMCPFormat(result);
         }
@@ -695,27 +740,39 @@ export class ApiClient extends EventEmitter {
         case 'gorev_ust_gorev_degistir': {
           // Change parent task
           const changeParentParams = params as { gorev_id: string; yeni_ust_gorev_id: string };
-          result = await this.changeParent(changeParentParams.gorev_id, changeParentParams.yeni_ust_gorev_id);
+          result = await this.changeParent(
+            changeParentParams.gorev_id,
+            changeParentParams.yeni_ust_gorev_id
+          );
           return this.convertToMCPFormat(result);
         }
 
         case 'gorev_bagimlilik_ekle': {
           // Add dependency - hedef_id is the task that will have the dependency, kaynak_id is the source
-          const depParams = params as { kaynak_id: string; hedef_id: string; baglanti_tipi?: string };
+          const depParams = params as {
+            kaynak_id: string;
+            hedef_id: string;
+            baglanti_tipi?: string;
+          };
           result = await this.addDependency(depParams.hedef_id, {
             kaynak_id: depParams.kaynak_id,
-            baglanti_tipi: depParams.baglanti_tipi
+            baglanti_tipi: depParams.baglanti_tipi,
           });
           return this.convertToMCPFormat(result);
         }
 
         case 'alt_gorev_olustur': {
           // Create subtask (legacy parameter names)
-          const subtaskParams = params as { ust_gorev_id: string; baslik: string; aciklama?: string; oncelik?: string };
+          const subtaskParams = params as {
+            ust_gorev_id: string;
+            baslik: string;
+            aciklama?: string;
+            oncelik?: string;
+          };
           result = await this.createSubtask(subtaskParams.ust_gorev_id, {
             baslik: subtaskParams.baslik,
             aciklama: subtaskParams.aciklama,
-            oncelik: subtaskParams.oncelik
+            oncelik: subtaskParams.oncelik,
           });
           return this.convertToMCPFormat(result);
         }
@@ -735,7 +792,7 @@ export class ApiClient extends EventEmitter {
             aciklama: subtaskParams.aciklama,
             oncelik: subtaskParams.oncelik,
             son_tarih: subtaskParams.son_tarih,
-            etiketler: subtaskParams.tags
+            etiketler: subtaskParams.tags,
           });
           return this.convertToMCPFormat(result);
         }
@@ -753,14 +810,18 @@ export class ApiClient extends EventEmitter {
             result = await this.createSubtask(hierarchyParams.parent_id, {
               baslik: hierarchyParams.title,
               aciklama: hierarchyParams.description,
-              oncelik: hierarchyParams.priority
+              oncelik: hierarchyParams.priority,
             });
           } else if (action === 'show') {
             const hierarchyParams = params as { task_id: string };
             result = await this.getHierarchy(hierarchyParams.task_id);
           } else {
             // change_parent or unknown actions
-            result = { success: false, data: null, message: `Hierarchy action '${action}' not implemented in REST API` };
+            result = {
+              success: false,
+              data: null,
+              message: `Hierarchy action '${action}' not implemented in REST API`,
+            };
           }
           return this.convertToMCPFormat(result);
         }
@@ -826,18 +887,22 @@ export class ApiClient extends EventEmitter {
             // Search requires MCP, redirect to MCP-only warning
             Logger.warn(`[ApiClient] Tool 'gorev_search' mode '${mode}' requires MCP protocol`);
             return {
-              content: [{
-                type: 'text',
-                text: `Tool 'gorev_search' with mode '${mode}' is only available via MCP protocol, not REST API.`
-              }]
+              content: [
+                {
+                  type: 'text',
+                  text: `Tool 'gorev_search' with mode '${mode}' is only available via MCP protocol, not REST API.`,
+                },
+              ],
             };
           }
           // Fallback for unknown modes
           return {
-            content: [{
-              type: 'text',
-              text: `Unknown search mode: ${mode}. Use 'nlp', 'advanced', or 'history'.`
-            }]
+            content: [
+              {
+                type: 'text',
+                text: `Unknown search mode: ${mode}. Use 'nlp', 'advanced', or 'history'.`,
+              },
+            ],
           };
         }
 
@@ -849,10 +914,12 @@ export class ApiClient extends EventEmitter {
         case 'gorev_batch_update':
           Logger.warn(`[ApiClient] Tool '${name}' is deprecated, use unified tools instead`);
           return {
-            content: [{
-              type: 'text',
-              text: `Tool '${name}' is deprecated. Use unified tools (gorev_context, gorev_bulk, gorev_search) instead.`
-            }]
+            content: [
+              {
+                type: 'text',
+                text: `Tool '${name}' is deprecated. Use unified tools (gorev_context, gorev_bulk, gorev_search) instead.`,
+              },
+            ],
           };
 
         default:
@@ -871,9 +938,9 @@ export class ApiClient extends EventEmitter {
         content: [
           {
             type: 'text',
-            text: this.formatDataAsText(apiResponse.data)
-          }
-        ]
+            text: this.formatDataAsText(apiResponse.data),
+          },
+        ],
       };
     } else {
       throw new Error(apiResponse.message || 'API call failed');
@@ -909,7 +976,9 @@ export class ApiClient extends EventEmitter {
    */
   setWorkspaceHeaders(context: WorkspaceContext): void {
     this.workspaceContext = context;
-    Logger.info(`[ApiClient] Workspace context set: ${context.workspaceName} (${context.workspaceId})`);
+    Logger.info(
+      `[ApiClient] Workspace context set: ${context.workspaceName} (${context.workspaceId})`
+    );
   }
 
   /**
@@ -930,7 +999,9 @@ export class ApiClient extends EventEmitter {
   /**
    * Register a workspace with the server
    */
-  async registerWorkspace(registration: WorkspaceRegistration): Promise<WorkspaceRegistrationResponse> {
+  async registerWorkspace(
+    registration: WorkspaceRegistration
+  ): Promise<WorkspaceRegistrationResponse> {
     const response = await this.axiosInstance.post('/workspaces/register', registration);
     return response.data as WorkspaceRegistrationResponse;
   }
@@ -979,26 +1050,35 @@ export class ApiClient extends EventEmitter {
   /**
    * Get AI configuration for a project
    */
-  async getAIConfig(projectId: string): Promise<ApiResponse<{
-    provider?: string;
-    model?: string;
-    configured: boolean;
-  }>> {
-    const response = await this.axiosInstance.get(`/ai/config?project_id=${encodeURIComponent(projectId)}`);
+  async getAIConfig(projectId: string): Promise<
+    ApiResponse<{
+      provider?: string;
+      model?: string;
+      configured: boolean;
+    }>
+  > {
+    const response = await this.axiosInstance.get(
+      `/ai/config?project_id=${encodeURIComponent(projectId)}`
+    );
     return response.data as ApiResponse<{ provider?: string; model?: string; configured: boolean }>;
   }
 
   /**
    * Send chat message to AI
    */
-  async aiChat(message: string, projectId?: string): Promise<ApiResponse<{
-    response: string;
-    provider?: string;
-    model?: string;
-  }>> {
+  async aiChat(
+    message: string,
+    projectId?: string
+  ): Promise<
+    ApiResponse<{
+      response: string;
+      provider?: string;
+      model?: string;
+    }>
+  > {
     const response = await this.axiosInstance.post('/ai/chat', {
       message,
-      project_id: projectId
+      project_id: projectId,
     });
     return response.data as ApiResponse<{ response: string; provider?: string; model?: string }>;
   }
@@ -1006,25 +1086,27 @@ export class ApiClient extends EventEmitter {
   /**
    * Get AI-powered task suggestions
    */
-  async aiSuggest(params: {
-    project_id: string;
-    max_results?: number;
-    context?: string;
-  }): Promise<ApiResponse<{
-    title: string;
-    description: string;
-    priority: string;
-    estimated_hours?: number;
-    tags?: string[];
-  }[]>> {
+  async aiSuggest(params: { project_id: string; max_results?: number; context?: string }): Promise<
+    ApiResponse<
+      {
+        title: string;
+        description: string;
+        priority: string;
+        estimated_hours?: number;
+        tags?: string[];
+      }[]
+    >
+  > {
     const response = await this.axiosInstance.post('/ai/suggest', params);
-    return response.data as ApiResponse<{
-      title: string;
-      description: string;
-      priority: string;
-      estimated_hours?: number;
-      tags?: string[];
-    }[]>;
+    return response.data as ApiResponse<
+      {
+        title: string;
+        description: string;
+        priority: string;
+        estimated_hours?: number;
+        tags?: string[];
+      }[]
+    >;
   }
 
   /**
@@ -1036,13 +1118,15 @@ export class ApiClient extends EventEmitter {
     task_count: number;
     completed_count: number;
     pending_count: number;
-  }): Promise<ApiResponse<{
-    critical_path: string[];
-    risk_level: string;
-    risk_factors: string[];
-    recommendations: string[];
-    bottlenecks: string[];
-  }>> {
+  }): Promise<
+    ApiResponse<{
+      critical_path: string[];
+      risk_level: string;
+      risk_factors: string[];
+      recommendations: string[];
+      bottlenecks: string[];
+    }>
+  > {
     const response = await this.axiosInstance.post('/ai/analyze', params);
     return response.data as ApiResponse<{
       critical_path: string[];
@@ -1061,14 +1145,16 @@ export class ApiClient extends EventEmitter {
     title: string;
     description: string;
     max_depth?: number;
-  }): Promise<ApiResponse<{
-    subtasks: {
-      title: string;
-      description: string;
-      estimated_hours: number;
-      dependencies: string[];
-    }[];
-  }>> {
+  }): Promise<
+    ApiResponse<{
+      subtasks: {
+        title: string;
+        description: string;
+        estimated_hours: number;
+        dependencies: string[];
+      }[];
+    }>
+  > {
     const response = await this.axiosInstance.post('/ai/decompose', params);
     return response.data as ApiResponse<{
       subtasks: {
@@ -1083,20 +1169,18 @@ export class ApiClient extends EventEmitter {
   /**
    * Semantic search with AI
    */
-  async aiSearch(params: {
-    query: string;
-    project_id?: string;
-    limit?: number;
-  }): Promise<ApiResponse<{
-    total: number;
-    results: {
-      task_id: string;
-      title: string;
-      relevance: number;
-      match_reason: string;
-    }[];
-    strategy: string;
-  }>> {
+  async aiSearch(params: { query: string; project_id?: string; limit?: number }): Promise<
+    ApiResponse<{
+      total: number;
+      results: {
+        task_id: string;
+        title: string;
+        relevance: number;
+        match_reason: string;
+      }[];
+      strategy: string;
+    }>
+  > {
     const response = await this.axiosInstance.post('/ai/search', params);
     return response.data as ApiResponse<{
       total: number;
@@ -1118,12 +1202,14 @@ export class ApiClient extends EventEmitter {
     title: string;
     description: string;
     tags?: string[];
-  }): Promise<ApiResponse<{
-    estimated_hours: number;
-    confidence: number;
-    reasoning: string;
-    method: string;
-  }>> {
+  }): Promise<
+    ApiResponse<{
+      estimated_hours: number;
+      confidence: number;
+      reasoning: string;
+      method: string;
+    }>
+  > {
     const response = await this.axiosInstance.post('/ai/estimate', params);
     return response.data as ApiResponse<{
       estimated_hours: number;
@@ -1136,7 +1222,9 @@ export class ApiClient extends EventEmitter {
   /**
    * Test AI connection
    */
-  async testAIConnection(projectId: string): Promise<ApiResponse<{ success: boolean; message: string }>> {
+  async testAIConnection(
+    projectId: string
+  ): Promise<ApiResponse<{ success: boolean; message: string }>> {
     const response = await this.axiosInstance.post('/ai/test', { project_id: projectId });
     return response.data as ApiResponse<{ success: boolean; message: string }>;
   }
@@ -1144,36 +1232,45 @@ export class ApiClient extends EventEmitter {
   /**
    * Get available AI models
    */
-  async getAIModels(): Promise<ApiResponse<{
-    id: string;
-    name: string;
-    provider: string;
-    context_window?: number;
-    pricing?: string;
-  }[]>> {
+  async getAIModels(): Promise<
+    ApiResponse<
+      {
+        id: string;
+        name: string;
+        provider: string;
+        context_window?: number;
+        pricing?: string;
+      }[]
+    >
+  > {
     const response = await this.axiosInstance.get('/ai/models');
-    return response.data as ApiResponse<{
-      id: string;
-      name: string;
-      provider: string;
-      context_window?: number;
-      pricing?: string;
-    }[]>;
+    return response.data as ApiResponse<
+      {
+        id: string;
+        name: string;
+        provider: string;
+        context_window?: number;
+        pricing?: string;
+      }[]
+    >;
   }
 
   // Formatting helpers
 
   private formatTasks(tasks: Task[]): string {
-    const grouped = tasks.reduce((acc, task) => {
-      if (!acc[task.durum]) acc[task.durum] = [];
-      acc[task.durum].push(task);
-      return acc;
-    }, {} as Record<string, Task[]>);
+    const grouped = tasks.reduce(
+      (acc, task) => {
+        if (!acc[task.durum]) acc[task.durum] = [];
+        acc[task.durum].push(task);
+        return acc;
+      },
+      {} as Record<string, Task[]>
+    );
 
     const statusLabels = {
-      'beklemede': '⏳ Beklemede',
-      'devam_ediyor': '🔄 Devam Ediyor',
-      'tamamlandi': '✅ Tamamlandı'
+      beklemede: '⏳ Beklemede',
+      devam_ediyor: '🔄 Devam Ediyor',
+      tamamlandi: '✅ Tamamlandı',
     };
 
     let output = '## Görev Listesi\n\n';
@@ -1217,13 +1314,16 @@ export class ApiClient extends EventEmitter {
   }
 
   private formatTemplates(templates: Template[]): string {
-    let output = '## 📋 Görev Template\'leri\n\n';
+    let output = "## 📋 Görev Template'leri\n\n";
 
-    const grouped = templates.reduce((acc, template) => {
-      if (!acc[template.category]) acc[template.category] = [];
-      acc[template.category].push(template);
-      return acc;
-    }, {} as Record<string, Template[]>);
+    const grouped = templates.reduce(
+      (acc, template) => {
+        if (!acc[template.category]) acc[template.category] = [];
+        acc[template.category].push(template);
+        return acc;
+      },
+      {} as Record<string, Template[]>
+    );
 
     for (const [category, categoryTemplates] of Object.entries(grouped)) {
       output += `### ${category}\n\n`;
@@ -1239,7 +1339,8 @@ export class ApiClient extends EventEmitter {
       }
     }
 
-    output += '\n💡 **Kullanım:** `templateden_gorev_olustur` komutunu template ID\'si ve alan değerleriyle kullanın.';
+    output +=
+      "\n💡 **Kullanım:** `templateden_gorev_olustur` komutunu template ID'si ve alan değerleriyle kullanın.";
 
     return output;
   }

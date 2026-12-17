@@ -1097,6 +1097,7 @@
     "compile": "node_modules/typescript/bin/tsc -p ./",
     "watch": "node_modules/typescript/bin/tsc -watch -p ./",
     "pretest": "npm run compile && npm run lint",
+    "format": "prettier --write .",
     "lint": "eslint src --ext ts",
     "test": "node ./test/runTest.js",
     "test-watch": "npm run compile && node ./test/runTest.js --watch",
@@ -1131,6 +1132,7 @@
     "express": "^5.1.0",
     "glob": "^10.3.10",
     "mocha": "^10.2.0",
+    "prettier": "^3.10.3",
     "sinon": "^17.0.1",
     "typescript": "^5.8.3"
   },

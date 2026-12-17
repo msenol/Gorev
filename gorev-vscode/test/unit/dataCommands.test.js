@@ -32,14 +32,14 @@ suite('DataCommands Test Suite', () => {
     // Create mock providers
     mockProviders = {
       gorevTreeProvider: {
-        refresh: sandbox.stub()
+        refresh: sandbox.stub(),
       },
       projeTreeProvider: {
-        refresh: sandbox.stub()
+        refresh: sandbox.stub(),
       },
       templateTreeProvider: {
-        refresh: sandbox.stub()
-      }
+        refresh: sandbox.stub(),
+      },
     };
 
     // Stub isConnected
@@ -100,9 +100,7 @@ suite('DataCommands Test Suite', () => {
       dataCommands.registerDataCommands(mockContext, mockApiClient, mockProviders);
 
       // Find export command
-      const exportCommand = mockContext.subscriptions.find(
-        sub => sub && sub.dispose
-      );
+      const exportCommand = mockContext.subscriptions.find((sub) => sub && sub.dispose);
 
       if (exportCommand && typeof exportCommand === 'function') {
         await exportCommand();
@@ -117,7 +115,7 @@ suite('DataCommands Test Suite', () => {
       // Mock export to fail
       mockAxios.onPost('/export').reply(500, {
         success: false,
-        error: 'Export failed'
+        error: 'Export failed',
       });
 
       dataCommands.registerDataCommands(mockContext, mockApiClient, mockProviders);
@@ -143,7 +141,7 @@ suite('DataCommands Test Suite', () => {
       // Mock import to fail
       mockAxios.onPost('/import').reply(500, {
         success: false,
-        error: 'Import failed'
+        error: 'Import failed',
       });
 
       dataCommands.registerDataCommands(mockContext, mockApiClient, mockProviders);
@@ -158,7 +156,7 @@ suite('DataCommands Test Suite', () => {
       // Mock successful import
       mockAxios.onPost('/import').reply(200, {
         success: true,
-        message: 'Import completed'
+        message: 'Import completed',
       });
 
       dataCommands.registerDataCommands(mockContext, mockApiClient, mockProviders);
@@ -179,9 +177,9 @@ suite('DataCommands Test Suite', () => {
           {
             id: 'task-1',
             baslik: 'Test Task',
-            durum: 'beklemede'
-          }
-        ]
+            durum: 'beklemede',
+          },
+        ],
       });
 
       dataCommands.registerDataCommands(mockContext, mockApiClient, mockProviders);
@@ -194,7 +192,7 @@ suite('DataCommands Test Suite', () => {
 
       mockAxios.onGet('/tasks').reply(200, {
         success: true,
-        data: []
+        data: [],
       });
 
       dataCommands.registerDataCommands(mockContext, mockApiClient, mockProviders);
@@ -209,7 +207,7 @@ suite('DataCommands Test Suite', () => {
 
       mockAxios.onPost('/export').reply(200, {
         success: true,
-        message: 'Export completed'
+        message: 'Export completed',
       });
 
       dataCommands.registerDataCommands(mockContext, mockApiClient, mockProviders);
@@ -239,7 +237,7 @@ suite('DataCommands Test Suite', () => {
 
       mockAxios.onPost('/export').reply(200, {
         success: true,
-        message: 'Export completed'
+        message: 'Export completed',
       });
 
       dataCommands.registerDataCommands(mockContext, mockApiClient, mockProviders);

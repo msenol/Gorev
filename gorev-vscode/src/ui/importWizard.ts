@@ -32,15 +32,15 @@ export class ImportWizard {
         enableScripts: true,
         localResourceRoots: [
           vscode.Uri.joinPath(this.context.extensionUri, 'media'),
-          vscode.Uri.joinPath(this.context.extensionUri, 'dist')
-        ]
+          vscode.Uri.joinPath(this.context.extensionUri, 'dist'),
+        ],
       }
     );
 
     // Set panel icon
     this.panel.iconPath = {
       light: vscode.Uri.joinPath(this.context.extensionUri, 'media', 'import-light.svg'),
-      dark: vscode.Uri.joinPath(this.context.extensionUri, 'media', 'import-dark.svg')
+      dark: vscode.Uri.joinPath(this.context.extensionUri, 'media', 'import-dark.svg'),
     };
 
     // Handle messages from webview
@@ -111,7 +111,7 @@ export class ImportWizard {
       Logger.error('Failed to load initial import wizard data', error);
       this.panel.webview.postMessage({
         command: 'showError',
-        message: t('error.loadFailed', { error: String(error) })
+        message: t('error.loadFailed', { error: String(error) }),
       });
     }
   }
@@ -126,16 +126,16 @@ export class ImportWizard {
       filters: {
         'JSON Files': ['json'],
         'CSV Files': ['csv'],
-        'All Files': ['*']
+        'All Files': ['*'],
       },
-      title: t('import.selectFile')
+      title: t('import.selectFile'),
     });
 
     if (fileUri && fileUri[0]) {
       const filePath = fileUri[0].fsPath;
       this.panel.webview.postMessage({
         command: 'setSelectedFile',
-        path: filePath
+        path: filePath,
       });
 
       // Automatically analyze the file
@@ -149,7 +149,7 @@ export class ImportWizard {
     try {
       // Show analysis in progress
       this.panel.webview.postMessage({
-        command: 'analysisStarted'
+        command: 'analysisStarted',
       });
 
       // Determine format from file extension
@@ -161,7 +161,7 @@ export class ImportWizard {
         format: format,
         dry_run: true,
         conflict_resolution: 'skip',
-        project_mapping: {}
+        project_mapping: {},
       };
 
       // Call REST API import endpoint
@@ -173,18 +173,17 @@ export class ImportWizard {
 
       // Parse analysis results
       const analysisResult = this.parseAnalysisResult(result.message || '');
-      
+
       this.panel.webview.postMessage({
         command: 'analysisCompleted',
         result: analysisResult,
-        format: format
+        format: format,
       });
-
     } catch (error) {
       Logger.error('File analysis failed', error);
       this.panel.webview.postMessage({
         command: 'analysisFailed',
-        error: String(error)
+        error: String(error),
       });
     }
   }
@@ -200,9 +199,8 @@ export class ImportWizard {
 
       this.panel.webview.postMessage({
         command: 'setProjects',
-        projects: result.data
+        projects: result.data,
       });
-
     } catch (error) {
       Logger.error('Failed to load projects for import wizard', error);
     }
@@ -213,13 +211,13 @@ export class ImportWizard {
 
     try {
       this.panel.webview.postMessage({
-        command: 'dryRunStarted'
+        command: 'dryRunStarted',
       });
 
       // Perform dry run
       const dryRunOptions = {
         ...options,
-        dry_run: true
+        dry_run: true,
       } as ImportRequest;
 
       // Call REST API import endpoint
@@ -231,17 +229,16 @@ export class ImportWizard {
 
       // Parse dry run results
       const dryRunResult = this.parseDryRunResult(result.message || '');
-      
+
       this.panel.webview.postMessage({
         command: 'dryRunCompleted',
-        result: dryRunResult
+        result: dryRunResult,
       });
-
     } catch (error) {
       Logger.error('Dry run failed', error);
       this.panel.webview.postMessage({
         command: 'dryRunFailed',
-        error: String(error)
+        error: String(error),
       });
     }
   }
@@ -252,71 +249,71 @@ export class ImportWizard {
     try {
       // Show progress in webview
       this.panel.webview.postMessage({
-        command: 'importStarted'
+        command: 'importStarted',
       });
 
       // Perform import with progress updates
-      await vscode.window.withProgress({
-        location: vscode.ProgressLocation.Notification,
-        title: t('import.inProgress'),
-        cancellable: false
-      }, async (progress) => {
-        progress.report({ increment: 10, message: t('import.preparing') });
+      await vscode.window.withProgress(
+        {
+          location: vscode.ProgressLocation.Notification,
+          title: t('import.inProgress'),
+          cancellable: false,
+        },
+        async (progress) => {
+          progress.report({ increment: 10, message: t('import.preparing') });
 
-        // Remove dry_run flag for actual import
-        const importOptions = {
-          ...options,
-          dry_run: false
-        } as ImportRequest;
+          // Remove dry_run flag for actual import
+          const importOptions = {
+            ...options,
+            dry_run: false,
+          } as ImportRequest;
 
-        // Call REST API import endpoint
-        const result = await this.apiClient.importData(importOptions);
+          // Call REST API import endpoint
+          const result = await this.apiClient.importData(importOptions);
 
-        progress.report({ increment: 80, message: t('import.processing') });
+          progress.report({ increment: 80, message: t('import.processing') });
 
-        if (!result.success) {
-          throw new Error(result.message || 'Import failed');
+          if (!result.success) {
+            throw new Error(result.message || 'Import failed');
+          }
+
+          progress.report({ increment: 100, message: t('import.complete') });
+
+          // Parse import results
+          const importResult = this.parseImportResult(result.message || '');
+
+          // Notify webview of success
+          this.panel?.webview.postMessage({
+            command: 'importCompleted',
+            result: importResult,
+          });
+
+          // Refresh all views after successful import
+          await this.refreshViews();
+
+          // Show success message
+          vscode.window.showInformationMessage(
+            t('import.success', {
+              tasks: importResult.tasksImported,
+              projects: importResult.projectsImported,
+            })
+          );
+
+          // Close wizard after successful import
+          setTimeout(() => {
+            this.panel?.dispose();
+          }, 3000);
         }
-
-        progress.report({ increment: 100, message: t('import.complete') });
-
-        // Parse import results
-        const importResult = this.parseImportResult(result.message || '');
-
-        // Notify webview of success
-        this.panel?.webview.postMessage({
-          command: 'importCompleted',
-          result: importResult
-        });
-
-        // Refresh all views after successful import
-        await this.refreshViews();
-
-        // Show success message
-        vscode.window.showInformationMessage(
-          t('import.success', { 
-            tasks: importResult.tasksImported,
-            projects: importResult.projectsImported
-          })
-        );
-
-        // Close wizard after successful import
-        setTimeout(() => {
-          this.panel?.dispose();
-        }, 3000);
-      });
-
+      );
     } catch (error) {
       Logger.error('Import failed', error);
-      
+
       this.panel.webview.postMessage({
         command: 'importFailed',
-        error: String(error)
+        error: String(error),
       });
 
-      vscode.window.showErrorMessage(
-        t('error.importFailed', { error: String(error) })
-      );
+      vscode.window.showErrorMessage(t('error.importFailed', { error: String(error) }));
     }
   }
 
@@ -344,7 +341,7 @@ export class ImportWizard {
       totalProjects: 0,
       warnings: [] as string[],
       errors: [] as string[],
-      preview: [] as string[]
+      preview: [] as string[],
     };
 
     try {
@@ -392,7 +389,7 @@ export class ImportWizard {
       projectsToImport: 0,
       conflicts: [] as string[],
       warnings: [] as string[],
-      preview: [] as string[]
+      preview: [] as string[],
     };
 
     try {
@@ -431,7 +428,7 @@ export class ImportWizard {
       tasksImported: 0,
       projectsImported: 0,
       skipped: 0,
-      errors: [] as string[]
+      errors: [] as string[],
     };
 
     try {
@@ -460,27 +457,27 @@ export class ImportWizard {
     return result;
   }
 
-  private parseProjectList(text: string): {id: string, name: string, isActive: boolean}[] {
-    const projects: {id: string, name: string, isActive: boolean}[] = [];
+  private parseProjectList(text: string): { id: string; name: string; isActive: boolean }[] {
+    const projects: { id: string; name: string; isActive: boolean }[] = [];
     const lines = text.split('\n');
-    
+
     for (const line of lines) {
       const match = line.match(/^\s*-\s*(.+?)\s*\(ID:\s*([^)]+)\)\s*(✅)?/);
       if (match) {
         projects.push({
           id: match[2].trim(),
           name: match[1].trim(),
-          isActive: !!match[3]
+          isActive: !!match[3],
         });
       }
     }
-    
+
     return projects;
   }
 
   private getWebviewContent(): string {
     const nonce = this.getNonce();
-    
+
     return `<!DOCTYPE html>
 <html lang="en">
 <head>

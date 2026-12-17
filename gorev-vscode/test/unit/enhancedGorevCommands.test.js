@@ -28,7 +28,7 @@ suite('EnhancedGorevCommands Test Suite', () => {
     mockProviders = {
       gorevTreeProvider: { refresh: sandbox.stub() },
       projeTreeProvider: { refresh: sandbox.stub() },
-      templateTreeProvider: { refresh: sandbox.stub() }
+      templateTreeProvider: { refresh: sandbox.stub() },
     };
 
     sandbox.stub(mockApiClient, 'isConnected').returns(true);

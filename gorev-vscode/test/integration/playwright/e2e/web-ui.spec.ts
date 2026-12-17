@@ -35,11 +35,16 @@ test.beforeAll(async ({ request }) => {
   const projectId = await workspace.createProject(request, 'Web UI Project');
   await workspace.activateProject(request, projectId);
 
-  highPriorityTaskId = (await workspace.createTask(request, 'Pending task with a subtask', 'beklemede', 'yuksek')).id;
+  highPriorityTaskId = (
+    await workspace.createTask(request, 'Pending task with a subtask', 'beklemede', 'yuksek')
+  ).id;
   await workspace.createSubtask(request, highPriorityTaskId, 'Subtask of the pending task');
   await workspace.createTask(request, 'Task in progress', 'devam_ediyor', 'orta');
-  completedTaskId = (await workspace.createTask(request, 'Completed task', 'tamamlandi', 'dusuk')).id;
-  searchableTaskId = (await workspace.createTask(request, 'Needle in the haystack', 'beklemede', 'orta')).id;
+  completedTaskId = (await workspace.createTask(request, 'Completed task', 'tamamlandi', 'dusuk'))
+    .id;
+  searchableTaskId = (
+    await workspace.createTask(request, 'Needle in the haystack', 'beklemede', 'orta')
+  ).id;
 });
 
 test.afterAll(async ({ request }) => {

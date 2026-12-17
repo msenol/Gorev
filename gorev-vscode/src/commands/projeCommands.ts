@@ -6,7 +6,12 @@ import { COMMANDS } from '../utils/constants';
 import { ProjeTreeItem } from '../providers/projeTreeProvider';
 import { Proje } from '../models/proje';
 import { Logger } from '../utils/logger';
-import { RefreshManager, RefreshTarget, RefreshReason, RefreshPriority } from '../managers/refreshManager';
+import {
+  RefreshManager,
+  RefreshTarget,
+  RefreshReason,
+  RefreshPriority,
+} from '../managers/refreshManager';
 
 async function getProjectList(apiClient: ApiClient): Promise<Proje[]> {
   try {
@@ -16,7 +21,7 @@ async function getProjectList(apiClient: ApiClient): Promise<Proje[]> {
     }
 
     // Convert API Project[] to internal Proje[] model (map English to Turkish)
-    return response.data.map(project => ({
+    return response.data.map((project) => ({
       id: project.id,
       isim: project.name,
       tanim: project.definition || '',
@@ -95,13 +100,13 @@ export function registerProjeCommands(
           }
 
           const selected = await vscode.window.showQuickPick(
-            projects.map(p => ({
+            projects.map((p) => ({
               label: p.isim,
               description: t('project.taskCount', (p.gorev_sayisi || 0).toString()),
-              project: p
+              project: p,
             })),
             {
-              placeHolder: t('project.selectToActivate')
+              placeHolder: t('project.selectToActivate'),
             }
           );
 

@@ -27,7 +27,7 @@ suite('ProjeCommands Test Suite', () => {
     mockProviders = {
       gorevTreeProvider: { refresh: sandbox.stub() },
       projeTreeProvider: { refresh: sandbox.stub() },
-      templateTreeProvider: { refresh: sandbox.stub() }
+      templateTreeProvider: { refresh: sandbox.stub() },
     };
 
     sandbox.stub(mockApiClient, 'isConnected').returns(true);
@@ -52,7 +52,7 @@ suite('ProjeCommands Test Suite', () => {
   test('should handle project creation', async () => {
     mockAxios.onPost('/projects').reply(200, {
       success: true,
-      message: 'Proje oluşturuldu'
+      message: 'Proje oluşturuldu',
     });
 
     assert(true);
@@ -61,7 +61,7 @@ suite('ProjeCommands Test Suite', () => {
   test('should list projects', async () => {
     mockAxios.onGet('/projects').reply(200, {
       success: true,
-      data: []
+      data: [],
     });
 
     assert(true);

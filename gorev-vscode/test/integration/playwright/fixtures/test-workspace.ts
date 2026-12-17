@@ -37,7 +37,13 @@ export interface ApiTemplate {
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
 // callApi calls the REST API of a workspace
-function callApi(request: APIRequestContext, workspaceId: string, method: Method, resource: string, data?: object) {
+function callApi(
+  request: APIRequestContext,
+  workspaceId: string,
+  method: Method,
+  resource: string,
+  data?: object
+) {
   return request.fetch(`${API_URL}/api/v1${resource}`, {
     method,
     headers: { 'X-Workspace-Id': workspaceId, 'Accept-Language': LANGUAGE },
@@ -51,7 +57,7 @@ export class TestWorkspace {
     readonly id: string,
     private readonly directory: string,
     // template is the first template of the workspace
-    readonly template: ApiTemplate,
+    readonly template: ApiTemplate
   ) {}
 
   // register stores a workspace with the given name on the server
@@ -63,7 +69,8 @@ export class TestWorkspace {
     expect(registration.ok(), await registration.text()).toBeTruthy();
     const { workspace_id: id } = await registration.json();
 
-    const templates = (await (await callApi(request, id, 'GET', '/templates')).json()).data as ApiTemplate[];
+    const templates = (await (await callApi(request, id, 'GET', '/templates')).json())
+      .data as ApiTemplate[];
     expect(templates.length).toBeGreaterThan(0);
 
     return new TestWorkspace(id, directory, templates[0]);
@@ -81,7 +88,10 @@ export class TestWorkspace {
 
   // createProject stores a project in the workspace and returns its ID
   async createProject(request: APIRequestContext, name: string): Promise<string> {
-    const response = await this.api(request, 'POST', '/projects', { name, definition: `Tasks of ${name}` });
+    const response = await this.api(request, 'POST', '/projects', {
+      name,
+      definition: `Tasks of ${name}`,
+    });
     expect(response.status(), await response.text()).toBe(201);
     return (await response.json()).data.id;
   }
@@ -99,7 +109,7 @@ export class TestWorkspace {
     title: string,
     status: string,
     priority: string,
-    projectId?: string,
+    projectId?: string
   ): Promise<ApiTask> {
     const values: Record<string, string> = {};
     for (const field of this.template.fields) {
@@ -124,7 +134,11 @@ export class TestWorkspace {
   }
 
   // createSubtask stores a subtask with the given title under a task
-  async createSubtask(request: APIRequestContext, parentId: string, title: string): Promise<ApiTask> {
+  async createSubtask(
+    request: APIRequestContext,
+    parentId: string,
+    title: string
+  ): Promise<ApiTask> {
     const response = await this.api(request, 'POST', `/tasks/${parentId}/subtasks`, {
       title,
       description: `Subtask ${title}`,

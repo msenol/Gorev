@@ -7,7 +7,12 @@ import { TemplateWizard } from '../ui/templateWizard';
 import { GorevTemplate } from '../models/template';
 import { Logger } from '../utils/logger';
 import { COMMANDS } from '../utils/constants';
-import { RefreshManager, RefreshTarget, RefreshReason, RefreshPriority } from '../managers/refreshManager';
+import {
+  RefreshManager,
+  RefreshTarget,
+  RefreshReason,
+  RefreshPriority,
+} from '../managers/refreshManager';
 import { TemplateKategori } from '../models/common';
 
 export function registerTemplateCommands(
@@ -30,21 +35,24 @@ export function registerTemplateCommands(
 
   // Create task from template (from tree view)
   context.subscriptions.push(
-    vscode.commands.registerCommand(COMMANDS.CREATE_FROM_TEMPLATE, async (item?: TemplateTreeItem) => {
-      try {
-        if (!item || !item.template) {
-          // If no template provided, open wizard
-          await vscode.commands.executeCommand(COMMANDS.OPEN_TEMPLATE_WIZARD);
-          return;
-        }
+    vscode.commands.registerCommand(
+      COMMANDS.CREATE_FROM_TEMPLATE,
+      async (item?: TemplateTreeItem) => {
+        try {
+          if (!item || !item.template) {
+            // If no template provided, open wizard
+            await vscode.commands.executeCommand(COMMANDS.OPEN_TEMPLATE_WIZARD);
+            return;
+          }
 
-        // Open wizard with selected template
-        await TemplateWizard.show(apiClient, context.extensionUri, item.template.id);
-      } catch (error) {
-        Logger.error('Failed to create task from template:', error);
-        vscode.window.showErrorMessage(t('template.createFromFailed'));
+          // Open wizard with selected template
+          await TemplateWizard.show(apiClient, context.extensionUri, item.template.id);
+        } catch (error) {
+          Logger.error('Failed to create task from template:', error);
+          vscode.window.showErrorMessage(t('template.createFromFailed'));
+        }
       }
-    })
+    )
   );
 
   // Quick create from template (with quick pick)
@@ -60,13 +68,13 @@ export function registerTemplateCommands(
         }
 
         // Convert API templates to internal model (map English API fields to Turkish internal model)
-        const templates: GorevTemplate[] = response.data.map(template => ({
+        const templates: GorevTemplate[] = response.data.map((template) => ({
           id: template.id,
           isim: template.name,
           tanim: template.definition,
           varsayilan_baslik: template.default_title || '',
           aciklama_template: template.description_template || template.definition,
-          alanlar: template.fields.map(field => ({
+          alanlar: template.fields.map((field) => ({
             isim: field.name,
             tur: mapFieldType(field.type),
             zorunlu: field.required,
@@ -83,13 +91,13 @@ export function registerTemplateCommands(
           label: template.isim,
           description: template.kategori,
           detail: template.tanim,
-          template: template
+          template: template,
         }));
 
         const selected = await vscode.window.showQuickPick(items, {
           placeHolder: t('template.selectTemplate'),
           matchOnDescription: true,
-          matchOnDetail: true
+          matchOnDetail: true,
         });
 
         if (selected) {
@@ -157,21 +165,24 @@ export function registerTemplateCommands(
 
   // Show template details
   context.subscriptions.push(
-    vscode.commands.registerCommand(COMMANDS.SHOW_TEMPLATE_DETAILS, async (item?: TemplateTreeItem) => {
-      if (!item || !item.template) {
-        return;
+    vscode.commands.registerCommand(
+      COMMANDS.SHOW_TEMPLATE_DETAILS,
+      async (item?: TemplateTreeItem) => {
+        if (!item || !item.template) {
+          return;
+        }
+
+        const template = item.template;
+        const panel = vscode.window.createWebviewPanel(
+          'templateDetails',
+          template.isim,
+          vscode.ViewColumn.One,
+          {}
+        );
+
+        panel.webview.html = getTemplateDetailsHtml(template);
       }
-
-      const template = item.template;
-      const panel = vscode.window.createWebviewPanel(
-        'templateDetails',
-        template.isim,
-        vscode.ViewColumn.One,
-        {}
-      );
-
-      panel.webview.html = getTemplateDetailsHtml(template);
-    })
+    )
   );
 
   // Export template as JSON
@@ -185,8 +196,8 @@ export function registerTemplateCommands(
       const uri = await vscode.window.showSaveDialog({
         defaultUri: vscode.Uri.file(`${template.isim.replace(/\s+/g, '_')}.json`),
         filters: {
-          [t('template.jsonFilter')]: ['json']
-        }
+          [t('template.jsonFilter')]: ['json'],
+        },
       });
 
       if (uri) {
@@ -286,7 +297,9 @@ function getTemplateDetailsHtml(template: GorevTemplate): string {
       ${template.tanim ? `<div class="description">${template.tanim}</div>` : ''}
       
       <h2>${t('template.fields')}</h2>
-      ${template.alanlar.map(field => `
+      ${template.alanlar
+        .map(
+          (field) => `
           <div class="field">
               <div>
                   <span class="field-name">${field.isim}</span>
@@ -295,17 +308,27 @@ function getTemplateDetailsHtml(template: GorevTemplate): string {
               </div>
               ${field.varsayilan ? `<div class="field-description">${t('template.fieldDefault')}: <code>${field.varsayilan}</code></div>` : ''}
           </div>
-      `).join('')}
+      `
+        )
+        .join('')}
       
-      ${template.varsayilan_baslik ? `
+      ${
+        template.varsayilan_baslik
+          ? `
           <h2>${t('template.defaultTitle')}</h2>
           <p><code>${template.varsayilan_baslik}</code></p>
-      ` : ''}
+      `
+          : ''
+      }
       
-      ${template.aciklama_template ? `
+      ${
+        template.aciklama_template
+          ? `
           <h2>${t('template.descriptionTemplate')}</h2>
           <pre>${template.aciklama_template}</pre>
-      ` : ''}
+      `
+          : ''
+      }
   </body>
   </html>
   `;

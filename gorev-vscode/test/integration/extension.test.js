@@ -29,7 +29,7 @@ suite('Extension Integration Test Suite', () => {
   suite('Commands Registration', () => {
     test('Should register all commands', async () => {
       const commands = await vscode.commands.getCommands();
-      
+
       const gorevCommands = [
         'gorev.connect',
         'gorev.disconnect',
@@ -51,10 +51,10 @@ suite('Extension Integration Test Suite', () => {
         'gorev.showSearchInput',
         'gorev.showAdvancedFilter',
         'gorev.toggleGrouping',
-        'gorev.clearFilters'
+        'gorev.clearFilters',
       ];
 
-      gorevCommands.forEach(cmd => {
+      gorevCommands.forEach((cmd) => {
         assert(commands.includes(cmd), `Command ${cmd} should be registered`);
       });
     });
@@ -65,17 +65,26 @@ suite('Extension Integration Test Suite', () => {
       // Check if views are registered in the package.json
       const packageJson = require('../../package.json');
       const views = packageJson.contributes.views.gorev;
-      
-      assert(views.find(v => v.id === 'gorevTasks'), 'Tasks view should be registered');
-      assert(views.find(v => v.id === 'gorevProjects'), 'Projects view should be registered');
-      assert(views.find(v => v.id === 'gorevTemplates'), 'Templates view should be registered');
+
+      assert(
+        views.find((v) => v.id === 'gorevTasks'),
+        'Tasks view should be registered'
+      );
+      assert(
+        views.find((v) => v.id === 'gorevProjects'),
+        'Projects view should be registered'
+      );
+      assert(
+        views.find((v) => v.id === 'gorevTemplates'),
+        'Templates view should be registered'
+      );
     });
   });
 
   suite('Configuration', () => {
     test('Should have default configuration', () => {
       const config = vscode.workspace.getConfiguration('gorev');
-      
+
       assert.strictEqual(config.get('autoConnect'), true);
       assert.strictEqual(config.get('showStatusBar'), true);
       assert.strictEqual(config.get('refreshInterval'), 30);
@@ -83,10 +92,10 @@ suite('Extension Integration Test Suite', () => {
 
     test('Should update configuration', async () => {
       const config = vscode.workspace.getConfiguration('gorev');
-      
+
       await config.update('autoConnect', false, vscode.ConfigurationTarget.Workspace);
       assert.strictEqual(config.get('autoConnect'), false);
-      
+
       // Reset
       await config.update('autoConnect', undefined, vscode.ConfigurationTarget.Workspace);
     });
@@ -105,13 +114,15 @@ suite('Extension Integration Test Suite', () => {
     test('Should handle connect command', async () => {
       // Mock the connection process
       const showInformationMessage = sandbox.stub(vscode.window, 'showInformationMessage');
-      
+
       try {
         await vscode.commands.executeCommand('gorev.connect');
         // Command should execute without throwing
       } catch (error) {
         // If server is not configured, it should show a message
-        assert(showInformationMessage.called || error.message.includes('Server path not configured'));
+        assert(
+          showInformationMessage.called || error.message.includes('Server path not configured')
+        );
       }
     });
 
@@ -129,7 +140,7 @@ suite('Extension Integration Test Suite', () => {
       if (extension && extension.exports && extension.exports.gorevTreeProvider) {
         const provider = extension.exports.gorevTreeProvider;
         const children = await provider.getChildren();
-        
+
         // When not connected, should return empty array
         assert.strictEqual(children.length, 0);
       }
@@ -152,16 +163,16 @@ suite('Extension Integration Test Suite', () => {
     test('Should handle missing server path gracefully', async () => {
       const config = vscode.workspace.getConfiguration('gorev');
       await config.update('serverPath', '', vscode.ConfigurationTarget.Workspace);
-      
+
       const showErrorMessage = sandbox.stub(vscode.window, 'showErrorMessage');
-      
+
       try {
         await vscode.commands.executeCommand('gorev.connect');
       } catch (error) {
         // Should show error message
         assert(showErrorMessage.called || error.message.includes('Server path not configured'));
       }
-      
+
       // Reset
       await config.update('serverPath', undefined, vscode.ConfigurationTarget.Workspace);
     });

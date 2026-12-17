@@ -82,7 +82,7 @@ extension-clean:
 	cd gorev-vscode && rm -rf out/ && rm -rf node_modules/
 
 extension-fmt:
-	cd gorev-vscode && npm run format || echo "Format script not available"
+	cd gorev-vscode && npm run format
 
 extension-lint:
 	cd gorev-vscode && npm run lint

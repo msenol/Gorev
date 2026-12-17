@@ -38,7 +38,7 @@ export function registerCommands(
   registerInlineEditCommands(context, apiClient, providers);
   registerDataCommands(context, apiClient, providers);
   registerDatabaseCommands(context, apiClient, providers);
-  
+
   if (providers.filterToolbar) {
     registerFilterCommands(context, apiClient, providers);
   }
@@ -154,11 +154,11 @@ function getSummaryHtml(data: SummaryData): string {
   const totalProjects = data.total_projects || 0;
   const totalTemplates = data.total_templates || 0;
   const completionRate = Math.round(data.completion_rate || 0);
-  
+
   const statusCounts = data.status_counts || { pending: 0, in_progress: 0, completed: 0 };
   const priorityCounts = data.priority_counts || { high: 0, medium: 0, low: 0 };
   const dueDateSummary = data.due_date_summary || { overdue: 0, due_today: 0, due_this_week: 0 };
-  
+
   const activeProject = data.active_project;
   const highPriorityTasks = data.high_priority_tasks || [];
   const recentTasks = data.recent_tasks || [];
@@ -174,17 +174,26 @@ function getSummaryHtml(data: SummaryData): string {
     if (!tasks || tasks.length === 0) {
       return `<div class="empty-state">${emptyMessage}</div>`;
     }
-    return tasks.map(task => `
+    return tasks
+      .map(
+        (task) => `
       <div class="task-item">
         <span class="task-status ${task.status}">${getStatusIcon(task.status)}</span>
         <span class="task-title">${escapeHtml(task.title || task.baslik || 'Untitled')}</span>
         <span class="task-priority ${task.priority}">${getPriorityBadge(task.priority)}</span>
       </div>
-    `).join('');
+    `
+      )
+      .join('');
   };
 
   const now = new Date();
-  const dateStr = now.toLocaleDateString('tr-TR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  const dateStr = now.toLocaleDateString('tr-TR', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
 
   return `<!DOCTYPE html>
 <html>
@@ -689,7 +698,9 @@ function getSummaryHtml(data: SummaryData): string {
                     <span class="icon">🎯</span>
                     <h2>${t('summary.activeProject')}</h2>
                 </div>
-                ${activeProject ? `
+                ${
+                  activeProject
+                    ? `
                 <div class="active-project">
                     <span class="project-icon">📂</span>
                     <div>
@@ -697,7 +708,9 @@ function getSummaryHtml(data: SummaryData): string {
                         ${activeProject.definition ? `<div class="project-desc">${escapeHtml(activeProject.definition).substring(0, 100)}...</div>` : ''}
                     </div>
                 </div>
-                ` : `<div class="empty-state">${t('summary.noActiveProject')}</div>`}
+                `
+                    : `<div class="empty-state">${t('summary.noActiveProject')}</div>`
+                }
             </div>
         </div>
         

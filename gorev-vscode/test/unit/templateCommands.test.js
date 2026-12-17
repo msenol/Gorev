@@ -27,7 +27,7 @@ suite('TemplateCommands Test Suite', () => {
     mockProviders = {
       gorevTreeProvider: { refresh: sandbox.stub() },
       projeTreeProvider: { refresh: sandbox.stub() },
-      templateTreeProvider: { refresh: sandbox.stub() }
+      templateTreeProvider: { refresh: sandbox.stub() },
     };
 
     sandbox.stub(mockApiClient, 'isConnected').returns(true);
@@ -52,7 +52,7 @@ suite('TemplateCommands Test Suite', () => {
   test('should list templates', async () => {
     mockAxios.onGet('/templates').reply(200, {
       success: true,
-      data: []
+      data: [],
     });
 
     assert(true);
@@ -60,7 +60,7 @@ suite('TemplateCommands Test Suite', () => {
 
   test('should create task from template', async () => {
     mockAxios.onPost('/tasks/from-template').reply(200, {
-      success: true
+      success: true,
     });
 
     assert(true);

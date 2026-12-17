@@ -33,7 +33,7 @@ class TestHelper {
         connect: async () => {},
         disconnect: () => {},
         on: () => {},
-        emit: () => {}
+        emit: () => {},
       };
 
       return { client: mockClient, mockAxios };
@@ -57,34 +57,34 @@ class TestHelper {
         durum: 'beklemede',
         oncelik: 'orta',
         olusturma_tarihi: '2025-01-01T00:00:00Z',
-        guncelleme_tarihi: '2025-01-01T00:00:00Z'
-      }
+        guncelleme_tarihi: '2025-01-01T00:00:00Z',
+      },
     });
 
     mockAxios.onGet('/tasks').reply(200, {
       success: true,
       data: [],
-      total: 0
+      total: 0,
     });
 
     mockAxios.onPost('/tasks').reply(200, {
       success: true,
-      message: '✅ Görev başarıyla oluşturuldu!'
+      message: '✅ Görev başarıyla oluşturuldu!',
     });
 
     mockAxios.onPut(/\/tasks\/[^/]+$/).reply(200, {
       success: true,
-      message: '✅ Görev güncellendi!'
+      message: '✅ Görev güncellendi!',
     });
 
     mockAxios.onDelete(/\/tasks\/[^/]+$/).reply(200, {
       success: true,
-      message: '✅ Görev silindi!'
+      message: '✅ Görev silindi!',
     });
 
     mockAxios.onPost('/tasks/subtask').reply(200, {
       success: true,
-      message: '✅ Alt görev oluşturuldu!'
+      message: '✅ Alt görev oluşturuldu!',
     });
 
     mockAxios.onGet(/\/tasks\/[^/]+\/hierarchy$/).reply(200, {
@@ -93,8 +93,8 @@ class TestHelper {
         task: {},
         parents: [],
         children: [],
-        stats: { total: 0, completed: 0, in_progress: 0 }
-      }
+        stats: { total: 0, completed: 0, in_progress: 0 },
+      },
     });
 
     // Project operations
@@ -103,35 +103,35 @@ class TestHelper {
       data: {
         id: 'test-project-id',
         isim: 'Test Project',
-        tanim: 'Test Description'
-      }
+        tanim: 'Test Description',
+      },
     });
 
     mockAxios.onGet('/projects').reply(200, {
       success: true,
       data: [],
-      total: 0
+      total: 0,
     });
 
     mockAxios.onPost('/projects').reply(200, {
       success: true,
-      message: '✅ Proje başarıyla oluşturuldu!'
+      message: '✅ Proje başarıyla oluşturuldu!',
     });
 
     mockAxios.onGet(/\/projects\/[^/]+\/tasks$/).reply(200, {
       success: true,
       data: [],
-      total: 0
+      total: 0,
     });
 
     mockAxios.onGet('/projects/active').reply(200, {
       success: true,
-      data: null
+      data: null,
     });
 
     mockAxios.onPost('/projects/active').reply(200, {
       success: true,
-      message: '✅ Aktif proje ayarlandı!'
+      message: '✅ Aktif proje ayarlandı!',
     });
 
     // Template operations
@@ -140,19 +140,19 @@ class TestHelper {
       data: {
         id: 'test-template-id',
         isim: 'Test Template',
-        kategori: 'Test'
-      }
+        kategori: 'Test',
+      },
     });
 
     mockAxios.onGet('/templates').reply(200, {
       success: true,
       data: [],
-      total: 0
+      total: 0,
     });
 
     mockAxios.onPost('/tasks/from-template').reply(200, {
       success: true,
-      message: '✅ Template kullanılarak görev oluşturuldu!'
+      message: '✅ Template kullanılarak görev oluşturuldu!',
     });
 
     // Summary
@@ -162,25 +162,25 @@ class TestHelper {
         total_tasks: 0,
         total_projects: 0,
         status_counts: {},
-        priority_counts: {}
-      }
+        priority_counts: {},
+      },
     });
 
     // Export/Import operations
     mockAxios.onPost('/export').reply(200, {
       success: true,
-      message: '✅ Export completed successfully'
+      message: '✅ Export completed successfully',
     });
 
     mockAxios.onPost('/import').reply(200, {
       success: true,
-      message: '✅ Import completed successfully'
+      message: '✅ Import completed successfully',
     });
 
     // Dependencies
     mockAxios.onPost('/tasks/dependency').reply(200, {
       success: true,
-      message: '✅ Bağımlılık eklendi!'
+      message: '✅ Bağımlılık eklendi!',
     });
 
     return mockAxios;
@@ -196,10 +196,9 @@ class TestHelper {
     this.stubs.showWarningMessage = this.sandbox.stub(vscode.window, 'showWarningMessage');
     this.stubs.showInputBox = this.sandbox.stub(vscode.window, 'showInputBox');
     this.stubs.showQuickPick = this.sandbox.stub(vscode.window, 'showQuickPick');
-    
+
     return this.stubs;
   }
-
 
   /**
    * Create a test workspace
@@ -209,10 +208,10 @@ class TestHelper {
     if (!workspaceFolder) {
       throw new Error('No workspace folder found');
     }
-    
+
     return {
       folder: workspaceFolder,
-      config: vscode.workspace.getConfiguration('gorev')
+      config: vscode.workspace.getConfiguration('gorev'),
     };
   }
 
@@ -221,14 +220,14 @@ class TestHelper {
    */
   async waitFor(condition, timeout = 5000, interval = 100) {
     const startTime = Date.now();
-    
+
     while (Date.now() - startTime < timeout) {
       if (await condition()) {
         return true;
       }
-      await new Promise(resolve => setTimeout(resolve, interval));
+      await new Promise((resolve) => setTimeout(resolve, interval));
     }
-    
+
     throw new Error('Timeout waiting for condition');
   }
 
@@ -241,31 +240,29 @@ class TestHelper {
       description = 'Test Description',
       priority = 'orta',
       dueDate = '2025-07-01',
-      tags = 'test,mock'
+      tags = 'test,mock',
     } = taskData;
-    
+
     stubs.showInputBox
-      .onCall(0).resolves(title)
-      .onCall(1).resolves(description)
-      .onCall(2).resolves(dueDate)
-      .onCall(3).resolves(tags);
-    
-    stubs.showQuickPick
-      .onCall(0).resolves({ label: 'Orta', value: priority });
+      .onCall(0)
+      .resolves(title)
+      .onCall(1)
+      .resolves(description)
+      .onCall(2)
+      .resolves(dueDate)
+      .onCall(3)
+      .resolves(tags);
+
+    stubs.showQuickPick.onCall(0).resolves({ label: 'Orta', value: priority });
   }
 
   /**
    * Simulate user input for project creation
    */
   setupProjectCreationInputs(stubs, projectData = {}) {
-    const {
-      name = 'Test Project',
-      description = 'Test Project Description'
-    } = projectData;
-    
-    stubs.showInputBox
-      .onCall(0).resolves(name)
-      .onCall(1).resolves(description);
+    const { name = 'Test Project', description = 'Test Project Description' } = projectData;
+
+    stubs.showInputBox.onCall(0).resolves(name).onCall(1).resolves(description);
   }
 
   /**
@@ -302,14 +299,14 @@ class TestHelper {
       subscriptions: [],
       workspaceState: {
         get: this.sandbox.stub(),
-        update: this.sandbox.stub()
+        update: this.sandbox.stub(),
       },
       globalState: {
         get: this.sandbox.stub(),
-        update: this.sandbox.stub()
+        update: this.sandbox.stub(),
       },
       extensionPath: __dirname,
-      ...data
+      ...data,
     };
   }
 
@@ -319,12 +316,18 @@ class TestHelper {
   assertNotification(type, messagePattern) {
     const stub = this.stubs[`show${type}Message`];
     assert(stub.called, `No ${type} message was shown`);
-    
+
     const message = stub.firstCall.args[0];
     if (messagePattern instanceof RegExp) {
-      assert(messagePattern.test(message), `Message "${message}" does not match pattern ${messagePattern}`);
+      assert(
+        messagePattern.test(message),
+        `Message "${message}" does not match pattern ${messagePattern}`
+      );
     } else {
-      assert(message.includes(messagePattern), `Message "${message}" does not include "${messagePattern}"`);
+      assert(
+        message.includes(messagePattern),
+        `Message "${message}" does not include "${messagePattern}"`
+      );
     }
   }
 }

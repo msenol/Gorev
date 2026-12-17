@@ -7,9 +7,9 @@ export default defineConfig({
   mocha: {
     ui: 'tdd',
     timeout: 20000,
-    color: true
+    color: true,
   },
   env: {
-    GOREV_TEST_MODE: 'true'
-  }
+    GOREV_TEST_MODE: 'true',
+  },
 });

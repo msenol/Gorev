@@ -13,9 +13,7 @@ export class Config {
   }
 
   static async update(key: string, value: unknown, global = true): Promise<void> {
-    await vscode.workspace
-      .getConfiguration(this.CONFIG_SECTION)
-      .update(key, value, global);
+    await vscode.workspace.getConfiguration(this.CONFIG_SECTION).update(key, value, global);
   }
 
   static getGlobalState<T>(key: string, defaultValue: T): T {

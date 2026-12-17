@@ -21,8 +21,8 @@ class UITestHelper {
       label: itemLabel,
       command: {
         command: 'gorev.showTaskDetail',
-        title: 'Show Details'
-      }
+        title: 'Show Details',
+      },
     };
 
     return vscode.commands.executeCommand('gorev.showTaskDetail', mockItem);
@@ -68,15 +68,15 @@ class UITestHelper {
     mockAxios.onGet('http://localhost:5082/api/v1/health').reply(200, { status: 'ok' });
     mockAxios.onGet('http://localhost:5082/api/v1/tasks').reply(200, {
       success: true,
-      data: []
+      data: [],
     });
     mockAxios.onGet('http://localhost:5082/api/v1/projects').reply(200, {
       success: true,
-      data: []
+      data: [],
     });
     mockAxios.onGet('http://localhost:5082/api/v1/templates').reply(200, {
       success: true,
-      data: []
+      data: [],
     });
 
     // Custom responses from test
@@ -95,7 +95,7 @@ class UITestHelper {
     // For now, verify the view is registered
     const treeViews = vscode.window.registerTreeDataProvider(treeViewId, {
       getChildren: () => Promise.resolve([]),
-      getTreeItem: (element) => element
+      getTreeItem: (element) => element,
     });
 
     assert.ok(treeViews);
@@ -113,8 +113,8 @@ class UITestHelper {
       contextValue,
       command: {
         command: `gorev.${menuAction}`,
-        title: menuAction
-      }
+        title: menuAction,
+      },
     };
 
     return vscode.commands.executeCommand(`gorev.${menuAction}`, mockItem);
@@ -136,7 +136,7 @@ class UITestHelper {
 
     return {
       workspaceFolder,
-      extension
+      extension,
     };
   }
 

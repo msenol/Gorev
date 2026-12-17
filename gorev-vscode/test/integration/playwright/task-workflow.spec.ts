@@ -57,10 +57,15 @@ test.beforeAll(async ({ request }) => {
   mobileId = await workspace.createProject(request, 'Mobile');
   await workspace.activateProject(request, platformId);
 
-  setupTaskId = (await workspace.createTask(request, 'Setup Test Environment', 'beklemede', 'yuksek')).id;
+  setupTaskId = (
+    await workspace.createTask(request, 'Setup Test Environment', 'beklemede', 'yuksek')
+  ).id;
   uiTaskId = (await workspace.createTask(request, 'Implement UI Tests', 'devam_ediyor', 'orta')).id;
-  docsTaskId = (await workspace.createTask(request, 'Write Documentation', 'tamamlandi', 'dusuk')).id;
-  stagingTaskId = (await workspace.createTask(request, 'Deploy to Staging', 'beklemede', 'orta', mobileId)).id;
+  docsTaskId = (await workspace.createTask(request, 'Write Documentation', 'tamamlandi', 'dusuk'))
+    .id;
+  stagingTaskId = (
+    await workspace.createTask(request, 'Deploy to Staging', 'beklemede', 'orta', mobileId)
+  ).id;
   await workspace.createSubtask(request, uiTaskId, 'Create Playwright Tests');
 });
 
@@ -80,9 +85,15 @@ test.beforeEach(async ({ page }) => {
 test.describe('Task Management UI Workflows', () => {
   test('should load tasks from API and display in tree view', async ({ page }) => {
     // Tasks are grouped by status
-    await expect(page.getByTestId('status-section-beklemede')).toContainText('Setup Test Environment');
-    await expect(page.getByTestId('status-section-devam_ediyor')).toContainText('Implement UI Tests');
-    await expect(page.getByTestId('status-section-tamamlandi')).toContainText('Write Documentation');
+    await expect(page.getByTestId('status-section-beklemede')).toContainText(
+      'Setup Test Environment'
+    );
+    await expect(page.getByTestId('status-section-devam_ediyor')).toContainText(
+      'Implement UI Tests'
+    );
+    await expect(page.getByTestId('status-section-tamamlandi')).toContainText(
+      'Write Documentation'
+    );
 
     // The tasks of every project are listed
     await expect(page.getByTestId('task-list')).toContainText('Deploy to Staging');
@@ -131,12 +142,15 @@ test.describe('Task Management UI Workflows', () => {
   test('should display task statistics in sidebar', async ({ page }) => {
     // Four tasks and their subtask in total, four of them in the Platform project
     await expect(page.getByTestId('all-projects-button')).toContainText('5 görev');
-    await expect(page.getByTestId('project-option').filter({ hasText: 'Platform' })).toContainText('4 görev');
+    await expect(page.getByTestId('project-option').filter({ hasText: 'Platform' })).toContainText(
+      '4 görev'
+    );
   });
 
   test('should create new task from template', async ({ page, request }) => {
     const marker = `Workflow task ${Date.now()}`;
-    const markerField = workspace.template.fields.find((field) => field.required) ?? workspace.template.fields[0];
+    const markerField =
+      workspace.template.fields.find((field) => field.required) ?? workspace.template.fields[0];
 
     // The task is created for the project that is selected in the sidebar
     await page.getByTestId('project-option').filter({ hasText: 'Platform' }).click();
@@ -150,15 +164,22 @@ test.describe('Task Management UI Workflows', () => {
 
     for (const field of workspace.template.fields) {
       if (field.required) {
-        await fillTemplateField(page, field, field === markerField ? marker : `${field.name} value`);
+        await fillTemplateField(
+          page,
+          field,
+          field === markerField ? marker : `${field.name} value`
+        );
       }
     }
     await page.getByTestId('submit-task-button').click();
     await expect(page.getByTestId('create-task-modal')).toHaveCount(0);
 
     // The task is stored for the selected project with the values that were entered
-    const tasks = (await (await workspace.api(request, 'GET', `/tasks?search=${encodeURIComponent(marker)}`)).json())
-      .data as ApiTask[];
+    const tasks = (
+      await (
+        await workspace.api(request, 'GET', `/tasks?search=${encodeURIComponent(marker)}`)
+      ).json()
+    ).data as ApiTask[];
     expect(tasks).toHaveLength(1);
     expect(tasks[0].proje_id).toBe(platformId);
     expect(tasks[0].status).toBe('beklemede');
@@ -202,8 +223,12 @@ test.describe('Task Management UI Workflows', () => {
     await card(page, setupTaskId).getByTestId('status-select').selectOption('devam_ediyor');
 
     // The task moves to the section of its new status
-    await expect(page.getByTestId('status-section-devam_ediyor').locator(`[data-task-id="${setupTaskId}"]`)).toBeVisible();
-    await expect(page.getByTestId('status-section-beklemede').locator(`[data-task-id="${setupTaskId}"]`)).toHaveCount(0);
+    await expect(
+      page.getByTestId('status-section-devam_ediyor').locator(`[data-task-id="${setupTaskId}"]`)
+    ).toBeVisible();
+    await expect(
+      page.getByTestId('status-section-beklemede').locator(`[data-task-id="${setupTaskId}"]`)
+    ).toHaveCount(0);
 
     expect((await readTask(request, setupTaskId)).status).toBe('devam_ediyor');
   });

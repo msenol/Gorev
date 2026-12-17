@@ -200,7 +200,7 @@ export class TaskListPage extends BasePage {
    */
   async getTaskCountByStatus(status: string): Promise<number> {
     const statusSection = this.page.locator(`[data-testid="status-section-${status}"]`);
-    if (await statusSection.count() === 0) {
+    if ((await statusSection.count()) === 0) {
       return 0;
     }
     const tasks = statusSection.locator('[data-testid="task-item"]');
@@ -213,7 +213,7 @@ export class TaskListPage extends BasePage {
   async expandTask(title: string): Promise<void> {
     const task = this.getTaskByTitle(title);
     const expandButton = task.locator('[data-testid="expand-button"]');
-    if (await expandButton.count() > 0) {
+    if ((await expandButton.count()) > 0) {
       await expandButton.click();
     }
   }
@@ -266,7 +266,12 @@ export class TaskListPage extends BasePage {
   /**
    * Get statistics from sidebar
    */
-  async getStatistics(): Promise<{ total: number; pending: number; inProgress: number; completed: number }> {
+  async getStatistics(): Promise<{
+    total: number;
+    pending: number;
+    inProgress: number;
+    completed: number;
+  }> {
     const total = await this.getTextContent('stat-total');
     const pending = await this.getTextContent('stat-pending');
     const inProgress = await this.getTextContent('stat-in-progress');

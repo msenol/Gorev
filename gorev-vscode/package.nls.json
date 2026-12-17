@@ -1,7 +1,7 @@
 {
   "displayName": "Gorev - Task Management for AI Assistants",
   "description": "🚀 **Ultra-Comprehensive Task Management System** - Professional-grade task management with unlimited subtask hierarchy, advanced dependency visualization, smart progress tracking, AI-powered natural language processing, and enterprise-level data export/import capabilities. Seamlessly integrates with MCP-compatible AI assistants (Claude, VS Code, Windsurf, Cursor) featuring 48 powerful MCP tools, advanced search & filtering with 6 specialized tools, template-based task creation with 9+ pre-built templates, workspace/global database modes, performance monitoring with RefreshManager architecture (90% performance improvement), full bilingual Turkish/English support with 668+ localization keys, and zero-installation NPX setup. Perfect for developers, teams, and power users who demand sophisticated task organization with AI assistant integration.",
-  
+
   "command.createTask": "Create Task",
   "command.refreshTasks": "Refresh Tasks",
   "command.createProject": "Create Project",
@@ -65,7 +65,7 @@
   "command.switchDatabaseMode": "Switch Database Mode",
 
   "view.tasks": "Tasks",
-  "view.projects": "Projects", 
+  "view.projects": "Projects",
   "view.templates": "Templates",
   "view.tasks.contextualTitle": "Gorev Tasks",
   "view.projects.contextualTitle": "Gorev Projects",
@@ -103,7 +103,7 @@
   "config.pagination.pageSize": "Number of tasks to load per page (to prevent token limit errors)",
   "config.filterProfiles": "Saved filter profiles",
   "config.debug.useWrapper": "Use debug wrapper to log MCP communication",
-  "config.debug.logPath": "Path to debug log directory", 
+  "config.debug.logPath": "Path to debug log directory",
   "config.debug.serverTimeout": "Server response timeout in milliseconds",
 
   "grouping.none": "No grouping - show all tasks in a flat list",

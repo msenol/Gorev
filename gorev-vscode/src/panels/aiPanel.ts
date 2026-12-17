@@ -76,14 +76,16 @@ export class AIPanelProvider {
    */
   async show(aiConfigured: boolean): Promise<void> {
     if (!aiConfigured) {
-      vscode.window.showInformationMessage(
-        'AI is not configured. Use the gorev_ai tool with action=configure to set up AI for this project.',
-        'Configure Now'
-      ).then(selection => {
-        if (selection === 'Configure Now') {
-          vscode.commands.executeCommand('gorev.ai.configure');
-        }
-      });
+      vscode.window
+        .showInformationMessage(
+          'AI is not configured. Use the gorev_ai tool with action=configure to set up AI for this project.',
+          'Configure Now'
+        )
+        .then((selection) => {
+          if (selection === 'Configure Now') {
+            vscode.commands.executeCommand('gorev.ai.configure');
+          }
+        });
       return;
     }
 
@@ -101,8 +103,8 @@ export class AIPanelProvider {
         retainContextWhenHidden: true,
         localResourceRoots: [
           vscode.Uri.joinPath(this.extensionUri, 'media'),
-          vscode.Uri.joinPath(this.extensionUri, 'dist')
-        ]
+          vscode.Uri.joinPath(this.extensionUri, 'dist'),
+        ],
       }
     );
 
@@ -172,14 +174,14 @@ export class AIPanelProvider {
       this.panel?.webview.postMessage({
         type: 'configureResult',
         success: true,
-        result
+        result,
       });
     } catch (error) {
       Logger.error('AI configuration failed:', error);
       this.panel?.webview.postMessage({
         type: 'configureResult',
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : 'Unknown error',
       });
     }
   }
@@ -198,14 +200,14 @@ export class AIPanelProvider {
       this.panel?.webview.postMessage({
         type: 'chatResponse',
         success: true,
-        result
+        result,
       });
     } catch (error) {
       Logger.error('AI chat failed:', error);
       this.panel?.webview.postMessage({
         type: 'chatResponse',
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : 'Unknown error',
       });
     }
   }
@@ -224,14 +226,14 @@ export class AIPanelProvider {
       this.panel?.webview.postMessage({
         type: 'analyzeResult',
         success: true,
-        result
+        result,
       });
     } catch (error) {
       Logger.error('AI analysis failed:', error);
       this.panel?.webview.postMessage({
         type: 'analyzeResult',
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : 'Unknown error',
       });
     }
   }
@@ -246,7 +248,7 @@ export class AIPanelProvider {
         task_id: payload.taskId,
         title: payload.title,
         description: payload.description,
-        max_depth: String(payload.maxDepth ?? 3)
+        max_depth: String(payload.maxDepth ?? 3),
       });
 
       const result = await vscode.commands.executeCommand(
@@ -258,14 +260,14 @@ export class AIPanelProvider {
       this.panel?.webview.postMessage({
         type: 'decomposeResult',
         success: true,
-        result
+        result,
       });
     } catch (error) {
       Logger.error('Task decomposition failed:', error);
       this.panel?.webview.postMessage({
         type: 'decomposeResult',
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : 'Unknown error',
       });
     }
   }
@@ -281,7 +283,7 @@ export class AIPanelProvider {
         task_id: payload.taskId,
         title: payload.title,
         description: payload.description,
-        tags: tags
+        tags: tags,
       });
 
       const result = await vscode.commands.executeCommand(
@@ -293,14 +295,14 @@ export class AIPanelProvider {
       this.panel?.webview.postMessage({
         type: 'estimateResult',
         success: true,
-        result
+        result,
       });
     } catch (error) {
       Logger.error('Time estimation failed:', error);
       this.panel?.webview.postMessage({
         type: 'estimateResult',
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : 'Unknown error',
       });
     }
   }
@@ -319,14 +321,14 @@ export class AIPanelProvider {
       this.panel?.webview.postMessage({
         type: 'searchResult',
         success: true,
-        result
+        result,
       });
     } catch (error) {
       Logger.error('AI search failed:', error);
       this.panel?.webview.postMessage({
         type: 'searchResult',
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : 'Unknown error',
       });
     }
   }

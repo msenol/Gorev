@@ -8,14 +8,14 @@ let EnhancedGorevTreeProvider;
 let ProjeTreeProvider;
 let TemplateTreeProvider;
 
-suite('API Providers Integration Tests', function() {
+suite('API Providers Integration Tests', function () {
   this.timeout(15000);
 
   let sandbox;
   let apiClient;
   let mockAxios;
 
-  suiteSetup(async function() {
+  suiteSetup(async function () {
     // Import compiled modules
     const clientModule = require('../../out/api/client');
     ApiClient = clientModule.ApiClient;
@@ -31,13 +31,13 @@ suite('API Providers Integration Tests', function() {
     TemplateTreeProvider = templateProvider.TemplateTreeProvider;
   });
 
-  setup(function() {
+  setup(function () {
     sandbox = sinon.createSandbox();
     apiClient = new ApiClient('http://localhost:5082');
     mockAxios = new MockAdapter(apiClient.axiosInstance);
   });
 
-  teardown(function() {
+  teardown(function () {
     sandbox.restore();
     mockAxios.restore();
     if (apiClient) {
@@ -45,14 +45,14 @@ suite('API Providers Integration Tests', function() {
     }
   });
 
-  suite('EnhancedGorevTreeProvider with API', function() {
+  suite('EnhancedGorevTreeProvider with API', function () {
     let provider;
 
-    setup(function() {
+    setup(function () {
       provider = new EnhancedGorevTreeProvider(apiClient);
     });
 
-    test('should load tasks from API', async function() {
+    test('should load tasks from API', async function () {
       const mockTasks = [
         {
           id: 'task-1',
@@ -61,7 +61,7 @@ suite('API Providers Integration Tests', function() {
           durum: 'beklemede',
           oncelik: 'yuksek',
           olusturma_tarihi: '2025-01-01T00:00:00Z',
-          guncelleme_tarihi: '2025-01-01T00:00:00Z'
+          guncelleme_tarihi: '2025-01-01T00:00:00Z',
         },
         {
           id: 'task-2',
@@ -70,14 +70,14 @@ suite('API Providers Integration Tests', function() {
           durum: 'devam_ediyor',
           oncelik: 'orta',
           olusturma_tarihi: '2025-01-02T00:00:00Z',
-          guncelleme_tarihi: '2025-01-02T00:00:00Z'
-        }
+          guncelleme_tarihi: '2025-01-02T00:00:00Z',
+        },
       ];
 
       mockAxios.onGet('/tasks').reply(200, {
         success: true,
         data: mockTasks,
-        total: 2
+        total: 2,
       });
 
       const rootElements = await provider.getChildren();
@@ -87,11 +87,11 @@ suite('API Providers Integration Tests', function() {
       assert(rootElements.length > 0);
     });
 
-    test('should handle empty task list', async function() {
+    test('should handle empty task list', async function () {
       mockAxios.onGet('/tasks').reply(200, {
         success: true,
         data: [],
-        total: 0
+        total: 0,
       });
 
       const rootElements = await provider.getChildren();
@@ -99,10 +99,10 @@ suite('API Providers Integration Tests', function() {
       assert(Array.isArray(rootElements));
     });
 
-    test('should handle API errors gracefully', async function() {
+    test('should handle API errors gracefully', async function () {
       mockAxios.onGet('/tasks').reply(500, {
         success: false,
-        error: 'Internal server error'
+        error: 'Internal server error',
       });
 
       const rootElements = await provider.getChildren();
@@ -111,11 +111,11 @@ suite('API Providers Integration Tests', function() {
       assert(Array.isArray(rootElements));
     });
 
-    test('should refresh on demand', async function() {
+    test('should refresh on demand', async function () {
       mockAxios.onGet('/tasks').reply(200, {
         success: true,
         data: [],
-        total: 0
+        total: 0,
       });
 
       // Setup spy on _onDidChangeTreeData
@@ -127,23 +127,25 @@ suite('API Providers Integration Tests', function() {
       assert(fireStub.called);
     });
 
-    test('should handle filtering', async function() {
-      mockAxios.onGet('/tasks', {
-        params: { durum: 'beklemede' }
-      }).reply(200, {
-        success: true,
-        data: [
-          {
-            id: 'task-1',
-            baslik: 'Pending Task',
-            durum: 'beklemede',
-            oncelik: 'orta',
-            olusturma_tarihi: '2025-01-01T00:00:00Z',
-            guncelleme_tarihi: '2025-01-01T00:00:00Z'
-          }
-        ],
-        total: 1
-      });
+    test('should handle filtering', async function () {
+      mockAxios
+        .onGet('/tasks', {
+          params: { durum: 'beklemede' },
+        })
+        .reply(200, {
+          success: true,
+          data: [
+            {
+              id: 'task-1',
+              baslik: 'Pending Task',
+              durum: 'beklemede',
+              oncelik: 'orta',
+              olusturma_tarihi: '2025-01-01T00:00:00Z',
+              guncelleme_tarihi: '2025-01-01T00:00:00Z',
+            },
+          ],
+          total: 1,
+        });
 
       // Apply filter
       provider.currentFilters = { durum: 'beklemede' };
@@ -153,7 +155,7 @@ suite('API Providers Integration Tests', function() {
       assert(Array.isArray(elements));
     });
 
-    test('should convert API tasks to internal model', async function() {
+    test('should convert API tasks to internal model', async function () {
       const mockTask = {
         id: 'task-1',
         baslik: 'Test Task',
@@ -163,13 +165,13 @@ suite('API Providers Integration Tests', function() {
         olusturma_tarihi: '2025-01-01T00:00:00Z',
         guncelleme_tarihi: '2025-01-01T00:00:00Z',
         proje_name: 'Test Project',
-        etiketler: ['test', 'api']
+        etiketler: ['test', 'api'],
       };
 
       mockAxios.onGet('/tasks').reply(200, {
         success: true,
         data: [mockTask],
-        total: 1
+        total: 1,
       });
 
       const elements = await provider.getChildren();
@@ -179,14 +181,14 @@ suite('API Providers Integration Tests', function() {
     });
   });
 
-  suite('ProjeTreeProvider with API', function() {
+  suite('ProjeTreeProvider with API', function () {
     let provider;
 
-    setup(function() {
+    setup(function () {
       provider = new ProjeTreeProvider(apiClient);
     });
 
-    test('should load projects from API', async function() {
+    test('should load projects from API', async function () {
       const mockProjects = [
         {
           id: 'proj-1',
@@ -194,7 +196,7 @@ suite('API Providers Integration Tests', function() {
           tanim: 'Description 1',
           olusturma_tarihi: '2025-01-01T00:00:00Z',
           is_active: false,
-          gorev_sayisi: 5
+          gorev_sayisi: 5,
         },
         {
           id: 'proj-2',
@@ -202,14 +204,14 @@ suite('API Providers Integration Tests', function() {
           tanim: 'Description 2',
           olusturma_tarihi: '2025-01-02T00:00:00Z',
           is_active: true,
-          gorev_sayisi: 3
-        }
+          gorev_sayisi: 3,
+        },
       ];
 
       mockAxios.onGet('/projects').reply(200, {
         success: true,
         data: mockProjects,
-        total: 2
+        total: 2,
       });
 
       const elements = await provider.getChildren();
@@ -218,21 +220,21 @@ suite('API Providers Integration Tests', function() {
       assert(elements.length > 0);
     });
 
-    test('should show active project indicator', async function() {
+    test('should show active project indicator', async function () {
       const mockProjects = [
         {
           id: 'proj-1',
           isim: 'Active Project',
           olusturma_tarihi: '2025-01-01T00:00:00Z',
           is_active: true,
-          gorev_sayisi: 5
-        }
+          gorev_sayisi: 5,
+        },
       ];
 
       mockAxios.onGet('/projects').reply(200, {
         success: true,
         data: mockProjects,
-        total: 1
+        total: 1,
       });
 
       const elements = await provider.getChildren();
@@ -241,11 +243,11 @@ suite('API Providers Integration Tests', function() {
       assert(Array.isArray(elements));
     });
 
-    test('should handle project activation', async function() {
+    test('should handle project activation', async function () {
       mockAxios.onGet('/projects').reply(200, {
         success: true,
         data: [],
-        total: 0
+        total: 0,
       });
 
       mockAxios.onGet('/active-project').reply(200, {
@@ -253,8 +255,8 @@ suite('API Providers Integration Tests', function() {
         data: {
           id: 'active-proj',
           isim: 'Active Project',
-          is_active: true
-        }
+          is_active: true,
+        },
       });
 
       await provider.refresh();
@@ -263,20 +265,20 @@ suite('API Providers Integration Tests', function() {
       assert(true);
     });
 
-    test('should convert API projects to internal model', async function() {
+    test('should convert API projects to internal model', async function () {
       const mockProject = {
         id: 'proj-1',
         isim: 'Test Project',
         tanim: 'Test Description',
         olusturma_tarihi: '2025-01-01T00:00:00Z',
         is_active: false,
-        gorev_sayisi: 10
+        gorev_sayisi: 10,
       };
 
       mockAxios.onGet('/projects').reply(200, {
         success: true,
         data: [mockProject],
-        total: 1
+        total: 1,
       });
 
       const elements = await provider.getChildren();
@@ -285,14 +287,14 @@ suite('API Providers Integration Tests', function() {
     });
   });
 
-  suite('TemplateTreeProvider with API', function() {
+  suite('TemplateTreeProvider with API', function () {
     let provider;
 
-    setup(function() {
+    setup(function () {
       provider = new TemplateTreeProvider(apiClient);
     });
 
-    test('should load templates from API', async function() {
+    test('should load templates from API', async function () {
       const mockTemplates = [
         {
           id: 'tmpl-1',
@@ -303,16 +305,16 @@ suite('API Providers Integration Tests', function() {
             {
               isim: 'baslik',
               tip: 'text',
-              zorunlu: true
+              zorunlu: true,
             },
             {
               isim: 'oncelik',
               tip: 'select',
               zorunlu: true,
-              secenekler: ['dusuk', 'orta', 'yuksek']
-            }
+              secenekler: ['dusuk', 'orta', 'yuksek'],
+            },
           ],
-          aktif: true
+          aktif: true,
         },
         {
           id: 'tmpl-2',
@@ -320,14 +322,14 @@ suite('API Providers Integration Tests', function() {
           tanim: 'Feature template',
           kategori: 'Özellik',
           alanlar: [],
-          aktif: true
-        }
+          aktif: true,
+        },
       ];
 
       mockAxios.onGet('/templates').reply(200, {
         success: true,
         data: mockTemplates,
-        total: 2
+        total: 2,
       });
 
       const elements = await provider.getChildren();
@@ -336,7 +338,7 @@ suite('API Providers Integration Tests', function() {
       assert(elements.length > 0);
     });
 
-    test('should group templates by category', async function() {
+    test('should group templates by category', async function () {
       const mockTemplates = [
         {
           id: 'tmpl-1',
@@ -344,7 +346,7 @@ suite('API Providers Integration Tests', function() {
           tanim: 'Bug template',
           kategori: 'Teknik',
           alanlar: [],
-          aktif: true
+          aktif: true,
         },
         {
           id: 'tmpl-2',
@@ -352,14 +354,14 @@ suite('API Providers Integration Tests', function() {
           tanim: 'Feature template',
           kategori: 'Özellik',
           alanlar: [],
-          aktif: true
-        }
+          aktif: true,
+        },
       ];
 
       mockAxios.onGet('/templates').reply(200, {
         success: true,
         data: mockTemplates,
-        total: 2
+        total: 2,
       });
 
       const elements = await provider.getChildren();
@@ -368,28 +370,28 @@ suite('API Providers Integration Tests', function() {
       assert(Array.isArray(elements));
     });
 
-    test('should filter inactive templates', async function() {
+    test('should filter inactive templates', async function () {
       const mockTemplates = [
         {
           id: 'tmpl-1',
           isim: 'Active Template',
           kategori: 'Teknik',
           alanlar: [],
-          aktif: true
+          aktif: true,
         },
         {
           id: 'tmpl-2',
           isim: 'Inactive Template',
           kategori: 'Teknik',
           alanlar: [],
-          aktif: false
-        }
+          aktif: false,
+        },
       ];
 
       mockAxios.onGet('/templates').reply(200, {
         success: true,
         data: mockTemplates,
-        total: 2
+        total: 2,
       });
 
       const elements = await provider.getChildren();
@@ -398,7 +400,7 @@ suite('API Providers Integration Tests', function() {
       assert(Array.isArray(elements));
     });
 
-    test('should convert API templates to internal model', async function() {
+    test('should convert API templates to internal model', async function () {
       const mockTemplate = {
         id: 'tmpl-1',
         isim: 'Test Template',
@@ -410,16 +412,16 @@ suite('API Providers Integration Tests', function() {
             tip: 'text',
             zorunlu: true,
             varsayilan: 'default value',
-            aciklama: 'Test field'
-          }
+            aciklama: 'Test field',
+          },
         ],
-        aktif: true
+        aktif: true,
       };
 
       mockAxios.onGet('/templates').reply(200, {
         success: true,
         data: [mockTemplate],
-        total: 1
+        total: 1,
       });
 
       const elements = await provider.getChildren();
@@ -428,8 +430,8 @@ suite('API Providers Integration Tests', function() {
     });
   });
 
-  suite('Provider Error Handling', function() {
-    test('EnhancedGorevTreeProvider should handle network errors', async function() {
+  suite('Provider Error Handling', function () {
+    test('EnhancedGorevTreeProvider should handle network errors', async function () {
       const provider = new EnhancedGorevTreeProvider(apiClient);
 
       mockAxios.onGet('/tasks').networkError();
@@ -440,12 +442,12 @@ suite('API Providers Integration Tests', function() {
       assert(Array.isArray(elements));
     });
 
-    test('ProjeTreeProvider should handle API errors', async function() {
+    test('ProjeTreeProvider should handle API errors', async function () {
       const provider = new ProjeTreeProvider(apiClient);
 
       mockAxios.onGet('/projects').reply(500, {
         success: false,
-        error: 'Server error'
+        error: 'Server error',
       });
 
       const elements = await provider.getChildren();
@@ -453,13 +455,13 @@ suite('API Providers Integration Tests', function() {
       assert(Array.isArray(elements));
     });
 
-    test('TemplateTreeProvider should handle empty response', async function() {
+    test('TemplateTreeProvider should handle empty response', async function () {
       const provider = new TemplateTreeProvider(apiClient);
 
       mockAxios.onGet('/templates').reply(200, {
         success: true,
         data: [],
-        total: 0
+        total: 0,
       });
 
       const elements = await provider.getChildren();
@@ -469,8 +471,8 @@ suite('API Providers Integration Tests', function() {
     });
   });
 
-  suite('Provider Refresh Coordination', function() {
-    test('should refresh all providers independently', async function() {
+  suite('Provider Refresh Coordination', function () {
+    test('should refresh all providers independently', async function () {
       const gorevProvider = new EnhancedGorevTreeProvider(apiClient);
       const projeProvider = new ProjeTreeProvider(apiClient);
       const templateProvider = new TemplateTreeProvider(apiClient);
@@ -484,7 +486,7 @@ suite('API Providers Integration Tests', function() {
       await Promise.all([
         gorevProvider.refresh(),
         projeProvider.refresh(),
-        templateProvider.refresh()
+        templateProvider.refresh(),
       ]);
 
       // All should complete without errors

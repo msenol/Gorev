@@ -15,24 +15,15 @@ export class StatusBarManager implements vscode.Disposable {
   private workspaceContext: WorkspaceContext | undefined;
 
   constructor() {
-    this.statusBarItem = vscode.window.createStatusBarItem(
-      vscode.StatusBarAlignment.Left,
-      100
-    );
+    this.statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
     this.statusBarItem.command = COMMANDS.SHOW_SUMMARY;
 
     // Database mode indicator
-    this.databaseModeItem = vscode.window.createStatusBarItem(
-      vscode.StatusBarAlignment.Left,
-      99
-    );
+    this.databaseModeItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 99);
     this.updateDatabaseModeDisplay();
 
     // Workspace indicator
-    this.workspaceItem = vscode.window.createStatusBarItem(
-      vscode.StatusBarAlignment.Left,
-      98
-    );
+    this.workspaceItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 98);
     this.updateWorkspaceDisplay();
   }
 
@@ -88,7 +79,11 @@ export class StatusBarManager implements vscode.Disposable {
     if (taskCount !== undefined) {
       const projectText = activeProject ? t('statusBar.inProject', activeProject) : '';
       this.statusBarItem.text = t('statusBar.taskCount', taskCount.toString(), projectText);
-      this.statusBarItem.tooltip = t('statusBar.taskCountTooltip', taskCount.toString(), projectText);
+      this.statusBarItem.tooltip = t(
+        'statusBar.taskCountTooltip',
+        taskCount.toString(),
+        projectText
+      );
     }
   }
 
