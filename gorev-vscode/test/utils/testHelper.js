@@ -13,7 +13,8 @@ class TestHelper {
    */
   createMockAPIClient() {
     try {
-      const clientModule = require('../../out/api/client');
+      // The compiled extension lives in dist (tsconfig outDir)
+      const clientModule = require('../../dist/api/client');
       const ApiClient = clientModule.ApiClient;
 
       const client = new ApiClient('http://localhost:5082');
@@ -166,15 +167,32 @@ class TestHelper {
       },
     });
 
-    // Export/Import operations
+    // Export/Import operations, in the shape the server answers with
     mockAxios.onPost('/export').reply(200, {
       success: true,
-      message: '✅ Export completed successfully',
+      message: 'Export completed successfully',
+      data: {
+        path: '/tmp/gorev-export.json',
+        format: 'json',
+        tasks: 0,
+        projects: 0,
+        tags: 0,
+        templates: 0,
+      },
     });
 
     mockAxios.onPost('/import').reply(200, {
       success: true,
-      message: '✅ Import completed successfully',
+      message: 'Import completed successfully',
+      data: {
+        success: true,
+        total_tasks: 0,
+        total_projects: 0,
+        imported_tasks: 0,
+        imported_projects: 0,
+        imported_tags: 0,
+        imported_templates: 0,
+      },
     });
 
     // Dependencies
