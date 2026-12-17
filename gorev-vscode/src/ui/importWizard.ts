@@ -1,9 +1,10 @@
 import * as vscode from 'vscode';
 import { t } from '../utils/l10n';
 import * as path from 'path';
-import { ApiClient, ImportRequest } from '../api/client';
+import { ApiClient, ImportRequest, ImportResult } from '../api/client';
 import { CommandContext } from '../commands/index';
 import { Logger } from '../utils/logger';
+import { summarizeImportResult } from './importResult';
 
 /**
  * Multi-step import wizard using WebView panel
@@ -64,8 +65,8 @@ export class ImportWizard {
     // Set initial HTML content
     this.panel.webview.html = this.getWebviewContent();
 
-    // Load initial data
-    await this.loadInitialData();
+    // Load projects for the mapping step; loadProjects logs its own failures
+    await this.loadProjects();
   }
 
   private async handleMessage(message: { command: string; [key: string]: unknown }): Promise<void> {
@@ -98,21 +99,6 @@ export class ImportWizard {
 
       default:
         Logger.warn('Unknown message command in import wizard', message.command);
-    }
-  }
-
-  private async loadInitialData(): Promise<void> {
-    if (!this.panel) return;
-
-    try {
-      // Load projects for project mapping
-      await this.loadProjects();
-    } catch (error) {
-      Logger.error('Failed to load initial import wizard data', error);
-      this.panel.webview.postMessage({
-        command: 'showError',
-        message: t('error.loadFailed', { error: String(error) }),
-      });
     }
   }
 
@@ -165,18 +151,11 @@ export class ImportWizard {
       };
 
       // Call REST API import endpoint
-      const result = await this.apiClient.importData(dryRunOptions);
-
-      if (!result.success) {
-        throw new Error(result.message || 'Analysis failed');
-      }
-
-      // Parse analysis results
-      const analysisResult = this.parseAnalysisResult(result.message || '');
+      const summary = summarizeImportResult(await this.requestImport(dryRunOptions));
 
       this.panel.webview.postMessage({
         command: 'analysisCompleted',
-        result: analysisResult,
+        result: summary,
         format: format,
       });
     } catch (error) {
@@ -221,18 +200,11 @@ export class ImportWizard {
       } as ImportRequest;
 
       // Call REST API import endpoint
-      const result = await this.apiClient.importData(dryRunOptions);
-
-      if (!result.success) {
-        throw new Error(result.message || 'Dry run failed');
-      }
-
-      // Parse dry run results
-      const dryRunResult = this.parseDryRunResult(result.message || '');
+      const summary = summarizeImportResult(await this.requestImport(dryRunOptions));
 
       this.panel.webview.postMessage({
         command: 'dryRunCompleted',
-        result: dryRunResult,
+        result: summary,
       });
     } catch (error) {
       Logger.error('Dry run failed', error);
@@ -269,23 +241,17 @@ export class ImportWizard {
           } as ImportRequest;
 
           // Call REST API import endpoint
-          const result = await this.apiClient.importData(importOptions);
+          const result = await this.requestImport(importOptions);
 
           progress.report({ increment: 80, message: t('import.processing') });
-
-          if (!result.success) {
-            throw new Error(result.message || 'Import failed');
-          }
-
           progress.report({ increment: 100, message: t('import.complete') });
 
-          // Parse import results
-          const importResult = this.parseImportResult(result.message || '');
+          const summary = summarizeImportResult(result);
 
           // Notify webview of success
           this.panel?.webview.postMessage({
             command: 'importCompleted',
-            result: importResult,
+            result: summary,
           });
 
           // Refresh all views after successful import
@@ -294,8 +260,8 @@ export class ImportWizard {
           // Show success message
           vscode.window.showInformationMessage(
             t('import.success', {
-              tasks: importResult.tasksImported,
-              projects: importResult.projectsImported,
+              tasks: summary.tasksImported,
+              projects: summary.projectsImported,
             })
           );
 
@@ -328,151 +294,20 @@ export class ImportWizard {
     }
   }
 
-  private parseAnalysisResult(text: string): {
-    totalTasks: number;
-    totalProjects: number;
-    warnings: string[];
-    errors: string[];
-    preview: string[];
-  } {
-    // Parse the analysis result from MCP tool response
-    const result = {
-      totalTasks: 0,
-      totalProjects: 0,
-      warnings: [] as string[],
-      errors: [] as string[],
-      preview: [] as string[],
-    };
-
-    try {
-      // Try to parse as JSON if it looks like structured data
-      if (text.trim().startsWith('{')) {
-        const parsed = JSON.parse(text);
-        return { ...result, ...parsed };
-      }
-
-      // Parse text format
-      const lines = text.split('\n');
-      for (const line of lines) {
-        if (line.includes('toplam') && line.includes('görev')) {
-          const match = line.match(/(\d+)/);
-          if (match) result.totalTasks = parseInt(match[1]);
-        }
-        if (line.includes('toplam') && line.includes('proje')) {
-          const match = line.match(/(\d+)/);
-          if (match) result.totalProjects = parseInt(match[1]);
-        }
-        if (line.includes('uyarı') || line.includes('warning')) {
-          result.warnings.push(line);
-        }
-        if (line.includes('hata') || line.includes('error')) {
-          result.errors.push(line);
-        }
-      }
-    } catch (error) {
-      Logger.warn('Failed to parse analysis result', error);
-      result.errors.push('Failed to parse analysis result');
+  /**
+   * Sends an import request (dry run or import) to the server and returns
+   * the ImportResult it answers with. A 400 or 500 answer is rejected by the
+   * API client with an ApiError that carries the server's message.
+   */
+  private async requestImport(request: ImportRequest): Promise<ImportResult> {
+    const result = await this.apiClient.importData(request);
+    if (!result.success) {
+      throw new Error(result.message || 'Import failed');
     }
-
-    return result;
-  }
-
-  private parseDryRunResult(text: string): {
-    tasksToImport: number;
-    projectsToImport: number;
-    conflicts: string[];
-    warnings: string[];
-    preview: string[];
-  } {
-    const result = {
-      tasksToImport: 0,
-      projectsToImport: 0,
-      conflicts: [] as string[],
-      warnings: [] as string[],
-      preview: [] as string[],
-    };
-
-    try {
-      // Parse dry run results from text
-      const lines = text.split('\n');
-      for (const line of lines) {
-        if (line.includes('import edilecek') && line.includes('görev')) {
-          const match = line.match(/(\d+)/);
-          if (match) result.tasksToImport = parseInt(match[1]);
-        }
-        if (line.includes('import edilecek') && line.includes('proje')) {
-          const match = line.match(/(\d+)/);
-          if (match) result.projectsToImport = parseInt(match[1]);
-        }
-        if (line.includes('çakışma') || line.includes('conflict')) {
-          result.conflicts.push(line);
-        }
-        if (line.includes('uyarı') || line.includes('warning')) {
-          result.warnings.push(line);
-        }
-      }
-    } catch (error) {
-      Logger.warn('Failed to parse dry run result', error);
+    if (!result.data) {
+      throw new Error('Import returned no result');
     }
-
-    return result;
-  }
-
-  private parseImportResult(text: string): {
-    tasksImported: number;
-    projectsImported: number;
-    skipped: number;
-    errors: string[];
-  } {
-    const result = {
-      tasksImported: 0,
-      projectsImported: 0,
-      skipped: 0,
-      errors: [] as string[],
-    };
-
-    try {
-      const lines = text.split('\n');
-      for (const line of lines) {
-        if (line.includes('import edildi') && line.includes('görev')) {
-          const match = line.match(/(\d+)/);
-          if (match) result.tasksImported = parseInt(match[1]);
-        }
-        if (line.includes('import edildi') && line.includes('proje')) {
-          const match = line.match(/(\d+)/);
-          if (match) result.projectsImported = parseInt(match[1]);
-        }
-        if (line.includes('atlandı') || line.includes('skipped')) {
-          const match = line.match(/(\d+)/);
-          if (match) result.skipped = parseInt(match[1]);
-        }
-        if (line.includes('hata') || line.includes('error')) {
-          result.errors.push(line);
-        }
-      }
-    } catch (error) {
-      Logger.warn('Failed to parse import result', error);
-    }
-
-    return result;
-  }
-
-  private parseProjectList(text: string): { id: string; name: string; isActive: boolean }[] {
-    const projects: { id: string; name: string; isActive: boolean }[] = [];
-    const lines = text.split('\n');
-
-    for (const line of lines) {
-      const match = line.match(/^\s*-\s*(.+?)\s*\(ID:\s*([^)]+)\)\s*(✅)?/);
-      if (match) {
-        projects.push({
-          id: match[2].trim(),
-          name: match[1].trim(),
-          isActive: !!match[3],
-        });
-      }
-    }
-
-    return projects;
+    return result.data;
   }
 
   private getWebviewContent(): string {
@@ -907,10 +742,6 @@ export class ImportWizard {
                     showImportResult(false, null, message.error);
                     showImportProgress(false);
                     break;
-                    
-                case 'showError':
-                    showError(message.message);
-                    break;
             }
         });
 
@@ -1112,12 +943,6 @@ export class ImportWizard {
             if (btn) {
                 btn.disabled = !enabled;
             }
-        }
-
-        function showError(message) {
-            const resultDiv = document.getElementById('importResult');
-            resultDiv.innerHTML = '<div class="error">' + message + '</div>';
-            resultDiv.style.display = 'block';
         }
 
         function cancel() {
