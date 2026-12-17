@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { Logger } from '../utils/logger';
+import { t } from '../utils/l10n';
 
 /**
  * Webview message types
@@ -77,12 +78,9 @@ export class AIPanelProvider {
   async show(aiConfigured: boolean): Promise<void> {
     if (!aiConfigured) {
       vscode.window
-        .showInformationMessage(
-          'AI is not configured. Use the gorev_ai tool with action=configure to set up AI for this project.',
-          'Configure Now'
-        )
+        .showInformationMessage(t('ai.notConfigured'), t('ai.configureNow'))
         .then((selection) => {
-          if (selection === 'Configure Now') {
+          if (selection === t('ai.configureNow')) {
             vscode.commands.executeCommand('gorev.ai.configure');
           }
         });

@@ -20,6 +20,7 @@ import { spawn, ChildProcess } from 'child_process';
 import { EventEmitter } from 'events';
 import { ApiClient } from '../api/client';
 import { Logger } from '../utils/logger';
+import { t } from '../utils/l10n';
 import { WorkspaceContext, WorkspaceInfo } from '../models/workspace';
 
 interface ServerStatus {
@@ -426,10 +427,7 @@ export class UnifiedServerManager extends EventEmitter {
     // Handle remote mode - don't start server, expect it to be running
     if (this.connectionMode === 'remote') {
       Logger.warn('[UnifiedServerManager] Remote mode enabled - server should be started manually');
-      vscode.window.showWarningMessage(
-        'Gorev: Remote mode enabled. Please ensure the Gorev server is running on the remote host.',
-        'OK'
-      );
+      vscode.window.showWarningMessage(t('server.remoteModeEnabled'), t('server.ok'));
       return;
     }
 
@@ -437,9 +435,9 @@ export class UnifiedServerManager extends EventEmitter {
       try {
         Logger.info('[UnifiedServerManager] Starting Gorev server...');
         vscode.window
-          .showInformationMessage('Gorev: Starting server...', 'Show Logs')
+          .showInformationMessage(t('server.starting'), t('server.showLogs'))
           .then((selection) => {
-            if (selection === 'Show Logs') {
+            if (selection === t('server.showLogs')) {
               vscode.commands.executeCommand('workbench.action.output.show');
             }
           });
@@ -563,11 +561,14 @@ export class UnifiedServerManager extends EventEmitter {
         Logger.error('[UnifiedServerManager] Failed to start server:', error);
         vscode.window
           .showErrorMessage(
-            `Gorev: Failed to start server. ${error instanceof Error ? error.message : 'Unknown error'}`,
-            'Show Logs'
+            t(
+              'server.startFailed',
+              error instanceof Error ? error.message : t('server.unknownError')
+            ),
+            t('server.showLogs')
           )
           .then((selection) => {
-            if (selection === 'Show Logs') {
+            if (selection === t('server.showLogs')) {
               vscode.commands.executeCommand('workbench.action.output.show');
             }
           });
@@ -580,33 +581,26 @@ export class UnifiedServerManager extends EventEmitter {
    * Show error message when server fails to start
    */
   private showStartError(error: Error): void {
-    let message = `Gorev: Failed to start server. ${error.message}.`;
-    let actions: string[] = ['Show Logs'];
+    const [messageKey, actionKey] =
+      this.connectionMode === 'local'
+        ? (['server.startFailedLocal', 'server.configure'] as const)
+        : this.connectionMode === 'docker'
+          ? (['server.startFailedDocker', 'server.dockerInfo'] as const)
+          : (['server.startFailedPackage', 'server.installPackage'] as const);
 
-    if (this.connectionMode === 'local') {
-      message += ' Please configure gorev.serverPath or ensure gorev is in PATH.';
-      actions.push('Configure');
-    } else if (this.connectionMode === 'docker') {
-      message += ' Please ensure Docker and docker-compose are installed.';
-      actions.push('Docker Info');
-    } else {
-      message += ' Please ensure @mehmetsenol/gorev-mcp-server is installed.';
-      actions.push('Install Package');
-    }
-
-    vscode.window.showErrorMessage(message, ...actions).then((selection) => {
-      if (selection === 'Show Logs') {
-        vscode.commands.executeCommand('workbench.action.output.show');
-      } else if (selection === 'Install Package') {
-        vscode.window.showInformationMessage('Run: npm install -g @mehmetsenol/gorev-mcp-server');
-      } else if (selection === 'Configure') {
-        vscode.commands.executeCommand('workbench.action.openSettings', 'gorev.serverPath');
-      } else if (selection === 'Docker Info') {
-        vscode.window.showInformationMessage(
-          'Install Docker from: https://docs.docker.com/get-docker/'
-        );
-      }
-    });
+    vscode.window
+      .showErrorMessage(t(messageKey, error.message), t('server.showLogs'), t(actionKey))
+      .then((selection) => {
+        if (selection === t('server.showLogs')) {
+          vscode.commands.executeCommand('workbench.action.output.show');
+        } else if (selection === t('server.installPackage')) {
+          vscode.window.showInformationMessage(t('server.installCommand'));
+        } else if (selection === t('server.configure')) {
+          vscode.commands.executeCommand('workbench.action.openSettings', 'gorev.serverPath');
+        } else if (selection === t('server.dockerInfo')) {
+          vscode.window.showInformationMessage(t('server.installDockerFrom'));
+        }
+      });
   }
 
   /**
@@ -616,37 +610,26 @@ export class UnifiedServerManager extends EventEmitter {
     if (errorMsg.includes('not found') || errorMsg.includes('ENOENT')) {
       if (this.connectionMode === 'local') {
         vscode.window
-          .showErrorMessage(
-            'Gorev: Local binary not found. Please configure gorev.serverPath in settings.',
-            'Open Settings'
-          )
+          .showErrorMessage(t('server.localBinaryNotFound'), t('server.openSettings'))
           .then((selection) => {
-            if (selection === 'Open Settings') {
+            if (selection === t('server.openSettings')) {
               vscode.commands.executeCommand('workbench.action.openSettings', 'gorev.serverPath');
             }
           });
       } else if (this.connectionMode === 'docker') {
         vscode.window
-          .showErrorMessage(
-            'Gorev: Docker or docker-compose not found. Please install Docker.',
-            'Docker Install'
-          )
+          .showErrorMessage(t('server.dockerNotFound'), t('server.dockerInstall'))
           .then((selection) => {
-            if (selection === 'Docker Install') {
+            if (selection === t('server.dockerInstall')) {
               vscode.env.openExternal(vscode.Uri.parse('https://docs.docker.com/get-docker/'));
             }
           });
       } else {
         vscode.window
-          .showErrorMessage(
-            'Gorev: Server package not found. Please install it first.',
-            'Install Instructions'
-          )
+          .showErrorMessage(t('server.packageNotFound'), t('server.installInstructions'))
           .then((selection) => {
-            if (selection === 'Install Instructions') {
-              vscode.window.showInformationMessage(
-                'Run: npm install -g @mehmetsenol/gorev-mcp-server'
-              );
+            if (selection === t('server.installInstructions')) {
+              vscode.window.showInformationMessage(t('server.installCommand'));
             }
           });
       }

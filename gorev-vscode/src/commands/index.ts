@@ -48,7 +48,7 @@ export function registerCommands(
     vscode.commands.registerCommand(COMMANDS.SHOW_SUMMARY, async () => {
       try {
         if (!apiClient.isConnected()) {
-          vscode.window.showWarningMessage(t('error.notConnected'));
+          vscode.window.showWarningMessage(t('connection.notConnected'));
           return;
         }
 

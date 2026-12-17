@@ -93,7 +93,7 @@ suite('Commands Test Suite', () => {
       await commands.get('gorev.showSummary')();
 
       assert.deepStrictEqual(helper.stubs.showWarningMessage.args, [
-        [ENGLISH['error.notConnected']],
+        [ENGLISH['connection.notConnected']],
       ]);
       assert(vscode.window.createWebviewPanel.notCalled);
     });

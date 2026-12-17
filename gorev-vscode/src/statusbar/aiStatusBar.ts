@@ -3,6 +3,7 @@
 
 import * as vscode from 'vscode';
 import { ApiClient } from '../api/client';
+import { t } from '../utils/l10n';
 
 interface AIConfig {
   provider?: string;
@@ -113,7 +114,7 @@ export class AIStatusBar {
    */
   private setNotConfigured(): void {
     this.statusBarItem.text = '$(robot) Gorev AI';
-    this.statusBarItem.tooltip = 'AI is not configured for this project. Click to configure.';
+    this.statusBarItem.tooltip = t('ai.statusNotConfigured');
     this.statusBarItem.color = undefined;
     this.aiConfigured = false;
   }
@@ -123,7 +124,7 @@ export class AIStatusBar {
    */
   private setConfigured(): void {
     this.statusBarItem.text = `$(robot) ${this.providerInfo}`;
-    this.statusBarItem.tooltip = `AI configured: ${this.providerInfo}\nClick to open AI panel`;
+    this.statusBarItem.tooltip = t('ai.statusConfigured', this.providerInfo);
     this.statusBarItem.color = new vscode.ThemeColor('terminal.ansiGreen');
     this.aiConfigured = true;
   }

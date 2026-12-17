@@ -29,7 +29,7 @@ suite('StatusBar Test Suite', () => {
     assert.strictEqual(items.length, 3);
     assert.strictEqual(items[0].command, COMMANDS.SHOW_SUMMARY);
     assert.strictEqual(items[1].text, '🌐 Global');
-    assert.strictEqual(items[2].text, '$(folder) No Workspace');
+    assert.strictEqual(items[2].text, ENGLISH['statusBar.noWorkspace']);
   });
 
   suite('connection state', () => {
@@ -118,14 +118,20 @@ suite('StatusBar Test Suite', () => {
       });
 
       assert.strictEqual(items[2].text, '$(folder) project');
-      assert.strictEqual(items[2].tooltip, 'Workspace: project\nID: abc\nPath: /home/me/project');
+      assert.strictEqual(
+        items[2].tooltip,
+        ENGLISH['statusBar.workspaceTooltip']
+          .replace('{0}', 'project')
+          .replace('{1}', 'abc')
+          .replace('{2}', '/home/me/project')
+      );
       assert.strictEqual(items[2].backgroundColor, undefined);
     });
 
     test('warns when no workspace is registered', () => {
       manager.setWorkspaceContext(undefined);
 
-      assert.strictEqual(items[2].text, '$(folder) No Workspace');
+      assert.strictEqual(items[2].text, ENGLISH['statusBar.noWorkspace']);
       assert.strictEqual(color(items[2]), 'statusBarItem.warningBackground');
     });
   });

@@ -139,12 +139,17 @@ export class StatusBarManager implements vscode.Disposable {
 
   private updateWorkspaceDisplay(): void {
     if (!this.workspaceContext) {
-      this.workspaceItem.text = '$(folder) No Workspace';
-      this.workspaceItem.tooltip = 'No workspace registered';
+      this.workspaceItem.text = t('statusBar.noWorkspace');
+      this.workspaceItem.tooltip = t('statusBar.noWorkspaceTooltip');
       this.workspaceItem.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
     } else {
       this.workspaceItem.text = `$(folder) ${this.workspaceContext.workspaceName}`;
-      this.workspaceItem.tooltip = `Workspace: ${this.workspaceContext.workspaceName}\nID: ${this.workspaceContext.workspaceId}\nPath: ${this.workspaceContext.workspacePath}`;
+      this.workspaceItem.tooltip = t(
+        'statusBar.workspaceTooltip',
+        this.workspaceContext.workspaceName,
+        this.workspaceContext.workspaceId,
+        this.workspaceContext.workspacePath
+      );
       this.workspaceItem.backgroundColor = undefined;
     }
   }
