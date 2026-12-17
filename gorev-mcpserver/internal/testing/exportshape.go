@@ -31,6 +31,20 @@ func (s ExportShape) IDs() []string {
 	return []string{s.Proje.ID, s.Task.ID, s.Sub.ID, s.Tag.ID, shapeBaglantiID}
 }
 
+// CheckImportedWithNewIDs fails the test unless the workspace holds the shape once,
+// under a project the import created, and none of the IDs the shape had in the file
+// is used again
+func (s ExportShape) CheckImportedWithNewIDs(t testing.TB, vy *gorev.VeriYonetici) {
+	t.Helper()
+
+	projeler, err := vy.ProjeleriGetir(context.Background())
+	require.NoError(t, err)
+	require.Len(t, projeler, 1)
+	for _, id := range ShapeIDsInWorkspace(t, vy, projeler[0].ID) {
+		require.NotContains(t, s.IDs(), id, "an ID of the file is used again")
+	}
+}
+
 // SeedExportShape writes the shape into the database
 func SeedExportShape(t testing.TB, vy *gorev.VeriYonetici) ExportShape {
 	t.Helper()
@@ -58,11 +72,11 @@ func SeedExportShape(t testing.TB, vy *gorev.VeriYonetici) ExportShape {
 func ExportWorkspaceToFile(t testing.TB, iy *gorev.IsYonetici) string {
 	t.Helper()
 
-	path := filepath.Join(t.TempDir(), "export.json")
-	data, err := iy.ExportData(context.Background(), gorev.DefaultExportOptions(path))
+	options := gorev.DefaultExportOptions(filepath.Join(t.TempDir(), "export.json"))
+	data, err := iy.ExportData(context.Background(), options)
 	require.NoError(t, err)
-	require.NoError(t, iy.SaveExportToFile(context.Background(), data, gorev.DefaultExportOptions(path)))
-	return path
+	require.NoError(t, iy.SaveExportToFile(context.Background(), data, options))
+	return options.OutputPath
 }
 
 // CheckExportShape fails the test unless the workspace holds the shape under the
@@ -72,13 +86,40 @@ func ExportWorkspaceToFile(t testing.TB, iy *gorev.IsYonetici) string {
 func CheckExportShape(t testing.TB, vy *gorev.VeriYonetici, projeID string) (task, sub *gorev.Gorev) {
 	t.Helper()
 
+	task, sub, _ = checkExportShape(t, vy, projeID)
+	return task, sub
+}
+
+// ShapeIDsInWorkspace checks the shape in the workspace (see CheckExportShape) and
+// returns the IDs it takes there: the project, the two tasks, their tags and the
+// dependency between them
+func ShapeIDsInWorkspace(t testing.TB, vy *gorev.VeriYonetici, projeID string) []string {
+	t.Helper()
+
+	task, sub, baglanti := checkExportShape(t, vy, projeID)
+
+	ids := []string{projeID, task.ID, sub.ID, baglanti.ID}
+	for _, gorev := range []*gorev.Gorev{task, sub} {
+		for _, etiket := range gorev.Tags {
+			ids = append(ids, etiket.ID)
+		}
+	}
+	return ids
+}
+
+// checkExportShape is CheckExportShape and returns the dependency of the shape too
+func checkExportShape(t testing.TB, vy *gorev.VeriYonetici, projeID string) (task, sub *gorev.Gorev, baglanti *gorev.Baglanti) {
+	t.Helper()
+
 	ctx := context.Background()
 	proje, err := vy.ProjeGetir(ctx, projeID)
 	require.NoError(t, err)
 	require.Equal(t, "Şekil Projesi", proje.Name)
 
-	task = TaskByTitle(t, vy, "Ana görev")
-	sub = TaskByTitle(t, vy, "Alt görev")
+	tasks, err := vy.GorevListele(ctx, map[string]interface{}{})
+	require.NoError(t, err)
+	task = TaskIn(t, tasks, "Ana görev")
+	sub = TaskIn(t, tasks, "Alt görev")
 	require.Equal(t, proje.ID, task.ProjeID)
 	require.Equal(t, proje.ID, sub.ProjeID)
 	require.Empty(t, task.ParentID)
@@ -89,44 +130,47 @@ func CheckExportShape(t testing.TB, vy *gorev.VeriYonetici, projeID string) (tas
 	baglantilar, err := vy.BaglantilariGetir(ctx, task.ID)
 	require.NoError(t, err)
 	require.Len(t, baglantilar, 1)
-	require.Equal(t, task.ID, baglantilar[0].SourceID)
-	require.Equal(t, sub.ID, baglantilar[0].TargetID)
-	require.Equal(t, "onceki", baglantilar[0].ConnectionType)
-	return task, sub
+	baglanti = baglantilar[0]
+	require.Equal(t, task.ID, baglanti.SourceID)
+	require.Equal(t, sub.ID, baglanti.TargetID)
+	require.Equal(t, "onceki", baglanti.ConnectionType)
+	return task, sub, baglanti
 }
 
-// ShapeIDsInWorkspace checks the shape in the workspace (see CheckExportShape) and
-// returns the IDs it takes there: the project, the two tasks, their tags and the
-// dependency between them
-func ShapeIDsInWorkspace(t testing.TB, vy *gorev.VeriYonetici, projeID string) []string {
-	t.Helper()
-
-	task, sub := CheckExportShape(t, vy, projeID)
-	baglantilar, err := vy.BaglantilariGetir(context.Background(), task.ID)
-	require.NoError(t, err)
-
-	ids := []string{projeID, task.ID, sub.ID, baglantilar[0].ID}
-	for _, gorev := range []*gorev.Gorev{task, sub} {
-		for _, etiket := range gorev.Tags {
-			ids = append(ids, etiket.ID)
-		}
-	}
-	return ids
-}
-
-// TaskByTitle returns the task with the given title
+// TaskByTitle returns the task of the workspace with the given title
 func TaskByTitle(t testing.TB, vy *gorev.VeriYonetici, title string) *gorev.Gorev {
 	t.Helper()
 
-	gorevler, err := vy.GorevListele(context.Background(), map[string]interface{}{})
+	tasks, err := vy.GorevListele(context.Background(), map[string]interface{}{})
 	require.NoError(t, err)
-	for _, gorev := range gorevler {
-		if gorev.Title == title {
-			return gorev
+	return TaskIn(t, tasks, title)
+}
+
+// TaskIn returns the task with the given title among the tasks
+func TaskIn(t testing.TB, tasks []*gorev.Gorev, title string) *gorev.Gorev {
+	t.Helper()
+
+	for _, task := range tasks {
+		if task.Title == title {
+			return task
 		}
 	}
 	t.Fatalf("no task with the title %q", title)
 	return nil
+}
+
+// CountTemplates returns how many templates the workspace has: every one, or the
+// ones with the given alias
+func CountTemplates(t testing.TB, vy *gorev.VeriYonetici, alias string) int {
+	t.Helper()
+
+	db, err := vy.GetDB()
+	require.NoError(t, err)
+
+	sorgu := "SELECT COUNT(*) FROM gorev_templateleri WHERE alias = ? OR ? = ''"
+	var sayi int
+	require.NoError(t, db.QueryRow(sorgu, alias, alias).Scan(&sayi))
+	return sayi
 }
 
 // SortedTagNames returns the sorted names of the tags

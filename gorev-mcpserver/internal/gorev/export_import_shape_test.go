@@ -19,9 +19,11 @@ import (
 func newImportTestVeriYonetici(t *testing.T) *gorev.VeriYonetici {
 	t.Helper()
 
-	vy, err := gorev.YeniVeriYonetici(filepath.Join(t.TempDir(), "gorev.db"), constants.TestMigrationsPath)
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
+	vy, cleanup := testinghelpers.SetupTestDatabase(t, &testinghelpers.TestDatabaseConfig{
+		UseTempFile:    true,
+		MigrationsPath: constants.TestMigrationsPath,
+	})
+	t.Cleanup(cleanup)
 	return vy
 }
 
@@ -45,17 +47,24 @@ func writeExportFile(t *testing.T, path string, data *gorev.ExportFormat) {
 	require.NoError(t, os.WriteFile(path, content, 0o600))
 }
 
-// gorevInFileByTitle returns the task of an export with the given title
-func gorevInFileByTitle(t *testing.T, data *gorev.ExportFormat, title string) *gorev.Gorev {
+// addTemplatesToFile adds templates to an export file: an export leaves the
+// templates out, so a test puts them in by hand
+func addTemplatesToFile(t *testing.T, file string, templates ...*gorev.GorevTemplate) {
 	t.Helper()
 
-	for _, gorev := range data.Tasks {
-		if gorev.Title == title {
-			return gorev
-		}
-	}
-	t.Fatalf("no task with the title %q in the file", title)
-	return nil
+	data := readExportFile(t, file)
+	data.Templates = append(data.Templates, templates...)
+	writeExportFile(t, file, data)
+}
+
+// shapeFile writes a workspace that holds the shape (see
+// testinghelpers.SeedExportShape) to a file with the default export options
+func shapeFile(t *testing.T) (source *gorev.VeriYonetici, shape testinghelpers.ExportShape, file string) {
+	t.Helper()
+
+	source = newImportTestVeriYonetici(t)
+	shape = testinghelpers.SeedExportShape(t, source)
+	return source, shape, testinghelpers.ExportWorkspaceToFile(t, gorev.YeniIsYonetici(source))
 }
 
 // TestImportWithNewIDsKeepsTheShapeOfTheFile imports a file into an empty
@@ -65,9 +74,7 @@ func gorevInFileByTitle(t *testing.T, data *gorev.ExportFormat, title string) *g
 // again.
 func TestImportWithNewIDsKeepsTheShapeOfTheFile(t *testing.T) {
 	ctx := context.Background()
-	source := newImportTestVeriYonetici(t)
-	shape := testinghelpers.SeedExportShape(t, source)
-	file := testinghelpers.ExportWorkspaceToFile(t, gorev.YeniIsYonetici(source))
+	_, shape, file := shapeFile(t)
 
 	target := newImportTestVeriYonetici(t)
 	result, err := gorev.YeniIsYonetici(target).ImportData(ctx, gorev.DefaultImportOptions(file))
@@ -78,14 +85,8 @@ func TestImportWithNewIDsKeepsTheShapeOfTheFile(t *testing.T) {
 	require.Equal(t, 2, result.ImportedTasks)
 	require.Equal(t, 2, result.ImportedTags)
 
-	// The shape of the file, under the project the import created, and no ID of
-	// the file used again
-	projeler, err := target.ProjeleriGetir(ctx)
-	require.NoError(t, err)
-	require.Len(t, projeler, 1)
-	for _, id := range testinghelpers.ShapeIDsInWorkspace(t, target, projeler[0].ID) {
-		require.NotContains(t, shape.IDs(), id, "an ID of the file is used again")
-	}
+	// The shape of the file, under the project the import created, and no ID of the file used again
+	shape.CheckImportedWithNewIDs(t, target)
 }
 
 // TestImportPutsTheRecordsInTheWorkspaceOfTheManager checks that an import into
@@ -93,9 +94,7 @@ func TestImportWithNewIDsKeepsTheShapeOfTheFile(t *testing.T) {
 // came from
 func TestImportPutsTheRecordsInTheWorkspaceOfTheManager(t *testing.T) {
 	ctx := context.Background()
-	source := newImportTestVeriYonetici(t)
-	testinghelpers.SeedExportShape(t, source)
-	file := testinghelpers.ExportWorkspaceToFile(t, gorev.YeniIsYonetici(source))
+	_, _, file := shapeFile(t)
 
 	// The file comes from another workspace
 	data := readExportFile(t, file)
@@ -129,13 +128,10 @@ func TestImportPutsTheRecordsInTheWorkspaceOfTheManager(t *testing.T) {
 // workspace shows the change and nothing is duplicated.
 func TestImportOverwriteWithPreservedIDsUpdatesWhatExists(t *testing.T) {
 	ctx := context.Background()
-	source := newImportTestVeriYonetici(t)
-	shape := testinghelpers.SeedExportShape(t, source)
-	file := testinghelpers.ExportWorkspaceToFile(t, gorev.YeniIsYonetici(source))
+	_, shape, file := shapeFile(t)
 
-	// A template in the file: an export leaves the templates out, so it is added by hand
-	data := readExportFile(t, file)
-	data.Templates = append(data.Templates, &gorev.GorevTemplate{
+	// A template in the file, which an export leaves out
+	addTemplatesToFile(t, file, &gorev.GorevTemplate{
 		ID:                  "shape-template",
 		Name:                "Şekil Şablonu",
 		Definition:          "Eski tanım",
@@ -146,7 +142,6 @@ func TestImportOverwriteWithPreservedIDsUpdatesWhatExists(t *testing.T) {
 		Category:            "Genel",
 		Active:              true,
 	})
-	writeExportFile(t, file, data)
 
 	target := newImportTestVeriYonetici(t)
 	iy := gorev.YeniIsYonetici(target)
@@ -166,15 +161,15 @@ func TestImportOverwriteWithPreservedIDsUpdatesWhatExists(t *testing.T) {
 	// The file changes: the project, the task, the subtask (which leaves its
 	// parent) and the template
 	sonTarih := time.Date(2027, time.January, 15, 0, 0, 0, 0, time.UTC)
-	data = readExportFile(t, file)
+	data := readExportFile(t, file)
 	data.Projects[0].Name = "Yeni ad"
 	data.Projects[0].Definition = "Yeni tanım"
-	changed := gorevInFileByTitle(t, data, "Ana görev")
+	changed := testinghelpers.TaskIn(t, data.Tasks, "Ana görev")
 	changed.Title = "Yeni başlık"
 	changed.Description = "Yeni açıklama"
 	changed.Status = constants.TaskStatusCompleted
 	changed.DueDate = &sonTarih
-	gorevInFileByTitle(t, data, "Alt görev").ParentID = ""
+	testinghelpers.TaskIn(t, data.Tasks, "Alt görev").ParentID = ""
 	data.Templates[0].Definition = "Yeni şablon tanımı"
 	writeExportFile(t, file, data)
 
@@ -185,12 +180,7 @@ func TestImportOverwriteWithPreservedIDsUpdatesWhatExists(t *testing.T) {
 	require.True(t, second.Success, second.Errors)
 
 	// Every record of the file was a conflict that was resolved by overwriting
-	resolutions := map[string]int{}
-	for _, conflict := range second.Conflicts {
-		require.Equal(t, "overwrite", conflict.Resolution)
-		resolutions[conflict.Type]++
-	}
-	require.Equal(t, map[string]int{"project": 1, "task": 2, "template": 1}, resolutions)
+	require.Equal(t, map[string]int{"project": 1, "task": 2, "template": 1}, resolutionsByType(t, second, "overwrite"))
 
 	// The workspace shows the change
 	proje, err := target.ProjeGetir(ctx, shape.Proje.ID)
@@ -229,18 +219,6 @@ func TestImportOverwriteWithPreservedIDsUpdatesWhatExists(t *testing.T) {
 	require.Len(t, baglantilar, 1)
 }
 
-// templatesWithAlias returns how many templates the workspace has under the alias,
-// in every language
-func templatesWithAlias(t *testing.T, vy *gorev.VeriYonetici, alias string) int {
-	t.Helper()
-
-	db, err := vy.GetDB()
-	require.NoError(t, err)
-	var sayi int
-	require.NoError(t, db.QueryRow("SELECT COUNT(*) FROM gorev_templateleri WHERE alias = ?", alias).Scan(&sayi))
-	return sayi
-}
-
 // resolutionsByType counts the conflicts of a result by the type of their record
 // and fails unless every one of them has the given resolution
 func resolutionsByType(t *testing.T, result *gorev.ImportResult, resolution string) map[string]int {
@@ -261,20 +239,16 @@ func resolutionsByType(t *testing.T, result *gorev.ImportResult, resolution stri
 // template new to the workspace gets a new ID and names the base it has there.
 func TestImportKnowsATemplateByItsAlias(t *testing.T) {
 	ctx := context.Background()
-	source := newImportTestVeriYonetici(t)
-	testinghelpers.SeedExportShape(t, source)
-	file := testinghelpers.ExportWorkspaceToFile(t, gorev.YeniIsYonetici(source))
+	_, _, file := shapeFile(t)
 
 	// The file holds a template on its own, a base template and one in English
 	// that names the base
 	baseID := "file-base"
-	data := readExportFile(t, file)
-	data.Templates = []*gorev.GorevTemplate{
-		{ID: "file-template", Name: "Dosyadaki", Definition: "Dosyadan tanım", Alias: "sekil", LanguageCode: "tr", Active: true},
-		{ID: baseID, Name: "Kök", Alias: "kok", LanguageCode: "tr", Active: true},
-		{ID: "file-english", Name: "Root", Alias: "kok", LanguageCode: "en", BaseTemplateID: &baseID, Active: true},
-	}
-	writeExportFile(t, file, data)
+	addTemplatesToFile(t, file,
+		&gorev.GorevTemplate{ID: "file-template", Name: "Dosyadaki", Definition: "Dosyadan tanım", Alias: "sekil", LanguageCode: "tr", Active: true},
+		&gorev.GorevTemplate{ID: baseID, Name: "Kök", Alias: "kok", LanguageCode: "tr", Active: true},
+		&gorev.GorevTemplate{ID: "file-english", Name: "Root", Alias: "kok", LanguageCode: "en", BaseTemplateID: &baseID, Active: true},
+	)
 
 	// The workspace has the template on its own and the base, under other IDs, and
 	// nothing in English
@@ -304,8 +278,8 @@ func TestImportKnowsATemplateByItsAlias(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEqual(t, "file-english", created.ID)
 	require.Equal(t, "target-base", *created.BaseTemplateID)
-	require.Equal(t, 1, templatesWithAlias(t, target, "sekil"))
-	require.Equal(t, 2, templatesWithAlias(t, target, "kok"))
+	require.Equal(t, 1, testinghelpers.CountTemplates(t, target, "sekil"))
+	require.Equal(t, 2, testinghelpers.CountTemplates(t, target, "kok"))
 
 	// With overwrite, the templates the workspace has take what the file holds and
 	// keep their IDs; the one in English keeps naming the base of the workspace
@@ -323,8 +297,8 @@ func TestImportKnowsATemplateByItsAlias(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, created.ID, english.ID)
 	require.Equal(t, "target-base", *english.BaseTemplateID)
-	require.Equal(t, 1, templatesWithAlias(t, target, "sekil"))
-	require.Equal(t, 2, templatesWithAlias(t, target, "kok"))
+	require.Equal(t, 1, testinghelpers.CountTemplates(t, target, "sekil"))
+	require.Equal(t, 2, testinghelpers.CountTemplates(t, target, "kok"))
 }
 
 // TestImportDryRunReportsWhatTheImportWouldRunInto checks a dry run on the
@@ -334,18 +308,14 @@ func TestImportKnowsATemplateByItsAlias(t *testing.T) {
 // written either way.
 func TestImportDryRunReportsWhatTheImportWouldRunInto(t *testing.T) {
 	ctx := context.Background()
-	source := newImportTestVeriYonetici(t)
-	shape := testinghelpers.SeedExportShape(t, source)
+	source, shape, file := shapeFile(t)
 	require.NoError(t, source.TemplateOlustur(ctx, &gorev.GorevTemplate{
 		ID: "workspace-template", Name: "Çalışma alanındaki", Alias: "sekil", LanguageCode: "tr", Active: true,
 	}))
 	iy := gorev.YeniIsYonetici(source)
 
-	// A template in the file under another ID: an export leaves the templates out
-	file := testinghelpers.ExportWorkspaceToFile(t, iy)
-	data := readExportFile(t, file)
-	data.Templates = []*gorev.GorevTemplate{{ID: "file-template", Name: "Dosyadaki", Alias: "sekil", LanguageCode: "tr", Active: true}}
-	writeExportFile(t, file, data)
+	// A template in the file under another ID
+	addTemplatesToFile(t, file, &gorev.GorevTemplate{ID: "file-template", Name: "Dosyadaki", Alias: "sekil", LanguageCode: "tr", Active: true})
 
 	// New IDs: the file would be copied in as new records, except the template,
 	// which the workspace has under its alias
@@ -374,7 +344,7 @@ func TestImportDryRunReportsWhatTheImportWouldRunInto(t *testing.T) {
 	template, err := source.TemplateGetir(ctx, "workspace-template")
 	require.NoError(t, err)
 	require.Equal(t, "Çalışma alanındaki", template.Name)
-	require.Equal(t, 1, templatesWithAlias(t, source, "sekil"))
+	require.Equal(t, 1, testinghelpers.CountTemplates(t, source, "sekil"))
 }
 
 // TestExportAndImportReportTheMistakeOfTheCaller checks that options and a file

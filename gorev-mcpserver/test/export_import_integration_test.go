@@ -65,12 +65,7 @@ func TestGorevImportWithNewIDsKeepsTheShapeOfTheFile(t *testing.T) {
 
 	// The shape of the file, under the project the import created, and no ID of
 	// the file used again
-	projeler, err := target.ProjeleriGetir(context.Background())
-	require.NoError(t, err)
-	require.Len(t, projeler, 1)
-	for _, id := range testinghelpers.ShapeIDsInWorkspace(t, target, projeler[0].ID) {
-		require.NotContains(t, shape.IDs(), id, "an ID of the file is used again")
-	}
+	shape.CheckImportedWithNewIDs(t, target)
 }
 
 func TestGorevExportMCPTool(t *testing.T) {
