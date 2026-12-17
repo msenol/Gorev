@@ -1086,8 +1086,8 @@ func TestGorevGetActive_EdgeCases(t *testing.T) {
 	require.NoError(t, err)
 	text = getResultText(result)
 	// Template system will use its own title format, check for the research topic instead
-	assert.Contains(t, text, constants.TestResearchTopic)    // Should contain the research topic we specified
-	assert.Contains(t, text, constants.TaskStatusInProgress) // Should auto-transition
+	assert.Contains(t, text, constants.TestResearchTopic) // Should contain the research topic we specified
+	assert.Contains(t, text, "**Durum:** Devam Ediyor")   // Should auto-transition; the status is shown translated
 
 	// Test with extra parameters (should be ignored)
 	result, err = handlers.GorevGetActive(map[string]interface{}{

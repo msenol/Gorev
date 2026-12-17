@@ -18,6 +18,7 @@ import (
 	"github.com/msenol/gorev/internal/i18n"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
+	"slices"
 )
 
 // min returns the minimum of two integers
@@ -105,6 +106,23 @@ func (h *Handlers) Close() error {
 // the one rule of i18n.FromContext.
 func (h *Handlers) extractLanguage() string {
 	return i18n.FromContext(context.Background())
+}
+
+// toolAction returns the value of the parameter that routes a unified tool, an
+// action, a mode or an operation. The second value is the answer of the tool when
+// the parameter is missing or names none of the valid ones.
+func (h *Handlers) toolAction(params map[string]interface{}, param string, valid []string) (string, *mcp.CallToolResult) {
+	lang := h.extractLanguage()
+	value, _ := params[param].(string)
+	if value == "" {
+		return "", mcp.NewToolResultError(i18n.TValidation(lang, "param_required_with_values", param, map[string]interface{}{
+			"Values": strings.Join(valid, ", "),
+		}))
+	}
+	if !slices.Contains(valid, value) {
+		return "", mcp.NewToolResultError(i18n.TInvalidValue(lang, param, value, valid))
+	}
+	return value, nil
 }
 
 // gorevResponseSizeEstimate bir görev için tahmini response boyutunu hesaplar
@@ -2134,136 +2152,149 @@ func (h *Handlers) RegisterTools(s *server.MCPServer) {
 
 // AI Context Management Handlers
 
-// GorevSetActive sets the active task for the AI session
+// GorevSetActive sets the active task of the AI session
 func (h *Handlers) GorevSetActive(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	ctx := context.Background()
+	lang := h.extractLanguage()
+	ctx := i18n.WithLanguage(context.Background(), lang)
 	taskID, result := h.toolHelpers.Validator.ValidateTaskIDField(params, "task_id")
 	if result != nil {
 		return result, nil
 	}
 
-	err := h.aiContextYonetici.SetActiveTask(ctx, taskID)
-	if err != nil {
-		return h.toolHelpers.ErrorFormatter.FormatOperationError("Aktif görev ayarlama hatası", err), nil
+	if err := h.aiContextYonetici.SetActiveTask(ctx, taskID); err != nil {
+		return mcp.NewToolResultError(i18n.TSetFailed(lang, "active_task", err)), nil
 	}
 
 	// Also record task view for auto-state management
 	h.recordTaskView(ctx, taskID)
 
-	return mcp.NewToolResultText(fmt.Sprintf(constants.EmojiStatusCompleted+" Görev %s başarıyla aktif görev olarak ayarlandı.", taskID)), nil
+	return mcp.NewToolResultText(i18n.TSet(lang, "active_task", taskID)), nil
 }
 
-// GorevGetActive returns the current active task
+// gorevOzetGosterir writes a task with its ID, its status, its priority and its project
+func (h *Handlers) gorevOzetGosterir(lang string, task *gorev.Gorev) string {
+	var metin strings.Builder
+	metin.WriteString(i18n.TListItem(lang, "id_field", task.ID) + "\n")
+	if task.Status != "" {
+		metin.WriteString(i18n.TListItem(lang, "durum", i18n.TStatus(lang, task.Status)) + "\n")
+	}
+	if task.Priority != "" {
+		metin.WriteString(i18n.TListItem(lang, "oncelik", i18n.TPriority(lang, task.Priority)) + "\n")
+	}
+	if task.ProjeID != "" {
+		metin.WriteString(i18n.TListItem(lang, "proje", task.ProjeID) + "\n")
+	}
+	return metin.String()
+}
+
+// GorevGetActive answers with the active task of the AI session
 func (h *Handlers) GorevGetActive(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	ctx := context.Background()
+	lang := h.extractLanguage()
+	ctx := i18n.WithLanguage(context.Background(), lang)
 	activeTask, err := h.aiContextYonetici.GetActiveTask(ctx)
 	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("Aktif görev getirme hatası: %v", err)), nil
+		return mcp.NewToolResultError(i18n.TFetchFailed(lang, "active_task", err)), nil
 	}
-
 	if activeTask == nil {
-		return mcp.NewToolResultText("ℹ️ Şu anda aktif görev yok."), nil
+		return mcp.NewToolResultText(i18n.TWithLang(lang, "messages.noActiveTask", nil)), nil
 	}
 
-	// Format active task details
-	metin := fmt.Sprintf(`# Aktif Görev: %s
-
-## 📋 Genel Bilgiler
-- **ID:** %s
-- **Durum:** %s
-- **Öncelik:** %s
-- **Proje:** %s`,
-		activeTask.Title,
-		activeTask.ID,
-		activeTask.Status,
-		activeTask.Priority,
-		activeTask.ProjeID)
-
+	metin := i18n.TWithLang(lang, "messages.activeTaskHeader", map[string]interface{}{"Title": activeTask.Title}) + "\n\n"
+	metin += h.gorevOzetGosterir(lang, activeTask)
 	if activeTask.Description != "" {
-		metin += fmt.Sprintf("\n\n## 📝 Açıklama\n%s", activeTask.Description)
+		metin += "\n" + i18n.TWithLang(lang, "messages.activeTaskDescription", map[string]interface{}{"Description": activeTask.Description})
 	}
-
 	return mcp.NewToolResultText(metin), nil
 }
 
-// GorevRecent returns recent tasks interacted with by AI
+// GorevRecent answers with the tasks the AI interacted with most recently
 func (h *Handlers) GorevRecent(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	ctx := context.Background()
-	limit := constants.DefaultRecentTaskLimit
-	if l, ok := params["limit"].(float64); ok {
-		limit = int(l)
-	}
+	lang := h.extractLanguage()
+	ctx := i18n.WithLanguage(context.Background(), lang)
+	limit := h.toolHelpers.Validator.ValidateNumber(params, "limit", constants.DefaultRecentTaskLimit)
 
 	tasks, err := h.aiContextYonetici.GetRecentTasks(ctx, limit)
 	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("Son görevleri getirme hatası: %v", err)), nil
+		return mcp.NewToolResultError(i18n.TQueryFailed(lang, "recent_tasks", err)), nil
 	}
-
 	if len(tasks) == 0 {
-		return mcp.NewToolResultText("ℹ️ Son etkileşimde bulunulan görev yok."), nil
+		return mcp.NewToolResultText(i18n.TWithLang(lang, "messages.noRecentTasks", nil)), nil
 	}
 
 	var result strings.Builder
-	result.WriteString("## 📋 Son Etkileşimli Görevler\n\n")
-
+	result.WriteString(i18n.TWithLang(lang, "messages.recentTasksHeader", nil) + "\n\n")
 	for i, task := range tasks {
-		fmt.Fprintf(&result, "### %d. %s (ID: %s)\n", i+1, task.Title, task.ID)
-		fmt.Fprintf(&result, "- **Durum:** %s\n", task.Status)
-		fmt.Fprintf(&result, "- **Öncelik:** %s\n", task.Priority)
-		if task.ProjeID != "" {
-			fmt.Fprintf(&result, "- **Proje:** %s\n", task.ProjeID)
-		}
+		fmt.Fprintf(&result, "%s\n", i18n.TWithLang(lang, "messages.recentTaskEntry", map[string]interface{}{
+			"Index": i + 1,
+			"Title": task.Title,
+			"Id":    task.ID,
+		}))
+		result.WriteString(h.gorevOzetGosterir(lang, task))
 		result.WriteString("\n")
 	}
-
 	return mcp.NewToolResultText(result.String()), nil
 }
 
-// GorevContextSummary returns an AI-optimized context summary
+// GorevContextSummary answers with a summary of the AI session: the active task,
+// the working project, what the session did and what comes next
 func (h *Handlers) GorevContextSummary(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	ctx := context.Background()
+	lang := h.extractLanguage()
+	ctx := i18n.WithLanguage(context.Background(), lang)
 	summary, err := h.aiContextYonetici.GetContextSummary(ctx)
 	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("Context özeti getirme hatası: %v", err)), nil
+		return mcp.NewToolResultError(i18n.TFetchFailed(lang, "context_summary", err)), nil
 	}
 
 	var result strings.Builder
-	result.WriteString("## 🤖 AI Oturum Özeti\n\n")
+	result.WriteString(i18n.TWithLang(lang, "messages.contextSummaryHeader", nil) + "\n\n")
 
 	// Active task
 	if summary.ActiveTask != nil {
-		fmt.Fprintf(&result, "### 🎯 Aktif Görev\n**%s** (ID: %s)\n", summary.ActiveTask.Title, summary.ActiveTask.ID)
-		fmt.Fprintf(&result, "- Durum: %s | Öncelik: %s\n\n", summary.ActiveTask.Status, summary.ActiveTask.Priority)
+		fmt.Fprintf(&result, "%s\n", i18n.TWithLang(lang, "messages.contextActiveTask", map[string]interface{}{
+			"Title": summary.ActiveTask.Title,
+			"Id":    summary.ActiveTask.ID,
+		}))
+		fmt.Fprintf(&result, "- %s | %s\n\n",
+			i18n.TMarkdownLabel(lang, "durum", i18n.TStatus(lang, summary.ActiveTask.Status)),
+			i18n.TMarkdownLabel(lang, "oncelik", i18n.TPriority(lang, summary.ActiveTask.Priority)))
 	} else {
-		result.WriteString("### 🎯 Aktif Görev\nYok\n\n")
+		result.WriteString(i18n.TWithLang(lang, "messages.contextNoActiveTask", nil) + "\n\n")
 	}
 
 	// Working project
 	if summary.WorkingProject != nil {
-		fmt.Fprintf(&result, "### 📁 Çalışılan Proje\n**%s**\n\n", summary.WorkingProject.Name)
+		fmt.Fprintf(&result, "%s\n\n", i18n.TWithLang(lang, "messages.contextWorkingProject", map[string]interface{}{
+			"Name": summary.WorkingProject.Name,
+		}))
 	}
 
 	// Session summary
-	result.WriteString("### 📊 Oturum İstatistikleri\n")
-	fmt.Fprintf(&result, "- Oluşturulan: %d\n", summary.SessionSummary.Created)
-	fmt.Fprintf(&result, "- Güncellenen: %d\n", summary.SessionSummary.Updated)
-	fmt.Fprintf(&result, "- Tamamlanan: %d\n\n", summary.SessionSummary.Completed)
+	result.WriteString(i18n.TWithLang(lang, "messages.contextSessionStats", nil) + "\n")
+	fmt.Fprintf(&result, "%s\n", i18n.TMarkdownLabel(lang, "session_created", summary.SessionSummary.Created))
+	fmt.Fprintf(&result, "%s\n", i18n.TMarkdownLabel(lang, "session_updated", summary.SessionSummary.Updated))
+	fmt.Fprintf(&result, "%s\n\n", i18n.TMarkdownLabel(lang, "session_completed", summary.SessionSummary.Completed))
 
 	// Next priorities
 	if len(summary.NextPriorities) > 0 {
-		result.WriteString("### 🔥 Öncelikli Görevler\n")
+		result.WriteString(i18n.TWithLang(lang, "messages.contextPriorities", nil) + "\n")
 		for _, task := range summary.NextPriorities {
-			fmt.Fprintf(&result, "- **%s** (ID: %s)\n", task.Title, task.ID)
+			fmt.Fprintf(&result, "%s\n", i18n.TWithLang(lang, "messages.contextPriorityEntry", map[string]interface{}{
+				"Title": task.Title,
+				"Id":    task.ID,
+			}))
 		}
 		result.WriteString("\n")
 	}
 
 	// Blockers
 	if len(summary.Blockers) > 0 {
-		result.WriteString("### 🚫 Blokajlar\n")
+		result.WriteString(i18n.TWithLang(lang, "messages.contextBlockers", nil) + "\n")
 		for _, task := range summary.Blockers {
-			fmt.Fprintf(&result, "- **%s** (ID: %s) - %d bağımlılık bekliyor\n",
-				task.Title, task.ID, task.UncompletedDependencyCount)
+			fmt.Fprintf(&result, "%s\n", i18n.TWithLang(lang, "messages.contextBlockerEntry", map[string]interface{}{
+				"Title": task.Title,
+				"Id":    task.ID,
+				"Count": task.UncompletedDependencyCount,
+			}))
 		}
 		result.WriteString("\n")
 	}
@@ -2273,10 +2304,11 @@ func (h *Handlers) GorevContextSummary(params map[string]interface{}) (*mcp.Call
 
 // GorevBatchUpdate performs batch updates on multiple tasks
 func (h *Handlers) GorevBatchUpdate(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	ctx := context.Background()
+	lang := h.extractLanguage()
+	ctx := i18n.WithLanguage(context.Background(), lang)
 	updatesRaw, ok := params["updates"].([]interface{})
 	if !ok {
-		return mcp.NewToolResultError("updates parametresi gerekli ve dizi olmalı"), nil
+		return mcp.NewToolResultError(i18n.TRequiredArray(lang, "updates")), nil
 	}
 
 	var updates []gorev.BatchUpdate
@@ -2311,22 +2343,22 @@ func (h *Handlers) GorevBatchUpdate(params map[string]interface{}) (*mcp.CallToo
 	}
 
 	if len(updates) == 0 {
-		return mcp.NewToolResultError("Geçerli güncelleme bulunamadı"), nil
+		return mcp.NewToolResultError(i18n.TWithLang(lang, "messages.noValidUpdates", nil)), nil
 	}
 
 	result, err := h.aiContextYonetici.BatchUpdate(ctx, updates)
 	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("Toplu güncelleme hatası: %v", err)), nil
+		return mcp.NewToolResultError(i18n.TUpdateFailed(lang, "bulk_update", err)), nil
 	}
 
 	var response strings.Builder
-	response.WriteString("## 📦 Toplu Güncelleme Sonucu\n\n")
-	fmt.Fprintf(&response, "**Toplam İşlenen:** %d\n", result.TotalProcessed)
-	fmt.Fprintf(&response, "**Başarılı:** %d\n", len(result.Successful))
-	fmt.Fprintf(&response, "**Başarısız:** %d\n\n", len(result.Failed))
+	response.WriteString(i18n.TWithLang(lang, "messages.bulkUpdateHeader", nil) + "\n\n")
+	fmt.Fprintf(&response, "%s\n", i18n.TMarkdownLabel(lang, "islenen_gorev", result.TotalProcessed))
+	fmt.Fprintf(&response, "%s\n", i18n.TMarkdownLabel(lang, "basarili", len(result.Successful)))
+	fmt.Fprintf(&response, "%s\n\n", i18n.TMarkdownLabel(lang, "basarisiz", len(result.Failed)))
 
 	if len(result.Successful) > 0 {
-		response.WriteString("### " + constants.EmojiStatusCompleted + " Başarılı Güncellemeler\n")
+		response.WriteString("### " + constants.EmojiStatusCompleted + " " + i18n.TWithLang(lang, "messages.successfulUpdates", nil) + "\n")
 		for _, id := range result.Successful {
 			fmt.Fprintf(&response, "- %s\n", id)
 		}
@@ -2334,7 +2366,7 @@ func (h *Handlers) GorevBatchUpdate(params map[string]interface{}) (*mcp.CallToo
 	}
 
 	if len(result.Failed) > 0 {
-		response.WriteString("### ❌ Başarısız Güncellemeler\n")
+		response.WriteString("### ❌ " + i18n.TWithLang(lang, "messages.failedUpdates", nil) + "\n")
 		for _, fail := range result.Failed {
 			fmt.Fprintf(&response, "- %s: %s\n", fail.TaskID, fail.Error)
 		}
@@ -2347,44 +2379,44 @@ func (h *Handlers) GorevBatchUpdate(params map[string]interface{}) (*mcp.CallToo
 func (h *Handlers) GorevNLPQuery(params map[string]interface{}) (*mcp.CallToolResult, error) {
 	lang := h.extractLanguage()
 	ctx := i18n.WithLanguage(context.Background(), lang)
-	query, ok := params["query"].(string)
-	if !ok || query == "" {
-		return mcp.NewToolResultError("query parametresi gerekli"), nil
+	query, result := h.toolHelpers.Validator.ValidateRequiredString(params, "query")
+	if result != nil {
+		return result, nil
 	}
 
 	started := time.Now()
 	tasks, err := h.aiContextYonetici.NLPQuery(ctx, query)
 	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("Sorgu hatası: %v", err)), nil
+		return mcp.NewToolResultError(i18n.TQueryFailed(lang, "nlp_query", err)), nil
 	}
 	h.aramaKaydet(ctx, query, nil, len(tasks), time.Since(started))
 
 	if len(tasks) == 0 {
-		return mcp.NewToolResultText(fmt.Sprintf("ℹ️ '%s' sorgusu için sonuç bulunamadı.", query)), nil
+		return mcp.NewToolResultText(i18n.TWithLang(lang, "error.noQueryResults", map[string]interface{}{"Query": query})), nil
 	}
 
-	var result strings.Builder
-	fmt.Fprintf(&result, "## 🔍 Sorgu Sonuçları: '%s'\n\n", query)
-	fmt.Fprintf(&result, "**%d görev bulundu**\n\n", len(tasks))
+	var metin strings.Builder
+	fmt.Fprintf(&metin, "%s\n\n", i18n.TWithLang(lang, "messages.queryResultsHeader", map[string]interface{}{"Query": query}))
+	fmt.Fprintf(&metin, "%s\n\n", i18n.TWithLang(lang, "messages.queryResultsCount", map[string]interface{}{"Count": len(tasks)}))
 
 	// Use compact format for results
 	for _, task := range tasks {
 		statusEmoji := h.toolHelpers.Formatter.GetStatusEmoji(task.Status)
 		priorityEmoji := h.toolHelpers.Formatter.GetPriorityEmoji(task.Priority)
 
-		fmt.Fprintf(&result, "%s %s **%s** (ID: %s)\n", statusEmoji, priorityEmoji, task.Title, TaskIDFormat.FormatShortID(task.ID))
+		fmt.Fprintf(&metin, "%s %s **%s** (ID: %s)\n", statusEmoji, priorityEmoji, task.Title, TaskIDFormat.FormatShortID(task.ID))
 
 		if task.Description != "" {
 			desc := task.Description
 			if len(desc) > constants.MaxDescriptionDisplayLength {
 				desc = desc[:constants.MaxDescriptionDisplayLength] + "..."
 			}
-			fmt.Fprintf(&result, "   %s\n", desc)
+			fmt.Fprintf(&metin, "   %s\n", desc)
 		}
 
 		details := []string{}
 		if task.ProjeID != "" {
-			details = append(details, fmt.Sprintf("Proje: %s", task.ProjeID))
+			details = append(details, i18n.TMarkdownLabel(lang, "proje", task.ProjeID))
 		}
 		if len(task.Tags) > 0 {
 			var tagNames []string
@@ -2398,167 +2430,168 @@ func (h *Handlers) GorevNLPQuery(params map[string]interface{}) (*mcp.CallToolRe
 		}
 
 		if len(details) > 0 {
-			fmt.Fprintf(&result, "   %s\n", strings.Join(details, " | "))
+			fmt.Fprintf(&metin, "   %s\n", strings.Join(details, " | "))
 		}
 
-		result.WriteString("\n")
+		metin.WriteString("\n")
 	}
 
-	return mcp.NewToolResultText(result.String()), nil
+	return mcp.NewToolResultText(metin.String()), nil
 }
 
 // File Watcher Handlers
 
 // GorevFileWatchAdd adds a file path to be watched for a specific task
+// fileWatchParams returns the task ID and the file path that add and remove name; the second value is the answer when one is missing
+func (h *Handlers) fileWatchParams(lang string, params map[string]interface{}) (taskID, filePath string, result *mcp.CallToolResult) {
+	taskID, result = h.toolHelpers.Validator.ValidateRequiredString(params, "task_id")
+	if result != nil {
+		return "", "", result
+	}
+	filePath, result = h.toolHelpers.Validator.ValidateRequiredString(params, "file_path")
+	return taskID, filePath, result
+}
+
+// fileWatchUnavailable is the answer when the file watcher could not be started
+func fileWatchUnavailable(lang string) *mcp.CallToolResult {
+	return mcp.NewToolResultError(i18n.TWithLang(lang, "error.fileWatcherUnavailable", nil))
+}
+
+// gorevAdiYazar answers the task with its title when the workspace has it, else with its ID only
+func (h *Handlers) gorevAdiYazar(ctx context.Context, lang, taskID string) string {
+	if task, err := h.isYonetici.VeriYonetici().GorevGetir(ctx, taskID); err == nil {
+		return i18n.TWithLang(lang, "messages.fileWatchTaskEntry", map[string]interface{}{"Title": task.Title, "Id": taskID})
+	}
+	return i18n.TWithLang(lang, "messages.taskId", map[string]interface{}{"Id": taskID})
+}
+
+// GorevFileWatchAdd adds a file path to be watched for a specific task
 func (h *Handlers) GorevFileWatchAdd(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	ctx := context.Background()
+	lang := h.extractLanguage()
+	ctx := i18n.WithLanguage(context.Background(), lang)
 	if h.fileWatcher == nil {
-		return mcp.NewToolResultError("Dosya izleme sistemi başlatılamadı"), nil
+		return fileWatchUnavailable(lang), nil
 	}
-
-	// Validate task_id
-	taskID, exists := params["task_id"].(string)
-	if !exists || taskID == "" {
-		return mcp.NewToolResultError("task_id gerekli"), nil
-	}
-
-	// Validate file_path
-	filePath, exists := params["file_path"].(string)
-	if !exists || filePath == "" {
-		return mcp.NewToolResultError("file_path gerekli"), nil
+	taskID, filePath, result := h.fileWatchParams(lang, params)
+	if result != nil {
+		return result, nil
 	}
 
 	// Verify task exists
 	task, err := h.isYonetici.VeriYonetici().GorevGetir(ctx, taskID)
 	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("Görev bulunamadı: %v", err)), nil
+		return mcp.NewToolResultError(i18n.TEntityNotFound(lang, "task", err)), nil
 	}
 
-	// Add file path to watcher
 	if err := h.fileWatcher.AddTaskPath(ctx, taskID, filePath); err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("Dosya izleme eklenemedi: %v", err)), nil
+		return mcp.NewToolResultError(i18n.TAddFailed(lang, "file_watch", err)), nil
 	}
 
-	return mcp.NewToolResultText(fmt.Sprintf(constants.EmojiStatusCompleted+" Görev '%s' için '%s' dosya yolu izlemeye eklendi.\n\nDosya değişiklikleri otomatik olarak takip edilecek ve görev durumu gerektiğinde güncellenecek.", task.Title, filePath)), nil
+	return mcp.NewToolResultText(i18n.TWithLang(lang, "messages.fileWatchAdded", map[string]interface{}{
+		"Task": task.Title,
+		"Path": filePath,
+	})), nil
 }
 
 // GorevFileWatchRemove removes a file path from being watched for a specific task
 func (h *Handlers) GorevFileWatchRemove(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	ctx := context.Background()
+	lang := h.extractLanguage()
+	ctx := i18n.WithLanguage(context.Background(), lang)
 	if h.fileWatcher == nil {
-		return mcp.NewToolResultError("Dosya izleme sistemi başlatılamadı"), nil
+		return fileWatchUnavailable(lang), nil
+	}
+	taskID, filePath, result := h.fileWatchParams(lang, params)
+	if result != nil {
+		return result, nil
 	}
 
-	// Validate task_id
-	taskID, exists := params["task_id"].(string)
-	if !exists || taskID == "" {
-		return mcp.NewToolResultError("task_id gerekli"), nil
-	}
-
-	// Validate file_path
-	filePath, exists := params["file_path"].(string)
-	if !exists || filePath == "" {
-		return mcp.NewToolResultError("file_path gerekli"), nil
-	}
-
-	// Remove file path from watcher
 	if err := h.fileWatcher.RemoveTaskPath(ctx, taskID, filePath); err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("Dosya izleme kaldırılamadı: %v", err)), nil
+		return mcp.NewToolResultError(i18n.TRemoveFailed(lang, "file_watch", err)), nil
 	}
 
-	return mcp.NewToolResultText(fmt.Sprintf(constants.EmojiStatusCompleted+" Görev ID %s için '%s' dosya yolu izlemeden kaldırıldı.", taskID, filePath)), nil
+	return mcp.NewToolResultText(i18n.TWithLang(lang, "messages.fileWatchRemoved", map[string]interface{}{
+		"Id":   taskID,
+		"Path": filePath,
+	})), nil
 }
 
 // GorevFileWatchList lists all watched file paths and their associated tasks
 func (h *Handlers) GorevFileWatchList(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	ctx := context.Background()
+	lang := h.extractLanguage()
+	ctx := i18n.WithLanguage(context.Background(), lang)
 	if h.fileWatcher == nil {
-		return mcp.NewToolResultError("Dosya izleme sistemi başlatılamadı"), nil
+		return fileWatchUnavailable(lang), nil
 	}
 
 	var result strings.Builder
-	result.WriteString("## 📁 Dosya İzleme Durumu\n\n")
+	result.WriteString(i18n.TWithLang(lang, "messages.fileWatchListHeader", nil) + "\n\n")
 
 	// Check if filtering by specific task
 	if taskID, exists := params["task_id"].(string); exists && taskID != "" {
 		paths := h.fileWatcher.GetTaskPaths(taskID)
 		if len(paths) == 0 {
-			fmt.Fprintf(&result, "ℹ️ Görev ID %s için izlenen dosya yolu bulunamadı.\n", taskID)
-		} else {
-			// Get task info for display
-			if task, err := h.isYonetici.VeriYonetici().GorevGetir(ctx, taskID); err == nil {
-				fmt.Fprintf(&result, "### Görev: %s (ID: %s)\n\n", task.Title, taskID)
-			} else {
-				fmt.Fprintf(&result, "### Görev ID: %s\n\n", taskID)
-			}
-
-			result.WriteString("İzlenen dosya yolları:\n")
-			for _, path := range paths {
-				fmt.Fprintf(&result, "- `%s`\n", path)
-			}
+			fmt.Fprintf(&result, "%s\n", i18n.TWithLang(lang, "messages.fileWatchNoTaskPaths", map[string]interface{}{"Id": taskID}))
+			return mcp.NewToolResultText(result.String()), nil
 		}
-	} else {
-		// List all watched paths
-		watchedPaths := h.fileWatcher.GetWatchedPaths()
-		if len(watchedPaths) == 0 {
-			result.WriteString("ℹ️ Şu anda hiçbir dosya yolu izlenmiyor.\n")
+		if task, err := h.isYonetici.VeriYonetici().GorevGetir(ctx, taskID); err == nil {
+			fmt.Fprintf(&result, "%s\n\n", i18n.TWithLang(lang, "messages.fileWatchTaskHeader", map[string]interface{}{"Title": task.Title, "Id": taskID}))
 		} else {
-			fmt.Fprintf(&result, "**%d dosya yolu izleniyor:**\n\n", len(watchedPaths))
-
-			for path, taskIDs := range watchedPaths {
-				fmt.Fprintf(&result, "📁 `%s`\n", path)
-				result.WriteString("   İlişkili görevler: ")
-
-				taskNames := make([]string, 0, len(taskIDs))
-				for _, taskID := range taskIDs {
-					if task, err := h.isYonetici.VeriYonetici().GorevGetir(ctx, taskID); err == nil {
-						taskNames = append(taskNames, fmt.Sprintf("%s (ID: %s)", task.Title, taskID))
-					} else {
-						taskNames = append(taskNames, fmt.Sprintf("ID: %s", taskID))
-					}
-				}
-				result.WriteString(strings.Join(taskNames, ", "))
-				result.WriteString("\n\n")
-			}
+			fmt.Fprintf(&result, "%s\n\n", i18n.TWithLang(lang, "messages.fileWatchTaskIDHeader", map[string]interface{}{"Id": taskID}))
 		}
+		result.WriteString(i18n.TWithLang(lang, "messages.fileWatchPathsLabel", nil) + "\n")
+		for _, path := range paths {
+			fmt.Fprintf(&result, "- `%s`\n", path)
+		}
+		return mcp.NewToolResultText(result.String()), nil
 	}
 
+	// List all watched paths
+	watchedPaths := h.fileWatcher.GetWatchedPaths()
+	if len(watchedPaths) == 0 {
+		result.WriteString(i18n.TWithLang(lang, "messages.fileWatchNone", nil) + "\n")
+		return mcp.NewToolResultText(result.String()), nil
+	}
+	fmt.Fprintf(&result, "%s\n\n", i18n.TWithLang(lang, "messages.fileWatchCount", map[string]interface{}{"Count": len(watchedPaths)}))
+	for path, taskIDs := range watchedPaths {
+		fmt.Fprintf(&result, "📁 `%s`\n", path)
+		result.WriteString(i18n.TWithLang(lang, "messages.fileWatchRelatedTasks", nil))
+		taskNames := make([]string, 0, len(taskIDs))
+		for _, taskID := range taskIDs {
+			taskNames = append(taskNames, h.gorevAdiYazar(ctx, lang, taskID))
+		}
+		result.WriteString(strings.Join(taskNames, ", ") + "\n\n")
+	}
 	return mcp.NewToolResultText(result.String()), nil
 }
 
 // GorevFileWatchStats shows file watcher system statistics
 func (h *Handlers) GorevFileWatchStats(params map[string]interface{}) (*mcp.CallToolResult, error) {
+	lang := h.extractLanguage()
 	if h.fileWatcher == nil {
-		return mcp.NewToolResultError("Dosya izleme sistemi başlatılamadı"), nil
+		return fileWatchUnavailable(lang), nil
 	}
 
 	stats := h.fileWatcher.GetStats()
-
 	var result strings.Builder
-	result.WriteString("## 📊 Dosya İzleme Sistemi İstatistikleri\n\n")
-
-	fmt.Fprintf(&result, "**İzlenen dosya yolu sayısı:** %v\n", stats["watched_paths_count"])
-	fmt.Fprintf(&result, "**İzlenen görev sayısı:** %v\n", stats["watched_tasks_count"])
+	result.WriteString(i18n.TWithLang(lang, "messages.fileWatchStatsHeader", nil) + "\n\n")
+	fmt.Fprintf(&result, "%s\n", i18n.TMarkdownLabel(lang, "watched_paths_count", stats["watched_paths_count"]))
+	fmt.Fprintf(&result, "%s\n", i18n.TMarkdownLabel(lang, "watched_tasks_count", stats["watched_tasks_count"]))
 
 	if config, exists := stats["config"].(gorev.FileWatcherConfig); exists {
-		result.WriteString("\n### Sistem Konfigürasyonu\n\n")
-		fmt.Fprintf(&result, "**Otomatik durum güncellemesi:** %v\n", config.AutoUpdateStatus)
-		fmt.Fprintf(&result, "**Debounce süresi:** %v\n", config.DebounceDuration)
-		fmt.Fprintf(&result, "**Max dosya boyutu:** %d bytes\n", config.MaxFileSize)
-
-		result.WriteString("\n**İzlenen dosya uzantıları:**\n")
+		fmt.Fprintf(&result, "\n%s\n\n", i18n.TMarkdownHeader(lang, 3, "file_watch_config"))
+		fmt.Fprintf(&result, "%s\n", i18n.TMarkdownLabel(lang, "auto_status_update", config.AutoUpdateStatus))
+		fmt.Fprintf(&result, "%s\n", i18n.TMarkdownLabel(lang, "debounce", config.DebounceDuration))
+		fmt.Fprintf(&result, "%s\n", i18n.TMarkdownLabel(lang, "max_file_size", fmt.Sprintf("%d bytes", config.MaxFileSize)))
+		result.WriteString("\n" + i18n.TMarkdownBold(lang, "watched_extensions") + ":\n")
 		for _, ext := range config.WatchedExtensions {
 			fmt.Fprintf(&result, "- %s\n", ext)
 		}
-
-		result.WriteString("\n**Yoksayılan desenler:**\n")
+		result.WriteString("\n" + i18n.TMarkdownBold(lang, "ignore_patterns") + ":\n")
 		for _, pattern := range config.IgnorePatterns {
 			fmt.Fprintf(&result, "- %s\n", pattern)
 		}
 	}
-
-	result.WriteString("\n💡 **İpucu:** Dosya izleme sistemi, ilişkili dosyalarda değişiklik olduğunda görev durumunu otomatik olarak 'devam_ediyor' durumuna geçirir.")
-
+	result.WriteString("\n" + i18n.TWithLang(lang, "messages.fileWatchTip", nil))
 	return mcp.NewToolResultText(result.String()), nil
 }
 
@@ -3090,7 +3123,8 @@ func getIDEIcon(ideType gorev.IDEType) string {
 
 // GorevSearchAdvanced performs advanced search with FTS5 and fuzzy matching
 func (h *Handlers) GorevSearchAdvanced(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	ctx := context.Background()
+	lang := h.extractLanguage()
+	ctx := i18n.WithLanguage(context.Background(), lang)
 	// Extract parameters
 	query := h.toolHelpers.Validator.ValidateOptionalString(params, "query")
 
@@ -3105,14 +3139,7 @@ func (h *Handlers) GorevSearchAdvanced(params map[string]interface{}) (*mcp.Call
 		fuzzyThreshold = val
 	}
 
-	maxResults := 50
-	if val, ok := params["max_results"]; ok {
-		if intVal, ok := val.(int); ok {
-			maxResults = intVal
-		} else if floatVal, ok := val.(float64); ok {
-			maxResults = int(floatVal)
-		}
-	}
+	maxResults := h.toolHelpers.Validator.ValidateNumber(params, "max_results", 50)
 
 	sortBy := "relevance"
 	if val, ok := params["sort_by"].(string); ok && val != "" {
@@ -3173,28 +3200,34 @@ func (h *Handlers) GorevSearchAdvanced(params map[string]interface{}) (*mcp.Call
 	// Create search engine and perform search
 	db, err := h.isYonetici.VeriYonetici().GetDB()
 	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("Database access failed: %v", err)), nil
+		return mcp.NewToolResultError(i18n.TWithLang(lang, "error.databaseGetFailed", map[string]interface{}{"Error": err})), nil
 	}
 	searchEngine := gorev.NewSearchEngine(h.isYonetici.VeriYonetici(), db)
 	response, err := searchEngine.Search(ctx, options)
 	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("Search failed: %v", err)), nil
+		return mcp.NewToolResultError(i18n.TWithLang(lang, "error.queryFailed", map[string]interface{}{"Error": err})), nil
 	}
 	h.aramaKaydet(ctx, query, options.Filters, response.TotalCount, response.QueryTime)
 
-	// Format response as simple text for now
-	responseText := "Advanced Search Results:\n"
-	responseText += fmt.Sprintf("Query: '%s'\n", query)
-	responseText += fmt.Sprintf("Found %d results in %dms\n", response.TotalCount, response.QueryTime.Milliseconds())
-	responseText += fmt.Sprintf("Fuzzy search: %v\n", response.UsedFuzzy)
+	// The answer shows the five best results
+	responseText := i18n.TWithLang(lang, "messages.advancedSearchHeader", nil) + "\n"
+	responseText += i18n.TWithLang(lang, "messages.advancedSearchQuery", map[string]interface{}{"Query": query}) + "\n"
+	responseText += i18n.TWithLang(lang, "messages.advancedSearchCount", map[string]interface{}{
+		"Count": response.TotalCount,
+		"Time":  response.QueryTime.Milliseconds(),
+	}) + "\n"
+	responseText += i18n.TWithLang(lang, "messages.advancedSearchFuzzy", map[string]interface{}{"Used": response.UsedFuzzy}) + "\n"
 
 	if len(response.Results) > 0 {
-		responseText += "\nTop Results:\n"
+		responseText += "\n" + i18n.TWithLang(lang, "messages.advancedSearchTop", nil) + "\n"
 		for i, result := range response.Results {
 			if i >= 5 { // Limit to top 5 for display
 				break
 			}
-			responseText += fmt.Sprintf("- %s (Score: %.2f)\n", result.Task.Title, result.RelevanceScore)
+			responseText += i18n.TWithLang(lang, "messages.advancedSearchEntry", map[string]interface{}{
+				"Title": result.Task.Title,
+				"Score": fmt.Sprintf("%.2f", result.RelevanceScore),
+			}) + "\n"
 		}
 	}
 
@@ -3381,35 +3414,37 @@ func (h *Handlers) aramaKaydet(ctx context.Context, query string, filters map[st
 // AktifProje - Unified handler for active project operations
 // Replaces: AktifProjeAyarla, AktifProjeGoster, AktifProjeKaldir
 func (h *Handlers) AktifProje(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	action, ok := params["action"].(string)
-	if !ok {
-		return mcp.NewToolResultError("action parameter is required (set|get|clear)"), nil
+	action, result := h.toolAction(params, "action", constants.ValidActiveProjectActions)
+	if result != nil {
+		return result, nil
 	}
 
 	switch action {
-	case "set":
+	case constants.ActionSet:
 		return h.AktifProjeAyarla(params)
-	case "get":
+	case constants.ActionGet:
 		return h.AktifProjeGoster(params)
-	case "clear":
+	case constants.ActionClear:
 		return h.AktifProjeKaldir(params)
 	default:
-		return mcp.NewToolResultError(fmt.Sprintf("invalid action: %s (expected: set|get|clear)", action)), nil
+		// toolAction lets only the actions above through
+		return nil, fmt.Errorf("AktifProje: no handler for the action %q", action)
 	}
 }
 
 // GorevBulk - Unified handler for bulk operations
 // Replaces: GorevBulkTransition, GorevBulkTag, GorevBatchUpdate
 func (h *Handlers) GorevBulk(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	operation, ok := params["operation"].(string)
-	if !ok {
-		return mcp.NewToolResultError("operation parameter is required (transition|tag|update)"), nil
+	lang := h.extractLanguage()
+	operation, result := h.toolAction(params, "operation", constants.ValidBulkOperationActions)
+	if result != nil {
+		return result, nil
 	}
 
 	// Get ids array (required for all operations)
 	idsRaw, ok := params["ids"]
 	if !ok {
-		return mcp.NewToolResultError("ids parameter is required"), nil
+		return mcp.NewToolResultError(i18n.TRequiredArray(lang, "ids")), nil
 	}
 
 	// Transform unified parameters to operation-specific format
@@ -3478,11 +3513,11 @@ func (h *Handlers) GorevBulk(params map[string]interface{}) (*mcp.CallToolResult
 		// GorevBatchUpdate expects: {"updates": [{"id": "...", "field1": "...", ...}]}
 		idsArray, ok := idsRaw.([]interface{})
 		if !ok {
-			return mcp.NewToolResultError("ids must be an array"), nil
+			return mcp.NewToolResultError(i18n.TRequiredArray(lang, "ids")), nil
 		}
 
 		if !hasData || len(data) == 0 {
-			return mcp.NewToolResultError("data object is required for update operation"), nil
+			return mcp.NewToolResultError(i18n.TRequiredObject(lang, "data")), nil
 		}
 
 		// Create updates array: each id gets the same data fields
@@ -3490,7 +3525,7 @@ func (h *Handlers) GorevBulk(params map[string]interface{}) (*mcp.CallToolResult
 		for i, idRaw := range idsArray {
 			id, ok := idRaw.(string)
 			if !ok {
-				return mcp.NewToolResultError(fmt.Sprintf("invalid id at index %d", i)), nil
+				return mcp.NewToolResultError(i18n.TWithLang(lang, "messages.invalidIDAtIndex", map[string]interface{}{"Index": i})), nil
 			}
 
 			updateObj := map[string]interface{}{"id": id}
@@ -3503,26 +3538,26 @@ func (h *Handlers) GorevBulk(params map[string]interface{}) (*mcp.CallToolResult
 
 		transformedParams["updates"] = updates
 		return h.GorevBatchUpdate(transformedParams)
-
 	default:
-		return mcp.NewToolResultError(fmt.Sprintf("invalid operation: %s (expected: transition|tag|update)", operation)), nil
+		// toolAction lets only the actions above through
+		return nil, fmt.Errorf("GorevBulk: no handler for the operation %q", operation)
 	}
 }
 
 // GorevHierarchy - Unified handler for hierarchy operations
 // Replaces: GorevAltGorevOlustur, GorevUstDegistir, GorevHiyerarsiGoster
 func (h *Handlers) GorevHierarchy(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	action, ok := params["action"].(string)
-	if !ok {
-		return mcp.NewToolResultError("action parameter is required (create_subtask|change_parent|show)"), nil
+	action, result := h.toolAction(params, "action", constants.ValidHierarchyActions)
+	if result != nil {
+		return result, nil
 	}
 
 	switch action {
-	case "create_subtask":
+	case constants.ActionCreateSubtask:
 		return h.GorevAltGorevOlustur(params)
-	case "change_parent":
+	case constants.ActionChangeParent:
 		return h.GorevUstDegistir(params)
-	case "show":
+	case constants.ActionShow:
 		// Transform parameter: parent_id → task_id (unified schema uses parent_id for task ID)
 		if parentID, ok := params["parent_id"].(string); ok && parentID != "" {
 			if _, hasTaskID := params[constants.ParamTaskID]; !hasTaskID {
@@ -3531,21 +3566,20 @@ func (h *Handlers) GorevHierarchy(params map[string]interface{}) (*mcp.CallToolR
 		}
 		return h.GorevHiyerarsiGoster(params)
 	default:
-		return mcp.NewToolResultError(fmt.Sprintf("invalid action: %s (expected: create_subtask|change_parent|show)", action)), nil
+		// toolAction lets only the actions above through
+		return nil, fmt.Errorf("GorevHierarchy: no handler for the action %q", action)
 	}
 }
 
 // GorevFilterProfile saves, loads, lists or deletes the filter profiles of the
 // workspace
 func (h *Handlers) GorevFilterProfile(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	lang := h.extractLanguage()
-	action, _ := params["action"].(string)
-	if action == "" {
-		return mcp.NewToolResultError(i18n.TValidation(lang, "param_required_with_values", "action", map[string]interface{}{
-			"Values": strings.Join(constants.ValidFilterProfileActions, ", "),
-		})), nil
+	action, result := h.toolAction(params, "action", constants.ValidFilterProfileActions)
+	if result != nil {
+		return result, nil
 	}
 
+	lang := h.extractLanguage()
 	switch action {
 	case constants.ActionSave:
 		return h.filterProfileKaydet(lang, params)
@@ -3556,102 +3590,106 @@ func (h *Handlers) GorevFilterProfile(params map[string]interface{}) (*mcp.CallT
 	case constants.ActionDelete:
 		return h.filterProfileSil(lang, params)
 	default:
-		return mcp.NewToolResultError(i18n.TInvalidValue(lang, "action", action, constants.ValidFilterProfileActions)), nil
+		// toolAction lets only the actions above through
+		return nil, fmt.Errorf("GorevFilterProfile: no handler for the action %q", action)
 	}
 }
 
 // GorevFileWatch - Unified handler for file watch operations
 // Replaces: GorevFileWatchAdd, GorevFileWatchRemove, GorevFileWatchList, GorevFileWatchStats
 func (h *Handlers) GorevFileWatch(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	action, ok := params["action"].(string)
-	if !ok {
-		return mcp.NewToolResultError("action parameter is required (add|remove|list|stats)"), nil
+	action, result := h.toolAction(params, "action", constants.ValidFileWatchActions)
+	if result != nil {
+		return result, nil
 	}
 
 	switch action {
-	case "add":
+	case constants.ActionAdd:
 		return h.GorevFileWatchAdd(params)
-	case "remove":
+	case constants.ActionRemove:
 		return h.GorevFileWatchRemove(params)
-	case "list":
+	case constants.ActionList:
 		return h.GorevFileWatchList(params)
-	case "stats":
+	case constants.ActionStats:
 		return h.GorevFileWatchStats(params)
 	default:
-		return mcp.NewToolResultError(fmt.Sprintf("invalid action: %s (expected: add|remove|list|stats)", action)), nil
+		// toolAction lets only the actions above through
+		return nil, fmt.Errorf("GorevFileWatch: no handler for the action %q", action)
 	}
 }
 
 // IDEManage - Unified handler for IDE extension management
 // Replaces: IDEDetect, IDEInstallExtension, IDEUninstallExtension, IDEExtensionStatus, IDEUpdateExtension
 func (h *Handlers) IDEManage(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	action, ok := params["action"].(string)
-	if !ok {
-		return mcp.NewToolResultError("action parameter is required (detect|install|uninstall|status|update)"), nil
+	action, result := h.toolAction(params, "action", constants.ValidIDEActions)
+	if result != nil {
+		return result, nil
 	}
 
 	switch action {
-	case "detect":
+	case constants.ActionDetect:
 		return h.IDEDetect(params)
-	case "install":
+	case constants.ActionInstall:
 		return h.IDEInstallExtension(params)
-	case "uninstall":
+	case constants.ActionUninstall:
 		return h.IDEUninstallExtension(params)
-	case "status":
+	case constants.ActionStatus:
 		return h.IDEExtensionStatus(params)
-	case "update":
+	case constants.ActionUpdate:
 		return h.IDEUpdateExtension(params)
 	default:
-		return mcp.NewToolResultError(fmt.Sprintf("invalid action: %s (expected: detect|install|uninstall|status|update)", action)), nil
+		// toolAction lets only the actions above through
+		return nil, fmt.Errorf("IDEManage: no handler for the action %q", action)
 	}
 }
 
 // GorevContext - Unified handler for AI context operations
 // Replaces: GorevSetActive, GorevGetActive, GorevRecent, GorevContextSummary
 func (h *Handlers) GorevContext(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	action, ok := params["action"].(string)
-	if !ok {
-		return mcp.NewToolResultError("action parameter is required (set_active|get_active|recent|summary)"), nil
+	action, result := h.toolAction(params, "action", constants.ValidContextActions)
+	if result != nil {
+		return result, nil
 	}
 
 	switch action {
-	case "set_active":
-		// Use task_id parameter directly (v0.17.0 English migration)
-		// Note: params already contains task_id from unified schema
+	case constants.ActionSetActive:
+		// The unified schema names the task: task_id
 		return h.GorevSetActive(params)
-	case "get_active":
+	case constants.ActionGetActive:
 		return h.GorevGetActive(params)
-	case "recent":
+	case constants.ActionRecent:
 		return h.GorevRecent(params)
-	case "summary":
+	case constants.ActionSummary:
 		return h.GorevContextSummary(params)
 	default:
-		return mcp.NewToolResultError(fmt.Sprintf("invalid action: %s (expected: set_active|get_active|recent|summary)", action)), nil
+		// toolAction lets only the actions above through
+		return nil, fmt.Errorf("GorevContext: no handler for the action %q", action)
 	}
 }
 
 // GorevSearch - Unified handler for search operations
 // Replaces: GorevNLPQuery, GorevSearchAdvanced, GorevSearchHistory
 func (h *Handlers) GorevSearch(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	mode, ok := params["mode"].(string)
-	if !ok {
-		return mcp.NewToolResultError("mode parameter is required (nlp|advanced|history)"), nil
+	mode, result := h.toolAction(params, "mode", constants.ValidSearchModes)
+	if result != nil {
+		return result, nil
 	}
 
-	// Transform parameter: arama_metni → query
+	// The Turkish name of the query is accepted next to the English one
 	if aramaMetni, ok := params["arama_metni"].(string); ok && aramaMetni != "" {
 		params["query"] = aramaMetni
 	}
 
 	switch mode {
-	case "nlp":
+	case constants.ModeNLP:
 		return h.GorevNLPQuery(params)
-	case "advanced":
+	case constants.ModeAdvanced:
 		return h.GorevSearchAdvanced(params)
-	case "history":
+	case constants.ModeHistory:
 		return h.GorevSearchHistory(params)
 	default:
-		return mcp.NewToolResultError(fmt.Sprintf("invalid mode: %s (expected: nlp|advanced|history)", mode)), nil
+		// toolAction lets only the actions above through
+		return nil, fmt.Errorf("GorevSearch: no handler for the mode %q", mode)
 	}
 }
 
@@ -3659,9 +3697,9 @@ func (h *Handlers) GorevSearch(params map[string]interface{}) (*mcp.CallToolResu
 // Actions: configure, chat, suggest, analyze, decompose, search, estimate
 // Requires AI provider configuration to function properly
 func (h *Handlers) GorevAI(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	action, ok := params["action"].(string)
-	if !ok {
-		return mcp.NewToolResultError("action parameter is required (configure|chat|suggest|analyze|decompose|search|estimate)"), nil
+	action, result := h.toolAction(params, "action", constants.ValidAIActions)
+	if result != nil {
+		return result, nil
 	}
 
 	switch action {
@@ -3680,7 +3718,8 @@ func (h *Handlers) GorevAI(params map[string]interface{}) (*mcp.CallToolResult, 
 	case constants.ActionEstimate:
 		return h.GorevAIEstimate(params)
 	default:
-		return mcp.NewToolResultError(fmt.Sprintf("invalid action: %s (expected: configure|chat|suggest|analyze|decompose|search|estimate)", action)), nil
+		// toolAction lets only the actions above through
+		return nil, fmt.Errorf("GorevAI: no handler for the action %q", action)
 	}
 }
 

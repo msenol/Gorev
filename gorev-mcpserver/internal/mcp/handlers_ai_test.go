@@ -64,7 +64,7 @@ func TestGorevSetActive(t *testing.T) {
 			} else {
 				assert.NotNil(t, result)
 				assert.False(t, result.IsError)
-				assert.Contains(t, getResultText(result), "başarıyla aktif görev olarak ayarlandı")
+				assert.Contains(t, getResultText(result), "aktif görev ayarlandı: "+gorevTest.ID)
 			}
 		})
 	}

@@ -400,6 +400,9 @@ var (
 	// ValidIDEActions for gorev_ide tool
 	ValidIDEActions = []string{ActionDetect, ActionInstall, ActionUninstall, ActionStatus, ActionUpdate}
 
+	// ValidFileWatchActions for the file watch handlers of gorev_file_watch
+	ValidFileWatchActions = []string{ActionAdd, ActionRemove, ActionList, ActionStats}
+
 	// ValidContextActions for gorev_context tool
 	ValidContextActions = []string{ActionSetActive, ActionGetActive, ActionRecent, ActionSummary}
 

@@ -563,7 +563,7 @@ func (tr *ToolRegistry) registerUnifiedTools(lang string) {
 			Properties: map[string]interface{}{
 				"action": map[string]interface{}{
 					"type":        "string",
-					"description": "Operation to perform",
+					"description": i18n.TParam(lang, "active_project_action"),
 					"enum":        constants.ValidActiveProjectActions,
 				},
 				"project_id": map[string]interface{}{
@@ -587,7 +587,7 @@ func (tr *ToolRegistry) registerUnifiedTools(lang string) {
 			Properties: map[string]interface{}{
 				"operation": map[string]interface{}{
 					"type":        "string",
-					"description": "Bulk operation type",
+					"description": i18n.TParam(lang, "bulk_operation"),
 					"enum":        constants.ValidBulkOperationActions,
 				},
 				"ids": map[string]interface{}{
@@ -597,7 +597,7 @@ func (tr *ToolRegistry) registerUnifiedTools(lang string) {
 				},
 				"data": map[string]interface{}{
 					"type":        "object",
-					"description": "Operation data (status, tags, etc.)",
+					"description": i18n.TParam(lang, "bulk_data"),
 				},
 			},
 			Required: []string{"operation", "ids"},
@@ -616,7 +616,7 @@ func (tr *ToolRegistry) registerUnifiedTools(lang string) {
 			Properties: map[string]interface{}{
 				"action": map[string]interface{}{
 					"type":        "string",
-					"description": "Hierarchy operation",
+					"description": i18n.TParam(lang, "hierarchy_action"),
 					"enum":        constants.ValidHierarchyActions,
 				},
 				"task_id": map[string]interface{}{
@@ -692,7 +692,7 @@ func (tr *ToolRegistry) registerUnifiedTools(lang string) {
 			Properties: map[string]interface{}{
 				"action": map[string]interface{}{
 					"type":        "string",
-					"description": "IDE management action",
+					"description": i18n.TParam(lang, "ide_action"),
 					"enum":        constants.ValidIDEActions,
 				},
 				"ide_type": map[string]interface{}{
@@ -717,7 +717,7 @@ func (tr *ToolRegistry) registerUnifiedTools(lang string) {
 			Properties: map[string]interface{}{
 				"action": map[string]interface{}{
 					"type":        "string",
-					"description": "AI context action",
+					"description": i18n.TParam(lang, "context_action"),
 					"enum":        constants.ValidContextActions,
 				},
 				"task_id": map[string]interface{}{
@@ -745,7 +745,7 @@ func (tr *ToolRegistry) registerUnifiedTools(lang string) {
 			Properties: map[string]interface{}{
 				"mode": map[string]interface{}{
 					"type":        "string",
-					"description": "Search mode",
+					"description": i18n.TParam(lang, "search_mode"),
 					"enum":        constants.ValidSearchModes,
 				},
 				"query": map[string]interface{}{
@@ -777,71 +777,71 @@ func (tr *ToolRegistry) registerUnifiedTools(lang string) {
 			Properties: map[string]interface{}{
 				"action": map[string]interface{}{
 					"type":        "string",
-					"description": "AI operation to perform",
+					"description": i18n.TParam(lang, "ai_action"),
 					"enum":        constants.ValidAIActions,
 				},
 				// Common parameters for all actions
 				"project_id": map[string]interface{}{
 					"type":        "string",
-					"description": "Project ID (defaults to active project)",
+					"description": i18n.TParam(lang, "ai_project_id"),
 				},
 				// Configure action parameters
 				"provider": map[string]interface{}{
 					"type":        "string",
-					"description": "AI provider (openrouter|anannas)",
+					"description": i18n.TParam(lang, "ai_provider"),
 					"enum":        []string{"openrouter", "anannas"},
 				},
 				"api_key": map[string]interface{}{
 					"type":        "string",
-					"description": "API key for the provider",
+					"description": i18n.TParam(lang, "ai_api_key"),
 				},
 				"model": map[string]interface{}{
 					"type":        "string",
-					"description": "Model identifier (e.g., openai/gpt-4o-mini)",
+					"description": i18n.TParam(lang, "ai_model"),
 				},
 				"temperature": map[string]interface{}{
 					"type":        "number",
-					"description": "Temperature for generation (0.0-1.0)",
+					"description": i18n.TParam(lang, "ai_temperature"),
 				},
 				"max_tokens": map[string]interface{}{
 					"type":        "number",
-					"description": "Maximum tokens to generate",
+					"description": i18n.TParam(lang, "ai_max_tokens"),
 				},
 				// Chat action parameters
 				"message": map[string]interface{}{
 					"type":        "string",
-					"description": "Message to send to AI",
+					"description": i18n.TParam(lang, "ai_message"),
 				},
 				// Suggest action parameters
 				"max_results": map[string]interface{}{
 					"type":        "number",
-					"description": "Maximum number of suggestions",
+					"description": i18n.TParam(lang, "ai_max_results"),
 				},
 				"context": map[string]interface{}{
 					"type":        "string",
-					"description": "Additional context for suggestions",
+					"description": i18n.TParam(lang, "ai_context"),
 				},
 				// Decompose action parameters
 				"task_id": map[string]interface{}{
 					"type":        "string",
-					"description": "Task ID to decompose",
+					"description": i18n.TParam(lang, "ai_task_id"),
 				},
 				"max_depth": map[string]interface{}{
 					"type":        "number",
-					"description": "Maximum decomposition depth",
+					"description": i18n.TParam(lang, "ai_max_depth"),
 				},
 				// Estimate action parameters
 				"title": map[string]interface{}{
 					"type":        "string",
-					"description": "Task title",
+					"description": i18n.TParam(lang, "ai_title"),
 				},
 				"description": map[string]interface{}{
 					"type":        "string",
-					"description": "Task description",
+					"description": i18n.TParam(lang, "ai_description"),
 				},
 				"tags": map[string]interface{}{
 					"type":        "array",
-					"description": "Task tags",
+					"description": i18n.TParam(lang, "ai_tags"),
 					"items": map[string]interface{}{
 						"type": "string",
 					},
@@ -849,11 +849,11 @@ func (tr *ToolRegistry) registerUnifiedTools(lang string) {
 				// Search action parameters
 				"query": map[string]interface{}{
 					"type":        "string",
-					"description": "Search query for semantic search",
+					"description": i18n.TParam(lang, "ai_query"),
 				},
 				"limit": map[string]interface{}{
 					"type":        "number",
-					"description": "Maximum results to return",
+					"description": i18n.TParam(lang, "ai_limit"),
 				},
 			},
 			Required: []string{"action"},
