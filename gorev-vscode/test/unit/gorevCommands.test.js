@@ -32,14 +32,6 @@ function treeItem(task = TASK) {
   });
 }
 
-function requests(mockAxios, method, url) {
-  return mockAxios.history[method].filter((request) => request.url === url);
-}
-
-function bodies(mockAxios, method, url) {
-  return requests(mockAxios, method, url).map((request) => JSON.parse(request.data));
-}
-
 suite('GorevCommands Test Suite', () => {
   let helper;
   let sandbox;
@@ -131,7 +123,7 @@ suite('GorevCommands Test Suite', () => {
         vscode.window.createWebviewPanel.firstCall.args[1],
         ENGLISH['taskDetail.taskTitle'].replace('{0}', 'Release notes')
       );
-      assert.strictEqual(requests(mockAxios, 'get', '/tasks/t1').length, 1);
+      assert.strictEqual(TestHelper.sent(mockAxios, 'get', '/tasks/t1').length, 1);
     });
 
     test('leaves a failing load to the panel to report', async () => {
@@ -154,7 +146,10 @@ suite('GorevCommands Test Suite', () => {
 
       await commands.get(COMMANDS.UPDATE_TASK_STATUS)(treeItem());
 
-      assert.deepStrictEqual(bodies(mockAxios, 'put', '/tasks/t1'), [{ durum: 'devam_ediyor' }]);
+      assert.deepStrictEqual(
+        TestHelper.sent(mockAxios, 'put', '/tasks/t1').map(([, body]) => body),
+        [{ durum: 'devam_ediyor' }]
+      );
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
         [ENGLISH['success.taskStatusUpdated']],
       ]);
@@ -206,10 +201,7 @@ suite('GorevCommands Test Suite', () => {
 
       await commands.get(COMMANDS.DELETE_TASK)(treeItem());
 
-      assert.deepStrictEqual(
-        mockAxios.history.delete.map((request) => request.url),
-        ['/tasks/t1']
-      );
+      assert.deepStrictEqual(TestHelper.sentUrls(mockAxios, 'delete'), ['/tasks/t1']);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
         [ENGLISH['success.taskDeleted']],
       ]);
@@ -250,9 +242,10 @@ suite('GorevCommands Test Suite', () => {
 
       await commands.get(COMMANDS.CREATE_SUBTASK)(treeItem());
 
-      assert.deepStrictEqual(bodies(mockAxios, 'post', '/tasks/t1/subtasks'), [
-        { title: 'Draft the notes', description: 'First pass', priority: 'yuksek' },
-      ]);
+      assert.deepStrictEqual(
+        TestHelper.sent(mockAxios, 'post', '/tasks/t1/subtasks').map(([, body]) => body),
+        [{ title: 'Draft the notes', description: 'First pass', priority: 'yuksek' }]
+      );
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
         [ENGLISH['success.subtaskCreated']],
       ]);
@@ -267,7 +260,11 @@ suite('GorevCommands Test Suite', () => {
 
       await commands.get(COMMANDS.CREATE_SUBTASK)(treeItem());
 
-      assert.strictEqual(bodies(mockAxios, 'post', '/tasks/t1/subtasks')[0].description, '');
+      assert.strictEqual(
+        TestHelper.sent(mockAxios, 'post', '/tasks/t1/subtasks').map(([, body]) => body)[0]
+          .description,
+        ''
+      );
     });
 
     test('creates nothing when no priority is picked', async () => {
@@ -304,9 +301,10 @@ suite('GorevCommands Test Suite', () => {
         options.items.map((item) => item.label),
         [ENGLISH['parent.noParent'], 'Same project']
       );
-      assert.deepStrictEqual(bodies(mockAxios, 'put', '/tasks/t1/parent'), [
-        { new_parent_id: 't3' },
-      ]);
+      assert.deepStrictEqual(
+        TestHelper.sent(mockAxios, 'put', '/tasks/t1/parent').map(([, body]) => body),
+        [{ new_parent_id: 't3' }]
+      );
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
         [ENGLISH['success.parentChanged']],
       ]);
@@ -320,7 +318,10 @@ suite('GorevCommands Test Suite', () => {
 
       await commands.get(COMMANDS.CHANGE_PARENT)(treeItem());
 
-      assert.deepStrictEqual(bodies(mockAxios, 'put', '/tasks/t1/parent'), [{ new_parent_id: '' }]);
+      assert.deepStrictEqual(
+        TestHelper.sent(mockAxios, 'put', '/tasks/t1/parent').map(([, body]) => body),
+        [{ new_parent_id: '' }]
+      );
     });
 
     test('refreshes the detail panel of the task when it is open', async () => {
@@ -339,7 +340,7 @@ suite('GorevCommands Test Suite', () => {
       await commands.get(COMMANDS.CHANGE_PARENT)({ task: treeItem().task });
       panel.didDispose?.();
 
-      assert.strictEqual(requests(mockAxios, 'get', '/tasks/t1').length, 1);
+      assert.strictEqual(TestHelper.sent(mockAxios, 'get', '/tasks/t1').length, 1);
     });
 
     test('does nothing when the pick is dismissed', async () => {
@@ -368,7 +369,10 @@ suite('GorevCommands Test Suite', () => {
 
       await commands.get(COMMANDS.REMOVE_PARENT)(treeItem());
 
-      assert.deepStrictEqual(bodies(mockAxios, 'put', '/tasks/t1/parent'), [{ new_parent_id: '' }]);
+      assert.deepStrictEqual(
+        TestHelper.sent(mockAxios, 'put', '/tasks/t1/parent').map(([, body]) => body),
+        [{ new_parent_id: '' }]
+      );
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
         [ENGLISH['success.taskIsRootNow']],
       ]);
@@ -406,9 +410,10 @@ suite('GorevCommands Test Suite', () => {
         ['○ Other project', '✓ Done already']
       );
       assert.strictEqual(options.items[1].description, ENGLISH['status.completed']);
-      assert.deepStrictEqual(bodies(mockAxios, 'post', '/tasks/t1/dependencies'), [
-        { kaynak_id: 't4', baglanti_tipi: 'bagimli' },
-      ]);
+      assert.deepStrictEqual(
+        TestHelper.sent(mockAxios, 'post', '/tasks/t1/dependencies').map(([, body]) => body),
+        [{ kaynak_id: 't4', baglanti_tipi: 'bagimli' }]
+      );
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
         [ENGLISH['success.dependencyAdded']],
       ]);

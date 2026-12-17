@@ -26,10 +26,6 @@ function idFactory(prefix) {
   };
 }
 
-function json(request) {
-  return JSON.parse(request.data);
-}
-
 /** The id the task factory hands out for the task created at `index` */
 function taskId(index) {
   return `0000000b-0000-4000-8000-${(index + 1).toString(16).padStart(12, '0')}`;
@@ -93,31 +89,27 @@ suite('TestDataSeeder Test Suite', () => {
 
       await seeder.seedTestData();
 
-      const projectIds = mockAxios.history.post
-        .filter((request) => request.url === '/projects')
-        .map((request) => json(request).isim);
+      const posts = TestHelper.sent(mockAxios, 'post');
+      const projectIds = TestHelper.sent(mockAxios, 'post', '/projects').map(
+        ([, body]) => body.isim
+      );
       assert.strictEqual(projectIds.length, 5);
       assert(projectIds.includes('🔧 Backend API'));
       assert.deepStrictEqual(
-        mockAxios.history.put
-          .filter((request) => request.url.endsWith('/activate'))
-          .map((request) => request.url),
+        TestHelper.sentUrls(mockAxios, 'put').filter((url) => url.endsWith('/activate')),
         ['/projects/0000000a-0000-4000-8000-000000000001/activate']
       );
 
-      const createdTasks = mockAxios.history.post.filter((r) => r.url === '/tasks/from-template');
+      const createdTasks = TestHelper.sent(mockAxios, 'post', '/tasks/from-template');
       assert(createdTasks.length > 10);
-      for (const request of createdTasks) {
-        const body = json(request);
+      for (const [, body] of createdTasks) {
         assert(TEMPLATES.some((template) => template.id === body.template_id));
         assert.strictEqual(typeof body.degerler, 'object');
       }
 
       // Dependencies between the first tasks, in creation order
       assert.deepStrictEqual(
-        mockAxios.history.post
-          .filter((request) => request.url.endsWith('/dependencies'))
-          .map((request) => [request.url, json(request)]),
+        posts.filter(([url]) => url.endsWith('/dependencies')),
         [
           [`/tasks/${taskId(4)}/dependencies`, { kaynak_id: taskId(0), baglanti_tipi: 'blocks' }],
           [`/tasks/${taskId(5)}/dependencies`, { kaynak_id: taskId(4), baglanti_tipi: 'blocks' }],
@@ -129,9 +121,9 @@ suite('TestDataSeeder Test Suite', () => {
       );
 
       // Statuses of the tasks at the indexes the seeder picks
-      const statusUpdates = mockAxios.history.put
-        .filter((request) => /^\/tasks\/[^/]+$/.test(request.url) && json(request).durum)
-        .map((request) => [request.url, json(request).durum]);
+      const statusUpdates = TestHelper.sent(mockAxios, 'put')
+        .filter(([url, body]) => /^\/tasks\/[^/]+$/.test(url) && body.durum)
+        .map(([url, body]) => [url, body.durum]);
       assert.deepStrictEqual(statusUpdates, [
         [`/tasks/${taskId(1)}`, 'devam_ediyor'],
         [`/tasks/${taskId(4)}`, 'devam_ediyor'],
@@ -140,14 +132,14 @@ suite('TestDataSeeder Test Suite', () => {
         [`/tasks/${taskId(10)}`, 'tamamlandi'],
       ]);
 
-      const subtasks = mockAxios.history.post.filter((r) => r.url.endsWith('/subtasks'));
+      const subtasks = posts.filter(([url]) => url.endsWith('/subtasks'));
       assert(subtasks.length > 3);
-      for (const request of subtasks) {
+      for (const [url, body] of subtasks) {
         // Under a task, or under the first subtask for a nested one
-        assert(/^\/tasks\/0000000[bc]-/.test(request.url));
-        assert.strictEqual(typeof json(request).title, 'string');
+        assert(/^\/tasks\/0000000[bc]-/.test(url));
+        assert.strictEqual(typeof body.title, 'string');
       }
-      assert(subtasks.some((request) => request.url.startsWith('/tasks/0000000c-')));
+      assert(subtasks.some(([url]) => url.startsWith('/tasks/0000000c-')));
 
       // One report per stage of the seeding, the last one saying so
       assert.strictEqual(progress.report.callCount, 10);
@@ -202,10 +194,11 @@ suite('TestDataSeeder Test Suite', () => {
 
       await seeder.clearTestData();
 
-      assert.deepStrictEqual(
-        mockAxios.history.delete.map((request) => request.url),
-        ['/tasks/a1', '/tasks/b2', '/tasks/c3']
-      );
+      assert.deepStrictEqual(TestHelper.sentUrls(mockAxios, 'delete'), [
+        '/tasks/a1',
+        '/tasks/b2',
+        '/tasks/c3',
+      ]);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
         [ENGLISH['testData.cleared']],
       ]);
@@ -222,10 +215,7 @@ suite('TestDataSeeder Test Suite', () => {
 
       await seeder.clearTestData();
 
-      assert.deepStrictEqual(
-        mockAxios.history.delete.map((request) => request.url),
-        ['/tasks/a1', '/tasks/b2']
-      );
+      assert.deepStrictEqual(TestHelper.sentUrls(mockAxios, 'delete'), ['/tasks/a1', '/tasks/b2']);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
         [ENGLISH['testData.cleared']],
       ]);

@@ -231,10 +231,7 @@ suite('TemplateCommands Test Suite', () => {
       assert.deepStrictEqual(helper.stubs.showWarningMessage.args, [
         [ENGLISH['template.initConfirm'], { modal: true }, ENGLISH['template.initConfirmYes']],
       ]);
-      assert.deepStrictEqual(
-        mockAxios.history.post.map((request) => [request.url, JSON.parse(request.data)]),
-        [['/api/v1/template/init', {}]]
-      );
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'post'), [['/api/v1/template/init', {}]]);
       assert(providers.templateTreeProvider.refresh.calledOnce);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
         [ENGLISH['template.defaultsLoaded']],

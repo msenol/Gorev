@@ -77,10 +77,9 @@ suite('ProjeCommands Test Suite', () => {
 
       await commands.get(COMMANDS.CREATE_PROJECT)();
 
-      assert.deepStrictEqual(
-        mockAxios.history.post.map((request) => [request.url, JSON.parse(request.data)]),
-        [['/projects', { isim: 'Web', tanim: 'The site' }]]
-      );
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'post'), [
+        ['/projects', { isim: 'Web', tanim: 'The site' }],
+      ]);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
         [ENGLISH['project.createdSuccess']],
       ]);
@@ -117,10 +116,7 @@ suite('ProjeCommands Test Suite', () => {
 
       await commands.get(COMMANDS.SET_ACTIVE_PROJECT)(projectItem(WEB));
 
-      assert.deepStrictEqual(
-        mockAxios.history.put.map((r) => r.url),
-        ['/projects/p1/activate']
-      );
+      assert.deepStrictEqual(TestHelper.sentUrls(mockAxios, 'put'), ['/projects/p1/activate']);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
         [ENGLISH['project.nowActive'].replace('{0}', 'Web')],
       ]);
@@ -141,10 +137,7 @@ suite('ProjeCommands Test Suite', () => {
           { placeHolder: ENGLISH['project.alreadyActivePrompt'] },
         ],
       ]);
-      assert.deepStrictEqual(
-        mockAxios.history.delete.map((r) => r.url),
-        ['/active-project']
-      );
+      assert.deepStrictEqual(TestHelper.sentUrls(mockAxios, 'delete'), ['/active-project']);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
         [ENGLISH['project.deactivated']],
       ]);
@@ -176,10 +169,7 @@ suite('ProjeCommands Test Suite', () => {
         ]
       );
       assert.strictEqual(options.placeHolder, ENGLISH['project.selectToActivate']);
-      assert.deepStrictEqual(
-        mockAxios.history.put.map((r) => r.url),
-        ['/projects/p2/activate']
-      );
+      assert.deepStrictEqual(TestHelper.sentUrls(mockAxios, 'put'), ['/projects/p2/activate']);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
         [ENGLISH['project.nowActive'].replace('{0}', 'API')],
       ]);

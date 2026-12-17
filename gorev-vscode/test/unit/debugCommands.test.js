@@ -74,10 +74,7 @@ suite('DebugCommands Test Suite', () => {
 
       await commands.get('gorev.debug.seedTestData')();
 
-      assert.deepStrictEqual(
-        mockAxios.history.get.map((request) => request.url),
-        ['/templates']
-      );
+      assert.deepStrictEqual(TestHelper.sentUrls(mockAxios, 'get'), ['/templates']);
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
         [
           ENGLISH['testData.failed'].replace(
@@ -113,10 +110,7 @@ suite('DebugCommands Test Suite', () => {
 
       await commands.get('gorev.debug.clearTestData')();
 
-      assert.deepStrictEqual(
-        mockAxios.history.delete.map((request) => request.url),
-        ['/tasks/a1', '/tasks/b2']
-      );
+      assert.deepStrictEqual(TestHelper.sentUrls(mockAxios, 'delete'), ['/tasks/a1', '/tasks/b2']);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
         [ENGLISH['testData.cleared']],
       ]);

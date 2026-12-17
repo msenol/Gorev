@@ -47,6 +47,22 @@ class TestHelper {
     return `${date.getFullYear()}-${part(date.getMonth() + 1)}-${part(date.getDate())}`;
   }
 
+  /**
+   * The requests the extension sent with `method` (get, post, put, ...),
+   * one [url, body] per request, the body parsed and undefined when none
+   * was sent. `url` keeps the requests to one endpoint.
+   */
+  static sent(mockAxios, method, url) {
+    return mockAxios.history[method]
+      .filter((request) => !url || request.url === url)
+      .map((request) => [request.url, request.data ? JSON.parse(request.data) : undefined]);
+  }
+
+  /** The urls of the requests the extension sent with `method` */
+  static sentUrls(mockAxios, method) {
+    return mockAxios.history[method].map((request) => request.url);
+  }
+
   constructor() {
     this.sandbox = sinon.createSandbox();
     this.stubs = {};

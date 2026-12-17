@@ -56,11 +56,6 @@ const TASK = {
   bagimliliklar: undefined,
 };
 
-function sent(mockAxios, method, index = 0) {
-  const request = mockAxios.history[method][index];
-  return [request.url, request.data ? JSON.parse(request.data) : undefined];
-}
-
 suite('ApiClient Test Suite', () => {
   let helper;
   let client;
@@ -85,7 +80,7 @@ suite('ApiClient Test Suite', () => {
 
       assert.strictEqual(client.isConnected(), true);
       assert.deepStrictEqual(events, ['connected']);
-      assert.deepStrictEqual(sent(mockAxios, 'get'), ['/health', undefined]);
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'get')[0], ['/health', undefined]);
     });
 
     test('does not connect to a server that answers but is not healthy', async () => {
@@ -140,7 +135,7 @@ suite('ApiClient Test Suite', () => {
 
       assert.strictEqual(result.success, true);
       assert.deepStrictEqual(result.data, [TASK]);
-      assert.deepStrictEqual(sent(mockAxios, 'get'), [
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'get')[0], [
         '/tasks?durum=beklemede&limit=10',
         undefined,
       ]);
@@ -151,7 +146,7 @@ suite('ApiClient Test Suite', () => {
 
       await client.getTasks({ tum_projeler: true });
 
-      assert.strictEqual(sent(mockAxios, 'get')[0], '/tasks?tum_projeler=true');
+      assert.strictEqual(TestHelper.sent(mockAxios, 'get')[0][0], '/tasks?tum_projeler=true');
     });
 
     test('loads one task', async () => {
@@ -171,7 +166,7 @@ suite('ApiClient Test Suite', () => {
       });
 
       assert.deepStrictEqual(result.data?.id, 't1');
-      assert.deepStrictEqual(sent(mockAxios, 'post'), [
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'post')[0], [
         '/tasks/from-template',
         { template_id: 'tpl-bug', degerler: { hata: 'Login fails' } },
       ]);
@@ -182,7 +177,10 @@ suite('ApiClient Test Suite', () => {
 
       await client.updateTask('t1', { durum: 'tamamlandi' });
 
-      assert.deepStrictEqual(sent(mockAxios, 'put'), ['/tasks/t1', { durum: 'tamamlandi' }]);
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put')[0], [
+        '/tasks/t1',
+        { durum: 'tamamlandi' },
+      ]);
     });
 
     test('deletes a task', async () => {
@@ -190,7 +188,7 @@ suite('ApiClient Test Suite', () => {
 
       await client.deleteTask('t1');
 
-      assert.deepStrictEqual(sent(mockAxios, 'delete'), ['/tasks/t1', undefined]);
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'delete')[0], ['/tasks/t1', undefined]);
     });
 
     test('creates a subtask with the field names of the server', async () => {
@@ -204,7 +202,7 @@ suite('ApiClient Test Suite', () => {
         etiketler: 'a,b',
       });
 
-      assert.deepStrictEqual(sent(mockAxios, 'post'), [
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'post')[0], [
         '/tasks/t1/subtasks',
         {
           title: 'Child',
@@ -222,13 +220,10 @@ suite('ApiClient Test Suite', () => {
       await client.changeParent('t1', 'p9');
       await client.changeParent('t1', '');
 
-      assert.deepStrictEqual(
-        mockAxios.history.put.map((r) => [r.url, JSON.parse(r.data)]),
-        [
-          ['/tasks/t1/parent', { new_parent_id: 'p9' }],
-          ['/tasks/t1/parent', { new_parent_id: '' }],
-        ]
-      );
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put'), [
+        ['/tasks/t1/parent', { new_parent_id: 'p9' }],
+        ['/tasks/t1/parent', { new_parent_id: '' }],
+      ]);
     });
 
     test('loads the hierarchy of a task', async () => {
@@ -264,11 +259,14 @@ suite('ApiClient Test Suite', () => {
       await client.addDependency('t1', { kaynak_id: 's1', baglanti_tipi: 'bagimli' });
       await client.removeDependency('t1', 's1');
 
-      assert.deepStrictEqual(sent(mockAxios, 'post'), [
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'post')[0], [
         '/tasks/t1/dependencies',
         { kaynak_id: 's1', baglanti_tipi: 'bagimli' },
       ]);
-      assert.deepStrictEqual(sent(mockAxios, 'delete'), ['/tasks/t1/dependencies/s1', undefined]);
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'delete')[0], [
+        '/tasks/t1/dependencies/s1',
+        undefined,
+      ]);
     });
 
     test('lists the dependencies of a task as the server sends them', async () => {
@@ -299,17 +297,23 @@ suite('ApiClient Test Suite', () => {
 
       assert.deepStrictEqual(listed.data, [API_PROJECT]);
       assert.strictEqual(created.data.id, 'p1');
-      assert.deepStrictEqual(sent(mockAxios, 'post'), [
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'post')[0], [
         '/projects',
         { isim: 'Web', tanim: 'Site' },
       ]);
-      assert.deepStrictEqual(sent(mockAxios, 'put'), ['/projects/p1/activate', undefined]);
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put')[0], [
+        '/projects/p1/activate',
+        undefined,
+      ]);
       assert.strictEqual(active.data.name, 'Web');
-      assert.deepStrictEqual(
-        mockAxios.history.get.map((r) => r.url),
-        ['/projects', '/active-project']
-      );
-      assert.deepStrictEqual(sent(mockAxios, 'delete'), ['/active-project', undefined]);
+      assert.deepStrictEqual(TestHelper.sentUrls(mockAxios, 'get'), [
+        '/projects',
+        '/active-project',
+      ]);
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'delete')[0], [
+        '/active-project',
+        undefined,
+      ]);
     });
   });
 
@@ -332,7 +336,7 @@ suite('ApiClient Test Suite', () => {
           ['tpl-doc', []],
         ]
       );
-      assert.strictEqual(sent(mockAxios, 'get')[0], '/templates');
+      assert.strictEqual(TestHelper.sent(mockAxios, 'get')[0][0], '/templates');
     });
 
     test('filters the templates by category', async () => {
@@ -340,7 +344,10 @@ suite('ApiClient Test Suite', () => {
 
       await client.getTemplates('development & ops');
 
-      assert.strictEqual(sent(mockAxios, 'get')[0], '/templates?kategori=development%20%26%20ops');
+      assert.strictEqual(
+        TestHelper.sent(mockAxios, 'get')[0][0],
+        '/templates?kategori=development%20%26%20ops'
+      );
     });
   });
 
@@ -377,7 +384,10 @@ suite('ApiClient Test Suite', () => {
 
       await client.callTool('gorev_guncelle', { id: 't1', durum: 'tamamlandi' });
 
-      assert.deepStrictEqual(sent(mockAxios, 'put'), ['/tasks/t1', { durum: 'tamamlandi' }]);
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put')[0], [
+        '/tasks/t1',
+        { durum: 'tamamlandi' },
+      ]);
     });
 
     test('proje_olustur creates the project and returns it as text', async () => {
@@ -385,7 +395,7 @@ suite('ApiClient Test Suite', () => {
 
       const result = await client.callTool('proje_olustur', { isim: 'Web' });
 
-      assert.deepStrictEqual(sent(mockAxios, 'post'), ['/projects', { isim: 'Web' }]);
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'post')[0], ['/projects', { isim: 'Web' }]);
       assert(result.content[0].text.includes('"id": "p1"'));
     });
 

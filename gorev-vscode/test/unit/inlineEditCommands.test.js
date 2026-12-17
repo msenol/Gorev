@@ -19,10 +19,6 @@ function treeItem(id = 't1', baslik = 'Release notes') {
   });
 }
 
-function puts(mockAxios) {
-  return mockAxios.history.put.map((request) => [request.url, JSON.parse(request.data)]);
-}
-
 suite('InlineEditCommands Test Suite', () => {
   let helper;
   let sandbox;
@@ -73,7 +69,9 @@ suite('InlineEditCommands Test Suite', () => {
       await commands.get(COMMANDS.EDIT_TASK_TITLE)(treeItem());
 
       assert.strictEqual(helper.stubs.showInputBox.firstCall.args[0].value, 'Release notes');
-      assert.deepStrictEqual(puts(mockAxios), [['/tasks/t1', { baslik: 'New title' }]]);
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put'), [
+        ['/tasks/t1', { baslik: 'New title' }],
+      ]);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
         [ENGLISH['inlineEdit.taskTitleUpdated']],
       ]);
@@ -105,7 +103,9 @@ suite('InlineEditCommands Test Suite', () => {
 
       await commands.get(COMMANDS.EDIT_TASK_TITLE)();
 
-      assert.deepStrictEqual(puts(mockAxios), [['/tasks/t9', { baslik: 'Renamed' }]]);
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put'), [
+        ['/tasks/t9', { baslik: 'Renamed' }],
+      ]);
     });
 
     for (const [selected, name] of [
@@ -133,7 +133,9 @@ suite('InlineEditCommands Test Suite', () => {
 
       await commands.get(COMMANDS.QUICK_STATUS_CHANGE)(treeItem());
 
-      assert.deepStrictEqual(puts(mockAxios), [['/tasks/t1', { durum: 'tamamlandi' }]]);
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put'), [
+        ['/tasks/t1', { durum: 'tamamlandi' }],
+      ]);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
         [ENGLISH['inlineEdit.taskStatusUpdated']],
       ]);
@@ -181,7 +183,9 @@ suite('InlineEditCommands Test Suite', () => {
 
       await commands.get(COMMANDS.QUICK_PRIORITY_CHANGE)(treeItem());
 
-      assert.deepStrictEqual(puts(mockAxios), [['/tasks/t1', { oncelik: 'yuksek' }]]);
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put'), [
+        ['/tasks/t1', { oncelik: 'yuksek' }],
+      ]);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
         [ENGLISH['inlineEdit.taskPriorityUpdated']],
       ]);
@@ -197,7 +201,9 @@ suite('InlineEditCommands Test Suite', () => {
       await commands.get(COMMANDS.QUICK_DATE_CHANGE)(treeItem());
 
       assert.strictEqual(helper.stubs.showInputBox.firstCall.args[0].value, '2026-06-30');
-      assert.deepStrictEqual(puts(mockAxios), [['/tasks/t1', { son_tarih: '2026-07-01' }]]);
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put'), [
+        ['/tasks/t1', { son_tarih: '2026-07-01' }],
+      ]);
       assert(tree.refresh.calledOnce);
     });
   });
@@ -210,7 +216,9 @@ suite('InlineEditCommands Test Suite', () => {
 
       await commands.get(COMMANDS.DETAILED_EDIT)(treeItem());
 
-      assert.deepStrictEqual(puts(mockAxios), [['/tasks/t1', { baslik: 'New title' }]]);
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put'), [
+        ['/tasks/t1', { baslik: 'New title' }],
+      ]);
       assert(tree.refresh.calledOnce);
     });
 

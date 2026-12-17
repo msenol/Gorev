@@ -18,13 +18,6 @@ function labels(items) {
   return items.map((item) => item.label);
 }
 
-function updatedStatuses(mockAxios) {
-  return mockAxios.history.put.map((request) => ({
-    url: request.url,
-    body: JSON.parse(request.data),
-  }));
-}
-
 suite('EnhancedGorevCommands Test Suite', () => {
   let helper;
   let sandbox;
@@ -391,10 +384,13 @@ suite('EnhancedGorevCommands Test Suite', () => {
 
       await commands.get(COMMANDS.BULK_UPDATE_STATUS)();
 
-      assert.deepStrictEqual(updatedStatuses(mockAxios), [
-        { url: '/tasks/a', body: { durum: 'devam_ediyor' } },
-        { url: '/tasks/b', body: { durum: 'devam_ediyor' } },
-      ]);
+      assert.deepStrictEqual(
+        TestHelper.sent(mockAxios, 'put').map(([url, body]) => ({ url, body })),
+        [
+          { url: '/tasks/a', body: { durum: 'devam_ediyor' } },
+          { url: '/tasks/b', body: { durum: 'devam_ediyor' } },
+        ]
+      );
       // The increment of a report adds up, so every task counts the same
       assert.deepStrictEqual(progress.report.args, [
         [{ increment: 50, message: '1/2' }],
@@ -474,10 +470,7 @@ suite('EnhancedGorevCommands Test Suite', () => {
 
       await commands.get(COMMANDS.BULK_DELETE)();
 
-      assert.deepStrictEqual(
-        mockAxios.history.delete.map((request) => request.url),
-        ['/tasks/a', '/tasks/b']
-      );
+      assert.deepStrictEqual(TestHelper.sentUrls(mockAxios, 'delete'), ['/tasks/a', '/tasks/b']);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
         [ENGLISH['bulk.deletedTasks'].replace('{0}', '2')],
       ]);

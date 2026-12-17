@@ -28,10 +28,6 @@ const EMPTY_HIERARCHY = {
   progress_percentage: 0,
 };
 
-function putBodies(mockAxios) {
-  return mockAxios.history.put.map((request) => JSON.parse(request.data));
-}
-
 suite('TaskDetailPanel Test Suite', () => {
   let helper;
   let sandbox;
@@ -83,10 +79,11 @@ suite('TaskDetailPanel Test Suite', () => {
       await TaskDetailPanel.createOrShow(client, other, vscode.Uri.file(TestHelper.EXTENSION_ROOT));
 
       assert(panel.webview.html.includes('Other'));
-      assert.deepStrictEqual(
-        mockAxios.history.get.map((request) => request.url),
-        ['/tasks/t2', '/tasks/t2/hierarchy', '/tasks/t2/dependencies']
-      );
+      assert.deepStrictEqual(TestHelper.sentUrls(mockAxios, 'get'), [
+        '/tasks/t2',
+        '/tasks/t2/hierarchy',
+        '/tasks/t2/dependencies',
+      ]);
     });
 
     test('refreshIfOpen() reloads the open task only for its id', async () => {
@@ -94,10 +91,11 @@ suite('TaskDetailPanel Test Suite', () => {
       assert.strictEqual(mockAxios.history.get.length, 0);
 
       await TaskDetailPanel.refreshIfOpen('t1');
-      assert.deepStrictEqual(
-        mockAxios.history.get.map((request) => request.url),
-        ['/tasks/t1', '/tasks/t1/hierarchy', '/tasks/t1/dependencies']
-      );
+      assert.deepStrictEqual(TestHelper.sentUrls(mockAxios, 'get'), [
+        '/tasks/t1',
+        '/tasks/t1/hierarchy',
+        '/tasks/t1/dependencies',
+      ]);
     });
 
     test('marks the due date badge of an overdue task, and of one due today', async () => {
@@ -143,7 +141,10 @@ suite('TaskDetailPanel Test Suite', () => {
 
       await panel.onMessage({ command: 'updateTitle', title: 'New title' });
 
-      assert.deepStrictEqual(putBodies(mockAxios), [{ baslik: 'New title' }]);
+      assert.deepStrictEqual(
+        TestHelper.sent(mockAxios, 'put').map(([, body]) => body),
+        [{ baslik: 'New title' }]
+      );
       assert(stubs.showInformationMessage.calledOnceWithExactly(ENGLISH['taskDetail.taskUpdated']));
     });
 
@@ -152,7 +153,10 @@ suite('TaskDetailPanel Test Suite', () => {
 
       await panel.onMessage({ command: 'updateDescription', description: 'Longer text' });
 
-      assert.deepStrictEqual(putBodies(mockAxios), [{ aciklama: 'Longer text' }]);
+      assert.deepStrictEqual(
+        TestHelper.sent(mockAxios, 'put').map(([, body]) => body),
+        [{ aciklama: 'Longer text' }]
+      );
     });
 
     test('addTag adds the tag to the tags of the task', async () => {
@@ -160,7 +164,10 @@ suite('TaskDetailPanel Test Suite', () => {
 
       await panel.onMessage({ command: 'addTag', tag: 'docs' });
 
-      assert.deepStrictEqual(putBodies(mockAxios), [{ etiketler: 'docs' }]);
+      assert.deepStrictEqual(
+        TestHelper.sent(mockAxios, 'put').map(([, body]) => body),
+        [{ etiketler: 'docs' }]
+      );
     });
 
     test('updateStatus asks for the status, saves it and reloads the panel', async () => {
@@ -173,7 +180,10 @@ suite('TaskDetailPanel Test Suite', () => {
         stubs.showQuickPick.firstCall.args[0].map((option) => option.value),
         ['beklemede', 'devam_ediyor', 'tamamlandi']
       );
-      assert.deepStrictEqual(putBodies(mockAxios), [{ durum: 'devam_ediyor' }]);
+      assert.deepStrictEqual(
+        TestHelper.sent(mockAxios, 'put').map(([, body]) => body),
+        [{ durum: 'devam_ediyor' }]
+      );
     });
 
     test('updateStatus does nothing when the picker is dismissed', async () => {

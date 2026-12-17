@@ -271,10 +271,10 @@ suite('TreeProviders Test Suite', () => {
     test('loads the projects and tasks of the API and groups them by status', async () => {
       const items = await provider.getChildren();
 
-      assert.deepStrictEqual(
-        mockAxios.history.get.map((request) => request.url),
-        ['/projects', '/tasks?limit=100&offset=0&tum_projeler=true']
-      );
+      assert.deepStrictEqual(TestHelper.sentUrls(mockAxios, 'get'), [
+        '/projects',
+        '/tasks?limit=100&offset=0&tum_projeler=true',
+      ]);
       assert.deepStrictEqual(
         items.map((item) => item.label),
         ['Devam Ediyor', 'Beklemede']

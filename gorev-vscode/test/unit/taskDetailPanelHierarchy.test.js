@@ -71,7 +71,7 @@ suite('TaskDetailPanelHierarchy Test Suite', () => {
 
   test('loads the task, its hierarchy and its dependencies from the API', () => {
     assert.deepStrictEqual(
-      [...new Set(mockAxios.history.get.map((request) => request.url))],
+      [...new Set(TestHelper.sentUrls(mockAxios, 'get'))],
       ['/tasks/t1', '/tasks/t1/hierarchy', '/tasks/t1/dependencies']
     );
   });

@@ -28,10 +28,6 @@ const STATUS_GROUP = item(undefined, 'devam_ediyor');
 const PRIORITY_GROUP = item(undefined, 'yuksek');
 const PROJECT_GROUP = item(undefined, 'p2');
 
-function putBody(mockAxios) {
-  return JSON.parse(mockAxios.history.put[0].data);
-}
-
 suite('DragDropController Test Suite', () => {
   let helper;
   let sandbox;
@@ -151,7 +147,7 @@ suite('DragDropController Test Suite', () => {
 
       await controller.handleDrop(STATUS_GROUP, await dragged(item(task('a'))), undefined);
 
-      assert.deepStrictEqual(putBody(mockAxios), { durum: 'devam_ediyor' });
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put')[0][1], { durum: 'devam_ediyor' });
       assert(stubs.showErrorMessage.notCalled);
       assert(stubs.showInformationMessage.notCalled);
     });
@@ -172,7 +168,7 @@ suite('DragDropController Test Suite', () => {
 
       await controller.handleDrop(PRIORITY_GROUP, await dragged(item(task('a'))), undefined);
 
-      assert.deepStrictEqual(putBody(mockAxios), { oncelik: 'yuksek' });
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put')[0][1], { oncelik: 'yuksek' });
     });
 
     test('moves a task to the project of a project group, or out of any project', async () => {
@@ -191,7 +187,7 @@ suite('DragDropController Test Suite', () => {
       );
 
       assert.deepStrictEqual(
-        mockAxios.history.put.map((request) => JSON.parse(request.data)),
+        TestHelper.sent(mockAxios, 'put').map(([, body]) => body),
         [{ proje_id: 'p2' }, { proje_id: '' }]
       );
       assert.strictEqual(stubs.showInformationMessage.callCount, 2);
@@ -221,7 +217,7 @@ suite('DragDropController Test Suite', () => {
         options.map((option) => option.value),
         ['make_subtask', 'create_dependency']
       );
-      assert.deepStrictEqual(putBody(mockAxios), { new_parent_id: 'b' });
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put')[0][1], { new_parent_id: 'b' });
       assert(
         stubs.showInformationMessage.calledOnceWithExactly(
           ENGLISH['dragDrop.nowSubtaskOf'].replace('{0}', 'Task a').replace('{1}', 'Task b')
@@ -266,7 +262,7 @@ suite('DragDropController Test Suite', () => {
         undefined
       );
 
-      assert.deepStrictEqual(putBody(mockAxios), { new_parent_id: '' });
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put')[0][1], { new_parent_id: '' });
       assert(
         stubs.showInformationMessage.calledOnceWithExactly(
           ENGLISH['dragDrop.nowRootTask'].replace('{0}', 'Task a')
@@ -311,10 +307,7 @@ suite('DragDropController Test Suite', () => {
         undefined
       );
 
-      assert.deepStrictEqual(
-        mockAxios.history.put.map((request) => request.url),
-        ['/tasks/a', '/tasks/b']
-      );
+      assert.deepStrictEqual(TestHelper.sentUrls(mockAxios, 'put'), ['/tasks/a', '/tasks/b']);
       // One share per operation: the bar is full after the last one, not beyond
       assert.deepStrictEqual(report.args, [[{ increment: 50 }], [{ increment: 50 }]]);
       assert(

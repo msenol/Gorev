@@ -13,10 +13,6 @@ const TASK = {
   oncelik: 'orta',
 };
 
-function putBody(mockAxios) {
-  return JSON.parse(mockAxios.history.put[0].data);
-}
-
 suite('InlineEditProvider Test Suite', () => {
   let helper;
   let sandbox;
@@ -61,7 +57,7 @@ suite('InlineEditProvider Test Suite', () => {
         ENGLISH['inlineEdit.taskTitleTooLong']
       );
       assert.strictEqual(options.validateInput('Fine'), null);
-      assert.deepStrictEqual(putBody(mockAxios), { baslik: 'New title' });
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put')[0][1], { baslik: 'New title' });
       assert(
         stubs.showInformationMessage.calledOnceWithExactly(ENGLISH['inlineEdit.taskTitleUpdated'])
       );
@@ -111,7 +107,7 @@ suite('InlineEditProvider Test Suite', () => {
         options.title,
         ENGLISH['inlineEdit.changeStatusFor'].replace('{0}', TASK.baslik)
       );
-      assert.deepStrictEqual(putBody(mockAxios), { durum: 'devam_ediyor' });
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put')[0][1], { durum: 'devam_ediyor' });
       assert(
         stubs.showInformationMessage.calledOnceWithExactly(ENGLISH['inlineEdit.taskStatusUpdated'])
       );
@@ -158,7 +154,7 @@ suite('InlineEditProvider Test Suite', () => {
         ['yuksek', 'orta', 'dusuk']
       );
       assert.strictEqual(items[1].description, ENGLISH['inlineEdit.currentPriority']);
-      assert.deepStrictEqual(putBody(mockAxios), { oncelik: 'yuksek' });
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put')[0][1], { oncelik: 'yuksek' });
       assert(
         stubs.showInformationMessage.calledOnceWithExactly(
           ENGLISH['inlineEdit.taskPriorityUpdated']
@@ -191,7 +187,7 @@ suite('InlineEditProvider Test Suite', () => {
       );
       assert.strictEqual(options.validateInput('2026-13-40'), ENGLISH['inlineEdit.invalidDate']);
       assert.strictEqual(options.validateInput('2026-12-31'), null);
-      assert.deepStrictEqual(putBody(mockAxios), { son_tarih: '2026-12-31' });
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put')[0][1], { son_tarih: '2026-12-31' });
       assert(
         stubs.showInformationMessage.calledOnceWithExactly(ENGLISH['inlineEdit.dueDateUpdated'])
       );
@@ -204,7 +200,7 @@ suite('InlineEditProvider Test Suite', () => {
       await provider.quickDateChange({ ...TASK, son_tarih: '2026-01-01' });
 
       assert(stubs.showInputBox.firstCall.args[0].value === '2026-01-01');
-      assert.deepStrictEqual(putBody(mockAxios), { son_tarih: '' });
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put')[0][1], { son_tarih: '' });
       assert(
         stubs.showInformationMessage.calledOnceWithExactly(ENGLISH['inlineEdit.dueDateRemoved'])
       );
@@ -232,7 +228,7 @@ suite('InlineEditProvider Test Suite', () => {
         stubs.showQuickPick.firstCall.args[0].map((option) => option.action),
         ['title', 'description', 'status', 'priority', 'dueDate', 'tags']
       );
-      assert.deepStrictEqual(putBody(mockAxios), { durum: 'devam_ediyor' });
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put')[0][1], { durum: 'devam_ediyor' });
     });
 
     test('edits the description when asked to', async () => {
@@ -242,7 +238,9 @@ suite('InlineEditProvider Test Suite', () => {
 
       await provider.showDetailedEdit(TASK);
 
-      assert.deepStrictEqual(putBody(mockAxios), { aciklama: 'A longer description' });
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put')[0][1], {
+        aciklama: 'A longer description',
+      });
     });
 
     test('edits the title when asked to', async () => {
@@ -253,7 +251,7 @@ suite('InlineEditProvider Test Suite', () => {
       await provider.showDetailedEdit(TASK);
 
       assert.strictEqual(stubs.showInputBox.firstCall.args[0].value, TASK.baslik);
-      assert.deepStrictEqual(putBody(mockAxios), { baslik: 'New title' });
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put')[0][1], { baslik: 'New title' });
     });
 
     test('validates the tags but does not save them yet', async () => {
