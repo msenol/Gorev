@@ -37,7 +37,7 @@ export function registerGorevCommands(
       try {
         await providers.gorevTreeProvider.refresh();
       } catch (error) {
-        vscode.window.showErrorMessage(t('error.refreshTasks') + `: ${error}`);
+        vscode.window.showErrorMessage(t('error.refreshTasks', String(error)));
       }
     })
   );
@@ -49,7 +49,7 @@ export function registerGorevCommands(
         // Use the new TaskDetailPanel
         await TaskDetailPanel.createOrShow(apiClient, item.task, context.extensionUri);
       } catch (error) {
-        vscode.window.showErrorMessage(t('error.showTaskDetail') + `: ${error}`);
+        vscode.window.showErrorMessage(t('error.showTaskDetail', String(error)));
       }
     })
   );
@@ -81,9 +81,9 @@ export function registerGorevCommands(
       } catch (error) {
         if (error instanceof ApiError) {
           Logger.error(`[UpdateTaskStatus] API Error ${error.statusCode}:`, error.apiError);
-          vscode.window.showErrorMessage(t('error.updateTaskStatus') + `: ${error.apiError}`);
+          vscode.window.showErrorMessage(t('error.updateTaskStatus', error.apiError));
         } else {
-          vscode.window.showErrorMessage(t('error.updateTaskStatus') + `: ${error}`);
+          vscode.window.showErrorMessage(t('error.updateTaskStatus', String(error)));
         }
       }
     })
@@ -109,9 +109,9 @@ export function registerGorevCommands(
       } catch (error) {
         if (error instanceof ApiError) {
           Logger.error(`[DeleteTask] API Error ${error.statusCode}:`, error.apiError);
-          vscode.window.showErrorMessage(t('error.deleteTask') + `: ${error.apiError}`);
+          vscode.window.showErrorMessage(t('error.deleteTask', error.apiError));
         } else {
-          vscode.window.showErrorMessage(t('error.deleteTask') + `: ${error}`);
+          vscode.window.showErrorMessage(t('error.deleteTask', String(error)));
         }
       }
     })
@@ -164,9 +164,9 @@ export function registerGorevCommands(
       } catch (error) {
         if (error instanceof ApiError) {
           Logger.error(`[CreateSubtask] API Error ${error.statusCode}:`, error.apiError);
-          vscode.window.showErrorMessage(t('error.createSubtask') + `: ${error.apiError}`);
+          vscode.window.showErrorMessage(t('error.createSubtask', error.apiError));
         } else {
-          vscode.window.showErrorMessage(t('error.createSubtask') + `: ${error}`);
+          vscode.window.showErrorMessage(t('error.createSubtask', String(error)));
         }
       }
     })
@@ -219,9 +219,9 @@ export function registerGorevCommands(
         } catch (error) {
           if (error instanceof ApiError) {
             Logger.error(`[ChangeParent] API Error ${error.statusCode}:`, error.apiError);
-            vscode.window.showErrorMessage(t('error.changeParent') + `: ${error.apiError}`);
+            vscode.window.showErrorMessage(t('error.changeParent', error.apiError));
           } else {
-            vscode.window.showErrorMessage(t('error.changeParent') + `: ${error}`);
+            vscode.window.showErrorMessage(t('error.changeParent', String(error)));
           }
         }
       }
@@ -248,9 +248,9 @@ export function registerGorevCommands(
         } catch (error) {
           if (error instanceof ApiError) {
             Logger.error(`[RemoveParent] API Error ${error.statusCode}:`, error.apiError);
-            vscode.window.showErrorMessage(t('error.removeParent') + `: ${error.apiError}`);
+            vscode.window.showErrorMessage(t('error.removeParent', error.apiError));
           } else {
-            vscode.window.showErrorMessage(t('error.removeParent') + `: ${error}`);
+            vscode.window.showErrorMessage(t('error.removeParent', String(error)));
           }
         }
       }
@@ -312,9 +312,9 @@ export function registerGorevCommands(
         } catch (error) {
           if (error instanceof ApiError) {
             Logger.error(`[AddDependency] API Error ${error.statusCode}:`, error.apiError);
-            vscode.window.showErrorMessage(t('error.addDependency') + `: ${error.apiError}`);
+            vscode.window.showErrorMessage(t('error.addDependency', error.apiError));
           } else {
-            vscode.window.showErrorMessage(t('error.addDependency') + `: ${error}`);
+            vscode.window.showErrorMessage(t('error.addDependency', String(error)));
           }
         }
       }

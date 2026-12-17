@@ -190,7 +190,7 @@ suite('TemplateCommands Test Suite', () => {
       await commands.get(COMMANDS.QUICK_CREATE_FROM_TEMPLATE)();
 
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        [`${ENGLISH['template.listLoadFailed']}: down`],
+        [ENGLISH['template.listLoadFailedReason'].replace('{0}', 'down')],
       ]);
     });
   });

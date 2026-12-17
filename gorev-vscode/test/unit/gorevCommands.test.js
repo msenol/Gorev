@@ -93,7 +93,7 @@ suite('GorevCommands Test Suite', () => {
 
       assert(providers.gorevTreeProvider.refresh.calledOnce);
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        [`${ENGLISH['error.refreshTasks']}: Error: offline`],
+        [ENGLISH['error.refreshTasks'].replace('{0}', 'Error: offline')],
       ]);
     });
   });
@@ -171,7 +171,7 @@ suite('GorevCommands Test Suite', () => {
       await commands.get(COMMANDS.UPDATE_TASK_STATUS)(treeItem());
 
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        [`${ENGLISH['error.updateTaskStatus']}: cannot update`],
+        [ENGLISH['error.updateTaskStatus'].replace('{0}', 'cannot update')],
       ]);
       assert(providers.gorevTreeProvider.refresh.notCalled);
     });
@@ -213,7 +213,7 @@ suite('GorevCommands Test Suite', () => {
       await commands.get(COMMANDS.DELETE_TASK)(treeItem());
 
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        [`${ENGLISH['error.deleteTask']}: has subtasks`],
+        [ENGLISH['error.deleteTask'].replace('{0}', 'has subtasks')],
       ]);
     });
   });
@@ -356,7 +356,7 @@ suite('GorevCommands Test Suite', () => {
       await commands.get(COMMANDS.CHANGE_PARENT)(treeItem());
 
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        [`${ENGLISH['error.changeParent']}: no list`],
+        [ENGLISH['error.changeParent'].replace('{0}', 'no list')],
       ]);
     });
   });
@@ -383,7 +383,7 @@ suite('GorevCommands Test Suite', () => {
       await commands.get(COMMANDS.REMOVE_PARENT)({ task: treeItem().task });
 
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        [`${ENGLISH['error.removeParent']}: no parent`],
+        [ENGLISH['error.removeParent'].replace('{0}', 'no parent')],
       ]);
     });
   });
@@ -435,7 +435,7 @@ suite('GorevCommands Test Suite', () => {
       await commands.get(COMMANDS.ADD_DEPENDENCY)(treeItem());
 
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        [`${ENGLISH['error.addDependency']}: no list`],
+        [ENGLISH['error.addDependency'].replace('{0}', 'no list')],
       ]);
     });
   });

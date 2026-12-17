@@ -106,7 +106,7 @@ export function registerTemplateCommands(
       } catch (error) {
         if (error instanceof ApiError) {
           Logger.error(`[QuickCreateFromTemplate] API Error ${error.statusCode}:`, error.apiError);
-          vscode.window.showErrorMessage(t('template.listLoadFailed') + `: ${error.apiError}`);
+          vscode.window.showErrorMessage(t('template.listLoadFailedReason', error.apiError));
         } else {
           Logger.error('Failed to show template quick pick:', error);
           vscode.window.showErrorMessage(t('template.listLoadFailed'));
