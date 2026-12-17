@@ -92,8 +92,6 @@ export const COMMANDS = {
   QUICK_EXPORT: 'gorev.quickExport',
 
   // Database commands
-  INIT_WORKSPACE_DATABASE: 'gorev.initWorkspaceDatabase',
-  SWITCH_DATABASE_MODE: 'gorev.switchDatabaseMode',
 } as const;
 
 export const VIEWS = {

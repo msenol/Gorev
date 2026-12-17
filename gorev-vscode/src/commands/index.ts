@@ -15,7 +15,6 @@ import { registerEnhancedGorevCommands } from './enhancedGorevCommands';
 import { registerInlineEditCommands } from './inlineEditCommands';
 import { registerFilterCommands } from './filterCommands';
 import { registerDataCommands } from './dataCommands';
-import { registerDatabaseCommands } from './databaseCommands';
 
 export interface CommandContext {
   gorevTreeProvider: EnhancedGorevTreeProvider;
@@ -37,7 +36,6 @@ export function registerCommands(
   registerEnhancedGorevCommands(context, apiClient, providers);
   registerInlineEditCommands(context, apiClient, providers);
   registerDataCommands(context, apiClient, providers);
-  registerDatabaseCommands(context, apiClient, providers);
 
   if (providers.filterToolbar) {
     registerFilterCommands(context, apiClient, providers);
