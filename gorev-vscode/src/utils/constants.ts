@@ -1,31 +1,15 @@
 // Application constants
 
-export const APP_NAME = 'Gorev';
-export const APP_ID = 'gorev-vscode';
-
-export const DEFAULT_TIMEOUT = 5000; // 5 seconds
-
 export const ICONS = {
   // Task status icons
   TASK_PENDING: 'circle-outline',
   TASK_IN_PROGRESS: 'sync~spin',
   TASK_COMPLETED: 'check',
 
-  // Priority icons
-  PRIORITY_HIGH: 'flame',
-  PRIORITY_MEDIUM: 'dash',
-  PRIORITY_LOW: 'arrow-down',
-
   // General icons
   PROJECT: 'folder',
   PROJECT_ACTIVE: 'folder-opened',
   TEMPLATE: 'file-code',
-  TAG: 'tag',
-  CALENDAR: 'calendar',
-  DEPENDENCY: 'references',
-  ERROR: 'error',
-  WARNING: 'warning',
-  INFO: 'info',
 } as const;
 
 export const COLORS = {
@@ -90,12 +74,6 @@ export const COMMANDS = {
   IMPORT_DATA: 'gorev.importData',
   EXPORT_CURRENT_VIEW: 'gorev.exportCurrentView',
   QUICK_EXPORT: 'gorev.quickExport',
-} as const;
-
-export const VIEWS = {
-  TASKS: 'gorevTasks',
-  PROJECTS: 'gorevProjects',
-  TEMPLATES: 'gorevTemplates',
 } as const;
 
 export const CONTEXT_VALUES = {

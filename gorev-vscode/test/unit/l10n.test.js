@@ -1,7 +1,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const { initializeL10n, t, getCurrentLocale } = require('../../dist/utils/l10n');
+const { initializeL10n, t } = require('../../dist/utils/l10n');
 
 // The test host runs in English, so the English bundle is what t() reads
 const ENGLISH_BUNDLE = require('../../l10n/bundle.l10n.json');
@@ -12,7 +12,6 @@ suite('L10n Test Suite', () => {
   });
 
   test('translates a key from the bundle', () => {
-    assert.strictEqual(getCurrentLocale(), 'en');
     assert.strictEqual(t('common.cancel'), ENGLISH_BUNDLE['common.cancel']);
   });
 

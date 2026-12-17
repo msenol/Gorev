@@ -91,22 +91,6 @@ export class L10nManager {
   }
 
   /**
-   * Get bundle URI for a specific locale
-   */
-  private getBundleUri(context: vscode.ExtensionContext, locale: string): vscode.Uri | null {
-    const l10nPath = join(context.extensionPath, 'l10n');
-    let bundlePath: string;
-
-    if (locale.startsWith('tr')) {
-      bundlePath = join(l10nPath, 'bundle.l10n.tr.json');
-    } else {
-      bundlePath = join(l10nPath, 'bundle.l10n.json');
-    }
-
-    return existsSync(bundlePath) ? vscode.Uri.file(bundlePath) : null;
-  }
-
-  /**
    * Translate a key with arguments
    */
   public t(key: string, ...args: (string | number | boolean | Record<string, unknown>)[]): string {
@@ -182,20 +166,6 @@ export class L10nManager {
   private getSimpleLocale(locale: string): string {
     return locale.split('-')[0].toLowerCase();
   }
-
-  /**
-   * Get current locale
-   */
-  public getCurrentLocale(): string {
-    return this.currentLocale;
-  }
-
-  /**
-   * Check if manager is initialized
-   */
-  public isInitialized(): boolean {
-    return this.initialized;
-  }
 }
 
 // Convenience function for global use
@@ -221,11 +191,4 @@ export function t(
     return key;
   }
   return globalManager.t(key, ...args);
-}
-
-/**
- * Get current locale
- */
-export function getCurrentLocale(): string {
-  return globalManager?.getCurrentLocale() || 'en';
 }

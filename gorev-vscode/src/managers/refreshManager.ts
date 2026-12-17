@@ -36,7 +36,6 @@ export interface RefreshRequest {
   priority: RefreshPriority;
   targets: RefreshTarget[];
   timestamp: number;
-  metadata?: Record<string, unknown>;
 }
 
 export enum RefreshTarget {
@@ -178,8 +177,7 @@ export class RefreshManager {
   async requestRefresh(
     reason: RefreshReason,
     targets: RefreshTarget[] = [RefreshTarget.ALL],
-    priority: RefreshPriority = RefreshPriority.NORMAL,
-    metadata?: Record<string, unknown>
+    priority: RefreshPriority = RefreshPriority.NORMAL
   ): Promise<void> {
     const request: RefreshRequest = {
       id: this.generateRequestId(),
@@ -187,7 +185,6 @@ export class RefreshManager {
       priority,
       targets,
       timestamp: Date.now(),
-      metadata,
     };
 
     this.stats.totalRequests++;
@@ -234,8 +231,7 @@ export class RefreshManager {
       async () => {
         await this.processBatch([request]);
       },
-      request.reason,
-      { targets: request.targets, metadata: request.metadata }
+      request.reason
     );
     this.pendingRequests.delete(request.id);
     this.stats.pendingRequests = this.pendingRequests.size;
@@ -271,8 +267,7 @@ export class RefreshManager {
         async () => {
           await this.processBatch(batch);
         },
-        `batch-${RefreshPriority[priority]}-${batch.length}`,
-        { batchSize: batch.length, priority }
+        `batch-${RefreshPriority[priority]}-${batch.length}`
       );
 
       // Remove processed requests
@@ -332,8 +327,7 @@ export class RefreshManager {
             measureAsync(
               `refresh-${target}`,
               () => provider.refresh(),
-              `provider-${provider.getName()}`,
-              { target, provider: provider.getName() }
+              `provider-${provider.getName()}`
             ).catch((error) => {
               Logger.error(
                 `[RefreshManager] Failed to refresh ${target} with provider ${provider.getName()}:`,
@@ -436,6 +430,3 @@ export class RefreshManager {
     Logger.debug('[RefreshManager] Disposed');
   }
 }
-
-// Export singleton instance
-export const refreshManager = RefreshManager.getInstance();

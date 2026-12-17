@@ -566,8 +566,7 @@ export class EnhancedGorevTreeProvider
           throw error;
         }
       },
-      'tree-refresh',
-      { provider: 'enhanced-tree' }
+      'tree-refresh'
     );
   }
 

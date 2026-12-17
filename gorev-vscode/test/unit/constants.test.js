@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { COMMANDS, VIEWS, COLORS } = require('../../dist/utils/constants');
+const { COMMANDS, COLORS } = require('../../dist/utils/constants');
 const packageJson = require('../../package.json');
 
 const contributes = packageJson.contributes;
@@ -22,14 +22,6 @@ suite('Constants Test Suite', () => {
       const declared = contributes.commands.map((command) => command.command);
 
       referencedCommands().forEach((id) => assert(declared.includes(id), `${id} is not declared`));
-    });
-  });
-
-  suite('VIEWS', () => {
-    test('are the views the manifest contributes', () => {
-      const declared = contributes.views.gorev.map((view) => view.id).sort();
-
-      assert.deepStrictEqual([...new Set(Object.values(VIEWS))].sort(), declared);
     });
   });
 
