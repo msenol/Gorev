@@ -1,6 +1,7 @@
 {
   "version": "0.2",
-  "language": "en,tr",
+  "language": "en,tr-tr",
+  "enableGlobDot": true,
   "words": [
     "Gorev",
     "gorev",
@@ -245,22 +246,24 @@
     "Görev"
   ],
   "ignoreWords": [],
-  "import": [],
+  "import": [
+    "@cspell/dict-tr-tr/cspell-ext.json"
+  ],
   "ignorePaths": [
-    "node_modules/**",
-    ".git/**",
-    "*.min.js",
-    "*.min.css",
-    "package-lock.json",
-    "yarn.lock",
-    "dist/**",
-    "build/**",
-    "target/**",
-    "out/**",
-    ".vscode/**",
-    ".cache/**",
-    "vendor/**",
-    "third-party/**"
+    "**/node_modules/**",
+    "**/.git/**",
+    "**/*.min.js",
+    "**/*.min.css",
+    "**/package-lock.json",
+    "**/yarn.lock",
+    "**/dist/**",
+    "**/build/**",
+    "**/target/**",
+    "**/out/**",
+    "**/.vscode/**",
+    "**/.cache/**",
+    "**/vendor/**",
+    "**/third-party/**"
   ],
   "patterns": [
     {
