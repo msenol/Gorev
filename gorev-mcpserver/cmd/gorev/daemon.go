@@ -13,6 +13,7 @@ import (
 	"github.com/msenol/gorev/internal/api"
 	"github.com/msenol/gorev/internal/config"
 	"github.com/msenol/gorev/internal/daemon"
+	"github.com/msenol/gorev/internal/i18n"
 	"github.com/spf13/cobra"
 )
 
@@ -157,14 +158,9 @@ func runDaemon(port string) error {
 	return nil
 }
 
-func runDetachedDaemon(port, mode, dbPath string) error {
-	// Get current executable path
-	exePath, err := os.Executable()
-	if err != nil {
-		return fmt.Errorf("failed to get executable path: %w", err)
-	}
-
-	// Build command arguments
+// detachedDaemonArgs names the arguments of the daemon this process forks: the
+// ones it was given and the language it resolved, so that the daemon answers in it
+func detachedDaemonArgs(port, mode, dbPath string) []string {
 	args := []string{"daemon", "--port", port}
 	if mode != "" {
 		args = append(args, "--mode", mode)
@@ -172,9 +168,18 @@ func runDetachedDaemon(port, mode, dbPath string) error {
 	if dbPath != "" {
 		args = append(args, "--db-path", dbPath)
 	}
+	return append(args, "--lang", i18n.GetCurrentLanguage())
+}
+
+func runDetachedDaemon(port, mode, dbPath string) error {
+	// Get current executable path
+	exePath, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("failed to get executable path: %w", err)
+	}
 
 	// Fork process and run in background
-	cmd := exec.Command(exePath, args...)
+	cmd := exec.Command(exePath, detachedDaemonArgs(port, mode, dbPath)...)
 	cmd.Stdout = nil
 	cmd.Stderr = nil
 	cmd.Stdin = nil

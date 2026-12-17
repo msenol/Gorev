@@ -59,11 +59,9 @@ Use --minimal for quick tests with only 3 tasks.`,
 
 // runSeedTestData executes the seed operation
 func runSeedTestData() error {
-	// Initialize i18n
-	if seedLang != "" {
-		if err := i18n.Initialize(seedLang); err != nil {
-			return fmt.Errorf("failed to initialize i18n: %w", err)
-		}
+	// Load the messages; the language of the messages is the one of the process
+	if err := i18n.Initialize(); err != nil {
+		return fmt.Errorf("failed to initialize i18n: %w", err)
 	}
 
 	// Find or create database

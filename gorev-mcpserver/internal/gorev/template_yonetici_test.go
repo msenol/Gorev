@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/i18n"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -14,7 +13,7 @@ import (
 
 func TestTemplateOperationsSimple(t *testing.T) {
 	// Initialize i18n for testing
-	_ = i18n.Initialize(constants.DefaultTestLanguage)
+	_ = i18n.Initialize()
 
 	t.Run("Template Validation", func(t *testing.T) {
 		veriYonetici := openFileVeriYonetici(t)
@@ -84,7 +83,7 @@ func TestTemplateOperationsSimple(t *testing.T) {
 // its language, also when it is not active, while TemplateAliasIleGetir keeps to
 // the active templates of the language of the context
 func TestTemplateAliasVeDilIleGetir(t *testing.T) {
-	_ = i18n.Initialize(constants.DefaultTestLanguage)
+	_ = i18n.Initialize()
 	ctx := context.Background()
 	vy := openFileVeriYonetici(t)
 
@@ -121,7 +120,7 @@ func TestTemplateAliasVeDilIleGetir(t *testing.T) {
 }
 
 func TestTemplateWithoutFieldsHasAnEmptyList(t *testing.T) {
-	_ = i18n.Initialize(constants.DefaultTestLanguage)
+	_ = i18n.Initialize()
 	ctx := context.Background()
 	vy := openFileVeriYonetici(t)
 

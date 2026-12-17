@@ -78,7 +78,7 @@ func callTasks(t *testing.T, server *APIServer, method, path string, body interf
 func setupContractTestServer(t *testing.T) (*APIServer, *gorev.VeriYonetici) {
 	t.Helper()
 
-	_ = i18n.Initialize("tr")
+	_ = i18n.Initialize()
 	vy, err := gorev.YeniVeriYonetici(filepath.Join(t.TempDir(), "gorev.db"), "file://../../internal/veri/migrations")
 	require.NoError(t, err)
 	t.Cleanup(func() {

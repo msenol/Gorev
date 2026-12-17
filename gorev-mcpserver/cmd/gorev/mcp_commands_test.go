@@ -17,7 +17,7 @@ import (
 // Setup test environment
 func setupTestEnvironment(t *testing.T) {
 	// Initialize i18n for tests
-	require.NoError(t, i18n.Initialize(constants.DefaultTestLanguage))
+	require.NoError(t, i18n.Initialize())
 }
 
 // Test the main MCP command creation
@@ -406,7 +406,7 @@ func captureStdout(t *testing.T, fn func()) string {
 // tools that exist, the ones the registry registers, and none of the tools that
 // were replaced
 func TestMCPListCommandListsTheRegisteredTools(t *testing.T) {
-	_ = i18n.Initialize("tr")
+	_ = i18n.Initialize()
 	cmd := createMCPListCommand()
 
 	printed := captureStdout(t, func() {

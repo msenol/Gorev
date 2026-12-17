@@ -5,14 +5,13 @@ import (
 	"testing"
 
 	"github.com/mark3labs/mcp-go/mcp"
-	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/i18n"
 )
 
 func setupIDETest(t *testing.T) {
 	// Initialize i18n system for tests
 	if !i18n.IsInitialized() {
-		err := i18n.Initialize(constants.DefaultTestLanguage)
+		err := i18n.Initialize()
 		if err != nil {
 			t.Logf("Warning: i18n initialization failed: %v", err)
 		}

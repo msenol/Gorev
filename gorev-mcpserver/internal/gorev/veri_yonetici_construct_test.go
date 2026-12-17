@@ -10,7 +10,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/i18n"
 )
 
@@ -27,7 +26,7 @@ func messagePrefix(t *testing.T, key string) string {
 // A data layer that cannot be set up is not handed out: the error names the step that
 // failed, and the steps after it do not run.
 func TestNewVeriYoneticiFailsAtTheStepThatBreaks(t *testing.T) {
-	require.NoError(t, i18n.Initialize(constants.DefaultTestLanguage))
+	require.NoError(t, i18n.Initialize())
 
 	t.Run("the database cannot be configured", func(t *testing.T) {
 		// SQLite opens a directory lazily and fails on its first statement

@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
+	"sync/atomic"
 
 	"github.com/msenol/gorev/internal/constants"
 )
@@ -32,9 +34,25 @@ func WithLanguage(ctx context.Context, lang string) context.Context {
 	return context.WithValue(ctx, languageKey, lang)
 }
 
-// FromContext returns the language of the request: the one stored in the context,
-// else the one of the process (LanguageEnv), else DefaultLanguage. It is the one
-// rule for the language; TWithLang and T build on it.
+// processLanguage is the language a process set for itself with SetLanguage: the
+// one of its --lang flag or of a request to change it. Until a process sets one it
+// is unset, and the environment names the language.
+var processLanguage atomic.Value
+
+// SupportedLanguages names the languages the bundles hold, in the order a message
+// lists them. IsSupported, the --lang flag and the language endpoint all read it
+func SupportedLanguages() []string {
+	return []string{"tr", "en"}
+}
+
+// IsSupported says whether the bundles hold the language
+func IsSupported(lang string) bool {
+	return slices.Contains(SupportedLanguages(), lang)
+}
+
+// FromContext returns the language of a message: the one stored in the context,
+// else the one the process set, else the one of the environment (DetectLanguage).
+// It is the one rule for the language; TWithLang and T build on it.
 func FromContext(ctx context.Context) string {
 	if ctx != nil {
 		if lang, ok := ctx.Value(languageKey).(string); ok && lang != "" {
@@ -42,11 +60,38 @@ func FromContext(ctx context.Context) string {
 		}
 	}
 
-	if lang := os.Getenv(LanguageEnv); lang != "" {
+	if lang, ok := processLanguage.Load().(string); ok && lang != "" {
 		return lang
 	}
 
+	return DetectLanguage()
+}
+
+// DetectLanguage names the language of the environment, in the documented order:
+// GOREV_LANG when it names a supported language, else the LANG environment
+// variable by its prefix, else DefaultLanguage. A LANG of one letter or none is
+// not a language and names nothing.
+func DetectLanguage() string {
+	if lang := os.Getenv(LanguageEnv); IsSupported(lang) {
+		return lang
+	}
+	if lang := os.Getenv("LANG"); len(lang) >= 2 && IsSupported(lang[:2]) {
+		return lang[:2]
+	}
 	return DefaultLanguage
+}
+
+// SetLanguage sets the language of the process: the one T translates in and
+// FromContext answers for a context that carries none. It is the language of the
+// --lang flag and of a request to change the language at run time. An empty
+// language leaves it to the environment again; one the bundles do not hold is an
+// error.
+func SetLanguage(lang string) error {
+	if lang != "" && !IsSupported(lang) {
+		return fmt.Errorf("unsupported language %q: supported languages are %s", lang, strings.Join(SupportedLanguages(), ", "))
+	}
+	processLanguage.Store(lang)
+	return nil
 }
 
 // ==================== DRY i18n helper functions ====================

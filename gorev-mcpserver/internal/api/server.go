@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -843,11 +844,11 @@ func (s *APIServer) setLanguage(c *fiber.Ctx) error {
 		})
 	}
 
-	// Validate language code
-	if req.Language != "tr" && req.Language != "en" {
+	// The bundles name the languages the process can answer in
+	if !i18n.IsSupported(req.Language) {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 			"success": false,
-			"error":   "Language must be 'tr' or 'en'",
+			"error":   fmt.Sprintf("Language must be one of '%s'", strings.Join(i18n.SupportedLanguages(), "', '")),
 		})
 	}
 

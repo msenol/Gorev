@@ -45,7 +45,7 @@ func SetupTestDatabase(t testing.TB, config *TestDatabaseConfig) (*gorev.VeriYon
 	// Initialize i18n if requested
 	if config.InitializeI18n {
 		if !i18n.IsInitialized() {
-			err := i18n.Initialize(constants.DefaultTestLanguage)
+			err := i18n.Initialize()
 			if err != nil {
 				t.Logf("Warning: i18n initialization failed: %v", err)
 			}

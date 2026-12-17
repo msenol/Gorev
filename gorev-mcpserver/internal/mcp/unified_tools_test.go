@@ -18,6 +18,7 @@ import (
 func TestUnifiedToolsNameTheirActionsInTheProcessLanguage(t *testing.T) {
 	env := SetupTestEnvironment(t)
 	t.Cleanup(func() { _ = env.DataManager.Kapat() })
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
 	h := env.Handlers
 
 	call := func(tool func(map[string]interface{}) (*mcp.CallToolResult, error), params map[string]interface{}) string {
@@ -48,11 +49,11 @@ func TestUnifiedToolsNameTheirActionsInTheProcessLanguage(t *testing.T) {
 			values := strings.Join(tool.values, ", ")
 			unknown := map[string]interface{}{tool.param: "nope"}
 
-			t.Setenv(i18n.LanguageEnv, "tr")
+			require.NoError(t, i18n.SetLanguage("tr"))
 			assert.Equal(t, tool.param+" parametresi gerekli. Geçerli değerler: "+values, call(tool.tool, map[string]interface{}{}))
 			assert.Equal(t, tool.param+" için geçersiz değer: 'nope'. Geçerli değerler: "+values, call(tool.tool, unknown))
 
-			t.Setenv(i18n.LanguageEnv, "en")
+			require.NoError(t, i18n.SetLanguage("en"))
 			assert.Equal(t, tool.param+" parameter is required. Valid values: "+values, call(tool.tool, map[string]interface{}{}))
 			assert.Equal(t, "invalid value for field '"+tool.param+"': 'nope'. Valid values: "+values, call(tool.tool, unknown))
 		})
@@ -65,10 +66,11 @@ func TestUnifiedToolsNameTheirActionsInTheProcessLanguage(t *testing.T) {
 func TestRegistryDescribesEveryParameterThroughTheTranslation(t *testing.T) {
 	env := SetupTestEnvironment(t)
 	t.Cleanup(func() { _ = env.DataManager.Kapat() })
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
 	registry := NewToolRegistry(env.Handlers)
 
 	described := func(lang string) map[string]mcp.Tool {
-		t.Setenv(i18n.LanguageEnv, lang)
+		require.NoError(t, i18n.SetLanguage(lang))
 		s := server.NewMCPServer("test", "1.0.0")
 		registry.RegisterAllTools(s)
 		return registeredTools(t, s)

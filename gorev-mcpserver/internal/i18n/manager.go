@@ -2,7 +2,6 @@ package i18n
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 
@@ -30,8 +29,9 @@ func newManager(bundle *i18n.Bundle, files ...*i18n.MessageFile) *Manager {
 }
 
 // Initialize loads the locale files, from the filesystem when they are there and
-// from the embedded copy otherwise
-func Initialize(lang string) error {
+// from the embedded copy otherwise. The language of a message is not set here: it
+// is the one FromContext names, per message.
+func Initialize() error {
 	return initializeWithEmbedded()
 }
 
@@ -69,18 +69,6 @@ func TWithLang(lang string, messageID string, templateData ...map[string]interfa
 // answers a request uses TWithLang(FromContext(ctx), ...) instead.
 func T(messageID string, templateData ...map[string]interface{}) string {
 	return TWithLang(FromContext(context.Background()), messageID, templateData...)
-}
-
-// SetLanguage changes the current language
-// Deprecated: This function is kept for backward compatibility only
-// New code should use TWithLang() for per-request language control
-func SetLanguage(lang string) error {
-	if globalManager == nil {
-		return fmt.Errorf("i18n manager not initialized")
-	}
-	// Note: No-op in new architecture (per-request localizers)
-	// Kept for backward compatibility
-	return nil
 }
 
 // GetCurrentLanguage returns the language of the process, the one T translates in

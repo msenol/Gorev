@@ -26,7 +26,6 @@ var (
 	version        = "v0.17.0"
 	buildTime      = "unknown"
 	gitCommit      = "unknown"
-	langFlag       string
 	debugFlag      bool
 	apiPortFlag    string
 	noAPIFlag      bool
@@ -227,46 +226,48 @@ func initWorkspaceDatabase(global bool) error {
 	return nil
 }
 
-// detectLanguage detects the language preference from environment variables and CLI flags
-func detectLanguage() string {
-	// Priority 1: CLI flag (if we're processing it)
-	if langFlag != "" {
-		return langFlag
-	}
-
-	// Priority 2: GOREV_LANG environment variable
-	if lang := os.Getenv(i18n.LanguageEnv); lang != "" {
-		if lang == "en" || lang == "tr" {
-			return lang
-		}
-	}
-
-	// Priority 3: LANG environment variable (partial detection)
-	if lang := os.Getenv("LANG"); lang != "" {
-		if lang[:2] == "tr" {
-			return "tr"
-		}
-		if lang[:2] == "en" {
-			return "en"
-		}
-	}
-
-	// Default to Turkish
-	return "tr"
-}
-
 func main() {
-	// Initialize i18n system
-	lang := detectLanguage()
-	if err := i18n.Initialize(lang); err != nil {
+	// Load the messages; the language of a message is the one i18n names
+	if err := i18n.Initialize(); err != nil {
 		fmt.Fprintf(os.Stderr, "Warning: Failed to initialize i18n: %v\n", err)
 	}
 
+	rootCmd := newRootCommand()
+	if err := rootCmd.Execute(); err != nil {
+		fmt.Fprintf(os.Stderr, "Hata: %v\n", err)
+		os.Exit(1)
+	}
+}
+
+// resolveLanguage resolves the language of the process once the flags are parsed:
+// the --lang flag names it, else the environment does (GOREV_LANG, LANG, Turkish).
+// Every message of the command and of the server it starts follows it.
+func resolveLanguage(cmd *cobra.Command) error {
+	if flag := cmd.Flags().Lookup("lang"); flag != nil && flag.Changed {
+		if err := i18n.SetLanguage(flag.Value.String()); err != nil {
+			// The flag names no language the bundles hold: the environment names
+			// the one of the answer
+			return errors.New(i18n.TWithLang(i18n.DetectLanguage(), "error.unsupported_language", map[string]interface{}{
+				"Language":  flag.Value.String(),
+				"Supported": strings.Join(i18n.SupportedLanguages(), ", "),
+			}))
+		}
+		return nil
+	}
+	return i18n.SetLanguage(i18n.DetectLanguage())
+}
+
+// newRootCommand builds the command line: every command with its texts, which
+// follow the language of the environment at this point
+func newRootCommand() *cobra.Command {
 	rootCmd := &cobra.Command{
 		Use:     "gorev",
 		Short:   i18n.T("cli.appDescription"),
 		Long:    i18n.T("cli.appLongDescription"),
 		Example: i18n.T("cli.appExamples"),
+		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+			return resolveLanguage(cmd)
+		},
 	}
 
 	serveCmd := &cobra.Command{
@@ -275,13 +276,6 @@ func main() {
 		Long:    i18n.T("cli.serveLongDescription"),
 		Example: i18n.T("cli.serveExamples"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			// Re-initialize i18n if language flag was provided
-			if langFlag != "" {
-				if err := i18n.SetLanguage(langFlag); err != nil {
-					return fmt.Errorf("failed to set language to %s: %w", langFlag, err)
-				}
-			}
-
 			// Setup server configuration
 			cfg := config.DefaultConfig()
 			if serverModeFlag != "" {
@@ -397,14 +391,11 @@ func main() {
 	seedCmd := createSeedCommand()
 
 	// Global flags
-	rootCmd.PersistentFlags().StringVar(&langFlag, "lang", "", i18n.T("flags.language"))
+	rootCmd.PersistentFlags().String("lang", "", i18n.T("flags.language"))
 
 	rootCmd.AddCommand(serveCmd, versionCmd, initCmd, templateCmd, mcpCmd, ideCmd, daemonCmd, daemonStopCmd, daemonStatusCmd, mcpProxyCmd, seedCmd)
 
-	if err := rootCmd.Execute(); err != nil {
-		fmt.Fprintf(os.Stderr, "Hata: %v\n", err)
-		os.Exit(1)
-	}
+	return rootCmd
 }
 
 func runServer() error {
@@ -489,9 +480,7 @@ func runServer() error {
 	// Debug mode mesajı
 	if debugFlag {
 		log.Printf("Debug mode enabled")
-		if langFlag != "" {
-			log.Printf("Language: %s", langFlag)
-		}
+		log.Printf("Language: %s", i18n.GetCurrentLanguage())
 	}
 
 	// Start MCP server in a goroutine

@@ -131,7 +131,7 @@ func TestLocalesHaveTheSamePlaceholders(t *testing.T) {
 }
 
 func TestEveryKeyTheCodeUsesIsTranslated(t *testing.T) {
-	require.NoError(t, Initialize("tr"))
+	require.NoError(t, Initialize())
 	turkish, english := stringLocale(t, "tr"), stringLocale(t, "en")
 
 	uses := keyUsesOf(t)

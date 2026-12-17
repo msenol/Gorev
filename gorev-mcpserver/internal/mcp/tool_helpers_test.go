@@ -13,7 +13,7 @@ import (
 // TestParameterValidator tests the ParameterValidator helper functions
 func TestParameterValidator(t *testing.T) {
 	// Setup i18n for testing
-	err := i18n.Initialize("tr")
+	err := i18n.Initialize()
 	require.NoError(t, err)
 
 	validator := NewParameterValidator("tr")
@@ -252,7 +252,7 @@ func TestTaskFormatter(t *testing.T) {
 // TestErrorFormatter tests the ErrorFormatter helper functions
 func TestErrorFormatter(t *testing.T) {
 	// Setup i18n for testing
-	err := i18n.Initialize("tr")
+	err := i18n.Initialize()
 	require.NoError(t, err)
 
 	formatter := NewErrorFormatter()
@@ -280,7 +280,7 @@ func TestErrorFormatter(t *testing.T) {
 // TestCommonValidators tests the CommonValidators helper functions
 func TestCommonValidators(t *testing.T) {
 	// Setup i18n for testing
-	err := i18n.Initialize("tr")
+	err := i18n.Initialize()
 	require.NoError(t, err)
 
 	validators := NewCommonValidators()

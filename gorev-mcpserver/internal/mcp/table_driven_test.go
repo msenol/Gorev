@@ -242,7 +242,7 @@ func TestI18nTableDriven(t *testing.T) {
 
 // TestI18nHelperFunctionsTableDriven tests DRY i18n helper functions
 func TestI18nHelperFunctionsTableDriven(t *testing.T) {
-	if err := i18n.Initialize(constants.DefaultTestLanguage); err != nil {
+	if err := i18n.Initialize(); err != nil {
 		t.Fatalf("Failed to initialize i18n: %v", err)
 	}
 
@@ -372,7 +372,7 @@ func TestToolHelpersTableDriven(t *testing.T) {
 // BenchmarkDRYPatterns benchmarks DRY patterns using table-driven approach
 func BenchmarkDRYPatterns(b *testing.B) {
 	// i18n is a process-wide singleton, so initializing it once covers every case
-	if err := i18n.Initialize(constants.DefaultTestLanguage); err != nil {
+	if err := i18n.Initialize(); err != nil {
 		b.Fatalf("Failed to initialize i18n: %v", err)
 	}
 

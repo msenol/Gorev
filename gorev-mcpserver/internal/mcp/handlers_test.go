@@ -772,7 +772,7 @@ func TestMCPHandlers_Performance(t *testing.T) {
 func TestTemplateHandlers(t *testing.T) {
 	// Initialize i18n system for tests
 	if !i18n.IsInitialized() {
-		err := i18n.Initialize(constants.DefaultTestLanguage)
+		err := i18n.Initialize()
 		if err != nil {
 			t.Logf("Warning: i18n initialization failed: %v", err)
 		}

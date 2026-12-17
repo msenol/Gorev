@@ -90,7 +90,7 @@ type TestEnvironment struct {
 // SetupTestEnvironment creates a standard test environment
 func SetupTestEnvironment(t *testing.T) *TestEnvironment {
 	// Initialize i18n for consistent testing
-	if err := i18n.Initialize("tr"); err != nil {
+	if err := i18n.Initialize(); err != nil {
 		t.Fatalf("Failed to initialize i18n: %v", err)
 	}
 
@@ -450,15 +450,17 @@ func SetupI18nTest(t *testing.T, lang string) *I18nTestHelper {
 	helper := &I18nTestHelper{
 		OriginalLang: i18n.GetCurrentLanguage(),
 	}
-	if err := i18n.Initialize(lang); err != nil {
-		t.Fatalf("failed to initialize i18n with the language %s: %v", lang, err)
+	if err := i18n.Initialize(); err != nil {
+		t.Fatalf("failed to initialize i18n: %v", err)
+	}
+	if err := i18n.SetLanguage(lang); err != nil {
+		t.Fatalf("failed to switch i18n to the language %s: %v", lang, err)
 	}
 
+	// An unset language is restored as unset: the environment names it again
 	t.Cleanup(func() {
-		if helper.OriginalLang != "" {
-			if err := i18n.SetLanguage(helper.OriginalLang); err != nil {
-				t.Errorf("failed to restore the language %s: %v", helper.OriginalLang, err)
-			}
+		if err := i18n.SetLanguage(helper.OriginalLang); err != nil {
+			t.Errorf("failed to restore the language %q: %v", helper.OriginalLang, err)
 		}
 	})
 

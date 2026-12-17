@@ -828,5 +828,6 @@
   "messages.fileWatchRelatedTasks": "   İlişkili görevler: ",
   "messages.fileWatchTaskEntry": "{{.Title}} (ID: {{.Id}})",
   "messages.fileWatchStatsHeader": "## 📊 Dosya İzleme Sistemi İstatistikleri",
-  "messages.fileWatchTip": "💡 **İpucu:** Dosya izleme sistemi, ilişkili dosyalarda değişiklik olduğunda görev durumunu otomatik olarak 'devam_ediyor' durumuna geçirir."
+  "messages.fileWatchTip": "💡 **İpucu:** Dosya izleme sistemi, ilişkili dosyalarda değişiklik olduğunda görev durumunu otomatik olarak 'devam_ediyor' durumuna geçirir.",
+  "error.unsupported_language": "Desteklenmeyen dil: {{.Language}}. Desteklenen diller: {{.Supported}}"
 }

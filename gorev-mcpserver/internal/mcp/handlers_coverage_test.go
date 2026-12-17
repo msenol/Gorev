@@ -18,7 +18,7 @@ import (
 // TestMain sets up global test environment
 func TestMain(m *testing.M) {
 	// Initialize i18n for all tests in this package
-	if err := i18n.Initialize(constants.DefaultTestLanguage); err != nil {
+	if err := i18n.Initialize(); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to initialize i18n: %v\n", err)
 		os.Exit(1)
 	}

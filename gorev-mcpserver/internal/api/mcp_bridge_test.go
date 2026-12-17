@@ -2,11 +2,13 @@ package api
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/msenol/gorev/internal/i18n"
 	"github.com/msenol/gorev/internal/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -33,4 +35,47 @@ func TestMCPBridgeListsTheRegisteredTools(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, listed)
 	assert.JSONEq(t, string(listed), string(body.Tools))
+}
+
+// TestLanguageEndpointChangesTheLanguageOfTheServer pins that POST /api/v1/language
+// does what its name says: the language of the process changes, GET answers it, and
+// a message of the data layer follows it
+func TestLanguageEndpointChangesTheLanguageOfTheServer(t *testing.T) {
+	server, _ := newInMemoryTestServer(t)
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
+	_ = i18n.SetLanguage("tr")
+
+	post := func(language string) *http.Response {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/language", strings.NewReader(`{"language":"`+language+`"}`))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := server.app.Test(req, -1)
+		require.NoError(t, err)
+		return resp
+	}
+	get := func() string {
+		resp, err := server.app.Test(httptest.NewRequest(http.MethodGet, "/api/v1/language", nil), -1)
+		require.NoError(t, err)
+		var body struct {
+			Language string `json:"language"`
+		}
+		require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+		return body.Language
+	}
+
+	require.Equal(t, http.StatusOK, post("en").StatusCode)
+	assert.Equal(t, "en", get())
+	assert.Equal(t, "en", i18n.GetCurrentLanguage())
+	// A message of the data layer follows: a lookup that fails says so in English
+	resp, err := server.app.Test(httptest.NewRequest(http.MethodGet, "/api/v1/tasks/olmayan-gorev", nil), -1)
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusNotFound, resp.StatusCode)
+
+	resp = post("fr")
+	require.Equal(t, http.StatusBadRequest, resp.StatusCode, "a language the bundles lack is refused")
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	assert.Contains(t, string(body), "Language must be one of 'tr', 'en'")
+	assert.Equal(t, "en", get(), "and changes nothing")
+	require.Equal(t, http.StatusOK, post("tr").StatusCode)
+	assert.Equal(t, "tr", get())
 }

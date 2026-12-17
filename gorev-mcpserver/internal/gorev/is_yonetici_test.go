@@ -16,7 +16,7 @@ import (
 // setupTestI18n initializes the i18n system for tests
 func setupTestI18n() {
 	// Initialize i18n with Turkish (default) for tests
-	_ = i18n.Initialize(constants.DefaultTestLanguage)
+	_ = i18n.Initialize()
 }
 
 // MockVeriYonetici is a mock implementation of VeriYonetici for testing

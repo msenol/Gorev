@@ -279,7 +279,8 @@
     "filter_profile_filter_value_text": "{{.Key}} filtresinin değeri boş olmayan bir metin olmalı",
     "filter_profile_filter_value_invalid": "{{.Key}} filtresi için geçersiz değer: {{.Value}}. Geçerli değerler: {{.Values}}",
     "searchHistoryReadFailed": "arama geçmişi okunamadı: {{.Error}}",
-    "fileWatcherUnavailable": "Dosya izleme sistemi başlatılamadı"
+    "fileWatcherUnavailable": "Dosya izleme sistemi başlatılamadı",
+    "unsupported_language": "Desteklenmeyen dil: {{.Language}}. Desteklenen diller: {{.Supported}}"
   },
   "success": {
     "activeProjectSet": "✓ Aktif proje ayarlandı: {{.Project}}",

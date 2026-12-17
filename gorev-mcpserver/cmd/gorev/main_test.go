@@ -1,11 +1,13 @@
 package main
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/msenol/gorev/internal/i18n"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -115,45 +117,55 @@ func TestGetDatabasePath(t *testing.T) {
 	})
 }
 
-func TestDetectLanguage(t *testing.T) {
-	tests := []struct {
-		name     string
-		env      string
-		expected string
-	}{
-		{
-			name:     "default turkish",
-			env:      "",
-			expected: "en", // System LANG=en_US.UTF-8 takes precedence over default
-		},
-		{
-			name:     "explicit turkish",
-			env:      "tr",
-			expected: "tr",
-		},
-		{
-			name:     "english",
-			env:      "en",
-			expected: "en",
-		},
-		{
-			name:     "invalid language fallback",
-			env:      "fr",
-			expected: "en", // System LANG=en_US.UTF-8 takes precedence over default
-		},
+// TestRootCommandResolvesTheLanguage pins that the root command resolves the
+// language of the process once the flags are parsed: the --lang flag names it,
+// else the environment does, in the documented order
+func TestRootCommandResolvesTheLanguage(t *testing.T) {
+	require.NoError(t, i18n.Initialize())
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
+	t.Setenv("GOREV_LANG", "")
+	t.Setenv("LANG", "")
+
+	run := func(args ...string) {
+		root := newRootCommand()
+		root.SetOut(io.Discard)
+		root.SetErr(io.Discard)
+		root.SetArgs(args)
+		require.NoError(t, root.Execute())
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Set test environment - mock LANG to en_US.UTF-8 for consistency
-			t.Setenv("LANG", "en_US.UTF-8")
-			// An empty GOREV_LANG has the same effect as not setting it
-			t.Setenv("GOREV_LANG", tt.env)
+	run("version")
+	assert.Equal(t, "tr", i18n.GetCurrentLanguage(), "nothing names a language: Turkish")
 
-			got := detectLanguage()
-			assert.Equal(t, tt.expected, got)
-		})
+	t.Setenv("GOREV_LANG", "en")
+	run("version")
+	assert.Equal(t, "en", i18n.GetCurrentLanguage(), "GOREV_LANG names the language")
+
+	t.Setenv("GOREV_LANG", "")
+	t.Setenv("LANG", "tr_TR.UTF-8")
+	run("--lang", "en", "version")
+	assert.Equal(t, "en", i18n.GetCurrentLanguage(), "the flag comes before the environment")
+	assert.Equal(t, "Show version information", i18n.T("cli.version"), "a message of the command line follows the flag")
+
+	run("version")
+	assert.Equal(t, "tr", i18n.GetCurrentLanguage(), "LANG names the language by its prefix")
+
+	// A flag the bundles lack is refused before any command runs, in the language
+	// of the environment, and changes nothing
+	refused := func() error {
+		root := newRootCommand()
+		root.SetOut(io.Discard)
+		root.SetErr(io.Discard)
+		root.SetArgs([]string{"--lang", "fr", "version"})
+		return root.Execute()
 	}
+	t.Setenv("LANG", "")
+	assert.EqualError(t, refused(), "Desteklenmeyen dil: fr. Desteklenen diller: tr, en")
+	assert.Equal(t, "tr", i18n.GetCurrentLanguage(), "a refused flag changes nothing")
+
+	t.Setenv("GOREV_LANG", "en")
+	assert.EqualError(t, refused(), "Unsupported language: fr. Supported languages: tr, en")
+	assert.Equal(t, "tr", i18n.GetCurrentLanguage(), "the answer follows the environment, the process stays as it was")
 }
 
 func TestCreateVeriYonetici(t *testing.T) {
@@ -346,12 +358,5 @@ func BenchmarkGetDatabasePath(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		getDatabasePath()
-	}
-}
-
-func BenchmarkDetectLanguage(b *testing.B) {
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		detectLanguage()
 	}
 }

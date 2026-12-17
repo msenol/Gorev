@@ -10,7 +10,7 @@ import (
 // TestDRYi18nPatterns tests our DRY i18n patterns work correctly
 func TestDRYi18nPatterns(t *testing.T) {
 	// Initialize i18n
-	if err := i18n.Initialize(constants.DefaultTestLanguage); err != nil {
+	if err := i18n.Initialize(); err != nil {
 		t.Fatalf("Failed to initialize i18n: %v", err)
 	}
 
@@ -245,7 +245,7 @@ func TestToolHelpersDRYPatterns(t *testing.T) {
 // BenchmarkDRYValidationPatterns benchmarks our DRY patterns
 func BenchmarkDRYValidationPatterns(b *testing.B) {
 	// Initialize i18n for benchmarks
-	if err := i18n.Initialize(constants.DefaultTestLanguage); err != nil {
+	if err := i18n.Initialize(); err != nil {
 		b.Fatalf("Failed to initialize i18n: %v", err)
 	}
 

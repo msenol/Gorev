@@ -19,7 +19,7 @@ import (
 // database when the test ends. The database is handed out to tests that store data.
 func newInMemoryTestServer(t *testing.T) (*APIServer, *gorev.VeriYonetici) {
 	t.Helper()
-	require.NoError(t, i18n.Initialize("en"))
+	require.NoError(t, i18n.Initialize())
 
 	veriYonetici, err := gorev.YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
 	require.NoError(t, err)

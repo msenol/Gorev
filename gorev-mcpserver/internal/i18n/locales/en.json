@@ -279,7 +279,8 @@
     "filter_profile_filter_value_text": "The value of the {{.Key}} filter must be a text that is not empty",
     "filter_profile_filter_value_invalid": "Invalid value for the {{.Key}} filter: {{.Value}}. Valid values: {{.Values}}",
     "searchHistoryReadFailed": "failed to read the search history: {{.Error}}",
-    "fileWatcherUnavailable": "The file watcher could not be started"
+    "fileWatcherUnavailable": "The file watcher could not be started",
+    "unsupported_language": "Unsupported language: {{.Language}}. Supported languages: {{.Supported}}"
   },
   "success": {
     "activeProjectSet": "✓ Active project set: {{.Project}}",

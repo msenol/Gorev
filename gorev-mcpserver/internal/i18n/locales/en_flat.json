@@ -828,5 +828,6 @@
   "messages.fileWatchRelatedTasks": "   Related tasks: ",
   "messages.fileWatchTaskEntry": "{{.Title}} (ID: {{.Id}})",
   "messages.fileWatchStatsHeader": "## 📊 File Watch Statistics",
-  "messages.fileWatchTip": "💡 **Tip:** The file watcher moves a task to the status 'devam_ediyor' automatically when a file linked to it changes."
+  "messages.fileWatchTip": "💡 **Tip:** The file watcher moves a task to the status 'devam_ediyor' automatically when a file linked to it changes.",
+  "error.unsupported_language": "Unsupported language: {{.Language}}. Supported languages: {{.Supported}}"
 }
