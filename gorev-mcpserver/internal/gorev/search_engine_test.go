@@ -16,7 +16,7 @@ func TestSearchEngine_Initialize(t *testing.T) {
 
 	veriYonetici, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
 	require.NoError(t, err)
-	defer veriYonetici.Kapat()
+	t.Cleanup(func() { require.NoError(t, veriYonetici.Kapat()) })
 
 	db, err := veriYonetici.GetDB()
 	require.NoError(t, err)
@@ -36,7 +36,7 @@ func TestSearchEngine_PerformSearch(t *testing.T) {
 
 	veriYonetici, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
 	require.NoError(t, err)
-	defer veriYonetici.Kapat()
+	t.Cleanup(func() { require.NoError(t, veriYonetici.Kapat()) })
 
 	db, err := veriYonetici.GetDB()
 	require.NoError(t, err)

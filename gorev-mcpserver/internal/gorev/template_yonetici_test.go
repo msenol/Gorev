@@ -2,10 +2,8 @@ package gorev
 
 import (
 	"context"
-	"os"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/i18n"
@@ -18,17 +16,10 @@ func TestTemplateOperationsSimple(t *testing.T) {
 	_ = i18n.Initialize(constants.DefaultTestLanguage)
 
 	t.Run("Template Validation", func(t *testing.T) {
-		tempDB := "test_validation_" + strings.ReplaceAll(time.Now().Format("2006-01-02T15:04:05.000000000Z"), ":", "-") + ".db"
-		defer os.Remove(tempDB)
-		veriYonetici, err := YeniVeriYonetici(tempDB, "file://../../internal/veri/migrations")
-		require.NoError(t, err)
-		defer func() {
-			_ = veriYonetici.Kapat()
-		}()
+		veriYonetici := openFileVeriYonetici(t)
 
 		// Create bug template for testing
-		err = veriYonetici.VarsayilanTemplateleriOlustur(context.Background())
-		require.NoError(t, err)
+		require.NoError(t, veriYonetici.VarsayilanTemplateleriOlustur(context.Background()))
 
 		templates, err := veriYonetici.TemplateListele(context.Background(), "")
 		require.NoError(t, err)
@@ -55,16 +46,9 @@ func TestTemplateOperationsSimple(t *testing.T) {
 	})
 
 	t.Run("Non-existent Template", func(t *testing.T) {
-		tempDB := "test_notfound_" + strings.ReplaceAll(time.Now().Format("2006-01-02T15:04:05.000000000Z"), ":", "-") + ".db"
-		defer os.Remove(tempDB)
-		veriYonetici, err := YeniVeriYonetici(tempDB, "file://../../internal/veri/migrations")
-		require.NoError(t, err)
-		defer func() {
-			_ = veriYonetici.Kapat()
-		}()
-
+		veriYonetici := openFileVeriYonetici(t)
 		// Try to get non-existent template
-		_, err = veriYonetici.TemplateGetir(context.Background(), "non-existent-id")
+		_, err := veriYonetici.TemplateGetir(context.Background(), "non-existent-id")
 		assert.Error(t, err)
 		// Check for i18n key (translation may not be loaded in test environment)
 		errMsg := err.Error()
@@ -80,17 +64,10 @@ func TestTemplateOperationsSimple(t *testing.T) {
 	})
 
 	t.Run("Basic Template Operations", func(t *testing.T) {
-		tempDB := "test_basic_" + strings.ReplaceAll(time.Now().Format("2006-01-02T15:04:05.000000000Z"), ":", "-") + ".db"
-		defer os.Remove(tempDB)
-		veriYonetici, err := YeniVeriYonetici(tempDB, "file://../../internal/veri/migrations")
-		require.NoError(t, err)
-		defer func() {
-			_ = veriYonetici.Kapat()
-		}()
+		veriYonetici := openFileVeriYonetici(t)
 
 		// Create default templates
-		err = veriYonetici.VarsayilanTemplateleriOlustur(context.Background())
-		require.NoError(t, err)
+		require.NoError(t, veriYonetici.VarsayilanTemplateleriOlustur(context.Background()))
 
 		// List templates
 		templates, err := veriYonetici.TemplateListele(context.Background(), "")

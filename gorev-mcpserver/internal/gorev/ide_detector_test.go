@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestNewIDEDetector(t *testing.T) {
@@ -146,8 +148,10 @@ func TestGetAllDetectedIDEs(t *testing.T) {
 func BenchmarkIDEDetection(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		detector := NewIDEDetector()
-		// This will typically fail in test environment but that's ok for benchmark
-		detector.DetectAllIDEs()
+		// Detection fails when no supported IDE is installed (the usual case in
+		// the test environment); the benchmark measures the detection attempt
+		// itself, so its result is deliberately ignored.
+		_, _ = detector.DetectAllIDEs()
 	}
 }
 
@@ -361,7 +365,7 @@ func TestDirExistsWithVariousInputs(t *testing.T) {
 	// Test with file path (should return false)
 	tempDir := t.TempDir()
 	testFile := filepath.Join(tempDir, "test.txt")
-	os.WriteFile(testFile, []byte("test"), 0644)
+	require.NoError(t, os.WriteFile(testFile, []byte("test"), 0644))
 	if dirExists(testFile) {
 		t.Error("dirExists should return false for file path")
 	}

@@ -3,7 +3,6 @@ package gorev
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,27 +10,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
 )
-
-// Mock HTTP client for testing
-type mockHTTPClient struct {
-	responses map[string]*http.Response
-	errors    map[string]error
-}
-
-func (m *mockHTTPClient) Do(req *http.Request) (*http.Response, error) {
-	url := req.URL.String()
-	if err, exists := m.errors[url]; exists {
-		return nil, err
-	}
-	if resp, exists := m.responses[url]; exists {
-		return resp, nil
-	}
-	return &http.Response{
-		StatusCode: 404,
-		Body:       io.NopCloser(strings.NewReader("Not Found")),
-	}, nil
-}
 
 func TestNewExtensionInstaller(t *testing.T) {
 	detector := NewIDEDetector()
@@ -668,7 +649,10 @@ func TestExtensionInstaller_LargeFileHandling(t *testing.T) {
 			data[i] = byte(i % 256)
 		}
 		w.Header().Set("Content-Type", "application/zip")
-		w.Write(data)
+		// The handler runs in its own goroutine, so it reports instead of FailNow
+		if _, err := w.Write(data); err != nil {
+			t.Errorf("Failed to write the large response: %v", err)
+		}
 	}))
 	defer server.Close()
 
@@ -688,7 +672,7 @@ func TestExtensionInstaller_LargeFileHandling(t *testing.T) {
 	}
 
 	if filePath != "" {
-		defer os.Remove(filePath)
+		t.Cleanup(func() { assert.NoError(t, os.Remove(filePath)) })
 
 		// Verify file size
 		stat, err := os.Stat(filePath)

@@ -14,7 +14,7 @@ import (
 func TestAltGorevOperations(t *testing.T) {
 	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
 	require.NoError(t, err)
-	defer vy.Kapat()
+	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
 
 	// Proje oluştur
 	proje := &Proje{

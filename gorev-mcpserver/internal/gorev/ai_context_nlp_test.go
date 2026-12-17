@@ -317,7 +317,7 @@ func TestAIContextYonetici_NLPQueryComprehensive(t *testing.T) {
 			validateResult: func(t *testing.T, tasks []*Gorev, query string) {
 				for _, task := range tasks {
 					taskText := task.Title + " " + task.Description
-					if !(containsText(taskText, "feature") && containsText(taskText, "implementation")) {
+					if !containsText(taskText, "feature") || !containsText(taskText, "implementation") {
 						t.Errorf("Expected task to contain both 'feature' and 'implementation' for query '%s'", query)
 					}
 				}

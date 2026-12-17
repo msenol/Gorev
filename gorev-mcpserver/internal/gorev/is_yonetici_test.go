@@ -53,11 +53,7 @@ type MockVeriYonetici struct {
 	errorToReturn            error
 
 	// Additional mock data for coverage tests
-	templates          []*GorevTemplate
-	etiketler          map[string]*Etiket
-	shouldFailTemplate bool
-	shouldFailEtiket   bool
-	bulkCountsData     map[string]int
+	etiketler map[string]*Etiket
 }
 
 // Test additional IsYonetici functions for better coverage
@@ -210,18 +206,20 @@ func TestIsYonetici_GorevListele_EmptyList(t *testing.T) {
 func TestIsYonetici_GorevListele_WithBulkDependencies(t *testing.T) {
 	setupTestI18n()
 
-	// Create test tasks
-	task1 := &Gorev{ID: "task1", Title: "Task 1"}
-	task2 := &Gorev{ID: "task2", Title: "Task 2"}
-
+	// task1 depends on two tasks of which one is completed; task2 depends on task1
 	mockVeri := &MockVeriYonetici{
 		gorevler: map[string]*Gorev{
-			"task1": task1,
-			"task2": task2,
+			"task1":       {ID: "task1", Title: "Task 1", Status: constants.TaskStatusPending},
+			"task2":       {ID: "task2", Title: "Task 2", Status: constants.TaskStatusPending},
+			"prereq-done": {ID: "prereq-done", Title: "Completed prerequisite", Status: constants.TaskStatusCompleted},
+			"prereq-open": {ID: "prereq-open", Title: "Open prerequisite", Status: constants.TaskStatusPending},
 		},
-		bulkCountsData: map[string]int{
-			"task1": 2,
-			"task2": 1,
+		baglantilar: []*Baglanti{
+			// A link means that its target task depends on its source task;
+			// the mock derives the dependency counts from these links
+			{ID: "b1", SourceID: "prereq-done", TargetID: "task1", ConnectionType: "onceki"},
+			{ID: "b2", SourceID: "prereq-open", TargetID: "task1", ConnectionType: "onceki"},
+			{ID: "b3", SourceID: "task1", TargetID: "task2", ConnectionType: "onceki"},
 		},
 	}
 
@@ -229,19 +227,34 @@ func TestIsYonetici_GorevListele_WithBulkDependencies(t *testing.T) {
 
 	filters := make(map[string]interface{})
 	gorevler, err := iy.GorevListele(context.Background(), filters)
-
 	if err != nil {
-		t.Errorf("Unexpected error: %v", err)
+		t.Fatalf("GorevListele failed: %v", err)
 	}
 
-	if len(gorevler) != 2 {
-		t.Errorf("Expected 2 tasks, got %d", len(gorevler))
+	// Every task of the store is listed with the counts derived from the links
+	type counts struct {
+		dependencies, uncompleted, dependents int
+	}
+	expectedCounts := map[string]counts{
+		"task1":       {dependencies: 2, uncompleted: 1, dependents: 1},
+		"task2":       {dependencies: 1, uncompleted: 1, dependents: 0},
+		"prereq-done": {dependencies: 0, uncompleted: 0, dependents: 1},
+		"prereq-open": {dependencies: 0, uncompleted: 0, dependents: 1},
 	}
 
-	// Check that bulk dependency counts were set
+	if len(gorevler) != len(expectedCounts) {
+		t.Errorf("Expected %d tasks, got %d", len(expectedCounts), len(gorevler))
+	}
+
 	for _, gorev := range gorevler {
-		if gorev.DependencyCount == 0 && gorev.UncompletedDependencyCount == 0 && gorev.DependentOnThisCount == 0 {
-			// This is expected when mock doesn't return counts, but the function should still work
+		expected, known := expectedCounts[gorev.ID]
+		if !known {
+			t.Errorf("Unexpected task %s in the list", gorev.ID)
+			continue
+		}
+		got := counts{gorev.DependencyCount, gorev.UncompletedDependencyCount, gorev.DependentOnThisCount}
+		if got != expected {
+			t.Errorf("%s: got %+v, want %+v", gorev.ID, got, expected)
 		}
 	}
 }

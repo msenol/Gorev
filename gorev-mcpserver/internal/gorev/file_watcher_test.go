@@ -12,6 +12,7 @@ import (
 
 	"github.com/fsnotify/fsnotify"
 	"github.com/msenol/gorev/internal/constants"
+	"github.com/stretchr/testify/require"
 )
 
 // TestDefaultFileWatcherConfig tests the default configuration
@@ -64,7 +65,7 @@ func TestNewFileWatcher(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
-	defer fw.Close()
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	// Test that FileWatcher is properly initialized
 	if fw.veriYonetici != vy {
@@ -106,14 +107,10 @@ func TestFileWatcher_AddTaskPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
-	defer fw.Close()
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	// Create a temporary directory for testing
-	tempDir, err := os.MkdirTemp("", "filewatch_test")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tempDir)
+	tempDir := t.TempDir()
 
 	testFile := filepath.Join(tempDir, "test.go")
 
@@ -170,20 +167,16 @@ func TestFileWatcher_RemoveTaskPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
-	defer fw.Close()
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	// Create a temporary file for testing
-	tempDir, err := os.MkdirTemp("", "filewatch_test")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tempDir)
+	tempDir := t.TempDir()
 
 	testFile := filepath.Join(tempDir, "test.go")
 
 	// Add some tasks
-	fw.AddTaskPath("task-1", testFile)
-	fw.AddTaskPath("task-2", testFile)
+	require.NoError(t, fw.AddTaskPath("task-1", testFile))
+	require.NoError(t, fw.AddTaskPath("task-2", testFile))
 
 	// Remove one task
 	err = fw.RemoveTaskPath("task-1", testFile)
@@ -229,22 +222,18 @@ func TestFileWatcher_RemoveTask(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
-	defer fw.Close()
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	// Create temporary files for testing
-	tempDir, err := os.MkdirTemp("", "filewatch_test")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tempDir)
+	tempDir := t.TempDir()
 
 	testFile1 := filepath.Join(tempDir, "test1.go")
 	testFile2 := filepath.Join(tempDir, "test2.go")
 
 	// Add multiple paths for one task
-	fw.AddTaskPath("task-1", testFile1)
-	fw.AddTaskPath("task-1", testFile2)
-	fw.AddTaskPath("task-2", testFile1) // Another task using same path
+	require.NoError(t, fw.AddTaskPath("task-1", testFile1))
+	require.NoError(t, fw.AddTaskPath("task-1", testFile2))
+	require.NoError(t, fw.AddTaskPath("task-2", testFile1)) // Another task using same path
 
 	// Remove all paths for task-1
 	err = fw.RemoveTask("task-1")
@@ -279,7 +268,7 @@ func TestFileWatcher_ShouldIgnore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
-	defer fw.Close()
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	testCases := []struct {
 		name           string
@@ -357,7 +346,7 @@ func TestFileWatcher_EventOpToString(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
-	defer fw.Close()
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	testCases := []struct {
 		op       fsnotify.Op
@@ -388,7 +377,7 @@ func TestFileWatcher_GetWatchedPaths(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
-	defer fw.Close()
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	// Initially should be empty
 	paths := fw.GetWatchedPaths()
@@ -397,11 +386,7 @@ func TestFileWatcher_GetWatchedPaths(t *testing.T) {
 	}
 
 	// Create temporary files for testing
-	tempDir, err := os.MkdirTemp("", "filewatch_test")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tempDir)
+	tempDir := t.TempDir()
 
 	testFile1 := filepath.Join(tempDir, "file1.go")
 	testFile2 := filepath.Join(tempDir, "file2.go")
@@ -415,9 +400,9 @@ func TestFileWatcher_GetWatchedPaths(t *testing.T) {
 	}
 
 	// Add some paths
-	fw.AddTaskPath("task-1", testFile1)
-	fw.AddTaskPath("task-2", testFile1)
-	fw.AddTaskPath("task-1", testFile2)
+	require.NoError(t, fw.AddTaskPath("task-1", testFile1))
+	require.NoError(t, fw.AddTaskPath("task-2", testFile1))
+	require.NoError(t, fw.AddTaskPath("task-1", testFile2))
 
 	paths = fw.GetWatchedPaths()
 	if len(paths) != 2 {
@@ -451,7 +436,7 @@ func TestFileWatcher_GetTaskPaths(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
-	defer fw.Close()
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	// Test non-existent task
 	paths := fw.GetTaskPaths("non-existent")
@@ -460,11 +445,7 @@ func TestFileWatcher_GetTaskPaths(t *testing.T) {
 	}
 
 	// Create temporary files for testing
-	tempDir, err := os.MkdirTemp("", "filewatch_test")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tempDir)
+	tempDir := t.TempDir()
 
 	testFile1 := filepath.Join(tempDir, "file1.go")
 	testFile2 := filepath.Join(tempDir, "file2.go")
@@ -478,9 +459,9 @@ func TestFileWatcher_GetTaskPaths(t *testing.T) {
 	}
 
 	// Add paths for a task
-	fw.AddTaskPath("task-1", testFile1)
-	fw.AddTaskPath("task-1", testFile2)
-	fw.AddTaskPath("task-2", testFile3)
+	require.NoError(t, fw.AddTaskPath("task-1", testFile1))
+	require.NoError(t, fw.AddTaskPath("task-1", testFile2))
+	require.NoError(t, fw.AddTaskPath("task-2", testFile3))
 
 	// Test task-1 paths
 	paths = fw.GetTaskPaths("task-1")
@@ -525,7 +506,7 @@ func TestFileWatcher_GetStats(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
-	defer fw.Close()
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	// Test initial stats
 	stats := fw.GetStats()
@@ -547,11 +528,7 @@ func TestFileWatcher_GetStats(t *testing.T) {
 	}
 
 	// Create temporary files for testing
-	tempDir, err := os.MkdirTemp("", "filewatch_test")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tempDir)
+	tempDir := t.TempDir()
 
 	testFile1 := filepath.Join(tempDir, "file1.go")
 	testFile2 := filepath.Join(tempDir, "file2.go")
@@ -564,9 +541,9 @@ func TestFileWatcher_GetStats(t *testing.T) {
 	}
 
 	// Add some paths and check updated stats
-	fw.AddTaskPath("task-1", testFile1)
-	fw.AddTaskPath("task-1", testFile2)
-	fw.AddTaskPath("task-2", testFile1)
+	require.NoError(t, fw.AddTaskPath("task-1", testFile1))
+	require.NoError(t, fw.AddTaskPath("task-1", testFile2))
+	require.NoError(t, fw.AddTaskPath("task-2", testFile1))
 
 	stats = fw.GetStats()
 
@@ -588,7 +565,7 @@ func TestFileWatcher_UpdateTaskOnFileChange(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
-	defer fw.Close()
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	// Create test task
 	testTask := &Gorev{
@@ -659,8 +636,9 @@ func TestFileWatcher_StopAndClose(t *testing.T) {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
 
-	// Add some paths
-	fw.AddTaskPath("task-1", "/path/to/file.go")
+	// Add a path that exists, so the watcher really has something to watch
+	// (a missing parent directory makes AddTaskPath fail)
+	require.NoError(t, fw.AddTaskPath("task-1", filepath.Join(t.TempDir(), "file.go")))
 
 	// Test Stop
 	err = fw.Stop()
@@ -745,14 +723,10 @@ func TestFileWatcher_IsDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
-	defer fw.Close()
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	// Create a temporary directory for testing real paths
-	tempDir, err := os.MkdirTemp("", "filewatch_test")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tempDir)
+	tempDir := t.TempDir()
 
 	// Create a test file
 	testFile := filepath.Join(tempDir, "test.go")
@@ -844,14 +818,10 @@ func TestFileWatcher_ConcurrentOperations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
-	defer fw.Close()
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	// Create temporary directory for testing
-	tempDir, err := os.MkdirTemp("", "filewatch_test")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tempDir)
+	tempDir := t.TempDir()
 
 	// Test concurrent adds and removes
 	var wg sync.WaitGroup

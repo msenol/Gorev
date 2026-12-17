@@ -557,17 +557,6 @@ func BenchmarkNLPProcessor_ParseTimeExpressions(b *testing.B) {
 	}
 }
 
-// Helper function to create test intent
-func createTestIntent(action string, confidence float64) *QueryIntent {
-	return &QueryIntent{
-		Action:     action,
-		Filters:    make(map[string]interface{}),
-		Parameters: make(map[string]interface{}),
-		Confidence: confidence,
-		Raw:        "test query",
-	}
-}
-
 // Test for thread safety
 func TestNLPProcessor_ConcurrentAccess(t *testing.T) {
 	nlp := NewNLPProcessor()

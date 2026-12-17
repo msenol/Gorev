@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/msenol/gorev/internal/constants"
+	"github.com/stretchr/testify/require"
 )
 
 // TestAIContextYonetici_addToRecentTasks tests the addToRecentTasks function extensively
@@ -71,7 +72,7 @@ func TestAIContextYonetici_addToRecentTasks(t *testing.T) {
 			vy.aiContext.RecentTasks = tc.existingTasks
 
 			// Call addToRecentTasks
-			acy.addToRecentTasks(tc.taskID)
+			require.NoError(t, acy.addToRecentTasks(tc.taskID))
 
 			// Verify results
 			if len(vy.aiContext.RecentTasks) != tc.expectedLength {
