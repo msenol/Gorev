@@ -590,7 +590,8 @@ func TestXXX(t *testing.T) {
    ALTER TABLE gorevler DROP COLUMN priority_level;
    ```
 
-   This directory is the only copy of the migrations. `internal/veri/embed.go` embeds it into the server and its tests, so nothing else needs to be updated for a new migration.
+   This directory is the only copy of the migrations. `internal/veri/embed.go` embeds it into the server and its tests,
+   so nothing else needs to be updated for a new migration.
 
 2. **Update data model** in `internal/gorev/modeller.go`:
 

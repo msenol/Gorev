@@ -6,7 +6,8 @@
 
 ## Summary
 
-This documentation update reflects the completion of the VS Code Extension data export/import integration, providing a comprehensive visual interface for the MCP server's export/import capabilities.
+This documentation update reflects the completion of the VS Code Extension data export/import integration, providing a
+comprehensive visual interface for the MCP server's export/import capabilities.
 
 ## CLAUDE.md Changes
 
@@ -209,7 +210,9 @@ This documentation update reflects the completion of the VS Code Extension data 
 
 ## Conclusion
 
-This documentation update successfully integrates the VS Code Extension data export/import features into the comprehensive Gorev documentation ecosystem. The update maintains the established balance between CLAUDE.md as a concise reference and docs/ as detailed documentation, while providing complete coverage of the new Phase 10 achievements.
+This documentation update successfully integrates the VS Code Extension data export/import features into the
+comprehensive Gorev documentation ecosystem. The update maintains the established balance between CLAUDE.md as a concise
+reference and docs/ as detailed documentation, while providing complete coverage of the new Phase 10 achievements.
 
 The documentation now serves users at multiple levels:
 

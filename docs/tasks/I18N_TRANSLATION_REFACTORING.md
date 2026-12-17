@@ -8,7 +8,8 @@
 
 ## 📊 Executive Summary
 
-Complete migration of all hardcoded strings (Turkish and English) to the i18n translation system with DRY (Don't Repeat Yourself) principles at the core. This ensures maintainability, consistency, and international readiness.
+Complete migration of all hardcoded strings (Turkish and English) to the i18n translation system with DRY (Don't Repeat
+Yourself) principles at the core. This ensures maintainability, consistency, and international readiness.
 
 ---
 

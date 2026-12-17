@@ -23,7 +23,9 @@
 
 ## 🎯 Architecture Overview
 
-Gorev v0.14.0 represents a **major architectural evolution** focusing on **enterprise-grade reliability**, **intelligent natural language processing**, and **scalable resource management**. The system follows **microservice principles** while maintaining **monolithic deployment simplicity**.
+Gorev v0.14.0 represents a **major architectural evolution** focusing on **enterprise-grade reliability**, **intelligent
+natural language processing**, and **scalable resource management**. The system follows **microservice principles**
+while maintaining **monolithic deployment simplicity**.
 
 ### 🌟 Architectural Principles
 
@@ -1086,7 +1088,8 @@ groups:
 
 ## 🎯 Conclusion
 
-Gorev v0.14.0's architecture represents a **mature, production-ready system** that successfully balances **simplicity with sophistication**. The architecture's key strengths include:
+Gorev v0.14.0's architecture represents a **mature, production-ready system** that successfully balances **simplicity
+with sophistication**. The architecture's key strengths include:
 
 ### 🏆 Architectural Achievements
 

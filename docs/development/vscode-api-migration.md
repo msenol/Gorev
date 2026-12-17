@@ -6,7 +6,8 @@
 
 ## 📋 Overview
 
-This document outlines the migration plan for transitioning the Gorev VS Code extension from MCP (Model Context Protocol) stdio communication to REST API HTTP communication.
+This document outlines the migration plan for transitioning the Gorev VS Code extension from MCP (Model Context
+Protocol) stdio communication to REST API HTTP communication.
 
 ## 🎯 Motivation
 

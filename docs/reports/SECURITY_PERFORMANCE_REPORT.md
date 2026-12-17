@@ -274,7 +274,8 @@ defer fw.watcher.Close()
 
 ### 🟢 Güvenlik Durumu: **MÜKEMMEL**
 
-Gorev projesi güvenlik açısından **çok iyi durumda**. SQL injection, race conditions, ve memory leak'lere karşı güçlü koruma mekanizmaları mevcut.
+Gorev projesi güvenlik açısından **çok iyi durumda**. SQL injection, race conditions, ve memory leak'lere karşı güçlü
+koruma mekanizmaları mevcut.
 
 ### ⚡ Performance Durumu: **İYİ**
 

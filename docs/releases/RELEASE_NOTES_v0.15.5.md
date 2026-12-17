@@ -5,7 +5,9 @@
 
 ## 🌟 Overview
 
-Release v0.15.5 addresses critical NPX package issues and introduces embedded migrations architecture. This release ensures that the NPX package works seamlessly across all environments without requiring additional configuration, making installation and usage significantly more reliable.
+Release v0.15.5 addresses critical NPX package issues and introduces embedded migrations architecture. This release
+ensures that the NPX package works seamlessly across all environments without requiring additional configuration, making
+installation and usage significantly more reliable.
 
 ## 🚀 What's New
 

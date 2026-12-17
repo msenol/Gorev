@@ -4,7 +4,9 @@ Complete guide for using the data export and import features in the Gorev VS Cod
 
 ## Overview
 
-The Gorev VS Code Extension provides a comprehensive visual interface for exporting and importing your task management data. This feature builds on top of the MCP server's `gorev_export` and `gorev_import` tools to provide an intuitive, multi-step user experience.
+The Gorev VS Code Extension provides a comprehensive visual interface for exporting and importing your task management
+data. This feature builds on top of the MCP server's `gorev_export` and `gorev_import` tools to provide an intuitive,
+multi-step user experience.
 
 ## Export Features
 

@@ -146,4 +146,5 @@ This release dramatically improves the VS Code extension user experience:
 
 ## 🙏 User Feedback
 
-This feature was developed in response to user feedback about the manual server startup requirement. Thank you to everyone who provided input!
+This feature was developed in response to user feedback about the manual server startup requirement. Thank you to
+everyone who provided input!

@@ -22,7 +22,9 @@
 
 ## Overview
 
-Since v0.16.0, Gorev MCP Server operates as a **background daemon process**, providing persistent task management infrastructure with multi-client support. This architecture enables multiple AI assistants (Claude, VS Code, Windsurf, Cursor) to connect simultaneously while maintaining data consistency and real-time synchronization.
+Since v0.16.0, Gorev MCP Server operates as a **background daemon process**, providing persistent task management
+infrastructure with multi-client support. This architecture enables multiple AI assistants (Claude, VS Code, Windsurf,
+Cursor) to connect simultaneously while maintaining data consistency and real-time synchronization.
 
 ### Key Benefits
 

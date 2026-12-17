@@ -4,7 +4,9 @@
 
 ## 🎯 Highlights
 
-This release introduces **AI Context Management & Automation**, a major feature that revolutionizes how AI assistants interact with the Gorev task management system. With 6 new AI-optimized MCP tools, automatic state transitions, and natural language query support, AI assistants can now work more efficiently and intuitively with tasks.
+This release introduces **AI Context Management & Automation**, a major feature that revolutionizes how AI assistants
+interact with the Gorev task management system. With 6 new AI-optimized MCP tools, automatic state transitions, and
+natural language query support, AI assistants can now work more efficiently and intuitively with tasks.
 
 ## ✨ What's New
 

@@ -28,7 +28,9 @@
 
 ## 🎯 Executive Summary
 
-Gorev v0.14.0 is an enterprise-grade task management system built with Go, featuring advanced AI integration, MCP (Model Context Protocol) support, and comprehensive VS Code extension capabilities. The system maintains 100% Rule 15 compliance with zero error/warning tolerance and follows strict DRY principles throughout the codebase.
+Gorev v0.14.0 is an enterprise-grade task management system built with Go, featuring advanced AI integration, MCP (Model
+Context Protocol) support, and comprehensive VS Code extension capabilities. The system maintains 100% Rule 15
+compliance with zero error/warning tolerance and follows strict DRY principles throughout the codebase.
 
 ### Key Features
 

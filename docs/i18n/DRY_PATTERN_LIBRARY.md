@@ -8,7 +8,8 @@
 
 ## Executive Summary
 
-This document provides practical migration patterns using the **existing** i18n infrastructure in Gorev. All helper functions and translation keys referenced here **already exist** in:
+This document provides practical migration patterns using the **existing** i18n infrastructure in Gorev. All helper
+functions and translation keys referenced here **already exist** in:
 
 - `internal/i18n/helpers.go` (531 lines, 40+ functions)
 - `internal/i18n/locales/tr.json` (lines 314-509, complete `common.*` hierarchy)
@@ -127,7 +128,9 @@ return mcp.NewToolResultError(i18n.TEntityNotFoundByID("project", id))
 
 ```go
 // BEFORE
-return mcp.NewToolResultError(fmt.Sprintf("durum için geçersiz değer: '%s'. Geçerli değerler: beklemede, devam-ediyor, tamamlandı", status))
+return mcp.NewToolResultError(fmt.Sprintf(
+    "durum için geçersiz değer: '%s'. Geçerli değerler: beklemede, devam-ediyor, tamamlandı",
+    status))
 
 // AFTER
 return mcp.NewToolResultError(i18n.TInvalidValue("durum", status, validStatuses))
@@ -706,7 +709,8 @@ func (h *Handler) handleAktifProjeKaldir(ctx context.Context, request mcp.CallTo
 **BEFORE**:
 
 ```go
-func (h *Handler) handleGorevGuncellemeTopluca(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (h *Handler) handleGorevGuncellemeTopluca(ctx context.Context,
+    request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
     // ... argument parsing ...
 
     durum := getString(updates, "durum")
@@ -730,7 +734,8 @@ func (h *Handler) handleGorevGuncellemeTopluca(ctx context.Context, request mcp.
 **AFTER**:
 
 ```go
-func (h *Handler) handleGorevGuncellemeTopluca(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (h *Handler) handleGorevGuncellemeTopluca(ctx context.Context,
+    request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
     // ... argument parsing ...
 
     durum := getString(updates, "durum")
@@ -766,7 +771,8 @@ func (h *Handler) handleGorevDuzenle(ctx context.Context, request mcp.CallToolRe
     if baslik == "" && aciklama == "" && durum == "" && oncelik == "" &&
        sonTarih == "" && len(etiketlerArray) == 0 && yeniParentID == "" {
         return mcp.NewToolResultError(
-            "en az bir düzenleme alanı belirtilmeli (baslik, aciklama, durum, oncelik, son_tarih, etiketler, yeni_parent_id)"), nil
+            "en az bir düzenleme alanı belirtilmeli (baslik, aciklama, durum, oncelik, " +
+                "son_tarih, etiketler, yeni_parent_id)"), nil
     }
 
     // ... fetch task ...

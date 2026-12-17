@@ -5,7 +5,9 @@
 
 ## 🌟 Overview
 
-Release v0.15.3 addresses critical VS Code extension issues related to dependency visualization and provides essential compilation fixes. This release ensures that task dependencies are properly displayed in the VS Code extension and resolves build issues for improved development experience.
+Release v0.15.3 addresses critical VS Code extension issues related to dependency visualization and provides essential
+compilation fixes. This release ensures that task dependencies are properly displayed in the VS Code extension and
+resolves build issues for improved development experience.
 
 ## 🚀 What's New
 

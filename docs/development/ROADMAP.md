@@ -27,7 +27,8 @@ This roadmap outlines the planned development path for the Gorev task management
 #### 2. ✅ Advanced Search and Filtering System
 
 **Status:** Completed (17 Sep 2025) - v0.15.0
-**Description:** Production-ready full-text search with natural language support, multi-filter combinations, and saved filter profiles.
+**Description:** Production-ready full-text search with natural language support, multi-filter combinations, and saved
+filter profiles.
 
 **Final Implementation - Rule 15 Compliant:**
 
@@ -84,7 +85,8 @@ This roadmap outlines the planned development path for the Gorev task management
 #### 5. ✅ AI Context Management & Automation System
 
 **Status:** Completed - Phase 1 & 2 (13 Sep 2025) - v0.14.0
-**Description:** Smart context management and automation system optimized for AI users, addressing the critical issue of 0% active tasks and improving AI-human collaboration.
+**Description:** Smart context management and automation system optimized for AI users, addressing the critical issue of
+0% active tasks and improving AI-human collaboration.
 
 **Core Problems Addressed:**
 

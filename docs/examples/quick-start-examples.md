@@ -208,7 +208,8 @@ BUG_ID="abc123"
 npx gorev update $BUG_ID --durum devam_ediyor
 
 # Add investigation notes
-npx gorev update $BUG_ID --aciklama "Found issue in payment processor timeout setting. Default is 10s, needs to be 30s for large transactions."
+npx gorev update $BUG_ID --aciklama "Found issue in payment processor timeout setting. Default is 10s, \
+needs to be 30s for large transactions."
 
 # Mark as fixed
 npx gorev update $BUG_ID --durum tamamlandi

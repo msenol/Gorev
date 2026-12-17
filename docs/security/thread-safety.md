@@ -1,16 +1,20 @@
 # Thread-Safety Guidelines for Gorev Development
 
-This document provides comprehensive guidance for implementing and maintaining thread-safe code in the Gorev project, with specific focus on concurrent access patterns and race condition prevention.
+This document provides comprehensive guidance for implementing and maintaining thread-safe code in the Gorev project,
+with specific focus on concurrent access patterns and race condition prevention.
 
 ## Overview
 
-As of v0.11.1, Gorev implements comprehensive thread-safety measures in critical components, particularly the AI Context Manager (`AIContextYonetici`). This document outlines the patterns, best practices, and testing strategies for concurrent programming in the Gorev codebase.
+As of v0.11.1, Gorev implements comprehensive thread-safety measures in critical components, particularly the AI Context
+Manager (`AIContextYonetici`). This document outlines the patterns, best practices, and testing strategies for
+concurrent programming in the Gorev codebase.
 
 ## AI Context Manager Thread-Safety Pattern
 
 ### Implementation Details
 
-The `AIContextYonetici` struct in `internal/gorev/ai_context_yonetici.go` demonstrates the canonical thread-safety pattern for Gorev:
+The `AIContextYonetici` struct in `internal/gorev/ai_context_yonetici.go` demonstrates the canonical thread-safety
+pattern for Gorev:
 
 ```go
 type AIContextYonetici struct {
@@ -347,7 +351,8 @@ func (sm *SafeManager) SetActive(taskID string) {
 
 ## Conclusion
 
-Thread-safety is critical for the reliability and correctness of the Gorev system, especially as it serves multiple concurrent MCP clients. The patterns established in v0.11.1 provide a solid foundation for concurrent programming in Go.
+Thread-safety is critical for the reliability and correctness of the Gorev system, especially as it serves multiple
+concurrent MCP clients. The patterns established in v0.11.1 provide a solid foundation for concurrent programming in Go.
 
 Key takeaways:
 
@@ -357,4 +362,5 @@ Key takeaways:
 - Follow established patterns for consistency across the codebase
 - Prioritize correctness over premature optimization
 
-For specific implementation questions or complex concurrent scenarios, refer to the `AIContextYonetici` implementation as the canonical example of thread-safe design in the Gorev project.
+For specific implementation questions or complex concurrent scenarios, refer to the `AIContextYonetici` implementation
+as the canonical example of thread-safe design in the Gorev project.

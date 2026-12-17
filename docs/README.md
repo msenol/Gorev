@@ -9,7 +9,8 @@
 
 ## 📖 Overview
 
-Welcome to the Gorev documentation! Gorev is a modern task management system designed for AI assistants (Claude, VS Code, Windsurf, Cursor) with MCP (Model Context Protocol) integration.
+Welcome to the Gorev documentation! Gorev is a modern task management system designed for AI assistants (Claude, VS
+Code, Windsurf, Cursor) with MCP (Model Context Protocol) integration.
 
 **Key Features:**
 

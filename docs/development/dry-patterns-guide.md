@@ -6,7 +6,10 @@ Comprehensive guide to Don't Repeat Yourself (DRY) patterns implemented in Gorev
 
 ## Overview
 
-The Gorev project implements industry-leading DRY patterns to eliminate code duplication, improve maintainability, and ensure consistent behavior across the codebase. **As of Phase 7, we have achieved zero DRY violations** with 700+ total violations eliminated across 7 comprehensive phases. This implementation addresses Rule 15 principles by providing robust, reusable patterns without technical debt.
+The Gorev project implements industry-leading DRY patterns to eliminate code duplication, improve maintainability, and
+ensure consistent behavior across the codebase. **As of Phase 7, we have achieved zero DRY violations** with 700+ total
+violations eliminated across 7 comprehensive phases. This implementation addresses Rule 15 principles by providing
+robust, reusable patterns without technical debt.
 
 ## Phase 7 Ultra-DRY Achievements (August 18, 2025)
 
@@ -43,7 +46,8 @@ TestStressIterations = 1000
 
 ### Location: `internal/i18n/helpers.go`
 
-The i18n helper functions provide standardized translation patterns to eliminate duplicate strings and ensure consistent message formatting.
+The i18n helper functions provide standardized translation patterns to eliminate duplicate strings and ensure consistent
+message formatting.
 
 #### Key Functions
 
@@ -427,4 +431,5 @@ func registerTaskTool() {
 
 ---
 
-This guide demonstrates the comprehensive DRY patterns implementation in Gorev, ensuring code quality, maintainability, and adherence to Rule 15 principles without technical debt.
+This guide demonstrates the comprehensive DRY patterns implementation in Gorev, ensuring code quality, maintainability,
+and adherence to Rule 15 principles without technical debt.

@@ -8,7 +8,8 @@
 
 ## Overview
 
-Gorev v0.16.0 introduces an **embedded web UI** - a modern React + TypeScript interface built directly into the Go binary. This provides a browser-based alternative to the VS Code extension and CLI, with zero configuration required.
+Gorev v0.16.0 introduces an **embedded web UI** - a modern React + TypeScript interface built directly into the Go
+binary. This provides a browser-based alternative to the VS Code extension and CLI, with zero configuration required.
 
 ### Key Features
 

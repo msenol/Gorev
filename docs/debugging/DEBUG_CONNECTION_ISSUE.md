@@ -2,11 +2,14 @@
 
 ## Problem Summary
 
-The VS Code extension cannot reliably connect to the MCP server. Based on the logs, the connection initially works (we see successful API calls) but then starts timing out with "Request timeout" errors.
+The VS Code extension cannot reliably connect to the MCP server. Based on the logs, the connection initially works (we
+see successful API calls) but then starts timing out with "Request timeout" errors.
 
 ## Root Cause
 
-The MCP server is using `log.Printf()` statements that output to stderr, which interferes with the MCP protocol communication. The MCP protocol expects clean JSON-RPC messages on stdin/stdout, but these log messages are contaminating the communication channel.
+The MCP server is using `log.Printf()` statements that output to stderr, which interferes with the MCP protocol
+communication. The MCP protocol expects clean JSON-RPC messages on stdin/stdout, but these log messages are
+contaminating the communication channel.
 
 ### Evidence from logs
 
@@ -154,7 +157,8 @@ After applying the fix:
 ## Additional Recommendations
 
 1. **Update VS Code extension timeout:**
-   In `/mnt/f/Development/Projects/Gorev/gorev-vscode/src/mcp/client.ts`, consider increasing the timeout from 10 seconds to 30 seconds:
+   In `/mnt/f/Development/Projects/Gorev/gorev-vscode/src/mcp/client.ts`, consider increasing the timeout from 10
+   seconds to 30 seconds:
 
    ```typescript
    }, 30000); // 30 second timeout

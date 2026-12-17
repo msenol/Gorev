@@ -8,7 +8,9 @@
 
 ## Overview
 
-Gorev v0.16.0 introduces **multi-workspace support**, allowing you to manage separate task databases for different projects. Each workspace is completely isolated with its own `.gorev/gorev.db` SQLite database, enabling context-specific task management.
+Gorev v0.16.0 introduces **multi-workspace support**, allowing you to manage separate task databases for different
+projects. Each workspace is completely isolated with its own `.gorev/gorev.db` SQLite database, enabling
+context-specific task management.
 
 ### Key Benefits
 

@@ -2,7 +2,8 @@
 
 ## Overview
 
-The TestDataSeeder currently uses the deprecated `gorev_olustur` command directly. We need to convert it to use the `templateden_gorev_olustur` command with appropriate templates.
+The TestDataSeeder currently uses the deprecated `gorev_olustur` command directly. We need to convert it to use the
+`templateden_gorev_olustur` command with appropriate templates.
 
 ## Available Templates
 
@@ -173,7 +174,8 @@ await this.mcpClient.callTool('templateden_gorev_olustur', {
 
 ## Notes
 
-1. **Project Assignment**: Templates don't include proje_id. After creating a task from template, use `gorev_duzenle` to assign to project.
+1. **Project Assignment**: Templates don't include proje_id. After creating a task from template, use `gorev_duzenle` to
+   assign to project.
 2. **Due Dates**: Only some templates have son_tarih field. For others, use `gorev_duzenle` after creation.
 3. **Priority Mapping**: Convert GorevOncelik enum values to lowercase strings (yuksek, orta, dusuk).
 4. **Field Defaults**: Provide sensible defaults for required template fields that aren't in original task data.

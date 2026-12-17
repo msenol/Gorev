@@ -6,7 +6,8 @@
 
 ## Executive Summary
 
-This audit was conducted to ensure all project documentation is consistent, up-to-date, and accurately reflects the new Web UI module added in v0.16.0.
+This audit was conducted to ensure all project documentation is consistent, up-to-date, and accurately reflects the new
+Web UI module added in v0.16.0.
 
 ### Key Findings
 

@@ -1,6 +1,7 @@
 # Gorev Development History
 
-This file contains the detailed development history and release notes for the Gorev project, moved from CLAUDE.md to optimize token usage.
+This file contains the detailed development history and release notes for the Gorev project, moved from CLAUDE.md to
+optimize token usage.
 
 ## MCP Server (v0.13.1) - Test Infrastructure Standardization (4 September 2025)
 
@@ -94,9 +95,12 @@ This file contains the detailed development history and release notes for the Go
   - **700+ Total Violations Eliminated**: Comprehensive 7-phase DRY compliance implementation
   - **Phase 7 Achievements**: Final ultra-detailed DRY verification and elimination
     - **Template Constants**: Added 5 new template constants (`TestTemplateFeatureRequest`, `TestTemplateBugFix`, etc.)
-    - **Parameter String Elimination**: All `"template_id"` and `"degerler"` hardcoded strings replaced with `constants.ParamTemplateID` and `constants.ParamDegerler`
-    - **Magic Number Replacement**: All hardcoded test numbers replaced with context-specific constants (`TestPaginationLimit`, `TestConcurrencyLarge`, etc.)
-    - **Emoji Constants Enforcement**: All hardcoded emojis replaced with `constants.EmojiStatusCompleted` and proper string concatenation
+    - **Parameter String Elimination**: All `"template_id"` and `"degerler"` hardcoded strings replaced with
+      `constants.ParamTemplateID` and `constants.ParamDegerler`
+    - **Magic Number Replacement**: All hardcoded test numbers replaced with context-specific constants
+      (`TestPaginationLimit`, `TestConcurrencyLarge`, etc.)
+    - **Emoji Constants Enforcement**: All hardcoded emojis replaced with `constants.EmojiStatusCompleted` and proper
+      string concatenation
   - **Files Modified in Phase 7**: 10+ test files and handlers.go with 115+ individual DRY violations eliminated
   - **Build Verification**: Complete build success with `go build ./...` and zero syntax errors
   - **Zero DRY Violations Remaining**: Achieved complete string duplication elimination across entire codebase
@@ -120,8 +124,10 @@ This file contains the detailed development history and release notes for the Go
 
 - **Complete Visual Interface for Data Export/Import**: Full VS Code extension integration for MCP server export/import tools
   - **4 New Commands**: Export Data, Import Data, Export Current View, Quick Export with proper icons and menu integration
-  - **Multi-Step Export Dialog**: WebView-based export configuration with format selection, filtering options, output location, and review
-  - **Multi-Step Import Wizard**: WebView-based import process with file selection, project mapping, dry run preview, and conflict resolution
+  - **Multi-Step Export Dialog**: WebView-based export configuration with format selection, filtering options, output
+    location, and review
+  - **Multi-Step Import Wizard**: WebView-based import process with file selection, project mapping, dry run preview,
+    and conflict resolution
   - **Comprehensive Testing**: 3 test files with 100+ test cases covering all export/import functionality
 - **Production-Ready UI Components**:
   - **ExportDialog.ts** (36,715 bytes compiled): 4-step export configuration with MCP integration
@@ -169,7 +175,8 @@ This file contains the detailed development history and release notes for the Go
 ## MCP Server (v0.11.1 Phase 9) - Data Export/Import System (19 August 2025)
 
 - **Comprehensive Data Export/Import System**: Complete task management data portability solution
-  - **Export Functionality (`gorev_export`)**: Export tasks, projects, dependencies, templates, and AI context to JSON or CSV
+  - **Export Functionality (`gorev_export`)**: Export tasks, projects, dependencies, templates, and AI context to JSON
+    or CSV
     - **Flexible Filtering**: Include/exclude completed tasks, filter by project, date range support
     - **Multiple Formats**: JSON (structured) and CSV (tabular) export formats
     - **Comprehensive Data**: Tasks, projects, templates, dependencies, AI context with metadata
@@ -187,7 +194,8 @@ This file contains the detailed development history and release notes for the Go
   - **MCP Tool Integration**: Full integration with existing MCP tool infrastructure
   - **i18n Support**: Turkish and English localization for all user messages
   - **Rule 15 Compliance**: No shortcuts, comprehensive solution with full test coverage
-- **Tool Count Update**: Total MCP tools now at 31 (including gorev_export, gorev_import, file watching tools, and advanced features)
+- **Tool Count Update**: Total MCP tools now at 31 (including gorev_export, gorev_import, file watching tools, and
+  advanced features)
 - **Use Cases**: Data backup, system migration, team collaboration, cross-instance data sharing
 - **Files Added**:
   - `internal/gorev/export_import.go` - Core export/import business logic (400+ lines)
@@ -199,7 +207,8 @@ This file contains the detailed development history and release notes for the Go
 ## MCP Server (v0.11.1 Phase 8) - Template Alias System & User Experience Enhancement (19 August 2025)
 
 - **Template Alias System**: Major user experience improvement for task creation
-  - **9 Template Shortcuts**: Added memorable aliases for common templates (`bug`, `feature`, `research`, `spike`, `security`, `performance`, `refactor`, `debt`, `bug2`)
+  - **9 Template Shortcuts**: Added memorable aliases for common templates (`bug`, `feature`, `research`, `spike`,
+    `security`, `performance`, `refactor`, `debt`, `bug2`)
   - **New CLI Command**: `gorev template aliases` for easy discovery of shortcuts
   - **Dual Access Pattern**: Templates accessible by both UUID and alias via `TemplateIDVeyaAliasIleGetir`
   - **CLI Integration**: Template commands now support alias shortcuts
@@ -287,7 +296,8 @@ This file contains the detailed development history and release notes for the Go
     - `internal/mcp/tool_registry.go` (570 lines) - Clean tool registration organized by categories
     - `internal/mcp/tool_helpers.go` (286 lines) - Reusable validation, formatting, and utility functions
   - **Code Smell Elimination**: Replaced massive 703-line `RegisterTools` method with 4-line delegation pattern
-  - **Improved Maintainability**: Tool registration now organized into logical categories (Task Management, Project Management, Templates, AI Context, File Watcher, Advanced Tools)
+  - **Improved Maintainability**: Tool registration now organized into logical categories (Task Management, Project
+    Management, Templates, AI Context, File Watcher, Advanced Tools)
   - **Helper Class Architecture**: Created reusable components for common patterns
     - `ParameterValidator` - Centralized input validation logic
     - `TaskFormatter` - Consistent task formatting with status/priority emojis  

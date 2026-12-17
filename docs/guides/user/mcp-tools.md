@@ -2,9 +2,11 @@
 
 Gorev'in sağladığı 48 MCP tool'unun detaylı açıklaması.
 
-> ⚠️ **BREAKING CHANGE (v0.10.0)**: `gorev_olustur` artık kullanılamaz! Template kullanımı zorunludur. Detaylar için [templateden_gorev_olustur](#templateden_gorev_olustur) bölümüne bakın.
+> ⚠️ **BREAKING CHANGE (v0.10.0)**: `gorev_olustur` artık kullanılamaz! Template kullanımı zorunludur. Detaylar için
+> [templateden_gorev_olustur](#templateden_gorev_olustur) bölümüne bakın.
 >
-> **Not**: AI Context Management araçları için [AI MCP Araçları Dokümantasyonu](../features/ai-context-management.md)'na bakın.
+> **Not**: AI Context Management araçları için [AI MCP Araçları Dokümantasyonu](../features/ai-context-management.md)'na
+> bakın.
 
 ## 📋 Araç Listesi
 
@@ -121,7 +123,7 @@ Artık [templateden_gorev_olustur](#templateden_gorev_olustur) kullanın. Bu dah
 {
   "content": [{
     "type": "text",
-    "text": "✓ Görev oluşturuldu: API authentication implementasyonu (ID: 550e8400-e29b-41d4-a716-446655440000)\n  Proje: E-ticaret Sitesi"
+    "text": "✓ Görev oluşturuldu: API authentication implementasyonu (ID: 550e8400-e29b-41d4-a716-446655440000)"
   }]
 }
 ```
@@ -585,7 +587,8 @@ Bu araç parametre almaz.
 
 ## proje_aktif_yap
 
-Bir projeyi aktif proje olarak ayarlar. Aktif proje ayarlandığında, `templateden_gorev_olustur` ve `gorev_listele` komutları varsayılan olarak bu projeyi kullanır.
+Bir projeyi aktif proje olarak ayarlar. Aktif proje ayarlandığında, `templateden_gorev_olustur` ve `gorev_listele`
+komutları varsayılan olarak bu projeyi kullanır.
 
 ### Parametreler
 
@@ -710,9 +713,36 @@ Kullanılabilir görev şablonlarını listeler. Şablonlar görev oluşturmayı
 {
   "content": [{
     "type": "text",
-    "text": "## 📋 Görev Template'leri\n\n### Teknik\n\n#### Bug Raporu\n- **ID:** `39f28dbd-10f3-454c-8b35-52ae6b7ea391`\n- **Açıklama:** Yazılım hatası bildirimi için detaylı template\n- **Başlık Şablonu:** `🐛 [{{modul}}] {{baslik}}`\n- **Alanlar:**\n  - `baslik` (text) *(zorunlu)*\n  - `aciklama` (text) *(zorunlu)*\n  - `modul` (text) *(zorunlu)*\n  - `ortam` (select) *(zorunlu)* - seçenekler: development, staging, production\n  - `adimlar` (text) *(zorunlu)*\n  - `beklenen` (text) *(zorunlu)*\n  - `mevcut` (text) *(zorunlu)*\n  - `ekler` (text)\n  - `cozum` (text)\n  - `oncelik` (select) *(zorunlu)* - varsayılan: orta - seçenekler: dusuk, orta, yuksek\n  - `etiketler` (text) - varsayılan: bug\n\n💡 **Kullanım:** `templateden_gorev_olustur` komutunu template ID'si ve alan değerleriyle kullanın."
+    "text": "## 📋 Görev Template'leri\n\n### Teknik\n\n#### Bug Raporu\n- **ID:** `39f28dbd-...`\n..."
   }]
 }
+```
+
+`text` alanının tamamı:
+
+```text
+## 📋 Görev Template'leri
+
+### Teknik
+
+#### Bug Raporu
+- **ID:** `39f28dbd-10f3-454c-8b35-52ae6b7ea391`
+- **Açıklama:** Yazılım hatası bildirimi için detaylı template
+- **Başlık Şablonu:** `🐛 [{{modul}}] {{baslik}}`
+- **Alanlar:**
+  - `baslik` (text) *(zorunlu)*
+  - `aciklama` (text) *(zorunlu)*
+  - `modul` (text) *(zorunlu)*
+  - `ortam` (select) *(zorunlu)* - seçenekler: development, staging, production
+  - `adimlar` (text) *(zorunlu)*
+  - `beklenen` (text) *(zorunlu)*
+  - `mevcut` (text) *(zorunlu)*
+  - `ekler` (text)
+  - `cozum` (text)
+  - `oncelik` (select) *(zorunlu)* - varsayılan: orta - seçenekler: dusuk, orta, yuksek
+  - `etiketler` (text) - varsayılan: bug
+
+💡 **Kullanım:** `templateden_gorev_olustur` komutunu template ID'si ve alan değerleriyle kullanın.
 ```
 
 ---
@@ -799,7 +829,8 @@ Görevler arası bağımlılık oluşturur. Bir görevin başka bir göreve bağ
 }
 ```
 
-**Not:** Bağımlılık eklendikten sonra, hedef görev "devam_ediyor" durumuna geçmek için kaynak görevin "tamamlandi" durumunda olması gerekir.
+**Not:** Bağımlılık eklendikten sonra, hedef görev "devam_ediyor" durumuna geçmek için kaynak görevin "tamamlandi"
+durumunda olması gerekir.
 
 ---
 

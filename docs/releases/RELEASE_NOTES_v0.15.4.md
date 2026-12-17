@@ -5,7 +5,9 @@
 
 ## 🌟 Overview
 
-Release v0.15.4 introduces the revolutionary NPX Easy Installation System, making Gorev accessible to users without complex installation procedures. This release includes a complete NPM package distribution system, VS Code extension NPX integration, and comprehensive CI/CD automation for seamless user experience.
+Release v0.15.4 introduces the revolutionary NPX Easy Installation System, making Gorev accessible to users without
+complex installation procedures. This release includes a complete NPM package distribution system, VS Code extension NPX
+integration, and comprehensive CI/CD automation for seamless user experience.
 
 ## 🚀 What's New
 

@@ -8,7 +8,9 @@
 
 ## Overview
 
-Gorev's **template system** provides structured, standardized task creation with predefined fields and validation rules. Templates ensure consistency, reduce errors, and speed up task creation for common workflows like bug reports, feature requests, and documentation tasks.
+Gorev's **template system** provides structured, standardized task creation with predefined fields and validation rules.
+Templates ensure consistency, reduce errors, and speed up task creation for common workflows like bug reports, feature
+requests, and documentation tasks.
 
 ### Key Features
 

@@ -8,7 +8,9 @@
 
 ## Overview
 
-Gorev's **AI Context Management** system helps AI assistants (Claude, Copilot, etc.) maintain conversation context when working with tasks. It tracks active tasks, recent interactions, and provides intelligent suggestions based on your workflow patterns.
+Gorev's **AI Context Management** system helps AI assistants (Claude, Copilot, etc.) maintain conversation context when
+working with tasks. It tracks active tasks, recent interactions, and provides intelligent suggestions based on your
+workflow patterns.
 
 ### Key Features
 

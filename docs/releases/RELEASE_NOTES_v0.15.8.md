@@ -5,7 +5,9 @@
 
 ## 🌟 Overview
 
-Release v0.15.8 focuses on version standardization across all components, enhanced cross-platform support, and improved build automation. This release ensures consistent versioning and provides comprehensive platform coverage including Windows support and multi-architecture macOS binaries.
+Release v0.15.8 focuses on version standardization across all components, enhanced cross-platform support, and improved
+build automation. This release ensures consistent versioning and provides comprehensive platform coverage including
+Windows support and multi-architecture macOS binaries.
 
 ## 🚀 What's New
 

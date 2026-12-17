@@ -413,7 +413,8 @@ jobs:
 
 ### Go Race Detector
 
-The Go race detector is essential for detecting race conditions in concurrent code. All tests must pass with the race detector enabled.
+The Go race detector is essential for detecting race conditions in concurrent code. All tests must pass with the race
+detector enabled.
 
 #### Running Tests with Race Detector
 

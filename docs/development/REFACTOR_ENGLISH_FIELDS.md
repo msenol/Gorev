@@ -7,7 +7,8 @@
 
 ## 🎯 Objective
 
-Refactor all Turkish code identifiers to English, **except** for domain terminology (`gorev`, `proje`) which remain Turkish as per project convention.
+Refactor all Turkish code identifiers to English, **except** for domain terminology (`gorev`, `proje`) which remain
+Turkish as per project convention.
 
 ## 📋 Scope Summary
 
@@ -148,7 +149,8 @@ Refactor all Turkish code identifiers to English, **except** for domain terminol
 
 - `gorev-mcpserver/internal/veri/migrations/000011_rename_fields_to_english.up.sql` (NEW)
 - `gorev-mcpserver/internal/veri/migrations/000011_rename_fields_to_english.down.sql` (NEW)
-- Embedded into the binaries from this directory (`internal/veri/embed.go`). The copies in `cmd/gorev/migrations/` and `test/migrations/` were removed after they had drifted apart.
+- Embedded into the binaries from this directory (`internal/veri/embed.go`). The copies in `cmd/gorev/migrations/` and
+  `test/migrations/` were removed after they had drifted apart.
 
 ### Phase 2: Go Backend (55 files)
 

@@ -18,7 +18,8 @@
 
 ## 🔍 Genel Bakış
 
-Gorev MCP Server, Model Context Protocol (MCP) standardını kullanarak AI asistanlarına kapsamlı görev yönetimi yetenekleri sağlar. Server 41+ aktif MCP tool ile zengin bir API sunar.
+Gorev MCP Server, Model Context Protocol (MCP) standardını kullanarak AI asistanlarına kapsamlı görev yönetimi
+yetenekleri sağlar. Server 41+ aktif MCP tool ile zengin bir API sunar.
 
 ### Desteklenen Protokoller
 

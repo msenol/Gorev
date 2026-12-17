@@ -22,7 +22,9 @@
 
 ## 📝 Overview
 
-The **NLP Processor** is Gorev's advanced natural language processing engine designed to interpret human language queries and convert them into actionable task management operations. It provides intelligent understanding of user intents across multiple languages with context-aware parameter extraction.
+The **NLP Processor** is Gorev's advanced natural language processing engine designed to interpret human language
+queries and convert them into actionable task management operations. It provides intelligent understanding of user
+intents across multiple languages with context-aware parameter extraction.
 
 ### 🎯 Key Capabilities
 
@@ -929,7 +931,9 @@ go run cmd/nlp-test/main.go -benchmark -queries 1000
 
 ## 🎯 Conclusion
 
-The NLP Processor represents a significant advancement in Gorev's natural language understanding capabilities. With comprehensive bilingual support, high-performance processing, and robust error handling, it provides a solid foundation for AI-powered task management.
+The NLP Processor represents a significant advancement in Gorev's natural language understanding capabilities. With
+comprehensive bilingual support, high-performance processing, and robust error handling, it provides a solid foundation
+for AI-powered task management.
 
 ### 🚀 Next Steps
 

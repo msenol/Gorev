@@ -1,6 +1,7 @@
 # Gorev English Documentation
 
-Welcome to the English documentation for Gorev! This section contains comprehensive guides and references for international users and contributors.
+Welcome to the English documentation for Gorev! This section contains comprehensive guides and references for
+international users and contributors.
 
 ## 📁 Documentation Structure
 

@@ -172,4 +172,5 @@ This release brings Gorev MCP server to 100% operational status for all core MCP
 
 ---
 
-**Note**: This is a critical bug fix release. All users are strongly encouraged to upgrade to benefit from the MCP tool fixes and improved reliability.
+**Note**: This is a critical bug fix release. All users are strongly encouraged to upgrade to benefit from the MCP tool
+fixes and improved reliability.

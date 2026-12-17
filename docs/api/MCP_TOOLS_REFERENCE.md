@@ -827,4 +827,5 @@ Show recent search queries:
 
 ---
 
-**Note**: This documentation reflects the current v0.17.0 implementation. All tools are production-ready with 100% test success rate.
+**Note**: This documentation reflects the current v0.17.0 implementation. All tools are production-ready with 100% test
+success rate.
