@@ -230,27 +230,6 @@ suite('GroupingStrategy Test Suite', () => {
     });
   });
 
-  suite('getEmptyGroupMessage', () => {
-    test('names the group that has no tasks', () => {
-      assert.strictEqual(
-        provider.getEmptyGroupMessage('beklemede', GroupingStrategy.ByStatus),
-        'Beklemede görev yok'
-      );
-      assert.strictEqual(
-        provider.getEmptyGroupMessage('yuksek', GroupingStrategy.ByPriority),
-        'Yüksek Öncelik görev yok'
-      );
-      assert.strictEqual(
-        provider.getEmptyGroupMessage('today', GroupingStrategy.ByDueDate),
-        'Bugün için görev yok'
-      );
-      assert.strictEqual(
-        provider.getEmptyGroupMessage('ui', GroupingStrategy.ByTag),
-        'Bu grupta görev yok'
-      );
-    });
-  });
-
   suite('createGroupBadge', () => {
     test('shows the task count, or completed out of total once something is done', () => {
       assert.strictEqual(provider.createGroupBadge(5), '5');

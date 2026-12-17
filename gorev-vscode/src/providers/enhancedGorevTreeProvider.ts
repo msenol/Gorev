@@ -972,10 +972,7 @@ class GroupTreeViewItem extends vscode.TreeItem {
 
     // Icon ve açıklama
     this.iconPath = GroupingStrategyProvider.getGroupIcon(groupKey, groupType);
-    this.description = GroupingStrategyProvider.getGroupDescription(groupKey, tasks.length, {
-      completedCount,
-      overdueCount,
-    });
+    this.description = GroupingStrategyProvider.getGroupDescription(groupKey, tasks.length);
 
     // Badge ekle
     if (tasks.length > 0) {

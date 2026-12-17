@@ -50,7 +50,7 @@ export class GroupingStrategyProvider {
   /**
    * Grup için açıklama döndürür
    */
-  static getGroupDescription(groupKey: string, taskCount: number, _metadata?: unknown): string {
+  static getGroupDescription(groupKey: string, taskCount: number): string {
     const countText = `${taskCount} görev`;
 
     switch (groupKey) {
@@ -225,22 +225,6 @@ export class GroupingStrategyProvider {
    */
   static getGroupContextValue(groupKey: string, strategy: GroupingStrategy): string {
     return `group:${strategy}:${groupKey}`;
-  }
-
-  /**
-   * Boş grup için mesaj döndürür
-   */
-  static getEmptyGroupMessage(groupKey: string, strategy: GroupingStrategy): string {
-    switch (strategy) {
-      case GroupingStrategy.ByStatus:
-        return `${this.getStatusLabel(groupKey)} görev yok`;
-      case GroupingStrategy.ByPriority:
-        return `${this.getPriorityLabel(groupKey)} görev yok`;
-      case GroupingStrategy.ByDueDate:
-        return `${this.getDueDateLabel(groupKey)} için görev yok`;
-      default:
-        return 'Bu grupta görev yok';
-    }
   }
 
   /**
