@@ -1099,7 +1099,6 @@
     "format": "prettier --write .",
     "lint": "eslint src --ext ts",
     "test": "npm run compile && npm run lint && node ./test/runTest.js",
-    "test-watch": "npm run compile && node ./test/runTest.js --watch",
     "test:ui": "playwright test",
     "test:ui:headed": "playwright test --headed",
     "test:ui:debug": "playwright test --debug",
