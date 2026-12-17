@@ -8,6 +8,8 @@ const { registerDebugCommands } = require('../../dist/commands/debugCommands');
 const { registerMCPDebugCommands } = require('../../dist/commands/mcpDebugCommands');
 
 const MANIFEST = require('../../package.json');
+
+const ENGLISH = TestHelper.ENGLISH;
 const SUMMARY = {
   total_tasks: 12,
   total_projects: 3,
@@ -91,7 +93,7 @@ suite('Commands Test Suite', () => {
       await commands.get('gorev.showSummary')();
 
       assert.deepStrictEqual(helper.stubs.showWarningMessage.args, [
-        ['Not connected to Gorev server'],
+        [ENGLISH['error.notConnected']],
       ]);
       assert(vscode.window.createWebviewPanel.notCalled);
     });
@@ -104,7 +106,7 @@ suite('Commands Test Suite', () => {
 
       const [viewType, title] = vscode.window.createWebviewPanel.firstCall.args;
       assert.strictEqual(viewType, 'gorevSummary');
-      assert.strictEqual(title, 'Gorev Summary');
+      assert.strictEqual(title, ENGLISH['summary.panelTitle']);
       for (const expected of ['12', 'Web', 'Ship it', '42%']) {
         assert(panel.webview.html.includes(expected), `summary lacks ${expected}`);
       }
@@ -117,7 +119,7 @@ suite('Commands Test Suite', () => {
       await commands.get('gorev.showSummary')();
 
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        ['Failed to show summary: down'],
+        [ENGLISH['error.showSummaryFailed'].replace('{0}', 'down')],
       ]);
       assert(vscode.window.createWebviewPanel.notCalled);
     });
@@ -135,7 +137,7 @@ suite('Commands Test Suite', () => {
       assert(providers.projeTreeProvider.refresh.calledOnce);
       assert(providers.templateTreeProvider.refresh.calledOnce);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        ['Connected to Gorev server'],
+        [ENGLISH['connection.connected']],
       ]);
     });
 
@@ -148,7 +150,7 @@ suite('Commands Test Suite', () => {
       assert(providers.statusBarManager.setConnected.notCalled);
       assert(providers.gorevTreeProvider.refresh.notCalled);
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        ['Failed to connect: Error: Server is not healthy: starting'],
+        [ENGLISH['error.connectFailed'].replace('{0}', 'Error: Server is not healthy: starting')],
       ]);
     });
 
@@ -159,7 +161,7 @@ suite('Commands Test Suite', () => {
 
       assert(providers.statusBarManager.setDisconnected.calledOnce);
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
-        ['Failed to connect: ApiError: API Error 500 at /health: down'],
+        [ENGLISH['error.connectFailed'].replace('{0}', 'ApiError: API Error 500 at /health: down')],
       ]);
     });
   });
@@ -171,7 +173,7 @@ suite('Commands Test Suite', () => {
       assert.strictEqual(client.isConnected(), false);
       assert(providers.statusBarManager.setDisconnected.calledOnce);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
-        ['Disconnected from Gorev server'],
+        [ENGLISH['connection.disconnected']],
       ]);
     });
   });

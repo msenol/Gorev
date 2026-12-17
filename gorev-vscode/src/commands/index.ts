@@ -48,7 +48,7 @@ export function registerCommands(
     vscode.commands.registerCommand(COMMANDS.SHOW_SUMMARY, async () => {
       try {
         if (!apiClient.isConnected()) {
-          vscode.window.showWarningMessage('Not connected to Gorev server');
+          vscode.window.showWarningMessage(t('error.notConnected'));
           return;
         }
 
@@ -56,13 +56,13 @@ export function registerCommands(
         const response = await apiClient.getSummary();
 
         if (!response.success || !response.data) {
-          vscode.window.showErrorMessage('Failed to get summary from server');
+          vscode.window.showErrorMessage(t('error.summaryFailed'));
           return;
         }
 
         const summaryPanel = vscode.window.createWebviewPanel(
           'gorevSummary',
-          'Gorev Summary',
+          t('summary.panelTitle'),
           vscode.ViewColumn.One,
           {}
         );
@@ -72,9 +72,9 @@ export function registerCommands(
       } catch (error) {
         if (error instanceof ApiError) {
           Logger.error(`[ShowSummary] API Error ${error.statusCode}:`, error.apiError);
-          vscode.window.showErrorMessage(`Failed to show summary: ${error.apiError}`);
+          vscode.window.showErrorMessage(t('error.showSummaryFailed', error.apiError));
         } else {
-          vscode.window.showErrorMessage(`Failed to show summary: ${error}`);
+          vscode.window.showErrorMessage(t('error.showSummaryFailed', String(error)));
         }
       }
     })
@@ -86,7 +86,7 @@ export function registerCommands(
       try {
         await connectToServer(apiClient, providers);
       } catch (error) {
-        vscode.window.showErrorMessage(`Failed to connect: ${error}`);
+        vscode.window.showErrorMessage(t('error.connectFailed', String(error)));
       }
     })
   );
@@ -96,7 +96,7 @@ export function registerCommands(
     vscode.commands.registerCommand(COMMANDS.DISCONNECT, () => {
       apiClient.disconnect();
       providers.statusBarManager.setDisconnected();
-      vscode.window.showInformationMessage('Disconnected from Gorev server');
+      vscode.window.showInformationMessage(t('connection.disconnected'));
     })
   );
 }
@@ -114,7 +114,7 @@ async function connectToServer(client: ApiClient, providers: CommandContext): Pr
     await providers.projeTreeProvider.refresh();
     await providers.templateTreeProvider.refresh();
 
-    vscode.window.showInformationMessage('Connected to Gorev server');
+    vscode.window.showInformationMessage(t('connection.connected'));
   } catch (error) {
     providers.statusBarManager.setDisconnected();
     throw error;
