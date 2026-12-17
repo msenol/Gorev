@@ -166,26 +166,15 @@ suite('RefreshManager Test Suite', () => {
     });
 
     test('refreshes right away for critical and realtime priorities', async () => {
+      const before = manager.getStats().totalRequests;
       request(RefreshReason.EXTERNAL_CHANGE, [RefreshTarget.TASKS], RefreshPriority.REALTIME);
       request(RefreshReason.MANUAL, [RefreshTarget.TASKS], RefreshPriority.CRITICAL);
 
-      clock.tick(0);
-      await TestHelper.settle();
+      await runImmediate(Promise.resolve());
 
       assert.strictEqual(tasks.refresh.callCount, 2);
       assert.strictEqual(manager.getStats().pendingRequests, 0);
-    });
-  });
-
-  suite('requestImmediateRefresh', () => {
-    test('refreshes the target without waiting and outside the request statistics', async () => {
-      const before = manager.getStats().totalRequests;
-      await runImmediate(
-        manager.requestImmediateRefresh(RefreshReason.STARTUP, [RefreshTarget.PROJECTS])
-      );
-
-      assert(projects.refresh.calledOnce);
-      assert.strictEqual(manager.getStats().totalRequests, before);
+      assert.strictEqual(manager.getStats().totalRequests, before + 2);
     });
   });
 
@@ -195,7 +184,7 @@ suite('RefreshManager Test Suite', () => {
       manager.registerProvider([RefreshTarget.ALL], tasks);
 
       await runImmediate(
-        manager.requestImmediateRefresh(RefreshReason.STARTUP, [RefreshTarget.ALL])
+        request(RefreshReason.STARTUP, [RefreshTarget.ALL], RefreshPriority.CRITICAL)
       );
 
       assert(projects.refresh.calledOnce);
@@ -206,7 +195,7 @@ suite('RefreshManager Test Suite', () => {
       manager.unregisterProvider(tasks);
 
       await runImmediate(
-        manager.requestImmediateRefresh(RefreshReason.STARTUP, [RefreshTarget.ALL])
+        request(RefreshReason.STARTUP, [RefreshTarget.ALL], RefreshPriority.CRITICAL)
       );
 
       assert(tasks.refresh.notCalled);

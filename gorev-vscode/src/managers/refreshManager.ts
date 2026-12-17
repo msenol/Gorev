@@ -208,24 +208,6 @@ export class RefreshManager {
     await this.scheduleProcessing(request);
   }
 
-  /**
-   * Request immediate refresh (bypasses debouncing)
-   */
-  async requestImmediateRefresh(
-    reason: RefreshReason,
-    targets: RefreshTarget[] = [RefreshTarget.ALL],
-    metadata?: Record<string, unknown>
-  ): Promise<void> {
-    await this.processRequest({
-      id: this.generateRequestId(),
-      reason,
-      priority: RefreshPriority.CRITICAL,
-      targets,
-      timestamp: Date.now(),
-      metadata,
-    });
-  }
-
   private async scheduleProcessing(request: RefreshRequest): Promise<void> {
     switch (request.priority) {
       case RefreshPriority.REALTIME:
