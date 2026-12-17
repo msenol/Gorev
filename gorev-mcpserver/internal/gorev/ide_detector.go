@@ -1,7 +1,7 @@
 package gorev
 
 import (
-	"fmt"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -103,7 +103,7 @@ func (d *IDEDetector) detectIDE(ideType IDEType) (*IDEInfo, error) {
 	case IDETypeWindsurf:
 		return d.detectWindsurf()
 	default:
-		return nil, fmt.Errorf(i18n.T("error.ide.unsupportedType", map[string]interface{}{"Type": string(ideType)}))
+		return nil, errors.New(i18n.T("error.ide.unsupportedType", map[string]interface{}{"Type": string(ideType)}))
 	}
 }
 
@@ -183,7 +183,7 @@ func (d *IDEDetector) detectVSCode() (*IDEInfo, error) {
 	}
 
 	if !ide.IsInstalled {
-		return nil, fmt.Errorf(i18n.T("error.ide.notFound", map[string]interface{}{"IDE": "VS Code"}))
+		return nil, errors.New(i18n.T("error.ide.notFound", map[string]interface{}{"IDE": "VS Code"}))
 	}
 
 	// Try to get version
@@ -267,7 +267,7 @@ func (d *IDEDetector) detectCursor() (*IDEInfo, error) {
 	}
 
 	if !ide.IsInstalled {
-		return nil, fmt.Errorf(i18n.T("error.ide.notFound", map[string]interface{}{"IDE": "Cursor"}))
+		return nil, errors.New(i18n.T("error.ide.notFound", map[string]interface{}{"IDE": "Cursor"}))
 	}
 
 	// Try to get version
@@ -351,7 +351,7 @@ func (d *IDEDetector) detectWindsurf() (*IDEInfo, error) {
 	}
 
 	if !ide.IsInstalled {
-		return nil, fmt.Errorf(i18n.T("error.ide.notFound", map[string]interface{}{"IDE": "Windsurf"}))
+		return nil, errors.New(i18n.T("error.ide.notFound", map[string]interface{}{"IDE": "Windsurf"}))
 	}
 
 	// Try to get version
@@ -395,11 +395,11 @@ func dirExists(path string) bool {
 func (d *IDEDetector) IsExtensionInstalled(ideType IDEType, extensionID string) (bool, error) {
 	ide, exists := d.detectedIDEs[ideType]
 	if !exists || !ide.IsInstalled {
-		return false, fmt.Errorf(i18n.T("error.ide.notDetected", map[string]interface{}{"IDE": string(ideType)}))
+		return false, errors.New(i18n.T("error.ide.notDetected", map[string]interface{}{"IDE": string(ideType)}))
 	}
 
 	if ide.ExtensionsPath == "" {
-		return false, fmt.Errorf(i18n.T("error.ide.extensionsPathNotFound", map[string]interface{}{"IDE": ide.Name}))
+		return false, errors.New(i18n.T("error.ide.extensionsPathNotFound", map[string]interface{}{"IDE": ide.Name}))
 	}
 
 	// Check if extension directory exists
@@ -409,7 +409,7 @@ func (d *IDEDetector) IsExtensionInstalled(ideType IDEType, extensionID string) 
 
 	entries, err := os.ReadDir(ide.ExtensionsPath)
 	if err != nil {
-		return false, fmt.Errorf(i18n.T("error.ide.cannotReadExtensions", map[string]interface{}{
+		return false, errors.New(i18n.T("error.ide.cannotReadExtensions", map[string]interface{}{
 			"Path":  ide.ExtensionsPath,
 			"Error": err,
 		}))
@@ -428,11 +428,11 @@ func (d *IDEDetector) IsExtensionInstalled(ideType IDEType, extensionID string) 
 func (d *IDEDetector) GetExtensionVersion(ideType IDEType, extensionID string) (string, error) {
 	ide, exists := d.detectedIDEs[ideType]
 	if !exists || !ide.IsInstalled {
-		return "", fmt.Errorf(i18n.T("error.ide.notDetected", map[string]interface{}{"IDE": string(ideType)}))
+		return "", errors.New(i18n.T("error.ide.notDetected", map[string]interface{}{"IDE": string(ideType)}))
 	}
 
 	if ide.ExtensionsPath == "" {
-		return "", fmt.Errorf(i18n.T("error.ide.extensionsPathNotFound", map[string]interface{}{"IDE": ide.Name}))
+		return "", errors.New(i18n.T("error.ide.extensionsPathNotFound", map[string]interface{}{"IDE": ide.Name}))
 	}
 
 	// Extension directory'sini bul
@@ -454,7 +454,7 @@ func (d *IDEDetector) GetExtensionVersion(ideType IDEType, extensionID string) (
 		}
 	}
 
-	return "", fmt.Errorf(i18n.T("error.ide.extensionNotInstalled", map[string]interface{}{
+	return "", errors.New(i18n.T("error.ide.extensionNotInstalled", map[string]interface{}{
 		"Extension": extensionID,
 		"IDE":       ide.Name,
 	}))

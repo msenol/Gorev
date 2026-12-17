@@ -3,10 +3,8 @@ package testing
 import (
 	"context"
 	"io/fs"
-	"os"
-	"strings"
+	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/gorev"
@@ -16,6 +14,9 @@ import (
 
 // TestDatabaseConfig configures test database setup
 type TestDatabaseConfig struct {
+	// UseMemoryDB serves the test from a ":memory:" database. Every pooled connection
+	// gets a database of its own, so a test that works from several goroutines needs a
+	// file (UseTempFile or CustomPath) instead.
 	UseMemoryDB     bool          // Use :memory: database
 	UseTempFile     bool          // Use temporary file database
 	CustomPath      string        // Use custom database path
@@ -37,8 +38,10 @@ func DefaultTestDatabaseConfig() *TestDatabaseConfig {
 	}
 }
 
-// SetupTestDatabase creates a test database with the given configuration
-func SetupTestDatabase(t *testing.T, config *TestDatabaseConfig) (*gorev.VeriYonetici, func()) {
+// SetupTestDatabase creates a test database with the given configuration and returns
+// the function that closes it, for t.Cleanup. t is the test or benchmark that owns
+// the database.
+func SetupTestDatabase(t testing.TB, config *TestDatabaseConfig) (*gorev.VeriYonetici, func()) {
 	// Initialize i18n if requested
 	if config.InitializeI18n {
 		if !i18n.IsInitialized() {
@@ -49,32 +52,21 @@ func SetupTestDatabase(t *testing.T, config *TestDatabaseConfig) (*gorev.VeriYon
 		}
 	}
 
-	// Determine database path
-	var dbPath string
-	var cleanup func()
-
-	switch {
-	case config.UseMemoryDB:
-		dbPath = constants.TestDatabaseURI
-		cleanup = func() {} // No cleanup needed for in-memory database
-	case config.UseTempFile:
-		dbPath = "test_" + strings.ReplaceAll(time.Now().Format("2006-01-02T15:04:05.000000000Z"), ":", "-") + ".db"
-		cleanup = func() {
-			os.Remove(dbPath)
+	// The database lives in memory unless a file is asked for
+	dbPath := constants.TestDatabaseURI
+	if !config.UseMemoryDB {
+		switch {
+		case config.UseTempFile:
+			// The directory goes away when the test or the benchmark ends
+			dbPath = filepath.Join(t.TempDir(), "test.db")
+		case config.CustomPath != "":
+			dbPath = config.CustomPath
 		}
-	case config.CustomPath != "":
-		dbPath = config.CustomPath
-		cleanup = func() {} // Custom path, no automatic cleanup
-	default:
-		dbPath = constants.TestDatabaseURI
-		cleanup = func() {}
 	}
 
-	// Create database manager
+	// Use embedded migrations if available, otherwise use file path
 	var veriYonetici *gorev.VeriYonetici
 	var err error
-
-	// Use embedded migrations if available, otherwise use file path
 	if config.MigrationsFS != nil {
 		veriYonetici, err = gorev.YeniVeriYoneticiWithEmbeddedMigrations(dbPath, config.MigrationsFS)
 	} else {
@@ -84,29 +76,27 @@ func SetupTestDatabase(t *testing.T, config *TestDatabaseConfig) (*gorev.VeriYon
 
 	// Create default templates if requested
 	if config.CreateTemplates {
-		err = veriYonetici.VarsayilanTemplateleriOlustur(context.Background())
-		require.NoError(t, err)
+		require.NoError(t, veriYonetici.VarsayilanTemplateleriOlustur(context.Background()))
 	}
 
-	// Wrap cleanup to include database close
-	originalCleanup := cleanup
-	cleanup = func() {
-		veriYonetici.Kapat()
-		originalCleanup()
+	cleanup := func() {
+		if err := veriYonetici.Kapat(); err != nil {
+			t.Errorf("Failed to close the test database: %v", err)
+		}
 	}
 
 	return veriYonetici, cleanup
 }
 
 // SetupTestEnvironmentBasic creates a basic test environment with database and business logic
-func SetupTestEnvironmentBasic(t *testing.T) (*gorev.IsYonetici, func()) {
+func SetupTestEnvironmentBasic(t testing.TB) (*gorev.IsYonetici, func()) {
 	veriYonetici, cleanup := SetupTestDatabase(t, DefaultTestDatabaseConfig())
 	isYonetici := gorev.YeniIsYonetici(veriYonetici)
 	return isYonetici, cleanup
 }
 
 // SetupTestEnvironmentWithConfig creates a test environment with custom database configuration
-func SetupTestEnvironmentWithConfig(t *testing.T, config *TestDatabaseConfig) (*gorev.IsYonetici, func()) {
+func SetupTestEnvironmentWithConfig(t testing.TB, config *TestDatabaseConfig) (*gorev.IsYonetici, func()) {
 	veriYonetici, cleanup := SetupTestDatabase(t, config)
 	isYonetici := gorev.YeniIsYonetici(veriYonetici)
 

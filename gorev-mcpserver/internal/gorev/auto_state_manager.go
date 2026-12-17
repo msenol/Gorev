@@ -2,7 +2,7 @@ package gorev
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"log"
 	"strconv"
 	"strings"
@@ -381,7 +381,7 @@ func (asm *AutoStateManager) executeAction(ctx context.Context, intent *QueryInt
 	case "status":
 		return asm.executeStatusAction(ctx, intent)
 	default:
-		return nil, fmt.Errorf(i18n.TWithLang(i18n.FromContext(ctx), "error.unsupportedAction", map[string]interface{}{"Action": intent.Action}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.unsupportedAction", map[string]interface{}{"Action": intent.Action}))
 	}
 }
 
@@ -422,7 +422,7 @@ func (asm *AutoStateManager) executeCreateAction(ctx context.Context, intent *Qu
 	// Validate required fields
 	title, ok := content["title"].(string)
 	if !ok || title == "" {
-		return nil, fmt.Errorf(i18n.TWithLang(i18n.FromContext(ctx), "error.taskTitleRequired"))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.taskTitleRequired"))
 	}
 
 	// Create task parameters
@@ -477,7 +477,7 @@ func (asm *AutoStateManager) executeCreateAction(ctx context.Context, intent *Qu
 func (asm *AutoStateManager) executeUpdateAction(ctx context.Context, intent *QueryIntent) (interface{}, error) {
 	refs, ok := intent.Parameters["task_references"].([]string)
 	if !ok || len(refs) == 0 {
-		return nil, fmt.Errorf(i18n.TWithLang(i18n.FromContext(ctx), "error.taskReferenceRequiredUpdate"))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.taskReferenceRequiredUpdate"))
 	}
 
 	// For now, handle the first reference
@@ -530,7 +530,7 @@ func (asm *AutoStateManager) executeUpdateAction(ctx context.Context, intent *Qu
 func (asm *AutoStateManager) executeCompleteAction(ctx context.Context, intent *QueryIntent) (interface{}, error) {
 	refs, ok := intent.Parameters["task_references"].([]string)
 	if !ok || len(refs) == 0 {
-		return nil, fmt.Errorf(i18n.TWithLang(i18n.FromContext(ctx), "error.taskReferenceRequiredCompletion"))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.taskReferenceRequiredCompletion"))
 	}
 
 	taskID, err := asm.resolveTaskReference(ctx, refs[0])
@@ -563,7 +563,7 @@ func (asm *AutoStateManager) executeCompleteAction(ctx context.Context, intent *
 func (asm *AutoStateManager) executeDeleteAction(ctx context.Context, intent *QueryIntent) (interface{}, error) {
 	refs, ok := intent.Parameters["task_references"].([]string)
 	if !ok || len(refs) == 0 {
-		return nil, fmt.Errorf(i18n.TWithLang(i18n.FromContext(ctx), "error.taskReferenceRequiredDeletion"))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.taskReferenceRequiredDeletion"))
 	}
 
 	taskID, err := asm.resolveTaskReference(ctx, refs[0])
@@ -635,7 +635,7 @@ func (asm *AutoStateManager) resolveTaskReference(ctx context.Context, ref strin
 			return "", err
 		}
 		if len(tasks) == 0 {
-			return "", fmt.Errorf(i18n.TWithLang(i18n.FromContext(ctx), "error.noTaskFoundWithTitle", map[string]interface{}{"Title": title}))
+			return "", errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.noTaskFoundWithTitle", map[string]interface{}{"Title": title}))
 		}
 		return tasks[0].ID, nil
 	}
@@ -656,7 +656,7 @@ func (asm *AutoStateManager) resolveTaskReference(ctx context.Context, ref strin
 			return "", err
 		}
 		if len(tasks) == 0 {
-			return "", fmt.Errorf(i18n.TWithLang(i18n.FromContext(ctx), "error.noRecentTasksFound"))
+			return "", errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.noRecentTasksFound"))
 		}
 		return tasks[0].ID, nil
 	}

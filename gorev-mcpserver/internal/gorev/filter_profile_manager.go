@@ -3,6 +3,7 @@ package gorev
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"time"
@@ -79,7 +80,7 @@ func (fpm *FilterProfileManager) CreateProfile(profile FilterProfile) (*FilterPr
 // GetProfile retrieves a filter profile by ID
 func (fpm *FilterProfileManager) GetProfile(id string) (*FilterProfile, error) {
 	if id == "" {
-		return nil, fmt.Errorf(i18n.T("error.filterProfileIdRequired"))
+		return nil, errors.New(i18n.T("error.filterProfileIdRequired"))
 	}
 
 	query := `
@@ -105,15 +106,15 @@ func (fpm *FilterProfileManager) GetProfile(id string) (*FilterProfile, error) {
 
 	if err != nil {
 		if err == sql.ErrNoRows {
-			return nil, fmt.Errorf(i18n.T("filter_profile_not_found", map[string]interface{}{"id": id}))
+			return nil, errors.New(i18n.T("filter_profile_not_found", map[string]interface{}{"id": id}))
 		}
-		return nil, fmt.Errorf(i18n.T("error.filterProfileGetFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.filterProfileGetFailed", map[string]interface{}{"Error": err}))
 	}
 
 	// Unmarshal filters
 	err = json.Unmarshal([]byte(filtersJSON), &profile.Filters)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.filterProfileUnmarshalFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.filterProfileUnmarshalFailed", map[string]interface{}{"Error": err}))
 	}
 
 	if searchQuery.Valid {
@@ -133,9 +134,9 @@ func (fpm *FilterProfileManager) ListProfiles() ([]FilterProfile, error) {
 
 	rows, err := fpm.db.Query(query)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.filterProfileListFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.filterProfileListFailed", map[string]interface{}{"Error": err}))
 	}
-	defer rows.Close()
+	defer releaseCursor(rows)
 
 	var profiles []FilterProfile
 	for rows.Next() {
@@ -158,13 +159,13 @@ func (fpm *FilterProfileManager) ListProfiles() ([]FilterProfile, error) {
 		)
 
 		if err != nil {
-			return nil, fmt.Errorf(i18n.T("error.filterProfileScanFailed", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.T("error.filterProfileScanFailed", map[string]interface{}{"Error": err}))
 		}
 
 		// Unmarshal filters
 		err = json.Unmarshal([]byte(filtersJSON), &profile.Filters)
 		if err != nil {
-			return nil, fmt.Errorf(i18n.T("error.filterProfileUnmarshalFailed", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.T("error.filterProfileUnmarshalFailed", map[string]interface{}{"Error": err}))
 		}
 
 		if searchQuery.Valid {
@@ -176,6 +177,9 @@ func (fpm *FilterProfileManager) ListProfiles() ([]FilterProfile, error) {
 		}
 
 		profiles = append(profiles, profile)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, errors.New(i18n.T("error.filterProfileListFailed", map[string]interface{}{"Error": err}))
 	}
 
 	return profiles, nil
@@ -190,7 +194,7 @@ func (fpm *FilterProfileManager) UpdateProfile(profile FilterProfile) error {
 // DeleteProfile deletes a filter profile by ID
 func (fpm *FilterProfileManager) DeleteProfile(id string) error {
 	if id == "" {
-		return fmt.Errorf(i18n.T("error.filterProfileIdRequired"))
+		return errors.New(i18n.T("error.filterProfileIdRequired"))
 	}
 
 	// Check if profile exists
@@ -201,22 +205,22 @@ func (fpm *FilterProfileManager) DeleteProfile(id string) error {
 
 	// Don't allow deletion of default profiles
 	if existingProfile.IsDefault {
-		return fmt.Errorf(i18n.T("cannot_delete_default_profile"))
+		return errors.New(i18n.T("cannot_delete_default_profile"))
 	}
 
 	query := "DELETE FROM filter_profiles WHERE id = ?"
 	result, err := fpm.db.Exec(query, id)
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.filterProfileDeleteFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.filterProfileDeleteFailed", map[string]interface{}{"Error": err}))
 	}
 
 	rowsAffected, err := result.RowsAffected()
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.filterProfileDeleteFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.filterProfileDeleteFailed", map[string]interface{}{"Error": err}))
 	}
 
 	if rowsAffected == 0 {
-		return fmt.Errorf(i18n.T("filter_profile_not_found", map[string]interface{}{"id": id}))
+		return errors.New(i18n.T("filter_profile_not_found", map[string]interface{}{"id": id}))
 	}
 
 	log.Printf("%s", i18n.T("success.filterProfileDeleted", map[string]interface{}{
@@ -230,16 +234,16 @@ func (fpm *FilterProfileManager) DeleteProfile(id string) error {
 func (fpm *FilterProfileManager) createFilterProfile(profile *FilterProfile) error {
 	// Validate input
 	if profile.Name == "" {
-		return fmt.Errorf(i18n.T("errors.filter_profile_name_required", nil))
+		return errors.New(i18n.T("errors.filter_profile_name_required", nil))
 	}
 
 	// Check if name already exists
 	exists, err := fpm.filterProfileNameExists(profile.Name, "")
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.filterProfileGetFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.filterProfileGetFailed", map[string]interface{}{"Error": err}))
 	}
 	if exists {
-		return fmt.Errorf(i18n.T("errors.filter_profile_name_exists", map[string]interface{}{
+		return errors.New(i18n.T("errors.filter_profile_name_exists", map[string]interface{}{
 			"name": profile.Name,
 		}))
 	}
@@ -247,7 +251,7 @@ func (fpm *FilterProfileManager) createFilterProfile(profile *FilterProfile) err
 	// Marshal filters to JSON
 	filtersJSON, err := json.Marshal(profile.Filters)
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.filterProfileMarshalFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.filterProfileMarshalFailed", map[string]interface{}{"Error": err}))
 	}
 
 	// Insert into database
@@ -266,13 +270,13 @@ func (fpm *FilterProfileManager) createFilterProfile(profile *FilterProfile) err
 	)
 
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.filterProfileCreateFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.filterProfileCreateFailed", map[string]interface{}{"Error": err}))
 	}
 
 	// Get the inserted ID
 	id, err := result.LastInsertId()
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.filterProfileCreateFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.filterProfileCreateFailed", map[string]interface{}{"Error": err}))
 	}
 
 	profile.ID = fmt.Sprintf("%d", id)
@@ -289,16 +293,16 @@ func (fpm *FilterProfileManager) createFilterProfile(profile *FilterProfile) err
 func (fpm *FilterProfileManager) updateFilterProfile(profile *FilterProfile) error {
 	// Validate input
 	if profile.Name == "" {
-		return fmt.Errorf(i18n.T("errors.filter_profile_name_required", nil))
+		return errors.New(i18n.T("errors.filter_profile_name_required", nil))
 	}
 
 	// Check if name already exists (excluding current profile)
 	exists, err := fpm.filterProfileNameExists(profile.Name, profile.ID)
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.filterProfileGetFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.filterProfileGetFailed", map[string]interface{}{"Error": err}))
 	}
 	if exists {
-		return fmt.Errorf(i18n.T("errors.filter_profile_name_exists", map[string]interface{}{
+		return errors.New(i18n.T("errors.filter_profile_name_exists", map[string]interface{}{
 			"name": profile.Name,
 		}))
 	}
@@ -306,7 +310,7 @@ func (fpm *FilterProfileManager) updateFilterProfile(profile *FilterProfile) err
 	// Marshal filters to JSON
 	filtersJSON, err := json.Marshal(profile.Filters)
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.filterProfileMarshalFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.filterProfileMarshalFailed", map[string]interface{}{"Error": err}))
 	}
 
 	// Update in database
@@ -326,16 +330,16 @@ func (fpm *FilterProfileManager) updateFilterProfile(profile *FilterProfile) err
 	)
 
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.filterProfileUpdateFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.filterProfileUpdateFailed", map[string]interface{}{"Error": err}))
 	}
 
 	rowsAffected, err := result.RowsAffected()
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.filterProfileUpdateFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.filterProfileUpdateFailed", map[string]interface{}{"Error": err}))
 	}
 
 	if rowsAffected == 0 {
-		return fmt.Errorf(i18n.T("errors.filter_profile_not_found", map[string]interface{}{
+		return errors.New(i18n.T("errors.filter_profile_not_found", map[string]interface{}{
 			"id": profile.ID,
 		}))
 	}
@@ -373,17 +377,17 @@ func (fpm *FilterProfileManager) GetFilterProfile(id int) (*FilterProfile, error
 
 	if err != nil {
 		if err == sql.ErrNoRows {
-			return nil, fmt.Errorf(i18n.T("errors.filter_profile_not_found", map[string]interface{}{
+			return nil, errors.New(i18n.T("errors.filter_profile_not_found", map[string]interface{}{
 				"id": id,
 			}))
 		}
-		return nil, fmt.Errorf(i18n.T("error.filterProfileGetFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.filterProfileGetFailed", map[string]interface{}{"Error": err}))
 	}
 
 	// Parse filters JSON
 	err = json.Unmarshal([]byte(filtersJSON), &profile.Filters)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.filterProfileParseFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.filterProfileParseFailed", map[string]interface{}{"Error": err}))
 	}
 
 	// Set last used time if available
@@ -411,9 +415,9 @@ func (fpm *FilterProfileManager) ListFilterProfiles(defaultsOnly bool) ([]*Filte
 
 	rows, err := fpm.db.Query(query, args...)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.filterProfileListFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.filterProfileListFailed", map[string]interface{}{"Error": err}))
 	}
-	defer rows.Close()
+	defer releaseCursor(rows)
 
 	var profiles []*FilterProfile
 
@@ -453,6 +457,9 @@ func (fpm *FilterProfileManager) ListFilterProfiles(defaultsOnly bool) ([]*Filte
 
 		profiles = append(profiles, &profile)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, errors.New(i18n.T("error.filterProfileListFailed", map[string]interface{}{"Error": err}))
+	}
 
 	return profiles, nil
 }
@@ -466,22 +473,22 @@ func (fpm *FilterProfileManager) DeleteFilterProfile(id int) error {
 	}
 
 	if profile.IsDefault {
-		return fmt.Errorf(i18n.T("errors.cannot_delete_default_profile", nil))
+		return errors.New(i18n.T("errors.cannot_delete_default_profile", nil))
 	}
 
 	query := "DELETE FROM filter_profiles WHERE id = ?"
 	result, err := fpm.db.Exec(query, id)
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.filterProfileDeleteFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.filterProfileDeleteFailed", map[string]interface{}{"Error": err}))
 	}
 
 	rowsAffected, err := result.RowsAffected()
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.filterProfileUpdateFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.filterProfileUpdateFailed", map[string]interface{}{"Error": err}))
 	}
 
 	if rowsAffected == 0 {
-		return fmt.Errorf(i18n.T("errors.filter_profile_not_found", map[string]interface{}{
+		return errors.New(i18n.T("errors.filter_profile_not_found", map[string]interface{}{
 			"id": id,
 		}))
 	}
@@ -502,16 +509,16 @@ func (fpm *FilterProfileManager) MarkProfileUsed(id int) error {
 
 	result, err := fpm.db.Exec(query, time.Now(), id)
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.filterProfileUseFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.filterProfileUseFailed", map[string]interface{}{"Error": err}))
 	}
 
 	rowsAffected, err := result.RowsAffected()
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.filterProfileUpdateFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.filterProfileUpdateFailed", map[string]interface{}{"Error": err}))
 	}
 
 	if rowsAffected == 0 {
-		return fmt.Errorf(i18n.T("errors.filter_profile_not_found", map[string]interface{}{
+		return errors.New(i18n.T("errors.filter_profile_not_found", map[string]interface{}{
 			"id": id,
 		}))
 	}
@@ -541,9 +548,9 @@ func (fpm *FilterProfileManager) GetMostUsedProfiles(limit int) ([]*FilterProfil
 
 	rows, err := fpm.db.Query(query, limit)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.filterProfileGetFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.filterProfileGetFailed", map[string]interface{}{"Error": err}))
 	}
-	defer rows.Close()
+	defer releaseCursor(rows)
 
 	var profiles []*FilterProfile
 
@@ -582,6 +589,9 @@ func (fpm *FilterProfileManager) GetMostUsedProfiles(limit int) ([]*FilterProfil
 		}
 
 		profiles = append(profiles, &profile)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, errors.New(i18n.T("error.filterProfileGetFailed", map[string]interface{}{"Error": err}))
 	}
 
 	return profiles, nil
@@ -600,9 +610,9 @@ func (fpm *FilterProfileManager) SearchFilterProfiles(query string) ([]*FilterPr
 	searchTerm := "%" + query + "%"
 	rows, err := fpm.db.Query(searchQuery, searchTerm, searchTerm)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.filterProfileSearchFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.filterProfileSearchFailed", map[string]interface{}{"Error": err}))
 	}
-	defer rows.Close()
+	defer releaseCursor(rows)
 
 	var profiles []*FilterProfile
 
@@ -641,6 +651,9 @@ func (fpm *FilterProfileManager) SearchFilterProfiles(query string) ([]*FilterPr
 		}
 
 		profiles = append(profiles, &profile)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, errors.New(i18n.T("error.filterProfileSearchFailed", map[string]interface{}{"Error": err}))
 	}
 
 	return profiles, nil
@@ -680,9 +693,9 @@ func (fpm *FilterProfileManager) GetSearchHistory(limit int) ([]*SearchHistoryEn
 
 	rows, err := fpm.db.Query(query, limit)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.filterProfileGetFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.filterProfileGetFailed", map[string]interface{}{"Error": err}))
 	}
-	defer rows.Close()
+	defer releaseCursor(rows)
 
 	var history []*SearchHistoryEntry
 
@@ -710,6 +723,9 @@ func (fpm *FilterProfileManager) GetSearchHistory(limit int) ([]*SearchHistoryEn
 
 		history = append(history, &entry)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, errors.New(i18n.T("error.filterProfileGetFailed", map[string]interface{}{"Error": err}))
+	}
 
 	return history, nil
 }
@@ -725,12 +741,12 @@ func (fpm *FilterProfileManager) CleanOldSearchHistory(daysOld int) error {
 	query := "DELETE FROM search_history WHERE created_at < ?"
 	result, err := fpm.db.Exec(query, cutoffDate)
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.searchHistoryCleanFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.searchHistoryCleanFailed", map[string]interface{}{"Error": err}))
 	}
 
 	rowsAffected, err := result.RowsAffected()
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.filterProfileUpdateFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.filterProfileUpdateFailed", map[string]interface{}{"Error": err}))
 	}
 
 	log.Printf("%s", i18n.T("success.searchHistoryCleaned", map[string]interface{}{

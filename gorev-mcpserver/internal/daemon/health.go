@@ -16,7 +16,9 @@ func IsDaemonHealthy(daemonURL string) bool {
 	if err != nil {
 		return false
 	}
-	defer resp.Body.Close()
+	defer func() {
+		_ = resp.Body.Close()
+	}()
 
 	return resp.StatusCode == http.StatusOK
 }
@@ -45,14 +47,18 @@ func GetDaemonInfo() (*LockFile, error) {
 	// Verify process is running
 	if !IsProcessRunning(lock.PID) {
 		// Stale lock file
-		RemoveLockFile()
+		if err := RemoveLockFile(); err != nil {
+			return nil, fmt.Errorf("stale lock file (PID %d not running) could not be removed: %w", lock.PID, err)
+		}
 		return nil, fmt.Errorf("stale lock file found (PID %d not running)", lock.PID)
 	}
 
 	// Verify daemon is healthy
 	if !IsDaemonHealthy(lock.DaemonURL) {
 		// Process running but daemon unhealthy
-		RemoveLockFile()
+		if err := RemoveLockFile(); err != nil {
+			return nil, fmt.Errorf("lock file of unhealthy daemon at %s could not be removed: %w", lock.DaemonURL, err)
+		}
 		return nil, fmt.Errorf("daemon unhealthy at %s", lock.DaemonURL)
 	}
 

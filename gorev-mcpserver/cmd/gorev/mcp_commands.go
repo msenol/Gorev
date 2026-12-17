@@ -404,7 +404,7 @@ func callMCPTool(toolName string, params map[string]interface{}) error {
 			// Use reflection to get the Text field
 			// This works with any struct that has a Text field
 			contentValue := reflect.ValueOf(content)
-			if contentValue.Kind() == reflect.Ptr {
+			if contentValue.Kind() == reflect.Pointer {
 				contentValue = contentValue.Elem()
 			}
 

@@ -58,7 +58,9 @@ func (p *Proxy) Serve() error {
 
 	scanner := bufio.NewScanner(os.Stdin)
 	writer := bufio.NewWriter(os.Stdout)
-	defer writer.Flush()
+	defer func() {
+		_ = writer.Flush()
+	}()
 
 	for scanner.Scan() {
 		line := scanner.Text()
@@ -104,8 +106,12 @@ func (p *Proxy) Serve() error {
 			log.Printf("[MCP Proxy] -> stdout: %s", response)
 		}
 
-		writer.WriteString(response + "\n")
-		writer.Flush()
+		if _, err := writer.WriteString(response + "\n"); err != nil {
+			return fmt.Errorf("failed to write response to stdout: %w", err)
+		}
+		if err := writer.Flush(); err != nil {
+			return fmt.Errorf("failed to flush stdout: %w", err)
+		}
 	}
 
 	if err := scanner.Err(); err != nil {
@@ -151,7 +157,9 @@ func (p *Proxy) forwardToDaemon(req JSONRPCRequest) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("HTTP request failed: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		_ = resp.Body.Close()
+	}()
 
 	// Convert HTTP response to JSON-RPC response
 	id := req.ID
@@ -210,9 +218,18 @@ func (p *Proxy) convertHTTPToJSONRPC(resp *http.Response, id interface{}) (strin
 func (p *Proxy) writeError(w *bufio.Writer, id interface{}, code int, message string, data interface{}) {
 	response := NewErrorResponse(id, code, message, data)
 
-	jsonData, _ := json.Marshal(response)
-	w.WriteString(string(jsonData) + "\n")
-	w.Flush()
+	jsonData, err := json.Marshal(response)
+	if err != nil {
+		log.Printf("[MCP Proxy] Failed to marshal error response: %v", err)
+		return
+	}
+	if _, err := w.WriteString(string(jsonData) + "\n"); err != nil {
+		log.Printf("[MCP Proxy] Failed to write error response: %v", err)
+		return
+	}
+	if err := w.Flush(); err != nil {
+		log.Printf("[MCP Proxy] Failed to flush error response: %v", err)
+	}
 }
 
 // registerClient registers this MCP proxy as an active client
@@ -244,42 +261,13 @@ func (p *Proxy) registerClient() error {
 	if err != nil {
 		return fmt.Errorf("HTTP request failed: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		_ = resp.Body.Close()
+	}()
 
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("registration failed with status %d", resp.StatusCode)
 	}
-
-	return nil
-}
-
-// unregisterClient removes this client from tracking
-func (p *Proxy) unregisterClient() error {
-	reqBody := map[string]interface{}{
-		"client_id": p.clientID,
-	}
-
-	data, err := json.Marshal(reqBody)
-	if err != nil {
-		return fmt.Errorf("failed to marshal request: %w", err)
-	}
-
-	httpReq, err := http.NewRequest(
-		"POST",
-		fmt.Sprintf("%s/api/v1/daemon/clients/unregister", p.daemonURL),
-		bytes.NewReader(data),
-	)
-	if err != nil {
-		return fmt.Errorf("failed to create request: %w", err)
-	}
-
-	httpReq.Header.Set("Content-Type", "application/json")
-
-	resp, err := p.client.Do(httpReq)
-	if err != nil {
-		return fmt.Errorf("HTTP request failed: %w", err)
-	}
-	defer resp.Body.Close()
 
 	return nil
 }
@@ -328,7 +316,9 @@ func (p *Proxy) sendHeartbeat() error {
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() {
+		_ = resp.Body.Close()
+	}()
 
 	return nil
 }

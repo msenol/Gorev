@@ -101,14 +101,12 @@ func (se *SearchEngine) PerformSearch(query string, filters SearchFilters) (*Sea
 	`
 
 	var args []interface{}
-	argIndex := 0
 
 	// Add text search if query provided
 	if query != "" {
 		sqlQuery += " AND (g.title LIKE ? OR g.description LIKE ?)"
 		likeQuery := "%" + query + "%"
 		args = append(args, likeQuery, likeQuery)
-		argIndex += 2
 	}
 
 	// Add status filter
@@ -179,9 +177,9 @@ func (se *SearchEngine) PerformSearch(query string, filters SearchFilters) (*Sea
 	// Execute query
 	rows, err := se.db.Query(sqlQuery, args...)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.searchQueryFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.searchQueryFailed", map[string]interface{}{"Error": err}))
 	}
-	defer rows.Close()
+	defer releaseCursor(rows)
 
 	var tasks []*Gorev
 	for rows.Next() {
@@ -203,7 +201,7 @@ func (se *SearchEngine) PerformSearch(query string, filters SearchFilters) (*Sea
 			&sonTarih,
 		)
 		if err != nil {
-			return nil, fmt.Errorf(i18n.T("error.searchScanFailed", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.T("error.searchScanFailed", map[string]interface{}{"Error": err}))
 		}
 
 		if projeID.Valid {
@@ -219,6 +217,9 @@ func (se *SearchEngine) PerformSearch(query string, filters SearchFilters) (*Sea
 		}
 
 		tasks = append(tasks, gorev)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, errors.New(i18n.T("error.searchQueryFailed", map[string]interface{}{"Error": err}))
 	}
 
 	queryTime := time.Since(startTime)
@@ -314,7 +315,7 @@ func (se *SearchEngine) Search(options SearchOptions) (*SearchResponse, error) {
 				"limit": 1000,
 			})
 			if err != nil {
-				return nil, fmt.Errorf(i18n.T("error.tasksRetrieveFailed", map[string]interface{}{"Error": err}))
+				return nil, errors.New(i18n.T("error.tasksRetrieveFailed", map[string]interface{}{"Error": err}))
 			}
 
 			for _, task := range allTasks {
@@ -381,9 +382,7 @@ func (se *SearchEngine) performFTSSearch(options SearchOptions) ([]SearchResult,
 	if err != nil {
 		return nil, errors.New(i18n.T("error.ftsSearchFailed", map[string]interface{}{"Error": err}))
 	}
-	defer func() {
-		_ = rows.Close()
-	}()
+	defer releaseCursor(rows)
 
 	// The hits are collected before their tags are looked up: a lookup needs a
 	// pooled connection of its own and must not run under this open cursor.
@@ -445,7 +444,7 @@ func (se *SearchEngine) performFuzzySearch(ctx context.Context, options SearchOp
 		"limit": 1000,
 	})
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.tasksRetrieveFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.tasksRetrieveFailed", map[string]interface{}{"Error": err}))
 	}
 
 	var results []SearchResult

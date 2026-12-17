@@ -2,6 +2,7 @@ package gorev
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -255,7 +256,7 @@ func (bp *BatchProcessor) BulkStatusTransition(ctx context.Context, request Bulk
 
 	// Validate new status
 	if !bp.validateStatus(request.NewStatus) {
-		return nil, fmt.Errorf(i18n.TWithLang(i18n.FromContext(ctx), "error.invalidStatusBatch", map[string]interface{}{"Status": request.NewStatus}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.invalidStatusBatch", map[string]interface{}{"Status": request.NewStatus}))
 	}
 
 	for _, taskID := range request.TaskIDs {
@@ -375,7 +376,7 @@ func (bp *BatchProcessor) BulkTagOperation(ctx context.Context, request BulkTagO
 
 	// Validate operation
 	if request.Operation != "add" && request.Operation != "remove" && request.Operation != "replace" {
-		return nil, fmt.Errorf(i18n.TWithLang(i18n.FromContext(ctx), "error.invalidOperationBatch", map[string]interface{}{"Operation": request.Operation}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.invalidOperationBatch", map[string]interface{}{"Operation": request.Operation}))
 	}
 
 	// Get or create tags for add/replace operations
@@ -384,7 +385,7 @@ func (bp *BatchProcessor) BulkTagOperation(ctx context.Context, request BulkTagO
 		var err error
 		tags, err = bp.veriYonetici.EtiketleriGetirVeyaOlustur(ctx, request.Tags)
 		if err != nil {
-			return nil, fmt.Errorf(i18n.TWithLang(i18n.FromContext(ctx), "error.tagsGetCreateFailed", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.tagsGetCreateFailed", map[string]interface{}{"Error": err}))
 		}
 	}
 
@@ -520,7 +521,7 @@ func (bp *BatchProcessor) BulkDelete(ctx context.Context, request BulkDeleteRequ
 	// Safety check: require confirmation
 	expectedConfirmation := fmt.Sprintf("DELETE %d TASKS", len(request.TaskIDs))
 	if !request.Force && request.Confirmation != expectedConfirmation {
-		return nil, fmt.Errorf(i18n.TWithLang(i18n.FromContext(ctx), "error.bulkDeleteConfirmRequired", map[string]interface{}{"Confirmation": expectedConfirmation}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.bulkDeleteConfirmRequired", map[string]interface{}{"Confirmation": expectedConfirmation}))
 	}
 
 	for _, taskID := range request.TaskIDs {
@@ -602,25 +603,25 @@ func (bp *BatchProcessor) BulkDelete(ctx context.Context, request BulkDeleteRequ
 func (bp *BatchProcessor) validateUpdateRequest(ctx context.Context, request BatchUpdateRequest) error {
 	// Check if task exists
 	if _, err := bp.veriYonetici.GorevDetay(ctx, request.TaskID); err != nil {
-		return fmt.Errorf(i18n.TWithLang(i18n.FromContext(ctx), "error.taskNotFound", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.taskNotFound", map[string]interface{}{"Error": err}))
 	}
 
 	// Validate individual fields
 	if status, ok := request.Updates["status"].(string); ok {
 		if !bp.validateStatus(status) {
-			return fmt.Errorf(i18n.TWithLang(i18n.FromContext(ctx), "error.invalidStatusBatch", map[string]interface{}{"Status": status}))
+			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.invalidStatusBatch", map[string]interface{}{"Status": status}))
 		}
 	}
 
 	if priority, ok := request.Updates["priority"].(string); ok {
 		if !bp.validatePriority(priority) {
-			return fmt.Errorf(i18n.TWithLang(i18n.FromContext(ctx), "error.invalidPriorityBatch", map[string]interface{}{"Priority": priority}))
+			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.invalidPriorityBatch", map[string]interface{}{"Priority": priority}))
 		}
 	}
 
 	if title, ok := request.Updates["title"].(string); ok {
 		if strings.TrimSpace(title) == "" {
-			return fmt.Errorf(i18n.TWithLang(i18n.FromContext(ctx), "error.titleCannotBeEmpty"))
+			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.titleCannotBeEmpty"))
 		}
 	}
 

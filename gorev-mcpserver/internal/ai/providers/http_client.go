@@ -76,7 +76,9 @@ func (c *OpenAICompatibleClient) Do(ctx context.Context, method, endpoint string
 	if err != nil {
 		return fmt.Errorf("execute request: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		_ = resp.Body.Close()
+	}()
 
 	// Read response body
 	respBody, err := io.ReadAll(resp.Body)

@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"strings"
 	"time"
 
@@ -20,13 +20,13 @@ func (vy *VeriYonetici) TemplateOlustur(ctx context.Context, template *GorevTemp
 	// Alanları JSON'a çevir
 	alanlarJSON, err := json.Marshal(template.Fields)
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.fieldsJsonFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.fieldsJsonFailed", map[string]interface{}{"Error": err}))
 	}
 
 	// Örnek değerleri JSON'a çevir
 	ornekDegerlerJSON, err := json.Marshal(template.SampleValues)
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.exampleValuesJsonFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.exampleValuesJsonFailed", map[string]interface{}{"Error": err}))
 	}
 
 	sorgu := `INSERT INTO gorev_templateleri
@@ -50,7 +50,7 @@ func (vy *VeriYonetici) TemplateOlustur(ctx context.Context, template *GorevTemp
 		languageCode, baseTemplateID)
 
 	if err != nil {
-		return fmt.Errorf(i18n.TCreateFailed(i18n.FromContext(ctx), "template", err))
+		return errors.New(i18n.TCreateFailed(i18n.FromContext(ctx), "template", err))
 	}
 
 	return nil
@@ -80,13 +80,9 @@ func (vy *VeriYonetici) TemplateListele(ctx context.Context, category string) ([
 
 	rows, err := vy.db.Query(sorgu, args...)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.TListFailed(i18n.FromContext(ctx), "template", err))
+		return nil, errors.New(i18n.TListFailed(i18n.FromContext(ctx), "template", err))
 	}
-	defer func() {
-		if err := rows.Close(); err != nil {
-			fmt.Printf("Warning: rows.Close failed: %v\n", err)
-		}
-	}()
+	defer releaseCursor(rows)
 
 	var templates []*GorevTemplate
 	for rows.Next() {
@@ -98,20 +94,23 @@ func (vy *VeriYonetici) TemplateListele(ctx context.Context, category string) ([
 			&alanlarJSON, &ornekDegerlerJSON, &template.Category, &template.Active,
 			&template.LanguageCode, &template.BaseTemplateID)
 		if err != nil {
-			return nil, fmt.Errorf(i18n.T("error.templateReadFailed", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.T("error.templateReadFailed", map[string]interface{}{"Error": err}))
 		}
 
 		// Alanları parse et
 		if err := json.Unmarshal([]byte(alanlarJSON), &template.Fields); err != nil {
-			return nil, fmt.Errorf(i18n.TParseFailed(i18n.FromContext(ctx), "fields", err))
+			return nil, errors.New(i18n.TParseFailed(i18n.FromContext(ctx), "fields", err))
 		}
 
 		// Örnek değerleri parse et
 		if err := json.Unmarshal([]byte(ornekDegerlerJSON), &template.SampleValues); err != nil {
-			return nil, fmt.Errorf(i18n.T("error.exampleValuesParseFailed", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.T("error.exampleValuesParseFailed", map[string]interface{}{"Error": err}))
 		}
 
 		templates = append(templates, template)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, errors.New(i18n.T("error.templateReadFailed", map[string]interface{}{"Error": err}))
 	}
 
 	return templates, nil
@@ -134,19 +133,19 @@ func (vy *VeriYonetici) TemplateGetir(ctx context.Context, templateID string) (*
 
 	if err != nil {
 		if err == sql.ErrNoRows {
-			return nil, fmt.Errorf(i18n.T("error.templateNotFoundId", map[string]interface{}{"Id": templateID}))
+			return nil, errors.New(i18n.T("error.templateNotFoundId", map[string]interface{}{"Id": templateID}))
 		}
-		return nil, fmt.Errorf(i18n.TFetchFailed(i18n.FromContext(ctx), "template", err))
+		return nil, errors.New(i18n.TFetchFailed(i18n.FromContext(ctx), "template", err))
 	}
 
 	// Alanları parse et
 	if err := json.Unmarshal([]byte(alanlarJSON), &template.Fields); err != nil {
-		return nil, fmt.Errorf(i18n.TParseFailed(i18n.FromContext(ctx), "fields", err))
+		return nil, errors.New(i18n.TParseFailed(i18n.FromContext(ctx), "fields", err))
 	}
 
 	// Örnek değerleri parse et
 	if err := json.Unmarshal([]byte(ornekDegerlerJSON), &template.SampleValues); err != nil {
-		return nil, fmt.Errorf(i18n.T("error.exampleValuesParseFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.exampleValuesParseFailed", map[string]interface{}{"Error": err}))
 	}
 
 	return template, nil
@@ -174,19 +173,19 @@ func (vy *VeriYonetici) TemplateAliasIleGetir(ctx context.Context, alias string)
 
 	if err != nil {
 		if err == sql.ErrNoRows {
-			return nil, fmt.Errorf(i18n.T("error.templateNotFoundAlias", map[string]interface{}{"Alias": alias}))
+			return nil, errors.New(i18n.T("error.templateNotFoundAlias", map[string]interface{}{"Alias": alias}))
 		}
-		return nil, fmt.Errorf(i18n.TFetchFailed(i18n.FromContext(ctx), "template", err))
+		return nil, errors.New(i18n.TFetchFailed(i18n.FromContext(ctx), "template", err))
 	}
 
 	// Alanları parse et
 	if err := json.Unmarshal([]byte(alanlarJSON), &template.Fields); err != nil {
-		return nil, fmt.Errorf(i18n.TParseFailed(i18n.FromContext(ctx), "fields", err))
+		return nil, errors.New(i18n.TParseFailed(i18n.FromContext(ctx), "fields", err))
 	}
 
 	// Örnek değerleri parse et
 	if err := json.Unmarshal([]byte(ornekDegerlerJSON), &template.SampleValues); err != nil {
-		return nil, fmt.Errorf(i18n.T("error.exampleValuesParseFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.exampleValuesParseFailed", map[string]interface{}{"Error": err}))
 	}
 
 	return template, nil
@@ -216,7 +215,7 @@ func (vy *VeriYonetici) TemplatedenGorevOlustur(ctx context.Context, templateID 
 	for _, alan := range template.Fields {
 		if alan.Required {
 			if _, ok := degerler[alan.Name]; !ok {
-				return nil, fmt.Errorf(i18n.T("error.requiredFieldMissing", map[string]interface{}{"Field": alan.Name}))
+				return nil, errors.New(i18n.T("error.requiredFieldMissing", map[string]interface{}{"Field": alan.Name}))
 			}
 		}
 	}
@@ -278,10 +277,10 @@ func (vy *VeriYonetici) TemplatedenGorevOlustur(ctx context.Context, templateID 
 		// Aktif projeyi kullan
 		aktifProjeID, err := vy.AktifProjeGetir(ctx)
 		if err != nil {
-			return nil, fmt.Errorf(i18n.T("error.activeProjectFetchFailed", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.T("error.activeProjectFetchFailed", map[string]interface{}{"Error": err}))
 		}
 		if aktifProjeID == "" {
-			return nil, fmt.Errorf(i18n.T("error.noActiveProjectSet"))
+			return nil, errors.New(i18n.T("error.noActiveProjectSet"))
 		}
 		gorev.ProjeID = aktifProjeID
 	}
@@ -295,19 +294,19 @@ func (vy *VeriYonetici) TemplatedenGorevOlustur(ctx context.Context, templateID 
 	// Görevi kaydet
 	err = vy.GorevKaydet(ctx, gorev)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.taskSaveFromTemplateFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.taskSaveFromTemplateFailed", map[string]interface{}{"Error": err}))
 	}
 
 	// Etiketleri ayarla
 	if len(etiketler) > 0 {
 		etiketNesneleri, err := vy.EtiketleriGetirVeyaOlustur(ctx, etiketler)
 		if err != nil {
-			return nil, fmt.Errorf(i18n.T("error.tagsCreateFromTemplateFailed", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.T("error.tagsCreateFromTemplateFailed", map[string]interface{}{"Error": err}))
 		}
 
 		err = vy.GorevEtiketleriniAyarla(ctx, gorev.ID, etiketNesneleri)
 		if err != nil {
-			return nil, fmt.Errorf(i18n.T("error.taskTagsSetFromTemplateFailed", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.T("error.taskTagsSetFromTemplateFailed", map[string]interface{}{"Error": err}))
 		}
 
 		gorev.Tags = etiketNesneleri
@@ -1215,7 +1214,7 @@ func (vy *VeriYonetici) VarsayilanTemplateleriOlustur(ctx context.Context) error
 		if err != nil || existingTR == nil {
 			// Create Turkish version
 			if err := vy.TemplateOlustur(ctxTR, group.TR); err != nil {
-				return fmt.Errorf(i18n.T("error.defaultTemplateCreateFailed", map[string]interface{}{"Template": group.TR.Name, "Error": err}))
+				return errors.New(i18n.T("error.defaultTemplateCreateFailed", map[string]interface{}{"Template": group.TR.Name, "Error": err}))
 			}
 		}
 
@@ -1230,7 +1229,7 @@ func (vy *VeriYonetici) VarsayilanTemplateleriOlustur(ctx context.Context) error
 			if err != nil || existingEN == nil {
 				// Create English version
 				if err := vy.TemplateOlustur(ctxEN, group.EN); err != nil {
-					return fmt.Errorf(i18n.T("error.defaultTemplateCreateFailed", map[string]interface{}{"Template": group.EN.Name, "Error": err}))
+					return errors.New(i18n.T("error.defaultTemplateCreateFailed", map[string]interface{}{"Template": group.EN.Name, "Error": err}))
 				}
 			}
 		}

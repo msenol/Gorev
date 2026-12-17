@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -64,7 +65,7 @@ func NewExtensionInstaller(detector *IDEDetector) *ExtensionInstaller {
 func (ei *ExtensionInstaller) InstallExtension(ctx context.Context, ideType IDEType, extensionInfo *ExtensionInfo) (*InstallResult, error) {
 	// Handle nil extension info
 	if extensionInfo == nil {
-		return nil, fmt.Errorf(i18n.T("error.ide.extensionInfoNil"))
+		return nil, errors.New(i18n.T("error.ide.extensionInfoNil"))
 	}
 
 	result := &InstallResult{
@@ -135,7 +136,7 @@ func (ei *ExtensionInstaller) InstallToAllIDEs(ctx context.Context, extensionInf
 
 	allIDEs := ei.detector.GetAllDetectedIDEs()
 	if len(allIDEs) == 0 {
-		return results, fmt.Errorf(i18n.T("error.ide.noIDEsDetected"))
+		return results, errors.New(i18n.T("error.ide.noIDEsDetected"))
 	}
 
 	for ideType := range allIDEs {
@@ -230,7 +231,7 @@ func (ei *ExtensionInstaller) downloadVSIX(ctx context.Context, extensionInfo *E
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf(i18n.T("error.ide.downloadFailedStatus", map[string]interface{}{"Status": resp.StatusCode}))
+		return "", errors.New(i18n.T("error.ide.downloadFailedStatus", map[string]interface{}{"Status": resp.StatusCode}))
 	}
 
 	// Create file
@@ -256,7 +257,7 @@ func (ei *ExtensionInstaller) downloadVSIX(ctx context.Context, extensionInfo *E
 		valid, err := ei.verifyChecksum(filePath, extensionInfo.Checksum)
 		if err != nil || !valid {
 			_ = os.Remove(filePath)
-			return "", fmt.Errorf(i18n.T("error.ide.checksumFailed"))
+			return "", errors.New(i18n.T("error.ide.checksumFailed"))
 		}
 	}
 
@@ -283,7 +284,7 @@ func (ei *ExtensionInstaller) verifyChecksum(filePath, expectedChecksum string) 
 // installVSIX installs a VSIX file using the IDE's CLI
 func (ei *ExtensionInstaller) installVSIX(ide *IDEInfo, vsixPath string) error {
 	if ide.ExecutablePath == "" {
-		return fmt.Errorf(i18n.T("error.ide.executableNotFound"))
+		return errors.New(i18n.T("error.ide.executableNotFound"))
 	}
 
 	var args []string
@@ -291,7 +292,7 @@ func (ei *ExtensionInstaller) installVSIX(ide *IDEInfo, vsixPath string) error {
 	case IDETypeVSCode, IDETypeCursor, IDETypeWindsurf:
 		args = []string{"--install-extension", vsixPath}
 	default:
-		return fmt.Errorf(i18n.T("error.ide.unsupportedType", map[string]interface{}{"Type": ide.Type}))
+		return errors.New(i18n.T("error.ide.unsupportedType", map[string]interface{}{"Type": ide.Type}))
 	}
 
 	cmd := exec.Command(ide.ExecutablePath, args...)
@@ -304,7 +305,7 @@ func (ei *ExtensionInstaller) installVSIX(ide *IDEInfo, vsixPath string) error {
 // uninstallExtension uninstalls an extension using the IDE's CLI
 func (ei *ExtensionInstaller) uninstallExtension(ide *IDEInfo, extensionID string) error {
 	if ide.ExecutablePath == "" {
-		return fmt.Errorf(i18n.T("error.ide.executableNotFound"))
+		return errors.New(i18n.T("error.ide.executableNotFound"))
 	}
 
 	var args []string
@@ -312,7 +313,7 @@ func (ei *ExtensionInstaller) uninstallExtension(ide *IDEInfo, extensionID strin
 	case IDETypeVSCode, IDETypeCursor, IDETypeWindsurf:
 		args = []string{"--uninstall-extension", extensionID}
 	default:
-		return fmt.Errorf(i18n.T("error.ide.unsupportedType", map[string]interface{}{"Type": ide.Type}))
+		return errors.New(i18n.T("error.ide.unsupportedType", map[string]interface{}{"Type": ide.Type}))
 	}
 
 	cmd := exec.Command(ide.ExecutablePath, args...)
@@ -326,11 +327,11 @@ func (ei *ExtensionInstaller) uninstallExtension(ide *IDEInfo, extensionID strin
 func (ei *ExtensionInstaller) ListInstalledExtensions(ideType IDEType) ([]string, error) {
 	ide, exists := ei.detector.GetDetectedIDE(ideType)
 	if !exists {
-		return nil, fmt.Errorf(i18n.T("error.ide.notDetected", map[string]interface{}{"IDE": string(ideType)}))
+		return nil, errors.New(i18n.T("error.ide.notDetected", map[string]interface{}{"IDE": string(ideType)}))
 	}
 
 	if ide.ExecutablePath == "" {
-		return nil, fmt.Errorf(i18n.T("error.ide.executableNotFound"))
+		return nil, errors.New(i18n.T("error.ide.executableNotFound"))
 	}
 
 	var args []string
@@ -338,7 +339,7 @@ func (ei *ExtensionInstaller) ListInstalledExtensions(ideType IDEType) ([]string
 	case IDETypeVSCode, IDETypeCursor, IDETypeWindsurf:
 		args = []string{"--list-extensions"}
 	default:
-		return nil, fmt.Errorf(i18n.T("error.ide.unsupportedType", map[string]interface{}{"Type": ide.Type}))
+		return nil, errors.New(i18n.T("error.ide.unsupportedType", map[string]interface{}{"Type": ide.Type}))
 	}
 
 	cmd := exec.Command(ide.ExecutablePath, args...)
@@ -378,7 +379,7 @@ func (ei *ExtensionInstaller) GetLatestExtensionInfo(ctx context.Context, repoOw
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf(i18n.T("error.ide.githubApiFailed", map[string]interface{}{"Status": resp.StatusCode}))
+		return nil, errors.New(i18n.T("error.ide.githubApiFailed", map[string]interface{}{"Status": resp.StatusCode}))
 	}
 
 	var release struct {
@@ -407,7 +408,7 @@ func (ei *ExtensionInstaller) GetLatestExtensionInfo(ctx context.Context, repoOw
 	}
 
 	if vsixAsset == nil {
-		return nil, fmt.Errorf(i18n.T("error.ide.noVsixAsset"))
+		return nil, errors.New(i18n.T("error.ide.noVsixAsset"))
 	}
 
 	// Parse extension info from asset name
@@ -415,7 +416,7 @@ func (ei *ExtensionInstaller) GetLatestExtensionInfo(ctx context.Context, repoOw
 	baseName := strings.TrimSuffix(vsixAsset.Name, ".vsix")
 	parts := strings.Split(baseName, "-")
 	if len(parts) < 3 {
-		return nil, fmt.Errorf(i18n.T("error.ide.invalidAssetName", map[string]interface{}{"Name": vsixAsset.Name}))
+		return nil, errors.New(i18n.T("error.ide.invalidAssetName", map[string]interface{}{"Name": vsixAsset.Name}))
 	}
 
 	version := strings.TrimPrefix(release.TagName, "v")

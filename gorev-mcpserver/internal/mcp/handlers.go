@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -778,11 +779,8 @@ func (h *Handlers) GorevDetay(params map[string]interface{}) (*mcp.CallToolResul
 		gorev.DependentOnThisCount = count
 	}
 
-	// Auto-state management: Record task view and potentially transition state
-	if err := h.aiContextYonetici.RecordTaskView(ctx, id); err != nil {
-		// Log but don't fail the request
-		// fmt.Printf("Görev görüntüleme kaydı hatası: %v\n", err)
-	}
+	// Auto-state management: record the view and potentially transition the state
+	h.recordTaskView(ctx, id)
 
 	// Markdown formatında detaylı görev bilgisi
 	metin := fmt.Sprintf("# %s\n\n", gorev.Title)
@@ -1045,7 +1043,7 @@ func (h *Handlers) GorevBulkTransition(params map[string]interface{}) (*mcp.Call
 	if len(result_batch.Successful) > 0 {
 		response.WriteString(i18n.T("messages.successfulTasksHeader") + "\n")
 		for _, taskID := range result_batch.Successful {
-			response.WriteString(fmt.Sprintf("- %s\n", TaskIDFormat.FormatShortID(taskID)))
+			fmt.Fprintf(&response, "- %s\n", TaskIDFormat.FormatShortID(taskID))
 		}
 		response.WriteString("\n")
 	}
@@ -1053,7 +1051,7 @@ func (h *Handlers) GorevBulkTransition(params map[string]interface{}) (*mcp.Call
 	if len(result_batch.Failed) > 0 {
 		response.WriteString(i18n.T("messages.failedTasksHeader") + "\n")
 		for _, failure := range result_batch.Failed {
-			response.WriteString(fmt.Sprintf("- %s: %s\n", TaskIDFormat.FormatShortID(failure.TaskID), failure.Error))
+			fmt.Fprintf(&response, "- %s: %s\n", TaskIDFormat.FormatShortID(failure.TaskID), failure.Error)
 		}
 		response.WriteString("\n")
 	}
@@ -1159,7 +1157,7 @@ func (h *Handlers) GorevBulkTag(params map[string]interface{}) (*mcp.CallToolRes
 	if len(result_batch.Successful) > 0 {
 		response.WriteString(i18n.T("messages.successfulTasksHeader") + "\n")
 		for _, taskID := range result_batch.Successful {
-			response.WriteString(fmt.Sprintf("- %s\n", TaskIDFormat.FormatShortID(taskID)))
+			fmt.Fprintf(&response, "- %s\n", TaskIDFormat.FormatShortID(taskID))
 		}
 		response.WriteString("\n")
 	}
@@ -1167,7 +1165,7 @@ func (h *Handlers) GorevBulkTag(params map[string]interface{}) (*mcp.CallToolRes
 	if len(result_batch.Failed) > 0 {
 		response.WriteString(i18n.T("messages.failedTasksHeader") + "\n")
 		for _, failure := range result_batch.Failed {
-			response.WriteString(fmt.Sprintf("- %s: %s\n", TaskIDFormat.FormatShortID(failure.TaskID), failure.Error))
+			fmt.Fprintf(&response, "- %s: %s\n", TaskIDFormat.FormatShortID(failure.TaskID), failure.Error)
 		}
 		response.WriteString("\n")
 	}
@@ -1175,7 +1173,7 @@ func (h *Handlers) GorevBulkTag(params map[string]interface{}) (*mcp.CallToolRes
 	if len(result_batch.Warnings) > 0 {
 		response.WriteString(i18n.T("messages.warningsHeader") + "\n")
 		for _, warning := range result_batch.Warnings {
-			response.WriteString(fmt.Sprintf("- %s: %s\n", TaskIDFormat.FormatShortID(warning.TaskID), warning.Message))
+			fmt.Fprintf(&response, "- %s: %s\n", TaskIDFormat.FormatShortID(warning.TaskID), warning.Message)
 		}
 	}
 
@@ -1262,13 +1260,13 @@ func (h *Handlers) GorevSuggestions(params map[string]interface{}) (*mcp.CallToo
 			continue
 		}
 
-		output.WriteString(fmt.Sprintf("## %s\n\n", typeNames[suggestionType]))
+		fmt.Fprintf(&output, "## %s\n\n", typeNames[suggestionType])
 
 		for i, suggestion := range suggestions {
 			// Priority emoji using constant helper
 			priorityEmoji := constants.GetSuggestionPriorityEmoji(suggestion.Priority)
 
-			output.WriteString(fmt.Sprintf("### %d. %s %s\n", i+1, priorityEmoji, suggestion.Title))
+			fmt.Fprintf(&output, "### %d. %s %s\n", i+1, priorityEmoji, suggestion.Title)
 			output.WriteString(i18n.T("messages.suggestionDescription", map[string]interface{}{"Description": suggestion.Description}) + "\n")
 			output.WriteString(i18n.T("messages.suggestionAction", map[string]interface{}{"Action": suggestion.Action}) + "\n")
 			output.WriteString(i18n.T("messages.suggestionConfidence", map[string]interface{}{"Confidence": suggestion.Confidence * 100}) + "\n")
@@ -1366,7 +1364,7 @@ func (h *Handlers) GorevIntelligentCreate(params map[string]interface{}) (*mcp.C
 	// Main task info
 	output.WriteString(i18n.T("messages.mainTask") + "\n")
 	output.WriteString(i18n.TMarkdownLabel(lang, "baslik", response.MainTask.Title) + "\n")
-	output.WriteString(fmt.Sprintf("**ID:** %s\n", response.MainTask.ID))
+	fmt.Fprintf(&output, "**ID:** %s\n", response.MainTask.ID)
 
 	if response.SuggestedPriority != "" {
 		priorityEmoji := h.toolHelpers.Formatter.GetPriorityEmoji(response.SuggestedPriority)
@@ -1392,7 +1390,7 @@ func (h *Handlers) GorevIntelligentCreate(params map[string]interface{}) (*mcp.C
 	if len(response.Subtasks) > 0 {
 		output.WriteString(i18n.T("messages.autoSubtasks", map[string]interface{}{"Count": len(response.Subtasks)}) + "\n")
 		for i, subtask := range response.Subtasks {
-			output.WriteString(fmt.Sprintf("%d. %s (`%s`)\n", i+1, subtask.Title, TaskIDFormat.FormatShortID(subtask.ID)))
+			fmt.Fprintf(&output, "%d. %s (`%s`)\n", i+1, subtask.Title, TaskIDFormat.FormatShortID(subtask.ID))
 		}
 		output.WriteString("\n")
 	}
@@ -1414,12 +1412,12 @@ func (h *Handlers) GorevIntelligentCreate(params map[string]interface{}) (*mcp.C
 			if i >= constants.MaxSuggestionsToShow { // Show top suggestions
 				break
 			}
-			output.WriteString(fmt.Sprintf("%d. %s (%s)\n",
+			fmt.Fprintf(&output, "%d. %s (%s)\n",
 				i+1, similar.Task.Title,
 				i18n.T("messages.similarTasksMatch", map[string]interface{}{
 					"Similarity": similar.SimilarityScore * 100,
 					"Reason":     similar.Reason,
-				})))
+				}))
 		}
 		output.WriteString("\n")
 	}
@@ -1428,7 +1426,7 @@ func (h *Handlers) GorevIntelligentCreate(params map[string]interface{}) (*mcp.C
 	if len(response.Insights) > 0 {
 		output.WriteString(i18n.T("messages.aiAnalysisResults") + "\n")
 		for _, insight := range response.Insights {
-			output.WriteString(fmt.Sprintf("- %s\n", insight))
+			fmt.Fprintf(&output, "- %s\n", insight)
 		}
 		output.WriteString("\n")
 	}
@@ -1724,14 +1722,14 @@ func (h *Handlers) OzetGoster(params map[string]interface{}) (*mcp.CallToolResul
 	metin.WriteString(i18n.TMarkdownLabel(lang, "toplam_gorev", ozet.TotalTasks) + "\n\n")
 
 	metin.WriteString(i18n.T("headers.statusDistribution") + "\n")
-	metin.WriteString(fmt.Sprintf("- %s: %d\n", i18n.TStatus(lang, constants.TaskStatusPending), ozet.PendingTasks))
-	metin.WriteString(fmt.Sprintf("- %s: %d\n", i18n.TStatus(lang, constants.TaskStatusInProgress), ozet.InProgressTasks))
-	metin.WriteString(fmt.Sprintf("- %s: %d\n\n", i18n.TStatus(lang, constants.TaskStatusCompleted), ozet.CompletedTasks))
+	fmt.Fprintf(&metin, "- %s: %d\n", i18n.TStatus(lang, constants.TaskStatusPending), ozet.PendingTasks)
+	fmt.Fprintf(&metin, "- %s: %d\n", i18n.TStatus(lang, constants.TaskStatusInProgress), ozet.InProgressTasks)
+	fmt.Fprintf(&metin, "- %s: %d\n\n", i18n.TStatus(lang, constants.TaskStatusCompleted), ozet.CompletedTasks)
 
 	metin.WriteString(i18n.T("headers.priorityDistribution") + "\n")
-	metin.WriteString(fmt.Sprintf("- %s: %d\n", i18n.TPriority(lang, constants.PriorityHigh), ozet.HighPriorityTasks))
-	metin.WriteString(fmt.Sprintf("- %s: %d\n", i18n.TPriority(lang, constants.PriorityMedium), ozet.MediumPriorityTasks))
-	metin.WriteString(fmt.Sprintf("- %s: %d\n", i18n.TPriority(lang, constants.PriorityLow), ozet.LowPriorityTasks))
+	fmt.Fprintf(&metin, "- %s: %d\n", i18n.TPriority(lang, constants.PriorityHigh), ozet.HighPriorityTasks)
+	fmt.Fprintf(&metin, "- %s: %d\n", i18n.TPriority(lang, constants.PriorityMedium), ozet.MediumPriorityTasks)
+	fmt.Fprintf(&metin, "- %s: %d\n", i18n.TPriority(lang, constants.PriorityLow), ozet.LowPriorityTasks)
 
 	return mcp.NewToolResultText(metin.String()), nil
 }
@@ -2027,9 +2025,9 @@ func (h *Handlers) GorevHiyerarsiGoster(params map[string]interface{}) (*mcp.Cal
 		sb.WriteString(i18n.T("messages.upperTaskHeader") + "\n")
 		for i := len(hiyerarsi.ParentTasks) - 1; i >= 0; i-- {
 			ust := hiyerarsi.ParentTasks[i]
-			sb.WriteString(fmt.Sprintf("%s└─ %s (%s)\n", strings.Repeat("  ", len(hiyerarsi.ParentTasks)-i-1), ust.Title, ust.Status))
+			fmt.Fprintf(&sb, "%s└─ %s (%s)\n", strings.Repeat("  ", len(hiyerarsi.ParentTasks)-i-1), ust.Title, ust.Status)
 		}
-		sb.WriteString(fmt.Sprintf("%s", strings.Repeat("  ", len(hiyerarsi.ParentTasks))))
+		sb.WriteString(strings.Repeat("  ", len(hiyerarsi.ParentTasks)))
 		sb.WriteString(i18n.T("messages.currentTaskMarker", map[string]interface{}{
 			"Title": hiyerarsi.Gorev.Title,
 		}) + "\n\n")
@@ -2054,7 +2052,7 @@ func (h *Handlers) GorevHiyerarsiGoster(params map[string]interface{}) (*mcp.Cal
 		sb.WriteString(i18n.T("messages.directSubtasks") + "\n")
 		for _, alt := range altGorevler {
 			durum := h.toolHelpers.Formatter.GetStatusEmoji(alt.Status)
-			sb.WriteString(fmt.Sprintf("- %s %s (ID: %s)\n", durum, alt.Title, alt.ID))
+			fmt.Fprintf(&sb, "- %s %s (ID: %s)\n", durum, alt.Title, alt.ID)
 		}
 	}
 
@@ -2151,10 +2149,7 @@ func (h *Handlers) GorevSetActive(params map[string]interface{}) (*mcp.CallToolR
 	}
 
 	// Also record task view for auto-state management
-	if err := h.aiContextYonetici.RecordTaskView(ctx, taskID); err != nil {
-		// Log but don't fail
-		// fmt.Printf("Görev görüntüleme kaydı hatası: %v\n", err)
-	}
+	h.recordTaskView(ctx, taskID)
 
 	return mcp.NewToolResultText(fmt.Sprintf(constants.EmojiStatusCompleted+" Görev %s başarıyla aktif görev olarak ayarlandı.", taskID)), nil
 }
@@ -2213,11 +2208,11 @@ func (h *Handlers) GorevRecent(params map[string]interface{}) (*mcp.CallToolResu
 	result.WriteString("## 📋 Son Etkileşimli Görevler\n\n")
 
 	for i, task := range tasks {
-		result.WriteString(fmt.Sprintf("### %d. %s (ID: %s)\n", i+1, task.Title, task.ID))
-		result.WriteString(fmt.Sprintf("- **Durum:** %s\n", task.Status))
-		result.WriteString(fmt.Sprintf("- **Öncelik:** %s\n", task.Priority))
+		fmt.Fprintf(&result, "### %d. %s (ID: %s)\n", i+1, task.Title, task.ID)
+		fmt.Fprintf(&result, "- **Durum:** %s\n", task.Status)
+		fmt.Fprintf(&result, "- **Öncelik:** %s\n", task.Priority)
 		if task.ProjeID != "" {
-			result.WriteString(fmt.Sprintf("- **Proje:** %s\n", task.ProjeID))
+			fmt.Fprintf(&result, "- **Proje:** %s\n", task.ProjeID)
 		}
 		result.WriteString("\n")
 	}
@@ -2238,28 +2233,28 @@ func (h *Handlers) GorevContextSummary(params map[string]interface{}) (*mcp.Call
 
 	// Active task
 	if summary.ActiveTask != nil {
-		result.WriteString(fmt.Sprintf("### 🎯 Aktif Görev\n**%s** (ID: %s)\n", summary.ActiveTask.Title, summary.ActiveTask.ID))
-		result.WriteString(fmt.Sprintf("- Durum: %s | Öncelik: %s\n\n", summary.ActiveTask.Status, summary.ActiveTask.Priority))
+		fmt.Fprintf(&result, "### 🎯 Aktif Görev\n**%s** (ID: %s)\n", summary.ActiveTask.Title, summary.ActiveTask.ID)
+		fmt.Fprintf(&result, "- Durum: %s | Öncelik: %s\n\n", summary.ActiveTask.Status, summary.ActiveTask.Priority)
 	} else {
 		result.WriteString("### 🎯 Aktif Görev\nYok\n\n")
 	}
 
 	// Working project
 	if summary.WorkingProject != nil {
-		result.WriteString(fmt.Sprintf("### 📁 Çalışılan Proje\n**%s**\n\n", summary.WorkingProject.Name))
+		fmt.Fprintf(&result, "### 📁 Çalışılan Proje\n**%s**\n\n", summary.WorkingProject.Name)
 	}
 
 	// Session summary
 	result.WriteString("### 📊 Oturum İstatistikleri\n")
-	result.WriteString(fmt.Sprintf("- Oluşturulan: %d\n", summary.SessionSummary.Created))
-	result.WriteString(fmt.Sprintf("- Güncellenen: %d\n", summary.SessionSummary.Updated))
-	result.WriteString(fmt.Sprintf("- Tamamlanan: %d\n\n", summary.SessionSummary.Completed))
+	fmt.Fprintf(&result, "- Oluşturulan: %d\n", summary.SessionSummary.Created)
+	fmt.Fprintf(&result, "- Güncellenen: %d\n", summary.SessionSummary.Updated)
+	fmt.Fprintf(&result, "- Tamamlanan: %d\n\n", summary.SessionSummary.Completed)
 
 	// Next priorities
 	if len(summary.NextPriorities) > 0 {
 		result.WriteString("### 🔥 Öncelikli Görevler\n")
 		for _, task := range summary.NextPriorities {
-			result.WriteString(fmt.Sprintf("- **%s** (ID: %s)\n", task.Title, task.ID))
+			fmt.Fprintf(&result, "- **%s** (ID: %s)\n", task.Title, task.ID)
 		}
 		result.WriteString("\n")
 	}
@@ -2268,8 +2263,8 @@ func (h *Handlers) GorevContextSummary(params map[string]interface{}) (*mcp.Call
 	if len(summary.Blockers) > 0 {
 		result.WriteString("### 🚫 Blokajlar\n")
 		for _, task := range summary.Blockers {
-			result.WriteString(fmt.Sprintf("- **%s** (ID: %s) - %d bağımlılık bekliyor\n",
-				task.Title, task.ID, task.UncompletedDependencyCount))
+			fmt.Fprintf(&result, "- **%s** (ID: %s) - %d bağımlılık bekliyor\n",
+				task.Title, task.ID, task.UncompletedDependencyCount)
 		}
 		result.WriteString("\n")
 	}
@@ -2327,14 +2322,14 @@ func (h *Handlers) GorevBatchUpdate(params map[string]interface{}) (*mcp.CallToo
 
 	var response strings.Builder
 	response.WriteString("## 📦 Toplu Güncelleme Sonucu\n\n")
-	response.WriteString(fmt.Sprintf("**Toplam İşlenen:** %d\n", result.TotalProcessed))
-	response.WriteString(fmt.Sprintf("**Başarılı:** %d\n", len(result.Successful)))
-	response.WriteString(fmt.Sprintf("**Başarısız:** %d\n\n", len(result.Failed)))
+	fmt.Fprintf(&response, "**Toplam İşlenen:** %d\n", result.TotalProcessed)
+	fmt.Fprintf(&response, "**Başarılı:** %d\n", len(result.Successful))
+	fmt.Fprintf(&response, "**Başarısız:** %d\n\n", len(result.Failed))
 
 	if len(result.Successful) > 0 {
 		response.WriteString("### " + constants.EmojiStatusCompleted + " Başarılı Güncellemeler\n")
 		for _, id := range result.Successful {
-			response.WriteString(fmt.Sprintf("- %s\n", id))
+			fmt.Fprintf(&response, "- %s\n", id)
 		}
 		response.WriteString("\n")
 	}
@@ -2342,7 +2337,7 @@ func (h *Handlers) GorevBatchUpdate(params map[string]interface{}) (*mcp.CallToo
 	if len(result.Failed) > 0 {
 		response.WriteString("### ❌ Başarısız Güncellemeler\n")
 		for _, fail := range result.Failed {
-			response.WriteString(fmt.Sprintf("- %s: %s\n", fail.TaskID, fail.Error))
+			fmt.Fprintf(&response, "- %s: %s\n", fail.TaskID, fail.Error)
 		}
 	}
 
@@ -2368,22 +2363,22 @@ func (h *Handlers) GorevNLPQuery(params map[string]interface{}) (*mcp.CallToolRe
 	}
 
 	var result strings.Builder
-	result.WriteString(fmt.Sprintf("## 🔍 Sorgu Sonuçları: '%s'\n\n", query))
-	result.WriteString(fmt.Sprintf("**%d görev bulundu**\n\n", len(tasks)))
+	fmt.Fprintf(&result, "## 🔍 Sorgu Sonuçları: '%s'\n\n", query)
+	fmt.Fprintf(&result, "**%d görev bulundu**\n\n", len(tasks))
 
 	// Use compact format for results
 	for _, task := range tasks {
 		statusEmoji := h.toolHelpers.Formatter.GetStatusEmoji(task.Status)
 		priorityEmoji := h.toolHelpers.Formatter.GetPriorityEmoji(task.Priority)
 
-		result.WriteString(fmt.Sprintf("%s %s **%s** (ID: %s)\n", statusEmoji, priorityEmoji, task.Title, TaskIDFormat.FormatShortID(task.ID)))
+		fmt.Fprintf(&result, "%s %s **%s** (ID: %s)\n", statusEmoji, priorityEmoji, task.Title, TaskIDFormat.FormatShortID(task.ID))
 
 		if task.Description != "" {
 			desc := task.Description
 			if len(desc) > constants.MaxDescriptionDisplayLength {
 				desc = desc[:constants.MaxDescriptionDisplayLength] + "..."
 			}
-			result.WriteString(fmt.Sprintf("   %s\n", desc))
+			fmt.Fprintf(&result, "   %s\n", desc)
 		}
 
 		details := []string{}
@@ -2402,7 +2397,7 @@ func (h *Handlers) GorevNLPQuery(params map[string]interface{}) (*mcp.CallToolRe
 		}
 
 		if len(details) > 0 {
-			result.WriteString(fmt.Sprintf("   %s\n", strings.Join(details, " | ")))
+			fmt.Fprintf(&result, "   %s\n", strings.Join(details, " | "))
 		}
 
 		result.WriteString("\n")
@@ -2486,18 +2481,18 @@ func (h *Handlers) GorevFileWatchList(params map[string]interface{}) (*mcp.CallT
 	if taskID, exists := params["task_id"].(string); exists && taskID != "" {
 		paths := h.fileWatcher.GetTaskPaths(taskID)
 		if len(paths) == 0 {
-			result.WriteString(fmt.Sprintf("ℹ️ Görev ID %s için izlenen dosya yolu bulunamadı.\n", taskID))
+			fmt.Fprintf(&result, "ℹ️ Görev ID %s için izlenen dosya yolu bulunamadı.\n", taskID)
 		} else {
 			// Get task info for display
 			if task, err := h.isYonetici.VeriYonetici().GorevGetir(ctx, taskID); err == nil {
-				result.WriteString(fmt.Sprintf("### Görev: %s (ID: %s)\n\n", task.Title, taskID))
+				fmt.Fprintf(&result, "### Görev: %s (ID: %s)\n\n", task.Title, taskID)
 			} else {
-				result.WriteString(fmt.Sprintf("### Görev ID: %s\n\n", taskID))
+				fmt.Fprintf(&result, "### Görev ID: %s\n\n", taskID)
 			}
 
 			result.WriteString("İzlenen dosya yolları:\n")
 			for _, path := range paths {
-				result.WriteString(fmt.Sprintf("- `%s`\n", path))
+				fmt.Fprintf(&result, "- `%s`\n", path)
 			}
 		}
 	} else {
@@ -2506,10 +2501,10 @@ func (h *Handlers) GorevFileWatchList(params map[string]interface{}) (*mcp.CallT
 		if len(watchedPaths) == 0 {
 			result.WriteString("ℹ️ Şu anda hiçbir dosya yolu izlenmiyor.\n")
 		} else {
-			result.WriteString(fmt.Sprintf("**%d dosya yolu izleniyor:**\n\n", len(watchedPaths)))
+			fmt.Fprintf(&result, "**%d dosya yolu izleniyor:**\n\n", len(watchedPaths))
 
 			for path, taskIDs := range watchedPaths {
-				result.WriteString(fmt.Sprintf("📁 `%s`\n", path))
+				fmt.Fprintf(&result, "📁 `%s`\n", path)
 				result.WriteString("   İlişkili görevler: ")
 
 				taskNames := make([]string, 0, len(taskIDs))
@@ -2540,23 +2535,23 @@ func (h *Handlers) GorevFileWatchStats(params map[string]interface{}) (*mcp.Call
 	var result strings.Builder
 	result.WriteString("## 📊 Dosya İzleme Sistemi İstatistikleri\n\n")
 
-	result.WriteString(fmt.Sprintf("**İzlenen dosya yolu sayısı:** %v\n", stats["watched_paths_count"]))
-	result.WriteString(fmt.Sprintf("**İzlenen görev sayısı:** %v\n", stats["watched_tasks_count"]))
+	fmt.Fprintf(&result, "**İzlenen dosya yolu sayısı:** %v\n", stats["watched_paths_count"])
+	fmt.Fprintf(&result, "**İzlenen görev sayısı:** %v\n", stats["watched_tasks_count"])
 
 	if config, exists := stats["config"].(gorev.FileWatcherConfig); exists {
 		result.WriteString("\n### Sistem Konfigürasyonu\n\n")
-		result.WriteString(fmt.Sprintf("**Otomatik durum güncellemesi:** %v\n", config.AutoUpdateStatus))
-		result.WriteString(fmt.Sprintf("**Debounce süresi:** %v\n", config.DebounceDuration))
-		result.WriteString(fmt.Sprintf("**Max dosya boyutu:** %d bytes\n", config.MaxFileSize))
+		fmt.Fprintf(&result, "**Otomatik durum güncellemesi:** %v\n", config.AutoUpdateStatus)
+		fmt.Fprintf(&result, "**Debounce süresi:** %v\n", config.DebounceDuration)
+		fmt.Fprintf(&result, "**Max dosya boyutu:** %d bytes\n", config.MaxFileSize)
 
 		result.WriteString("\n**İzlenen dosya uzantıları:**\n")
 		for _, ext := range config.WatchedExtensions {
-			result.WriteString(fmt.Sprintf("- %s\n", ext))
+			fmt.Fprintf(&result, "- %s\n", ext)
 		}
 
 		result.WriteString("\n**Yoksayılan desenler:**\n")
 		for _, pattern := range config.IgnorePatterns {
-			result.WriteString(fmt.Sprintf("- %s\n", pattern))
+			fmt.Fprintf(&result, "- %s\n", pattern)
 		}
 	}
 
@@ -2658,23 +2653,23 @@ func (h *Handlers) GorevExport(params map[string]interface{}) (*mcp.CallToolResu
 	// Export data
 	exportData, err := h.isYonetici.ExportData(ctx, options)
 	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf(i18n.T("error.exportFailed", map[string]interface{}{"Error": err}))), nil
+		return mcp.NewToolResultError(i18n.T("error.exportFailed", map[string]interface{}{"Error": err})), nil
 	}
 
 	// Save to file
 	if err := h.isYonetici.SaveExportToFile(ctx, exportData, options); err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf(i18n.T("error.exportSaveFailed", map[string]interface{}{"Error": err}))), nil
+		return mcp.NewToolResultError(i18n.T("error.exportSaveFailed", map[string]interface{}{"Error": err})), nil
 	}
 
 	// Create summary
-	summary := fmt.Sprintf(i18n.T("export.success", map[string]interface{}{
+	summary := i18n.T("export.success", map[string]interface{}{
 		"Format":    format,
 		"Path":      outputPath,
 		"Tasks":     exportData.Metadata.TotalTasks,
 		"Projects":  exportData.Metadata.TotalProjects,
 		"Tags":      len(exportData.Tags),
 		"Templates": len(exportData.Templates),
-	}))
+	})
 
 	return mcp.NewToolResultText(summary), nil
 }
@@ -2747,52 +2742,52 @@ func (h *Handlers) GorevImport(params map[string]interface{}) (*mcp.CallToolResu
 	// Import data
 	result, err := h.isYonetici.ImportData(ctx, options)
 	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf(i18n.T("error.importFailed", map[string]interface{}{"Error": err}))), nil
+		return mcp.NewToolResultError(i18n.T("error.importFailed", map[string]interface{}{"Error": err})), nil
 	}
 
 	// Create summary
 	var summary strings.Builder
 	if dryRun {
-		summary.WriteString(fmt.Sprintf("🔍 **%s**\n\n", i18n.T("import.dryRunResults", nil)))
+		fmt.Fprintf(&summary, "🔍 **%s**\n\n", i18n.T("import.dryRunResults", nil))
 	} else {
-		summary.WriteString(fmt.Sprintf("✅ **%s**\n\n", i18n.T("import.success", nil)))
+		fmt.Fprintf(&summary, "✅ **%s**\n\n", i18n.T("import.success", nil))
 	}
 
-	summary.WriteString(fmt.Sprintf("📊 **%s**\n", i18n.T("import.statistics", nil)))
-	summary.WriteString(fmt.Sprintf("- %s: %d\n", i18n.T("import.importedTasks", nil), result.ImportedTasks))
-	summary.WriteString(fmt.Sprintf("- %s: %d\n", i18n.T("import.importedProjects", nil), result.ImportedProjects))
-	summary.WriteString(fmt.Sprintf("- %s: %d\n", i18n.T("import.importedTags", nil), result.ImportedTags))
-	summary.WriteString(fmt.Sprintf("- %s: %d\n", i18n.T("import.importedTemplates", nil), result.ImportedTemplates))
+	fmt.Fprintf(&summary, "📊 **%s**\n", i18n.T("import.statistics", nil))
+	fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.importedTasks", nil), result.ImportedTasks)
+	fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.importedProjects", nil), result.ImportedProjects)
+	fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.importedTags", nil), result.ImportedTags)
+	fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.importedTemplates", nil), result.ImportedTemplates)
 
 	if len(result.Conflicts) > 0 {
-		summary.WriteString(fmt.Sprintf("\n⚠️ **%s (%d)**\n", i18n.T("import.conflicts", nil), len(result.Conflicts)))
+		fmt.Fprintf(&summary, "\n⚠️ **%s (%d)**\n", i18n.T("import.conflicts", nil), len(result.Conflicts))
 		for i, conflict := range result.Conflicts {
 			if i < 5 { // Show max 5 conflicts
-				summary.WriteString(fmt.Sprintf("- %s %s: %s\n",
+				fmt.Fprintf(&summary, "- %s %s: %s\n",
 					cases.Title(language.Und).String(conflict.Type),
 					i18n.T("import.conflictResolution", nil),
-					conflict.Resolution))
+					conflict.Resolution)
 			}
 		}
 		if len(result.Conflicts) > 5 {
-			summary.WriteString(fmt.Sprintf("... %s %d %s\n",
+			fmt.Fprintf(&summary, "... %s %d %s\n",
 				i18n.T("import.and", nil),
 				len(result.Conflicts)-5,
-				i18n.T("import.moreConflicts", nil)))
+				i18n.T("import.moreConflicts", nil))
 		}
 	}
 
 	if len(result.Errors) > 0 {
-		summary.WriteString(fmt.Sprintf("\n❌ **%s**\n", i18n.T("import.errors", nil)))
+		fmt.Fprintf(&summary, "\n❌ **%s**\n", i18n.T("import.errors", nil))
 		for _, errMsg := range result.Errors {
-			summary.WriteString(fmt.Sprintf("- %s\n", errMsg))
+			fmt.Fprintf(&summary, "- %s\n", errMsg)
 		}
 	}
 
 	if len(result.Warnings) > 0 {
-		summary.WriteString(fmt.Sprintf("\n⚠️ **%s**\n", i18n.T("import.warnings", nil)))
+		fmt.Fprintf(&summary, "\n⚠️ **%s**\n", i18n.T("import.warnings", nil))
 		for _, warning := range result.Warnings {
-			summary.WriteString(fmt.Sprintf("- %s\n", warning))
+			fmt.Fprintf(&summary, "- %s\n", warning)
 		}
 	}
 
@@ -2816,13 +2811,13 @@ func (h *Handlers) IDEDetect(params map[string]interface{}) (*mcp.CallToolResult
 	result.WriteString("# 🔍 Detected IDEs\n\n")
 
 	for ideType, ide := range detectedIDEs {
-		result.WriteString(fmt.Sprintf("## %s %s\n", getIDEIcon(ideType), ide.Name))
-		result.WriteString(fmt.Sprintf("- **Type**: %s\n", ideType))
-		result.WriteString(fmt.Sprintf("- **Executable**: %s\n", ide.ExecutablePath))
-		result.WriteString(fmt.Sprintf("- **Config Path**: %s\n", ide.ConfigPath))
-		result.WriteString(fmt.Sprintf("- **Extensions Path**: %s\n", ide.ExtensionsPath))
+		fmt.Fprintf(&result, "## %s %s\n", getIDEIcon(ideType), ide.Name)
+		fmt.Fprintf(&result, "- **Type**: %s\n", ideType)
+		fmt.Fprintf(&result, "- **Executable**: %s\n", ide.ExecutablePath)
+		fmt.Fprintf(&result, "- **Config Path**: %s\n", ide.ConfigPath)
+		fmt.Fprintf(&result, "- **Extensions Path**: %s\n", ide.ExtensionsPath)
 		if ide.Version != "unknown" && ide.Version != "" {
-			result.WriteString(fmt.Sprintf("- **Version**: %s\n", ide.Version))
+			fmt.Fprintf(&result, "- **Version**: %s\n", ide.Version)
 		}
 		result.WriteString("\n")
 	}
@@ -2841,13 +2836,10 @@ func (h *Handlers) IDEInstallExtension(params map[string]interface{}) (*mcp.Call
 		if paramRequiredMsg == "error.parameterRequired" {
 			paramRequiredMsg = "Parameter ide_type is required"
 		}
-		return nil, fmt.Errorf(paramRequiredMsg)
+		return nil, errors.New(paramRequiredMsg)
 	}
 
-	installToAll := false
-	if ideType == "all" {
-		installToAll = true
-	}
+	installToAll := ideType == "all"
 
 	// Create detector and installer
 	detector := gorev.NewIDEDetector()
@@ -2893,16 +2885,16 @@ func (h *Handlers) IDEInstallExtension(params map[string]interface{}) (*mcp.Call
 			successCount++
 		}
 
-		output.WriteString(fmt.Sprintf("## %s %s\n", icon, result.IDE))
-		output.WriteString(fmt.Sprintf("- **Extension**: %s\n", result.Extension))
+		fmt.Fprintf(&output, "## %s %s\n", icon, result.IDE)
+		fmt.Fprintf(&output, "- **Extension**: %s\n", result.Extension)
 		if result.Version != "" {
-			output.WriteString(fmt.Sprintf("- **Version**: %s\n", result.Version))
+			fmt.Fprintf(&output, "- **Version**: %s\n", result.Version)
 		}
-		output.WriteString(fmt.Sprintf("- **Status**: %s\n\n", result.Message))
+		fmt.Fprintf(&output, "- **Status**: %s\n\n", result.Message)
 	}
 
 	if len(results) > 0 {
-		output.WriteString(fmt.Sprintf("**Summary**: %d/%d installations successful\n", successCount, len(results)))
+		fmt.Fprintf(&output, "**Summary**: %d/%d installations successful\n", successCount, len(results))
 	}
 
 	if err2 != nil && len(results) == 0 {
@@ -2921,7 +2913,7 @@ func (h *Handlers) IDEUninstallExtension(params map[string]interface{}) (*mcp.Ca
 		if paramRequiredMsg == "error.parameterRequired" {
 			paramRequiredMsg = "Parameter ide_type is required"
 		}
-		return nil, fmt.Errorf(paramRequiredMsg)
+		return nil, errors.New(paramRequiredMsg)
 	}
 
 	extensionID, exists := params["extension_id"].(string)
@@ -2950,9 +2942,9 @@ func (h *Handlers) IDEUninstallExtension(params map[string]interface{}) (*mcp.Ca
 		icon = "✅"
 	}
 
-	output.WriteString(fmt.Sprintf("## %s %s\n", icon, result.IDE))
-	output.WriteString(fmt.Sprintf("- **Extension**: %s\n", result.Extension))
-	output.WriteString(fmt.Sprintf("- **Status**: %s\n", result.Message))
+	fmt.Fprintf(&output, "## %s %s\n", icon, result.IDE)
+	fmt.Fprintf(&output, "- **Extension**: %s\n", result.Extension)
+	fmt.Fprintf(&output, "- **Status**: %s\n", result.Message)
 
 	return mcp.NewToolResultText(output.String()), nil
 }
@@ -2981,16 +2973,16 @@ func (h *Handlers) IDEExtensionStatus(params map[string]interface{}) (*mcp.CallT
 	output.WriteString("# 📊 Extension Status Report\n\n")
 
 	if latestVersion != "" {
-		output.WriteString(fmt.Sprintf("**Latest Available Version**: v%s\n\n", latestVersion))
+		fmt.Fprintf(&output, "**Latest Available Version**: v%s\n\n", latestVersion)
 	}
 
 	for ideType, ide := range detectedIDEs {
-		output.WriteString(fmt.Sprintf("## %s %s\n", getIDEIcon(ideType), ide.Name))
+		fmt.Fprintf(&output, "## %s %s\n", getIDEIcon(ideType), ide.Name)
 
 		// Check if extension is installed
 		isInstalled, err := detector.IsExtensionInstalled(ideType, "mehmetsenol.gorev-vscode")
 		if err != nil {
-			output.WriteString(fmt.Sprintf("- **Status**: ❌ Error checking installation: %s\n", err))
+			fmt.Fprintf(&output, "- **Status**: ❌ Error checking installation: %s\n", err)
 		} else if !isInstalled {
 			output.WriteString("- **Status**: ❌ Not installed\n")
 		} else {
@@ -3007,7 +2999,7 @@ func (h *Handlers) IDEExtensionStatus(params map[string]interface{}) (*mcp.CallT
 					updateStatus = fmt.Sprintf(" (Update available: v%s)", latestVersion)
 				}
 
-				output.WriteString(fmt.Sprintf("- **Status**: %s Installed v%s%s\n", statusIcon, installedVersion, updateStatus))
+				fmt.Fprintf(&output, "- **Status**: %s Installed v%s%s\n", statusIcon, installedVersion, updateStatus)
 			}
 		}
 		output.WriteString("\n")
@@ -3027,13 +3019,10 @@ func (h *Handlers) IDEUpdateExtension(params map[string]interface{}) (*mcp.CallT
 		if paramRequiredMsg == "error.parameterRequired" {
 			paramRequiredMsg = "Parameter ide_type is required"
 		}
-		return nil, fmt.Errorf(paramRequiredMsg)
+		return nil, errors.New(paramRequiredMsg)
 	}
 
-	updateAll := false
-	if ideType == "all" {
-		updateAll = true
-	}
+	updateAll := ideType == "all"
 
 	// Create detector and installer
 	detector := gorev.NewIDEDetector()
@@ -3079,7 +3068,7 @@ func (h *Handlers) IDEUpdateExtension(params map[string]interface{}) (*mcp.CallT
 
 	// Format results
 	var output strings.Builder
-	output.WriteString(fmt.Sprintf("# 🔄 Extension Update Results (v%s)\n\n", extensionInfo.Version))
+	fmt.Fprintf(&output, "# 🔄 Extension Update Results (v%s)\n\n", extensionInfo.Version)
 
 	successCount := 0
 	for _, result := range results {
@@ -3089,14 +3078,14 @@ func (h *Handlers) IDEUpdateExtension(params map[string]interface{}) (*mcp.CallT
 			successCount++
 		}
 
-		output.WriteString(fmt.Sprintf("## %s %s\n", icon, result.IDE))
-		output.WriteString(fmt.Sprintf("- **Extension**: %s\n", result.Extension))
-		output.WriteString(fmt.Sprintf("- **Version**: v%s\n", result.Version))
-		output.WriteString(fmt.Sprintf("- **Status**: %s\n\n", result.Message))
+		fmt.Fprintf(&output, "## %s %s\n", icon, result.IDE)
+		fmt.Fprintf(&output, "- **Extension**: %s\n", result.Extension)
+		fmt.Fprintf(&output, "- **Version**: v%s\n", result.Version)
+		fmt.Fprintf(&output, "- **Status**: %s\n\n", result.Message)
 	}
 
 	if len(results) > 0 {
-		output.WriteString(fmt.Sprintf("**Summary**: %d/%d updates successful\n", successCount, len(results)))
+		fmt.Fprintf(&output, "**Summary**: %d/%d updates successful\n", successCount, len(results))
 	}
 
 	if err2 != nil && len(results) == 0 {
@@ -3217,7 +3206,7 @@ func (h *Handlers) GorevSearchAdvanced(params map[string]interface{}) (*mcp.Call
 	}
 
 	// Format response as simple text for now
-	responseText := fmt.Sprintf("Advanced Search Results:\n")
+	responseText := "Advanced Search Results:\n"
 	responseText += fmt.Sprintf("Query: '%s'\n", query)
 	responseText += fmt.Sprintf("Found %d results in %dms\n", response.TotalCount, response.QueryTime.Milliseconds())
 	responseText += fmt.Sprintf("Fuzzy search: %v\n", response.UsedFuzzy)
@@ -3319,36 +3308,36 @@ func (h *Handlers) GorevFilterProfileList(params map[string]interface{}) (*mcp.C
 
 	// Build detailed response with full profile information
 	var response strings.Builder
-	response.WriteString(fmt.Sprintf("## 📁 Filtre Profilleri (%d adet)\n\n", len(profiles)))
+	fmt.Fprintf(&response, "## 📁 Filtre Profilleri (%d adet)\n\n", len(profiles))
 
 	if len(profiles) == 0 {
 		response.WriteString("ℹ️ Henüz kaydedilmiş filtre profili bulunmuyor.\n")
 	} else {
 		for i, profile := range profiles {
-			response.WriteString(fmt.Sprintf("### %d. %s\n", i+1, profile.Name))
-			response.WriteString(fmt.Sprintf("- **ID:** %s\n", profile.ID))
+			fmt.Fprintf(&response, "### %d. %s\n", i+1, profile.Name)
+			fmt.Fprintf(&response, "- **ID:** %s\n", profile.ID)
 			if profile.Description != "" {
-				response.WriteString(fmt.Sprintf("- **Açıklama:** %s\n", profile.Description))
+				fmt.Fprintf(&response, "- **Açıklama:** %s\n", profile.Description)
 			}
 			if profile.IsDefault {
 				response.WriteString("- **Varsayılan:** ✅ Evet\n")
 			}
 			if profile.UseCount > 0 {
-				response.WriteString(fmt.Sprintf("- **Kullanım Sayısı:** %d\n", profile.UseCount))
+				fmt.Fprintf(&response, "- **Kullanım Sayısı:** %d\n", profile.UseCount)
 			}
 
 			// Show filter details
 			if len(profile.Filters.Status) > 0 {
-				response.WriteString(fmt.Sprintf("- **Durum Filtresi:** %v\n", profile.Filters.Status))
+				fmt.Fprintf(&response, "- **Durum Filtresi:** %v\n", profile.Filters.Status)
 			}
 			if len(profile.Filters.Priority) > 0 {
-				response.WriteString(fmt.Sprintf("- **Öncelik Filtresi:** %v\n", profile.Filters.Priority))
+				fmt.Fprintf(&response, "- **Öncelik Filtresi:** %v\n", profile.Filters.Priority)
 			}
 			if len(profile.Filters.Tags) > 0 {
-				response.WriteString(fmt.Sprintf("- **Etiket Filtresi:** %v\n", profile.Filters.Tags))
+				fmt.Fprintf(&response, "- **Etiket Filtresi:** %v\n", profile.Filters.Tags)
 			}
 			if len(profile.Filters.ProjectIDs) > 0 {
-				response.WriteString(fmt.Sprintf("- **Proje ID'leri:** %v\n", profile.Filters.ProjectIDs))
+				fmt.Fprintf(&response, "- **Proje ID'leri:** %v\n", profile.Filters.ProjectIDs)
 			}
 
 			response.WriteString("\n")
@@ -3907,11 +3896,11 @@ func (h *Handlers) GorevAISuggest(params map[string]interface{}) (*mcp.CallToolR
 	}
 
 	var response strings.Builder
-	response.WriteString(fmt.Sprintf("Found %d suggestions:\n\n", len(suggestions)))
+	fmt.Fprintf(&response, "Found %d suggestions:\n\n", len(suggestions))
 	for i, suggestion := range suggestions {
-		response.WriteString(fmt.Sprintf("%d. %s\n", i+1, suggestion.Title))
+		fmt.Fprintf(&response, "%d. %s\n", i+1, suggestion.Title)
 		if suggestion.Description != "" {
-			response.WriteString(fmt.Sprintf("   %s\n", suggestion.Description))
+			fmt.Fprintf(&response, "   %s\n", suggestion.Description)
 		}
 	}
 
@@ -3972,31 +3961,31 @@ func (h *Handlers) GorevAIAnalyze(params map[string]interface{}) (*mcp.CallToolR
 
 	// Format response
 	var response strings.Builder
-	response.WriteString(fmt.Sprintf("Project Analysis: %s\n\n", proje.Name))
-	response.WriteString(fmt.Sprintf("Total Tasks: %d\n", len(gorevler)))
-	response.WriteString(fmt.Sprintf("Completed: %d\n", completedCount))
-	response.WriteString(fmt.Sprintf("Pending: %d\n\n", pendingCount))
+	fmt.Fprintf(&response, "Project Analysis: %s\n\n", proje.Name)
+	fmt.Fprintf(&response, "Total Tasks: %d\n", len(gorevler))
+	fmt.Fprintf(&response, "Completed: %d\n", completedCount)
+	fmt.Fprintf(&response, "Pending: %d\n\n", pendingCount)
 
-	response.WriteString(fmt.Sprintf("Risk Level: %s\n", analysis.RiskLevel))
+	fmt.Fprintf(&response, "Risk Level: %s\n", analysis.RiskLevel)
 	if len(analysis.CriticalPath) > 0 {
-		response.WriteString(fmt.Sprintf("Critical Path: %s\n", strings.Join(analysis.CriticalPath, " → ")))
+		fmt.Fprintf(&response, "Critical Path: %s\n", strings.Join(analysis.CriticalPath, " → "))
 	}
 	if len(analysis.RiskFactors) > 0 {
-		response.WriteString(fmt.Sprintf("\nRisk Factors:\n"))
+		response.WriteString("\nRisk Factors:\n")
 		for _, factor := range analysis.RiskFactors {
-			response.WriteString(fmt.Sprintf("  • %s\n", factor))
+			fmt.Fprintf(&response, "  • %s\n", factor)
 		}
 	}
 	if len(analysis.Bottlenecks) > 0 {
-		response.WriteString(fmt.Sprintf("\nBottlenecks:\n"))
+		response.WriteString("\nBottlenecks:\n")
 		for _, bottleneck := range analysis.Bottlenecks {
-			response.WriteString(fmt.Sprintf("  • %s\n", bottleneck))
+			fmt.Fprintf(&response, "  • %s\n", bottleneck)
 		}
 	}
 	if len(analysis.Recommendations) > 0 {
-		response.WriteString(fmt.Sprintf("\nRecommendations:\n"))
+		response.WriteString("\nRecommendations:\n")
 		for _, rec := range analysis.Recommendations {
-			response.WriteString(fmt.Sprintf("  • %s\n", rec))
+			fmt.Fprintf(&response, "  • %s\n", rec)
 		}
 	}
 
@@ -4057,17 +4046,17 @@ func (h *Handlers) GorevAIDecompose(params map[string]interface{}) (*mcp.CallToo
 	}
 
 	var response strings.Builder
-	response.WriteString(fmt.Sprintf("Task decomposition for '%s':\n\n", gorev.Title))
+	fmt.Fprintf(&response, "Task decomposition for '%s':\n\n", gorev.Title)
 	for i, subtask := range subtasks {
-		response.WriteString(fmt.Sprintf("%d. %s\n", i+1, subtask.Title))
+		fmt.Fprintf(&response, "%d. %s\n", i+1, subtask.Title)
 		if subtask.Description != "" {
-			response.WriteString(fmt.Sprintf("   Description: %s\n", subtask.Description))
+			fmt.Fprintf(&response, "   Description: %s\n", subtask.Description)
 		}
 		if subtask.EstimatedHours > 0 {
-			response.WriteString(fmt.Sprintf("   Estimated: %.1f hours\n", subtask.EstimatedHours))
+			fmt.Fprintf(&response, "   Estimated: %.1f hours\n", subtask.EstimatedHours)
 		}
 		if len(subtask.Dependencies) > 0 {
-			response.WriteString(fmt.Sprintf("   Dependencies: %s\n", strings.Join(subtask.Dependencies, ", ")))
+			fmt.Fprintf(&response, "   Dependencies: %s\n", strings.Join(subtask.Dependencies, ", "))
 		}
 		response.WriteString("\n")
 	}
@@ -4127,17 +4116,17 @@ func (h *Handlers) GorevAISearch(params map[string]interface{}) (*mcp.CallToolRe
 
 		// Format response
 		var responseText strings.Builder
-		responseText.WriteString(fmt.Sprintf("FTS Search Results (AI not configured): %d results\n\n", response.TotalCount))
+		fmt.Fprintf(&responseText, "FTS Search Results (AI not configured): %d results\n\n", response.TotalCount)
 		for i, result := range response.Results {
 			if i >= limit {
 				break
 			}
-			responseText.WriteString(fmt.Sprintf("%d. %s\n", i+1, result.Task.Title))
-			responseText.WriteString(fmt.Sprintf("   Status: %s | Priority: %s\n", result.Task.Status, result.Task.Priority))
+			fmt.Fprintf(&responseText, "%d. %s\n", i+1, result.Task.Title)
+			fmt.Fprintf(&responseText, "   Status: %s | Priority: %s\n", result.Task.Status, result.Task.Priority)
 			if result.Task.DueDate != nil {
-				responseText.WriteString(fmt.Sprintf("   Due: %s\n", result.Task.DueDate.Format("2006-01-02")))
+				fmt.Fprintf(&responseText, "   Due: %s\n", result.Task.DueDate.Format("2006-01-02"))
 			}
-			responseText.WriteString(fmt.Sprintf("   ID: %s\n\n", result.Task.ID))
+			fmt.Fprintf(&responseText, "   ID: %s\n\n", result.Task.ID)
 		}
 
 		return mcp.NewToolResultText(responseText.String()), nil
@@ -4168,15 +4157,15 @@ func (h *Handlers) GorevAISearch(params map[string]interface{}) (*mcp.CallToolRe
 
 	// Format response
 	var responseText strings.Builder
-	responseText.WriteString(fmt.Sprintf("Semantic Search Results: %d results\n\n", response.TotalCount))
+	fmt.Fprintf(&responseText, "Semantic Search Results: %d results\n\n", response.TotalCount)
 	for i, result := range response.Results {
 		if i >= limit {
 			break
 		}
-		responseText.WriteString(fmt.Sprintf("%d. %s\n", i+1, result.Task.Title))
-		responseText.WriteString(fmt.Sprintf("   Status: %s | Priority: %s\n", result.Task.Status, result.Task.Priority))
+		fmt.Fprintf(&responseText, "%d. %s\n", i+1, result.Task.Title)
+		fmt.Fprintf(&responseText, "   Status: %s | Priority: %s\n", result.Task.Status, result.Task.Priority)
 		if result.Task.DueDate != nil {
-			responseText.WriteString(fmt.Sprintf("   Due: %s\n", result.Task.DueDate.Format("2006-01-02")))
+			fmt.Fprintf(&responseText, "   Due: %s\n", result.Task.DueDate.Format("2006-01-02"))
 		}
 		if result.Task.Description != "" {
 			// Truncate description for display
@@ -4184,9 +4173,9 @@ func (h *Handlers) GorevAISearch(params map[string]interface{}) (*mcp.CallToolRe
 			if len(desc) > 100 {
 				desc = desc[:100] + "..."
 			}
-			responseText.WriteString(fmt.Sprintf("   Description: %s\n", desc))
+			fmt.Fprintf(&responseText, "   Description: %s\n", desc)
 		}
-		responseText.WriteString(fmt.Sprintf("   ID: %s\n\n", result.Task.ID))
+		fmt.Fprintf(&responseText, "   ID: %s\n\n", result.Task.ID)
 	}
 
 	return mcp.NewToolResultText(responseText.String()), nil
@@ -4237,11 +4226,11 @@ func (h *Handlers) GorevAIEstimate(params map[string]interface{}) (*mcp.CallTool
 
 	// Format response
 	var response strings.Builder
-	response.WriteString(fmt.Sprintf("Time estimation for '%s':\n", title))
-	response.WriteString(fmt.Sprintf("Estimated: %.1f hours\n", estimation.EstimatedHours))
-	response.WriteString(fmt.Sprintf("Confidence: %.0f%%\n", estimation.Confidence*100))
+	fmt.Fprintf(&response, "Time estimation for '%s':\n", title)
+	fmt.Fprintf(&response, "Estimated: %.1f hours\n", estimation.EstimatedHours)
+	fmt.Fprintf(&response, "Confidence: %.0f%%\n", estimation.Confidence*100)
 	if estimation.Reasoning != "" {
-		response.WriteString(fmt.Sprintf("Reasoning: %s\n", estimation.Reasoning))
+		fmt.Fprintf(&response, "Reasoning: %s\n", estimation.Reasoning)
 	}
 
 	return mcp.NewToolResultText(response.String()), nil
@@ -4275,4 +4264,12 @@ func parseQueryFilters(query string) map[string]interface{} {
 	}
 
 	return filters
+}
+
+// recordTaskView records that a task was viewed, for the auto-state management. It is
+// best effort: a failure is logged and must not fail the request.
+func (h *Handlers) recordTaskView(ctx context.Context, taskID string) {
+	if err := h.aiContextYonetici.RecordTaskView(ctx, taskID); err != nil {
+		slog.Warn("Failed to record the view of a task", "taskID", taskID, "error", err)
+	}
 }

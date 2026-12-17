@@ -194,7 +194,7 @@ func (rb *ResponseBuilder) BuildTaskList(tasks []interface{}, title string) stri
 	var result strings.Builder
 
 	if title != "" {
-		result.WriteString(fmt.Sprintf("## %s\n\n", title))
+		fmt.Fprintf(&result, "## %s\n\n", title)
 	}
 
 	if len(tasks) == 0 {

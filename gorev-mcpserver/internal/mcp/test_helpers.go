@@ -443,22 +443,26 @@ type I18nTestHelper struct {
 	OriginalLang string
 }
 
-// SetupI18nTest sets up i18n for testing and returns cleanup function
-func SetupI18nTest(lang string) (*I18nTestHelper, func()) {
+// SetupI18nTest switches i18n to lang for a test and restores the previous language when
+// the test ends.
+func SetupI18nTest(t *testing.T, lang string) *I18nTestHelper {
+	t.Helper()
 	helper := &I18nTestHelper{
 		OriginalLang: i18n.GetCurrentLanguage(),
 	}
-
-	i18n.Initialize(lang)
-
-	cleanup := func() {
-		// Restore original language if needed
-		if helper.OriginalLang != "" {
-			_ = i18n.SetLanguage(helper.OriginalLang)
-		}
+	if err := i18n.Initialize(lang); err != nil {
+		t.Fatalf("failed to initialize i18n with the language %s: %v", lang, err)
 	}
 
-	return helper, cleanup
+	t.Cleanup(func() {
+		if helper.OriginalLang != "" {
+			if err := i18n.SetLanguage(helper.OriginalLang); err != nil {
+				t.Errorf("failed to restore the language %s: %v", helper.OriginalLang, err)
+			}
+		}
+	})
+
+	return helper
 }
 
 // AssertTranslation checks if a translation key returns expected value

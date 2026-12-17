@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -151,12 +152,12 @@ func (wm *WorkspaceManager) RegisterWorkspace(path string, name string) (*Worksp
 	// Clean and validate path
 	absPath, err := filepath.Abs(path)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.invalidWorkspacePath", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.invalidWorkspacePath", map[string]interface{}{"Error": err}))
 	}
 
 	// Check if path exists
 	if _, err := os.Stat(absPath); os.IsNotExist(err) {
-		return nil, fmt.Errorf(i18n.T("error.workspacePathNotExist", map[string]interface{}{"Path": absPath}))
+		return nil, errors.New(i18n.T("error.workspacePathNotExist", map[string]interface{}{"Path": absPath}))
 	}
 
 	// Generate workspace ID from path
@@ -183,7 +184,7 @@ func (wm *WorkspaceManager) RegisterWorkspace(path string, name string) (*Worksp
 	// Ensure .gorev directory exists
 	gorevDir := filepath.Dir(dbPath)
 	if err := os.MkdirAll(gorevDir, 0755); err != nil {
-		return nil, fmt.Errorf(i18n.T("error.gorevDirCreateFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.gorevDirCreateFailed", map[string]interface{}{"Error": err}))
 	}
 
 	// Create event emitter for real-time updates BEFORE initializing database
@@ -215,7 +216,7 @@ func (wm *WorkspaceManager) RegisterWorkspace(path string, name string) (*Worksp
 	}
 
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.workspaceDbInitFailed", map[string]interface{}{"Name": name, "Error": err}))
+		return nil, errors.New(i18n.T("error.workspaceDbInitFailed", map[string]interface{}{"Name": name, "Error": err}))
 	}
 
 	// Initialize business logic manager
@@ -250,7 +251,7 @@ func (wm *WorkspaceManager) GetWorkspace(workspaceID string) (any, error) {
 
 	workspace, exists := wm.workspaces[workspaceID]
 	if !exists {
-		return nil, fmt.Errorf(i18n.T("error.workspaceNotFound", map[string]interface{}{"ID": workspaceID}))
+		return nil, errors.New(i18n.T("error.workspaceNotFound", map[string]interface{}{"ID": workspaceID}))
 	}
 
 	// Update last accessed time
@@ -268,7 +269,7 @@ func (wm *WorkspaceManager) GetWorkspaceContext(workspaceID string) (*WorkspaceC
 	if ws, ok := workspace.(*WorkspaceContext); ok {
 		return ws, nil
 	}
-	return nil, fmt.Errorf(i18n.T("error.unexpectedWorkspaceType"))
+	return nil, errors.New(i18n.T("error.unexpectedWorkspaceType"))
 }
 
 // ListWorkspaces returns all registered workspaces
@@ -300,13 +301,13 @@ func (wm *WorkspaceManager) UnregisterWorkspace(workspaceID string) error {
 
 	workspace, exists := wm.workspaces[workspaceID]
 	if !exists {
-		return fmt.Errorf(i18n.T("error.workspaceNotFound", map[string]interface{}{"ID": workspaceID}))
+		return errors.New(i18n.T("error.workspaceNotFound", map[string]interface{}{"ID": workspaceID}))
 	}
 
 	// Close database connection
 	if workspace.VeriYonetici != nil {
 		if err := workspace.VeriYonetici.Kapat(); err != nil {
-			return fmt.Errorf(i18n.T("error.dbCloseFailed", map[string]interface{}{"Error": err}))
+			return errors.New(i18n.T("error.dbCloseFailed", map[string]interface{}{"Error": err}))
 		}
 	}
 
@@ -355,11 +356,11 @@ func (wm *WorkspaceManager) CloseAll() error {
 	wm.mu.Lock()
 	defer wm.mu.Unlock()
 
-	var errors []error
+	var closeErrors []error
 	for id, ws := range wm.workspaces {
 		if ws.VeriYonetici != nil {
 			if err := ws.VeriYonetici.Kapat(); err != nil {
-				errors = append(errors, fmt.Errorf(i18n.T("error.workspaceCloseFailed", map[string]interface{}{"ID": id, "Error": err})))
+				closeErrors = append(closeErrors, errors.New(i18n.T("error.workspaceCloseFailed", map[string]interface{}{"ID": id, "Error": err})))
 			}
 		}
 	}
@@ -367,8 +368,8 @@ func (wm *WorkspaceManager) CloseAll() error {
 	// Clear workspace map
 	wm.workspaces = make(map[string]*WorkspaceContext)
 
-	if len(errors) > 0 {
-		return fmt.Errorf(i18n.T("error.workspacesCloseFailed", map[string]interface{}{"Errors": errors}))
+	if len(closeErrors) > 0 {
+		return errors.New(i18n.T("error.workspacesCloseFailed", map[string]interface{}{"Errors": closeErrors}))
 	}
 
 	return nil

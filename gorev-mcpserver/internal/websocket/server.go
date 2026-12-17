@@ -148,7 +148,9 @@ func (h *Hub) GetWorkspaceClientCount(workspaceID string) int {
 func (c *Client) ReadPump(hub *Hub) {
 	defer func() {
 		hub.unregister <- c
-		c.Conn.Close()
+		if err := c.Conn.Close(); err != nil {
+			log.Printf("[WebSocket Client] Failed to close connection: %v", err)
+		}
 	}()
 
 	for {
@@ -169,7 +171,9 @@ func (c *Client) ReadPump(hub *Hub) {
 					"type":      "pong",
 					"timestamp": msg["timestamp"],
 				}
-				c.Conn.WriteJSON(pong)
+				if err := c.Conn.WriteJSON(pong); err != nil {
+					log.Printf("[WebSocket Client] Failed to send pong: %v", err)
+				}
 			}
 		}
 	}
@@ -177,7 +181,9 @@ func (c *Client) ReadPump(hub *Hub) {
 
 // WritePump writes messages to the WebSocket connection
 func (c *Client) WritePump() {
-	defer c.Conn.Close()
+	defer func() {
+		_ = c.Conn.Close()
+	}()
 
 	for event := range c.Send {
 		data, err := json.Marshal(event)

@@ -3,7 +3,7 @@ package gorev
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"log"
 	"path/filepath"
 	"strings"
@@ -74,7 +74,7 @@ type FileChangeEvent struct {
 func NewFileWatcher(veriYonetici VeriYoneticiInterface, config FileWatcherConfig) (*FileWatcher, error) {
 	watcher, err := fsnotify.NewWatcher()
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.fileWatcherCreateFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.fileWatcherCreateFailed", map[string]interface{}{"Error": err}))
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -112,7 +112,7 @@ func (fw *FileWatcher) AddTaskPath(taskID string, path string) error {
 	// Check if path exists and get info
 	info, err := filepath.Glob(cleanPath)
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.invalidPathPattern", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.invalidPathPattern", map[string]interface{}{"Error": err}))
 	}
 
 	if len(info) == 0 {
@@ -131,13 +131,13 @@ func (fw *FileWatcher) AddTaskPath(taskID string, path string) error {
 	if err := fw.watcher.Add(watchPath); err != nil {
 		// Ignore "already watching" errors
 		if !strings.Contains(err.Error(), "already watching") {
-			return fmt.Errorf(i18n.T("error.watcherAddFailed", map[string]interface{}{"Error": err}))
+			return errors.New(i18n.T("error.watcherAddFailed", map[string]interface{}{"Error": err}))
 		}
 	}
 
 	// Save to database for persistence
 	if err := fw.veriYonetici.GorevDosyaYoluEkle(taskID, cleanPath); err != nil {
-		return fmt.Errorf(i18n.T("error.pathSaveFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.pathSaveFailed", map[string]interface{}{"Error": err}))
 	}
 
 	// Update internal mappings
@@ -357,7 +357,7 @@ func (fw *FileWatcher) updateTaskOnFileChange(ctx context.Context, taskID string
 	// Get current task
 	gorev, err := fw.veriYonetici.GorevGetir(ctx, taskID)
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.taskGetFailed", map[string]interface{}{"TaskID": taskID, "Error": err}))
+		return errors.New(i18n.T("error.taskGetFailed", map[string]interface{}{"TaskID": taskID, "Error": err}))
 	}
 
 	// Create interaction record
@@ -383,7 +383,7 @@ func (fw *FileWatcher) updateTaskOnFileChange(ctx context.Context, taskID string
 				"status": constants.TaskStatusInProgress,
 			}
 			if err := fw.veriYonetici.GorevGuncelle(ctx, taskID, updateParams); err != nil {
-				return fmt.Errorf(i18n.T("error.statusUpdateFailed", map[string]interface{}{"Error": err}))
+				return errors.New(i18n.T("error.statusUpdateFailed", map[string]interface{}{"Error": err}))
 			}
 
 			log.Printf("Auto-transitioned task %s to in-progress due to file changes", taskID)
@@ -526,7 +526,7 @@ func (fw *FileWatcher) loadFromDatabase() error {
 	// Get all unique task IDs from database
 	db, err := fw.veriYonetici.GetDB()
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.databaseGetFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.databaseGetFailed", map[string]interface{}{"Error": err}))
 	}
 
 	// If database is nil (e.g., in tests with mocks), skip loading
@@ -542,9 +542,9 @@ func (fw *FileWatcher) loadFromDatabase() error {
 		ORDER BY task_id, created_at ASC
 	`)
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.filePathQueryFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.filePathQueryFailed", map[string]interface{}{"Error": err}))
 	}
-	defer rows.Close()
+	defer releaseCursor(rows)
 
 	loadCount := 0
 	for rows.Next() {
@@ -576,7 +576,7 @@ func (fw *FileWatcher) loadFromDatabase() error {
 	}
 
 	if err := rows.Err(); err != nil {
-		return fmt.Errorf(i18n.T("error.rowIterationError", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.rowIterationError", map[string]interface{}{"Error": err}))
 	}
 
 	log.Printf("Loaded %d file watches from database", loadCount)

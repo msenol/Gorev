@@ -2,6 +2,7 @@ package gorev
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"regexp"
@@ -129,13 +130,13 @@ func (itc *IntelligentTaskCreator) CreateIntelligentTask(ctx context.Context, re
 		"due_date":    "", // due date will be set by caller if needed
 	})
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.mainTaskCreateFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.mainTaskCreateFailed", map[string]interface{}{"Error": err}))
 	}
 
 	// Get the created task for response
 	mainTask, err := itc.veriYonetici.GorevGetir(ctx, mainTaskID)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.createdTaskFetchFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.createdTaskFetchFailed", map[string]interface{}{"Error": err}))
 	}
 
 	response.MainTask = mainTask
@@ -165,21 +166,6 @@ func (itc *IntelligentTaskCreator) CreateIntelligentTask(ctx context.Context, re
 	log.Printf("Intelligent task created: taskId=%s, subtasks=%d, insights=%d, duration=%v", mainTask.ID, len(response.Subtasks), len(response.Insights), response.ExecutionTime)
 
 	return response, nil
-}
-
-// analyzeTaskContent performs basic content analysis
-func (itc *IntelligentTaskCreator) analyzeTaskContent(title, description string) map[string]interface{} {
-	content := strings.ToLower(title + " " + description)
-
-	analysis := map[string]interface{}{
-		"length":                len(content),
-		"word_count":            len(strings.Fields(content)),
-		"has_numbers":           regexp.MustCompile(`\d+`).MatchString(content),
-		"urgency_keywords":      itc.containsUrgencyKeywords(content),
-		"complexity_indicators": itc.detectComplexityIndicators(content),
-	}
-
-	return analysis
 }
 
 // determinePriority analyzes content to suggest task priority
@@ -450,15 +436,6 @@ func (itc *IntelligentTaskCreator) generateSubtasks(parentID, description string
 	}
 
 	return subtasks, confidence
-}
-
-// Helper functions
-
-func (itc *IntelligentTaskCreator) containsUrgencyKeywords(content string) bool {
-	urgencyKeywords := []string{
-		"urgent", "acil", "asap", "immediately", "hemen", "critical", "kritik",
-	}
-	return itc.countKeywords(content, urgencyKeywords) > 0
 }
 
 func (itc *IntelligentTaskCreator) detectComplexityIndicators(content string) []string {

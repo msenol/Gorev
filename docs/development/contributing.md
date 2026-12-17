@@ -744,6 +744,10 @@ git commit -m "feat: add my feature"
 git push origin feature/my-feature
 ```
 
+`make lint` has to pass without a finding. A `//nolint` comment or a disabled check hides a
+problem instead of fixing it. `.golangci.yml` removes the output caps of golangci-lint, so
+the list it prints is complete: with the default caps it showed 100 of 673 findings.
+
 ### Testing Workflow
 
 ```bash

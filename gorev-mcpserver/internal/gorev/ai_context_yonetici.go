@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"sort"
 	"strings"
 	"sync"
@@ -452,10 +453,9 @@ func (acy *AIContextYonetici) BatchUpdate(ctx context.Context, updates []BatchUp
 
 		result.Successful = append(result.Successful, update.ID)
 
-		// Record batch operation
+		// Record batch operation. Best effort: the update itself succeeded.
 		if err := acy.recordInteraction(ctx, update.ID, "bulk_operation", update.Updates); err != nil {
-			// Log but don't fail the operation
-			// fmt.Printf("interaction kaydetme hatası: %v\n", err)
+			log.Printf("Warning: failed to record the bulk operation on task %s: %v", update.ID, err)
 		}
 	}
 

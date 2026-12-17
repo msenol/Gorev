@@ -149,7 +149,9 @@ func registerWorkspaceWithDaemon(daemonURL, workspacePath string, debug bool) (*
 	if err != nil {
 		return nil, fmt.Errorf("failed to register workspace: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		_ = resp.Body.Close()
+	}()
 
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("workspace registration failed with status %d", resp.StatusCode)

@@ -337,7 +337,7 @@ func (s *APIServer) dispatchMCPTool(handlers *mcp.Handlers, toolName string, par
 		// Execute a tool call - body should have "name" and "arguments"
 		toolCallName, ok := params["name"].(string)
 		if !ok {
-			return nil, fmt.Errorf(i18n.T("error.toolsCallNameRequired"))
+			return nil, errors.New(i18n.T("error.toolsCallNameRequired"))
 		}
 
 		// Get arguments (optional)

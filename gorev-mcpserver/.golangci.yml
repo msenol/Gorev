@@ -1,0 +1,7 @@
+version: "2"
+
+issues:
+  # Show every finding. The defaults (50 per linter, 3 per message) reported about a
+  # seventh of the 673 findings of December 2026, which made the rest look done.
+  max-issues-per-linter: 0
+  max-same-issues: 0

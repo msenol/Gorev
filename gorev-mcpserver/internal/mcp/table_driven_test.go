@@ -199,8 +199,7 @@ func TestFormatterTableDriven(t *testing.T) {
 
 // TestI18nTableDriven demonstrates table-driven testing for i18n functionality
 func TestI18nTableDriven(t *testing.T) {
-	helper, cleanup := SetupI18nTest("tr")
-	defer cleanup()
+	helper := SetupI18nTest(t, "tr")
 
 	testCases := []struct {
 		Key         string

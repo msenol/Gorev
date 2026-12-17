@@ -69,10 +69,8 @@ func TValidation(lang string, validationType string, param string, extra map[str
 	}
 
 	// Merge extra data if provided
-	if extra != nil {
-		for k, v := range extra {
-			data[k] = v
-		}
+	for k, v := range extra {
+		data[k] = v
 	}
 
 	return TWithLang(lang, "validation."+validationType, data)
@@ -254,10 +252,8 @@ func TSuccess(lang string, operation, entity string, details map[string]interfac
 	}
 
 	// Merge details if provided
-	if details != nil {
-		for k, v := range details {
-			data[k] = v
-		}
+	for k, v := range details {
+		data[k] = v
 	}
 
 	return TCommon(lang, "success."+operation, data)

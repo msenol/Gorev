@@ -3,6 +3,7 @@ package gorev
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -127,12 +128,12 @@ type ImportResult struct {
 // ExportData exports data from the database according to the given options
 func (iy *IsYonetici) ExportData(ctx context.Context, options ExportOptions) (*ExportFormat, error) {
 	if iy.veriYonetici == nil {
-		return nil, fmt.Errorf(i18n.T("error.dataManagerNotInitialized", nil))
+		return nil, errors.New(i18n.T("error.dataManagerNotInitialized", nil))
 	}
 
 	// Validate export data options (no file path required)
 	if err := iy.validateExportDataOptions(options); err != nil {
-		return nil, fmt.Errorf(i18n.T("error.invalidExportOptions", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.invalidExportOptions", map[string]interface{}{"Error": err}))
 	}
 
 	exportData := &ExportFormat{
@@ -149,7 +150,7 @@ func (iy *IsYonetici) ExportData(ctx context.Context, options ExportOptions) (*E
 	// Export projects using IsYonetici method
 	projects, err := iy.ProjeListele(ctx)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.failedToExportProjects", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.failedToExportProjects", map[string]interface{}{"Error": err}))
 	}
 
 	// Filter projects if specified
@@ -179,20 +180,11 @@ func (iy *IsYonetici) ExportData(ctx context.Context, options ExportOptions) (*E
 	// Export tasks with filters
 	filters := make(map[string]interface{})
 
-	// Apply project filter
-	if len(options.ProjectFilter) > 0 {
-		// Will be filtered below since GorevListele doesn't support multiple project filter
-	}
-
-	// Apply date range filter
-	if options.DateRange != nil {
-		// Note: Current GorevListele doesn't support date range, will filter after retrieval
-	}
-
-	// Get all tasks first
+	// Get all tasks first: GorevListele supports neither several projects nor a date
+	// range, so both filters are applied below
 	allTasks, err := iy.veriYonetici.GorevListele(ctx, filters)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.failedToExportTasks", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.failedToExportTasks", map[string]interface{}{"Error": err}))
 	}
 
 	// Filter tasks based on options
@@ -246,7 +238,7 @@ func (iy *IsYonetici) ExportData(ctx context.Context, options ExportOptions) (*E
 	// Export task-tag associations
 	taskTags, err := iy.exportTaskTagAssociations(ctx, filteredTasks)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.failedToExportTaskTags", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.failedToExportTaskTags", map[string]interface{}{"Error": err}))
 	}
 	exportData.TaskTags = taskTags
 
@@ -254,7 +246,7 @@ func (iy *IsYonetici) ExportData(ctx context.Context, options ExportOptions) (*E
 	if options.IncludeDependencies {
 		dependencies, err := iy.exportTaskDependencies(ctx, filteredTasks)
 		if err != nil {
-			return nil, fmt.Errorf(i18n.T("error.failedToExportDependencies", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.T("error.failedToExportDependencies", map[string]interface{}{"Error": err}))
 		}
 		exportData.Dependencies = dependencies
 	}
@@ -263,7 +255,7 @@ func (iy *IsYonetici) ExportData(ctx context.Context, options ExportOptions) (*E
 	if options.IncludeTemplates {
 		templates, err := iy.veriYonetici.TemplateListele(ctx, "")
 		if err != nil {
-			return nil, fmt.Errorf(i18n.T("error.failedToExportTemplates", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.T("error.failedToExportTemplates", map[string]interface{}{"Error": err}))
 		}
 		exportData.Templates = templates
 	}
@@ -287,19 +279,19 @@ func (iy *IsYonetici) ExportData(ctx context.Context, options ExportOptions) (*E
 func (iy *IsYonetici) SaveExportToFile(ctx context.Context, exportData *ExportFormat, options ExportOptions) error {
 	// Validate export file options
 	if err := iy.validateExportFileOptions(options); err != nil {
-		return fmt.Errorf(i18n.T("error.invalidExportOptions", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.invalidExportOptions", map[string]interface{}{"Error": err}))
 	}
 
 	// Normalize output path (expand ~ and resolve relative paths)
 	outputPath, err := NormalizePath(options.OutputPath)
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.invalidOutputPath", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.invalidOutputPath", map[string]interface{}{"Error": err}))
 	}
 
 	// Ensure output directory exists
 	outputDir := filepath.Dir(outputPath)
 	if err := os.MkdirAll(outputDir, 0755); err != nil {
-		return fmt.Errorf(i18n.T("error.failedToCreateDirectory", map[string]interface{}{"Path": outputDir, "Error": err}))
+		return errors.New(i18n.T("error.failedToCreateDirectory", map[string]interface{}{"Path": outputDir, "Error": err}))
 	}
 
 	switch options.Format {
@@ -308,7 +300,7 @@ func (iy *IsYonetici) SaveExportToFile(ctx context.Context, exportData *ExportFo
 	case "csv":
 		return iy.saveAsCSV(exportData, outputPath)
 	default:
-		return fmt.Errorf(i18n.T("error.unsupportedExportFormat", map[string]interface{}{"Format": options.Format}))
+		return errors.New(i18n.T("error.unsupportedExportFormat", map[string]interface{}{"Format": options.Format}))
 	}
 }
 
@@ -316,7 +308,7 @@ func (iy *IsYonetici) SaveExportToFile(ctx context.Context, exportData *ExportFo
 func (iy *IsYonetici) saveAsJSON(exportData *ExportFormat, outputPath string) error {
 	file, err := os.Create(outputPath)
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.failedToCreateFile", map[string]interface{}{"Path": outputPath, "Error": err}))
+		return errors.New(i18n.T("error.failedToCreateFile", map[string]interface{}{"Path": outputPath, "Error": err}))
 	}
 	defer func() {
 		if cerr := file.Close(); cerr != nil {
@@ -327,7 +319,7 @@ func (iy *IsYonetici) saveAsJSON(exportData *ExportFormat, outputPath string) er
 	encoder := json.NewEncoder(file)
 	encoder.SetIndent("", "  ")
 	if err := encoder.Encode(exportData); err != nil {
-		return fmt.Errorf(i18n.T("error.failedToEncodeJSON", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.failedToEncodeJSON", map[string]interface{}{"Error": err}))
 	}
 
 	return nil
@@ -337,7 +329,7 @@ func (iy *IsYonetici) saveAsJSON(exportData *ExportFormat, outputPath string) er
 func (iy *IsYonetici) saveAsCSV(exportData *ExportFormat, outputPath string) error {
 	file, err := os.Create(outputPath)
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.failedToCreateFile", map[string]interface{}{"Path": outputPath, "Error": err}))
+		return errors.New(i18n.T("error.failedToCreateFile", map[string]interface{}{"Path": outputPath, "Error": err}))
 	}
 	defer func() {
 		if cerr := file.Close(); cerr != nil {
@@ -348,7 +340,7 @@ func (iy *IsYonetici) saveAsCSV(exportData *ExportFormat, outputPath string) err
 	// Write CSV header
 	header := "ID,Title,Description,Status,Priority,Project,Created,Updated,Tags\n"
 	if _, err := file.WriteString(header); err != nil {
-		return fmt.Errorf(i18n.T("error.failedToWriteFile", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.T("error.failedToWriteFile", map[string]interface{}{"Error": err}))
 	}
 
 	// Create project name map
@@ -405,7 +397,7 @@ func (iy *IsYonetici) saveAsCSV(exportData *ExportFormat, outputPath string) err
 		)
 
 		if _, err := file.WriteString(line); err != nil {
-			return fmt.Errorf(i18n.T("error.failedToWriteFile", map[string]interface{}{"Error": err}))
+			return errors.New(i18n.T("error.failedToWriteFile", map[string]interface{}{"Error": err}))
 		}
 	}
 
@@ -447,7 +439,7 @@ func (iy *IsYonetici) validateExportDataOptions(options ExportOptions) error {
 	if options.DateRange != nil {
 		if options.DateRange.From != nil && options.DateRange.To != nil {
 			if options.DateRange.From.After(*options.DateRange.To) {
-				return fmt.Errorf(i18n.T("error.invalidDateRange", nil))
+				return errors.New(i18n.T("error.invalidDateRange", nil))
 			}
 		}
 	}
@@ -458,11 +450,11 @@ func (iy *IsYonetici) validateExportDataOptions(options ExportOptions) error {
 // validateExportFileOptions validates export file options (requires output path)
 func (iy *IsYonetici) validateExportFileOptions(options ExportOptions) error {
 	if options.OutputPath == "" {
-		return fmt.Errorf(i18n.T("error.outputPathRequired", nil))
+		return errors.New(i18n.T("error.outputPathRequired", nil))
 	}
 
 	if options.Format != "" && options.Format != "json" && options.Format != "csv" {
-		return fmt.Errorf(i18n.T("error.invalidFormat", map[string]interface{}{"Format": options.Format}))
+		return errors.New(i18n.T("error.invalidFormat", map[string]interface{}{"Format": options.Format}))
 	}
 
 	return iy.validateExportDataOptions(options)
@@ -531,23 +523,23 @@ func (iy *IsYonetici) exportAIContext(ctx context.Context, tasks []*Gorev) ([]*A
 // ImportData imports data from a file according to the given options
 func (iy *IsYonetici) ImportData(ctx context.Context, options ImportOptions) (*ImportResult, error) {
 	if iy.veriYonetici == nil {
-		return nil, fmt.Errorf(i18n.T("error.dataManagerNotInitialized", nil))
+		return nil, errors.New(i18n.T("error.dataManagerNotInitialized", nil))
 	}
 
 	// Validate import options
 	if err := iy.validateImportOptions(options); err != nil {
-		return nil, fmt.Errorf(i18n.T("error.invalidImportOptions", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.invalidImportOptions", map[string]interface{}{"Error": err}))
 	}
 
 	// Load import data
 	importData, err := iy.loadImportData(options.FilePath)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.failedToLoadImportData", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.failedToLoadImportData", map[string]interface{}{"Error": err}))
 	}
 
 	// Validate import data structure
 	if err := iy.validateImportData(importData); err != nil {
-		return nil, fmt.Errorf(i18n.T("error.invalidImportData", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.invalidImportData", map[string]interface{}{"Error": err}))
 	}
 
 	result := &ImportResult{
@@ -561,7 +553,7 @@ func (iy *IsYonetici) ImportData(ctx context.Context, options ImportOptions) (*I
 	if options.DryRun {
 		conflicts, err := iy.analyzeImportConflicts(ctx, importData, options)
 		if err != nil {
-			return nil, fmt.Errorf(i18n.T("error.failedToAnalyzeConflicts", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.T("error.failedToAnalyzeConflicts", map[string]interface{}{"Error": err}))
 		}
 		result.Conflicts = conflicts
 		return result, nil
@@ -642,12 +634,12 @@ func (iy *IsYonetici) loadImportData(filePath string) (*ExportFormat, error) {
 	// Normalize input path (expand ~ and resolve relative paths)
 	normalizedPath, err := NormalizePath(filePath)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.invalidFilePath", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.invalidFilePath", map[string]interface{}{"Error": err}))
 	}
 
 	file, err := os.Open(normalizedPath)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.failedToOpenFile", map[string]interface{}{"Path": normalizedPath, "Error": err}))
+		return nil, errors.New(i18n.T("error.failedToOpenFile", map[string]interface{}{"Path": normalizedPath, "Error": err}))
 	}
 	defer func() {
 		if cerr := file.Close(); cerr != nil {
@@ -658,7 +650,7 @@ func (iy *IsYonetici) loadImportData(filePath string) (*ExportFormat, error) {
 	var importData ExportFormat
 	decoder := json.NewDecoder(file)
 	if err := decoder.Decode(&importData); err != nil {
-		return nil, fmt.Errorf(i18n.T("error.failedToDecodeJSON", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.T("error.failedToDecodeJSON", map[string]interface{}{"Error": err}))
 	}
 
 	return &importData, nil
@@ -667,22 +659,22 @@ func (iy *IsYonetici) loadImportData(filePath string) (*ExportFormat, error) {
 // validateImportOptions validates import options
 func (iy *IsYonetici) validateImportOptions(options ImportOptions) error {
 	if options.FilePath == "" {
-		return fmt.Errorf(i18n.T("error.filePathRequired", nil))
+		return errors.New(i18n.T("error.filePathRequired", nil))
 	}
 
 	if _, err := os.Stat(options.FilePath); os.IsNotExist(err) {
-		return fmt.Errorf(i18n.T("error.fileNotFound", map[string]interface{}{"Path": options.FilePath}))
+		return errors.New(i18n.T("error.fileNotFound", map[string]interface{}{"Path": options.FilePath}))
 	}
 
 	if options.ImportMode != "" && options.ImportMode != "merge" && options.ImportMode != "replace" {
-		return fmt.Errorf(i18n.T("error.invalidImportMode", map[string]interface{}{"Mode": options.ImportMode}))
+		return errors.New(i18n.T("error.invalidImportMode", map[string]interface{}{"Mode": options.ImportMode}))
 	}
 
 	if options.ConflictResolution != "" &&
 		options.ConflictResolution != "skip" &&
 		options.ConflictResolution != "overwrite" &&
 		options.ConflictResolution != "prompt" {
-		return fmt.Errorf(i18n.T("error.invalidConflictResolution", map[string]interface{}{"Resolution": options.ConflictResolution}))
+		return errors.New(i18n.T("error.invalidConflictResolution", map[string]interface{}{"Resolution": options.ConflictResolution}))
 	}
 
 	return nil
@@ -691,7 +683,7 @@ func (iy *IsYonetici) validateImportOptions(options ImportOptions) error {
 // validateImportData validates the structure of import data
 func (iy *IsYonetici) validateImportData(importData *ExportFormat) error {
 	if importData.Version == "" {
-		return fmt.Errorf(i18n.T("error.missingVersion", nil))
+		return errors.New(i18n.T("error.missingVersion", nil))
 	}
 
 	// Validate that all task project references exist in projects list
@@ -702,7 +694,7 @@ func (iy *IsYonetici) validateImportData(importData *ExportFormat) error {
 
 	for _, task := range importData.Tasks {
 		if task.ProjeID != "" && !projectIDMap[task.ProjeID] {
-			return fmt.Errorf(i18n.T("error.invalidTaskProjectReference",
+			return errors.New(i18n.T("error.invalidTaskProjectReference",
 				map[string]interface{}{"TaskID": task.ID, "ProjectID": task.ProjeID}))
 		}
 	}
@@ -720,11 +712,11 @@ func (iy *IsYonetici) validateImportData(importData *ExportFormat) error {
 
 	for _, taskTag := range importData.TaskTags {
 		if !taskIDMap[taskTag.TaskID] {
-			return fmt.Errorf(i18n.T("error.invalidTaskTagTaskReference",
+			return errors.New(i18n.T("error.invalidTaskTagTaskReference",
 				map[string]interface{}{"TaskID": taskTag.TaskID}))
 		}
 		if !tagIDMap[taskTag.TagID] {
-			return fmt.Errorf(i18n.T("error.invalidTaskTagTagReference",
+			return errors.New(i18n.T("error.invalidTaskTagTagReference",
 				map[string]interface{}{"TagID": taskTag.TagID}))
 		}
 	}
@@ -732,11 +724,11 @@ func (iy *IsYonetici) validateImportData(importData *ExportFormat) error {
 	// Validate dependencies
 	for _, dep := range importData.Dependencies {
 		if !taskIDMap[dep.SourceID] {
-			return fmt.Errorf(i18n.T("error.invalidDependencySourceReference",
+			return errors.New(i18n.T("error.invalidDependencySourceReference",
 				map[string]interface{}{"SourceID": dep.SourceID}))
 		}
 		if !taskIDMap[dep.TargetID] {
-			return fmt.Errorf(i18n.T("error.invalidDependencyTargetReference",
+			return errors.New(i18n.T("error.invalidDependencyTargetReference",
 				map[string]interface{}{"TargetID": dep.TargetID}))
 		}
 	}

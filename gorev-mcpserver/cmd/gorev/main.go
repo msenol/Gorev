@@ -18,6 +18,8 @@ import (
 	"github.com/msenol/gorev/internal/i18n"
 	"github.com/msenol/gorev/internal/mcp"
 	"github.com/spf13/cobra"
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 )
 
 var (
@@ -680,7 +682,9 @@ func showTemplate(templateID string) error {
 	fmt.Printf("\n=== %s ===\n", template.Name)
 	fmt.Println(i18n.T("display.id", map[string]interface{}{"ID": template.ID}))
 	if template.Alias != "" {
-		fmt.Printf("%s: %s\n", strings.Title(i18n.T("display.alias")), template.Alias)
+		// cases.Title is the language-aware successor of the deprecated strings.Title
+		aliasLabel := cases.Title(language.Make(i18n.GetCurrentLanguage()), cases.NoLower)
+		fmt.Printf("%s: %s\n", aliasLabel.String(i18n.T("display.alias")), template.Alias)
 	}
 	fmt.Println(i18n.T("display.category", map[string]interface{}{"Category": template.Category}))
 	fmt.Println(i18n.T("display.desc", map[string]interface{}{"Description": template.Definition}))
