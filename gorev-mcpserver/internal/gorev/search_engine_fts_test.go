@@ -2,7 +2,6 @@ package gorev
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -13,16 +12,12 @@ import (
 )
 
 // setupSearchEngine creates a search engine on a workspace database on disk, so
-// that every pooled connection sees the same tasks, and returns the IDs of the
-// tasks it holds.
-func setupSearchEngine(t *testing.T) (*SearchEngine, map[string]string) {
+// that every pooled connection sees the same tasks. It returns the engine, the
+// data layer of that database and the IDs of the tasks it holds.
+func setupSearchEngine(t *testing.T) (*SearchEngine, *VeriYonetici, map[string]string) {
 	t.Helper()
 
-	vy, err := YeniVeriYonetici(filepath.Join(t.TempDir(), "gorev.db"), constants.TestMigrationsPath)
-	require.NoError(t, err)
-	t.Cleanup(func() {
-		require.NoError(t, vy.Kapat())
-	})
+	vy := openFileVeriYonetici(t)
 
 	ctx := context.Background()
 	proje, err := vy.ProjeOlustur(ctx, "Arama Projesi", "Full-text search tests")
@@ -55,7 +50,7 @@ func setupSearchEngine(t *testing.T) (*SearchEngine, map[string]string) {
 
 	db, err := vy.GetDB()
 	require.NoError(t, err)
-	return NewSearchEngine(vy, db), ids
+	return NewSearchEngine(vy, db), vy, ids
 }
 
 // searchTitles returns the titles of the results in the order they were returned
@@ -100,7 +95,7 @@ func TestPrepareFTSQuery(t *testing.T) {
 }
 
 func TestPerformFTSSearch(t *testing.T) {
-	se, ids := setupSearchEngine(t)
+	se, vy, ids := setupSearchEngine(t)
 
 	tests := []struct {
 		name  string
@@ -130,6 +125,13 @@ func TestPerformFTSSearch(t *testing.T) {
 		})
 	}
 
+	t.Run("finds a task through a tag attached after its creation", func(t *testing.T) {
+		// The words of these tags appear in no title or description
+		results, err := se.performFTSSearch(SearchOptions{Query: "frontend", MaxResults: 50})
+		require.NoError(t, err)
+		assert.Equal(t, []string{"Fix the login button"}, searchTitles(results))
+	})
+
 	t.Run("results carry the tags and the project of their task", func(t *testing.T) {
 		results, err := se.performFTSSearch(SearchOptions{Query: "login", MaxResults: 50})
 		require.NoError(t, err)
@@ -145,10 +147,37 @@ func TestPerformFTSSearch(t *testing.T) {
 		require.NoError(t, err)
 		assert.Len(t, results, 2)
 	})
+	t.Run("follows the tags of a task when they change", func(t *testing.T) {
+		require.NoError(t, vy.GorevEtiketleriniAyarla(context.Background(), ids["login"], nil))
+
+		config, err := vy.EtiketleriGetirVeyaOlustur(context.Background(), []string{"gecici"})
+		require.NoError(t, err)
+		require.NoError(t, vy.GorevEtiketleriniAyarla(context.Background(), ids["notes"], config))
+
+		// The old tag is gone from the index and the new one is in it
+		results, err := se.performFTSSearch(SearchOptions{Query: "gecici", MaxResults: 50})
+		require.NoError(t, err)
+		assert.Equal(t, []string{"Write the release notes"}, searchTitles(results))
+
+		results, err = se.performFTSSearch(SearchOptions{Query: "frontend", MaxResults: 50})
+		require.NoError(t, err)
+		assert.Empty(t, searchTitles(results))
+	})
+
+	t.Run("a deleted task leaves the index together with its tags", func(t *testing.T) {
+		require.NoError(t, vy.GorevSil(context.Background(), ids["login"]))
+
+		for _, query := range []string{"login", "frontend"} {
+			results, err := se.performFTSSearch(SearchOptions{Query: query, MaxResults: 50})
+			require.NoError(t, err)
+			assert.Empty(t, searchTitles(results), "query %q", query)
+		}
+	})
+
 }
 
 func TestSearchUsesFullTextSearch(t *testing.T) {
-	se, ids := setupSearchEngine(t)
+	se, _, ids := setupSearchEngine(t)
 
 	response, err := se.Search(SearchOptions{Query: "login", MaxResults: 50})
 	require.NoError(t, err)
