@@ -8,9 +8,6 @@ import { t } from '../utils/l10n';
  * TreeView item'ları için inline düzenleme sağlayıcı
  */
 export class InlineEditProvider {
-  private editingItem: { task?: Gorev } | null = null;
-  private originalLabel: string | null = null;
-
   constructor(private apiClient: ApiClient) {}
 
   /**
@@ -21,9 +18,7 @@ export class InlineEditProvider {
       return;
     }
 
-    this.editingItem = item;
-    this.originalLabel = item.task.baslik;
-
+    const originalLabel = item.task.baslik;
     const newTitle = await vscode.window.showInputBox({
       prompt: t('inlineEdit.editTaskTitle'),
       value: item.task.baslik,
@@ -39,13 +34,10 @@ export class InlineEditProvider {
     });
 
     if (newTitle !== undefined) {
-      if (newTitle !== this.originalLabel) {
+      if (newTitle !== originalLabel) {
         await this.saveEdit(item.task, newTitle);
       }
     }
-
-    this.editingItem = null;
-    this.originalLabel = null;
   }
 
   /**
@@ -304,20 +296,5 @@ export class InlineEditProvider {
       // Etiket güncelleme MCP tool'u henüz yok, bu yüzden şimdilik bilgi mesajı
       vscode.window.showInformationMessage(t('inlineEdit.tagsFeatureComingSoon'));
     }
-  }
-
-  /**
-   * Düzenleme modunda mı kontrolü
-   */
-  isEditing(): boolean {
-    return this.editingItem !== null;
-  }
-
-  /**
-   * Mevcut düzenlemeyi iptal et
-   */
-  cancelEdit(): void {
-    this.editingItem = null;
-    this.originalLabel = null;
   }
 }

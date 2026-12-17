@@ -57,18 +57,11 @@ export function registerInlineEditCommands(
       try {
         Logger.info(t('inlineEdit.quickStatusCallingEditLog'));
         await editProvider.quickStatusChange(item.task);
-        // Add a small delay to ensure the backend has processed the update
-        await new Promise((resolve) => setTimeout(resolve, 100));
         Logger.info(t('inlineEdit.quickStatusRefreshingLog'));
         await treeProvider.refresh();
 
-        // Also refresh the project tree if it exists
-        const projeTreeProvider = (
-          global as unknown as { projeTreeProvider?: { refresh: () => Promise<void> } }
-        ).projeTreeProvider;
-        if (projeTreeProvider) {
-          await projeTreeProvider.refresh();
-        }
+        // The status counts of the project tree change with the task status
+        await providers.projeTreeProvider.refresh();
       } catch (error) {
         Logger.error(t('inlineEdit.quickStatusFailed'), error);
       }
@@ -111,26 +104,6 @@ export function registerInlineEditCommands(
 
       await editProvider.showDetailedEdit(item.task);
       await treeProvider.refresh();
-    })
-  );
-
-  // Double-click to edit title
-  context.subscriptions.push(
-    vscode.commands.registerCommand('gorev.onTreeItemDoubleClick', async (item: GorevTreeItem) => {
-      if (item && item.task) {
-        await editProvider.startEdit(item);
-        await treeProvider.refresh();
-      }
-    })
-  );
-
-  // ESC to cancel edit
-  context.subscriptions.push(
-    vscode.commands.registerCommand('gorev.cancelEdit', () => {
-      if (editProvider.isEditing()) {
-        editProvider.cancelEdit();
-        vscode.window.showInformationMessage(t('inlineEdit.editCancelled'));
-      }
     })
   );
 }

@@ -241,7 +241,6 @@
   "debug.commandsRegistered": "Debug komutları kaydedildi - Test verisi oluşturma mevcut",
   "inlineEdit.selectTaskToEdit": "Lütfen düzenlemek için bir görev seçin",
   "inlineEdit.selectTask": "Lütfen bir görev seçin",
-  "inlineEdit.editCancelled": "Düzenleme iptal edildi",
   "inlineEdit.quickStatusStartLog": "[QuickStatusChange Command] Çağrıldı",
   "inlineEdit.quickStatusItemTypeLog": "[QuickStatusChange Command] Öğe tipi:",
   "inlineEdit.quickStatusHasTaskLog": "[QuickStatusChange Command] Görev özelliği var:",

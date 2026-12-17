@@ -241,7 +241,6 @@
   "debug.commandsRegistered": "Debug commands registered - Test data seeding available",
   "inlineEdit.selectTaskToEdit": "Please select a task to edit",
   "inlineEdit.selectTask": "Please select a task",
-  "inlineEdit.editCancelled": "Edit cancelled",
   "inlineEdit.quickStatusStartLog": "[QuickStatusChange Command] Called",
   "inlineEdit.quickStatusItemTypeLog": "[QuickStatusChange Command] Item type:",
   "inlineEdit.quickStatusHasTaskLog": "[QuickStatusChange Command] Has task property:",

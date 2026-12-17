@@ -324,7 +324,7 @@ export function registerEnhancedGorevCommands(
       if (!newStatus) return;
 
       try {
-        vscode.window.withProgress(
+        await vscode.window.withProgress(
           {
             location: vscode.ProgressLocation.Notification,
             title: t('bulk.updatingTasks'),
@@ -338,7 +338,7 @@ export function registerEnhancedGorevCommands(
               });
               completed++;
               progress.report({
-                increment: (completed / selectedTasks.length) * 100,
+                increment: (1 / selectedTasks.length) * 100,
                 message: `${completed}/${selectedTasks.length}`,
               });
             }
@@ -375,7 +375,7 @@ export function registerEnhancedGorevCommands(
       if (confirm !== t('confirm.yes')) return;
 
       try {
-        vscode.window.withProgress(
+        await vscode.window.withProgress(
           {
             location: vscode.ProgressLocation.Notification,
             title: t('bulk.deletingTasks'),
@@ -387,7 +387,7 @@ export function registerEnhancedGorevCommands(
               await apiClient.deleteTask(task.id);
               completed++;
               progress.report({
-                increment: (completed / selectedTasks.length) * 100,
+                increment: (1 / selectedTasks.length) * 100,
                 message: `${completed}/${selectedTasks.length}`,
               });
             }
