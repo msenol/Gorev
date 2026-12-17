@@ -1,4 +1,5 @@
 const assert = require('assert');
+const TestHelper = require('../utils/testHelper');
 const {
   TreeViewUtils,
   GroupingStrategy,
@@ -6,25 +7,6 @@ const {
   TreeItemType,
 } = require('../../dist/models/treeModels');
 const { GorevDurum, GorevOncelik } = require('../../dist/models/common');
-
-function isoDate(daysFromToday) {
-  const date = new Date();
-  date.setDate(date.getDate() + daysFromToday);
-  return date.toISOString().slice(0, 10);
-}
-
-function task(id, overrides = {}) {
-  return {
-    id,
-    baslik: `Task ${id}`,
-    aciklama: '',
-    durum: GorevDurum.Beklemede,
-    oncelik: GorevOncelik.Orta,
-    olusturma_tarihi: '2026-01-01T00:00:00Z',
-    guncelleme_tarihi: '2026-01-01T00:00:00Z',
-    ...overrides,
-  };
-}
 
 const ids = (tasks) => tasks.map((t) => t.id);
 
@@ -52,10 +34,14 @@ suite('TreeModels Test Suite', () => {
 
   suite('TreeViewUtils.groupTasks', () => {
     const tasks = [
-      task('a', { durum: GorevDurum.DevamEdiyor, proje_id: 'p1', etiketler: [{ isim: 'ui' }] }),
-      task('b', { durum: GorevDurum.Beklemede, etiketler: [{ isim: 'api' }] }),
-      task('c', { durum: GorevDurum.DevamEdiyor, proje_id: 'p1' }),
-      task('d'),
+      TestHelper.gorev('a', {
+        durum: GorevDurum.DevamEdiyor,
+        proje_id: 'p1',
+        etiketler: [{ isim: 'ui' }],
+      }),
+      TestHelper.gorev('b', { durum: GorevDurum.Beklemede, etiketler: [{ isim: 'api' }] }),
+      TestHelper.gorev('c', { durum: GorevDurum.DevamEdiyor, proje_id: 'p1' }),
+      TestHelper.gorev('d'),
     ];
 
     test('puts every task in one group when there is no grouping', () => {
@@ -75,7 +61,11 @@ suite('TreeModels Test Suite', () => {
 
     test('groups by priority', () => {
       const groups = TreeViewUtils.groupTasks(
-        [task('a', { oncelik: GorevOncelik.Yuksek }), task('b'), task('c')],
+        [
+          TestHelper.gorev('a', { oncelik: GorevOncelik.Yuksek }),
+          TestHelper.gorev('b'),
+          TestHelper.gorev('c'),
+        ],
         GroupingStrategy.ByPriority
       );
 
@@ -101,11 +91,11 @@ suite('TreeModels Test Suite', () => {
     test('groups by due date bucket', () => {
       const groups = TreeViewUtils.groupTasks(
         [
-          task('none'),
-          task('overdue', { son_tarih: isoDate(-1) }),
-          task('today', { son_tarih: isoDate(0) }),
-          task('week', { son_tarih: isoDate(3) }),
-          task('later', { son_tarih: isoDate(30) }),
+          TestHelper.gorev('none'),
+          TestHelper.gorev('overdue', { son_tarih: TestHelper.isoDate(-1) }),
+          TestHelper.gorev('today', { son_tarih: TestHelper.isoDate(0) }),
+          TestHelper.gorev('week', { son_tarih: TestHelper.isoDate(3) }),
+          TestHelper.gorev('later', { son_tarih: TestHelper.isoDate(30) }),
         ],
         GroupingStrategy.ByDueDate
       );
@@ -129,9 +119,9 @@ suite('TreeModels Test Suite', () => {
     test('sorts by title', () => {
       const sorted = TreeViewUtils.sortTasks(
         [
-          task('a', { baslik: 'Çömez' }),
-          task('b', { baslik: 'Ajax' }),
-          task('c', { baslik: 'beta' }),
+          TestHelper.gorev('a', { baslik: 'Çömez' }),
+          TestHelper.gorev('b', { baslik: 'Ajax' }),
+          TestHelper.gorev('c', { baslik: 'beta' }),
         ],
         SortingCriteria.Title,
         true
@@ -142,9 +132,9 @@ suite('TreeModels Test Suite', () => {
 
     test('sorts by priority from low to high, or reversed', () => {
       const tasks = [
-        task('high', { oncelik: GorevOncelik.Yuksek }),
-        task('low', { oncelik: GorevOncelik.Dusuk }),
-        task('mid'),
+        TestHelper.gorev('high', { oncelik: GorevOncelik.Yuksek }),
+        TestHelper.gorev('low', { oncelik: GorevOncelik.Dusuk }),
+        TestHelper.gorev('mid'),
       ];
 
       assert.deepStrictEqual(ids(TreeViewUtils.sortTasks(tasks, SortingCriteria.Priority, true)), [
@@ -161,9 +151,9 @@ suite('TreeModels Test Suite', () => {
 
     test('sorts by status from completed to in progress', () => {
       const tasks = [
-        task('doing', { durum: GorevDurum.DevamEdiyor }),
-        task('pending'),
-        task('done', { durum: GorevDurum.Tamamlandi }),
+        TestHelper.gorev('doing', { durum: GorevDurum.DevamEdiyor }),
+        TestHelper.gorev('pending'),
+        TestHelper.gorev('done', { durum: GorevDurum.Tamamlandi }),
       ];
 
       assert.deepStrictEqual(ids(TreeViewUtils.sortTasks(tasks, SortingCriteria.Status, true)), [
@@ -175,10 +165,10 @@ suite('TreeModels Test Suite', () => {
 
     test('sorts by due date and puts tasks without one last', () => {
       const tasks = [
-        task('none'),
-        task('soon', { son_tarih: '2026-02-01' }),
-        task('late', { son_tarih: '2026-03-01' }),
-        task('none2'),
+        TestHelper.gorev('none'),
+        TestHelper.gorev('soon', { son_tarih: '2026-02-01' }),
+        TestHelper.gorev('late', { son_tarih: '2026-03-01' }),
+        TestHelper.gorev('none2'),
       ];
 
       assert.deepStrictEqual(ids(TreeViewUtils.sortTasks(tasks, SortingCriteria.DueDate, true)), [
@@ -197,8 +187,8 @@ suite('TreeModels Test Suite', () => {
 
     test('sorts by creation date', () => {
       const tasks = [
-        task('new', { olusturma_tarihi: '2026-02-02T00:00:00Z' }),
-        task('old', { olusturma_tarihi: '2026-01-01T00:00:00Z' }),
+        TestHelper.gorev('new', { olusturma_tarihi: '2026-02-02T00:00:00Z' }),
+        TestHelper.gorev('old', { olusturma_tarihi: '2026-01-01T00:00:00Z' }),
       ];
 
       assert.deepStrictEqual(
@@ -208,7 +198,7 @@ suite('TreeModels Test Suite', () => {
     });
 
     test('returns a new array in the order given for equal keys', () => {
-      const tasks = [task('b'), task('a'), task('c')];
+      const tasks = [TestHelper.gorev('b'), TestHelper.gorev('a'), TestHelper.gorev('c')];
 
       const sorted = TreeViewUtils.sortTasks(tasks, SortingCriteria.Priority, true);
 
@@ -219,18 +209,21 @@ suite('TreeModels Test Suite', () => {
 
   suite('TreeViewUtils.filterTasks', () => {
     const tasks = [
-      task('a', {
+      TestHelper.gorev('a', {
         durum: GorevDurum.DevamEdiyor,
         oncelik: GorevOncelik.Yuksek,
         proje_id: 'p1',
         etiketler: [{ id: '1', isim: 'ui' }],
         aciklama: 'Polish the button',
       }),
-      task('b', { son_tarih: isoDate(-3) }),
-      task('c', { son_tarih: isoDate(0), etiketler: [{ id: '2', isim: 'api' }] }),
-      task('d', { son_tarih: isoDate(2) }),
-      task('e', {
-        son_tarih: isoDate(-1),
+      TestHelper.gorev('b', { son_tarih: TestHelper.isoDate(-3) }),
+      TestHelper.gorev('c', {
+        son_tarih: TestHelper.isoDate(0),
+        etiketler: [{ id: '2', isim: 'api' }],
+      }),
+      TestHelper.gorev('d', { son_tarih: TestHelper.isoDate(2) }),
+      TestHelper.gorev('e', {
+        son_tarih: TestHelper.isoDate(-1),
         durum: GorevDurum.Tamamlandi,
         bagimliliklar: [{ kaynak_id: 'e', hedef_id: 'a' }],
       }),
@@ -263,8 +256,8 @@ suite('TreeModels Test Suite', () => {
     });
 
     test('filters by due date range', () => {
-      const start = new Date(isoDate(-2));
-      const end = new Date(isoDate(1));
+      const start = new Date(TestHelper.isoDate(-2));
+      const end = new Date(TestHelper.isoDate(1));
 
       assert.deepStrictEqual(
         ids(TreeViewUtils.filterTasks(tasks, { dueDateRange: { start, end } })),

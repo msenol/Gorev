@@ -24,8 +24,6 @@ const TASKS = [
   TestHelper.apiTask('blocked', { dependency_count: 2, uncompleted_dependency_count: 1 }),
 ];
 
-const taskIds = (items) => items.map((item) => item.task.id);
-
 suite('EnhancedTreeViewHierarchy Test Suite', () => {
   let helper;
   let sandbox;
@@ -54,7 +52,7 @@ suite('EnhancedTreeViewHierarchy Test Suite', () => {
       const items = await provider.getChildren();
 
       assert(items.every((item) => item instanceof TaskTreeViewItem));
-      assert.deepStrictEqual(taskIds(items), ['root', 'lone', 'blocked', 'orphan']);
+      assert.deepStrictEqual(TestHelper.taskIds(items), ['root', 'lone', 'blocked', 'orphan']);
       assert.strictEqual(items[0].collapsibleState, vscode.TreeItemCollapsibleState.Collapsed);
       assert.strictEqual(items[3].collapsibleState, vscode.TreeItemCollapsibleState.None);
     });
@@ -64,15 +62,15 @@ suite('EnhancedTreeViewHierarchy Test Suite', () => {
       const [level1] = await provider.getChildren(root);
       const [level2] = await provider.getChildren(level1);
 
-      assert.deepStrictEqual(taskIds(await provider.getChildren(root)), ['level1']);
+      assert.deepStrictEqual(TestHelper.taskIds(await provider.getChildren(root)), ['level1']);
       assert.strictEqual(level1.task.parent_id, 'root');
-      assert.deepStrictEqual(taskIds(await provider.getChildren(level1)), ['level2']);
+      assert.deepStrictEqual(TestHelper.taskIds(await provider.getChildren(level1)), ['level2']);
       assert.deepStrictEqual(await provider.getChildren(level2), []);
     });
 
     test('sorts the roots by the configured criteria', async () => {
       provider.setSorting(SortingCriteria.CreatedDate, false);
-      assert.deepStrictEqual(taskIds(await provider.getChildren()), [
+      assert.deepStrictEqual(TestHelper.taskIds(await provider.getChildren()), [
         'root',
         'lone',
         'blocked',
@@ -89,7 +87,7 @@ suite('EnhancedTreeViewHierarchy Test Suite', () => {
       });
       await provider.refresh();
 
-      assert.deepStrictEqual(taskIds(await provider.getChildren()), ['newer', 'older']);
+      assert.deepStrictEqual(TestHelper.taskIds(await provider.getChildren()), ['newer', 'older']);
     });
   });
 
@@ -100,7 +98,7 @@ suite('EnhancedTreeViewHierarchy Test Suite', () => {
       const items = await provider.getChildren(group);
 
       assert.strictEqual(group.groupKey, 'beklemede');
-      assert.deepStrictEqual(taskIds(items), ['root', 'lone', 'blocked', 'orphan']);
+      assert.deepStrictEqual(TestHelper.taskIds(items), ['root', 'lone', 'blocked', 'orphan']);
       assert(items.every((item) => item.parent === group));
     });
   });
@@ -109,12 +107,12 @@ suite('EnhancedTreeViewHierarchy Test Suite', () => {
     test('finds the tasks that depend on others by the counts the API reports', async () => {
       provider.updateFilter({ hasDependency: true });
 
-      assert.deepStrictEqual(taskIds(await provider.getChildren()), ['blocked']);
+      assert.deepStrictEqual(TestHelper.taskIds(await provider.getChildren()), ['blocked']);
     });
 
     test('a search matches the top-level tasks, not the subtasks inside them', async () => {
       provider.updateFilter({ searchQuery: 'Task root' });
-      assert.deepStrictEqual(taskIds(await provider.getChildren()), ['root']);
+      assert.deepStrictEqual(TestHelper.taskIds(await provider.getChildren()), ['root']);
 
       provider.updateFilter({ searchQuery: 'level2' });
       const items = await provider.getChildren();

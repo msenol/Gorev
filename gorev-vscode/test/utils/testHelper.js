@@ -37,6 +37,44 @@ class TestHelper {
   }
 
   /**
+   * A project in the shape the REST server sends it (English field names),
+   * with the given fields replaced.
+   */
+  static apiProject(overrides = {}) {
+    return {
+      id: 'p1',
+      name: 'Website',
+      definition: 'The company site',
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-02T00:00:00Z',
+      task_count: 2,
+      ...overrides,
+    };
+  }
+
+  /**
+   * A task in the shape of the extension's model (Turkish field names), with
+   * the given id and the given fields replaced.
+   */
+  static gorev(id, overrides = {}) {
+    return {
+      id,
+      baslik: `Task ${id}`,
+      aciklama: '',
+      durum: 'beklemede',
+      oncelik: 'orta',
+      olusturma_tarihi: '2026-01-01T00:00:00Z',
+      guncelleme_tarihi: '2026-01-01T00:00:00Z',
+      ...overrides,
+    };
+  }
+
+  /** The ids of the tasks behind tree items */
+  static taskIds(items) {
+    return items.map((item) => item.task.id);
+  }
+
+  /**
    * A local calendar date (YYYY-MM-DD) the given number of days from today,
    * or from `from` when a test freezes the clock somewhere else
    */

@@ -20,14 +20,7 @@ const { RefreshTarget } = require('../../dist/managers/refreshManager');
 const ENGLISH = TestHelper.ENGLISH;
 
 // The shapes the server answers with (English field names)
-const PROJECT = {
-  id: 'p1',
-  name: 'Website',
-  definition: 'The company site',
-  created_at: '2026-01-01T00:00:00Z',
-  updated_at: '2026-01-02T00:00:00Z',
-  task_count: 2,
-};
+const PROJECT = TestHelper.apiProject();
 
 const TASKS = [
   TestHelper.apiTask('doing-high', {
@@ -53,10 +46,6 @@ const TEMPLATE = {
   sample_values: { steps: 'open the app' },
   active: true,
 };
-
-function taskIds(items) {
-  return items.map((item) => item.task.id);
-}
 
 suite('TreeProviders Test Suite', () => {
   let helper;
@@ -320,7 +309,7 @@ suite('TreeProviders Test Suite', () => {
       const items = await provider.getChildren(doing);
 
       assert(items[0] instanceof TaskTreeViewItem);
-      assert.deepStrictEqual(taskIds(items), ['doing-high', 'doing-low']);
+      assert.deepStrictEqual(TestHelper.taskIds(items), ['doing-high', 'doing-low']);
       assert.strictEqual(items[0].label, 'Write docs');
       assert.strictEqual(items[0].contextValue, 'task');
       assert.strictEqual(items[0].command.command, 'gorev.showTaskDetail');
@@ -334,7 +323,7 @@ suite('TreeProviders Test Suite', () => {
 
       assert.strictEqual(parent.collapsibleState, vscode.TreeItemCollapsibleState.Collapsed);
       const children = await provider.getChildren(parent);
-      assert.deepStrictEqual(taskIds(children), ['child']);
+      assert.deepStrictEqual(TestHelper.taskIds(children), ['child']);
       assert.strictEqual(children[0].collapsibleState, vscode.TreeItemCollapsibleState.None);
       assert.deepStrictEqual(await provider.getChildren(children[0]), []);
     });
@@ -391,7 +380,9 @@ suite('TreeProviders Test Suite', () => {
         groups.map((group) => group.groupKey),
         ['beklemede']
       );
-      assert.deepStrictEqual(taskIds(await provider.getChildren(groups[0])), ['pending']);
+      assert.deepStrictEqual(TestHelper.taskIds(await provider.getChildren(groups[0])), [
+        'pending',
+      ]);
 
       provider.updateFilter({ searchQuery: 'nothing matches' });
       const items = await provider.getChildren();

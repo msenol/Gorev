@@ -7,19 +7,6 @@ const { DragDataType } = require('../../dist/utils/dragDropTypes');
 
 const ENGLISH = TestHelper.ENGLISH;
 
-function task(id, overrides = {}) {
-  return {
-    id,
-    baslik: `Task ${id}`,
-    aciklama: '',
-    durum: 'beklemede',
-    oncelik: 'orta',
-    olusturma_tarihi: '2026-01-01T00:00:00Z',
-    guncelleme_tarihi: '2026-01-01T00:00:00Z',
-    ...overrides,
-  };
-}
-
 function item(gorev, groupKey) {
   return { task: gorev, groupKey, parent: groupKey ? { groupKey } : undefined };
 }
@@ -52,11 +39,11 @@ suite('DragDropController Test Suite', () => {
     test('offers one dragged task under the task mime type', async () => {
       const transfer = new vscode.DataTransfer();
 
-      await controller.handleDrag([item(task('a'), 'beklemede')], transfer, undefined);
+      await controller.handleDrag([item(TestHelper.gorev('a'), 'beklemede')], transfer, undefined);
 
       assert.deepStrictEqual(transfer.get(DragDataType.Task).value, {
         type: DragDataType.Task,
-        task: task('a'),
+        task: TestHelper.gorev('a'),
         sourceGroupKey: 'beklemede',
       });
       assert.strictEqual(transfer.get(DragDataType.Tasks), undefined);
@@ -66,14 +53,14 @@ suite('DragDropController Test Suite', () => {
       const transfer = new vscode.DataTransfer();
 
       await controller.handleDrag(
-        [item(task('a'), 'beklemede'), item(task('b'))],
+        [item(TestHelper.gorev('a'), 'beklemede'), item(TestHelper.gorev('b'))],
         transfer,
         undefined
       );
 
       assert.deepStrictEqual(transfer.get(DragDataType.Tasks).value, {
         type: DragDataType.Tasks,
-        tasks: [task('a'), task('b')],
+        tasks: [TestHelper.gorev('a'), TestHelper.gorev('b')],
         sourceGroupKey: 'beklemede',
       });
       assert.strictEqual(transfer.get(DragDataType.Task), undefined);
@@ -109,14 +96,17 @@ suite('DragDropController Test Suite', () => {
     });
 
     test('accepts a status group while grouping by status', () => {
-      assert.strictEqual(controller.canDrop(STATUS_GROUP, transferWith(task('a'))), true);
+      assert.strictEqual(
+        controller.canDrop(STATUS_GROUP, transferWith(TestHelper.gorev('a'))),
+        true
+      );
     });
 
     test('refuses a group of a grouping it cannot interpret', () => {
       controller.setGroupingStrategy(GroupingStrategy.ByTag);
       try {
         assert.strictEqual(
-          controller.canDrop(item(undefined, 'ui'), transferWith(task('a'))),
+          controller.canDrop(item(undefined, 'ui'), transferWith(TestHelper.gorev('a'))),
           false
         );
       } finally {
@@ -125,12 +115,15 @@ suite('DragDropController Test Suite', () => {
     });
 
     test('accepts a task target and a root task dropped on empty space', () => {
-      assert.strictEqual(controller.canDrop(item(task('b')), transferWith(task('a'))), true);
       assert.strictEqual(
-        controller.canDrop(undefined, transferWith(task('a', { parent_id: 'p' }))),
+        controller.canDrop(item(TestHelper.gorev('b')), transferWith(TestHelper.gorev('a'))),
         true
       );
-      assert.strictEqual(controller.canDrop(undefined, transferWith(task('a'))), false);
+      assert.strictEqual(
+        controller.canDrop(undefined, transferWith(TestHelper.gorev('a', { parent_id: 'p' }))),
+        true
+      );
+      assert.strictEqual(controller.canDrop(undefined, transferWith(TestHelper.gorev('a'))), false);
     });
   });
 
@@ -145,7 +138,11 @@ suite('DragDropController Test Suite', () => {
     test('changes the status of a task dropped on a status group', async () => {
       mockAxios.onPut('/tasks/a').reply(200, { success: true });
 
-      await controller.handleDrop(STATUS_GROUP, await dragged(item(task('a'))), undefined);
+      await controller.handleDrop(
+        STATUS_GROUP,
+        await dragged(item(TestHelper.gorev('a'))),
+        undefined
+      );
 
       assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put')[0][1], { durum: 'devam_ediyor' });
       assert(stubs.showErrorMessage.notCalled);
@@ -155,7 +152,7 @@ suite('DragDropController Test Suite', () => {
     test('does nothing when the task already has the status of the group', async () => {
       await controller.handleDrop(
         STATUS_GROUP,
-        await dragged(item(task('a', { durum: 'devam_ediyor' }))),
+        await dragged(item(TestHelper.gorev('a', { durum: 'devam_ediyor' }))),
         undefined
       );
 
@@ -166,7 +163,11 @@ suite('DragDropController Test Suite', () => {
       mockAxios.onPut('/tasks/a').reply(200, { success: true });
       controller.setGroupingStrategy(GroupingStrategy.ByPriority);
 
-      await controller.handleDrop(PRIORITY_GROUP, await dragged(item(task('a'))), undefined);
+      await controller.handleDrop(
+        PRIORITY_GROUP,
+        await dragged(item(TestHelper.gorev('a'))),
+        undefined
+      );
 
       assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put')[0][1], { oncelik: 'yuksek' });
     });
@@ -177,12 +178,12 @@ suite('DragDropController Test Suite', () => {
 
       await controller.handleDrop(
         PROJECT_GROUP,
-        await dragged(item(task('a', { proje_id: 'p1' }))),
+        await dragged(item(TestHelper.gorev('a', { proje_id: 'p1' }))),
         undefined
       );
       await controller.handleDrop(
         item(undefined, 'no-project'),
-        await dragged(item(task('a', { proje_id: 'p1' }))),
+        await dragged(item(TestHelper.gorev('a', { proje_id: 'p1' }))),
         undefined
       );
 
@@ -201,7 +202,11 @@ suite('DragDropController Test Suite', () => {
     test('does nothing for a group of a grouping it cannot interpret', async () => {
       controller.setGroupingStrategy(GroupingStrategy.ByTag);
 
-      await controller.handleDrop(item(undefined, 'ui'), await dragged(item(task('a'))), undefined);
+      await controller.handleDrop(
+        item(undefined, 'ui'),
+        await dragged(item(TestHelper.gorev('a'))),
+        undefined
+      );
 
       assert.strictEqual(mockAxios.history.put.length, 0);
     });
@@ -210,7 +215,11 @@ suite('DragDropController Test Suite', () => {
       mockAxios.onPut('/tasks/a/parent').reply(200, { success: true });
       stubs.showQuickPick.resolves({ value: 'make_subtask' });
 
-      await controller.handleDrop(item(task('b')), await dragged(item(task('a'))), undefined);
+      await controller.handleDrop(
+        item(TestHelper.gorev('b')),
+        await dragged(item(TestHelper.gorev('a'))),
+        undefined
+      );
 
       const [options] = stubs.showQuickPick.firstCall.args;
       assert.deepStrictEqual(
@@ -230,7 +239,11 @@ suite('DragDropController Test Suite', () => {
       stubs.showQuickPick.onFirstCall().resolves({ value: 'create_dependency' });
       stubs.showQuickPick.onSecondCall().resolves({ value: 'depends_on' });
 
-      await controller.handleDrop(item(task('b')), await dragged(item(task('a'))), undefined);
+      await controller.handleDrop(
+        item(TestHelper.gorev('b')),
+        await dragged(item(TestHelper.gorev('a'))),
+        undefined
+      );
 
       assert.deepStrictEqual(
         stubs.showQuickPick.secondCall.args[0].map((option) => option.value),
@@ -248,7 +261,11 @@ suite('DragDropController Test Suite', () => {
         .reply(400, { error: true, message: 'dairesel bağımlılık' });
       stubs.showQuickPick.resolves({ value: 'make_subtask' });
 
-      await controller.handleDrop(item(task('b')), await dragged(item(task('a'))), undefined);
+      await controller.handleDrop(
+        item(TestHelper.gorev('b')),
+        await dragged(item(TestHelper.gorev('a'))),
+        undefined
+      );
 
       assert(stubs.showErrorMessage.calledOnceWithExactly(ENGLISH['dragDrop.circularDependency']));
     });
@@ -258,7 +275,7 @@ suite('DragDropController Test Suite', () => {
 
       await controller.handleDrop(
         undefined,
-        await dragged(item(task('a', { parent_id: 'b' }))),
+        await dragged(item(TestHelper.gorev('a', { parent_id: 'b' }))),
         undefined
       );
 
@@ -271,7 +288,7 @@ suite('DragDropController Test Suite', () => {
     });
 
     test('a root task dropped on empty space stays as it is', async () => {
-      await controller.handleDrop(undefined, await dragged(item(task('a'))), undefined);
+      await controller.handleDrop(undefined, await dragged(item(TestHelper.gorev('a'))), undefined);
 
       assert.strictEqual(mockAxios.history.put.length, 0);
     });
@@ -279,7 +296,11 @@ suite('DragDropController Test Suite', () => {
     test('refuses to drop a task on itself', async () => {
       stubs.showQuickPick.resolves({ value: 'make_subtask' });
 
-      await controller.handleDrop(item(task('a')), await dragged(item(task('a'))), undefined);
+      await controller.handleDrop(
+        item(TestHelper.gorev('a')),
+        await dragged(item(TestHelper.gorev('a'))),
+        undefined
+      );
 
       assert(stubs.showWarningMessage.calledOnceWithExactly(ENGLISH['dragDrop.cannotSelfDepend']));
       assert.strictEqual(mockAxios.history.put.length, 0);
@@ -288,7 +309,11 @@ suite('DragDropController Test Suite', () => {
     test('shows the error when the change fails', async () => {
       mockAxios.onPut('/tasks/a').reply(500, { error: true, message: 'boom' });
 
-      await controller.handleDrop(STATUS_GROUP, await dragged(item(task('a'))), undefined);
+      await controller.handleDrop(
+        STATUS_GROUP,
+        await dragged(item(TestHelper.gorev('a'))),
+        undefined
+      );
 
       assert(
         stubs.showErrorMessage.calledOnceWithExactly(
@@ -303,7 +328,7 @@ suite('DragDropController Test Suite', () => {
 
       await controller.handleDrop(
         STATUS_GROUP,
-        await dragged(item(task('a')), item(task('b'))),
+        await dragged(item(TestHelper.gorev('a')), item(TestHelper.gorev('b'))),
         undefined
       );
 
@@ -325,7 +350,7 @@ suite('DragDropController Test Suite', () => {
       try {
         const restricted = new DragDropController(client);
         const transfer = new vscode.DataTransfer();
-        await restricted.handleDrag([item(task('a'))], transfer, undefined);
+        await restricted.handleDrag([item(TestHelper.gorev('a'))], transfer, undefined);
 
         assert.strictEqual(restricted.canDrop(STATUS_GROUP, transfer), false);
         await restricted.handleDrop(STATUS_GROUP, transfer, undefined);

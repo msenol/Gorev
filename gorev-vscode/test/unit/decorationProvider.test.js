@@ -7,27 +7,8 @@ const { COLORS } = require('../../dist/utils/constants');
 
 const ENGLISH = TestHelper.ENGLISH;
 
-function isoDate(daysFromToday) {
-  const date = new Date();
-  date.setDate(date.getDate() + daysFromToday);
-  return date.toISOString().slice(0, 10);
-}
-
-function task(overrides = {}) {
-  return {
-    id: 't1',
-    baslik: 'Task',
-    aciklama: '',
-    durum: 'beklemede',
-    oncelik: 'orta',
-    olusturma_tarihi: '2026-01-01T00:00:00Z',
-    guncelleme_tarihi: '2026-01-01T00:00:00Z',
-    ...overrides,
-  };
-}
-
 function decorationFor(provider, overrides) {
-  const gorev = task(overrides);
+  const gorev = TestHelper.gorev('t1', overrides);
   provider.updateTaskDecoration(gorev, new TaskTreeViewItem(gorev, { selectedTasks: new Set() }));
   return provider.provideFileDecoration(vscode.Uri.parse(`gorev:task/${gorev.id}`));
 }
@@ -55,7 +36,7 @@ suite('DecorationProvider Test Suite', () => {
   test('fires a change for the task uri when a decoration is updated', () => {
     const changed = helper.sandbox.stub();
     provider.onDidChangeFileDecorations(changed);
-    const gorev = task();
+    const gorev = TestHelper.gorev('t1');
 
     provider.updateTaskDecoration(gorev, new TaskTreeViewItem(gorev, { selectedTasks: new Set() }));
 
@@ -93,7 +74,7 @@ suite('DecorationProvider Test Suite', () => {
     });
 
     test('an overdue task shows the days overdue in the error color', () => {
-      const decoration = decorationFor(provider, { son_tarih: isoDate(-3) });
+      const decoration = decorationFor(provider, { son_tarih: TestHelper.isoDate(-3) });
 
       assert.strictEqual(
         decoration.badge,
@@ -104,9 +85,9 @@ suite('DecorationProvider Test Suite', () => {
     });
 
     test('a task due today or this week shows when it is due', () => {
-      const today = decorationFor(provider, { son_tarih: isoDate(0) });
-      const nextWeek = decorationFor(provider, { son_tarih: isoDate(4) });
-      const later = decorationFor(provider, { son_tarih: isoDate(21) });
+      const today = decorationFor(provider, { son_tarih: TestHelper.isoDate(0) });
+      const nextWeek = decorationFor(provider, { son_tarih: TestHelper.isoDate(4) });
+      const later = decorationFor(provider, { son_tarih: TestHelper.isoDate(21) });
 
       assert.strictEqual(today.badge, `⚡ 📅 ${ENGLISH['decoration.today']}`);
       assert.strictEqual(today.tooltip.split('\n').pop(), ENGLISH['decoration.dueToday']);
@@ -134,7 +115,12 @@ suite('DecorationProvider Test Suite', () => {
 
     test('subtasks show their completion percentage', () => {
       const decoration = decorationFor(provider, {
-        alt_gorevler: [task({ durum: 'tamamlandi' }), task(), task(), task()],
+        alt_gorevler: [
+          TestHelper.gorev('s1', { durum: 'tamamlandi' }),
+          TestHelper.gorev('s2'),
+          TestHelper.gorev('s3'),
+          TestHelper.gorev('s4'),
+        ],
       });
 
       assert.strictEqual(decoration.badge, '⚡ ◑ 25%');

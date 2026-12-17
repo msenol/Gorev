@@ -9,14 +9,9 @@ const { registerInlineEditCommands } = require('../../dist/commands/inlineEditCo
 const { GorevTreeItem } = require('../../dist/providers/gorevTreeProvider');
 
 function treeItem(id = 't1', baslik = 'Release notes') {
-  return new GorevTreeItem({
-    id,
-    baslik,
-    durum: 'beklemede',
-    oncelik: 'orta',
-    proje_id: 'p1',
-    son_tarih: '2026-06-30',
-  });
+  return new GorevTreeItem(
+    TestHelper.gorev(id, { baslik, proje_id: 'p1', son_tarih: '2026-06-30' })
+  );
 }
 
 suite('InlineEditCommands Test Suite', () => {

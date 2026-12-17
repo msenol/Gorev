@@ -10,21 +10,13 @@ const { GroupingStrategy, SortingCriteria } = require('../../dist/models/treeMod
 const ENGLISH = TestHelper.ENGLISH;
 const { RefreshManager, RefreshTarget } = require('../../dist/managers/refreshManager');
 
-const PROJECT = {
-  id: 'p1',
-  name: 'Website',
-  definition: '',
-  created_at: '2026-01-01T00:00:00Z',
-  task_count: 3,
-};
+const PROJECT = TestHelper.apiProject({ definition: '', task_count: 3 });
 
 const TASKS = [
   TestHelper.apiTask('high', { status: 'devam_ediyor', priority: 'yuksek' }),
   TestHelper.apiTask('low', { status: 'devam_ediyor', priority: 'dusuk' }),
   TestHelper.apiTask('other-project', { project_id: 'p2' }),
 ];
-
-const taskIds = (items) => items.map((item) => item.task.id);
 
 suite('EnhancedGorevTreeProvider Test Suite', () => {
   let helper;
@@ -75,7 +67,7 @@ suite('EnhancedGorevTreeProvider Test Suite', () => {
         ['yuksek']
       );
       assert.strictEqual(groups[0].collapsibleState, vscode.TreeItemCollapsibleState.Expanded);
-      assert.deepStrictEqual(taskIds(await provider.getChildren(groups[0])), ['high']);
+      assert.deepStrictEqual(TestHelper.taskIds(await provider.getChildren(groups[0])), ['high']);
     });
 
     test('names project groups after the project and tells the controller the grouping', async () => {
