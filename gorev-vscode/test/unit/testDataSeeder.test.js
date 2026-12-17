@@ -156,7 +156,9 @@ suite('TestDataSeeder Test Suite', () => {
         100
       );
       assert.strictEqual(progress.report.lastCall.args[0].message, t('testData.completed'));
-      assert.deepStrictEqual(helper.stubs.showInformationMessage.lastCall.args, [t('testData.success')]);
+      assert.deepStrictEqual(helper.stubs.showInformationMessage.lastCall.args, [
+        t('testData.success'),
+      ]);
       assert(helper.stubs.showErrorMessage.notCalled);
     });
 
