@@ -32,6 +32,7 @@ export function debounce<T extends (...args: any[]) => any>(
   let timeoutId: NodeJS.Timeout | undefined;
   let maxTimeoutId: NodeJS.Timeout | undefined;
   let lastCallTime: number | undefined;
+  let lastInvokeTime: number | undefined;
   let lastArgs: Parameters<T> | undefined;
   let result: ReturnType<T> | undefined;
   let isInvoking = false;
@@ -44,13 +45,36 @@ export function debounce<T extends (...args: any[]) => any>(
   function shouldInvoke(time: number): boolean {
     if (lastCallTime === undefined) return true;
     if (time - lastCallTime >= delay) return true;
-    if (maxWait !== undefined && time - lastCallTime >= maxWait) return true;
+    // maxWait counts from the last invocation, so a steady stream of calls
+    // cannot postpone the trailing edge forever
+    if (maxWait !== undefined && lastInvokeTime !== undefined && time - lastInvokeTime >= maxWait) {
+      return true;
+    }
     return false;
+  }
+
+  function resolvePending(value: ReturnType<T>): void {
+    if (resolvePromise) {
+      resolvePromise(value);
+    }
+    resolvePromise = undefined;
+    rejectPromise = undefined;
+    activePromise = undefined;
+  }
+
+  function rejectPending(reason: unknown): void {
+    if (rejectPromise) {
+      rejectPromise(reason);
+    }
+    resolvePromise = undefined;
+    rejectPromise = undefined;
+    activePromise = undefined;
   }
 
   function invokeFunc(): ReturnType<T> {
     const args = lastArgs || ([] as unknown as Parameters<T>);
     lastArgs = undefined;
+    lastInvokeTime = Date.now();
     isInvoking = true;
 
     try {
@@ -65,6 +89,7 @@ export function debounce<T extends (...args: any[]) => any>(
 
   function leadingEdge(): ReturnType<T> | undefined {
     lastCallTime = Date.now();
+    lastInvokeTime = lastCallTime;
 
     if (maxWait !== undefined) {
       maxTimeoutId = setTimeout(timerExpired, maxWait);
@@ -87,20 +112,9 @@ export function debounce<T extends (...args: any[]) => any>(
 
     if (lastArgs) {
       try {
-        const invokeResult = invokeFunc();
-        if (resolvePromise) {
-          resolvePromise(invokeResult);
-          resolvePromise = undefined;
-          rejectPromise = undefined;
-          activePromise = undefined;
-        }
+        resolvePending(invokeFunc());
       } catch (error) {
-        if (rejectPromise) {
-          rejectPromise(error);
-          resolvePromise = undefined;
-          rejectPromise = undefined;
-          activePromise = undefined;
-        }
+        rejectPending(error);
       }
     }
 
@@ -121,12 +135,7 @@ export function debounce<T extends (...args: any[]) => any>(
       maxTimeoutId = undefined;
     }
 
-    if (rejectPromise) {
-      rejectPromise(new Error('Debounced function cancelled'));
-      resolvePromise = undefined;
-      rejectPromise = undefined;
-      activePromise = undefined;
-    }
+    rejectPending(new Error('Debounced function cancelled'));
 
     lastCallTime = undefined;
     lastArgs = undefined;
@@ -139,7 +148,14 @@ export function debounce<T extends (...args: any[]) => any>(
       timeoutId = undefined;
 
       if (lastArgs) {
-        return invokeFunc();
+        try {
+          const invokeResult = invokeFunc();
+          resolvePending(invokeResult);
+          return invokeResult;
+        } catch (error) {
+          rejectPending(error);
+          throw error;
+        }
       }
     }
     return result;
@@ -162,10 +178,11 @@ export function debounce<T extends (...args: any[]) => any>(
     }
 
     // Create new promise for this invocation
-    activePromise = new Promise<ReturnType<T>>((resolve, reject) => {
+    const promise = new Promise<ReturnType<T>>((resolve, reject) => {
       resolvePromise = resolve;
       rejectPromise = reject;
     });
+    activePromise = promise;
 
     if (isInvokeNow) {
       if (timeoutId === undefined) {
@@ -174,30 +191,20 @@ export function debounce<T extends (...args: any[]) => any>(
           if (!immediate && resolvePromise) {
             // For non-immediate mode, we need to wait for trailing edge
             timeoutId = setTimeout(timerExpired, delay);
-          } else if (immediate) {
-            // Immediate mode - resolve right away
-            if (resolvePromise && invokeResult !== undefined) {
-              resolvePromise(invokeResult);
-              resolvePromise = undefined;
-              rejectPromise = undefined;
-              activePromise = undefined;
-            }
+          } else if (immediate && resolvePromise) {
+            // Immediate mode: the call has run, resolve with its result
+            // (undefined for a function that returns nothing)
+            resolvePending(invokeResult as ReturnType<T>);
           }
         } catch (error) {
-          if (rejectPromise) {
-            rejectPromise(error);
-            resolvePromise = undefined;
-            rejectPromise = undefined;
-            activePromise = undefined;
-          }
+          rejectPending(error);
         }
       }
     } else {
       timeoutId = setTimeout(timerExpired, delay);
     }
 
-    // activePromise is always set at line 165, safe to assert
-    return activePromise as Promise<ReturnType<T>>;
+    return promise;
   }
 
   debounced.cancel = cancel;
