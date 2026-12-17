@@ -432,8 +432,6 @@
   "messages.templateListHeader": "## 📋 Task Templates",
   "messages.templateUsageTip": "💡 **Usage:** Use `templateden_gorev_olustur` command with template ID and field values.",
   "messages.noIDEsDetected": "No IDEs detected yet.",
-  "messages.no_tasks_found": "No tasks found",
-  "messages.tasks_found_count": "{{.Count}} tasks found",
   "common.validation.required": "{{.Param}} parameter is required",
   "common.validation.required_array": "{{.Param}} parameter is required and must be array",
   "common.validation.required_object": "{{.Param}} parameter is required and must be an object",

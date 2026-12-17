@@ -277,38 +277,6 @@ func TestErrorFormatter(t *testing.T) {
 	})
 }
 
-// TestResponseBuilder tests the ResponseBuilder helper functions
-func TestResponseBuilder(t *testing.T) {
-	// Setup i18n for testing
-	err := i18n.Initialize("tr")
-	require.NoError(t, err)
-
-	builder := NewResponseBuilder()
-
-	t.Run("NewResponseBuilder", func(t *testing.T) {
-		assert.NotNil(t, builder)
-		assert.NotNil(t, builder.formatter)
-	})
-
-	t.Run("BuildMarkdownTaskDetail", func(t *testing.T) {
-		result := builder.BuildMarkdownTaskDetail(nil)
-		assert.Equal(t, "# Task Detail\n\nTask details would be formatted here.", result)
-	})
-
-	t.Run("BuildTaskList - empty list", func(t *testing.T) {
-		result := builder.BuildTaskList([]interface{}{}, "Görev Listesi")
-		assert.Contains(t, result, "## Görev Listesi")
-		assert.Contains(t, result, "Görev bulunamadı")
-	})
-
-	t.Run("BuildTaskList - with tasks", func(t *testing.T) {
-		tasks := []interface{}{"task1", "task2"}
-		result := builder.BuildTaskList(tasks, "Görev Listesi")
-		assert.Contains(t, result, "## Görev Listesi")
-		assert.Contains(t, result, "2 görev bulundu")
-	})
-}
-
 // TestCommonValidators tests the CommonValidators helper functions
 func TestCommonValidators(t *testing.T) {
 	// Setup i18n for testing
@@ -524,7 +492,6 @@ func TestToolHelpers(t *testing.T) {
 		assert.NotNil(t, helpers.Validator)
 		assert.NotNil(t, helpers.Formatter)
 		assert.NotNil(t, helpers.ErrorFormatter)
-		assert.NotNil(t, helpers.ResponseBuilder)
 	})
 
 	t.Run("ToolHelpers integration", func(t *testing.T) {

@@ -458,8 +458,6 @@
     "templateListHeader": "## 📋 Task Templates",
     "templateUsageTip": "💡 **Usage:** Use `templateden_gorev_olustur` command with template ID and field values.",
     "noIDEsDetected": "No IDEs detected yet.",
-    "no_tasks_found": "No tasks found",
-    "tasks_found_count": "{{.Count}} tasks found",
     "filterProfileSaved": "✅ Filter profile saved: {{.Name}} (ID: {{.ID}})",
     "filterProfileLoaded": "✅ Filter profile loaded: {{.Name}} (ID: {{.ID}})",
     "filterProfileDeleted": "✅ Filter profile deleted: {{.Name}} (ID: {{.ID}})",

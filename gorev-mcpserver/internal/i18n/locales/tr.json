@@ -457,8 +457,6 @@
     "templateListHeader": "## 📋 Görev Template'leri",
     "templateUsageTip": "💡 **Kullanım:** `templateden_gorev_olustur` komutunu template ID'si ve alan değerleriyle kullanın.",
     "noIDEsDetected": "Henüz IDE algılanamadı.",
-    "no_tasks_found": "Görev bulunamadı",
-    "tasks_found_count": "{{.Count}} görev bulundu",
     "filterProfileSaved": "✅ Filtre profili kaydedildi: {{.Name}} (ID: {{.ID}})",
     "filterProfileLoaded": "✅ Filtre profili yüklendi: {{.Name}} (ID: {{.ID}})",
     "filterProfileDeleted": "✅ Filtre profili silindi: {{.Name}} (ID: {{.ID}})",

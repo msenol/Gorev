@@ -431,8 +431,6 @@
   "messages.templateListHeader": "## 📋 Görev Template'leri",
   "messages.templateUsageTip": "💡 **Kullanım:** `templateden_gorev_olustur` komutunu template ID'si ve alan değerleriyle kullanın.",
   "messages.noIDEsDetected": "Henüz IDE algılanamadı.",
-  "messages.no_tasks_found": "Görev bulunamadı",
-  "messages.tasks_found_count": "{{.Count}} görev bulundu",
   "display.noIDEsDetected": "Henüz IDE algılanamadı.",
   "common.validation.required": "{{.Param}} parametresi gerekli",
   "common.validation.required_array": "{{.Param}} parametresi gerekli ve dizi olmalı",

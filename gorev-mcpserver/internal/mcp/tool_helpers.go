@@ -178,47 +178,6 @@ func (ef *ErrorFormatter) FormatValidationError(message string) *mcp.CallToolRes
 	}))
 }
 
-// ResponseBuilder helps build consistent response formats
-type ResponseBuilder struct {
-	formatter *TaskFormatter
-}
-
-// NewResponseBuilder creates a new response builder
-func NewResponseBuilder() *ResponseBuilder {
-	return &ResponseBuilder{
-		formatter: NewTaskFormatter(),
-	}
-}
-
-// BuildMarkdownTaskDetail builds detailed task information in markdown
-func (rb *ResponseBuilder) BuildMarkdownTaskDetail(task interface{}) string {
-	// This would be implemented based on the Gorev struct
-	// For now, returning a placeholder
-	return "# Task Detail\n\nTask details would be formatted here."
-}
-
-// BuildTaskList builds a formatted task list
-func (rb *ResponseBuilder) BuildTaskList(tasks []interface{}, title string) string {
-	var result strings.Builder
-
-	if title != "" {
-		fmt.Fprintf(&result, "## %s\n\n", title)
-	}
-
-	if len(tasks) == 0 {
-		result.WriteString(i18n.T("messages.no_tasks_found", nil) + "\n")
-		return result.String()
-	}
-
-	result.WriteString(i18n.T("messages.tasks_found_count", map[string]interface{}{
-		"Count": len(tasks),
-	}) + "\n\n")
-
-	// Task formatting would be implemented here based on task structure
-
-	return result.String()
-}
-
 // CommonValidators contains common validation logic
 type CommonValidators struct {
 	paramValidator *ParameterValidator
@@ -307,19 +266,17 @@ func (cv *CommonValidators) ValidateOptionalString(params map[string]interface{}
 
 // ToolHelpers provides common functionality for handlers
 type ToolHelpers struct {
-	Validator       *CommonValidators
-	Formatter       *TaskFormatter
-	ErrorFormatter  *ErrorFormatter
-	ResponseBuilder *ResponseBuilder
+	Validator      *CommonValidators
+	Formatter      *TaskFormatter
+	ErrorFormatter *ErrorFormatter
 }
 
 // NewToolHelpers creates a new tool helpers instance
 func NewToolHelpers() *ToolHelpers {
 	return &ToolHelpers{
-		Validator:       NewCommonValidators(),
-		Formatter:       NewTaskFormatter(),
-		ErrorFormatter:  NewErrorFormatter(),
-		ResponseBuilder: NewResponseBuilder(),
+		Validator:      NewCommonValidators(),
+		Formatter:      NewTaskFormatter(),
+		ErrorFormatter: NewErrorFormatter(),
 	}
 }
 
