@@ -25,7 +25,7 @@ to contribute to the Gorev project.
 - Go 1.23 or higher
 - Git
 - Make (optional, for Makefile usage)
-- golangci-lint (for code quality)
+- `golangci-lint` (for code quality)
 - Docker (optional, for container tests)
 
 ### Installation Steps
@@ -71,7 +71,7 @@ go test ./...
 #### GoLand/IntelliJ
 
 - Go Modules support: Enable
-- GOROOT: System Go installation
+- `GOROOT`: System Go installation
 - Run gofmt on save: Enable
 
 ## Project Structure

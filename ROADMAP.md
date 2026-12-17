@@ -6,7 +6,7 @@ This roadmap outlines the planned development path for the Gorev task management
 
 ### High Priority
 
-#### 1. 🔍 Test Coverage Improvement (Target 95%) - Geçici olarak durdurldu
+#### 1. 🔍 Test Coverage Improvement (Target 95%) - Geçici olarak durduruldu
 
 **Status:** Pending  
 **Description:** Expand test suite for both modules to achieve 95% coverage and implement E2E testing.
@@ -43,7 +43,7 @@ This roadmap outlines the planned development path for the Gorev task management
 - ✅ Thread-safe concurrent access with comprehensive error handling
 - ✅ Complete i18n support for all search-related messages (28+ keys)
 - ✅ NULL value handling for database nullable fields (parent_id, proje_id)
-- ✅ Type safety fixes in MCP handlers (FilterProfile struct fields)
+- ✅ Type safety fixes in MCP handlers (`FilterProfile` `struct` fields)
 - ✅ All tests passing with proper implementation (no t.Skip usage)
 - ✅ Build verification and clean compilation
 - 🔲 Command Palette integration (VS Code extension enhancement - future)
@@ -173,7 +173,7 @@ This roadmap outlines the planned development path for the Gorev task management
 
 **Components:**
 
-- Code quality checks (golangci-lint, ESLint, gosec, Snyk)
+- Code quality checks (`golangci-lint`, ESLint, `gosec`, Snyk)
 - Automated testing (unit, integration, E2E)
 - Multi-platform builds (Linux, macOS, Windows)
 - Release automation (semantic versioning, changelog)

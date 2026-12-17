@@ -149,34 +149,34 @@ gorev task-detail <task-id>
 
 | Table | Old Field Name (TR) | New Field Name (EN) |
 |-------|-------------------|-------------------|
-| **gorevler** | baslik | title |
-| | aciklama | description |
-| | durum | status |
-| | oncelik | priority |
-| | proje_id | project_id |
-| | olusturma_tarih | created_at |
-| | guncelleme_tarih | updated_at |
-| | son_tarih | due_date |
-| **projeler** | isim | name |
-| | tanim | definition |
-| | olusturma_tarih | created_at |
-| | guncelleme_tarih | updated_at |
-| **etiketler** | isim | name |
-| **gorev_etiketleri** | gorev_id | task_id |
-| | etiket_id | tag_id |
-| **baglantilar** | kaynak_id | source_id |
-| | hedef_id | target_id |
-| | baglanti_tip | connection_type |
-| **gorev_templateleri** | isim | name |
-| | tanim | definition |
-| | varsayilan_baslik | default_title |
-| | aciklama_template | description_template |
-| | ornek_degerler | sample_values |
-| | kategori | category |
-| | aktif | active |
-| | alanlar | fields |
-| **ai_interactions** | gorev_id | task_id |
-| **aktif_proje** | proje_id | project_id |
+| **`gorevler`** | `baslik` | `title` |
+| | `aciklama` | `description` |
+| | `durum` | `status` |
+| | `oncelik` | `priority` |
+| | `proje_id` | `project_id` |
+| | `olusturma_tarih` | `created_at` |
+| | `guncelleme_tarih` | `updated_at` |
+| | `son_tarih` | `due_date` |
+| **`projeler`** | `isim` | `name` |
+| | `tanim` | `definition` |
+| | `olusturma_tarih` | `created_at` |
+| | `guncelleme_tarih` | `updated_at` |
+| **`etiketler`** | `isim` | `name` |
+| **`gorev_etiketleri`** | `gorev_id` | `task_id` |
+| | `etiket_id` | `tag_id` |
+| **`baglantilar`** | `kaynak_id` | `source_id` |
+| | `hedef_id` | `target_id` |
+| | `baglanti_tip` | `connection_type` |
+| **`gorev_templateleri`** | `isim` | `name` |
+| | `tanim` | `definition` |
+| | `varsayilan_baslik` | `default_title` |
+| | `aciklama_template` | `description_template` |
+| | `ornek_degerler` | `sample_values` |
+| | `kategori` | `category` |
+| | `aktif` | `active` |
+| | `alanlar` | `fields` |
+| **`ai_interactions`** | `gorev_id` | `task_id` |
+| **`aktif_proje`** | `proje_id` | `project_id` |
 
 ---
 

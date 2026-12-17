@@ -330,7 +330,7 @@ Eğer `ENOENT: spawn npx` hatası alıyorsanız:
    ```
 
 2. **Node.js kurulumunu yapın:**
-   - [Node.js websitesinden](https://nodejs.org/) LTS sürümü indirin
+   - [Node.js web sitesinden](https://nodejs.org/) LTS sürümü indirin
    - Installer'ı çalıştırırken "Add to PATH" seçeneğini işaretleyin
    - Kurulum sonrası bilgisayarı yeniden başlatın
 
@@ -692,7 +692,7 @@ gorev/
 
 - Go 1.23+
 - Make (opsiyonel)
-- golangci-lint (kod kalitesi için)
+- `golangci-lint` (kod kalitesi için)
 
 ### Komutlar
 

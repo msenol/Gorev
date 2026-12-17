@@ -964,7 +964,8 @@ Doğal dil sorgularını işler ve çalıştırır.
    - Test sonucu: %100 başarı (tek filtre 8 sonuç, çoklu filtre 4 sonuç, etiket 21 sonuç)
 
 4. **VS Code Tree View** ⭐ - Bağımlılık sayaçları düzeltildi
-   - `omitempty` JSON tag'leri kaldırıldı (bagimli_gorev_sayisi, tamamlanmamis_bagimlilik_sayisi, bu_goreve_bagimli_sayisi)
+   - `omitempty` JSON tag'leri kaldırıldı (`bagimli_gorev_sayisi`, `tamamlanmamis_bagimlilik_sayisi`,
+      `bu_goreve_bagimli_sayisi`)
    - Bağımlılık göstergeleri (🔒/🔓/🔗) artık doğru görüntüleniyor
 
 **Performans Metrikleri:**
@@ -1192,7 +1193,7 @@ AI yapılandırmasını kaydeder (provider, API key, model).
 
 **Parametreler:**
 
-- `provider` (string, gerekli): AI sağlayıcısı (openrouter, openai, anthropic, etc.)
+- `provider` (string, gerekli): AI sağlayıcısı (`openrouter`, `openai`, `anthropic`, etc.)
 - `api_key` (string, gerekli): API anahtarı
 - `model` (string, opsiyonel): Model adı (varsayılan: `openai/gpt-4o-mini`)
 

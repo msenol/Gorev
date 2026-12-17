@@ -72,7 +72,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `docs/api/rest-api-reference.md` is rewritten from the answers of a running server:
   English field names, both field name conventions, paging, the error shapes, and the
   endpoints that were missing. `cspell.json` learns the Turkish field names of the API.
-- `make lint` reports nothing. It reported 673 findings; the output caps of golangci-lint
+- `make lint` reports nothing. It reported 673 findings; the output caps of `golangci-lint`
   (50 per linter, 3 per message) showed about 100 of them, and `.golangci.yml` removes the
   caps. Unchecked errors are handled, and code without a caller is gone: `ensureDaemonRunning`,
   `stopDaemon`, `getDaemonStatus`, `Proxy.unregisterClient` and two methods of
@@ -203,8 +203,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Files: `gorev-web/src/components/TaskList.tsx`, `gorev-web/src/components/TaskCard.tsx`, `gorev-web/src/components/Header.tsx`
 
 - **Database Schema: Workspace ID Support** (migration 000013): Multi-tenant isolation for centralized mode
-  - Added `workspace_id` column to all 10 core tables (gorevler, projeler, baglantilar, etiketler, gorev_templateleri,
-    ai_interactions, ai_context, aktif_proje, filter_profiles, search_history)
+  - Added `workspace_id` column to all 10 core tables (`gorevler`, `projeler`, `baglantilar`, `etiketler`,
+    `gorev_templateleri`, `ai_interactions`, `ai_context`, `aktif_proje`, `filter_profiles`, `search_history`)
   - Created indexes for efficient workspace filtering on all tables
   - Added composite indexes for common queries (workspace+status, workspace+project)
   - Enables multi-workspace support in centralized Docker deployments
@@ -568,7 +568,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### 📊 Enhanced Backend Data Models
 
-- **Proje.GorevSayisi** field for accurate task count tracking
+- **`Proje.GorevSayisi`** field for accurate task count tracking
 - **Gorev.AltGorevler** subtask array automatically populated in API responses
 - **Dependency count fields** in task responses:
   - `bagimli_gorev_sayisi` - Total dependencies
@@ -767,7 +767,8 @@ None - All changes are additive. Existing functionality remains unchanged.
 - **Migration State Repair**: Fixed "table already exists" errors in NPX package environments
   - **Root Cause**: Existing databases had tables but missing migration state records
   - **Solution**: Added `repairMigrationStateIfNeeded()` function to auto-detect and repair migration state
-  - **Implementation**: Checks for existing core tables (projeler, gorevler, baglantilar) and reconstructs migration history
+  - **Implementation**: Checks for existing core tables (`projeler`, `gorevler`, `baglantilar`) and
+    reconstructs migration history
   - **Safety**: Non-destructive repair that only adds missing migration records
   - **User Impact**: NPX package now works seamlessly with existing databases
 
@@ -1119,7 +1120,7 @@ None - All changes are additive. Existing functionality remains unchanged.
 
 ### 📚 Added - Comprehensive Documentation
 
-- **Turkish Documentation Suite**: Complete Turkish docs (kurulum.md, kullanim.md, mcp-araclari.md)
+- **Turkish Documentation Suite**: Complete Turkish docs (`kurulum.md`, `kullanim.md`, `mcp-araclari.md`)
 - **Documentation Standardization**: All docs updated to v0.15.4
 - **NPX Installation Guides**: Updated installation instructions for all MCP clients
 - **Go Version Standardization**: Updated to Go 1.23+ across all documentation
@@ -1142,7 +1143,7 @@ None - All changes are additive. Existing functionality remains unchanged.
 ### Added
 
 - **New Testing Package**: `internal/testing/helpers.go` with standardized test infrastructure
-  - `TestDatabaseConfig` struct for unified database configuration
+  - `TestDatabaseConfig` `struct` for unified database configuration
   - `SetupTestEnvironmentWithConfig()` centralized helper function
   - `DefaultTestDatabaseConfig()` with sensible defaults
   - Support for memory DB, temp files, custom paths, migrations, templates, i18n

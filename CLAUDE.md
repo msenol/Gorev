@@ -280,7 +280,7 @@ cd gorev-vscode && rm -rf out/         # Extension only
 - **Architecture Details**: Project structure above + clean architecture pattern
 - **Database Migrations**: @internal/veri/migrations/ (including FTS5 migration 000010)
 - **Testing Guide**: DRY patterns, table-driven tests, 90%+ server coverage, 100% extension coverage
-- **Version Management**: Build-time injection via Makefile LDFLAGS
+- **Version Management**: Build-time injection via Makefile `LDFLAGS`
 - **Advanced Search Documentation**: SearchEngine, FilterProfileManager, NLP integration
 
 ---

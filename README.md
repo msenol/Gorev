@@ -567,7 +567,7 @@ gorev/
 
 - Go 1.23+
 - Make (optional)
-- golangci-lint (for code quality)
+- `golangci-lint` (for code quality)
 
 ### Commands
 

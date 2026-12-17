@@ -175,7 +175,7 @@ go test ./internal/mcp/... -run TestHandlerName
 
 **File:** `internal/mcp/tool_helpers.go`
 
-Similar pattern to handlers, but methods on `ToolHelpers` struct:
+Similar pattern to handlers, but methods on `ToolHelpers` `struct`:
 
 ```go
 // BEFORE:

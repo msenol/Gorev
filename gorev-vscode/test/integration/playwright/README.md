@@ -291,7 +291,7 @@ Videos are automatically recorded and saved to `test-results/` when tests fail.
 
 ## Best Practices
 
-1. **Use data-testid attributes** for reliable element selection
+1. **Use `data-testid` attributes** for reliable element selection
 2. **Test user workflows**, not just individual components
 3. **Mock external dependencies** (API, database)
 4. **Clean up test data** in `afterEach` or `afterAll` hooks
