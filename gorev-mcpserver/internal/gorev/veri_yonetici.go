@@ -983,6 +983,20 @@ func (vy *VeriYonetici) ProjeKaydet(ctx context.Context, proje *Proje) error {
 	return err
 }
 
+// ProjeGuncelle updates a project with the given one: its name, its definition and
+// the time of its last change. Its ID, its workspace and the time of its creation
+// stay as they are.
+func (vy *VeriYonetici) ProjeGuncelle(ctx context.Context, proje *Proje) error {
+	sorgu := `UPDATE projeler SET name = ?, definition = ?, updated_at = ? WHERE id = ?`
+
+	_, err := vy.db.Exec(sorgu, proje.Name, proje.Definition, proje.UpdatedAt, proje.ID)
+	if err != nil {
+		return errors.New(i18n.TUpdateFailed(i18n.FromContext(ctx), "project", err))
+	}
+
+	return nil
+}
+
 func (vy *VeriYonetici) ProjeGetir(ctx context.Context, id string) (*Proje, error) {
 	sorgu := `SELECT id, name, definition, created_at, updated_at
 	          FROM projeler WHERE id = ?`

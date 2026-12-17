@@ -635,6 +635,11 @@ func (m *MockVeriYonetici) ProjeKaydet(ctx context.Context, proje *Proje) error 
 	return nil
 }
 
+func (m *MockVeriYonetici) ProjeGuncelle(ctx context.Context, proje *Proje) error {
+	m.projeler[proje.ID] = proje
+	return nil
+}
+
 func (m *MockVeriYonetici) ProjeGetir(ctx context.Context, id string) (*Proje, error) {
 	if m.shouldFailProjeGetir {
 		return nil, errors.New("mock error: proje getir failed")
@@ -805,6 +810,10 @@ func (m *MockVeriYonetici) BaglantilariGetir(ctx context.Context, gorevID string
 
 // Template mock methods
 func (m *MockVeriYonetici) TemplateOlustur(ctx context.Context, template *GorevTemplate) error {
+	return nil
+}
+
+func (m *MockVeriYonetici) TemplateGuncelle(ctx context.Context, template *GorevTemplate) error {
 	return nil
 }
 

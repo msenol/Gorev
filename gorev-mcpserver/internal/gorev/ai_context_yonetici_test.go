@@ -80,6 +80,11 @@ func (m *MockVeriYoneticiAI) ProjeKaydet(ctx context.Context, proje *Proje) erro
 	return args.Error(0)
 }
 
+func (m *MockVeriYoneticiAI) ProjeGuncelle(ctx context.Context, proje *Proje) error {
+	args := m.Called(proje)
+	return args.Error(0)
+}
+
 func (m *MockVeriYoneticiAI) ProjeGetir(ctx context.Context, id string) (*Proje, error) {
 	args := m.Called(id)
 	if args.Get(0) == nil {
@@ -233,6 +238,11 @@ func (m *MockVeriYoneticiAI) DaireBagimliligiKontrolEt(ctx context.Context, gore
 }
 
 func (m *MockVeriYoneticiAI) TemplateOlustur(ctx context.Context, template *GorevTemplate) error {
+	args := m.Called(template)
+	return args.Error(0)
+}
+
+func (m *MockVeriYoneticiAI) TemplateGuncelle(ctx context.Context, template *GorevTemplate) error {
 	args := m.Called(template)
 	return args.Error(0)
 }

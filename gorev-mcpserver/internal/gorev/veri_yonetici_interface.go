@@ -14,6 +14,7 @@ type VeriYoneticiInterface interface {
 	GorevGuncelle(ctx context.Context, taskID string, params interface{}) error
 	GorevSil(ctx context.Context, id string) error
 	ProjeKaydet(ctx context.Context, proje *Proje) error
+	ProjeGuncelle(ctx context.Context, proje *Proje) error
 	ProjeGetir(ctx context.Context, id string) (*Proje, error)
 	ProjeleriGetir(ctx context.Context) ([]*Proje, error)
 	ProjeGorevleriGetir(ctx context.Context, projeID string) ([]*Gorev, error)
@@ -29,6 +30,7 @@ type VeriYoneticiInterface interface {
 	EtiketleriGetirVeyaOlustur(ctx context.Context, isimler []string) ([]*Etiket, error)
 	GorevEtiketleriniAyarla(ctx context.Context, gorevID string, etiketler []*Etiket) error
 	TemplateOlustur(ctx context.Context, template *GorevTemplate) error
+	TemplateGuncelle(ctx context.Context, template *GorevTemplate) error
 	TemplateListele(ctx context.Context, kategori string) ([]*GorevTemplate, error)
 	TemplateGetir(ctx context.Context, templateID string) (*GorevTemplate, error)
 	TemplateAliasIleGetir(ctx context.Context, alias string) (*GorevTemplate, error)

@@ -13,44 +13,77 @@ import (
 	"github.com/msenol/gorev/internal/i18n"
 )
 
-// TemplateOlustur yeni bir görev template'i oluşturur
-func (vy *VeriYonetici) TemplateOlustur(ctx context.Context, template *GorevTemplate) error {
-	template.ID = uuid.New().String()
-
-	// Alanları JSON'a çevir
+// templateDegerleri encodes the two JSON columns of a template and fills what a
+// template leaves open with its defaults: its language is Turkish, and a template
+// without a base template is the base of its own group. The template is changed in
+// place, so the defaults are part of it afterwards.
+func templateDegerleri(template *GorevTemplate) (alanlar, ornekDegerler string, err error) {
 	alanlarJSON, err := json.Marshal(template.Fields)
 	if err != nil {
-		return errors.New(i18n.T("error.fieldsJsonFailed", map[string]interface{}{"Error": err}))
+		return "", "", errors.New(i18n.T("error.fieldsJsonFailed", map[string]interface{}{"Error": err}))
 	}
 
-	// Örnek değerleri JSON'a çevir
 	ornekDegerlerJSON, err := json.Marshal(template.SampleValues)
 	if err != nil {
-		return errors.New(i18n.T("error.exampleValuesJsonFailed", map[string]interface{}{"Error": err}))
+		return "", "", errors.New(i18n.T("error.exampleValuesJsonFailed", map[string]interface{}{"Error": err}))
+	}
+
+	if template.LanguageCode == "" {
+		template.LanguageCode = "tr"
+	}
+	if template.BaseTemplateID == nil {
+		template.BaseTemplateID = &template.ID
+	}
+
+	return string(alanlarJSON), string(ornekDegerlerJSON), nil
+}
+
+// TemplateOlustur stores a template under its ID; a template without one gets a new ID
+func (vy *VeriYonetici) TemplateOlustur(ctx context.Context, template *GorevTemplate) error {
+	if template.ID == "" {
+		template.ID = uuid.New().String()
+	}
+
+	alanlar, ornekDegerler, err := templateDegerleri(template)
+	if err != nil {
+		return err
 	}
 
 	sorgu := `INSERT INTO gorev_templateleri
 		(id, name, definition, alias, default_title, description_template, fields, sample_values, category, active, language_code, base_template_id)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
-	// Ensure required fields have defaults
-	languageCode := template.LanguageCode
-	if languageCode == "" {
-		languageCode = "tr"
-	}
-
-	baseTemplateID := template.BaseTemplateID
-	if baseTemplateID == nil {
-		baseTemplateID = &template.ID
-	}
-
 	_, err = vy.db.Exec(sorgu, template.ID, template.Name, template.Definition, template.Alias,
 		template.DefaultTitle, template.DescriptionTemplate,
-		string(alanlarJSON), string(ornekDegerlerJSON), template.Category, template.Active,
-		languageCode, baseTemplateID)
+		alanlar, ornekDegerler, template.Category, template.Active,
+		template.LanguageCode, template.BaseTemplateID)
 
 	if err != nil {
 		return errors.New(i18n.TCreateFailed(i18n.FromContext(ctx), "template", err))
+	}
+
+	return nil
+}
+
+// TemplateGuncelle updates a template with the given one; its ID stays as it is
+func (vy *VeriYonetici) TemplateGuncelle(ctx context.Context, template *GorevTemplate) error {
+	alanlar, ornekDegerler, err := templateDegerleri(template)
+	if err != nil {
+		return err
+	}
+
+	sorgu := `UPDATE gorev_templateleri
+		SET name = ?, definition = ?, alias = ?, default_title = ?, description_template = ?,
+			fields = ?, sample_values = ?, category = ?, active = ?, language_code = ?, base_template_id = ?
+		WHERE id = ?`
+
+	_, err = vy.db.Exec(sorgu, template.Name, template.Definition, template.Alias,
+		template.DefaultTitle, template.DescriptionTemplate,
+		alanlar, ornekDegerler, template.Category, template.Active,
+		template.LanguageCode, template.BaseTemplateID, template.ID)
+
+	if err != nil {
+		return errors.New(i18n.TUpdateFailed(i18n.FromContext(ctx), "template", err))
 	}
 
 	return nil
