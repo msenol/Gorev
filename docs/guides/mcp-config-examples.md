@@ -278,7 +278,7 @@ Gorev provides **41 MCP tools** across 10 categories:
 - **File Watching**: 4 tools
 - **Reporting**: 1 tool
 
-**Full documentation**: See [MCP Tools Reference](../tr/mcp-araclari.md)
+**Full documentation**: See [MCP Tools Reference](../api/MCP_TOOLS_REFERENCE.md)
 
 ---
 

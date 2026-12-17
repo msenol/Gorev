@@ -542,6 +542,6 @@ The Gorev v0.14.0 documentation has achieved **exceptional quality standards** a
 
 ---
 
-**[📊 View Full Quality Report](#) | [📈 Quality Metrics Dashboard](#) | [🔧 Improvement Roadmap](#)**
+**📊 View Full Quality Report | 📈 Quality Metrics Dashboard | 🔧 Improvement Roadmap**
 
 </div>

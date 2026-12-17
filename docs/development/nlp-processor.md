@@ -955,9 +955,3 @@ The NLP Processor represents a significant advancement in Gorev's natural langua
 Made with ❤️ by the Gorev Team | Enhanced by Claude (Anthropic)
 
 </div>
-
----
-
-<function_calls>
-<invoke name="mark_todo_as_done">
-<parameter name="todo_ids">["3b24005e-b9ed-4313-b5d2-a86898bf0eb3"]

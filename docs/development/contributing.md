@@ -500,7 +500,7 @@ func TestXXX(t *testing.T) {
    }
    ```
 
-4. **Update documentation** in `docs/tr/mcp-araclari.md` and `docs/api/MCP_TOOLS_REFERENCE.md`
+4. **Update documentation** in `docs/api/MCP_TOOLS_REFERENCE.md`
 
 5. **Run tests and verify**:
 

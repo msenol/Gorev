@@ -486,7 +486,7 @@ Some tools return structured data for programmatic use:
 
 ## 📚 Related Documentation
 
-- **[MCP Tools Turkish Reference](../tr/mcp-araclari.md)** - Detailed Turkish documentation
+- **[MCP Tools Reference](MCP_TOOLS_REFERENCE.md)** - Detailed tool documentation
 - **[Usage Guide](../guides/user/usage.md)** - Basic usage patterns
 - **[Architecture Guide](../architecture/technical-specification-v2.md)** - System architecture
 - **[Development Guide](../development/contributing.md)** - Contributing guidelines

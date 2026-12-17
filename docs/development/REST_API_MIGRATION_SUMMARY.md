@@ -318,7 +318,7 @@ TreeView Providers
 - [REST API Reference](../api/rest-api-reference.md)
 - [VS Code Migration Guide](vscode-api-migration.md)
 - [Web UI Development Guide](web-ui-development.md)
-- [MCP Tools Reference](../tr/mcp-araclari.md)
+- [MCP Tools Reference](../api/MCP_TOOLS_REFERENCE.md)
 
 ## 🤝 Contributors
 

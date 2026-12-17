@@ -3,8 +3,8 @@
 Gorev'in sağladığı 48 MCP tool'unun detaylı açıklaması.
 
 > ⚠️ **BREAKING CHANGE (v0.10.0)**: `gorev_olustur` artık kullanılamaz! Template kullanımı zorunludur. Detaylar için [templateden_gorev_olustur](#templateden_gorev_olustur) bölümüne bakın.
-
-> **Not**: AI Context Management araçları için [AI MCP Araçları Dokümantasyonu](../../tr/mcp-araclari-ai.md)'na bakın.
+>
+> **Not**: AI Context Management araçları için [AI MCP Araçları Dokümantasyonu](../features/ai-context-management.md)'na bakın.
 
 ## 📋 Araç Listesi
 
@@ -51,7 +51,7 @@ Gorev'in sağladığı 48 MCP tool'unun detaylı açıklaması.
 5. [gorev_batch_update](#ai-araçları) - Toplu görev güncelleme
 6. [gorev_nlp_query](#ai-araçları) - Doğal dil ile görev arama
 
-> **Detaylı bilgi için**: [AI MCP Araçları Dokümantasyonu](../../tr/mcp-araclari-ai.md)
+> **Detaylı bilgi için**: [AI MCP Araçları Dokümantasyonu](../features/ai-context-management.md)
 
 ---
 
@@ -807,10 +807,10 @@ Görevler arası bağımlılık oluşturur. Bir görevin başka bir göreve bağ
 
 ### Planlanan Araçlar
 
-1. <s>**gorev_bagla** - Görevler arası bağımlılık oluşturma</s> ✅ Eklendi (gorev_bagimlilik_ekle)
+1. ~~**gorev_bagla** - Görevler arası bağımlılık oluşturma~~ ✅ Eklendi (gorev_bagimlilik_ekle)
 2. **gorev_ara** - Görevlerde arama yapma
 3. **gorev_filtrele** - Çoklu kriterlere göre filtreleme
-4. <s>**gorev_etiketle** - Görevlere etiket ekleme</s> ✅ Eklendi (gorev_olustur ile)
+4. ~~**gorev_etiketle** - Görevlere etiket ekleme~~ ✅ Eklendi (gorev_olustur ile)
 5. **gorev_not_ekle** - Göreve not/yorum ekleme
 6. **proje_sil** - Proje silme (görevleriyle birlikte)
 7. **rapor_olustur** - Detaylı proje raporları
@@ -956,5 +956,5 @@ Bir görevin tüm hiyerarşisini (üst görevler ve alt görevler) gösterir.
 ## 📚 İlgili Dokümantasyon
 
 - [Kullanım Kılavuzu](usage.md) - Pratik kullanım örnekleri
-- [Örnekler](../../tr/ornekler.md) - Gerçek dünya senaryoları
+- [Örnekler](../../examples/quick-start-examples.md) - Gerçek dünya senaryoları
 - [API Referansı](../../api/reference.md) - Programatik erişim
