@@ -105,12 +105,12 @@ export class TestDataSeeder {
           await this.createAdditionalTemplateExamples(projectIds);
 
           // 8. Bazı görevleri tamamla
-          progress.report({ increment: 10, message: t('testData.updatingStatuses') });
+          progress.report({ increment: 5, message: t('testData.updatingStatuses') });
           await this.updateSomeTaskStatuses(taskIds);
 
           // Note: AI context tools are MCP-only, skipped for VS Code extension testing
 
-          progress.report({ increment: 10, message: t('testData.completed') });
+          progress.report({ increment: 5, message: t('testData.completed') });
         }
       );
 
