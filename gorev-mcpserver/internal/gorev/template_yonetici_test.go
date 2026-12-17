@@ -78,3 +78,48 @@ func TestTemplateOperationsSimple(t *testing.T) {
 		t.Logf("Successfully created %d default templates", len(templates))
 	})
 }
+
+// TestTemplateAliasVeDilIleGetir checks that a template is found by its alias in
+// its language, also when it is not active, while TemplateAliasIleGetir keeps to
+// the active templates of the language of the context
+func TestTemplateAliasVeDilIleGetir(t *testing.T) {
+	_ = i18n.Initialize(constants.DefaultTestLanguage)
+	ctx := context.Background()
+	vy := openFileVeriYonetici(t)
+
+	active := &GorevTemplate{ID: "lookup-active", Name: "Aktif", Alias: "arama", LanguageCode: "tr", Active: true}
+	inactive := &GorevTemplate{ID: "lookup-inactive", Name: "Pasif", Alias: "arama", LanguageCode: "en", Active: false}
+	plain := &GorevTemplate{ID: "lookup-plain", Name: "Dilsiz", Alias: "dilsiz", Active: true}
+	for _, template := range []*GorevTemplate{active, inactive, plain} {
+		require.NoError(t, vy.TemplateOlustur(ctx, template))
+	}
+
+	// By the alias in its language, active or not; a template without a language is Turkish
+	for template, language := range map[string]string{active.ID: "tr", inactive.ID: "en", plain.ID: ""} {
+		found, err := vy.TemplateAliasVeDilIleGetir(ctx, templateAlias(t, vy, template), language)
+		require.NoError(t, err)
+		require.Equal(t, template, found.ID)
+	}
+
+	// Another language, or another alias, finds nothing
+	_, err := vy.TemplateAliasVeDilIleGetir(ctx, "arama", "de")
+	require.Error(t, err)
+	_, err = vy.TemplateAliasVeDilIleGetir(ctx, "yok", "tr")
+	require.Error(t, err)
+
+	// The lookup of the tools lists only what is active in the language of the context
+	found, err := vy.TemplateAliasIleGetir(i18n.WithLanguage(ctx, "tr"), "arama")
+	require.NoError(t, err)
+	require.Equal(t, active.ID, found.ID)
+	_, err = vy.TemplateAliasIleGetir(i18n.WithLanguage(ctx, "en"), "arama")
+	require.Error(t, err)
+}
+
+// templateAlias returns the alias of the template with the ID
+func templateAlias(t *testing.T, vy *VeriYonetici, id string) string {
+	t.Helper()
+
+	template, err := vy.TemplateGetir(context.Background(), id)
+	require.NoError(t, err)
+	return template.Alias
+}

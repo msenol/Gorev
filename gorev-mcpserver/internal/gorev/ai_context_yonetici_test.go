@@ -255,6 +255,14 @@ func (m *MockVeriYoneticiAI) TemplateGetir(ctx context.Context, templateID strin
 	return args.Get(0).(*GorevTemplate), args.Error(1)
 }
 
+func (m *MockVeriYoneticiAI) TemplateAliasVeDilIleGetir(ctx context.Context, alias, languageCode string) (*GorevTemplate, error) {
+	args := m.Called(alias, languageCode)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*GorevTemplate), args.Error(1)
+}
+
 func (m *MockVeriYoneticiAI) TemplateAliasIleGetir(ctx context.Context, alias string) (*GorevTemplate, error) {
 	args := m.Called(alias)
 	if args.Get(0) == nil {

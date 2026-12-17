@@ -33,6 +33,7 @@ type VeriYoneticiInterface interface {
 	TemplateGuncelle(ctx context.Context, template *GorevTemplate) error
 	TemplateListele(ctx context.Context, kategori string) ([]*GorevTemplate, error)
 	TemplateGetir(ctx context.Context, templateID string) (*GorevTemplate, error)
+	TemplateAliasVeDilIleGetir(ctx context.Context, alias, languageCode string) (*GorevTemplate, error)
 	TemplateAliasIleGetir(ctx context.Context, alias string) (*GorevTemplate, error)
 	TemplateIDVeyaAliasIleGetir(ctx context.Context, idOrAlias string) (*GorevTemplate, error)
 	TemplatedenGorevOlustur(ctx context.Context, templateID string, degerler map[string]string) (*Gorev, error)

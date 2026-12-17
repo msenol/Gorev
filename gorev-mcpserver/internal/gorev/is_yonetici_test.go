@@ -825,6 +825,10 @@ func (m *MockVeriYonetici) TemplateGetir(ctx context.Context, templateID string)
 	return &GorevTemplate{}, nil
 }
 
+func (m *MockVeriYonetici) TemplateAliasVeDilIleGetir(ctx context.Context, alias, languageCode string) (*GorevTemplate, error) {
+	return &GorevTemplate{}, nil
+}
+
 func (m *MockVeriYonetici) TemplateAliasIleGetir(ctx context.Context, alias string) (*GorevTemplate, error) {
 	return &GorevTemplate{}, nil
 }
