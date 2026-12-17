@@ -123,42 +123,42 @@ export class FilterToolbar {
 
       // Özel filtreler
       {
-        label: '$(globe) Tüm Projeler',
+        label: t('filterToolbar.allProjects'),
         description: t('filterToolbar.showAllProjectsDesc'),
         value: { showAllProjects: true },
         filterType: 'special' as const,
         picked: this.activeFilters.showAllProjects !== false,
       },
       {
-        label: '$(warning) Gecikmiş Görevler',
+        label: t('filterToolbar.menuOverdue'),
         description: t('filterToolbar.overdueTasks'),
         value: { overdue: true },
         filterType: 'special' as const,
         picked: this.activeFilters.overdue === true,
       },
       {
-        label: '$(calendar) Bugün Biten',
+        label: t('filterToolbar.menuDueToday'),
         description: t('filterToolbar.dueTodayTasks'),
         value: { dueToday: true },
         filterType: 'special' as const,
         picked: this.activeFilters.dueToday === true,
       },
       {
-        label: '$(calendar) Bu Hafta Biten',
+        label: t('filterToolbar.menuDueThisWeek'),
         description: t('filterToolbar.dueThisWeekTasks'),
         value: { dueThisWeek: true },
         filterType: 'special' as const,
         picked: this.activeFilters.dueThisWeek === true,
       },
       {
-        label: '$(tag) Etiketli Görevler',
+        label: t('filterToolbar.menuTagged'),
         description: t('filterToolbar.taggedTasks'),
         value: { hasTag: true },
         filterType: 'special' as const,
         picked: this.activeFilters.hasTag === true,
       },
       {
-        label: '$(link) Bağımlılığı Olan',
+        label: t('filterToolbar.menuWithDependencies'),
         description: t('filterToolbar.tasksWithDependencies'),
         value: { hasDependency: true },
         filterType: 'special' as const,

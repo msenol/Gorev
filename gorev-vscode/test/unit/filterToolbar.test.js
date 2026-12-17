@@ -142,6 +142,17 @@ suite('FilterToolbar Test Suite', () => {
       );
       assert.strictEqual(pick.items[6].value.showAllProjects, true);
       assert.deepStrictEqual(
+        pick.items.slice(6, 12).map((item) => item.label),
+        [
+          ENGLISH['filterToolbar.allProjects'],
+          ENGLISH['filterToolbar.menuOverdue'],
+          ENGLISH['filterToolbar.menuDueToday'],
+          ENGLISH['filterToolbar.menuDueThisWeek'],
+          ENGLISH['filterToolbar.menuTagged'],
+          ENGLISH['filterToolbar.menuWithDependencies'],
+        ]
+      );
+      assert.deepStrictEqual(
         pick.items.slice(-2).map((item) => [item.label, item.value.projeId]),
         [
           ['$(folder) Website', 'p1'],
