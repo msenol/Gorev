@@ -63,8 +63,16 @@ Every test file follows the same shape:
   runner initialises l10n once, so no test loads it.
 - `TestHelper.settle()` lets the work a timer started finish, such as the
   refresh a debounced request of the refresh manager triggers.
+- `TestHelper.waitFor(condition, message)` waits, up to five seconds, for
+  what shows only in time and nothing lets a test await (a socket, a
+  process); it holds under fake timers.
+- `helper.fakeFileSystemWatchers()` replaces
+  `vscode.workspace.createFileSystemWatcher` with watchers that record the
+  handlers registered on them; `helper.mockApi(client)` answers the REST
+  calls of a client the extension made itself.
 - `createFakeWebviewPanel(sandbox)` replaces `vscode.window.createWebviewPanel`
-  with a panel whose `webview.html` and posted messages a test can read.
+  with a panel whose `webview.html` and posted messages a test can read,
+  and whose listener disposals record their disposal.
 
 Server answers use the English field names of the REST API
 (`title`, `status`, `priority`, `project_id`, `created_at`, `due_date`);
