@@ -427,7 +427,7 @@ Features:
 
 ## Additional Resources
 
-- **MCP Tools Reference**: [docs/legacy/tr/mcp-araclari.md](../legacy/tr/mcp-araclari.md)
+- **MCP Tools Reference**: [`docs/legacy/tr/mcp-araclari.md`](../legacy/tr/mcp-araclari.md)
 - **NPM Package**: [npmjs.com/package/@mehmetsenol/gorev-mcp-server](https://www.npmjs.com/package/@mehmetsenol/gorev-mcp-server)
 - **GitHub Repository**: [github.com/msenol/gorev](https://github.com/msenol/gorev)
 - **VS Code Extension Guide**: [docs/guides/user/vscode-data-export-import.md](../guides/user/vscode-data-export-import.md)

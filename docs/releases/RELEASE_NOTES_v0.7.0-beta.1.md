@@ -99,7 +99,7 @@
 
 - Tüm yeni özellikler detaylandırıldı
 - Konfigürasyon seçenekleri güncellendi
-- 21 komut dokumentasyonu eklendi
+- 21 komut dokümantasyonu eklendi
 - Test bölümü eklendi
 
 ### ✅ gorev-mcpserver/Makefile

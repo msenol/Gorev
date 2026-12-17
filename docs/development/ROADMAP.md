@@ -6,7 +6,7 @@ This roadmap outlines the planned development path for the Gorev task management
 
 ### High Priority
 
-#### 1. 🔍 Test Coverage Improvement (Target 95%) - Geçici olarak durdurldu
+#### 1. 🔍 Test Coverage Improvement (Target 95%) - Geçici olarak durduruldu
 
 **Status:** Pending  
 **Description:** Expand test suite for both modules to achieve 95% coverage and implement E2E testing.

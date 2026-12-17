@@ -71,7 +71,7 @@ go test ./...
 #### GoLand/IntelliJ
 
 - Go Modules support: Enable
-- GOROOT: System Go installation
+- `GOROOT`: System Go installation
 - Run gofmt on save: Enable
 
 ## Project Structure

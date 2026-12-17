@@ -196,7 +196,7 @@ gorev mcp gorev_search_suggestions query="veritaban"
 
 **Öneriler şunları içerir:**
 
-- **NLP Önerileri**: "veritaban" → "database", "veri tabanı", "db"
+- **NLP Önerileri**: `veritaban` → `database`, `veri tabanı`, `db`
 - **Geçmiş Aramalar**: Daha önce yapılan benzer aramalar
 - **Yaygın Kalıplar**: Sık kullanılan arama kombinasyonları
 - **Zaman Tabanlı**: "bugün", "bu hafta", "bu ay" gibi öneriler

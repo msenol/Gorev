@@ -122,7 +122,7 @@ sorgu := fmt.Sprintf("UPDATE gorevler SET %s WHERE id = ?", strings.Join(setPart
 - **Connection Management**: DB connections properly closed
 - **File Handle Safety**: defer file.Close() pattern
 - **Goroutine Cleanup**: Context cancellation
-- **Memory Efficiency**: -ldflags="-s -w" build optimization
+- **Memory Efficiency**: `-ldflags="-s -w"` build optimization
 
 #### 📊 Resource Cleanup Patterns
 

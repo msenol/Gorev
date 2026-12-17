@@ -29,7 +29,7 @@ ps aux | grep gorev
 
 ## Installation Issues
 
-### NPM: "ENOENT: spawn npx"
+### NPM: `ENOENT: spawn npx`
 
 **Platform**: Windows
 

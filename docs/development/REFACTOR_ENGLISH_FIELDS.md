@@ -33,9 +33,9 @@ Turkish as per project convention.
 | `olusturma_tarih` | `created_at` | ALL (6 tables) |
 | `guncelleme_tarih` | `updated_at` | ALL (3 tables) |
 | `son_tarih` | `due_date` | gorevler |
-| `kaynak_id` | `source_id` | baglantilar |
-| `hedef_id` | `target_id` | baglantilar |
-| `baglanti_tip` | `connection_type` | baglantilar |
+| `kaynak_id` | `source_id` | `baglantilar` |
+| `hedef_id` | `target_id` | `baglantilar` |
+| `baglanti_tip` | `connection_type` | `baglantilar` |
 | `etiket_id` | `tag_id` | gorev_etiketleri |
 | `varsayilan_baslik` | `default_title` | gorev_templateleri |
 | `aciklama_template` | `description_template` | gorev_templateleri |

@@ -242,7 +242,7 @@ cd gorev-mcpserver
 
 - **GitHub Issues**: https://github.com/msenol/gorev/issues
 - **Documentation**: https://github.com/msenol/gorev/tree/main/docs
-- **MCP Tools Reference**: docs/tr/mcp-araclari.md
+- **MCP Tools Reference**: `docs/tr/mcp-araclari.md`
 
 ## 🎉 Conclusion
 

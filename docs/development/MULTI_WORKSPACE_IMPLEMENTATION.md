@@ -137,7 +137,7 @@ serverManager.initialize()
    - Verifies graceful degradation without headers
    - Tests invalid workspace ID handling
 
-5. **TestE2E_WorkspaceUnregistration** ✅
+5. `TestE2E_WorkspaceUnregistration` ✅
    - Registers and unregisters workspace
    - Verifies cleanup and resource deallocation
 

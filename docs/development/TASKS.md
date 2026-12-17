@@ -445,7 +445,7 @@ Extension yayınlama hazırlığı.
 
 ### Önemli İyileştirmeler (Öncelik 2 - Bu Hafta)
 
-- [x] docs/mcp-araclari.md: Güncelleme tarihi düzeltme (16 Jan 2024 → 28 June 2025)
+- [x] `docs/mcp-araclari.md`: Güncelleme tarihi düzeltme (16 Jan 2024 → 28 June 2025)
 - [x] Tüm dokümanlara versiyon bilgisi ekleme (v0.7.0-beta.1 için geçerlidir notu)
 - [x] Tüm dokümanlara "Son Güncelleme: tarih" başlığı ekleme
 - [x] GitHub repository URL'lerinin gerçek değerlerle güncellenmesi (gorev/gorev olarak güncellendi)

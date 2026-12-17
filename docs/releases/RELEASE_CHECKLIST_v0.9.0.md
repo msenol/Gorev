@@ -22,7 +22,7 @@
 ### Documentation
 
 - [x] Release notes created (RELEASE_NOTES_v0.9.0.md)
-- [x] AI tools documentation (docs/mcp-araclari-ai.md)
+- [x] AI tools documentation (`docs/mcp-araclari-ai.md`)
 - [x] Updated mcp-tools.md for 25 tools
 - [x] Updated CLAUDE.md with v0.9.0 features
 - [ ] Review all documentation for accuracy

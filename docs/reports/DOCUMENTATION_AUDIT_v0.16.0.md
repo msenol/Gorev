@@ -122,7 +122,7 @@ Web UI module added in v0.16.0.
 
 **Valid References:**
 
-- ✅ @docs/tr/mcp-araclari.md (exists)
+- ✅ @`docs/tr/mcp-araclari.md` (exists)
 - ✅ @docs/development/TASKS.md (exists)
 - ✅ @docs/guides/user/vscode-data-export-import.md (exists)
 

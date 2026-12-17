@@ -200,11 +200,11 @@ CREATE TABLE baglantilar (
 
 ### 3. SOLID Prensipleri
 
-- **S**ingle Responsibility
-- **O**pen/Closed
-- **L**iskov Substitution
-- **I**nterface Segregation
-- **D**ependency Inversion
+- **Single** Responsibility
+- **Open**/Closed
+- **Liskov** Substitution
+- **Interface** Segregation
+- **Dependency** Inversion
 
 ### 4. Go İdiomları
 
