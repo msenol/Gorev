@@ -149,6 +149,12 @@ export interface GroupMetadata {
   averageCompletionTime?: number;
 }
 
+function startOfToday(): Date {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return today;
+}
+
 /**
  * TreeView için utility fonksiyonlar
  */
@@ -320,11 +326,11 @@ export class TreeViewUtils {
         if (filter.dueDateRange.end && dueDate > filter.dueDateRange.end) return false;
       }
 
-      // Gecikmiş görevler
+      // Gecikmiş görevler: son tarihi bugünden önce olan, bitmemiş görevler
       if (filter.overdue) {
         const isOverdue =
           task.son_tarih &&
-          new Date(task.son_tarih) < new Date() &&
+          new Date(task.son_tarih) < startOfToday() &&
           task.durum !== GorevDurum.Tamamlandi;
         if (!isOverdue) return false;
       }
@@ -332,8 +338,7 @@ export class TreeViewUtils {
       // Bugün biten görevler
       if (filter.dueToday) {
         if (!task.son_tarih) return false;
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+        const today = startOfToday();
         const tomorrow = new Date(today);
         tomorrow.setDate(tomorrow.getDate() + 1);
         const dueDate = new Date(task.son_tarih);
@@ -343,8 +348,7 @@ export class TreeViewUtils {
       // Bu hafta biten görevler
       if (filter.dueThisWeek) {
         if (!task.son_tarih) return false;
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+        const today = startOfToday();
         const nextWeek = new Date(today);
         nextWeek.setDate(nextWeek.getDate() + 7);
         const dueDate = new Date(task.son_tarih);
