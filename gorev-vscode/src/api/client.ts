@@ -22,6 +22,8 @@ export interface MCPToolResult {
     type: string;
     text: string;
   }[];
+  /** What the server answered, for a caller that reads the result as data */
+  data?: unknown;
 }
 
 export interface Task {
@@ -977,6 +979,7 @@ export class ApiClient extends EventEmitter {
             text: this.formatDataAsText(apiResponse.data),
           },
         ],
+        data: apiResponse.data,
       };
     } else {
       throw new Error(apiResponse.message || 'API call failed');

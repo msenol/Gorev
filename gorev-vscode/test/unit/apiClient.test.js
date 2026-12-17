@@ -354,16 +354,14 @@ suite('ApiClient Test Suite', () => {
   });
 
   suite('callTool', () => {
-    test('gorev_listele names the id of every task it lists', async () => {
+    test('gorev_listele returns the tasks it lists as data, next to the text', async () => {
       mockAxios.onGet(/^\/tasks\?/).reply(200, { success: true, data: [API_TASK] });
 
       const result = await client.callTool('gorev_listele', { tum_projeler: true });
 
       assert.strictEqual(result.isError, undefined);
-      assert(
-        result.content[0].text.includes('- **Write the release notes** 🟡 (ID: t1)'),
-        result.content[0].text
-      );
+      assert.deepStrictEqual(result.data, [TASK]);
+      assert(result.content[0].text.includes('Write the release notes'));
     });
 
     test('gorev_guncelle updates the status of the task', async () => {

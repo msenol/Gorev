@@ -720,25 +720,11 @@ export class TestDataSeeder {
 
     try {
       // Önce tüm görevleri listele ve sil
-      const tasksResult = await this.apiClient.callTool('gorev_listele', {
-        tum_projeler: true,
-      });
+      const tasks = await this.apiClient.getTasks({ tum_projeler: true });
 
-      // Parse task IDs from response
-      const taskIdMatches = tasksResult.content[0].text.matchAll(/ID: ([a-f0-9-]+)/g);
-      const taskIds: string[] = [];
-      for (const match of taskIdMatches) {
-        if (match[1]) {
-          taskIds.push(match[1]);
-        }
-      }
-
-      for (const taskId of taskIds) {
+      for (const task of tasks.data || []) {
         try {
-          await this.apiClient.callTool('gorev_sil', {
-            id: taskId,
-            onay: true,
-          });
+          await this.apiClient.deleteTask(task.id);
         } catch (error) {
           Logger.error('Failed to delete task:', error);
         }
