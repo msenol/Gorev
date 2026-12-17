@@ -1158,6 +1158,22 @@ func (vy *VeriYonetici) BaglantiEkle(ctx context.Context, baglanti *Baglanti) er
 	return err
 }
 
+// BaglantiEkleYoksa adds a dependency between two tasks when the workspace does not
+// hold it already, so that a file can be imported again
+func (vy *VeriYonetici) BaglantiEkleYoksa(ctx context.Context, baglanti *Baglanti) error {
+	sorgu := `INSERT INTO baglantilar (id, source_id, target_id, connection_type)
+		SELECT ?, ?, ?, ? WHERE NOT EXISTS (
+			SELECT 1 FROM baglantilar WHERE source_id = ? AND target_id = ? AND connection_type = ?)`
+
+	_, err := vy.db.Exec(sorgu, baglanti.ID, baglanti.SourceID, baglanti.TargetID, baglanti.ConnectionType,
+		baglanti.SourceID, baglanti.TargetID, baglanti.ConnectionType)
+	if err != nil {
+		return errors.New(i18n.TAddFailed(i18n.FromContext(ctx), "dependency", err))
+	}
+
+	return nil
+}
+
 // BaglantiSil removes a dependency relationship between two tasks
 func (vy *VeriYonetici) BaglantiSil(ctx context.Context, kaynakID, hedefID string) error {
 	sorgu := `DELETE FROM baglantilar WHERE source_id = ? AND target_id = ?`

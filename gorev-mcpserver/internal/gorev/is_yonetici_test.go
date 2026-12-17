@@ -788,6 +788,10 @@ func (m *MockVeriYonetici) BaglantiEkle(ctx context.Context, baglanti *Baglanti)
 	return nil
 }
 
+func (m *MockVeriYonetici) BaglantiEkleYoksa(ctx context.Context, baglanti *Baglanti) error {
+	return nil
+}
+
 func (m *MockVeriYonetici) BaglantiSil(ctx context.Context, kaynakID, hedefID string) error {
 	for i, b := range m.baglantilar {
 		if b.SourceID == kaynakID && b.TargetID == hedefID {

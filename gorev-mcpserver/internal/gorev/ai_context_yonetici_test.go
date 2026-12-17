@@ -129,6 +129,11 @@ func (m *MockVeriYoneticiAI) BaglantiEkle(ctx context.Context, baglanti *Baglant
 	return args.Error(0)
 }
 
+func (m *MockVeriYoneticiAI) BaglantiEkleYoksa(ctx context.Context, baglanti *Baglanti) error {
+	args := m.Called(baglanti)
+	return args.Error(0)
+}
+
 func (m *MockVeriYoneticiAI) BaglantiSil(ctx context.Context, kaynakID, hedefID string) error {
 	args := m.Called(kaynakID, hedefID)
 	return args.Error(0)

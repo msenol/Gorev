@@ -22,6 +22,7 @@ type VeriYoneticiInterface interface {
 	AktifProjeGetir(ctx context.Context) (string, error)
 	AktifProjeKaldir(ctx context.Context) error
 	BaglantiEkle(ctx context.Context, baglanti *Baglanti) error
+	BaglantiEkleYoksa(ctx context.Context, baglanti *Baglanti) error
 	BaglantiSil(ctx context.Context, kaynakID, hedefID string) error
 	BaglantilariGetir(ctx context.Context, gorevID string) ([]*Baglanti, error)
 	BulkBagimlilikSayilariGetir(gorevIDs []string) (map[string]int, error)
