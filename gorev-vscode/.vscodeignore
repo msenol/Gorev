@@ -8,7 +8,8 @@ test-workspace/**
 # Source files (dist is used)
 src/**
 **/*.ts
-!**/*.d.ts
+!dist/**/*.d.ts
+!node_modules/**/*.d.ts
 **/*.map
 
 # Config files
