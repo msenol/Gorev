@@ -52,6 +52,8 @@ type VeriYoneticiInterface interface {
 	AIInteractionKaydet(ctx context.Context, interaction *AIInteraction) error
 	AIInteractionlariGetir(ctx context.Context, limit int) ([]*AIInteraction, error)
 	AITodayInteractionlariGetir(ctx context.Context) ([]*AIInteraction, error)
+	GorevAIInteraksiyonlariGetir(ctx context.Context, gorevIDleri []string) ([]*AIInteraction, error)
+	AIInteraksiyonlariEkle(ctx context.Context, interactions []*AIInteraction) error
 	AILastInteractionGuncelle(ctx context.Context, taskID string, timestamp time.Time) error
 
 	// File Watcher Integration methods (using string IDs to match existing interface)

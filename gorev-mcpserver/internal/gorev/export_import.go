@@ -290,12 +290,9 @@ func (iy *IsYonetici) ExportData(ctx context.Context, options ExportOptions) (*E
 	if options.IncludeAIContext {
 		aiContext, err := iy.exportAIContext(ctx, filteredTasks)
 		if err != nil {
-			// Log warning but continue with export - AI context is optional
-			fmt.Printf("Warning: AI context export failed: %v\n", err)
-			exportData.AIContext = []*AIInteraction{}
-		} else {
-			exportData.AIContext = aiContext
+			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.failedToExportAIContext", map[string]interface{}{"Error": err}))
 		}
+		exportData.AIContext = aiContext
 	}
 
 	return exportData, nil
@@ -484,17 +481,14 @@ func (iy *IsYonetici) exportTaskDependencies(ctx context.Context, tasks []*Gorev
 	return filteredDependencies, nil
 }
 
-// exportAIContext exports AI context data
+// exportAIContext lists the AI interactions about the exported tasks
 func (iy *IsYonetici) exportAIContext(ctx context.Context, tasks []*Gorev) ([]*AIInteraction, error) {
-	// Create a map of task IDs for filtering
-	taskIDMap := make(map[string]bool)
-	for _, task := range tasks {
-		taskIDMap[task.ID] = true
+	gorevIDleri := make([]string, len(tasks))
+	for i, task := range tasks {
+		gorevIDleri[i] = task.ID
 	}
 
-	// This would require implementing GetAIInteractions in AIContextYonetici
-	// For now, return empty slice
-	return []*AIInteraction{}, nil
+	return iy.veriYonetici.GorevAIInteraksiyonlariGetir(ctx, gorevIDleri)
 }
 
 // ImportData imports data from a file according to the given options
@@ -547,10 +541,15 @@ func (iy *IsYonetici) ImportData(ctx context.Context, options ImportOptions) (*I
 	// result.Errors and leaves what the steps before it wrote.
 
 	// In the order of the references between the records: a task names its project,
-	// a task-tag link names its task and its tag, a dependency names its two tasks
+	// a task-tag link names its task and its tag, a dependency names its two tasks.
+	// A step that fails is named in the language of the request
+	mesaj := func(key string, err error) string {
+		return i18n.TWithLang(i18n.FromContext(ctx), key, map[string]interface{}{"Error": err})
+	}
+
 	imported, conflicts, err := iy.importProjects(ctx, importData.Projects, options, plan)
 	if err != nil {
-		result.Errors = append(result.Errors, fmt.Sprintf("Projects: %v", err))
+		result.Errors = append(result.Errors, mesaj("import.projectsFailed", err))
 		result.Success = false
 	} else {
 		result.ImportedProjects = imported
@@ -559,7 +558,7 @@ func (iy *IsYonetici) ImportData(ctx context.Context, options ImportOptions) (*I
 
 	imported, err = iy.importTags(ctx, importData.Tags, plan)
 	if err != nil {
-		result.Errors = append(result.Errors, fmt.Sprintf("Tags: %v", err))
+		result.Errors = append(result.Errors, mesaj("import.tagsFailed", err))
 		result.Success = false
 	} else {
 		result.ImportedTags = imported
@@ -567,7 +566,7 @@ func (iy *IsYonetici) ImportData(ctx context.Context, options ImportOptions) (*I
 
 	imported, conflicts, err = iy.importTemplates(ctx, importData.Templates, options, plan)
 	if err != nil {
-		result.Errors = append(result.Errors, fmt.Sprintf("Templates: %v", err))
+		result.Errors = append(result.Errors, mesaj("import.templatesFailed", err))
 		result.Success = false
 	} else {
 		result.ImportedTemplates = imported
@@ -577,22 +576,26 @@ func (iy *IsYonetici) ImportData(ctx context.Context, options ImportOptions) (*I
 	// The tasks the import created and the ones it overwrote: the file defines their tags
 	olusturulan, uzerineYazilan, conflicts, gorevHatasi := iy.importTasks(ctx, importData.Tasks, options, plan)
 	if gorevHatasi != nil {
-		result.Errors = append(result.Errors, fmt.Sprintf("Tasks: %v", gorevHatasi))
+		result.Errors = append(result.Errors, mesaj("import.tasksFailed", gorevHatasi))
 		result.Success = false
 	} else {
 		result.Conflicts = append(result.Conflicts, conflicts...)
 	}
 	result.ImportedTasks = len(olusturulan) + len(uzerineYazilan)
 
+	// A step after the tasks that fails is reported, the rest of the import stands
 	if err := iy.importTaskTagAssociations(ctx, importData.TaskTags, plan, olusturulan, uzerineYazilan); err != nil {
-		result.Warnings = append(result.Warnings, fmt.Sprintf("Task-Tag associations: %v", err))
+		result.Warnings = append(result.Warnings, mesaj("import.taskTagsFailed", err))
 	}
 
-	// A dependency names two tasks of the file: the dependencies are added once all
-	// of the tasks are in the workspace
+	// A dependency names two tasks of the file and an AI interaction names one: both
+	// are written once all of the tasks are in the workspace
 	if gorevHatasi == nil {
 		if err := iy.importDependencies(ctx, importData.Dependencies, plan); err != nil {
-			result.Warnings = append(result.Warnings, fmt.Sprintf("Dependencies: %v", err))
+			result.Warnings = append(result.Warnings, mesaj("import.dependenciesFailed", err))
+		}
+		if err := iy.importAIContext(ctx, importData.AIContext, plan, olusturulan); err != nil {
+			result.Warnings = append(result.Warnings, mesaj("import.aiContextFailed", err))
 		}
 	}
 
@@ -840,6 +843,14 @@ func (iy *IsYonetici) validateImportData(ctx context.Context, importData *Export
 		if !taskIDMap[dep.TargetID] {
 			return invalidInput(ctx, "error.invalidDependencyTargetReference",
 				map[string]interface{}{"TargetID": dep.TargetID})
+		}
+	}
+
+	// Validate that the AI interactions are about tasks of the file
+	for _, interaction := range importData.AIContext {
+		if !taskIDMap[interaction.GorevID] {
+			return invalidInput(ctx, "error.invalidAIContextTaskReference",
+				map[string]interface{}{"TaskID": interaction.GorevID})
 		}
 	}
 
@@ -1102,9 +1113,36 @@ func (iy *IsYonetici) importTaskTagAssociations(ctx context.Context, taskTags []
 	return nil
 }
 
-// importDependencies adds the dependencies between the tasks of the file, under the
-// IDs the tasks got in the workspace. A dependency that exists already is left as
+// importAIContext gives the tasks the import created the AI interactions the file
+// holds about them, under the IDs the tasks got in the workspace and with the
+// timestamps of the file. A task the import skipped or overwrote keeps its history as
 // it is, so that a file can be imported again.
+func (iy *IsYonetici) importAIContext(ctx context.Context, interactions []*AIInteraction, plan *importPlan, olusturulan []string) error {
+	olusturulmus := make(map[string]bool, len(olusturulan))
+	for _, taskID := range olusturulan {
+		olusturulmus[taskID] = true
+	}
+
+	var yeni []*AIInteraction
+	for _, interaction := range interactions {
+		taskID := plan.tasks[interaction.GorevID].id
+		if !olusturulmus[taskID] {
+			continue
+		}
+		yeni = append(yeni, &AIInteraction{
+			GorevID:    taskID,
+			ActionType: interaction.ActionType,
+			Context:    interaction.Context,
+			Timestamp:  interaction.Timestamp,
+		})
+	}
+
+	return iy.veriYonetici.AIInteraksiyonlariEkle(ctx, yeni)
+}
+
+// importDependencies adds the dependencies between the tasks of the file, under the
+// IDs the tasks got in the workspace. A dependency that exists already is left as it
+// is, so that a file can be imported again.
 func (iy *IsYonetici) importDependencies(ctx context.Context, dependencies []*Baglanti, plan *importPlan) error {
 	for _, dep := range dependencies {
 		if err := iy.veriYonetici.BaglantiEkleYoksa(ctx, &Baglanti{

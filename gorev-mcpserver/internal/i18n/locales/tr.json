@@ -218,6 +218,7 @@
     "failedToExportTemplates": "Template'ler dışa aktarılamadı: {{.Error}}",
     "failedToExportTaskTags": "Görev etiketleri dışa aktarılamadı: {{.Error}}",
     "failedToExportDependencies": "Bağımlılıklar dışa aktarılamadı: {{.Error}}",
+    "failedToExportAIContext": "AI bağlamı dışa aktarılamadı: {{.Error}}",
     "outputPathRequired": "Çıktı yolu gerekli",
     "fileNotFound": "Dosya bulunamadı: {{.Path}}",
     "invalidFormat": "Geçersiz format: {{.Format}}",
@@ -234,6 +235,7 @@
     "missingVersion": "Eksik versiyon bilgisi",
     "invalidTaskProjectReference": "Geçersiz görev proje referansı - Görev {{.TaskID}} için proje {{.ProjectID}} bulunamadı",
     "invalidTaskTagTaskReference": "Geçersiz görev etiketi görev referansı - Görev {{.TaskID}} bulunamadı",
+    "invalidAIContextTaskReference": "Geçersiz AI bağlamı görev referansı - Görev {{.TaskID}} bulunamadı",
     "invalidTaskTagTagReference": "Geçersiz görev etiketi etiket referansı - Etiket {{.TagID}} bulunamadı",
     "invalidDependencySourceReference": "Geçersiz bağımlılık kaynak referansı - Kaynak görev {{.SourceID}} bulunamadı",
     "invalidDependencyTargetReference": "Geçersiz bağımlılık hedef referansı - Hedef görev {{.TargetID}} bulunamadı",
@@ -916,6 +918,13 @@
     "and": "ve",
     "moreConflicts": "tane daha çakışma",
     "errors": "Hatalar",
-    "warnings": "Uyarılar"
+    "warnings": "Uyarılar",
+    "projectsFailed": "Projeler içe aktarılamadı: {{.Error}}",
+    "tagsFailed": "Etiketler içe aktarılamadı: {{.Error}}",
+    "templatesFailed": "Template'ler içe aktarılamadı: {{.Error}}",
+    "tasksFailed": "Görevler içe aktarılamadı: {{.Error}}",
+    "taskTagsFailed": "Görev etiketleri içe aktarılamadı: {{.Error}}",
+    "dependenciesFailed": "Bağımlılıklar içe aktarılamadı: {{.Error}}",
+    "aiContextFailed": "AI bağlamı içe aktarılamadı: {{.Error}}"
   }
 }

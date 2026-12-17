@@ -358,6 +358,8 @@ func TestExportAndImportReportTheMistakeOfTheCaller(t *testing.T) {
 	require.NoError(t, os.WriteFile(notJSON, []byte("not json"), 0o600))
 	dangling := filepath.Join(t.TempDir(), "dangling.json")
 	writeExportFile(t, dangling, &gorev.ExportFormat{Version: "v0.11.1", Tasks: []*gorev.Gorev{{ID: "task", ProjeID: "no-such-project"}}})
+	orphanInteraction := filepath.Join(t.TempDir(), "orphan-interaction.json")
+	writeExportFile(t, orphanInteraction, &gorev.ExportFormat{Version: "v0.11.1", AIContext: []*gorev.AIInteraction{{GorevID: "no-such-task", ActionType: "viewed"}}})
 
 	from := time.Date(2026, time.December, 31, 0, 0, 0, 0, time.UTC)
 	to := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
@@ -411,6 +413,10 @@ func TestExportAndImportReportTheMistakeOfTheCaller(t *testing.T) {
 			_, err := iy.ImportData(ctx, gorev.DefaultImportOptions(dangling))
 			return err
 		}},
+		{name: "an import of an AI interaction about a task the file does not hold", call: func() error {
+			_, err := iy.ImportData(ctx, gorev.DefaultImportOptions(orphanInteraction))
+			return err
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -420,4 +426,124 @@ func TestExportAndImportReportTheMistakeOfTheCaller(t *testing.T) {
 			require.NotEmpty(t, invalid.Message)
 		})
 	}
+}
+
+func TestExportAndImportCarryTheAIContext(t *testing.T) {
+	ctx := context.Background()
+
+	// A workspace with two tasks and three AI interactions about them, oldest first
+	kaynak := newImportTestVeriYonetici(t)
+	proje := &gorev.Proje{ID: "ai-proje", Name: "AI Projesi", CreatedAt: time.Now(), UpdatedAt: time.Now()}
+	require.NoError(t, kaynak.ProjeKaydet(ctx, proje))
+	now := time.Now()
+	for _, task := range []*gorev.Gorev{
+		{ID: "ai-task", Title: "Ana görev", Status: constants.TaskStatusPending, Priority: constants.PriorityMedium, ProjeID: proje.ID, CreatedAt: now, UpdatedAt: now},
+		{ID: "ai-sub", Title: "Alt görev", Status: constants.TaskStatusPending, Priority: constants.PriorityLow, ProjeID: proje.ID, ParentID: "ai-task", CreatedAt: now, UpdatedAt: now},
+	} {
+		require.NoError(t, kaynak.GorevKaydet(ctx, task))
+	}
+	eklenen := []*gorev.AIInteraction{
+		{GorevID: "ai-sub", ActionType: "set_active", Timestamp: time.Date(2026, 3, 4, 10, 0, 0, 0, time.UTC)},
+		{GorevID: "ai-task", ActionType: "viewed", Context: `{"assistant":"one"}`, Timestamp: time.Date(2026, 3, 4, 11, 30, 0, 0, time.UTC)},
+		{GorevID: "ai-task", ActionType: "updated", Context: `{"assistant":"two"}`, Timestamp: time.Date(2026, 3, 5, 9, 15, 0, 0, time.UTC)},
+	}
+	require.NoError(t, kaynak.AIInteraksiyonlariEkle(ctx, eklenen))
+
+	// Only an export that asks for the AI context holds it
+	kaynakIs := gorev.YeniIsYonetici(kaynak)
+	options := gorev.DefaultExportOptions("")
+	data, err := kaynakIs.ExportData(ctx, options)
+	require.NoError(t, err)
+	require.Empty(t, data.AIContext)
+
+	options.IncludeAIContext = true
+	data, err = kaynakIs.ExportData(ctx, options)
+	require.NoError(t, err)
+	require.Equal(t, interactionTaskIDs(eklenen), interactionTaskIDs(data.AIContext))
+	for i := range eklenen {
+		assertInteractionCarried(t, eklenen[i], data.AIContext[i])
+	}
+
+	path := filepath.Join(t.TempDir(), "with-ai-context.json")
+	options.OutputPath = path
+	require.NoError(t, kaynakIs.SaveExportToFile(ctx, data, options))
+
+	// In another workspace the interactions follow the tasks to the IDs they got there
+	hedef := newImportTestVeriYonetici(t)
+	sonuc, err := gorev.YeniIsYonetici(hedef).ImportData(ctx, gorev.DefaultImportOptions(path))
+	require.NoError(t, err)
+	require.True(t, sonuc.Success, "errors: %v", sonuc.Errors)
+	require.Empty(t, sonuc.Warnings)
+
+	// The IDs the two tasks have in the workspace, found by their titles
+	idler := func() []string {
+		allTasks, err := hedef.GorevListele(ctx, nil)
+		require.NoError(t, err)
+		idOfTitle := make(map[string]string, len(allTasks))
+		for _, task := range allTasks {
+			idOfTitle[task.Title] = task.ID
+		}
+		return []string{idOfTitle["Ana görev"], idOfTitle["Alt görev"]}
+	}
+	require.NotEqual(t, "ai-task", idler()[0], "the tasks got new IDs")
+
+	assertCarried := func() {
+		interactions, err := hedef.GorevAIInteraksiyonlariGetir(ctx, idler())
+		require.NoError(t, err)
+		require.Len(t, interactions, len(eklenen))
+		for i, interaction := range interactions {
+			assertInteractionCarried(t, eklenen[i], interaction)
+		}
+	}
+	assertCarried()
+
+	// A file that is imported again adds nothing, whether its tasks are kept or
+	// overwritten: they keep their history, so that the file cannot double it
+	for _, cozum := range []string{"skip", "overwrite"} {
+		secenekler := gorev.DefaultImportOptions(path)
+		secenekler.ConflictResolution = cozum
+		sonuc, err = gorev.YeniIsYonetici(hedef).ImportData(ctx, secenekler)
+		require.NoError(t, err)
+		require.True(t, sonuc.Success, "errors: %v", sonuc.Errors)
+		assertCarried()
+	}
+}
+
+// TestAIInteraksiyonlariEkleWritesAllOrNothing checks that an interaction the table
+// refuses is not paid for with the ones before it
+func TestAIInteraksiyonlariEkleWritesAllOrNothing(t *testing.T) {
+	ctx := context.Background()
+	vy := newImportTestVeriYonetici(t)
+	now := time.Now()
+	require.NoError(t, vy.GorevKaydet(ctx, &gorev.Gorev{ID: "task", Title: "Görev", Status: constants.TaskStatusPending, Priority: constants.PriorityMedium, CreatedAt: now, UpdatedAt: now}))
+
+	// The table knows no such action
+	err := vy.AIInteraksiyonlariEkle(ctx, []*gorev.AIInteraction{
+		{GorevID: "task", ActionType: "viewed", Timestamp: now},
+		{GorevID: "task", ActionType: "teleported", Timestamp: now},
+	})
+	require.Error(t, err)
+
+	interactions, err := vy.AIInteractionlariGetir(ctx, 10)
+	require.NoError(t, err)
+	require.Empty(t, interactions)
+}
+
+// interactionTaskIDs lists the tasks the interactions are about, in their order
+func interactionTaskIDs(interactions []*gorev.AIInteraction) []string {
+	ids := make([]string, len(interactions))
+	for i, interaction := range interactions {
+		ids[i] = interaction.GorevID
+	}
+	return ids
+}
+
+// assertInteractionCarried checks that an interaction is the one that was stored
+// before: the action, the context and the moment, which the store rounds
+func assertInteractionCarried(t *testing.T, carried *gorev.AIInteraction, stored *gorev.AIInteraction) {
+	t.Helper()
+
+	require.Equal(t, carried.ActionType, stored.ActionType)
+	require.Equal(t, carried.Context, stored.Context)
+	require.WithinDuration(t, carried.Timestamp, stored.Timestamp, time.Second)
 }

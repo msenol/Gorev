@@ -845,7 +845,7 @@ func (vy *VeriYonetici) GorevEtiketleriniAyarla(ctx context.Context, gorevID str
 		}()
 
 		// Eksik olan bağlantıları ekle; olan bir bağlantı OR IGNORE ile olduğu gibi kalır
-		kalacak := make([]interface{}, 0, len(etiketler))
+		kalacak := make([]string, 0, len(etiketler))
 		for _, etiket := range etiketler {
 			if _, err := tx.Exec("INSERT OR IGNORE INTO gorev_etiketleri (task_id, tag_id) VALUES (?, ?)", gorevID, etiket.ID); err != nil {
 				return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.taskTagAddFailed", map[string]interface{}{"Tag": etiket.Name, "Error": err}))
@@ -855,10 +855,13 @@ func (vy *VeriYonetici) GorevEtiketleriniAyarla(ctx context.Context, gorevID str
 
 		// İstenmeyen bağlantıları sil
 		sorgu := "DELETE FROM gorev_etiketleri WHERE task_id = ?"
+		args := []interface{}{gorevID}
 		if len(kalacak) > 0 {
-			sorgu += " AND tag_id NOT IN (" + strings.TrimSuffix(strings.Repeat("?, ", len(kalacak)), ", ") + ")"
+			isaretler, kalanDegerler := degerListesi(kalacak)
+			sorgu += " AND tag_id NOT IN (" + isaretler + ")"
+			args = append(args, kalanDegerler...)
 		}
-		if _, err := tx.Exec(sorgu, append([]interface{}{gorevID}, kalacak...)...); err != nil {
+		if _, err := tx.Exec(sorgu, args...); err != nil {
 			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.currentTagsRemoveFailed", map[string]interface{}{"Error": err}))
 		}
 
@@ -1454,20 +1457,14 @@ func (vy *VeriYonetici) BulkBagimlilikSayilariGetir(gorevIDs []string) (map[stri
 		return make(map[string]int), nil
 	}
 
-	// Placeholder'ları oluştur
-	placeholders := make([]string, len(gorevIDs))
-	args := make([]interface{}, len(gorevIDs))
-	for i, id := range gorevIDs {
-		placeholders[i] = "?"
-		args[i] = id
-	}
+	isaretler, args := degerListesi(gorevIDs)
 
 	sorgu := fmt.Sprintf(`
 		SELECT target_id, COUNT(*) as bagli_sayi
 		FROM baglantilar 
 		WHERE target_id IN (%s)
 		GROUP BY target_id
-	`, strings.Join(placeholders, ","))
+	`, isaretler)
 
 	rows, err := vy.db.Query(sorgu, args...)
 	if err != nil {
@@ -1497,13 +1494,7 @@ func (vy *VeriYonetici) BulkTamamlanmamiaBagimlilikSayilariGetir(gorevIDs []stri
 		return make(map[string]int), nil
 	}
 
-	// Placeholder'ları oluştur
-	placeholders := make([]string, len(gorevIDs))
-	args := make([]interface{}, len(gorevIDs))
-	for i, id := range gorevIDs {
-		placeholders[i] = "?"
-		args[i] = id
-	}
+	isaretler, args := degerListesi(gorevIDs)
 
 	sorgu := fmt.Sprintf(`
 		SELECT b.target_id, COUNT(*) as tamamlanmamis_sayi
@@ -1511,7 +1502,7 @@ func (vy *VeriYonetici) BulkTamamlanmamiaBagimlilikSayilariGetir(gorevIDs []stri
 		INNER JOIN gorevler g ON b.source_id = g.id
 		WHERE b.target_id IN (%s) AND g.status != 'tamamlandi'
 		GROUP BY b.target_id
-	`, strings.Join(placeholders, ","))
+	`, isaretler)
 
 	rows, err := vy.db.Query(sorgu, args...)
 	if err != nil {
@@ -1541,13 +1532,7 @@ func (vy *VeriYonetici) BulkBuGoreveBagimliSayilariGetir(gorevIDs []string) (map
 		return make(map[string]int), nil
 	}
 
-	// Placeholder'ları oluştur
-	placeholders := make([]string, len(gorevIDs))
-	args := make([]interface{}, len(gorevIDs))
-	for i, id := range gorevIDs {
-		placeholders[i] = "?"
-		args[i] = id
-	}
+	isaretler, args := degerListesi(gorevIDs)
 
 	// Bu göreve bağımlı olan görevleri say (bu görev kaynak olduğu bağlantılar)
 	sorgu := fmt.Sprintf(`
@@ -1555,7 +1540,7 @@ func (vy *VeriYonetici) BulkBuGoreveBagimliSayilariGetir(gorevIDs []string) (map
 		FROM baglantilar b
 		WHERE b.source_id IN (%s)
 		GROUP BY b.source_id
-	`, strings.Join(placeholders, ","))
+	`, isaretler)
 
 	rows, err := vy.db.Query(sorgu, args...)
 	if err != nil {
@@ -1660,18 +1645,12 @@ func (vy *VeriYonetici) AIContextKaydet(ctx context.Context, context *AIContext)
 	return nil
 }
 
+// aiInteraksiyonEklemeSorgusu is the statement that stores one AI interaction
+const aiInteraksiyonEklemeSorgusu = "INSERT INTO ai_interactions (task_id, action_type, context, timestamp) VALUES (?, ?, ?, ?)"
+
 // AIInteractionKaydet records an AI interaction
 func (vy *VeriYonetici) AIInteractionKaydet(ctx context.Context, interaction *AIInteraction) error {
-	contextJSON := ""
-	if interaction.Context != "" {
-		contextJSON = interaction.Context
-	}
-
-	sorgu := `
-		INSERT INTO ai_interactions (task_id, action_type, context, timestamp)
-		VALUES (?, ?, ?, ?)`
-
-	_, err := vy.db.Exec(sorgu, interaction.GorevID, interaction.ActionType, contextJSON, time.Now())
+	_, err := vy.db.Exec(aiInteraksiyonEklemeSorgusu, interaction.GorevID, interaction.ActionType, interaction.Context, time.Now())
 	if err != nil {
 		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.interactionSaveFailed", map[string]interface{}{"Error": err}))
 	}
@@ -1679,44 +1658,40 @@ func (vy *VeriYonetici) AIInteractionKaydet(ctx context.Context, interaction *AI
 	return nil
 }
 
-// AIInteractionlariGetir retrieves recent AI interactions
+// aiInteraksiyonSorgusu lists the columns of an AI interaction
+const aiInteraksiyonSorgusu = `SELECT id, task_id, action_type, context, timestamp FROM ai_interactions`
+
+// aiInteraksiyonlariOku reads the interactions of the rows of aiInteraksiyonSorgusu
+func aiInteraksiyonlariOku(rows *sql.Rows) ([]*AIInteraction, error) {
+	var interactions []*AIInteraction
+	for rows.Next() {
+		var interaction AIInteraction
+		var contextStr sql.NullString
+		if err := rows.Scan(&interaction.ID, &interaction.GorevID, &interaction.ActionType, &contextStr, &interaction.Timestamp); err != nil {
+			return nil, err
+		}
+		if contextStr.Valid {
+			interaction.Context = contextStr.String
+		}
+		interactions = append(interactions, &interaction)
+	}
+
+	return interactions, rows.Err()
+}
+
+// AIInteractionlariGetir retrieves the most recent AI interactions
 func (vy *VeriYonetici) AIInteractionlariGetir(ctx context.Context, limit int) ([]*AIInteraction, error) {
 	if limit <= 0 {
 		limit = 10
 	}
 
-	sorgu := `
-		SELECT id, task_id, action_type, context, timestamp
-		FROM ai_interactions
-		ORDER BY timestamp DESC
-		LIMIT ?`
-
-	rows, err := vy.db.Query(sorgu, limit)
+	rows, err := vy.db.Query(aiInteraksiyonSorgusu+" ORDER BY timestamp DESC LIMIT ?", limit)
 	if err != nil {
 		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.interactionQueryFailed", map[string]interface{}{"Error": err}))
 	}
 	defer releaseCursor(rows)
 
-	var interactions []*AIInteraction
-	for rows.Next() {
-		var interaction AIInteraction
-		var contextStr sql.NullString
-		err := rows.Scan(&interaction.ID, &interaction.GorevID, &interaction.ActionType, &contextStr, &interaction.Timestamp)
-		if err != nil {
-			return nil, err
-		}
-
-		if contextStr.Valid {
-			interaction.Context = contextStr.String
-		}
-
-		interactions = append(interactions, &interaction)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	return interactions, nil
+	return aiInteraksiyonlariOku(rows)
 }
 
 // AITodayInteractionlariGetir retrieves today's AI interactions
@@ -1724,38 +1699,71 @@ func (vy *VeriYonetici) AITodayInteractionlariGetir(ctx context.Context) ([]*AII
 	today := time.Now().Truncate(24 * time.Hour)
 	tomorrow := today.Add(24 * time.Hour)
 
-	sorgu := `
-		SELECT id, task_id, action_type, context, timestamp
-		FROM ai_interactions
-		WHERE timestamp >= ? AND timestamp < ?
-		ORDER BY timestamp DESC`
-
-	rows, err := vy.db.Query(sorgu, today, tomorrow)
+	rows, err := vy.db.Query(aiInteraksiyonSorgusu+" WHERE timestamp >= ? AND timestamp < ? ORDER BY timestamp DESC", today, tomorrow)
 	if err != nil {
 		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.todayInteractionQueryFailed", map[string]interface{}{"Error": err}))
 	}
 	defer releaseCursor(rows)
 
-	var interactions []*AIInteraction
-	for rows.Next() {
-		var interaction AIInteraction
-		var contextStr sql.NullString
-		err := rows.Scan(&interaction.ID, &interaction.GorevID, &interaction.ActionType, &contextStr, &interaction.Timestamp)
-		if err != nil {
-			return nil, err
-		}
+	return aiInteraksiyonlariOku(rows)
+}
 
-		if contextStr.Valid {
-			interaction.Context = contextStr.String
-		}
-
-		interactions = append(interactions, &interaction)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
+// GorevAIInteraksiyonlariGetir lists the AI interactions about the tasks, oldest first
+func (vy *VeriYonetici) GorevAIInteraksiyonlariGetir(ctx context.Context, gorevIDleri []string) ([]*AIInteraction, error) {
+	if len(gorevIDleri) == 0 {
+		return nil, nil
 	}
 
-	return interactions, nil
+	isaretler, args := degerListesi(gorevIDleri)
+	rows, err := vy.db.Query(aiInteraksiyonSorgusu+fmt.Sprintf(" WHERE task_id IN (%s) ORDER BY timestamp", isaretler), args...)
+	if err != nil {
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.interactionQueryFailed", map[string]interface{}{"Error": err}))
+	}
+	defer releaseCursor(rows)
+
+	return aiInteraksiyonlariOku(rows)
+}
+
+// AIInteraksiyonlariEkle stores the interactions with the timestamps they carry, as an
+// import does with the ones of its file. They are written in one transaction: an
+// interaction the database refuses leaves none of them written.
+func (vy *VeriYonetici) AIInteraksiyonlariEkle(ctx context.Context, interactions []*AIInteraction) error {
+	if len(interactions) == 0 {
+		return nil
+	}
+
+	tx, err := vy.db.Begin()
+	if err != nil {
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.transactionFailed", map[string]interface{}{"Error": err}))
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	stmt, err := tx.Prepare(aiInteraksiyonEklemeSorgusu)
+	if err != nil {
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.insertPrepFailed", map[string]interface{}{"Error": err}))
+	}
+	defer func() { _ = stmt.Close() }()
+
+	for _, interaction := range interactions {
+		if _, err := stmt.Exec(interaction.GorevID, interaction.ActionType, interaction.Context, interaction.Timestamp); err != nil {
+			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.interactionSaveFailed", map[string]interface{}{"Error": err}))
+		}
+	}
+
+	return tx.Commit()
+}
+
+// degerListesi gives the question marks of an IN list, one for every value, and the
+// values as the arguments of the query
+func degerListesi(degerler []string) (string, []interface{}) {
+	isaretler := make([]string, len(degerler))
+	args := make([]interface{}, len(degerler))
+	for i, deger := range degerler {
+		isaretler[i] = "?"
+		args[i] = deger
+	}
+
+	return strings.Join(isaretler, ","), args
 }
 
 // AILastInteractionGuncelle updates the last AI interaction timestamp for a task

@@ -323,6 +323,16 @@ func (m *MockVeriYoneticiAI) AIInteractionKaydet(ctx context.Context, interactio
 	return args.Error(0)
 }
 
+func (m *MockVeriYoneticiAI) GorevAIInteraksiyonlariGetir(ctx context.Context, gorevIDleri []string) ([]*AIInteraction, error) {
+	args := m.Called(gorevIDleri)
+	return args.Get(0).([]*AIInteraction), args.Error(1)
+}
+
+func (m *MockVeriYoneticiAI) AIInteraksiyonlariEkle(ctx context.Context, interactions []*AIInteraction) error {
+	args := m.Called(interactions)
+	return args.Error(0)
+}
+
 func (m *MockVeriYoneticiAI) AIInteractionlariGetir(ctx context.Context, limit int) ([]*AIInteraction, error) {
 	args := m.Called(limit)
 	if args.Get(0) == nil {

@@ -210,6 +210,7 @@
     "failedToCreateFile": "Failed to create file {{.Path}}: {{.Error}}",
     "failedToDecodeJSON": "failed to decode JSON: {{.Error}}",
     "failedToExportDependencies": "Failed to export dependencies: {{.Error}}",
+    "failedToExportAIContext": "Failed to export the AI context: {{.Error}}",
     "failedToExportProjects": "Failed to export projects: {{.Error}}",
     "failedToExportTags": "Failed to export tags: {{.Error}}",
     "failedToExportTaskTags": "Failed to export task tags: {{.Error}}",
@@ -233,6 +234,7 @@
     "invalidTaskProjectReference": "Invalid task project reference - project {{.ProjectID}} not found for task {{.TaskID}}",
     "invalidTaskTagTagReference": "Invalid task tag tag reference - tag {{.TagID}} not found",
     "invalidTaskTagTaskReference": "Invalid task tag task reference - task {{.TaskID}} not found",
+    "invalidAIContextTaskReference": "Invalid AI context task reference - task {{.TaskID}} not found",
     "linkAddFailed": "failed to add link: {{.Error}}",
     "missingVersion": "Missing version information",
     "outputPathRequired": "Output path is required",
@@ -910,6 +912,13 @@
     "and": "and",
     "moreConflicts": "more conflicts",
     "errors": "Errors",
-    "warnings": "Warnings"
+    "warnings": "Warnings",
+    "projectsFailed": "The projects could not be imported: {{.Error}}",
+    "tagsFailed": "The tags could not be imported: {{.Error}}",
+    "templatesFailed": "The templates could not be imported: {{.Error}}",
+    "tasksFailed": "The tasks could not be imported: {{.Error}}",
+    "taskTagsFailed": "The task tags could not be imported: {{.Error}}",
+    "dependenciesFailed": "The dependencies could not be imported: {{.Error}}",
+    "aiContextFailed": "The AI context could not be imported: {{.Error}}"
   }
 }

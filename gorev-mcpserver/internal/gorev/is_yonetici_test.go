@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -929,6 +930,30 @@ func (m *MockVeriYonetici) AIInteractionKaydet(ctx context.Context, interaction 
 		return m.errorToReturn
 	}
 	m.interactions = append(m.interactions, interaction)
+	return nil
+}
+
+func (m *MockVeriYonetici) GorevAIInteraksiyonlariGetir(ctx context.Context, gorevIDleri []string) ([]*AIInteraction, error) {
+	if m.shouldReturnError {
+		return nil, m.errorToReturn
+	}
+
+	var interactions []*AIInteraction
+	for _, interaction := range m.interactions {
+		if slices.Contains(gorevIDleri, interaction.GorevID) {
+			interactions = append(interactions, interaction)
+		}
+	}
+
+	return interactions, nil
+}
+
+func (m *MockVeriYonetici) AIInteraksiyonlariEkle(ctx context.Context, interactions []*AIInteraction) error {
+	if m.shouldReturnError {
+		return m.errorToReturn
+	}
+	m.interactions = append(m.interactions, interactions...)
+
 	return nil
 }
 
