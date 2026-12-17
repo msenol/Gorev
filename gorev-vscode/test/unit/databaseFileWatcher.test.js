@@ -92,6 +92,19 @@ suite('DatabaseFileWatcher Test Suite', () => {
       assert.strictEqual(glob.baseUri.fsPath, '/work/first');
       assert.deepStrictEqual(ignored, [false, false, false]);
     });
+
+    test('a second start replaces the watcher the first one created', () => {
+      const folders = workspaceFolders('/work/project');
+      watcher.start();
+
+      folders.value([{ uri: vscode.Uri.file('/work/other'), name: 'other', index: 0 }]);
+      watcher.start();
+
+      assert.strictEqual(watchers[0].dispose.callCount, 1);
+      assert.strictEqual(watchers[1].dispose.callCount, 0);
+      const glob = vscode.workspace.createFileSystemWatcher.secondCall.args[0];
+      assert.strictEqual(glob.baseUri.fsPath, '/work/other');
+    });
   });
 
   suite('events', () => {

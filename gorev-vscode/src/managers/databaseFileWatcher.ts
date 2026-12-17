@@ -30,6 +30,9 @@ export class DatabaseFileWatcher {
       return;
     }
 
+    // Only one watcher at a time: an earlier one would keep refreshing too
+    this.fileWatcher?.dispose();
+
     // Watch .gorev/gorev.db in workspace
     const dbPattern = new vscode.RelativePattern(workspaceFolders[0], '.gorev/gorev.db');
 
