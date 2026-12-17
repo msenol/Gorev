@@ -225,6 +225,43 @@ export interface ImportRequest {
   project_mapping?: Record<string, string>;
 }
 
+/** Answer of POST /export: where the file was written and what it holds */
+export interface ExportResult {
+  path: string;
+  format: 'json' | 'csv';
+  tasks: number;
+  projects: number;
+  tags: number;
+  templates: number;
+}
+
+/**
+ * Answer of POST /import. `total_tasks` and `total_projects` are what the
+ * file holds; in a dry run nothing is imported, so the `imported_*` counts
+ * are 0 and `conflicts` names what exists in the workspace already.
+ */
+export interface ImportResult {
+  success: boolean;
+  total_tasks: number;
+  total_projects: number;
+  imported_tasks: number;
+  imported_projects: number;
+  imported_tags: number;
+  imported_templates: number;
+  conflicts?: ImportConflict[];
+  errors?: string[];
+  warnings?: string[];
+}
+
+/** An item of the file that exists in the workspace already */
+export interface ImportConflict {
+  type: 'task' | 'project' | 'tag' | 'template';
+  existing: unknown;
+  incoming: unknown;
+  resolution: 'skip' | 'overwrite' | 'rename';
+  new_value?: unknown;
+}
+
 // Custom error class for API errors
 export class ApiError extends Error {
   constructor(
@@ -563,29 +600,16 @@ export class ApiClient extends EventEmitter {
   }
 
   // Export/Import API
-  async exportData(request: ExportRequest): Promise<
-    ApiResponse<{
-      file_path: string;
-      exported_count: number;
-    }>
-  > {
+  // A 400 or 500 answer is rejected by the response interceptor as an
+  // ApiError that carries the server's message.
+  async exportData(request: ExportRequest): Promise<ApiResponse<ExportResult>> {
     const response = await this.axiosInstance.post('/export', request);
-    return response.data as ApiResponse<{ file_path: string; exported_count: number }>;
+    return response.data as ApiResponse<ExportResult>;
   }
 
-  async importData(request: ImportRequest): Promise<
-    ApiResponse<{
-      imported_count: number;
-      skipped_count: number;
-      errors: string[];
-    }>
-  > {
+  async importData(request: ImportRequest): Promise<ApiResponse<ImportResult>> {
     const response = await this.axiosInstance.post('/import', request);
-    return response.data as ApiResponse<{
-      imported_count: number;
-      skipped_count: number;
-      errors: string[];
-    }>;
+    return response.data as ApiResponse<ImportResult>;
   }
 
   // Subtask API
