@@ -756,9 +756,15 @@ func TestMCPHandlers_Performance(t *testing.T) {
 		listDuration := time.Since(start)
 		t.Logf("Listed %d tasks in %v", taskCount, listDuration)
 
-		// Verify performance is reasonable (adjust thresholds as needed)
-		assert.Less(t, createDuration, 10*time.Second, "Task creation took too long")
-		assert.Less(t, listDuration, 1*time.Second, "Task listing took too long")
+		// The budgets are a coarse guard against a gross regression, not a benchmark:
+		// they leave room for a machine that is busy with other work. The race detector
+		// slows the instrumented code down many times over, so they are scaled accordingly.
+		createBudget, listBudget := 10*time.Second, time.Second
+		if testinghelpers.RaceDetectorEnabled {
+			createBudget, listBudget = 100*time.Second, 10*time.Second
+		}
+		assert.Less(t, createDuration, createBudget, "Task creation took too long")
+		assert.Less(t, listDuration, listBudget, "Task listing took too long")
 	})
 }
 
