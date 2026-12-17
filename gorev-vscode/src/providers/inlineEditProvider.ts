@@ -275,7 +275,7 @@ export class InlineEditProvider {
     const newTags = await vscode.window.showInputBox({
       prompt: t('inlineEdit.editTagsPrompt'),
       value: currentTags,
-      placeHolder: 'bug, frontend, urgent',
+      placeHolder: t('inlineEdit.tagsPlaceholder'),
       validateInput: (value) => {
         if (value) {
           const tags = value.split(',').map((t) => t.trim());

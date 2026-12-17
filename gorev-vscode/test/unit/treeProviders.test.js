@@ -310,6 +310,7 @@ suite('TreeProviders Test Suite', () => {
       assert.strictEqual(items[0].label, 'Write docs');
       assert.strictEqual(items[0].contextValue, 'task');
       assert.strictEqual(items[0].command.command, 'gorev.showTaskDetail');
+      assert.strictEqual(items[0].command.title, ENGLISH['enhancedTree.showTaskDetail']);
       assert.strictEqual(items[0].command.arguments[0], items[0]);
       assert.strictEqual(items[0].iconPath.color.id, 'gorev.highPriorityForeground');
     });

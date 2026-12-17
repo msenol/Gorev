@@ -1060,7 +1060,7 @@ export class TaskTreeViewItem extends vscode.TreeItem {
     // Command (tıklama işlemi) - task detayını açar
     this.command = {
       command: 'gorev.showTaskDetail',
-      title: 'Show Task Detail',
+      title: t('enhancedTree.showTaskDetail'),
       arguments: [this],
     };
   }

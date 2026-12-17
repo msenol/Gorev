@@ -231,6 +231,21 @@ suite('InlineEditProvider Test Suite', () => {
       assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put')[0][1], { durum: 'devam_ediyor' });
     });
 
+    test('asks for the tags with examples as the placeholder and validates them', async () => {
+      stubs.showQuickPick.onFirstCall().resolves({ action: 'tags' });
+      stubs.showInputBox.resolves(undefined);
+
+      await provider.showDetailedEdit({ ...TASK, etiketler: [{ id: 'a', isim: 'api' }] });
+
+      const options = stubs.showInputBox.firstCall.args[0];
+      assert.strictEqual(options.prompt, ENGLISH['inlineEdit.editTagsPrompt']);
+      assert.strictEqual(options.placeHolder, ENGLISH['inlineEdit.tagsPlaceholder']);
+      assert.strictEqual(options.value, 'api');
+      assert.strictEqual(options.validateInput('bug, frontend'), null);
+      assert.strictEqual(options.validateInput('a b'), ENGLISH['inlineEdit.tagsInvalidChars']);
+      assert.strictEqual(options.validateInput('x'.repeat(51)), ENGLISH['inlineEdit.tagsTooLong']);
+    });
+
     test('edits the description when asked to', async () => {
       stubs.showQuickPick.onFirstCall().resolves({ action: 'description' });
       stubs.showInputBox.resolves('A longer description');
