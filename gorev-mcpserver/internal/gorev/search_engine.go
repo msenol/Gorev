@@ -3,7 +3,6 @@ package gorev
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -62,16 +61,6 @@ type SearchResponse struct {
 	Suggestions []string       `json:"suggestions"`
 }
 
-// SearchHistoryEntry represents a search history record
-type SearchHistoryEntry struct {
-	ID              int       `json:"id"`
-	Query           string    `json:"query"`
-	Filters         string    `json:"filters"`
-	ResultCount     int       `json:"result_count"`
-	ExecutionTimeMs int       `json:"execution_time_ms"`
-	CreatedAt       time.Time `json:"created_at"`
-}
-
 // NewSearchEngine creates a new search engine instance
 func NewSearchEngine(vy VeriYoneticiInterface, db *sql.DB) *SearchEngine {
 	return &SearchEngine{
@@ -99,6 +88,11 @@ func (se *SearchEngine) Search(ctx context.Context, options SearchOptions) (*Sea
 	var results []SearchResult
 	usedFuzzy := false
 	originalQuery := options.Query
+
+	// The filters of the NLP processor join the ones of the caller
+	if options.Filters == nil {
+		options.Filters = make(map[string]interface{})
+	}
 
 	// Process query with NLP for enhanced filtering and suggestions
 	var nlpIntent *QueryIntent
@@ -175,10 +169,7 @@ func (se *SearchEngine) Search(ctx context.Context, options SearchOptions) (*Sea
 		results = results[:options.MaxResults]
 	}
 
-	// Record search history
-	se.recordSearchHistory(ctx, options, len(results), time.Since(startTime))
-
-	// Generate suggestions based on NLP analysis and search history
+	// Generate suggestions based on NLP analysis
 	suggestions := se.generateSuggestions(originalQuery, nlpIntent, results)
 
 	return &SearchResponse{
@@ -645,24 +636,6 @@ func (se *SearchEngine) removeDuplicates(results []SearchResult) []SearchResult 
 	}
 
 	return unique
-}
-
-// recordSearchHistory records search queries for analytics
-func (se *SearchEngine) recordSearchHistory(ctx context.Context, options SearchOptions, resultCount int, executionTime time.Duration) {
-	if se.db == nil {
-		return
-	}
-
-	filtersJSON, _ := json.Marshal(options.Filters)
-
-	_, err := se.db.Exec(`
-		INSERT INTO search_history (query, filters, result_count, execution_time_ms)
-		VALUES (?, ?, ?, ?)
-	`, options.Query, string(filtersJSON), resultCount, int(executionTime.Milliseconds()))
-
-	if err != nil {
-		log.Printf("%s", i18n.TWithLang(i18n.FromContext(ctx), "error.searchHistoryFailed", map[string]interface{}{"Error": err}))
-	}
 }
 
 // generateSuggestions generates smart search suggestions based on NLP analysis and context

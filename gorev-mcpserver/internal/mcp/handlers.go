@@ -2352,10 +2352,12 @@ func (h *Handlers) GorevNLPQuery(params map[string]interface{}) (*mcp.CallToolRe
 		return mcp.NewToolResultError("query parametresi gerekli"), nil
 	}
 
+	started := time.Now()
 	tasks, err := h.aiContextYonetici.NLPQuery(ctx, query)
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("Sorgu hatası: %v", err)), nil
 	}
+	h.aramaKaydet(ctx, query, nil, len(tasks), time.Since(started))
 
 	if len(tasks) == 0 {
 		return mcp.NewToolResultText(fmt.Sprintf("ℹ️ '%s' sorgusu için sonuç bulunamadı.", query)), nil
@@ -3178,6 +3180,7 @@ func (h *Handlers) GorevSearchAdvanced(params map[string]interface{}) (*mcp.Call
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("Search failed: %v", err)), nil
 	}
+	h.aramaKaydet(ctx, query, options.Filters, response.TotalCount, response.QueryTime)
 
 	// Format response as simple text for now
 	responseText := "Advanced Search Results:\n"
@@ -3327,47 +3330,48 @@ func filterProfileDetay(lang string, profile *gorev.FilterProfile) string {
 	return detail.String()
 }
 
-// GorevSearchHistory returns recent search history
+// GorevSearchHistory answers with the searches made in the workspace, the most
+// recent first, as many as the limit names
 func (h *Handlers) GorevSearchHistory(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	limit := 20
-	if val, ok := params["limit"]; ok {
-		if intVal, ok := val.(int); ok {
-			limit = intVal
-		} else if floatVal, ok := val.(float64); ok {
-			limit = int(floatVal)
+	lang := h.extractLanguage()
+	ctx := i18n.WithLanguage(context.Background(), lang)
+
+	history, err := h.isYonetici.AramaGecmisiGetir(ctx, h.toolHelpers.Validator.ValidateNumber(params, "limit", 0))
+	if err != nil {
+		return mcp.NewToolResultError(i18n.TFetchFailed(lang, "search_history", err)), nil
+	}
+	if len(history) == 0 {
+		return mcp.NewToolResultText(i18n.TWithLang(lang, "messages.noSearchHistory", nil)), nil
+	}
+
+	var response strings.Builder
+	fmt.Fprintf(&response, "%s\n\n", i18n.TWithLang(lang, "messages.searchHistoryHeader", map[string]interface{}{
+		"Count": len(history),
+	}))
+	for i, entry := range history {
+		fmt.Fprintf(&response, "%d. %s", i+1, i18n.TWithLang(lang, "messages.searchHistoryEntry", map[string]interface{}{
+			"Query": entry.Query,
+			"Count": entry.ResultCount,
+			"Time":  entry.ExecutionTimeMs,
+			"Date":  entry.CreatedAt.Format(constants.DateTimeFormatMinute),
+		}))
+		if len(entry.Filters) > 0 {
+			filters, _ := json.Marshal(entry.Filters)
+			fmt.Fprintf(&response, "%s", i18n.TWithLang(lang, "messages.searchHistoryFilters", map[string]interface{}{
+				"Filters": string(filters),
+			}))
 		}
+		response.WriteString("\n")
 	}
+	return mcp.NewToolResultText(response.String()), nil
+}
 
-	// TODO: Implement actual search history retrieval
-	// For now, return mock data
-	history := []*gorev.SearchHistoryEntry{
-		{
-			ID:              1,
-			Query:           "database görevleri",
-			Filters:         `{"durum": "devam_ediyor"}`,
-			ResultCount:     5,
-			ExecutionTimeMs: 150,
-		},
-		{
-			ID:              2,
-			Query:           "yüksek öncelikli",
-			Filters:         `{"oncelik": "yuksek"}`,
-			ResultCount:     8,
-			ExecutionTimeMs: 89,
-		},
+// aramaKaydet records a search in the history of the workspace. It is best effort:
+// a failure is logged and must not fail the search.
+func (h *Handlers) aramaKaydet(ctx context.Context, query string, filters map[string]interface{}, resultCount int, executionTime time.Duration) {
+	if err := h.isYonetici.AramaGecmisiKaydet(ctx, query, filters, resultCount, executionTime); err != nil {
+		slog.Warn("Failed to record the search in the history", "query", query, "error", err)
 	}
-
-	// Apply limit
-	if len(history) > limit {
-		history = history[:limit]
-	}
-
-	responseText := fmt.Sprintf("Search History (last %d entries):\n", len(history))
-	for _, entry := range history {
-		responseText += fmt.Sprintf("- '%s' (%d results, %dms)\n", entry.Query, entry.ResultCount, entry.ExecutionTimeMs)
-	}
-
-	return mcp.NewToolResultText(responseText), nil
 }
 
 // ============================================================================
@@ -4074,6 +4078,7 @@ func (h *Handlers) GorevAISearch(params map[string]interface{}) (*mcp.CallToolRe
 		if err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("FTS search failed: %v", err)), nil
 		}
+		h.aramaKaydet(ctx, query, nil, response.TotalCount, response.QueryTime)
 
 		// Format response
 		var responseText strings.Builder
@@ -4115,6 +4120,7 @@ func (h *Handlers) GorevAISearch(params map[string]interface{}) (*mcp.CallToolRe
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("search failed: %v", err)), nil
 	}
+	h.aramaKaydet(ctx, query, nil, response.TotalCount, response.QueryTime)
 
 	// Format response
 	var responseText strings.Builder

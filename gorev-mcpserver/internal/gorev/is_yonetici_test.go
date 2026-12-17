@@ -55,8 +55,9 @@ type MockVeriYonetici struct {
 	// Additional mock data for coverage tests
 	etiketler map[string]*Etiket
 
-	// Filter profiles by workspace
+	// Filter profiles and the searches made, by workspace
 	filterProfiles map[string][]*FilterProfile
+	searchHistory  map[string][]*SearchHistoryEntry
 }
 
 // Test additional IsYonetici functions for better coverage
@@ -1943,4 +1944,30 @@ func TestIsYonetici_GorevDurumGuncelle_WithDependencies(t *testing.T) {
 	if err != nil {
 		t.Errorf("unexpected error starting gorev2 after dependencies completed: %v", err)
 	}
+}
+
+// AramaGecmisiKaydet appends the search to the ones made in its workspace
+func (m *MockVeriYonetici) AramaGecmisiKaydet(ctx context.Context, workspaceID, query string, filters map[string]interface{}, resultCount int, executionTime time.Duration) error {
+	if m.searchHistory == nil {
+		m.searchHistory = map[string][]*SearchHistoryEntry{}
+	}
+	m.searchHistory[workspaceID] = append(m.searchHistory[workspaceID], &SearchHistoryEntry{
+		ID:              len(m.searchHistory[workspaceID]) + 1,
+		Query:           query,
+		Filters:         filters,
+		ResultCount:     resultCount,
+		ExecutionTimeMs: int(executionTime.Milliseconds()),
+		CreatedAt:       time.Now(),
+	})
+	return nil
+}
+
+// AramaGecmisiGetir returns the searches of the workspace, the most recent first
+func (m *MockVeriYonetici) AramaGecmisiGetir(ctx context.Context, workspaceID string, limit int) ([]*SearchHistoryEntry, error) {
+	history := m.searchHistory[workspaceID]
+	var recent []*SearchHistoryEntry
+	for i := len(history) - 1; i >= 0 && len(recent) < limit; i-- {
+		recent = append(recent, history[i])
+	}
+	return recent, nil
 }

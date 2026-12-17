@@ -700,7 +700,10 @@ The answer follows the language of the process (`GOREV_LANG`, `--lang`).
 **Parameters**:
 
 - `mode` (required): "nlp" | "advanced" | "history"
-- `query` or `arama_metni` (required): Search query
+- `query`: the search query (nlp and advanced modes)
+- `filters`: the filters of the advanced mode, each a text: `durum`, `oncelik`, `proje_id`, `etiket`, `son_tarih`
+  (the values of `gorev_filter_profile` hold exactly these)
+- `limit`: how many searches the history mode shows (default: 20, max: 100)
 
 **Mode: nlp** (Natural Language Processing)
 
@@ -720,7 +723,7 @@ Supports query string parsing with key:value patterns:
 ```json
 {
   "mode": "advanced",
-  "query": "durum:devam_ediyor oncelik:yuksek tags:frontend"
+  "query": "durum:devam_ediyor oncelik:yuksek etiket:frontend"
 }
 ```
 
@@ -731,7 +734,7 @@ Automatically parsed to:
   "filters": {
     "durum": "devam_ediyor",
     "oncelik": "yuksek",
-    "tags": "frontend"
+    "etiket": "frontend"
   }
 }
 ```
@@ -747,12 +750,26 @@ Additional parameters for advanced mode:
 
 **Mode: history**
 
-Show recent search queries:
+Answers with the searches that were made in the workspace through this tool, in any mode, the most recent
+first: the query, how many results it had, how long it took, when it was made and, when it had filters, the
+filters. The searches are stored in the `search_history` table under the workspace the way tasks are: a search
+made in one workspace is not in the history of another. Nothing is made up: with no search made, the answer says
+so.
 
 ```json
 {
-  "mode": "history"
+  "mode": "history",
+  "limit": 5
 }
+```
+
+**Answer**:
+
+```text
+## 🕘 Arama Geçmişi (2)
+
+1. 'release notes' — 1 sonuç, 5 ms, 2026-12-17 18:29
+2. 'login' — 3 sonuç, 12 ms, 2026-12-17 18:28, filtreler: {"durum":"beklemede"}
 ```
 
 **Performance**: 6-67ms with FTS5 full-text search and relevance scoring

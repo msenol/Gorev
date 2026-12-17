@@ -1163,3 +1163,16 @@ func TestAIContextRaceCondition(t *testing.T) {
 	t.Logf("Successfully completed %d concurrent operations across %d goroutines without race conditions",
 		numGoroutines*operationsPerGoroutine, numGoroutines)
 }
+
+func (m *MockVeriYoneticiAI) AramaGecmisiKaydet(ctx context.Context, workspaceID, query string, filters map[string]interface{}, resultCount int, executionTime time.Duration) error {
+	args := m.Called(workspaceID, query, filters, resultCount, executionTime)
+	return args.Error(0)
+}
+
+func (m *MockVeriYoneticiAI) AramaGecmisiGetir(ctx context.Context, workspaceID string, limit int) ([]*SearchHistoryEntry, error) {
+	args := m.Called(workspaceID, limit)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]*SearchHistoryEntry), args.Error(1)
+}

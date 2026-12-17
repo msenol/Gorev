@@ -738,6 +738,10 @@ func (tr *ToolRegistry) registerUnifiedTools(s *server.MCPServer, lang string) {
 					"type":        "object",
 					"description": i18n.TParam(lang, "filters"),
 				},
+				"limit": map[string]interface{}{
+					"type":        "number",
+					"description": i18n.TParam(lang, "history_limit"),
+				},
 			},
 			Required: []string{"mode"},
 		},

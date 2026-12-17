@@ -78,6 +78,10 @@ type VeriYoneticiInterface interface {
 	FilterProfileSil(ctx context.Context, workspaceID string, id int) error
 	FilterProfileKullanildi(ctx context.Context, workspaceID string, id int) error
 
+	// The searches made in a workspace
+	AramaGecmisiKaydet(ctx context.Context, workspaceID, query string, filters map[string]interface{}, resultCount int, executionTime time.Duration) error
+	AramaGecmisiGetir(ctx context.Context, workspaceID string, limit int) ([]*SearchHistoryEntry, error)
+
 	// AI Configuration methods
 	AISAProviderKaydet(ctx context.Context, projectID, provider, apiKey, model string, temperature float64, maxTokens int) error
 	AISAProviderGetir(ctx context.Context, projectID string) (*AIProviderYap, error)

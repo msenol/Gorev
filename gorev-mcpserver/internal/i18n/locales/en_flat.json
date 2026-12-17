@@ -739,5 +739,12 @@
   "error.filter_profile_filter_value_invalid": "Invalid value for the {{.Key}} filter: {{.Value}}. Valid values: {{.Values}}",
   "tools.params.descriptions.filter_profile_action": "save: stores name and filters, or updates the profile of that name; load: answers the profile of profile_id or profile_name and counts the use; list: lists the profiles; delete: deletes the profile of profile_id or profile_name",
   "tools.params.descriptions.filter_profile_name": "Name of the profile to save; a profile of this name is updated",
-  "common.validation.valid_values": "Valid values: {{.Values}}"
+  "common.validation.valid_values": "Valid values: {{.Values}}",
+  "common.entities.search_history": "search history",
+  "error.searchHistoryReadFailed": "failed to read the search history: {{.Error}}",
+  "messages.searchHistoryHeader": "## 🕘 Search History ({{.Count}})",
+  "messages.noSearchHistory": "No searches have been made yet.",
+  "messages.searchHistoryEntry": "'{{.Query}}' — {{.Count}} results, {{.Time}} ms, {{.Date}}",
+  "messages.searchHistoryFilters": ", filters: {{.Filters}}",
+  "tools.params.descriptions.history_limit": "number of searches to show in history mode (default: 20, max: 100)"
 }

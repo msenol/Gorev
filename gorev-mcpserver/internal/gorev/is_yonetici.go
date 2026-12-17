@@ -634,3 +634,14 @@ func (iy *IsYonetici) filterProfileGetir(ctx context.Context, idOrName string) (
 	}
 	return iy.veriYonetici.FilterProfileIsimIleGetir(ctx, iy.workspaceID, idOrName)
 }
+
+// AramaGecmisiKaydet records a search made in the workspace of the manager
+func (iy *IsYonetici) AramaGecmisiKaydet(ctx context.Context, query string, filters map[string]interface{}, resultCount int, executionTime time.Duration) error {
+	return iy.veriYonetici.AramaGecmisiKaydet(ctx, iy.workspaceID, query, filters, resultCount, executionTime)
+}
+
+// AramaGecmisiGetir returns the searches made in the workspace of the manager,
+// the most recent first, at most limit of them
+func (iy *IsYonetici) AramaGecmisiGetir(ctx context.Context, limit int) ([]*SearchHistoryEntry, error) {
+	return iy.veriYonetici.AramaGecmisiGetir(ctx, iy.workspaceID, limit)
+}

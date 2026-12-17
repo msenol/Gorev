@@ -277,7 +277,8 @@
     "filter_profile_filters_required": "En az bir filtre gerekli. Filtreler: {{.Keys}}",
     "filter_profile_filter_unknown": "Bilinmeyen filtre: {{.Key}}. Filtreler: {{.Keys}}",
     "filter_profile_filter_value_text": "{{.Key}} filtresinin değeri boş olmayan bir metin olmalı",
-    "filter_profile_filter_value_invalid": "{{.Key}} filtresi için geçersiz değer: {{.Value}}. Geçerli değerler: {{.Values}}"
+    "filter_profile_filter_value_invalid": "{{.Key}} filtresi için geçersiz değer: {{.Value}}. Geçerli değerler: {{.Values}}",
+    "searchHistoryReadFailed": "arama geçmişi okunamadı: {{.Error}}"
   },
   "success": {
     "activeProjectSet": "✓ Aktif proje ayarlandı: {{.Project}}",
@@ -461,7 +462,11 @@
     "filterProfileDeleted": "✅ Filtre profili silindi: {{.Name}} (ID: {{.ID}})",
     "filterProfileListHeader": "## 📁 Filtre Profilleri ({{.Count}} adet)",
     "noFilterProfiles": "Henüz kaydedilmiş filtre profili bulunmuyor.",
-    "filterProfileUsage": "💡 **Kullanım:** `gorev_search` ile `mode=advanced` ve `filters={{.Filters}}`"
+    "filterProfileUsage": "💡 **Kullanım:** `gorev_search` ile `mode=advanced` ve `filters={{.Filters}}`",
+    "searchHistoryHeader": "## 🕘 Arama Geçmişi ({{.Count}})",
+    "noSearchHistory": "Henüz arama yapılmamış.",
+    "searchHistoryEntry": "'{{.Query}}' — {{.Count}} sonuç, {{.Time}} ms, {{.Date}}",
+    "searchHistoryFilters": ", filtreler: {{.Filters}}"
   },
   "headers.projectList": "## Proje Listesi",
   "messages.noProjects": "Henüz proje bulunmuyor.",
@@ -617,7 +622,8 @@
       "bulk_tag_operation": "toplu etiket işlemi",
       "link": "bağlantı",
       "fields": "alanlar",
-      "filter_profile": "filtre profili"
+      "filter_profile": "filtre profili",
+      "search_history": "arama geçmişi"
     },
     "suffixes": {
       "required": "parametresi gerekli",
@@ -779,7 +785,8 @@
         "filters": "Filtreler, her biri bir metin: durum (beklemede, devam_ediyor, tamamlandi, iptal), oncelik (dusuk, orta, yuksek), proje_id, etiket, son_tarih (today, tomorrow, this_week, overdue, upcoming, no_date)",
         "ide_type": "IDE türü (vscode, cursor, windsurf veya all)",
         "filter_profile_action": "save: name ve filters ile kaydeder, bu adda bir profil varsa günceller; load: profile_id veya profile_name ile yükler ve kullanımı sayar; list: profilleri listeler; delete: profile_id veya profile_name ile siler",
-        "filter_profile_name": "Kaydedilen profilin adı; bu adda bir profil varsa güncellenir"
+        "filter_profile_name": "Kaydedilen profilin adı; bu adda bir profil varsa güncellenir",
+        "history_limit": "history modunda gösterilecek arama sayısı (varsayılan: 20, maksimum: 100)"
       },
       "export": {
         "output_path": "Dışa aktarılan dosyanın kaydedileceği yol",

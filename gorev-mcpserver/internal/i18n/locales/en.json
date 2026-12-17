@@ -277,7 +277,8 @@
     "filter_profile_filters_required": "At least one filter is required. Filters: {{.Keys}}",
     "filter_profile_filter_unknown": "Unknown filter: {{.Key}}. Filters: {{.Keys}}",
     "filter_profile_filter_value_text": "The value of the {{.Key}} filter must be a text that is not empty",
-    "filter_profile_filter_value_invalid": "Invalid value for the {{.Key}} filter: {{.Value}}. Valid values: {{.Values}}"
+    "filter_profile_filter_value_invalid": "Invalid value for the {{.Key}} filter: {{.Value}}. Valid values: {{.Values}}",
+    "searchHistoryReadFailed": "failed to read the search history: {{.Error}}"
   },
   "success": {
     "activeProjectSet": "✓ Active project set: {{.Project}}",
@@ -462,7 +463,11 @@
     "filterProfileDeleted": "✅ Filter profile deleted: {{.Name}} (ID: {{.ID}})",
     "filterProfileListHeader": "## 📁 Filter Profiles ({{.Count}})",
     "noFilterProfiles": "No filter profiles have been saved yet.",
-    "filterProfileUsage": "💡 **Usage:** `gorev_search` with `mode=advanced` and `filters={{.Filters}}`"
+    "filterProfileUsage": "💡 **Usage:** `gorev_search` with `mode=advanced` and `filters={{.Filters}}`",
+    "searchHistoryHeader": "## 🕘 Search History ({{.Count}})",
+    "noSearchHistory": "No searches have been made yet.",
+    "searchHistoryEntry": "'{{.Query}}' — {{.Count}} results, {{.Time}} ms, {{.Date}}",
+    "searchHistoryFilters": ", filters: {{.Filters}}"
   },
   "common": {
     "validation": {
@@ -611,7 +616,8 @@
       "bulk_tag_operation": "bulk tag operation",
       "link": "link",
       "fields": "fields",
-      "filter_profile": "filter profile"
+      "filter_profile": "filter profile",
+      "search_history": "search history"
     },
     "suffixes": {
       "required": "parameter is required",
@@ -773,7 +779,8 @@
         "filters": "Filters, each a text: durum (beklemede, devam_ediyor, tamamlandi, iptal), oncelik (dusuk, orta, yuksek), proje_id, etiket, son_tarih (today, tomorrow, this_week, overdue, upcoming, no_date)",
         "ide_type": "IDE type (vscode, cursor, windsurf or all)",
         "filter_profile_action": "save: stores name and filters, or updates the profile of that name; load: answers the profile of profile_id or profile_name and counts the use; list: lists the profiles; delete: deletes the profile of profile_id or profile_name",
-        "filter_profile_name": "Name of the profile to save; a profile of this name is updated"
+        "filter_profile_name": "Name of the profile to save; a profile of this name is updated",
+        "history_limit": "number of searches to show in history mode (default: 20, max: 100)"
       },
       "export": {
         "output_path": "Path where the exported file will be saved",

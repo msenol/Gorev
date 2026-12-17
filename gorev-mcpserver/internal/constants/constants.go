@@ -116,6 +116,9 @@ const (
 	// DateTimeFormatFull is the full datetime format
 	DateTimeFormatFull = "2006-01-02 15:04:05"
 
+	// DateTimeFormatMinute is the datetime to the minute
+	DateTimeFormatMinute = "2006-01-02 15:04"
+
 	// DateFormatDisplay is the human-readable date format
 	DateFormatDisplay = "02 Jan 2006, 15:04"
 

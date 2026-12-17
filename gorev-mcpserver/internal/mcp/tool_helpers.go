@@ -64,10 +64,17 @@ func (pv *ParameterValidator) ValidateEnum(params map[string]interface{}, paramN
 	return "", mcp.NewToolResultError(i18n.TInvalidValue(pv.lang, paramName, value, validValues))
 }
 
-// ValidateNumber validates a number parameter
+// ValidateNumber validates a number parameter: a positive number, as JSON and Go give it
 func (pv *ParameterValidator) ValidateNumber(params map[string]interface{}, paramName string, defaultValue int) int {
-	if value, ok := params[paramName].(float64); ok && value > 0 {
-		return int(value)
+	switch value := params[paramName].(type) {
+	case float64:
+		if value > 0 {
+			return int(value)
+		}
+	case int:
+		if value > 0 {
+			return value
+		}
 	}
 	return defaultValue
 }

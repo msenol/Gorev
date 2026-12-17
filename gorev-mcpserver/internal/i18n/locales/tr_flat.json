@@ -739,5 +739,12 @@
   "error.filter_profile_filter_value_invalid": "{{.Key}} filtresi için geçersiz değer: {{.Value}}. Geçerli değerler: {{.Values}}",
   "tools.params.descriptions.filter_profile_action": "save: name ve filters ile kaydeder, bu adda bir profil varsa günceller; load: profile_id veya profile_name ile yükler ve kullanımı sayar; list: profilleri listeler; delete: profile_id veya profile_name ile siler",
   "tools.params.descriptions.filter_profile_name": "Kaydedilen profilin adı; bu adda bir profil varsa güncellenir",
-  "common.validation.valid_values": "Geçerli değerler: {{.Values}}"
+  "common.validation.valid_values": "Geçerli değerler: {{.Values}}",
+  "common.entities.search_history": "arama geçmişi",
+  "error.searchHistoryReadFailed": "arama geçmişi okunamadı: {{.Error}}",
+  "messages.searchHistoryHeader": "## 🕘 Arama Geçmişi ({{.Count}})",
+  "messages.noSearchHistory": "Henüz arama yapılmamış.",
+  "messages.searchHistoryEntry": "'{{.Query}}' — {{.Count}} sonuç, {{.Time}} ms, {{.Date}}",
+  "messages.searchHistoryFilters": ", filtreler: {{.Filters}}",
+  "tools.params.descriptions.history_limit": "history modunda gösterilecek arama sayısı (varsayılan: 20, maksimum: 100)"
 }
