@@ -8,9 +8,6 @@ suite('DragDropTypes Test Suite', () => {
     assert.deepStrictEqual(mimeTypes, [
       'application/vnd.gorev.task',
       'application/vnd.gorev.tasks',
-      'application/vnd.gorev.status',
-      'application/vnd.gorev.priority',
-      'application/vnd.gorev.project',
     ]);
     assert.strictEqual(new Set(mimeTypes).size, mimeTypes.length);
   });

@@ -28,7 +28,7 @@ suite('TreeModels Test Suite', () => {
         'createdDate',
         'status',
       ]);
-      assert.deepStrictEqual(Object.values(TreeItemType), ['group', 'task', 'loadMore', 'empty']);
+      assert.deepStrictEqual(Object.values(TreeItemType), ['group', 'task', 'empty']);
     });
   });
 

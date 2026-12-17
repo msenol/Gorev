@@ -7,9 +7,6 @@ import { GorevDurum, GorevOncelik } from '../models/common';
 export enum DragDataType {
   Task = 'application/vnd.gorev.task',
   Tasks = 'application/vnd.gorev.tasks',
-  Status = 'application/vnd.gorev.status',
-  Priority = 'application/vnd.gorev.priority',
-  Project = 'application/vnd.gorev.project',
 }
 
 /**
@@ -55,15 +52,6 @@ export interface DropTarget {
 }
 
 /**
- * Drag & Drop işlem sonucu
- */
-export interface DragDropResult {
-  success: boolean;
-  updatedTasks?: Gorev[];
-  error?: string;
-}
-
-/**
  * Drag & Drop konfigürasyonu
  */
 export interface DragDropConfig {
@@ -75,26 +63,4 @@ export interface DragDropConfig {
   allowParentChange: boolean;
   showDropIndicator: boolean;
   animateOnDrop: boolean;
-}
-
-/**
- * Drop zone görselleştirme
- */
-export interface DropZoneVisual {
-  showBefore: boolean;
-  showAfter: boolean;
-  showInside: boolean;
-  highlightColor: string;
-  borderStyle: 'solid' | 'dashed' | 'dotted';
-}
-
-/**
- * Drag feedback görselleştirme
- */
-export interface DragFeedback {
-  opacity: number;
-  cursorStyle: string;
-  showGhost: boolean;
-  showBadge: boolean;
-  badgeText?: string;
 }

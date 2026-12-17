@@ -1,4 +1,3 @@
-import * as vscode from 'vscode';
 import { Gorev, GorevDurum, GorevOncelik } from './gorev';
 import { dueDateBucket, parseDueDate } from '../utils/date';
 
@@ -31,56 +30,8 @@ export enum SortingCriteria {
 export enum TreeItemType {
   Group = 'group',
   Task = 'task',
-  LoadMore = 'loadMore',
   Empty = 'empty',
 }
-
-/**
- * Grup item'ı için model
- */
-export interface GroupTreeItem {
-  type: TreeItemType.Group;
-  label: string;
-  groupKey: string;
-  groupType: GroupingStrategy;
-  taskCount: number;
-  collapsibleState: vscode.TreeItemCollapsibleState;
-  children: Gorev[];
-  iconPath?: vscode.ThemeIcon;
-  description?: string;
-}
-
-/**
- * Görev item'ı için model
- */
-export interface TaskTreeItem {
-  type: TreeItemType.Task;
-  task: Gorev;
-  parent?: GroupTreeItem;
-}
-
-/**
- * Boş durum item'ı
- */
-export interface EmptyTreeItem {
-  type: TreeItemType.Empty;
-  message: string;
-}
-
-/**
- * Load more item'ı (pagination için)
- */
-export interface LoadMoreTreeItem {
-  type: TreeItemType.LoadMore;
-  parent?: GroupTreeItem;
-  offset: number;
-  limit: number;
-}
-
-/**
- * TreeView item türlerinin union'ı
- */
-export type EnhancedTreeItem = GroupTreeItem | TaskTreeItem | EmptyTreeItem | LoadMoreTreeItem;
 
 /**
  * Filtre modeli
@@ -136,18 +87,6 @@ export interface TreeViewEvents {
   onFilterChanged?: (filter: TaskFilter) => void;
   onGroupingChanged?: (grouping: GroupingStrategy) => void;
   onSortingChanged?: (sorting: SortingCriteria, ascending: boolean) => void;
-}
-
-/**
- * Grup metadata'sı
- */
-export interface GroupMetadata {
-  totalTasks: number;
-  completedTasks: number;
-  highPriorityTasks: number;
-  overdueTasks: number;
-  todayTasks: number;
-  averageCompletionTime?: number;
 }
 
 /**

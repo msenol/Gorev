@@ -21,12 +21,3 @@ export interface TemplateAlan {
   varsayilan?: string;
   secenekler?: string[];
 }
-
-export interface TemplateOlusturParams {
-  template_id: string;
-  degerler: Record<string, unknown>;
-}
-
-export interface TemplateListeleParams {
-  kategori?: TemplateKategori;
-}
