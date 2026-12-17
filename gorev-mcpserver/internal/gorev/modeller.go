@@ -73,7 +73,8 @@ type Baglanti struct {
 	ConnectionType string `json:"connection_type"`
 }
 
-// GorevTemplate görev oluşturma şablonu (task creation template)
+// GorevTemplate görev oluşturma şablonu (task creation template). Its Fields and
+// SampleValues are never nil: a template without them has an empty list and an empty map.
 type GorevTemplate struct {
 	ID                  string            `json:"id"`
 	Name                string            `json:"name"`

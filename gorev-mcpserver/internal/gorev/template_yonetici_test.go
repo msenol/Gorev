@@ -2,6 +2,7 @@ package gorev
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -117,4 +118,40 @@ func TestTemplateAliasVeDilIleGetir(t *testing.T) {
 	require.Equal(t, active.ID, found.ID)
 	_, err = vy.TemplateAliasIleGetir(i18n.WithLanguage(ctx, "en"), "arama")
 	require.Error(t, err)
+}
+
+func TestTemplateWithoutFieldsHasAnEmptyList(t *testing.T) {
+	_ = i18n.Initialize(constants.DefaultTestLanguage)
+	ctx := context.Background()
+	vy := openFileVeriYonetici(t)
+
+	// A template that is created without fields and without sample values
+	created := &GorevTemplate{ID: "no-fields", Name: "Alansiz", Alias: "alansiz", Active: true}
+	require.NoError(t, vy.TemplateOlustur(ctx, created))
+
+	// A row that an older version wrote: null in both columns
+	_, err := vy.db.Exec(`INSERT INTO gorev_templateleri
+		(id, name, definition, alias, default_title, description_template, fields, sample_values, category, active, language_code, base_template_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		"null-fields", "Eski", "", "eski", "", "", "null", "null", "", 1, "tr", "null-fields")
+	require.NoError(t, err)
+
+	// Both are templates with no fields and no sample values, not with none defined
+	for _, id := range []string{created.ID, "null-fields"} {
+		found, err := vy.TemplateGetir(ctx, id)
+		require.NoError(t, err)
+
+		encoded, err := json.Marshal(found)
+		require.NoError(t, err)
+		var shape map[string]json.RawMessage
+		require.NoError(t, json.Unmarshal(encoded, &shape))
+		assert.JSONEq(t, "[]", string(shape["fields"]), "fields of %s", id)
+		assert.JSONEq(t, "{}", string(shape["sample_values"]), "sample values of %s", id)
+	}
+
+	// A template stores the same: the columns of a template never hold null
+	var fields, sampleValues string
+	require.NoError(t, vy.db.QueryRow(`SELECT fields, sample_values FROM gorev_templateleri WHERE id = ?`, created.ID).Scan(&fields, &sampleValues))
+	assert.Equal(t, "[]", fields)
+	assert.Equal(t, "{}", sampleValues)
 }

@@ -615,7 +615,7 @@ curl -H "Accept-Language: en" "http://localhost:5082/api/v1/templates?kategori=B
         },
         { "name": "workaround", "type": "text", "required": false, "default": "" }
       ],
-      "sample_values": null,
+      "sample_values": {},
       "category": "Bug",
       "active": true,
       "language_code": "en",
@@ -627,7 +627,8 @@ curl -H "Accept-Language: en" "http://localhost:5082/api/v1/templates?kategori=B
 
 `title` and `description` of a task created from the template are built from
 `default_title` and `description_template` by replacing `{{field}}` with its value. A
-`select` field offers its `options`.
+`select` field offers its `options`. `fields` and `sample_values` are never `null`: a
+template without them has `[]` and `{}`.
 
 #### POST `/api/v1/template/init`
 

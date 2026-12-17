@@ -22,11 +22,26 @@ func sablonDili(languageCode string) string {
 	return languageCode
 }
 
+// sablonKoleksiyonlari gives a template the empty list and the empty map that a template
+// without fields or without sample values has, in place. A template holds `[]` and `{}`
+// and answers the same, never null, whatever its columns hold.
+func sablonKoleksiyonlari(template *GorevTemplate) {
+	if template.Fields == nil {
+		template.Fields = []TemplateAlan{}
+	}
+	if template.SampleValues == nil {
+		template.SampleValues = map[string]string{}
+	}
+}
+
 // templateDegerleri encodes the two JSON columns of a template and fills what a
-// template leaves open with its defaults: its language is Turkish, and a template
-// without a base template is the base of its own group. The template is changed in
-// place, so the defaults are part of it afterwards.
+// template leaves open with its defaults: its language is Turkish, a template without a
+// base template is the base of its own group, and a template without fields or sample
+// values has an empty list and an empty map. The template is changed in place, so the
+// defaults are part of it afterwards.
 func templateDegerleri(template *GorevTemplate) (alanlar, ornekDegerler string, err error) {
+	sablonKoleksiyonlari(template)
+
 	alanlarJSON, err := json.Marshal(template.Fields)
 	if err != nil {
 		return "", "", errors.New(i18n.T("error.fieldsJsonFailed", map[string]interface{}{"Error": err}))
@@ -133,6 +148,9 @@ func templateOku(ctx context.Context, row rowScanner, notFound error) (*GorevTem
 	if err := json.Unmarshal([]byte(ornekDegerlerJSON), &template.SampleValues); err != nil {
 		return nil, errors.New(i18n.T("error.exampleValuesParseFailed", map[string]interface{}{"Error": err}))
 	}
+
+	// A row that holds null is a template without them
+	sablonKoleksiyonlari(template)
 
 	return template, nil
 }

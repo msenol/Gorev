@@ -206,6 +206,30 @@ func TestListEndpointsEncodeEmptyListsAsArrays(t *testing.T) {
 	assert.Empty(t, tasks, "the workspace has no tasks, so the lists above were really empty")
 }
 
+func TestTemplatesWithoutFieldsAnswerAnEmptyListAndMap(t *testing.T) {
+	server, vy := setupContractTestServer(t)
+
+	// A template with neither fields nor sample values; a request without a language is
+	// Turkish, and so is a template without one
+	template := &gorev.GorevTemplate{ID: "plain", Name: "Plain", Alias: "plain", Active: true}
+	require.NoError(t, vy.TemplateOlustur(context.Background(), template))
+
+	status, envelope := callAPI(t, server, "GET", "/api/v1/templates", nil)
+	require.Equal(t, http.StatusOK, status)
+
+	var templates []map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(envelope.Data, &templates))
+	var listed map[string]json.RawMessage
+	for _, candidate := range templates {
+		if string(candidate["id"]) == `"plain"` {
+			listed = candidate
+		}
+	}
+	require.NotNil(t, listed, "the template is listed: %s", envelope.Data)
+	assert.JSONEq(t, "[]", string(listed["fields"]), "the fields are [] rather than null")
+	assert.JSONEq(t, "{}", string(listed["sample_values"]), "the sample values are {} rather than null")
+}
+
 func TestGetProjectTasksScopesToTheProject(t *testing.T) {
 	server, vy := setupContractTestServer(t)
 	projeA := kaydetProje(t, vy, "Proje A")
