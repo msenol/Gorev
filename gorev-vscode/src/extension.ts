@@ -10,7 +10,7 @@ import { StatusBarManager } from './ui/statusBar';
 import { FilterToolbar } from './ui/filterToolbar';
 import { Logger } from './utils/logger';
 import { Config } from './utils/config';
-import { initializeL10n } from './utils/l10n';
+import { initializeL10n, t } from './utils/l10n';
 import {
   RefreshManager,
   RefreshTarget,
@@ -227,9 +227,7 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
         const projectId = activeProjectResponse.data?.id;
 
         if (!projectId) {
-          vscode.window.showWarningMessage(
-            'AI features require an active project. Please activate a project first.'
-          );
+          vscode.window.showWarningMessage(t('ai.requiresActiveProject'));
           return;
         }
 
@@ -237,7 +235,7 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
         await aiPanelProvider.show(true);
       } catch (error) {
         Logger.error('[Extension] Failed to show AI panel:', error);
-        vscode.window.showErrorMessage(`Failed to open AI panel: ${error}`);
+        vscode.window.showErrorMessage(t('ai.panelOpenFailed', String(error)));
       }
     }),
 
@@ -247,7 +245,7 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
         // Panel will open on Configure tab
       } catch (error) {
         Logger.error('[Extension] Failed to open AI configuration:', error);
-        vscode.window.showErrorMessage(`Failed to open AI configuration: ${error}`);
+        vscode.window.showErrorMessage(t('ai.configurationOpenFailed', String(error)));
       }
     }),
 
@@ -255,8 +253,8 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
       try {
         if (!message) {
           message = await vscode.window.showInputBox({
-            prompt: 'Enter your message for AI',
-            placeHolder: 'Ask AI anything about your tasks...',
+            prompt: t('ai.chatPrompt'),
+            placeHolder: t('ai.chatPlaceholder'),
           });
 
           if (!message) {
@@ -268,7 +266,7 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
         await vscode.commands.executeCommand('gorev.ai.showPanel');
       } catch (error) {
         Logger.error('[Extension] Failed to send AI chat:', error);
-        vscode.window.showErrorMessage(`Failed to send chat message: ${error}`);
+        vscode.window.showErrorMessage(t('ai.chatSendFailed', String(error)));
       }
     }),
 
@@ -278,9 +276,7 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
         const project = activeProjectResponse.data;
 
         if (!project) {
-          vscode.window.showWarningMessage(
-            'AI features require an active project. Please activate a project first.'
-          );
+          vscode.window.showWarningMessage(t('ai.requiresActiveProject'));
           return;
         }
 
@@ -309,11 +305,11 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
             data: result.data,
           });
         } else {
-          vscode.window.showWarningMessage('AI analysis is not configured for this project.');
+          vscode.window.showWarningMessage(t('ai.analysisNotConfigured'));
         }
       } catch (error) {
         Logger.error('[Extension] Failed to analyze project with AI:', error);
-        vscode.window.showErrorMessage(`Failed to analyze project: ${error}`);
+        vscode.window.showErrorMessage(t('ai.analyzeFailed', String(error)));
       }
     }),
 
@@ -325,7 +321,7 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
           const tasks = tasksResponse.data || [];
 
           if (tasks.length === 0) {
-            vscode.window.showInformationMessage('No tasks found to estimate.');
+            vscode.window.showInformationMessage(t('ai.noTasksToEstimate'));
             return;
           }
 
@@ -336,7 +332,7 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
           }));
 
           const selected = await vscode.window.showQuickPick(quickPickItems, {
-            placeHolder: 'Select a task to estimate time',
+            placeHolder: t('ai.estimatePickPlaceholder'),
           });
 
           if (!selected) {
@@ -351,7 +347,7 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
         const task = taskResponse.data;
 
         if (!task) {
-          vscode.window.showErrorMessage('Task not found.');
+          vscode.window.showErrorMessage(t('error.taskNotFound'));
           return;
         }
 
@@ -366,16 +362,20 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
         if (result.success && result.data) {
           const estimation = result.data;
           vscode.window.showInformationMessage(
-            `Time Estimate for "${task.baslik}": ${estimation.estimated_hours}h ` +
-              `(confidence: ${Math.round(estimation.confidence * 100)}%)\n\n` +
-              `Reasoning: ${estimation.reasoning}`
+            t(
+              'ai.timeEstimate',
+              task.baslik,
+              estimation.estimated_hours,
+              Math.round(estimation.confidence * 100),
+              estimation.reasoning
+            )
           );
         } else {
-          vscode.window.showWarningMessage('AI estimation is not configured for this project.');
+          vscode.window.showWarningMessage(t('ai.estimationNotConfigured'));
         }
       } catch (error) {
         Logger.error('[Extension] Failed to estimate task time with AI:', error);
-        vscode.window.showErrorMessage(`Failed to estimate task: ${error}`);
+        vscode.window.showErrorMessage(t('ai.estimateFailed', String(error)));
       }
     })
   );
@@ -491,16 +491,14 @@ async function connectToServer(): Promise<void> {
     if (workspaceContext) {
       statusBarManager.setWorkspaceContext(workspaceContext);
       vscode.window.showInformationMessage(
-        `Gorev: Workspace "${workspaceContext.workspaceName}" registered successfully`
+        t('connection.workspaceRegistered', workspaceContext.workspaceName)
       );
     }
   } catch (error) {
     Logger.warn('Failed to initialize server connection:', error);
     apiClient = serverManager.getApiClient(); // Get client anyway for offline mode
     statusBarManager.setWorkspaceContext(undefined); // No workspace registered
-    vscode.window.showWarningMessage(
-      'Gorev: Could not connect to API server. Please make sure the server is running.'
-    );
+    vscode.window.showWarningMessage(t('connection.apiServerUnreachable'));
   }
 }
 
@@ -522,9 +520,7 @@ async function checkServerIsAvailable(isDevelopment: boolean): Promise<void> {
     }
   } catch (error) {
     Logger.error('[Extension] Failed to connect to API server:', error);
-    vscode.window.showWarningMessage(
-      'Gorev API server is not running. Please start the server with: ./gorev serve --api-port 5082'
-    );
+    vscode.window.showWarningMessage(t('connection.apiServerNotRunning'));
   }
 }
 
