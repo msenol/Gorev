@@ -1,7 +1,6 @@
 package api
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 
@@ -9,20 +8,11 @@ import (
 	"github.com/msenol/gorev/internal/gorev"
 )
 
-// badInput answers 400 with the message of an error that blames the caller of an
-// export or an import, and nil for any other error
-func badInput(err error) error {
-	var invalid *gorev.InvalidInputError
-	if errors.As(err, &invalid) {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
-	}
-
-	return nil
-}
-
 // exportData writes the data of the workspace to a file. The path is one on the
 // machine of the server; a relative path is resolved against its working directory.
-// A field the body leaves out keeps the default of an export.
+// A field the body leaves out keeps the default of an export. What the caller got
+// wrong comes back as a gorev.InvalidInputError, which the error handler answers
+// with 400.
 func (s *APIServer) exportData(c *fiber.Ctx) error {
 	iy := s.getIsYoneticiFromContext(c)
 	ctx := s.getContextFromRequest(c)
@@ -37,10 +27,7 @@ func (s *APIServer) exportData(c *fiber.Ctx) error {
 		err = iy.SaveExportToFile(ctx, exported, options)
 	}
 	if err != nil {
-		if e := badInput(err); e != nil {
-			return e
-		}
-		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to export: %v", err))
+		return err
 	}
 
 	return c.JSON(fiber.Map{
@@ -71,10 +58,7 @@ func (s *APIServer) importData(c *fiber.Ctx) error {
 
 	result, err := iy.ImportData(ctx, options)
 	if err != nil {
-		if e := badInput(err); e != nil {
-			return e
-		}
-		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to import: %v", err))
+		return err
 	}
 	if !result.Success {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{

@@ -2576,13 +2576,9 @@ func (h *Handlers) GorevExport(params map[string]interface{}) (*mcp.CallToolResu
 		return mcp.NewToolResultError(noArgsMsg), nil
 	}
 
-	// Extract parameters
+	// The options start from the defaults; every flag that was given replaces its
+	// default. The export says what it cannot work with.
 	outputPath, _ := params["output_path"].(string)
-	if outputPath == "" {
-		return mcp.NewToolResultError(i18n.T("error.outputPathRequired", nil)), nil
-	}
-
-	// The options start from the defaults; every flag that was given replaces its default
 	options := gorev.DefaultExportOptions(outputPath)
 	if val, _ := params["format"].(string); val != "" {
 		options.Format = val
@@ -2673,13 +2669,9 @@ func (h *Handlers) GorevImport(params map[string]interface{}) (*mcp.CallToolResu
 		return mcp.NewToolResultError(noArgsMsg), nil
 	}
 
-	// Extract parameters
+	// The options start from the defaults; every field that was given replaces its
+	// default. The import says what it cannot work with.
 	filePath, _ := params["file_path"].(string)
-	if filePath == "" {
-		return mcp.NewToolResultError(i18n.T("error.filePathRequired", nil)), nil
-	}
-
-	// The options start from the defaults; every field that was given replaces its default
 	options := gorev.DefaultImportOptions(filePath)
 	if val, _ := params["import_mode"].(string); val != "" {
 		options.ImportMode = val
@@ -2725,13 +2717,12 @@ func (h *Handlers) GorevImport(params map[string]interface{}) (*mcp.CallToolResu
 		// A dry run imports nothing: it reports what the file holds
 		fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.tasksInFile", nil), result.TotalTasks)
 		fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.projectsInFile", nil), result.TotalProjects)
-		writeImportFindings(&summary, result)
-		return mcp.NewToolResultText(summary.String()), nil
+	} else {
+		fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.importedTasks", nil), result.ImportedTasks)
+		fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.importedProjects", nil), result.ImportedProjects)
+		fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.importedTags", nil), result.ImportedTags)
+		fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.importedTemplates", nil), result.ImportedTemplates)
 	}
-	fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.importedTasks", nil), result.ImportedTasks)
-	fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.importedProjects", nil), result.ImportedProjects)
-	fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.importedTags", nil), result.ImportedTags)
-	fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.importedTemplates", nil), result.ImportedTemplates)
 
 	writeImportFindings(&summary, result)
 

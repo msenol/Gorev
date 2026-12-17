@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"log"
@@ -43,7 +44,12 @@ func NewAPIServer(port string, isYonetici *gorev.IsYonetici) *APIServer {
 	app := fiber.New(fiber.Config{
 		ErrorHandler: func(c *fiber.Ctx, err error) error {
 			code := fiber.StatusInternalServerError
-			if e, ok := err.(*fiber.Error); ok {
+			// What the caller of an export or of an import got wrong is answered
+			// with the message of the server, not as a failure of the server
+			var invalid *gorev.InvalidInputError
+			if errors.As(err, &invalid) {
+				code = fiber.StatusBadRequest
+			} else if e, ok := err.(*fiber.Error); ok {
 				code = e.Code
 			}
 			return c.Status(code).JSON(fiber.Map{

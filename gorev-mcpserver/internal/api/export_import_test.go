@@ -10,6 +10,7 @@ import (
 
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/gorev"
+	testinghelpers "github.com/msenol/gorev/internal/testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -201,17 +202,6 @@ func TestImportReadsTheFileIntoAnEmptyWorkspace(t *testing.T) {
 	}
 }
 
-// templatesInWorkspace returns how many templates the workspace of the server has
-func templatesInWorkspace(t *testing.T, vy *gorev.VeriYonetici) int {
-	t.Helper()
-
-	db, err := vy.GetDB()
-	require.NoError(t, err)
-	var count int
-	require.NoError(t, db.QueryRow("SELECT COUNT(*) FROM gorev_templateleri").Scan(&count))
-	return count
-}
-
 // TestImportKnowsTheTemplatesOfTheFileByTheirAlias exports a workspace with its
 // templates and imports the file into a workspace that has the same templates,
 // as two workspaces with the default templates do. Every template of the file is
@@ -232,7 +222,7 @@ func TestImportKnowsTheTemplatesOfTheFileByTheirAlias(t *testing.T) {
 
 	target, targetVy := setupContractTestServer(t)
 	require.NoError(t, targetVy.VarsayilanTemplateleriOlustur(ctx))
-	before := templatesInWorkspace(t, targetVy)
+	before := testinghelpers.CountTemplates(t, targetVy, "")
 
 	status, envelope = callAPI(t, target, "POST", "/api/v1/import", map[string]interface{}{"file_path": path})
 	require.Equal(t, http.StatusOK, status, envelope.Message)
@@ -243,7 +233,7 @@ func TestImportKnowsTheTemplatesOfTheFileByTheirAlias(t *testing.T) {
 	assert.Empty(t, result.Errors)
 	assert.Equal(t, 1, result.ImportedTasks)
 	assert.Equal(t, 0, result.ImportedTemplates)
-	assert.Equal(t, before, templatesInWorkspace(t, targetVy))
+	assert.Equal(t, before, testinghelpers.CountTemplates(t, targetVy, ""))
 }
 
 func TestImportAnswersBadRequestForWhatItCannotDo(t *testing.T) {
