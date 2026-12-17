@@ -772,7 +772,13 @@ spreadsheet.
   in the range
 
 A JSON file holds the projects, the tasks, their tags and tag links, the dependencies between
-the tasks, and the templates and the AI context that were asked for.
+the tasks, and the templates and the AI context that were asked for. A CSV file has the
+columns `ID`, `Title`, `Description`, `Status`, `Priority`, `Project`, `Created`, `Updated`
+and `Tags`, with the tags separated by `;`.
+
+The file is written under a temporary name next to its path and put in place once it is
+whole, so a failed export leaves the file that was there. The new file is readable by its
+owner only.
 
 **Output**: The path of the file and how many tasks, projects, tags and templates it holds
 

@@ -44,13 +44,10 @@ type ExtensionInstaller struct {
 	client       *http.Client
 }
 
-// NewExtensionInstaller creates a new extension installer
+// NewExtensionInstaller creates a new extension installer. The directory it
+// downloads to is created with the first download, where a failure can be reported.
 func NewExtensionInstaller(detector *IDEDetector) *ExtensionInstaller {
-	// Create temp directory for downloads
 	tempDir := filepath.Join(os.TempDir(), "gorev-extensions")
-	if err := os.MkdirAll(tempDir, 0755); err != nil {
-		fmt.Printf("Warning: failed to create temp dir %s: %v\n", tempDir, err)
-	}
 
 	return &ExtensionInstaller{
 		detector:     detector,
@@ -234,31 +231,39 @@ func (ei *ExtensionInstaller) downloadVSIX(ctx context.Context, extensionInfo *E
 		return "", errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.downloadFailedStatus", map[string]interface{}{"Status": resp.StatusCode}))
 	}
 
-	// Create file
-	file, err := os.Create(filePath)
+	// The package is downloaded to a staged file: nothing installs half of it under
+	// its name, and one that fails its checksum never gets the name
+	if err := os.MkdirAll(ei.downloadPath, 0755); err != nil {
+		return "", err
+	}
+	file, err := stageFile(filePath)
 	if err != nil {
 		return "", err
 	}
-	defer func() {
-		if err := file.Close(); err != nil {
-			fmt.Printf("Warning: failed to close file %s: %v\n", filePath, err)
-		}
-	}()
-
-	// Copy data
-	_, err = io.Copy(file, resp.Body)
-	if err != nil {
-		_ = os.Remove(filePath)
+	if _, err := io.Copy(file, resp.Body); err != nil {
+		file.discard()
+		return "", err
+	}
+	if err := file.close(nil); err != nil {
+		file.discard()
 		return "", err
 	}
 
 	// Verify checksum if provided
 	if extensionInfo.Checksum != "" {
-		valid, err := ei.verifyChecksum(filePath, extensionInfo.Checksum)
-		if err != nil || !valid {
-			_ = os.Remove(filePath)
+		valid, err := ei.verifyChecksum(file.Name(), extensionInfo.Checksum)
+		if err != nil {
+			file.discard()
+			return "", err
+		}
+		if !valid {
+			file.discard()
 			return "", errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.checksumFailed"))
 		}
+	}
+
+	if err := file.commit(); err != nil {
+		return "", err
 	}
 
 	return filePath, nil

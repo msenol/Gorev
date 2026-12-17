@@ -1104,6 +1104,13 @@ Write the data of the workspace to a file.
 `tasks`, `projects`, `tags` and `templates` count what the file holds. The file has the
 form that `gorev_export` writes, so `POST /api/v1/import` can read it back.
 
+The file is written under a temporary name next to its path and put in place once it is
+whole, so a failed export leaves the file that was there. The new file is readable by its
+owner only. A CSV file has one row per task, with the columns `ID`, `Title`,
+`Description`, `Status`, `Priority`, `Project`, `Created`, `Updated` and `Tags`: a text
+with commas, quotes or line breaks is quoted as CSV asks, and the tags are separated by
+`;`.
+
 #### POST `/api/v1/import`
 
 Read a file written by an export into the workspace.
@@ -1148,8 +1155,10 @@ the file that exists in the workspace already:
 { "type": "task", "existing": { "...": "..." }, "incoming": { "...": "..." }, "resolution": "skip" }
 ```
 
-`skip` keeps what exists, `overwrite` replaces it with the version of the file, and
-`prompt` keeps it and reports the conflict for the caller to resolve.
+`skip` keeps what exists, and `overwrite` replaces it with the version of the file.
+`prompt` does what `skip` does: nothing can answer a prompt while the request runs, so the
+conflicts are left for the caller to resolve. `conflicts` lists every conflict with its
+resolution, whatever the option.
 
 A template is known by its alias and its language, so a file that holds the default
 templates can be imported into a workspace that has them: they are not added twice.

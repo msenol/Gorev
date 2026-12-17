@@ -248,39 +248,28 @@ func TestIDEIntegration_MockedExternalCalls(t *testing.T) {
 	})
 
 	t.Run("File System Operations", func(t *testing.T) {
-		detector := gorev.NewIDEDetector()
-		installer := gorev.NewExtensionInstaller(detector)
+		installer := gorev.NewExtensionInstaller(gorev.NewIDEDetector())
 
-		// Test download directory creation
+		// The directory of the downloads is created by the first download, not by the
+		// installer, so that a failure to create it is reported where it happens
 		downloadPath := installer.GetDownloadPath()
 		if downloadPath == "" {
-			t.Error("Download path should not be empty")
+			t.Fatal("Download path should not be empty")
 		}
 
-		// Verify directory exists
-		if _, err := os.Stat(downloadPath); os.IsNotExist(err) {
-			t.Error("Download directory should exist")
+		// What a download leaves behind, Cleanup removes with the directory
+		if err := os.MkdirAll(downloadPath, 0755); err != nil {
+			t.Fatalf("Failed to create the download directory: %v", err)
 		}
-
-		// Test cleanup
 		testFile := filepath.Join(downloadPath, "test-cleanup.txt")
-		err := os.WriteFile(testFile, []byte("test"), 0644)
-		if err != nil {
-			t.Errorf("Failed to create test file: %v", err)
+		if err := os.WriteFile(testFile, []byte("test"), 0644); err != nil {
+			t.Fatalf("Failed to create test file: %v", err)
 		}
 
-		// Verify file exists
-		if _, err := os.Stat(testFile); os.IsNotExist(err) {
-			t.Error("Test file should exist")
-		}
-
-		// Run cleanup
-		err = installer.Cleanup()
-		if err != nil {
+		if err := installer.Cleanup(); err != nil {
 			t.Errorf("Cleanup failed: %v", err)
 		}
 
-		// Verify directory is cleaned up
 		if _, err := os.Stat(downloadPath); !os.IsNotExist(err) {
 			t.Error("Download directory should be removed after cleanup")
 		}

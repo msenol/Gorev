@@ -3,12 +3,15 @@ package gorev
 import (
 	"context"
 	"database/sql"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -326,134 +329,79 @@ func (iy *IsYonetici) SaveExportToFile(ctx context.Context, exportData *ExportFo
 	}
 }
 
-// saveAsJSON saves export data as JSON
-func (iy *IsYonetici) saveAsJSON(ctx context.Context, exportData *ExportFormat, outputPath string) error {
-	file, err := os.Create(outputPath)
+// saveExportFile writes the export to the path through a file staged next to it:
+// a failed export leaves what was at the path, and nothing reads half of a file. A
+// writer says itself what it could not write.
+func (iy *IsYonetici) saveExportFile(ctx context.Context, outputPath string, write func(io.Writer) error) error {
+	file, err := stageFile(outputPath)
 	if err != nil {
 		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.failedToCreateFile", map[string]interface{}{"Path": outputPath, "Error": err}))
 	}
-	defer func() {
-		if cerr := file.Close(); cerr != nil {
-			fmt.Printf("Warning: failed to close file %s: %v\n", outputPath, cerr)
-		}
-	}()
 
-	encoder := json.NewEncoder(file)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(exportData); err != nil {
-		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.failedToEncodeJSON", map[string]interface{}{"Error": err}))
+	if err := file.close(write(file)); err != nil {
+		file.discard()
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.failedToWriteFile", map[string]interface{}{"Path": outputPath, "Error": err}))
+	}
+	if err := file.commit(); err != nil {
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.failedToSaveFile", map[string]interface{}{"Path": outputPath, "Error": err}))
 	}
 
 	return nil
 }
 
-// saveAsCSV saves export data as CSV (simplified format)
-func (iy *IsYonetici) saveAsCSV(ctx context.Context, exportData *ExportFormat, outputPath string) error {
-	file, err := os.Create(outputPath)
-	if err != nil {
-		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.failedToCreateFile", map[string]interface{}{"Path": outputPath, "Error": err}))
-	}
-	defer func() {
-		if cerr := file.Close(); cerr != nil {
-			fmt.Printf("Warning: failed to close file %s: %v\n", outputPath, cerr)
-		}
-	}()
+// saveAsJSON saves export data as JSON
+func (iy *IsYonetici) saveAsJSON(ctx context.Context, exportData *ExportFormat, outputPath string) error {
+	return iy.saveExportFile(ctx, outputPath, func(w io.Writer) error {
+		encoder := json.NewEncoder(w)
+		encoder.SetIndent("", "  ")
+		return encoder.Encode(exportData)
+	})
+}
 
-	// Write CSV header
-	header := "ID,Title,Description,Status,Priority,Project,Created,Updated,Tags\n"
-	if _, err := file.WriteString(header); err != nil {
-		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.failedToWriteFile", map[string]interface{}{"Error": err}))
-	}
+// csvColumns is the header of a CSV export
+var csvColumns = []string{"ID", "Title", "Description", "Status", "Priority", "Project", "Created", "Updated", "Tags"}
 
-	// Create project name map
+// csvRows is the export as rows for a spreadsheet: one row per task, with the name
+// of its project and the names of its tags in alphabetical order, separated by a
+// semicolon
+func csvRows(exportData *ExportFormat) [][]string {
 	projectNames := make(map[string]string)
 	for _, project := range exportData.Projects {
 		projectNames[project.ID] = project.Name
 	}
-
-	// Create task tag map
-	taskTagMap := make(map[string][]string)
-	for _, taskTag := range exportData.TaskTags {
-		taskTagMap[taskTag.TaskID] = append(taskTagMap[taskTag.TaskID], taskTag.TagID)
-	}
-
-	// Create tag name map
 	tagNames := make(map[string]string)
 	for _, tag := range exportData.Tags {
 		tagNames[tag.ID] = tag.Name
 	}
-
-	// Write task data
-	for _, task := range exportData.Tasks {
-		projectName := ""
-		if task.ProjeID != "" {
-			projectName = projectNames[task.ProjeID]
-		}
-
-		// Build tags string
-		taskTagNames := []string{}
-		for _, tagID := range taskTagMap[task.ID] {
-			if tagName, exists := tagNames[tagID]; exists {
-				taskTagNames = append(taskTagNames, tagName)
-			}
-		}
-		tagsStr := ""
-		if len(taskTagNames) > 0 {
-			tagsStr = "\"" + fmt.Sprintf("%v", taskTagNames) + "\""
-		}
-
-		// Escape CSV values
-		title := escapeCSVValue(task.Title)
-		description := escapeCSVValue(task.Description)
-
-		line := fmt.Sprintf("%s,%s,%s,%s,%s,%s,%s,%s,%s\n",
-			task.ID,
-			title,
-			description,
-			task.Status,
-			task.Priority,
-			escapeCSVValue(projectName),
-			task.CreatedAt.Format(time.RFC3339),
-			task.UpdatedAt.Format(time.RFC3339),
-			tagsStr,
-		)
-
-		if _, err := file.WriteString(line); err != nil {
-			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.failedToWriteFile", map[string]interface{}{"Error": err}))
-		}
+	tagIDsOf := make(map[string][]string)
+	for _, taskTag := range exportData.TaskTags {
+		tagIDsOf[taskTag.TaskID] = append(tagIDsOf[taskTag.TaskID], taskTag.TagID)
 	}
 
-	return nil
+	rows := [][]string{csvColumns}
+	for _, task := range exportData.Tasks {
+		names := make([]string, 0, len(tagIDsOf[task.ID]))
+		for _, tagID := range tagIDsOf[task.ID] {
+			names = append(names, tagNames[tagID])
+		}
+		slices.Sort(names)
+
+		rows = append(rows, []string{
+			task.ID, task.Title, task.Description, task.Status, task.Priority,
+			projectNames[task.ProjeID],
+			task.CreatedAt.Format(time.RFC3339), task.UpdatedAt.Format(time.RFC3339),
+			strings.Join(names, ";"),
+		})
+	}
+
+	return rows
 }
 
-// escapeCSVValue escapes a string value for CSV
-func escapeCSVValue(value string) string {
-	if value == "" {
-		return ""
-	}
-	// If value contains comma, quote, or newline, wrap in quotes and escape internal quotes
-	needsQuoting := false
-	for _, char := range value {
-		if char == ',' || char == '"' || char == '\n' || char == '\r' {
-			needsQuoting = true
-			break
-		}
-	}
-
-	if needsQuoting {
-		// Escape internal quotes by doubling them
-		escaped := ""
-		for _, char := range value {
-			if char == '"' {
-				escaped += "\"\""
-			} else {
-				escaped += string(char)
-			}
-		}
-		return "\"" + escaped + "\""
-	}
-
-	return value
+// saveAsCSV saves the tasks of the export as CSV
+func (iy *IsYonetici) saveAsCSV(ctx context.Context, exportData *ExportFormat, outputPath string) error {
+	return iy.saveExportFile(ctx, outputPath, func(w io.Writer) error {
+		return csv.NewWriter(w).WriteAll(csvRows(exportData))
+	})
 }
 
 // validateExportDataOptions rejects the options of the data of an export that
@@ -808,11 +756,8 @@ func (iy *IsYonetici) loadImportData(ctx context.Context, filePath string) (*Exp
 		}
 		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.failedToOpenFile", map[string]interface{}{"Path": normalizedPath, "Error": err}))
 	}
-	defer func() {
-		if cerr := file.Close(); cerr != nil {
-			fmt.Printf("Warning: failed to close file %s: %v\n", normalizedPath, cerr)
-		}
-	}()
+	// A file that was only read loses nothing by a failed close
+	defer func() { _ = file.Close() }()
 
 	var importData ExportFormat
 	decoder := json.NewDecoder(file)

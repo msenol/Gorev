@@ -2,6 +2,8 @@ package gorev
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -12,32 +14,18 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestNewExtensionInstaller(t *testing.T) {
 	detector := NewIDEDetector()
 	installer := NewExtensionInstaller(detector)
 
-	if installer == nil {
-		t.Fatal("NewExtensionInstaller returned nil")
-	}
-
-	if installer.detector != detector {
-		t.Error("Detector not properly assigned")
-	}
-
-	if installer.client == nil {
-		t.Error("HTTP client should be initialized")
-	}
-
-	if installer.downloadPath == "" {
-		t.Error("Download path should not be empty")
-	}
-
-	// Verify download directory was created
-	if _, err := os.Stat(installer.downloadPath); os.IsNotExist(err) {
-		t.Error("Download directory should be created")
-	}
+	require.NotNil(t, installer)
+	assert.Same(t, detector, installer.detector)
+	assert.NotNil(t, installer.client)
+	assert.Equal(t, filepath.Join(os.TempDir(), "gorev-extensions"), installer.downloadPath,
+		"the packages are downloaded to a directory of their own")
 }
 
 func TestExtensionInstaller_GetLatestExtensionInfo(t *testing.T) {
@@ -121,83 +109,76 @@ func TestExtensionInstaller_GetLatestExtensionInfo(t *testing.T) {
 }
 
 func TestExtensionInstaller_downloadVSIX(t *testing.T) {
-	testCases := []struct {
+	const content = "fake-vsix-content"
+	checksum := sha256.Sum256([]byte(content))
+
+	tests := []struct {
 		name        string
-		setupServer func() *httptest.Server
+		status      int
+		body        string
+		checksum    string
+		slow        bool
 		expectError bool
 	}{
-		{
-			name: "Successful download",
-			setupServer: func() *httptest.Server {
-				return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-					w.Header().Set("Content-Type", "application/zip")
-					_, _ = w.Write([]byte("fake-vsix-content"))
-				}))
-			},
-			expectError: false,
-		},
-		{
-			name: "Server returns 404",
-			setupServer: func() *httptest.Server {
-				return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-					w.WriteHeader(404)
-				}))
-			},
-			expectError: true,
-		},
-		{
-			name: "Server timeout",
-			setupServer: func() *httptest.Server {
-				return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-					time.Sleep(100 * time.Millisecond) // Simulate slow response
-					_, _ = w.Write([]byte("content"))
-				}))
-			},
-			expectError: true, // Should timeout with short context deadline
-		},
+		{name: "Successful download", status: http.StatusOK, body: content},
+		{name: "Successful download with a matching checksum", status: http.StatusOK, body: content, checksum: hex.EncodeToString(checksum[:])},
+		{name: "Server returns 404", status: http.StatusNotFound, expectError: true},
+		{name: "Server timeout", status: http.StatusOK, body: content, slow: true, expectError: true},
+		{name: "Checksum does not match", status: http.StatusOK, body: content, checksum: strings.Repeat("0", 64), expectError: true},
 	}
 
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			server := tc.setupServer()
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if tt.slow {
+					time.Sleep(100 * time.Millisecond) // Simulate slow response
+				}
+				w.WriteHeader(tt.status)
+				_, _ = w.Write([]byte(tt.body))
+			}))
 			defer server.Close()
 
-			detector := NewIDEDetector()
-			installer := NewExtensionInstaller(detector)
+			installer := NewExtensionInstaller(NewIDEDetector())
+			// A directory nothing else uses, which the download has to create
+			installer.downloadPath = filepath.Join(t.TempDir(), "downloads")
 
 			extensionInfo := &ExtensionInfo{
 				ID:          "test.extension",
 				Name:        "Test Extension",
 				Version:     "1.0.0",
 				DownloadURL: server.URL + "/test.vsix",
+				Checksum:    tt.checksum,
 			}
 
-			ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+			timeout := 5 * time.Second
+			if tt.slow {
+				timeout = 50 * time.Millisecond // Should timeout with short context deadline
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), timeout)
 			defer cancel()
 
 			filePath, err := installer.downloadVSIX(ctx, extensionInfo)
 
-			if tc.expectError && err == nil {
-				t.Error("Expected error but got none")
-			}
-
-			if !tc.expectError && err != nil {
-				t.Errorf("Unexpected error: %v", err)
-			}
-
-			if !tc.expectError {
-				// Verify file was created
-				if filePath == "" {
-					t.Error("File path should not be empty")
+			// Whatever happened, the download directory holds the whole package, or it
+			// is empty, or it was never created because there was nothing to write
+			entries, readErr := os.ReadDir(installer.downloadPath)
+			if tt.expectError {
+				require.Error(t, err)
+				if readErr == nil {
+					assert.Empty(t, entries)
+				} else {
+					assert.True(t, os.IsNotExist(readErr), "reading the download directory: %v", readErr)
 				}
-
-				if _, err := os.Stat(filePath); os.IsNotExist(err) {
-					t.Error("Downloaded file should exist")
-				}
-
-				// Cleanup
-				_ = os.Remove(filePath)
+				return
 			}
+			require.NoError(t, readErr)
+			require.NoError(t, err)
+			require.Len(t, entries, 1)
+			assert.Equal(t, "test.extension-1.0.0.vsix", entries[0].Name())
+
+			written, err := os.ReadFile(filePath)
+			require.NoError(t, err)
+			assert.Equal(t, tt.body, string(written))
 		})
 	}
 }
