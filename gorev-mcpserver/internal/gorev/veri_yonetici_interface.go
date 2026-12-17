@@ -69,6 +69,15 @@ type VeriYoneticiInterface interface {
 	GorevBagimlilikGetir(ctx context.Context, taskID string) ([]*Gorev, error)
 	GetDB() (*sql.DB, error)
 
+	// Filter profiles of a workspace, stored under the workspace of the manager as
+	// the tasks are
+	FilterProfileKaydet(ctx context.Context, workspaceID, name, description string, filters map[string]interface{}) (*FilterProfile, error)
+	FilterProfileIDileGetir(ctx context.Context, workspaceID string, id int) (*FilterProfile, error)
+	FilterProfileIsimIleGetir(ctx context.Context, workspaceID, name string) (*FilterProfile, error)
+	FilterProfileleriGetir(ctx context.Context, workspaceID string) ([]*FilterProfile, error)
+	FilterProfileSil(ctx context.Context, workspaceID string, id int) error
+	FilterProfileKullanildi(ctx context.Context, workspaceID string, id int) error
+
 	// AI Configuration methods
 	AISAProviderKaydet(ctx context.Context, projectID, provider, apiKey, model string, temperature float64, maxTokens int) error
 	AISAProviderGetir(ctx context.Context, projectID string) (*AIProviderYap, error)

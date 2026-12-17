@@ -111,16 +111,8 @@ type GorevHiyerarsi struct {
 	ProgressPercentage float64  `json:"progress_percentage"`
 }
 
-// Note: AIInteraction, AIContext, and FilterProfile structs are defined in their respective manager files
-// to avoid circular dependencies and maintain clear ownership
-
-// SearchHistory arama geçmişi (search history)
-type SearchHistory struct {
-	ID        string    `json:"id"`
-	Query     string    `json:"query"`
-	Results   int       `json:"results"`
-	Timestamp time.Time `json:"timestamp"`
-}
+// Note: AIInteraction and AIContext are defined in ai_context_yonetici.go, where
+// their tables are read and written
 
 // FileWatch dosya izleme kaydı (file watch record)
 type FileWatch struct {

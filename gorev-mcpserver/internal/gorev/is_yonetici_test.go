@@ -54,6 +54,9 @@ type MockVeriYonetici struct {
 
 	// Additional mock data for coverage tests
 	etiketler map[string]*Etiket
+
+	// Filter profiles by workspace
+	filterProfiles map[string][]*FilterProfile
 }
 
 // Test additional IsYonetici functions for better coverage
@@ -1073,6 +1076,68 @@ func (m *MockVeriYonetici) GetDB() (*sql.DB, error) {
 	// Return a mock DB connection or nil for testing
 	// In real tests that need DB access, this should be mocked appropriately
 	return nil, nil
+}
+
+// FilterProfileKaydet stores the profile under its workspace and name, as the data
+// layer does
+func (m *MockVeriYonetici) FilterProfileKaydet(ctx context.Context, workspaceID, name, description string, filters map[string]interface{}) (*FilterProfile, error) {
+	if m.filterProfiles == nil {
+		m.filterProfiles = map[string][]*FilterProfile{}
+	}
+	for _, profile := range m.filterProfiles[workspaceID] {
+		if profile.Name == name {
+			profile.Description, profile.Filters = description, filters
+			return profile, nil
+		}
+	}
+	profile := &FilterProfile{ID: len(m.filterProfiles[workspaceID]) + 1, Name: name, Description: description, Filters: filters}
+	m.filterProfiles[workspaceID] = append(m.filterProfiles[workspaceID], profile)
+	return profile, nil
+}
+
+// FilterProfileIDileGetir returns the profile of the workspace with the ID, or
+// sql.ErrNoRows as the data layer does
+func (m *MockVeriYonetici) FilterProfileIDileGetir(ctx context.Context, workspaceID string, id int) (*FilterProfile, error) {
+	for _, profile := range m.filterProfiles[workspaceID] {
+		if profile.ID == id {
+			return profile, nil
+		}
+	}
+	return nil, sql.ErrNoRows
+}
+
+func (m *MockVeriYonetici) FilterProfileIsimIleGetir(ctx context.Context, workspaceID, name string) (*FilterProfile, error) {
+	for _, profile := range m.filterProfiles[workspaceID] {
+		if profile.Name == name {
+			return profile, nil
+		}
+	}
+	return nil, sql.ErrNoRows
+}
+
+func (m *MockVeriYonetici) FilterProfileleriGetir(ctx context.Context, workspaceID string) ([]*FilterProfile, error) {
+	return append([]*FilterProfile(nil), m.filterProfiles[workspaceID]...), nil
+}
+
+func (m *MockVeriYonetici) FilterProfileSil(ctx context.Context, workspaceID string, id int) error {
+	profiles := m.filterProfiles[workspaceID]
+	for i, profile := range profiles {
+		if profile.ID == id {
+			m.filterProfiles[workspaceID] = append(profiles[:i], profiles[i+1:]...)
+			return nil
+		}
+	}
+	return sql.ErrNoRows
+}
+
+func (m *MockVeriYonetici) FilterProfileKullanildi(ctx context.Context, workspaceID string, id int) error {
+	for _, profile := range m.filterProfiles[workspaceID] {
+		if profile.ID == id {
+			profile.UseCount++
+			return nil
+		}
+	}
+	return sql.ErrNoRows
 }
 
 // Tests

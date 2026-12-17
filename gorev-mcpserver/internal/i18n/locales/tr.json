@@ -151,20 +151,8 @@
     "tasksRetrieveFailed": "görevler alınamadı: {{.Error}}",
     "searchHistoryFailed": "arama geçmişi kaydedilemedi: {{.Error}}",
     "scanResultFailed": "sonuç taranamadı: {{.Error}}",
-    "filterProfileNameRequired": "filtre profili adı zorunludur",
-    "filterProfileNameExists": "bu isimde bir profil zaten var: {{.Name}}",
-    "filterProfileNotFound": "filtre profili bulunamadı: {{.ID}}",
-    "filterProfileCreateFailed": "filtre profili oluşturulamadı: {{.Error}}",
-    "filterProfileUpdateFailed": "filtre profili güncellenemedi: {{.Error}}",
-    "filterProfileDeleteFailed": "Filter profili silinemedi: {{.Error}}",
     "filterProfileMarshalFailed": "Filter profili verisi serialize edilemedi: {{.Error}}",
     "filterProfileParseFailed": "filtre ayarları ayrıştırılamadı: {{.Error}}",
-    "cannotDeleteDefaultProfile": "varsayılan profil silinemez",
-    "searchHistoryCleanFailed": "arama geçmişi temizlenemedi: {{.Error}}",
-    "filterProfileGetFailed": "Filter profili alınamadı: {{.Error}}",
-    "filterProfileListFailed": "Filter profilleri listelenemedi: {{.Error}}",
-    "filterProfileUseFailed": "filtre profili kullanım işaretlemesi başarısız: {{.Error}}",
-    "filterProfileSearchFailed": "filtre profili arama başarısız: {{.Error}}",
     "unsupportedAction": "desteklenmeyen işlem: {{.Action}}",
     "taskTitleRequired": "görev başlığı zorunludur",
     "taskReferenceRequiredUpdate": "güncelleme için görev referansı gerekli",
@@ -249,18 +237,8 @@
     "invalidTaskTagTagReference": "Geçersiz görev etiketi etiket referansı - Etiket {{.TagID}} bulunamadı",
     "invalidDependencySourceReference": "Geçersiz bağımlılık kaynak referansı - Kaynak görev {{.SourceID}} bulunamadı",
     "invalidDependencyTargetReference": "Geçersiz bağımlılık hedef referansı - Hedef görev {{.TargetID}} bulunamadı",
-    "filter_profile_name_required": "Filter profili adı gerekli",
-    "filter_profile_name_exists": "{{.name}} adında bir filter profili zaten mevcut",
-    "filter_profile_not_found": "ID {{.id}} ile filter profili bulunamadı",
-    "cannot_delete_default_profile": "Varsayılan filter profilleri silinemez",
+    "filter_profile_name_required": "Filtre profili adı gerekli",
     "dbConnectionClosed": "veritabanı bağlantısı kapalı",
-    "filterProfileIdRequired": "Filter profili ID gerekli",
-    "filterProfileUnmarshalFailed": "Filter profili verisi parse edilemedi: {{.Error}}",
-    "filterProfileScanFailed": "Filter profili verisi okunamadı: {{.Error}}",
-    "filterProfileCreated": "✅ Filter profili oluşturuldu: {{.Name}}",
-    "filterProfileDeleted": "✅ Filter profili silindi: {{.Name}}",
-    "searchQueryFailed": "Arama sorgusu başarısız: {{.Error}}",
-    "searchScanFailed": "Arama sonuçları okunamadı: {{.Error}}",
     "migrationFailed": "Veritabanı migration'u başarısız: {{.Error}}",
     "dbInitFailed": "Veritabanı başlatılamadı: {{.Error}}",
     "migrationExtractFailed": "Gömülü migration'lar çıkarılamadı: {{.Error}}",
@@ -295,7 +273,11 @@
     "transactionFailed": "transaction başlatılamadı: {{.Error}}",
     "selectPrepFailed": "select statement hazırlanamadı: {{.Error}}",
     "interactionQueryFailed": "interaction sorgusu başarısız: {{.Error}}",
-    "todayInteractionQueryFailed": "bugünkü interaction sorgusu başarısız: {{.Error}}"
+    "todayInteractionQueryFailed": "bugünkü interaction sorgusu başarısız: {{.Error}}",
+    "filter_profile_filters_required": "En az bir filtre gerekli. Filtreler: {{.Keys}}",
+    "filter_profile_filter_unknown": "Bilinmeyen filtre: {{.Key}}. Filtreler: {{.Keys}}",
+    "filter_profile_filter_value_text": "{{.Key}} filtresinin değeri boş olmayan bir metin olmalı",
+    "filter_profile_filter_value_invalid": "{{.Key}} filtresi için geçersiz değer: {{.Value}}. Geçerli değerler: {{.Values}}"
   },
   "success": {
     "activeProjectSet": "✓ Aktif proje ayarlandı: {{.Project}}",
@@ -314,10 +296,6 @@
     "defaultTemplatesCreated": "✓ Varsayılan template'ler başarıyla oluşturuldu.",
     "fileWatchAdded": "✅ Görev '{{.TaskTitle}}' için '{{.FilePath}}' dosya yolu izlemeye eklendi.\n\nDosya değişiklikleri otomatik olarak takip edilecek ve görev durumu gerektiğinde güncellenecek.",
     "fileWatchRemoved": "✅ Görev ID {{.TaskID}} için '{{.FilePath}}' dosya yolu izlemeden kaldırıldı.",
-    "filterProfileCreated": "✅ Filtre profili oluşturuldu: {{.Name}} (ID: {{.ID}})",
-    "filterProfileUpdated": "✅ Filtre profili güncellendi: {{.Name}}",
-    "filterProfileDeleted": "✅ Filtre profili silindi: {{.Name}}",
-    "searchHistoryCleaned": "✅ {{.Count}} eski arama kaydı temizlendi ({{.Days}} günden eski)",
     "ide": {
       "extensionAlreadyInstalled": "{{.Extension}} zaten {{.IDE}}'de kurulu (v{{.Version}})",
       "extensionInstalled": "✓ {{.Extension}} başarıyla {{.IDE}}'de kuruldu (v{{.Version}})",
@@ -477,7 +455,13 @@
     "templateUsageTip": "💡 **Kullanım:** `templateden_gorev_olustur` komutunu template ID'si ve alan değerleriyle kullanın.",
     "noIDEsDetected": "Henüz IDE algılanamadı.",
     "no_tasks_found": "Görev bulunamadı",
-    "tasks_found_count": "{{.Count}} görev bulundu"
+    "tasks_found_count": "{{.Count}} görev bulundu",
+    "filterProfileSaved": "✅ Filtre profili kaydedildi: {{.Name}} (ID: {{.ID}})",
+    "filterProfileLoaded": "✅ Filtre profili yüklendi: {{.Name}} (ID: {{.ID}})",
+    "filterProfileDeleted": "✅ Filtre profili silindi: {{.Name}} (ID: {{.ID}})",
+    "filterProfileListHeader": "## 📁 Filtre Profilleri ({{.Count}} adet)",
+    "noFilterProfiles": "Henüz kaydedilmiş filtre profili bulunmuyor.",
+    "filterProfileUsage": "💡 **Kullanım:** `gorev_search` ile `mode=advanced` ve `filters={{.Filters}}`"
   },
   "headers.projectList": "## Proje Listesi",
   "messages.noProjects": "Henüz proje bulunmuyor.",
@@ -501,7 +485,8 @@
       "invalid_priority": "geçersiz öncelik: {{.Priority}}",
       "invalid_date": "geçersiz tarih formatı (YYYY-MM-DD bekleniyor): {{.Date}}",
       "param_required_with_values": "{{.Param}} parametresi gerekli. Geçerli değerler: {{.Values}}",
-      "validation_error": "doğrulama hatası: {{.Message}}"
+      "validation_error": "doğrulama hatası: {{.Message}}",
+      "valid_values": "Geçerli değerler: {{.Values}}"
     },
     "operations": {
       "create_failed": "{{.Entity}} oluşturulamadı: {{.Error}}",
@@ -520,7 +505,8 @@
       "edit_failed": "{{.Entity}} düzenlenemedi: {{.Error}}",
       "read_failed": "{{.Entity}} okunamadı: {{.Error}}",
       "convert_failed": "{{.Entity}} {{.Format}}'a çevrilemedi: {{.Error}}",
-      "parse_failed": "{{.Entity}} parse edilemedi: {{.Error}}"
+      "parse_failed": "{{.Entity}} parse edilemedi: {{.Error}}",
+      "load_failed": "{{.Entity}} yüklenemedi: {{.Error}}"
     },
     "success": {
       "created": "✓ {{.Entity}} oluşturuldu: {{.Title}} (ID: {{.Id}})",
@@ -630,7 +616,8 @@
       "bulk_status_transition": "toplu durum değişikliği",
       "bulk_tag_operation": "toplu etiket işlemi",
       "link": "bağlantı",
-      "fields": "alanlar"
+      "fields": "alanlar",
+      "filter_profile": "filtre profili"
     },
     "suffixes": {
       "required": "parametresi gerekli",
@@ -685,7 +672,10 @@
       "secenekler": "seçenekler",
       "son_tarih": "Son Tarih",
       "bekleyen": "Bekleyen",
-      "etiket": "Etiket"
+      "etiket": "Etiket",
+      "name": "Ad",
+      "filters": "Filtreler",
+      "use_count": "Kullanım sayısı"
     },
     "status": {
       "pending": "Beklemede",
@@ -721,12 +711,6 @@
       "gorev_context_summary": "AI session için optimize edilmiş context özeti. Aktif görev, son görevler, öncelikler ve blokajları gösterir.",
       "gorev_batch_update": "Birden fazla görevi tek seferde günceller. Verimli toplu işlemler için kullanılır.",
       "gorev_nlp_query": "Doğal dil ile görev arama. Örnekler: 'yüksek öncelikli', 'bugün üzerinde çalıştığım', 'etiket:bug'",
-      "gorev_search_advanced": "Gelişmiş arama - FTS5 tam metin arama, bulanık eşleştirme ve filtreler",
-      "gorev_filter_profile_save": "Filtre profilini kaydet - arama ve filtre ayarlarını gelecekte kullanmak üzere sakla",
-      "gorev_filter_profile_load": "Filtre profilini yükle - kayıtlı arama ve filtre ayarlarını uygula",
-      "gorev_filter_profile_list": "Filtre profillerini listele - kayıtlı tüm arama profillerini göster",
-      "gorev_filter_profile_delete": "Filtre profilini sil - kayıtlı profili kalıcı olarak kaldır",
-      "gorev_search_history": "Arama geçmişi - son yapılan aramaları ve sonuçlarını göster",
       "gorev_file_watch_add": "Bir göreve dosya yolu ekler ve otomatik durum güncelleme için izlemeye başlar.",
       "gorev_file_watch_remove": "Bir görevden dosya yolu kaldırır ve izlemeyi durdurur.",
       "gorev_file_watch_list": "Bir görevin izlenen dosya yollarını listeler.",
@@ -790,10 +774,12 @@
         "task_ids": "İşlem yapılacak görevlerin ID'leri",
         "title": "Başlık",
         "description": "Açıklama",
-        "profile_id": "Filtre profilinin ID'si",
-        "profile_name": "Filtre profili adı",
-        "filters": "Arama ve filtre ölçütleri",
-        "ide_type": "IDE türü (vscode, cursor, windsurf veya all)"
+        "profile_id": "Yüklenecek veya silinecek profilin ID'si",
+        "profile_name": "Yüklenecek veya silinecek profilin adı, profile_id yerine",
+        "filters": "Filtreler, her biri bir metin: durum (beklemede, devam_ediyor, tamamlandi, iptal), oncelik (dusuk, orta, yuksek), proje_id, etiket, son_tarih (today, tomorrow, this_week, overdue, upcoming, no_date)",
+        "ide_type": "IDE türü (vscode, cursor, windsurf veya all)",
+        "filter_profile_action": "save: name ve filters ile kaydeder, bu adda bir profil varsa günceller; load: profile_id veya profile_name ile yükler ve kullanımı sayar; list: profilleri listeler; delete: profile_id veya profile_name ile siler",
+        "filter_profile_name": "Kaydedilen profilin adı; bu adda bir profil varsa güncellenir"
       },
       "export": {
         "output_path": "Dışa aktarılan dosyanın kaydedileceği yol",

@@ -239,7 +239,9 @@ func TInvalidValue(lang string, param, value string, validValues []string) strin
 	return TCommon(lang, "validation.invalid_value", map[string]interface{}{
 		"Param": param,
 		"Value": value,
-	}) + " Geçerli değerler: " + strings.Join(validValues, ", ")
+	}) + ". " + TCommon(lang, "validation.valid_values", map[string]interface{}{
+		"Values": strings.Join(validValues, ", "),
+	})
 }
 
 // TInvalidStatus formats invalid status messages

@@ -512,13 +512,32 @@ Accepts both `operation` and `tag_operation` parameter names (flexible)
 
 #### 15. gorev_filter_profile
 
-**Purpose**: Manage filter profiles (save/load search filters)
+**Purpose**: Save, load, list or delete the filter profiles of the workspace. A profile is a set of search filters
+stored under a name in the `filter_profiles` table, scoped to the workspace the way tasks are: a profile saved in
+one workspace is not listed in another.
 
 **Parameters**:
 
 - `action` (required): "save" | "load" | "list" | "delete"
-- `name` (required for save/load/delete): Profile name
-- `filters` (required for save): Filter object to save
+- `name` (required for save): the name of the profile. A profile of that name in the workspace is updated in
+  place; otherwise a profile is created
+- `filters` (required for save): the filters the profile holds. These are the filters `gorev_search` applies, each
+  a text: `durum` (beklemede, devam_ediyor, tamamlandi, iptal), `oncelik` (dusuk, orta, yuksek), `proje_id`,
+  `etiket`, `son_tarih` (today, tomorrow, this_week, overdue, upcoming, no_date). At least one filter is required
+- `description` (optional for save): a description of the profile
+- `profile_id` (load, delete): the ID of the profile
+- `profile_name` (load, delete): the name of the profile, instead of `profile_id`. A text that is a number names the ID
+
+**Answers**:
+
+- `save` and `load`: the profile with its ID, its name, its description, its filters as a JSON object that
+  `gorev_search` takes as `filters` with `mode=advanced`, and how often it was loaded. `load` counts the use
+- `list`: the profiles of the workspace by name, each with the same details
+- `delete`: the name and the ID of the profile that was deleted
+
+**Errors**: a profile the workspace does not have is not found; filters that `gorev_search` does not accept (an
+unknown key, a value that is not a text, a status, a priority or a due date filter that does not exist) are the
+caller's mistake and nothing is stored.
 
 **Example**:
 
@@ -527,19 +546,44 @@ Accepts both `operation` and `tag_operation` parameter names (flexible)
 {
   "action": "save",
   "name": "my-urgent-tasks",
+  "description": "What has to be done first",
   "filters": {
-    "durum": "devam_ediyor",
-    "oncelik": "yuksek",
-    "filtre": "acil"
+    "durum": "beklemede",
+    "oncelik": "yuksek"
   }
 }
 
-// Load filter profile
+// Load filter profile by ID, or by name
 {
   "action": "load",
-  "name": "my-urgent-tasks"
+  "profile_id": "5"
+}
+{
+  "action": "load",
+  "profile_name": "my-urgent-tasks"
+}
+
+// Delete filter profile
+{
+  "action": "delete",
+  "profile_name": "my-urgent-tasks"
 }
 ```
+
+**Answer of a load**:
+
+```text
+✅ Filtre profili yüklendi: my-urgent-tasks (ID: 5)
+
+- **ID:** 5
+- **Ad:** my-urgent-tasks
+- **Açıklama:** What has to be done first
+- **Filtreler:** {"durum":"beklemede","oncelik":"yuksek"}
+- **Kullanım sayısı:** 1
+💡 **Kullanım:** `gorev_search` ile `mode=advanced` ve `filters={"durum":"beklemede","oncelik":"yuksek"}`
+```
+
+The answer follows the language of the process (`GOREV_LANG`, `--lang`).
 
 ---
 

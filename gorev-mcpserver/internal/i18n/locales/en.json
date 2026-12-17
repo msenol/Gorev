@@ -122,20 +122,8 @@
     "tasksRetrieveFailed": "failed to retrieve tasks: {{.Error}}",
     "searchHistoryFailed": "failed to record search history: {{.Error}}",
     "scanResultFailed": "failed to scan result: {{.Error}}",
-    "filterProfileNameRequired": "filter profile name is required",
-    "filterProfileNameExists": "a profile with this name already exists: {{.Name}}",
-    "filterProfileNotFound": "filter profile not found: {{.ID}}",
-    "filterProfileCreateFailed": "failed to create filter profile: {{.Error}}",
-    "filterProfileUpdateFailed": "failed to update filter profile: {{.Error}}",
-    "filterProfileDeleteFailed": "failed to delete filter profile: {{.Error}}",
     "filterProfileMarshalFailed": "failed to process filter settings: {{.Error}}",
     "filterProfileParseFailed": "failed to parse filter settings: {{.Error}}",
-    "cannotDeleteDefaultProfile": "cannot delete default profile",
-    "searchHistoryCleanFailed": "failed to clean search history: {{.Error}}",
-    "filterProfileGetFailed": "failed to get filter profile: {{.Error}}",
-    "filterProfileListFailed": "failed to list filter profiles: {{.Error}}",
-    "filterProfileUseFailed": "failed to mark filter profile as used: {{.Error}}",
-    "filterProfileSearchFailed": "failed to search filter profiles: {{.Error}}",
     "unsupportedAction": "unsupported action: {{.Action}}",
     "taskTitleRequired": "task title is required",
     "taskReferenceRequiredUpdate": "task reference required for update",
@@ -207,7 +195,6 @@
     "activeProjectSetFailed": "failed to set active project: {{.Error}}",
     "activeTaskGetFailed": "Failed to get active task: {{.Error}}",
     "activeTaskSetFailed": "Failed to set active task: {{.Error}}",
-    "cannot_delete_default_profile": "Default filter profiles cannot be deleted",
     "contextInitializationFailed": "failed to initialize AI context: {{.Error}}",
     "contextRetrievalFailed": "failed to get AI context: {{.Error}}",
     "contextSummaryFailed": "Failed to get context summary: {{.Error}}",
@@ -233,14 +220,7 @@
     "failedToSaveFile": "Failed to put the new file in place of {{.Path}}: {{.Error}}",
     "fieldsJsonFailed": "failed to convert fields to JSON: {{.Error}}",
     "fileNotFound": "File not found: {{.Path}}",
-    "filterProfileCreated": "✅ Filter profile created: {{.Name}}",
-    "filterProfileDeleted": "✅ Filter profile deleted: {{.Name}}",
-    "filterProfileIdRequired": "Filter profile ID is required",
-    "filterProfileScanFailed": "failed to read filter profile data: {{.Error}}",
-    "filterProfileUnmarshalFailed": "failed to parse filter profile data: {{.Error}}",
-    "filter_profile_name_exists": "a filter profile named {{.name}} already exists",
     "filter_profile_name_required": "Filter profile name is required",
-    "filter_profile_not_found": "filter profile with ID {{.id}} not found",
     "hierarchyFetchFailed": "failed to fetch hierarchy: {{.Error}}",
     "importFailed": "Import failed: {{.Error}}",
     "insertPrepFailed": "failed to prepare insert statement: {{.Error}}",
@@ -259,8 +239,6 @@
     "parentChangeFailedCi": "failed to change parent task: {{.Error}}",
     "projectSaveFailed": "failed to save project: {{.Error}}",
     "recentTasksFetchFailed": "Failed to fetch recent tasks: {{.Error}}",
-    "searchQueryFailed": "Search query failed: {{.Error}}",
-    "searchScanFailed": "failed to read search results: {{.Error}}",
     "serverStart": "Failed to start server: {{.Error}}",
     "summaryFetchFailed": "failed to fetch summary: {{.Error}}",
     "tagCreateFailed": "failed to create new tag '{{.Tag}}': {{.Error}}",
@@ -295,7 +273,11 @@
     "transactionFailed": "failed to start transaction: {{.Error}}",
     "selectPrepFailed": "failed to prepare select statement: {{.Error}}",
     "interactionQueryFailed": "interaction query failed: {{.Error}}",
-    "todayInteractionQueryFailed": "today's interaction query failed: {{.Error}}"
+    "todayInteractionQueryFailed": "today's interaction query failed: {{.Error}}",
+    "filter_profile_filters_required": "At least one filter is required. Filters: {{.Keys}}",
+    "filter_profile_filter_unknown": "Unknown filter: {{.Key}}. Filters: {{.Keys}}",
+    "filter_profile_filter_value_text": "The value of the {{.Key}} filter must be a text that is not empty",
+    "filter_profile_filter_value_invalid": "Invalid value for the {{.Key}} filter: {{.Value}}. Valid values: {{.Values}}"
   },
   "success": {
     "activeProjectSet": "✓ Active project set: {{.Project}}",
@@ -314,10 +296,6 @@
     "defaultTemplatesCreated": "✓ Default templates created successfully.",
     "fileWatchAdded": "✅ File path '{{.FilePath}}' added to watch for task '{{.TaskTitle}}'.\n\nFile changes will be automatically tracked and task status will be updated as needed.",
     "fileWatchRemoved": "✅ File path '{{.FilePath}}' removed from watch for task ID {{.TaskID}}.",
-    "filterProfileCreated": "✅ Filter profile created: {{.Name}} (ID: {{.ID}})",
-    "filterProfileUpdated": "✅ Filter profile updated: {{.Name}}",
-    "filterProfileDeleted": "✅ Filter profile deleted: {{.Name}}",
-    "searchHistoryCleaned": "✅ {{.Count}} old search records cleaned (older than {{.Days}} days)",
     "ide": {
       "extensionAlreadyInstalled": "{{.Extension}} already installed in {{.IDE}} (v{{.Version}})",
       "extensionInstalled": "✓ {{.Extension}} successfully installed to {{.IDE}} (v{{.Version}})",
@@ -478,7 +456,13 @@
     "templateUsageTip": "💡 **Usage:** Use `templateden_gorev_olustur` command with template ID and field values.",
     "noIDEsDetected": "No IDEs detected yet.",
     "no_tasks_found": "No tasks found",
-    "tasks_found_count": "{{.Count}} tasks found"
+    "tasks_found_count": "{{.Count}} tasks found",
+    "filterProfileSaved": "✅ Filter profile saved: {{.Name}} (ID: {{.ID}})",
+    "filterProfileLoaded": "✅ Filter profile loaded: {{.Name}} (ID: {{.ID}})",
+    "filterProfileDeleted": "✅ Filter profile deleted: {{.Name}} (ID: {{.ID}})",
+    "filterProfileListHeader": "## 📁 Filter Profiles ({{.Count}})",
+    "noFilterProfiles": "No filter profiles have been saved yet.",
+    "filterProfileUsage": "💡 **Usage:** `gorev_search` with `mode=advanced` and `filters={{.Filters}}`"
   },
   "common": {
     "validation": {
@@ -495,7 +479,8 @@
       "invalid_priority": "invalid priority: {{.Priority}}",
       "invalid_date": "invalid date format (expected YYYY-MM-DD): {{.Date}}",
       "param_required_with_values": "{{.Param}} parameter is required. Valid values: {{.Values}}",
-      "validation_error": "validation error: {{.Message}}"
+      "validation_error": "validation error: {{.Message}}",
+      "valid_values": "Valid values: {{.Values}}"
     },
     "operations": {
       "create_failed": "failed to create {{.Entity}}: {{.Error}}",
@@ -514,7 +499,8 @@
       "edit_failed": "failed to edit {{.Entity}}: {{.Error}}",
       "read_failed": "failed to read {{.Entity}}: {{.Error}}",
       "convert_failed": "failed to convert {{.Entity}} to {{.Format}}: {{.Error}}",
-      "parse_failed": "failed to parse {{.Entity}}: {{.Error}}"
+      "parse_failed": "failed to parse {{.Entity}}: {{.Error}}",
+      "load_failed": "failed to load {{.Entity}}: {{.Error}}"
     },
     "success": {
       "created": "✓ {{.Entity}} created: {{.Title}} (ID: {{.Id}})",
@@ -624,7 +610,8 @@
       "bulk_status_transition": "bulk status transition",
       "bulk_tag_operation": "bulk tag operation",
       "link": "link",
-      "fields": "fields"
+      "fields": "fields",
+      "filter_profile": "filter profile"
     },
     "suffixes": {
       "required": "parameter is required",
@@ -679,7 +666,10 @@
       "secenekler": "options",
       "son_tarih": "Due Date",
       "bekleyen": "Pending",
-      "etiket": "Tag"
+      "etiket": "Tag",
+      "name": "Name",
+      "filters": "Filters",
+      "use_count": "Use count"
     },
     "status": {
       "pending": "Pending",
@@ -715,12 +705,6 @@
       "gorev_context_summary": "AI-optimized context summary. Shows active task, recent tasks, priorities and blockers.",
       "gorev_batch_update": "Updates multiple tasks at once. Used for efficient bulk operations.",
       "gorev_nlp_query": "Natural language task search. Examples: 'high priority', 'working on today', 'tag:bug'",
-      "gorev_search_advanced": "Advanced search - FTS5 full-text search, fuzzy matching, and filters",
-      "gorev_filter_profile_save": "Save filter profile - store search and filter settings for future use",
-      "gorev_filter_profile_load": "Load filter profile - apply saved search and filter settings",
-      "gorev_filter_profile_list": "List filter profiles - show all saved search profiles",
-      "gorev_filter_profile_delete": "Delete filter profile - permanently remove saved profile",
-      "gorev_search_history": "Search history - show recent searches and their results",
       "gorev_file_watch_add": "Adds a file path to a task and starts monitoring for automatic status updates.",
       "gorev_file_watch_remove": "Removes a file path from a task and stops monitoring.",
       "gorev_file_watch_list": "Lists monitored file paths for a task.",
@@ -784,10 +768,12 @@
         "task_ids": "IDs of the tasks to process",
         "title": "Title",
         "description": "Description",
-        "profile_id": "ID of the filter profile",
-        "profile_name": "Name of the filter profile",
-        "filters": "Search and filter criteria",
-        "ide_type": "IDE type (vscode, cursor, windsurf or all)"
+        "profile_id": "ID of the profile to load or to delete",
+        "profile_name": "Name of the profile to load or to delete, instead of profile_id",
+        "filters": "Filters, each a text: durum (beklemede, devam_ediyor, tamamlandi, iptal), oncelik (dusuk, orta, yuksek), proje_id, etiket, son_tarih (today, tomorrow, this_week, overdue, upcoming, no_date)",
+        "ide_type": "IDE type (vscode, cursor, windsurf or all)",
+        "filter_profile_action": "save: stores name and filters, or updates the profile of that name; load: answers the profile of profile_id or profile_name and counts the use; list: lists the profiles; delete: deletes the profile of profile_id or profile_name",
+        "filter_profile_name": "Name of the profile to save; a profile of this name is updated"
       },
       "export": {
         "output_path": "Path where the exported file will be saved",

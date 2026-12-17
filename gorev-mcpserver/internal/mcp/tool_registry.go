@@ -634,16 +634,20 @@ func (tr *ToolRegistry) registerUnifiedTools(s *server.MCPServer, lang string) {
 			Properties: map[string]interface{}{
 				"action": map[string]interface{}{
 					"type":        "string",
-					"description": "Filter profile action",
+					"description": i18n.TParam(lang, "filter_profile_action"),
 					"enum":        constants.ValidFilterProfileActions,
 				},
 				"profile_id": map[string]interface{}{
 					"type":        "string",
 					"description": i18n.TParam(lang, "profile_id"),
 				},
-				"name": map[string]interface{}{
+				"profile_name": map[string]interface{}{
 					"type":        "string",
 					"description": i18n.TParam(lang, "profile_name"),
+				},
+				"name": map[string]interface{}{
+					"type":        "string",
+					"description": i18n.TParam(lang, "filter_profile_name"),
 				},
 				"filters": map[string]interface{}{
 					"type":        "object",

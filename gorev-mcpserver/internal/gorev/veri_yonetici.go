@@ -550,11 +550,8 @@ func (vy *VeriYonetici) GorevKaydet(ctx context.Context, gorev *Gorev) error {
 	sorgu := `INSERT INTO gorevler (id, title, description, status, priority, project_id, parent_id, workspace_id, created_at, updated_at, due_date)
 	          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
-	// Use workspace_id from gorev or fallback to 'default'
-	workspaceID := gorev.WorkspaceID
-	if workspaceID == "" {
-		workspaceID = "default"
-	}
+	// The task is stored under the workspace it names, or the default one
+	workspaceID := storedWorkspaceID(gorev.WorkspaceID)
 
 	// Use retry logic for better concurrent write handling
 	err := retryOnBusy(ctx, func() error {

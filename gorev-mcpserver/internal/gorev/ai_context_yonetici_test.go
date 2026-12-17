@@ -430,6 +430,48 @@ func (m *MockVeriYoneticiAI) GetDB() (*sql.DB, error) {
 	return args.Get(0).(*sql.DB), args.Error(1)
 }
 
+func (m *MockVeriYoneticiAI) FilterProfileKaydet(ctx context.Context, workspaceID, name, description string, filters map[string]interface{}) (*FilterProfile, error) {
+	args := m.Called(workspaceID, name, description, filters)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*FilterProfile), args.Error(1)
+}
+
+func (m *MockVeriYoneticiAI) FilterProfileIDileGetir(ctx context.Context, workspaceID string, id int) (*FilterProfile, error) {
+	args := m.Called(workspaceID, id)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*FilterProfile), args.Error(1)
+}
+
+func (m *MockVeriYoneticiAI) FilterProfileIsimIleGetir(ctx context.Context, workspaceID, name string) (*FilterProfile, error) {
+	args := m.Called(workspaceID, name)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*FilterProfile), args.Error(1)
+}
+
+func (m *MockVeriYoneticiAI) FilterProfileleriGetir(ctx context.Context, workspaceID string) ([]*FilterProfile, error) {
+	args := m.Called(workspaceID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]*FilterProfile), args.Error(1)
+}
+
+func (m *MockVeriYoneticiAI) FilterProfileSil(ctx context.Context, workspaceID string, id int) error {
+	args := m.Called(workspaceID, id)
+	return args.Error(0)
+}
+
+func (m *MockVeriYoneticiAI) FilterProfileKullanildi(ctx context.Context, workspaceID string, id int) error {
+	args := m.Called(workspaceID, id)
+	return args.Error(0)
+}
+
 // TestMockVeriYoneticiAI_AISAProvider verifies the argument contract of the AI
 // configuration mock methods, so test expectations can be written against them.
 func TestMockVeriYoneticiAI_AISAProvider(t *testing.T) {

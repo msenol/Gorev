@@ -3,6 +3,7 @@ package gorev
 import (
 	"context"
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -585,4 +586,51 @@ func (iy *IsYonetici) GorevHiyerarsiGetir(ctx context.Context, gorevID string) (
 // AltGorevleriGetir bir görevin doğrudan alt görevlerini getirir
 func (iy *IsYonetici) AltGorevleriGetir(ctx context.Context, parentID string) ([]*Gorev, error) {
 	return iy.veriYonetici.AltGorevleriGetir(ctx, parentID)
+}
+
+// FilterProfileKaydet stores the filters under the name in the workspace of the
+// manager, as a new profile or in place of the one of that name
+func (iy *IsYonetici) FilterProfileKaydet(ctx context.Context, name, description string, filters map[string]interface{}) (*FilterProfile, error) {
+	return iy.veriYonetici.FilterProfileKaydet(ctx, iy.workspaceID, name, description, filters)
+}
+
+// FilterProfileYukle returns the profile with the ID, when idOrName is a number,
+// else the profile of that name, and counts the use of it
+func (iy *IsYonetici) FilterProfileYukle(ctx context.Context, idOrName string) (*FilterProfile, error) {
+	profile, err := iy.filterProfileGetir(ctx, idOrName)
+	if err != nil {
+		return nil, err
+	}
+	if err := iy.veriYonetici.FilterProfileKullanildi(ctx, iy.workspaceID, profile.ID); err != nil {
+		return nil, err
+	}
+	return iy.veriYonetici.FilterProfileIDileGetir(ctx, iy.workspaceID, profile.ID)
+}
+
+// FilterProfileleriGetir returns the profiles of the workspace of the manager
+func (iy *IsYonetici) FilterProfileleriGetir(ctx context.Context) ([]*FilterProfile, error) {
+	return iy.veriYonetici.FilterProfileleriGetir(ctx, iy.workspaceID)
+}
+
+// FilterProfileSil deletes the profile with the ID or the name and answers with
+// the profile as it was
+func (iy *IsYonetici) FilterProfileSil(ctx context.Context, idOrName string) (*FilterProfile, error) {
+	profile, err := iy.filterProfileGetir(ctx, idOrName)
+	if err != nil {
+		return nil, err
+	}
+	if err := iy.veriYonetici.FilterProfileSil(ctx, iy.workspaceID, profile.ID); err != nil {
+		return nil, err
+	}
+	return profile, nil
+}
+
+// filterProfileGetir returns the profile of the workspace with the ID, when
+// idOrName is a number, else the one of that name. What the workspace does not
+// have is not found.
+func (iy *IsYonetici) filterProfileGetir(ctx context.Context, idOrName string) (*FilterProfile, error) {
+	if id, err := strconv.Atoi(idOrName); err == nil {
+		return iy.veriYonetici.FilterProfileIDileGetir(ctx, iy.workspaceID, id)
+	}
+	return iy.veriYonetici.FilterProfileIsimIleGetir(ctx, iy.workspaceID, idOrName)
 }

@@ -2,6 +2,8 @@ package mcp
 
 import (
 	"context"
+	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -3196,149 +3198,133 @@ func (h *Handlers) GorevSearchAdvanced(params map[string]interface{}) (*mcp.Call
 	return mcp.NewToolResultText(responseText), nil
 }
 
-// GorevFilterProfileSave saves a filter profile
-func (h *Handlers) GorevFilterProfileSave(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	name, err := h.toolHelpers.Validator.ValidateRequiredString(params, "name")
+// filterProfileKaydet saves the filters under the name, or in place of the profile
+// of that name, and answers with the profile as stored
+func (h *Handlers) filterProfileKaydet(lang string, params map[string]interface{}) (*mcp.CallToolResult, error) {
+	ctx := i18n.WithLanguage(context.Background(), lang)
+	name, result := h.toolHelpers.Validator.ValidateRequiredString(params, "name")
+	if result != nil {
+		return result, nil
+	}
+	filters, ok := params["filters"].(map[string]interface{})
+	if !ok {
+		return mcp.NewToolResultError(i18n.TRequiredObject(lang, "filters")), nil
+	}
+
+	profile, err := h.isYonetici.FilterProfileKaydet(ctx, name, h.toolHelpers.Validator.ValidateOptionalString(params, "description"), filters)
 	if err != nil {
-		return err, nil
+		return mcp.NewToolResultError(filterProfileHata(lang, "save", err)), nil
 	}
 
-	// TODO: Extract and use description, searchQuery, isDefault, filters when implementing FilterProfileManager
-	// For now, just return success message
-	return mcp.NewToolResultText(fmt.Sprintf("Filter profile '%s' saved successfully", name)), nil
+	return mcp.NewToolResultText(i18n.TWithLang(lang, "messages.filterProfileSaved", map[string]interface{}{
+		"Name": profile.Name,
+		"ID":   profile.ID,
+	}) + "\n\n" + filterProfileDetay(lang, profile)), nil
 }
 
-// GorevFilterProfileLoad loads a filter profile by ID or name
-func (h *Handlers) GorevFilterProfileLoad(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	profileID := 0
-	if val, ok := params["profile_id"]; ok {
-		if intVal, ok := val.(int); ok {
-			profileID = intVal
-		} else if floatVal, ok := val.(float64); ok {
-			profileID = int(floatVal)
-		}
+// filterProfileYukle answers with the profile named by its ID or its name, and
+// counts the use of it
+func (h *Handlers) filterProfileYukle(lang string, params map[string]interface{}) (*mcp.CallToolResult, error) {
+	ctx := i18n.WithLanguage(context.Background(), lang)
+	idOrName, result := filterProfileIDVeyaAdi(lang, params)
+	if result != nil {
+		return result, nil
 	}
 
-	profileName := h.toolHelpers.Validator.ValidateOptionalString(params, "profile_name")
-
-	if profileID == 0 && profileName == "" {
-		return mcp.NewToolResultError("Profile ID or name is required"), nil
+	profile, err := h.isYonetici.FilterProfileYukle(ctx, idOrName)
+	if err != nil {
+		return mcp.NewToolResultError(filterProfileHata(lang, "load", err)), nil
 	}
 
-	// TODO: Implement actual profile loading
-	// For now, return mock data
-	profile := &gorev.FilterProfile{
-		ID:          fmt.Sprintf("%d", profileID),
-		Name:        profileName,
-		Description: "Mock filter profile",
-		Filters:     gorev.SearchFilters{Status: []string{"devam_ediyor"}},
-		SearchQuery: "",
-		IsDefault:   false,
-	}
-
-	return mcp.NewToolResultText(fmt.Sprintf("Loaded filter profile: %s", profile.Name)), nil
+	return mcp.NewToolResultText(i18n.TWithLang(lang, "messages.filterProfileLoaded", map[string]interface{}{
+		"Name": profile.Name,
+		"ID":   profile.ID,
+	}) + "\n\n" + filterProfileDetay(lang, profile)), nil
 }
 
-// GorevFilterProfileList lists all filter profiles
-func (h *Handlers) GorevFilterProfileList(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	defaultsOnly := false
-	if val, ok := params["defaults_only"].(bool); ok {
-		defaultsOnly = val
+// filterProfileleriListele answers with the profiles of the workspace
+func (h *Handlers) filterProfileleriListele(lang string) (*mcp.CallToolResult, error) {
+	ctx := i18n.WithLanguage(context.Background(), lang)
+
+	profiles, err := h.isYonetici.FilterProfileleriGetir(ctx)
+	if err != nil {
+		return mcp.NewToolResultError(filterProfileHata(lang, "list", err)), nil
 	}
-
-	// TODO: Implement actual profile listing
-	// For now, return mock data
-	profiles := []*gorev.FilterProfile{
-		{
-			ID:          "1",
-			Name:        "Yüksek Öncelik",
-			Description: "Yüksek öncelikli görevler",
-			Filters:     gorev.SearchFilters{Priority: []string{"yuksek"}},
-			IsDefault:   true,
-			UseCount:    5,
-		},
-		{
-			ID:          "2",
-			Name:        "Devam Ediyor",
-			Description: "Şu anda üzerinde çalışılan görevler",
-			Filters:     gorev.SearchFilters{Status: []string{"devam_ediyor"}},
-			IsDefault:   true,
-			UseCount:    10,
-		},
-	}
-
-	// Filter for defaults only if requested
-	if defaultsOnly {
-		var defaultProfiles []*gorev.FilterProfile
-		for _, profile := range profiles {
-			if profile.IsDefault {
-				defaultProfiles = append(defaultProfiles, profile)
-			}
-		}
-		profiles = defaultProfiles
-	}
-
-	// Build detailed response with full profile information
-	var response strings.Builder
-	fmt.Fprintf(&response, "## 📁 Filtre Profilleri (%d adet)\n\n", len(profiles))
-
 	if len(profiles) == 0 {
-		response.WriteString("ℹ️ Henüz kaydedilmiş filtre profili bulunmuyor.\n")
-	} else {
-		for i, profile := range profiles {
-			fmt.Fprintf(&response, "### %d. %s\n", i+1, profile.Name)
-			fmt.Fprintf(&response, "- **ID:** %s\n", profile.ID)
-			if profile.Description != "" {
-				fmt.Fprintf(&response, "- **Açıklama:** %s\n", profile.Description)
-			}
-			if profile.IsDefault {
-				response.WriteString("- **Varsayılan:** ✅ Evet\n")
-			}
-			if profile.UseCount > 0 {
-				fmt.Fprintf(&response, "- **Kullanım Sayısı:** %d\n", profile.UseCount)
-			}
-
-			// Show filter details
-			if len(profile.Filters.Status) > 0 {
-				fmt.Fprintf(&response, "- **Durum Filtresi:** %v\n", profile.Filters.Status)
-			}
-			if len(profile.Filters.Priority) > 0 {
-				fmt.Fprintf(&response, "- **Öncelik Filtresi:** %v\n", profile.Filters.Priority)
-			}
-			if len(profile.Filters.Tags) > 0 {
-				fmt.Fprintf(&response, "- **Etiket Filtresi:** %v\n", profile.Filters.Tags)
-			}
-			if len(profile.Filters.ProjectIDs) > 0 {
-				fmt.Fprintf(&response, "- **Proje ID'leri:** %v\n", profile.Filters.ProjectIDs)
-			}
-
-			response.WriteString("\n")
-		}
-
-		response.WriteString("💡 **Kullanım:** `gorev_filter_profile_load` komutuyla profil ID veya ismiyle yükleyebilirsiniz.\n")
+		return mcp.NewToolResultText(i18n.TWithLang(lang, "messages.noFilterProfiles", nil)), nil
 	}
 
+	var response strings.Builder
+	fmt.Fprintf(&response, "%s\n\n", i18n.TWithLang(lang, "messages.filterProfileListHeader", map[string]interface{}{"Count": len(profiles)}))
+	for i, profile := range profiles {
+		fmt.Fprintf(&response, "%d. ", i+1)
+		response.WriteString(filterProfileDetay(lang, profile))
+		response.WriteString("\n")
+	}
 	return mcp.NewToolResultText(response.String()), nil
 }
 
-// GorevFilterProfileDelete deletes a filter profile
-func (h *Handlers) GorevFilterProfileDelete(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	profileID := 0
-	if val, ok := params["profile_id"]; ok {
-		if intVal, ok := val.(int); ok {
-			profileID = intVal
-		} else if floatVal, ok := val.(float64); ok {
-			profileID = int(floatVal)
+// filterProfileSil deletes the profile named by its ID or its name
+func (h *Handlers) filterProfileSil(lang string, params map[string]interface{}) (*mcp.CallToolResult, error) {
+	ctx := i18n.WithLanguage(context.Background(), lang)
+	idOrName, result := filterProfileIDVeyaAdi(lang, params)
+	if result != nil {
+		return result, nil
+	}
+
+	profile, err := h.isYonetici.FilterProfileSil(ctx, idOrName)
+	if err != nil {
+		return mcp.NewToolResultError(filterProfileHata(lang, "delete", err)), nil
+	}
+
+	return mcp.NewToolResultText(i18n.TWithLang(lang, "messages.filterProfileDeleted", map[string]interface{}{
+		"Name": profile.Name,
+		"ID":   profile.ID,
+	})), nil
+}
+
+// filterProfileIDVeyaAdi returns what names a profile in load and delete: the
+// profile_id, else the profile_name. A call that names none is the caller's mistake.
+func filterProfileIDVeyaAdi(lang string, params map[string]interface{}) (string, *mcp.CallToolResult) {
+	for _, param := range []string{"profile_id", "profile_name"} {
+		if value, _ := params[param].(string); value != "" {
+			return value, nil
 		}
 	}
+	return "", mcp.NewToolResultError(i18n.TValidation(lang, "one_of_required", "", map[string]interface{}{
+		"Params": "profile_id, profile_name",
+	}))
+}
 
-	if profileID == 0 {
-		return mcp.NewToolResultError("Profile ID is required"), nil
+// filterProfileHata answers the error of a filter profile operation: what the
+// caller got wrong, and a profile the workspace does not have, are already their
+// message; anything else is the failure of the operation
+func filterProfileHata(lang, operation string, err error) string {
+	var invalid *gorev.InvalidInputError
+	if errors.As(err, &invalid) || errors.Is(err, sql.ErrNoRows) {
+		return err.Error()
 	}
+	return i18n.TWithLang(lang, "common.operations."+operation+"_failed", map[string]interface{}{
+		"Entity": i18n.GetEntityName(lang, "filter_profile"),
+		"Error":  err.Error(),
+	})
+}
 
-	// TODO: Implement actual profile deletion
-	// For now, return success message
-	return mcp.NewToolResultText(fmt.Sprintf("Filter profile %d deleted successfully", profileID)), nil
+// filterProfileDetay writes a profile: its ID, its name, its description when it
+// has one, its filters as gorev_search takes them, and how often it was used
+func filterProfileDetay(lang string, profile *gorev.FilterProfile) string {
+	filters, _ := json.Marshal(profile.Filters)
+
+	var detail strings.Builder
+	fmt.Fprintf(&detail, "%s\n", i18n.TMarkdownLabel(lang, "id_field", profile.ID))
+	fmt.Fprintf(&detail, "%s\n", i18n.TMarkdownLabel(lang, "name", profile.Name))
+	if profile.Description != "" {
+		fmt.Fprintf(&detail, "%s\n", i18n.TMarkdownLabel(lang, "aciklama", profile.Description))
+	}
+	fmt.Fprintf(&detail, "%s\n", i18n.TMarkdownLabel(lang, "filters", string(filters)))
+	fmt.Fprintf(&detail, "%s\n", i18n.TMarkdownLabel(lang, "use_count", profile.UseCount))
+	fmt.Fprintf(&detail, "%s\n", i18n.TWithLang(lang, "messages.filterProfileUsage", map[string]interface{}{"Filters": string(filters)}))
+	return detail.String()
 }
 
 // GorevSearchHistory returns recent search history
@@ -3545,25 +3531,28 @@ func (h *Handlers) GorevHierarchy(params map[string]interface{}) (*mcp.CallToolR
 	}
 }
 
-// GorevFilterProfile - Unified handler for filter profile operations
-// Replaces: GorevFilterProfileSave, GorevFilterProfileLoad, GorevFilterProfileList, GorevFilterProfileDelete
+// GorevFilterProfile saves, loads, lists or deletes the filter profiles of the
+// workspace
 func (h *Handlers) GorevFilterProfile(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	action, ok := params["action"].(string)
-	if !ok {
-		return mcp.NewToolResultError("action parameter is required (save|load|list|delete)"), nil
+	lang := h.extractLanguage()
+	action, _ := params["action"].(string)
+	if action == "" {
+		return mcp.NewToolResultError(i18n.TValidation(lang, "param_required_with_values", "action", map[string]interface{}{
+			"Values": strings.Join(constants.ValidFilterProfileActions, ", "),
+		})), nil
 	}
 
 	switch action {
-	case "save":
-		return h.GorevFilterProfileSave(params)
-	case "load":
-		return h.GorevFilterProfileLoad(params)
-	case "list":
-		return h.GorevFilterProfileList(params)
-	case "delete":
-		return h.GorevFilterProfileDelete(params)
+	case constants.ActionSave:
+		return h.filterProfileKaydet(lang, params)
+	case constants.ActionLoad:
+		return h.filterProfileYukle(lang, params)
+	case constants.ActionList:
+		return h.filterProfileleriListele(lang)
+	case constants.ActionDelete:
+		return h.filterProfileSil(lang, params)
 	default:
-		return mcp.NewToolResultError(fmt.Sprintf("invalid action: %s (expected: save|load|list|delete)", action)), nil
+		return mcp.NewToolResultError(i18n.TInvalidValue(lang, "action", action, constants.ValidFilterProfileActions)), nil
 	}
 }
 

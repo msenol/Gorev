@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/i18n"
 )
 
@@ -78,172 +79,6 @@ func NewSearchEngine(vy VeriYoneticiInterface, db *sql.DB) *SearchEngine {
 		db:           db,
 		nlpProcessor: NewNLPProcessor(),
 	}
-}
-
-// Initialize sets up the search engine (creates search tables etc.)
-func (se *SearchEngine) Initialize() error {
-	// Search tables should be created by migrations
-	// This is a no-op method for compatibility
-	return nil
-}
-
-// PerformSearch performs a search with the given query and filters
-func (se *SearchEngine) PerformSearch(query string, filters SearchFilters) (*SearchResponse, error) {
-	startTime := time.Now()
-
-	// Build the SQL query based on filters
-	sqlQuery := `
-		SELECT g.id, g.title, g.description, g.status, g.priority, g.project_id,
-		       g.parent_id, g.created_at, g.updated_at, g.due_date
-		FROM gorevler g
-		LEFT JOIN projeler p ON g.project_id = p.id
-		WHERE 1=1
-	`
-
-	var args []interface{}
-
-	// Add text search if query provided
-	if query != "" {
-		sqlQuery += " AND (g.title LIKE ? OR g.description LIKE ?)"
-		likeQuery := "%" + query + "%"
-		args = append(args, likeQuery, likeQuery)
-	}
-
-	// Add status filter
-	if len(filters.Status) > 0 {
-		placeholders := make([]string, len(filters.Status))
-		for i, status := range filters.Status {
-			placeholders[i] = "?"
-			args = append(args, status)
-		}
-		sqlQuery += " AND g.status IN (" + strings.Join(placeholders, ",") + ")"
-	}
-
-	// Add priority filter
-	if len(filters.Priority) > 0 {
-		placeholders := make([]string, len(filters.Priority))
-		for i, priority := range filters.Priority {
-			placeholders[i] = "?"
-			args = append(args, priority)
-		}
-		sqlQuery += " AND g.priority IN (" + strings.Join(placeholders, ",") + ")"
-	}
-
-	// Add project filter
-	if len(filters.ProjectIDs) > 0 {
-		placeholders := make([]string, len(filters.ProjectIDs))
-		for i, projectID := range filters.ProjectIDs {
-			placeholders[i] = "?"
-			args = append(args, projectID)
-		}
-		sqlQuery += " AND g.project_id IN (" + strings.Join(placeholders, ",") + ")"
-	}
-
-	// Add date filters
-	if filters.CreatedAfter != "" {
-		sqlQuery += " AND g.created_at >= ?"
-		args = append(args, filters.CreatedAfter)
-	}
-
-	if filters.CreatedBefore != "" {
-		sqlQuery += " AND g.created_at <= ?"
-		args = append(args, filters.CreatedBefore)
-	}
-
-	if filters.DueAfter != "" {
-		sqlQuery += " AND g.due_date >= ?"
-		args = append(args, filters.DueAfter)
-	}
-
-	if filters.DueBefore != "" {
-		sqlQuery += " AND g.due_date <= ?"
-		args = append(args, filters.DueBefore)
-	}
-
-	// Order by relevance (title matches first, then description matches)
-	if query != "" {
-		sqlQuery += ` ORDER BY
-			CASE
-				WHEN g.title LIKE ? THEN 1
-				WHEN g.description LIKE ? THEN 2
-				ELSE 3
-			END, g.updated_at DESC`
-		likeQuery := "%" + query + "%"
-		args = append(args, likeQuery, likeQuery)
-	} else {
-		sqlQuery += " ORDER BY g.updated_at DESC"
-	}
-
-	// Execute query
-	rows, err := se.db.Query(sqlQuery, args...)
-	if err != nil {
-		return nil, errors.New(i18n.T("error.searchQueryFailed", map[string]interface{}{"Error": err}))
-	}
-	defer releaseCursor(rows)
-
-	var tasks []*Gorev
-	for rows.Next() {
-		gorev := &Gorev{}
-		var sonTarih sql.NullTime
-		var parentID sql.NullString
-		var projeID sql.NullString
-
-		err := rows.Scan(
-			&gorev.ID,
-			&gorev.Title,
-			&gorev.Description,
-			&gorev.Status,
-			&gorev.Priority,
-			&projeID,
-			&parentID,
-			&gorev.CreatedAt,
-			&gorev.UpdatedAt,
-			&sonTarih,
-		)
-		if err != nil {
-			return nil, errors.New(i18n.T("error.searchScanFailed", map[string]interface{}{"Error": err}))
-		}
-
-		if projeID.Valid {
-			gorev.ProjeID = projeID.String
-		}
-
-		if parentID.Valid {
-			gorev.ParentID = parentID.String
-		}
-
-		if sonTarih.Valid {
-			gorev.DueDate = &sonTarih.Time
-		}
-
-		tasks = append(tasks, gorev)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, errors.New(i18n.T("error.searchQueryFailed", map[string]interface{}{"Error": err}))
-	}
-
-	queryTime := time.Since(startTime)
-
-	// Convert tasks to search results
-	var results []SearchResult
-	for _, task := range tasks {
-		results = append(results, SearchResult{
-			Task:           task,
-			RelevanceScore: 1.0, // Simple scoring for now
-			MatchType:      "like",
-			MatchedFields:  []string{"baslik", "aciklama"},
-		})
-	}
-
-	response := &SearchResponse{
-		Results:     results,
-		TotalCount:  len(tasks),
-		QueryTime:   queryTime,
-		UsedFuzzy:   false,      // For now, fuzzy search not implemented
-		Suggestions: []string{}, // For now, no suggestions
-	}
-
-	return response, nil
 }
 
 // Search performs advanced search with FTS5 and fuzzy matching support
@@ -673,54 +508,55 @@ func (se *SearchEngine) applyFilters(results []SearchResult, filters map[string]
 	return filtered
 }
 
-// matchesFilters checks if a task matches the given filters
+// searchFilterSpec is one filter that gorev_search applies: the values it takes
+// when they are enumerated, and whether a task matches a value
+type searchFilterSpec struct {
+	values  []string
+	matches func(task *Gorev, value string) bool
+}
+
+// searchFilterSpecs names every filter that gorev_search applies and that a filter
+// profile stores, in the shape a client sends them: the value of each is a text.
+// This is the one place the filters are defined: matchesFilters applies them and
+// ValidateSearchFilters checks them.
+var searchFilterSpecs = map[string]searchFilterSpec{
+	"durum": {
+		values:  constants.GetValidTaskStatuses(),
+		matches: func(task *Gorev, value string) bool { return task.Status == value },
+	},
+	"oncelik": {
+		values:  constants.GetValidPriorities(),
+		matches: func(task *Gorev, value string) bool { return task.Priority == value },
+	},
+	"proje_id":  {matches: func(task *Gorev, value string) bool { return task.ProjeID == value }},
+	"son_tarih": {values: validDueDateFilters, matches: func(task *Gorev, value string) bool { return matchesDueDateFilter(task.DueDate, value) }},
+	"etiket":    {matches: func(task *Gorev, value string) bool { return hasEtiket(task, value) }},
+}
+
+// validDueDateFilters are the values of the son_tarih filter: the day the due date
+// falls on, and no_date for a task without one
+var validDueDateFilters = []string{"today", "tomorrow", "this_week", "overdue", "upcoming", "no_date"}
+
+// matchesFilters reports whether the task matches every filter that the search
+// knows. A filter of another name, as the NLP processor makes them, and a value
+// that is not a text are not applied.
 func (se *SearchEngine) matchesFilters(task *Gorev, filters map[string]interface{}) bool {
 	for key, value := range filters {
-		switch key {
-		case "durum":
-			if valueStr, ok := value.(string); ok && task.Status != valueStr {
-				return false
-			}
-		case "oncelik":
-			if valueStr, ok := value.(string); ok && task.Priority != valueStr {
-				return false
-			}
-		case "proje_id":
-			if valueStr, ok := value.(string); ok {
-				if task.ProjeID == "" && valueStr != "" {
-					return false
-				}
-				if task.ProjeID != "" && task.ProjeID != valueStr {
-					return false
-				}
-			}
-		case "son_tarih":
-			if valueStr, ok := value.(string); ok {
-				if !se.matchesDateFilter(task.DueDate, valueStr) {
-					return false
-				}
-			}
-		case "etiket":
-			if valueStr, ok := value.(string); ok {
-				found := false
-				for _, tag := range task.Tags {
-					if tag.Name == valueStr {
-						found = true
-						break
-					}
-				}
-				if !found {
-					return false
-				}
-			}
+		spec, known := searchFilterSpecs[key]
+		if !known {
+			continue
+		}
+		text, isText := value.(string)
+		if isText && !spec.matches(task, text) {
+			return false
 		}
 	}
 
 	return true
 }
 
-// matchesDateFilter checks if a date matches the given filter
-func (se *SearchEngine) matchesDateFilter(taskDate *time.Time, filter string) bool {
+// matchesDueDateFilter checks if a date matches the given filter
+func matchesDueDateFilter(taskDate *time.Time, filter string) bool {
 	if taskDate == nil {
 		return filter == "no_date"
 	}
@@ -729,6 +565,8 @@ func (se *SearchEngine) matchesDateFilter(taskDate *time.Time, filter string) bo
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 
 	switch filter {
+	case "no_date":
+		return false
 	case "today":
 		return taskDate.Format("2006-01-02") == today.Format("2006-01-02")
 	case "tomorrow":
