@@ -246,6 +246,17 @@
     "Görev"
   ],
   "ignoreWords": [],
+  "languageSettings": [
+    {
+      "languageId": "markdown",
+      "ignoreRegExpList": [
+        "/(`{3,})[^`\\n]*\\r?\\n[\\s\\S]*?\\r?\\n[ \\t]*\\1`*[ \\t\\r]*(?=\\r?\\n|$)/g",
+        "/(~{3,})[^\\n]*\\r?\\n[\\s\\S]*?\\r?\\n[ \\t]*\\1~*[ \\t\\r]*(?=\\r?\\n|$)/g",
+        "/(`+)[^`\\n]+?\\1(?!`)/g",
+        "/(?<=[A-Za-zÇĞİÖŞÜçğıöşü])'(?:(?!re|ve|ll\\b)[A-Za-zÇĞİÖŞÜçğıöşü]{2,}|[ıiuü])(?![A-Za-zÇĞİÖŞÜçğıöşü])/g"
+      ]
+    }
+  ],
   "import": [
     "@cspell/dict-tr-tr/cspell-ext.json"
   ],
