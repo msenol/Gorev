@@ -74,14 +74,14 @@ func TestIDEInstallExtension(t *testing.T) {
 	handlers := &Handlers{}
 
 	// Test missing required parameter
-	result, err := handlers.IDEInstallExtension(map[string]interface{}{})
+	_, err := handlers.IDEInstallExtension(map[string]interface{}{})
 
 	if err == nil {
 		t.Error("Should return error for missing ide_type parameter")
 	}
 
 	// Test with ide_type parameter - will fail due to no IDEs detected, but should handle gracefully
-	result, err = handlers.IDEInstallExtension(map[string]interface{}{
+	result, err := handlers.IDEInstallExtension(map[string]interface{}{
 		"ide_type": "vscode",
 	})
 
@@ -168,14 +168,14 @@ func TestIDEUpdateExtension(t *testing.T) {
 	handlers := &Handlers{}
 
 	// Test missing required parameter
-	result, err := handlers.IDEUpdateExtension(map[string]interface{}{})
+	_, err := handlers.IDEUpdateExtension(map[string]interface{}{})
 
 	if err == nil {
 		t.Error("Should return error for missing ide_type parameter")
 	}
 
 	// Test with parameters
-	result, err = handlers.IDEUpdateExtension(map[string]interface{}{
+	result, err := handlers.IDEUpdateExtension(map[string]interface{}{
 		"ide_type": "all",
 	})
 
@@ -347,7 +347,9 @@ func BenchmarkIDEDetect(b *testing.B) {
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		handlers.IDEDetect(params)
+		if _, err := handlers.IDEDetect(params); err != nil {
+			b.Fatalf("IDEDetect should not error: %v", err)
+		}
 	}
 }
 
@@ -359,6 +361,8 @@ func BenchmarkIDEInstallExtension(b *testing.B) {
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		handlers.IDEInstallExtension(params)
+		// Only the call itself is measured. Without an installed IDE the
+		// installation fails, which is the expected outcome in tests.
+		_, _ = handlers.IDEInstallExtension(params)
 	}
 }

@@ -83,7 +83,9 @@ func TestIDEIntegration_CompleteFlow(t *testing.T) {
 		}
 
 		// Restore original setting
-		configManager.SetAutoInstall(originalAutoInstall)
+		if err := configManager.SetAutoInstall(originalAutoInstall); err != nil {
+			t.Errorf("Failed to restore auto-install setting: %v", err)
+		}
 
 		// Test update check timing
 		err = configManager.UpdateLastCheckTime()
@@ -135,6 +137,10 @@ func TestIDEIntegration_CompleteFlow(t *testing.T) {
 			t.Error("Installation should fail with invalid URL")
 		}
 
+		if err == nil {
+			t.Error("InstallExtension should return an error for a download URL that does not exist")
+		}
+
 		// Test installation to all IDEs
 		results, err := installer.InstallToAllIDEs(ctx, extensionInfo)
 		if err != nil {
@@ -150,6 +156,10 @@ func TestIDEIntegration_CompleteFlow(t *testing.T) {
 		uninstallResult, err := installer.UninstallExtension(gorev.IDETypeVSCode, "test.extension")
 		if uninstallResult == nil {
 			t.Error("UninstallExtension should return result even on failure")
+		}
+
+		if err == nil {
+			t.Error("UninstallExtension should return an error for an extension that is not installed")
 		}
 	})
 }
@@ -172,7 +182,9 @@ func TestIDEIntegration_MockedExternalCalls(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if strings.Contains(r.URL.Path, "/releases/latest") {
 				w.Header().Set("Content-Type", "application/json")
-				json.NewEncoder(w).Encode(mockRelease)
+				if err := json.NewEncoder(w).Encode(mockRelease); err != nil {
+					t.Errorf("Failed to write mock release: %v", err)
+				}
 			} else {
 				w.WriteHeader(404)
 			}
@@ -201,7 +213,9 @@ func TestIDEIntegration_MockedExternalCalls(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/zip")
 			w.Header().Set("Content-Length", fmt.Sprintf("%d", len(mockVSIXContent)))
-			w.Write([]byte(mockVSIXContent))
+			if _, err := w.Write([]byte(mockVSIXContent)); err != nil {
+				t.Errorf("Failed to write mock VSIX content: %v", err)
+			}
 		}))
 		defer server.Close()
 
@@ -307,7 +321,9 @@ func TestIDEIntegration_ErrorHandling(t *testing.T) {
 		// Create slow server
 		slowServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			time.Sleep(200 * time.Millisecond)
-			w.Write([]byte("slow response"))
+			// The client has already given up by now, so the outcome of this
+			// write is irrelevant to the test.
+			_, _ = w.Write([]byte("slow response"))
 		}))
 		defer slowServer.Close()
 
@@ -415,9 +431,15 @@ func TestIDEIntegration_Performance(t *testing.T) {
 
 		// Perform multiple config operations
 		for i := 0; i < 10; i++ {
-			configManager.SetAutoInstall(i%2 == 0)
-			configManager.SetAutoUpdate(i%2 == 1)
-			configManager.UpdateLastCheckTime()
+			if err := configManager.SetAutoInstall(i%2 == 0); err != nil {
+				t.Errorf("SetAutoInstall failed: %v", err)
+			}
+			if err := configManager.SetAutoUpdate(i%2 == 1); err != nil {
+				t.Errorf("SetAutoUpdate failed: %v", err)
+			}
+			if err := configManager.UpdateLastCheckTime(); err != nil {
+				t.Errorf("UpdateLastCheckTime failed: %v", err)
+			}
 		}
 
 		elapsed := time.Since(start)
@@ -484,7 +506,9 @@ func BenchmarkIDEDetection(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		detector := gorev.NewIDEDetector()
-		detector.DetectAllIDEs()
+		if _, err := detector.DetectAllIDEs(); err != nil {
+			b.Fatalf("IDE detection failed: %v", err)
+		}
 	}
 }
 
@@ -493,24 +517,11 @@ func BenchmarkConfigOperations(b *testing.B) {
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		configManager.SetAutoInstall(i%2 == 0)
-		configManager.UpdateLastCheckTime()
-	}
-}
-
-// Helper functions for testing
-func createMockVSIXContent() []byte {
-	// Create minimal ZIP-like content that resembles a VSIX file
-	return []byte("PK\x03\x04\x14\x00\x00\x00mock-vsix-content-for-testing")
-}
-
-func setupTempDownloadDir(t *testing.T) (string, func()) {
-	tempDir, err := os.MkdirTemp("", "gorev-test-downloads-*")
-	if err != nil {
-		t.Fatalf("Failed to create temp directory: %v", err)
-	}
-
-	return tempDir, func() {
-		os.RemoveAll(tempDir)
+		if err := configManager.SetAutoInstall(i%2 == 0); err != nil {
+			b.Fatalf("SetAutoInstall failed: %v", err)
+		}
+		if err := configManager.UpdateLastCheckTime(); err != nil {
+			b.Fatalf("UpdateLastCheckTime failed: %v", err)
+		}
 	}
 }

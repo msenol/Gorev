@@ -6,6 +6,7 @@ import (
 
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // setupTestHandlers creates a test handler instance
@@ -274,9 +275,12 @@ func TestGorevNLPQuery(t *testing.T) {
 
 	// Create test tasks
 	proje, _ := h.isYonetici.ProjeOlustur(context.Background(), constants.TestProjectNameEN, constants.TestProjectDescriptionEN)
-	_, _ = h.isYonetici.GorevOlustur(context.Background(), "Yüksek Öncelikli Görev", "Acil", "yuksek", proje.ID, "", []string{"bug"})
-	h.isYonetici.GorevOlustur(context.Background(), "Normal Görev", "Normal açıklama", "orta", proje.ID, "", []string{"feature"})
-	h.isYonetici.GorevOlustur(context.Background(), "Test Görevi", "Test için", "dusuk", proje.ID, "", nil)
+	_, err := h.isYonetici.GorevOlustur(context.Background(), "Yüksek Öncelikli Görev", "Acil", "yuksek", proje.ID, "", []string{"bug"})
+	require.NoError(t, err)
+	_, err = h.isYonetici.GorevOlustur(context.Background(), "Normal Görev", "Normal açıklama", "orta", proje.ID, "", []string{"feature"})
+	require.NoError(t, err)
+	_, err = h.isYonetici.GorevOlustur(context.Background(), "Test Görevi", "Test için", "dusuk", proje.ID, "", nil)
+	require.NoError(t, err)
 
 	tests := []struct {
 		name        string

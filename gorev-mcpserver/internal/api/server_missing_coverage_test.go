@@ -11,31 +11,20 @@ import (
 	"github.com/google/uuid"
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/gorev"
-	"github.com/msenol/gorev/internal/i18n"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-// setupMissingCoverageTestServer creates a test server with test data
-func setupMissingCoverageTestServer(t *testing.T) (*APIServer, string, string, func()) {
-	// Initialize i18n
-	err := i18n.Initialize("en")
-	if err != nil {
-		// Already initialized, that's fine
-	}
-
-	// Create VeriYonetici with in-memory database
-	veriYonetici, err := gorev.YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
-	require.NoError(t, err)
+// setupMissingCoverageTestServer creates a test server with test data and
+// closes its database when the test ends
+func setupMissingCoverageTestServer(t *testing.T) (*APIServer, string, string) {
+	server, veriYonetici := newInMemoryTestServer(t)
 
 	// Create templates
-	err = veriYonetici.VarsayilanTemplateleriOlustur(context.Background())
-	require.NoError(t, err)
-
-	// Create IsYonetici
-	isYonetici := gorev.YeniIsYonetici(veriYonetici)
+	require.NoError(t, veriYonetici.VarsayilanTemplateleriOlustur(context.Background()))
 
 	// Create a test project
+	isYonetici := gorev.YeniIsYonetici(veriYonetici)
 	proje, err := isYonetici.ProjeOlustur(context.Background(), "Test Project", "Test Description")
 	require.NoError(t, err)
 
@@ -58,22 +47,12 @@ func setupMissingCoverageTestServer(t *testing.T) (*APIServer, string, string, f
 	gorevResult, err := isYonetici.TemplatedenGorevOlustur(context.Background(), "bug", degerler)
 	require.NoError(t, err)
 
-	// Create API server
-	server := NewAPIServer("8080", isYonetici)
-
-	cleanup := func() {
-		if veriYonetici != nil {
-			veriYonetici.Kapat()
-		}
-	}
-
-	return server, proje.ID, gorevResult.ID, cleanup
+	return server, proje.ID, gorevResult.ID
 }
 
 // TestGetTaskByID tests getting a single task by ID
 func TestGetTaskByID(t *testing.T) {
-	server, _, taskID, cleanup := setupMissingCoverageTestServer(t)
-	defer cleanup()
+	server, _, taskID := setupMissingCoverageTestServer(t)
 
 	req := httptest.NewRequest("GET", "/api/v1/tasks/"+taskID, nil)
 	resp, err := server.app.Test(req)
@@ -92,8 +71,7 @@ func TestGetTaskByID(t *testing.T) {
 
 // TestGetTask_NotFound tests getting a non-existent task
 func TestGetTask_NotFound(t *testing.T) {
-	server, _, _, cleanup := setupMissingCoverageTestServer(t)
-	defer cleanup()
+	server, _, _ := setupMissingCoverageTestServer(t)
 
 	req := httptest.NewRequest("GET", "/api/v1/tasks/nonexistent-id", nil)
 	resp, err := server.app.Test(req)
@@ -104,8 +82,7 @@ func TestGetTask_NotFound(t *testing.T) {
 
 // TestGetTask_EmptyID tests getting a task with empty ID
 func TestGetTask_EmptyID(t *testing.T) {
-	server, _, _, cleanup := setupMissingCoverageTestServer(t)
-	defer cleanup()
+	server, _, _ := setupMissingCoverageTestServer(t)
 
 	req := httptest.NewRequest("GET", "/api/v1/tasks/", nil)
 	resp, err := server.app.Test(req)
@@ -117,8 +94,7 @@ func TestGetTask_EmptyID(t *testing.T) {
 
 // TestCreateSubtask tests creating a subtask
 func TestCreateSubtask(t *testing.T) {
-	server, _, taskID, cleanup := setupMissingCoverageTestServer(t)
-	defer cleanup()
+	server, _, taskID := setupMissingCoverageTestServer(t)
 
 	payload := map[string]interface{}{
 		"title":       "Test Subtask",
@@ -137,8 +113,7 @@ func TestCreateSubtask(t *testing.T) {
 
 // TestCreateSubtask_MissingParentID tests creating a subtask with invalid parent ID
 func TestCreateSubtask_MissingParentID(t *testing.T) {
-	server, _, _, cleanup := setupMissingCoverageTestServer(t)
-	defer cleanup()
+	server, _, _ := setupMissingCoverageTestServer(t)
 
 	payload := map[string]interface{}{
 		"title":    "Test Subtask",
@@ -157,8 +132,7 @@ func TestCreateSubtask_MissingParentID(t *testing.T) {
 
 // TestChangeParentTask tests changing a task's parent
 func TestChangeParentTask(t *testing.T) {
-	server, _, taskID, cleanup := setupMissingCoverageTestServer(t)
-	defer cleanup()
+	server, _, taskID := setupMissingCoverageTestServer(t)
 
 	// Create another task to use as new parent
 	degerler := map[string]string{
@@ -190,8 +164,7 @@ func TestChangeParentTask(t *testing.T) {
 
 // TestChangeParent_MissingTaskID tests changing parent with invalid task ID
 func TestChangeParent_MissingTaskID(t *testing.T) {
-	server, _, _, cleanup := setupMissingCoverageTestServer(t)
-	defer cleanup()
+	server, _, _ := setupMissingCoverageTestServer(t)
 
 	payload := map[string]interface{}{
 		"yeni_parent_id": "some-parent-id",
@@ -208,8 +181,7 @@ func TestChangeParent_MissingTaskID(t *testing.T) {
 
 // TestAddDependency tests adding a task dependency
 func TestAddDependency(t *testing.T) {
-	server, _, taskID, cleanup := setupMissingCoverageTestServer(t)
-	defer cleanup()
+	server, _, taskID := setupMissingCoverageTestServer(t)
 
 	// Create another task for dependency
 	degerler := map[string]string{
@@ -242,8 +214,7 @@ func TestAddDependency(t *testing.T) {
 
 // TestAddDependency_MissingFields tests adding dependency with missing fields
 func TestAddDependency_MissingFields(t *testing.T) {
-	server, _, _, cleanup := setupMissingCoverageTestServer(t)
-	defer cleanup()
+	server, _, _ := setupMissingCoverageTestServer(t)
 
 	payload := map[string]interface{}{
 		// Missing hedef_id and baglanti_tipi
@@ -260,8 +231,7 @@ func TestAddDependency_MissingFields(t *testing.T) {
 
 // TestRemoveDependency tests removing a task dependency
 func TestRemoveDependency(t *testing.T) {
-	server, _, taskID, cleanup := setupMissingCoverageTestServer(t)
-	defer cleanup()
+	server, _, taskID := setupMissingCoverageTestServer(t)
 
 	// Create another task for dependency
 	degerler := map[string]string{
@@ -299,10 +269,8 @@ func TestRemoveDependency(t *testing.T) {
 
 	// Debug: Print response if not successful
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		var result map[string]interface{}
 		respBody, _ := io.ReadAll(resp.Body)
-		json.Unmarshal(respBody, &result)
-		t.Logf("Response status: %d, body: %v", resp.StatusCode, result)
+		t.Logf("Response status: %d, body: %s", resp.StatusCode, respBody)
 	}
 
 	assert.True(t, resp.StatusCode >= 200 && resp.StatusCode < 300)
@@ -310,8 +278,7 @@ func TestRemoveDependency(t *testing.T) {
 
 // TestRemoveDependency_MissingIDs tests removing dependency with missing IDs
 func TestRemoveDependency_MissingIDs(t *testing.T) {
-	server, _, _, cleanup := setupMissingCoverageTestServer(t)
-	defer cleanup()
+	server, _, _ := setupMissingCoverageTestServer(t)
 
 	req := httptest.NewRequest("DELETE", "/api/v1/tasks//dependency/", nil)
 	resp, err := server.app.Test(req)
@@ -322,8 +289,7 @@ func TestRemoveDependency_MissingIDs(t *testing.T) {
 
 // TestGetActiveProjectAPI tests getting the active project
 func TestGetActiveProjectAPI(t *testing.T) {
-	server, projectID, _, cleanup := setupMissingCoverageTestServer(t)
-	defer cleanup()
+	server, projectID, _ := setupMissingCoverageTestServer(t)
 
 	// First set an active project
 	err := server.isYonetici.AktifProjeAyarla(context.Background(), projectID)
@@ -338,8 +304,7 @@ func TestGetActiveProjectAPI(t *testing.T) {
 
 // TestGetActiveProject_NoActive tests getting active project when none set
 func TestGetActiveProject_NoActive(t *testing.T) {
-	server, _, _, cleanup := setupMissingCoverageTestServer(t)
-	defer cleanup()
+	server, _, _ := setupMissingCoverageTestServer(t)
 
 	req := httptest.NewRequest("GET", "/api/v1/active-project", nil)
 	resp, err := server.app.Test(req)
@@ -351,8 +316,7 @@ func TestGetActiveProject_NoActive(t *testing.T) {
 
 // TestActivateProjectAPI tests activating a project
 func TestActivateProjectAPI(t *testing.T) {
-	server, projectID, _, cleanup := setupMissingCoverageTestServer(t)
-	defer cleanup()
+	server, projectID, _ := setupMissingCoverageTestServer(t)
 
 	req := httptest.NewRequest("PUT", "/api/v1/projects/"+projectID+"/activate", nil)
 	req.Header.Set("Content-Type", "application/json")
@@ -364,8 +328,7 @@ func TestActivateProjectAPI(t *testing.T) {
 
 // TestActivateProject_MissingID tests activating project with invalid ID
 func TestActivateProject_MissingID(t *testing.T) {
-	server, _, _, cleanup := setupMissingCoverageTestServer(t)
-	defer cleanup()
+	server, _, _ := setupMissingCoverageTestServer(t)
 
 	req := httptest.NewRequest("PUT", "/api/v1/projects/nonexistent-id/activate", nil)
 	req.Header.Set("Content-Type", "application/json")
@@ -377,8 +340,7 @@ func TestActivateProject_MissingID(t *testing.T) {
 
 // TestRemoveActiveProjectAPI tests removing active project
 func TestRemoveActiveProjectAPI(t *testing.T) {
-	server, projectID, _, cleanup := setupMissingCoverageTestServer(t)
-	defer cleanup()
+	server, projectID, _ := setupMissingCoverageTestServer(t)
 
 	// First set an active project
 	err := server.isYonetici.AktifProjeAyarla(context.Background(), projectID)

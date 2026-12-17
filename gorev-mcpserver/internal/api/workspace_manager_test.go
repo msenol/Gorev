@@ -8,26 +8,6 @@ import (
 	"time"
 )
 
-// getMigrationsPath returns the absolute path to the migrations directory
-func getMigrationsPath() string {
-	// Assuming tests run from project root or internal/api directory
-	paths := []string{
-		"internal/veri/migrations",       // From project root
-		"../veri/migrations",             // From internal/api
-		"../../internal/veri/migrations", // From test subdirectory
-		"/home/msenol/Projects/Gorev/gorev-mcpserver/internal/veri/migrations", // Absolute fallback
-	}
-
-	for _, p := range paths {
-		if _, err := os.Stat(p); err == nil {
-			absPath, _ := filepath.Abs(p)
-			return absPath
-		}
-	}
-
-	return ""
-}
-
 // setupTestWorkspaceDir creates a temporary workspace directory for testing
 func setupTestWorkspaceDir(t *testing.T) string {
 	tmpDir := t.TempDir()

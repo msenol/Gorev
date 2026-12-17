@@ -198,7 +198,9 @@ func TestConcurrencyPatterns(t *testing.T) {
 
 // BenchmarkDRYPatternsSample benchmarks our DRY patterns
 func BenchmarkDRYPatternsSample(b *testing.B) {
-	i18n.Initialize(constants.DefaultTestLanguage)
+	if err := i18n.Initialize(constants.DefaultTestLanguage); err != nil {
+		b.Fatalf("Failed to initialize i18n: %v", err)
+	}
 
 	cases := []BenchmarkTestCase{
 		{
@@ -226,5 +228,5 @@ func BenchmarkDRYPatternsSample(b *testing.B) {
 		},
 	}
 
-	BenchmarkRunner(b, cases)
+	runBenchmarkCases(b, cases)
 }

@@ -45,8 +45,8 @@ type HandlerTestCase struct {
 	ContentCheck func(content interface{}) bool
 }
 
-// TableDrivenTest runs a series of test cases using DRY patterns
-func TableDrivenTest(t *testing.T, testName string, cases []TestCase, testFunc func(*testing.T, TestCase)) {
+// runTableDrivenTest runs a series of test cases using DRY patterns
+func runTableDrivenTest(t *testing.T, testName string, cases []TestCase, testFunc func(*testing.T, TestCase)) {
 	for _, tc := range cases {
 		t.Run(fmt.Sprintf("%s_%s", testName, tc.Name), func(t *testing.T) {
 			// Setup
@@ -305,8 +305,8 @@ type BenchmarkTestCase struct {
 	N         int // Number of iterations for this specific case
 }
 
-// BenchmarkRunner runs benchmark tests using DRY patterns
-func BenchmarkRunner(b *testing.B, cases []BenchmarkTestCase) {
+// runBenchmarkCases runs benchmark tests using DRY patterns
+func runBenchmarkCases(b *testing.B, cases []BenchmarkTestCase) {
 	for _, bc := range cases {
 		b.Run(bc.Name, func(b *testing.B) {
 			data := bc.Setup()

@@ -58,7 +58,7 @@ func TestHandlersCreation(t *testing.T) {
 		// Create handlers
 		handlers := mcphandlers.YeniHandlers(isYonetici)
 		assert.NotNil(t, handlers)
-		defer handlers.Close()
+		t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 		// Test that handlers are functional by calling a simple operation
 		result, err := handlers.OzetGoster(map[string]interface{}{})
@@ -74,7 +74,7 @@ func TestHandlersCreation(t *testing.T) {
 		// Create handlers with debug
 		handlers := mcphandlers.YeniHandlersWithDebug(isYonetici, true)
 		assert.NotNil(t, handlers)
-		defer handlers.Close()
+		t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 		// Test functionality
 		result, err := handlers.OzetGoster(map[string]interface{}{})
@@ -86,7 +86,7 @@ func TestHandlersCreation(t *testing.T) {
 		// Create handlers with nil manager
 		handlers := mcphandlers.YeniHandlers(nil)
 		assert.NotNil(t, handlers)
-		defer handlers.Close()
+		t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 		// Operations should panic with nil manager - this reveals a bug that should be fixed
 		assert.Panics(t, func() {
@@ -160,7 +160,7 @@ func TestMCPServerWithMemoryDatabase(t *testing.T) {
 	// Create handlers
 	handlers := mcphandlers.YeniHandlers(isYonetici)
 	assert.NotNil(t, handlers)
-	defer handlers.Close()
+	t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 	// Test basic functionality through handlers
 	result, err := handlers.ProjeListele(map[string]interface{}{})
@@ -195,7 +195,7 @@ func TestMCPServerWithFileDatabase(t *testing.T) {
 	// Create handlers
 	handlers := mcphandlers.YeniHandlers(isYonetici)
 	assert.NotNil(t, handlers)
-	defer handlers.Close()
+	t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 	// Test basic functionality
 	result, err := handlers.OzetGoster(map[string]interface{}{})
@@ -214,7 +214,7 @@ func TestMCPServerConcurrentAccess(t *testing.T) {
 
 	// Create handlers
 	handlers := mcphandlers.YeniHandlers(isYonetici)
-	defer handlers.Close()
+	t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 	// Test concurrent access
 	var wg sync.WaitGroup
@@ -265,7 +265,7 @@ func TestMCPServerPerformance(t *testing.T) {
 
 	// Create handlers
 	handlers := mcphandlers.YeniHandlers(isYonetici)
-	defer handlers.Close()
+	t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 	// Create some test data
 	for i := 0; i < 50; i++ {
@@ -321,7 +321,7 @@ func TestMCPServerErrorHandling(t *testing.T) {
 		defer cleanup()
 
 		handlers := mcphandlers.YeniHandlers(isYonetici)
-		defer handlers.Close()
+		t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 		// Test operations with invalid parameters to verify error handling
 		_, err = handlers.GorevDetay(map[string]interface{}{"id": "invalid-uuid"})
@@ -363,7 +363,7 @@ func TestMCPServerLargeDataset(t *testing.T) {
 
 	// Create handlers
 	handlers := mcphandlers.YeniHandlers(isYonetici)
-	defer handlers.Close()
+	t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 	// Test list operations with large dataset
 	start := time.Now()
@@ -449,7 +449,7 @@ func TestMCPServerInitializationSequence(t *testing.T) {
 		// Create handlers
 		handlers := mcphandlers.YeniHandlers(isYonetici)
 		assert.NotNil(t, handlers, "Handlers should be created successfully")
-		defer handlers.Close()
+		t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 		// Verify handlers are functional
 		result, err := handlers.OzetGoster(map[string]interface{}{})

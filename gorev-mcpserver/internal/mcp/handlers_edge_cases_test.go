@@ -884,7 +884,7 @@ func TestErrorPropagation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		file.Close()
+		require.NoError(t, file.Close())
 
 		// Make it read-only
 		if err := os.Chmod(dbPath, 0444); err != nil {
@@ -908,7 +908,7 @@ func TestErrorPropagation(t *testing.T) {
 			}
 			return
 		}
-		defer veriYonetici.Kapat()
+		t.Cleanup(func() { require.NoError(t, veriYonetici.Kapat()) })
 
 		// If we reach here, migration somehow succeeded, which is unexpected
 		t.Errorf("Expected migration to fail with read-only database, but it succeeded")

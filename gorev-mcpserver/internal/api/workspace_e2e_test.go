@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/stretchr/testify/assert"
@@ -24,9 +23,7 @@ import (
 // TestE2E_MultipleWorkspaceRegistration tests registering multiple workspaces
 func TestE2E_MultipleWorkspaceRegistration(t *testing.T) {
 	// Setup
-	tempDir, err := os.MkdirTemp("", "gorev-e2e-multi-*")
-	require.NoError(t, err)
-	defer os.RemoveAll(tempDir)
+	tempDir := t.TempDir()
 
 	manager := NewWorkspaceManager()
 	app := setupTestServer(manager)
@@ -62,7 +59,7 @@ func TestE2E_MultipleWorkspaceRegistration(t *testing.T) {
 		assert.Equal(t, http.StatusOK, resp.StatusCode)
 
 		var result map[string]interface{}
-		json.NewDecoder(resp.Body).Decode(&result)
+		require.NoError(t, json.NewDecoder(resp.Body).Decode(&result))
 		assert.Equal(t, true, result["success"])
 		assert.NotEmpty(t, result["workspace_id"])
 
@@ -76,7 +73,7 @@ func TestE2E_MultipleWorkspaceRegistration(t *testing.T) {
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 
 	var listResp map[string]interface{}
-	json.NewDecoder(resp.Body).Decode(&listResp)
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&listResp))
 	assert.Equal(t, true, listResp["success"])
 	assert.Equal(t, float64(len(workspaces)), listResp["total"])
 
@@ -95,9 +92,7 @@ func TestE2E_MultipleWorkspaceRegistration(t *testing.T) {
 // TestE2E_WorkspaceDatabaseIsolation tests that tasks are isolated per workspace
 func TestE2E_WorkspaceDatabaseIsolation(t *testing.T) {
 	// Setup
-	tempDir, err := os.MkdirTemp("", "gorev-e2e-isolation-*")
-	require.NoError(t, err)
-	defer os.RemoveAll(tempDir)
+	tempDir := t.TempDir()
 
 	manager := NewWorkspaceManager()
 	app := setupTestServer(manager)
@@ -106,7 +101,7 @@ func TestE2E_WorkspaceDatabaseIsolation(t *testing.T) {
 	workspace1Path := filepath.Join(tempDir, "workspace1")
 	workspace2Path := filepath.Join(tempDir, "workspace2")
 
-	err = os.MkdirAll(workspace1Path, 0755)
+	err := os.MkdirAll(workspace1Path, 0755)
 	require.NoError(t, err)
 	err = os.MkdirAll(workspace2Path, 0755)
 	require.NoError(t, err)
@@ -162,9 +157,7 @@ func TestE2E_WorkspaceDatabaseIsolation(t *testing.T) {
 // TestE2E_ConcurrentWorkspaceAccess tests concurrent access from multiple workspaces
 func TestE2E_ConcurrentWorkspaceAccess(t *testing.T) {
 	// Setup
-	tempDir, err := os.MkdirTemp("", "gorev-e2e-concurrent-*")
-	require.NoError(t, err)
-	defer os.RemoveAll(tempDir)
+	tempDir := t.TempDir()
 
 	manager := NewWorkspaceManager()
 	app := setupTestServer(manager)
@@ -178,7 +171,7 @@ func TestE2E_ConcurrentWorkspaceAccess(t *testing.T) {
 	for i := 0; i < numWorkspaces; i++ {
 		path := filepath.Join(tempDir, fmt.Sprintf("workspace%d", i))
 		name := fmt.Sprintf("Workspace %d", i)
-		err = os.MkdirAll(path, 0755)
+		err := os.MkdirAll(path, 0755)
 		require.NoError(t, err)
 
 		workspaceIDs[i] = registerWorkspace(t, app, name, path)
@@ -228,16 +221,14 @@ func TestE2E_ConcurrentWorkspaceAccess(t *testing.T) {
 
 // TestE2E_WorkspaceHeaderInjection tests that workspace headers are properly handled
 func TestE2E_WorkspaceHeaderInjection(t *testing.T) {
-	tempDir, err := os.MkdirTemp("", "gorev-e2e-headers-*")
-	require.NoError(t, err)
-	defer os.RemoveAll(tempDir)
+	tempDir := t.TempDir()
 
 	manager := NewWorkspaceManager()
 	app := setupTestServer(manager)
 
 	// Register workspace
 	wsPath := filepath.Join(tempDir, "workspace")
-	err = os.MkdirAll(wsPath, 0755)
+	err := os.MkdirAll(wsPath, 0755)
 	require.NoError(t, err)
 
 	wsID := registerWorkspace(t, app, "Test Workspace", wsPath)
@@ -273,16 +264,14 @@ func TestE2E_WorkspaceHeaderInjection(t *testing.T) {
 
 // TestE2E_WorkspaceUnregistration tests unregistering a workspace
 func TestE2E_WorkspaceUnregistration(t *testing.T) {
-	tempDir, err := os.MkdirTemp("", "gorev-e2e-unreg-*")
-	require.NoError(t, err)
-	defer os.RemoveAll(tempDir)
+	tempDir := t.TempDir()
 
 	manager := NewWorkspaceManager()
 	app := setupTestServer(manager)
 
 	// Register workspace
 	wsPath := filepath.Join(tempDir, "workspace")
-	err = os.MkdirAll(wsPath, 0755)
+	err := os.MkdirAll(wsPath, 0755)
 	require.NoError(t, err)
 
 	wsID := registerWorkspace(t, app, "Test Workspace", wsPath)
@@ -293,7 +282,7 @@ func TestE2E_WorkspaceUnregistration(t *testing.T) {
 	require.NoError(t, err)
 
 	var listResp map[string]interface{}
-	json.NewDecoder(resp.Body).Decode(&listResp)
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&listResp))
 	assert.Equal(t, float64(1), listResp["total"])
 
 	// Unregister workspace
@@ -307,7 +296,7 @@ func TestE2E_WorkspaceUnregistration(t *testing.T) {
 	resp, err = app.Test(req, -1)
 	require.NoError(t, err)
 
-	json.NewDecoder(resp.Body).Decode(&listResp)
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&listResp))
 	assert.Equal(t, float64(0), listResp["total"])
 }
 
@@ -408,58 +397,6 @@ func setupTestServer(manager *WorkspaceManager) *fiber.App {
 		return c.JSON(fiber.Map{"id": project.ID})
 	})
 
-	apiGroup.Post("/tasks", func(c *fiber.Ctx) error {
-		var req struct {
-			Title       string `json:"title"`
-			Description string `json:"description"`
-			ProjectID   string `json:"project_id"`
-		}
-		if err := c.BodyParser(&req); err != nil {
-			return c.Status(400).JSON(fiber.Map{"error": err.Error()})
-		}
-
-		wsID := c.Get("X-Workspace-Id")
-		workspace, err := manager.GetWorkspace(wsID)
-		if err != nil {
-			return c.Status(404).JSON(fiber.Map{"error": "Workspace not found"})
-		}
-
-		wsContext := workspace.(*WorkspaceContext)
-
-		// Use Feature template for testing (it has minimal required fields)
-		templates, _ := wsContext.IsYonetici.TemplateListele(context.Background(), "")
-		if len(templates) == 0 {
-			return c.Status(500).JSON(fiber.Map{"error": "No templates available"})
-		}
-
-		// Find a feature template or use any available template
-		var templateID string
-		for _, tmpl := range templates {
-			if tmpl.Alias == "feature" || tmpl.Category == "Özellik" {
-				templateID = tmpl.ID
-				break
-			}
-		}
-		if templateID == "" {
-			templateID = templates[0].ID
-		}
-
-		values := map[string]string{
-			"title":       req.Title,
-			"description": req.Description,
-			"priority":    "orta",
-			"proje_id":    req.ProjectID,
-			"etiketler":   "test",
-		}
-
-		task, err := wsContext.IsYonetici.TemplatedenGorevOlustur(context.Background(), templateID, values)
-		if err != nil {
-			return c.Status(500).JSON(fiber.Map{"error": err.Error()})
-		}
-
-		return c.JSON(fiber.Map{"id": task.ID})
-	})
-
 	return app
 }
 
@@ -475,7 +412,7 @@ func registerWorkspace(t *testing.T, app *fiber.App, name, path string) string {
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 
 	var result map[string]interface{}
-	json.NewDecoder(resp.Body).Decode(&result)
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&result))
 	require.Equal(t, true, result["success"])
 	require.NotEmpty(t, result["workspace_id"])
 
@@ -522,81 +459,4 @@ func createProjectWithError(app *fiber.App, wsID, wsPath, wsName, projectName, d
 	}
 
 	return id, nil
-}
-
-func createTask(t *testing.T, app *fiber.App, wsID, wsPath, wsName, projectID, title string) string {
-	taskID, err := createTaskWithError(app, wsID, wsPath, wsName, projectID, title)
-	require.NoError(t, err)
-	return taskID
-}
-
-func createTaskWithError(app *fiber.App, wsID, wsPath, wsName, projectID, title string) (string, error) {
-	payload := map[string]string{
-		"title":       title,
-		"description": "Test task",
-		"project_id":  projectID,
-	}
-	body, _ := json.Marshal(payload)
-
-	req := httptest.NewRequest("POST", "/api/tasks", bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Workspace-Id", wsID)
-	req.Header.Set("X-Workspace-Path", wsPath)
-	req.Header.Set("X-Workspace-Name", wsName)
-
-	resp, err := app.Test(req, -1)
-	if err != nil {
-		return "", err
-	}
-
-	if resp.StatusCode != http.StatusOK {
-		bodyBytes, _ := io.ReadAll(resp.Body)
-		return "", fmt.Errorf("status %d: %s", resp.StatusCode, string(bodyBytes))
-	}
-
-	var result map[string]string
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return "", err
-	}
-
-	if result["id"] == "" {
-		return "", fmt.Errorf("task ID is empty")
-	}
-
-	// Add small delay to avoid overwhelming SQLite
-	time.Sleep(10 * time.Millisecond)
-
-	return result["id"], nil
-}
-
-func listTasks(t *testing.T, app *fiber.App, wsID, wsPath, wsName string) []map[string]interface{} {
-	req := httptest.NewRequest("GET", "/api/tasks", nil)
-	req.Header.Set("X-Workspace-Id", wsID)
-	req.Header.Set("X-Workspace-Path", wsPath)
-	req.Header.Set("X-Workspace-Name", wsName)
-
-	resp, err := app.Test(req, -1)
-	require.NoError(t, err)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-
-	var result map[string]interface{}
-	json.NewDecoder(resp.Body).Decode(&result)
-
-	tasks, ok := result["tasks"].([]interface{})
-	require.True(t, ok)
-
-	typedTasks := make([]map[string]interface{}, len(tasks))
-	for i, task := range tasks {
-		typedTasks[i] = task.(map[string]interface{})
-	}
-
-	return typedTasks
-}
-
-func getTaskIDs(tasks []map[string]interface{}) []string {
-	ids := make([]string, len(tasks))
-	for i, task := range tasks {
-		ids[i] = task["id"].(string)
-	}
-	return ids
 }

@@ -15,7 +15,8 @@ import (
 	testinghelpers "github.com/msenol/gorev/internal/testing"
 )
 
-// setupTestDB creates a test database and returns VeriYonetici (legacy helper - use testinghelpers instead)
+// setupTestDB creates a test database, closes it when the test ends and
+// returns VeriYonetici (legacy helper - use testinghelpers instead)
 func setupTestDB(t *testing.T) *gorev.VeriYonetici {
 	config := &testinghelpers.TestDatabaseConfig{
 		UseMemoryDB:     true,
@@ -23,14 +24,14 @@ func setupTestDB(t *testing.T) *gorev.VeriYonetici {
 		CreateTemplates: true,
 		InitializeI18n:  true,
 	}
-	veriYonetici, _ := testinghelpers.SetupTestDatabase(t, config)
+	veriYonetici, cleanup := testinghelpers.SetupTestDatabase(t, config)
+	t.Cleanup(cleanup)
 	return veriYonetici
 }
 
 func TestGorevExportMCPTool(t *testing.T) {
 	// Test database setup
 	vy := setupTestDB(t)
-	defer vy.Kapat()
 
 	iy := gorev.YeniIsYonetici(vy)
 	handlers := mcphandlers.YeniHandlers(iy)
@@ -174,7 +175,6 @@ func TestGorevExportMCPTool(t *testing.T) {
 func TestGorevImportMCPTool(t *testing.T) {
 	// Test database setup
 	vy := setupTestDB(t)
-	defer vy.Kapat()
 	iy := gorev.YeniIsYonetici(vy)
 	handlers := mcphandlers.YeniHandlers(iy)
 
@@ -418,7 +418,6 @@ func TestExportImportRoundTrip(t *testing.T) {
 func TestExportImportWithLargeDataset(t *testing.T) {
 	// Büyük veri seti testi
 	vy := setupTestDB(t)
-	defer vy.Kapat()
 	iy := gorev.YeniIsYonetici(vy)
 	handlers := mcphandlers.YeniHandlers(iy)
 

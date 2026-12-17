@@ -53,24 +53,20 @@ func RunConcurrentBenchmark(b *testing.B, config BenchmarkConfig) {
 	})
 }
 
-// setupBenchmarkEnvironment - DRY setup for all benchmarks using standardized helpers
-func setupBenchmarkEnvironment() (*Handlers, func()) {
-	// Create test environment using standardized helpers
+// setupBenchmarkEnvironment creates the handlers over a database that is closed when
+// the benchmark ends
+func setupBenchmarkEnvironment(b *testing.B) *Handlers {
 	config := &testinghelpers.TestDatabaseConfig{
-		UseMemoryDB:     true,
-		MigrationsPath:  "", // Empty for benchmark performance
+		UseTempFile:     true,
+		MigrationsPath:  constants.TestMigrationsPath,
 		CreateTemplates: false,
 		InitializeI18n:  true,
 	}
 
-	// Create a minimal testing.T for helper compatibility
-	t := &testing.T{}
-	isYonetici, cleanup := testinghelpers.SetupTestEnvironmentWithConfig(t, config)
+	isYonetici, cleanup := testinghelpers.SetupTestEnvironmentWithConfig(b, config)
+	b.Cleanup(cleanup)
 
-	// Create handlers
-	handlers := YeniHandlers(isYonetici)
-
-	return handlers, cleanup
+	return YeniHandlers(isYonetici)
 }
 
 // BenchmarkToolRegistration tests the performance of tool registration
@@ -78,7 +74,7 @@ func BenchmarkToolRegistration(b *testing.B) {
 	config := BenchmarkConfig{
 		Name: "ToolRegistration",
 		Setup: func() interface{} {
-			handlers, _ := setupBenchmarkEnvironment()
+			handlers := setupBenchmarkEnvironment(b)
 			return handlers
 		},
 		Cleanup: func() {},
@@ -167,8 +163,7 @@ func BenchmarkTaskFormatter(b *testing.B) {
 
 // BenchmarkConcurrentToolCalls tests concurrent tool calls
 func BenchmarkConcurrentToolCalls(b *testing.B) {
-	handlers, cleanup := setupBenchmarkEnvironment()
-	defer cleanup()
+	handlers := setupBenchmarkEnvironment(b)
 
 	config := BenchmarkConfig{
 		Name: "ConcurrentToolCalls",
@@ -258,8 +253,7 @@ func BenchmarkMemoryAllocation(b *testing.B) {
 
 // BenchmarkRegistryPatterns compares old vs new registry patterns
 func BenchmarkRegistryPatterns(b *testing.B) {
-	handlers, cleanup := setupBenchmarkEnvironment()
-	defer cleanup()
+	handlers := setupBenchmarkEnvironment(b)
 
 	b.Run("NewRegistryPattern", func(b *testing.B) {
 		config := BenchmarkConfig{
@@ -288,8 +282,7 @@ func BenchmarkStressConcurrency(b *testing.B) {
 		b.Skip("Skipping stress test in short mode")
 	}
 
-	handlers, cleanup := setupBenchmarkEnvironment()
-	defer cleanup()
+	handlers := setupBenchmarkEnvironment(b)
 
 	config := BenchmarkConfig{
 		Name: "StressConcurrency",
@@ -346,23 +339,18 @@ func BenchmarkStressConcurrency(b *testing.B) {
 
 // Performance comparison: Before vs After refactoring
 func BenchmarkPerformanceRegression(b *testing.B) {
-	// This would compare against baseline metrics
-	// For now, just ensure new code performs within acceptable bounds
+	// Reports how long the setup and a list call take, to compare versions
 
 	start := time.Now()
 
-	handlers, cleanup := setupBenchmarkEnvironment()
-	defer cleanup()
+	handlers := setupBenchmarkEnvironment(b)
 
-	setupTime := time.Since(start)
-	if setupTime > constants.TestSetupTimeoutMs*time.Millisecond {
-		b.Errorf("Setup took too long: %v (expected < %dms)", setupTime, constants.TestSetupTimeoutMs)
-	}
+	// Reported, not asserted: how long a setup or a call may take depends on the machine
+	b.ReportMetric(float64(time.Since(start).Nanoseconds()), "setup-ns")
 
-	// Test tool call latency
 	start = time.Now()
 	result, err := handlers.GorevListele(map[string]interface{}{})
-	callTime := time.Since(start)
+	b.ReportMetric(float64(time.Since(start).Nanoseconds()), "call-ns")
 
 	if err != nil {
 		b.Errorf("Tool call failed: %v", err)
@@ -371,16 +359,11 @@ func BenchmarkPerformanceRegression(b *testing.B) {
 	if result.IsError {
 		b.Errorf("Tool call failed: %v", result.Content)
 	}
-
-	if callTime > constants.TestCallTimeoutMs*time.Millisecond {
-		b.Errorf("Tool call took too long: %v (expected < %dms)", callTime, constants.TestCallTimeoutMs)
-	}
 }
 
 // Race condition detection benchmark
 func BenchmarkRaceConditionDetection(b *testing.B) {
-	handlers, cleanup := setupBenchmarkEnvironment()
-	defer cleanup()
+	handlers := setupBenchmarkEnvironment(b)
 
 	const goroutines = constants.TestConcurrencyLarge
 	const iterations = constants.TestIterationSmall

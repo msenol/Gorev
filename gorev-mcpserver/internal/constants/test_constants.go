@@ -121,9 +121,6 @@ const (
 	// TestTimeoutLargeSeconds for large operation timeouts (seconds)
 	TestTimeoutLargeSeconds = 30
 
-	// TestSetupTimeoutMs maximum setup time in milliseconds
-	TestSetupTimeoutMs = 100
-
 	// TestCallTimeoutMs maximum call time in milliseconds
 	TestCallTimeoutMs = 10
 
