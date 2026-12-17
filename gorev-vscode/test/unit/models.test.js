@@ -2,38 +2,18 @@ const assert = require('assert');
 
 suite('Models Test Suite', () => {
   test('should load common models', () => {
-    try {
-      const module = require('../../out/models/common');
-      assert(module);
-    } catch (error) {
-      // Module not compiled
-    }
+    assert(require('../../dist/models/common'));
   });
 
   test('should load gorev model', () => {
-    try {
-      const module = require('../../out/models/gorev');
-      assert(module);
-    } catch (error) {
-      // Module not compiled
-    }
+    assert(require('../../dist/models/gorev'));
   });
 
   test('should load proje model', () => {
-    try {
-      const module = require('../../out/models/proje');
-      assert(module);
-    } catch (error) {
-      // Module not compiled
-    }
+    assert(require('../../dist/models/proje'));
   });
 
   test('should load template model', () => {
-    try {
-      const module = require('../../out/models/template');
-      assert(module);
-    } catch (error) {
-      // Module not compiled
-    }
+    assert(require('../../dist/models/template'));
   });
 });

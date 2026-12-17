@@ -26,39 +26,18 @@ suite('TreeProviders Test Suite', () => {
   });
 
   test('should load GorevTreeProvider', () => {
-    try {
-      const module = require('../../out/providers/gorevTreeProvider');
-      assert(module);
-      assert(typeof module === 'object');
-    } catch (error) {
-      // Module not compiled
-    }
+    assert(require('../../dist/providers/gorevTreeProvider'));
   });
 
   test('should load ProjeTreeProvider', () => {
-    try {
-      const module = require('../../out/providers/projeTreeProvider');
-      assert(module);
-    } catch (error) {
-      // Module not compiled
-    }
+    assert(require('../../dist/providers/projeTreeProvider'));
   });
 
   test('should load TemplateTreeProvider', () => {
-    try {
-      const module = require('../../out/providers/templateTreeProvider');
-      assert(module);
-    } catch (error) {
-      // Module not compiled
-    }
+    assert(require('../../dist/providers/templateTreeProvider'));
   });
 
   test('should load EnhancedGorevTreeProvider', () => {
-    try {
-      const module = require('../../out/providers/enhancedGorevTreeProvider');
-      assert(module);
-    } catch (error) {
-      // Module not compiled
-    }
+    assert(require('../../dist/providers/enhancedGorevTreeProvider'));
   });
 });

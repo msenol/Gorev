@@ -16,13 +16,7 @@ suite('RefreshManager Test Suite', () => {
   });
 
   test('should load refresh manager module', () => {
-    try {
-      const module = require('../../out/managers/refreshManager');
-      assert(module);
-    } catch (error) {
-      // Module not compiled
-      assert(true);
-    }
+    assert(require('../../dist/managers/refreshManager'));
   });
 
   test('should manage provider refresh operations', () => {

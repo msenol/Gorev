@@ -21,11 +21,7 @@ suite('DecorationProvider Test Suite', () => {
 
     sandbox.stub(mockApiClient, 'isConnected').returns(true);
 
-    try {
-      module = require('../../out/providers/decorationProvider');
-    } catch (error) {
-      module = null;
-    }
+    module = require('../../dist/providers/decorationProvider');
   });
 
   teardown(() => {
@@ -37,7 +33,6 @@ suite('DecorationProvider Test Suite', () => {
   });
 
   test('should export provider class', () => {
-    if (!module) return;
     assert(typeof module === 'object' || typeof module === 'function');
   });
 });

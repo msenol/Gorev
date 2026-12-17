@@ -8,11 +8,7 @@ suite('DragDropTypes Test Suite', () => {
   setup(() => {
     helper = new TestHelper();
 
-    try {
-      module = require('../../out/utils/dragDropTypes');
-    } catch (error) {
-      module = null;
-    }
+    module = require('../../dist/utils/dragDropTypes');
   });
 
   teardown(() => {
@@ -24,7 +20,6 @@ suite('DragDropTypes Test Suite', () => {
   });
 
   test('should export utility functions', () => {
-    if (!module) return;
     assert(typeof module === 'object' || typeof module === 'function');
   });
 });

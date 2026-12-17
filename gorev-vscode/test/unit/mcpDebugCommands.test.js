@@ -19,12 +19,6 @@ suite('MCPDebugCommands Test Suite', () => {
   });
 
   test('should handle MCP debug commands', () => {
-    try {
-      const module = require('../../out/commands/mcpDebugCommands');
-      assert(module);
-    } catch (error) {
-      // Module not compiled or deprecated
-      assert(true);
-    }
+    assert(require('../../dist/commands/mcpDebugCommands'));
   });
 });

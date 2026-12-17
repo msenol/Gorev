@@ -21,11 +21,7 @@ suite('InlineEditProvider Test Suite', () => {
 
     sandbox.stub(mockApiClient, 'isConnected').returns(true);
 
-    try {
-      module = require('../../out/providers/inlineEditProvider');
-    } catch (error) {
-      module = null;
-    }
+    module = require('../../dist/providers/inlineEditProvider');
   });
 
   teardown(() => {
@@ -37,7 +33,6 @@ suite('InlineEditProvider Test Suite', () => {
   });
 
   test('should export provider class', () => {
-    if (!module) return;
     assert(typeof module === 'object' || typeof module === 'function');
   });
 });

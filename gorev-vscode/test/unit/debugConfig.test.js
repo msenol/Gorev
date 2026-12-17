@@ -8,11 +8,7 @@ suite('DebugConfig Test Suite', () => {
   setup(() => {
     helper = new TestHelper();
 
-    try {
-      module = require('../../out/debug/debugConfig');
-    } catch (error) {
-      module = null;
-    }
+    module = require('../../dist/debug/debugConfig');
   });
 
   teardown(() => {

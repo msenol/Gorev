@@ -12,33 +12,14 @@ class TestHelper {
    * Create a mock API client with axios mock adapter
    */
   createMockAPIClient() {
-    try {
-      // The compiled extension lives in dist (tsconfig outDir)
-      const clientModule = require('../../dist/api/client');
-      const ApiClient = clientModule.ApiClient;
+    // The compiled extension lives in dist (tsconfig outDir); pretest compiles it
+    const clientModule = require('../../dist/api/client');
+    const ApiClient = clientModule.ApiClient;
 
-      const client = new ApiClient('http://localhost:5082');
-      const mockAxios = new MockAdapter(client.axiosInstance);
+    const client = new ApiClient('http://localhost:5082');
+    const mockAxios = new MockAdapter(client.axiosInstance);
 
-      return { client, mockAxios };
-    } catch (error) {
-      // If compiled code not available, create a mock client
-      const axios = require('axios');
-      const axiosInstance = axios.create({ baseURL: 'http://localhost:5082' });
-      const mockAxios = new MockAdapter(axiosInstance);
-
-      const mockClient = {
-        axiosInstance,
-        baseURL: 'http://localhost:5082',
-        isConnected: () => true,
-        connect: async () => {},
-        disconnect: () => {},
-        on: () => {},
-        emit: () => {},
-      };
-
-      return { client: mockClient, mockAxios };
-    }
+    return { client, mockAxios };
   }
 
   /**
@@ -219,90 +200,6 @@ class TestHelper {
   }
 
   /**
-   * Create a test workspace
-   */
-  async createTestWorkspace() {
-    const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
-    if (!workspaceFolder) {
-      throw new Error('No workspace folder found');
-    }
-
-    return {
-      folder: workspaceFolder,
-      config: vscode.workspace.getConfiguration('gorev'),
-    };
-  }
-
-  /**
-   * Wait for a condition to be true
-   */
-  async waitFor(condition, timeout = 5000, interval = 100) {
-    const startTime = Date.now();
-
-    while (Date.now() - startTime < timeout) {
-      if (await condition()) {
-        return true;
-      }
-      await new Promise((resolve) => setTimeout(resolve, interval));
-    }
-
-    throw new Error('Timeout waiting for condition');
-  }
-
-  /**
-   * Simulate user input for task creation
-   */
-  setupTaskCreationInputs(stubs, taskData = {}) {
-    const {
-      title = 'Test Task',
-      description = 'Test Description',
-      priority = 'orta',
-      dueDate = '2025-07-01',
-      tags = 'test,mock',
-    } = taskData;
-
-    stubs.showInputBox
-      .onCall(0)
-      .resolves(title)
-      .onCall(1)
-      .resolves(description)
-      .onCall(2)
-      .resolves(dueDate)
-      .onCall(3)
-      .resolves(tags);
-
-    stubs.showQuickPick.onCall(0).resolves({ label: 'Orta', value: priority });
-  }
-
-  /**
-   * Simulate user input for project creation
-   */
-  setupProjectCreationInputs(stubs, projectData = {}) {
-    const { name = 'Test Project', description = 'Test Project Description' } = projectData;
-
-    stubs.showInputBox.onCall(0).resolves(name).onCall(1).resolves(description);
-  }
-
-  /**
-   * Get tree view by ID
-   */
-  async getTreeView(viewId) {
-    // This is a simplified version - in real tests you'd need to access the actual tree view
-    const extension = vscode.extensions.getExtension('gorev-team.gorev-vscode');
-    if (extension && extension.isActive && extension.exports) {
-      switch (viewId) {
-        case 'gorevTasks':
-          return extension.exports.gorevTreeProvider;
-        case 'gorevProjects':
-          return extension.exports.projeTreeProvider;
-        case 'gorevTemplates':
-          return extension.exports.templateTreeProvider;
-      }
-    }
-    return null;
-  }
-
-  /**
    * Clean up after tests
    */
   cleanup() {
@@ -326,27 +223,6 @@ class TestHelper {
       extensionPath: __dirname,
       ...data,
     };
-  }
-
-  /**
-   * Assert that a notification was shown
-   */
-  assertNotification(type, messagePattern) {
-    const stub = this.stubs[`show${type}Message`];
-    assert(stub.called, `No ${type} message was shown`);
-
-    const message = stub.firstCall.args[0];
-    if (messagePattern instanceof RegExp) {
-      assert(
-        messagePattern.test(message),
-        `Message "${message}" does not match pattern ${messagePattern}`
-      );
-    } else {
-      assert(
-        message.includes(messagePattern),
-        `Message "${message}" does not include "${messagePattern}"`
-      );
-    }
   }
 }
 

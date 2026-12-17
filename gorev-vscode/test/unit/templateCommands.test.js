@@ -38,15 +38,9 @@ suite('TemplateCommands Test Suite', () => {
   });
 
   test('should register template commands', () => {
-    try {
-      const module = require('../../out/commands/templateCommands');
-      if (module && module.registerTemplateCommands) {
-        module.registerTemplateCommands(mockContext, mockApiClient, mockProviders);
-        assert(mockContext.subscriptions.length > 0);
-      }
-    } catch (error) {
-      // Module not compiled
-    }
+    const module = require('../../dist/commands/templateCommands');
+    module.registerTemplateCommands(mockContext, mockApiClient, mockProviders);
+    assert(mockContext.subscriptions.length > 0);
   });
 
   test('should list templates', async () => {

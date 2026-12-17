@@ -8,11 +8,7 @@ suite('Constants Test Suite', () => {
   setup(() => {
     helper = new TestHelper();
 
-    try {
-      module = require('../../out/utils/constants');
-    } catch (error) {
-      module = null;
-    }
+    module = require('../../dist/utils/constants');
   });
 
   teardown(() => {
@@ -24,7 +20,6 @@ suite('Constants Test Suite', () => {
   });
 
   test('should export utility functions', () => {
-    if (!module) return;
     assert(typeof module === 'object' || typeof module === 'function');
   });
 });

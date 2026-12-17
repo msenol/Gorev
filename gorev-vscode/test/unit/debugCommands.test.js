@@ -33,11 +33,7 @@ suite('DebugCommands Test Suite', () => {
 
     sandbox.stub(mockApiClient, 'isConnected').returns(true);
 
-    try {
-      module = require('../../out/commands/debugCommands');
-    } catch (error) {
-      module = null;
-    }
+    module = require('../../dist/commands/debugCommands');
   });
 
   teardown(() => {
@@ -49,7 +45,6 @@ suite('DebugCommands Test Suite', () => {
   });
 
   test('should export expected functions', () => {
-    if (!module) return;
     assert(typeof module === 'object' || typeof module === 'function');
   });
 });

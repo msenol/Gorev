@@ -38,16 +38,9 @@ suite('InlineEditCommands Test Suite', () => {
   });
 
   test('should register inline edit commands', () => {
-    try {
-      const module = require('../../out/commands/inlineEditCommands');
-      if (module && module.registerInlineEditCommands) {
-        module.registerInlineEditCommands(mockContext, mockApiClient, mockProviders);
-        assert(mockContext.subscriptions.length > 0);
-      }
-    } catch (error) {
-      // Module not compiled
-      assert(true);
-    }
+    const module = require('../../dist/commands/inlineEditCommands');
+    module.registerInlineEditCommands(mockContext, mockApiClient, mockProviders);
+    assert(mockContext.subscriptions.length > 0);
   });
 
   test('should handle inline editing', () => {

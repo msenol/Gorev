@@ -21,11 +21,7 @@ suite('FilterToolbar Test Suite', () => {
 
     sandbox.stub(mockApiClient, 'isConnected').returns(true);
 
-    try {
-      module = require('../../out/ui/filterToolbar');
-    } catch (error) {
-      module = null;
-    }
+    module = require('../../dist/ui/filterToolbar');
   });
 
   teardown(() => {
@@ -37,7 +33,6 @@ suite('FilterToolbar Test Suite', () => {
   });
 
   test('should export UI class or functions', () => {
-    if (!module) return;
     assert(typeof module === 'object' || typeof module === 'function');
   });
 });

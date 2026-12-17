@@ -38,16 +38,9 @@ suite('DatabaseCommands Test Suite', () => {
   });
 
   test('should register database commands', () => {
-    try {
-      const module = require('../../out/commands/databaseCommands');
-      if (module && module.registerDatabaseCommands) {
-        module.registerDatabaseCommands(mockContext, mockApiClient, mockProviders);
-        assert(mockContext.subscriptions.length > 0);
-      }
-    } catch (error) {
-      // Module not compiled
-      assert(true);
-    }
+    const module = require('../../dist/commands/databaseCommands');
+    module.registerDatabaseCommands(mockContext, mockApiClient, mockProviders);
+    assert(mockContext.subscriptions.length > 0);
   });
 
   test('should handle database operations', () => {

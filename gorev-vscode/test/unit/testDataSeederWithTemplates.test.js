@@ -8,11 +8,7 @@ suite('TestDataSeederWithTemplates Test Suite', () => {
   setup(() => {
     helper = new TestHelper();
 
-    try {
-      module = require('../../out/debug/testDataSeederWithTemplates');
-    } catch (error) {
-      module = null;
-    }
+    module = require('../../dist/debug/testDataSeederWithTemplates');
   });
 
   teardown(() => {

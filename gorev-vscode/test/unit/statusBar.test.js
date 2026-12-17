@@ -36,26 +36,12 @@ suite('StatusBar Test Suite', () => {
   });
 
   test('should load status bar module', () => {
-    try {
-      const module = require('../../out/ui/statusBar');
-      assert(module);
-    } catch (error) {
-      // Module not compiled
-      assert(true);
-    }
+    assert(require('../../dist/ui/statusBar'));
   });
 
   test('should create status bar manager', () => {
-    try {
-      const module = require('../../out/ui/statusBar');
-      if (module && module.StatusBarManager) {
-        const manager = new module.StatusBarManager(mockApiClient);
-        assert(manager);
-      }
-    } catch (error) {
-      // Module not compiled
-      assert(true);
-    }
+    const { StatusBarManager } = require('../../dist/ui/statusBar');
+    assert(new StatusBarManager());
   });
 
   test('should handle connection status updates', () => {

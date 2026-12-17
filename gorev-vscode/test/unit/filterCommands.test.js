@@ -33,11 +33,7 @@ suite('FilterCommands Test Suite', () => {
 
     sandbox.stub(mockApiClient, 'isConnected').returns(true);
 
-    try {
-      module = require('../../out/commands/filterCommands');
-    } catch (error) {
-      module = null;
-    }
+    module = require('../../dist/commands/filterCommands');
   });
 
   teardown(() => {
@@ -49,7 +45,6 @@ suite('FilterCommands Test Suite', () => {
   });
 
   test('should export expected functions', () => {
-    if (!module) return;
     assert(typeof module === 'object' || typeof module === 'function');
   });
 });

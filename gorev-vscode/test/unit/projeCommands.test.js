@@ -38,15 +38,9 @@ suite('ProjeCommands Test Suite', () => {
   });
 
   test('should register project commands', () => {
-    try {
-      const module = require('../../out/commands/projeCommands');
-      if (module && module.registerProjeCommands) {
-        module.registerProjeCommands(mockContext, mockApiClient, mockProviders);
-        assert(mockContext.subscriptions.length > 0);
-      }
-    } catch (error) {
-      // Module not compiled
-    }
+    const module = require('../../dist/commands/projeCommands');
+    module.registerProjeCommands(mockContext, mockApiClient, mockProviders);
+    assert(mockContext.subscriptions.length > 0);
   });
 
   test('should handle project creation', async () => {

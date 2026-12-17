@@ -8,11 +8,7 @@ suite('Performance Test Suite', () => {
   setup(() => {
     helper = new TestHelper();
 
-    try {
-      module = require('../../out/utils/performance');
-    } catch (error) {
-      module = null;
-    }
+    module = require('../../dist/utils/performance');
   });
 
   teardown(() => {
@@ -24,7 +20,6 @@ suite('Performance Test Suite', () => {
   });
 
   test('should export utility functions', () => {
-    if (!module) return;
     assert(typeof module === 'object' || typeof module === 'function');
   });
 });

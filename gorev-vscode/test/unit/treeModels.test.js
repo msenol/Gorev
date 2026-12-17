@@ -4,11 +4,7 @@ suite('TreeModels Test Suite', () => {
   let module;
 
   setup(() => {
-    try {
-      module = require('../../out/models/treeModels');
-    } catch (error) {
-      module = null;
-    }
+    module = require('../../dist/models/treeModels');
   });
 
   test('should load model module', () => {
@@ -16,7 +12,6 @@ suite('TreeModels Test Suite', () => {
   });
 
   test('should export model types', () => {
-    if (!module) return;
     assert(typeof module === 'object');
   });
 });
