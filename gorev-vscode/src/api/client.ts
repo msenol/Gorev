@@ -318,16 +318,14 @@ export class ApiClient extends EventEmitter {
 
   async connect(): Promise<void> {
     try {
-      const response = await this.axiosInstance.get('/health');
-      const healthData = response.data as { status: string };
-      this.connected = healthData && healthData.status === 'ok';
-      if (this.connected) {
-        this.emit('connected');
-        Logger.info('[ApiClient] Connected to API server');
-      } else {
+      const health = await this.checkHealth();
+      if (!health.healthy) {
         // A server that answers but is not healthy is not a connection
-        throw new Error(`Server is not healthy: ${healthData?.status ?? 'no status'}`);
+        throw new Error(`Server is not healthy: ${health.status ?? 'no status'}`);
       }
+      this.connected = true;
+      this.emit('connected');
+      Logger.info('[ApiClient] Connected to API server');
     } catch (error) {
       this.connected = false;
       Logger.error('[ApiClient] Failed to connect:', error);
@@ -405,10 +403,16 @@ export class ApiClient extends EventEmitter {
     );
   }
 
-  // Health check
-  async checkHealth(): Promise<{ status: string }> {
+  /**
+   * Asks the server how it is: `healthy` is the one rule for a server that
+   * can be worked with (it answers /health with status "ok"); `status` is
+   * what it said, undefined when it said nothing. A server that cannot be
+   * reached rejects.
+   */
+  async checkHealth(): Promise<{ status?: string; healthy: boolean }> {
     const response = await this.axiosInstance.get('/health');
-    return response.data as { status: string };
+    const health = response.data as { status?: string } | undefined;
+    return { status: health?.status, healthy: health?.status === 'ok' };
   }
 
   // Client tracking for smart shutdown

@@ -381,10 +381,11 @@ export class UnifiedServerManager extends EventEmitter {
       return false;
     }
 
-    // Then verify health endpoint responds correctly
+    // Then see whether the health endpoint answers at all: a server that is
+    // still starting is running, and must not be started a second time
     try {
-      const response = await this.apiClient.checkHealth();
-      return response !== undefined;
+      await this.apiClient.checkHealth();
+      return true;
     } catch (error) {
       Logger.debug('[UnifiedServerManager] Health check failed, server not running:', error);
       return false;

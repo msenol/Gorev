@@ -96,6 +96,23 @@ suite('ApiClient Test Suite', () => {
       assert.strictEqual(client.isConnected(), false);
     });
 
+    test('checkHealth tells a healthy server from one that answers otherwise', async () => {
+      mockAxios.onGet('/health').reply(200, { status: 'ok' });
+      assert.deepStrictEqual(await client.checkHealth(), { status: 'ok', healthy: true });
+
+      mockAxios.onGet('/health').reply(200, { status: 'starting' });
+      assert.deepStrictEqual(await client.checkHealth(), { status: 'starting', healthy: false });
+
+      mockAxios.onGet('/health').reply(200, {});
+      assert.deepStrictEqual(await client.checkHealth(), { status: undefined, healthy: false });
+    });
+
+    test('checkHealth is rejected for a server that cannot be reached', async () => {
+      mockAxios.onGet('/health').reply(500, { error: true, message: 'down' });
+
+      await assert.rejects(() => client.checkHealth(), /API Error 500 at \/health: down/);
+    });
+
     test('disconnects and tells its listeners', () => {
       const events = [];
       client.on('disconnected', () => events.push('disconnected'));

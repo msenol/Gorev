@@ -187,33 +187,15 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
 
   // Try to connect to API server
   try {
-    await apiClient.checkHealth();
-    Logger.info('[Extension] API server is available');
-
-    // Development modda otomatik test verisi önerisi
-    if (isDevelopment) {
-      setTimeout(async () => {
-        try {
-          // Görev sayısını kontrol et
-          const response = await apiClient.getTasks({ tum_projeler: true });
-          const hasNoTasks = response.total === 0;
-
-          if (hasNoTasks) {
-            const { t } = await import('./utils/l10n');
-            const answer = await vscode.window.showInformationMessage(
-              t('debug.noTasksFound'),
-              t('debug.yesCreate'),
-              t('debug.no')
-            );
-
-            if (answer === t('debug.yesCreate')) {
-              await vscode.commands.executeCommand('gorev.debug.seedTestData');
-            }
-          }
-        } catch (error) {
-          Logger.debug('[Extension] Failed to check test data status:', error);
-        }
-      }, 2000); // 2 saniye bekle
+    const health = await apiClient.checkHealth();
+    if (health.healthy) {
+      Logger.info('[Extension] API server is available');
+      // Development modda otomatik test verisi önerisi
+      if (isDevelopment) {
+        offerTestDataSeeding(apiClient);
+      }
+    } else {
+      Logger.warn(`[Extension] API server is not healthy: ${health.status ?? 'no status'}`);
     }
   } catch (error) {
     Logger.error('[Extension] Failed to connect to API server:', error);
@@ -520,6 +502,35 @@ export async function deactivate() {
     aiStatusBar.dispose();
   }
 }
+/**
+ * Offers to seed test data into an empty workspace, two seconds after the
+ * server became available
+ */
+function offerTestDataSeeding(apiClient: ApiClient): void {
+  setTimeout(async () => {
+    try {
+      // Görev sayısını kontrol et
+      const response = await apiClient.getTasks({ tum_projeler: true });
+      const hasNoTasks = response.total === 0;
+
+      if (hasNoTasks) {
+        const { t } = await import('./utils/l10n');
+        const answer = await vscode.window.showInformationMessage(
+          t('debug.noTasksFound'),
+          t('debug.yesCreate'),
+          t('debug.no')
+        );
+
+        if (answer === t('debug.yesCreate')) {
+          await vscode.commands.executeCommand('gorev.debug.seedTestData');
+        }
+      }
+    } catch (error) {
+      Logger.debug('[Extension] Failed to check test data status:', error);
+    }
+  }, 2000); // 2 saniye bekle
+}
+
 /**
  * Handle configuration changes with RefreshManager integration
  */
