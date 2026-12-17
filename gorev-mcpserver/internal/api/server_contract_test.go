@@ -297,6 +297,45 @@ func TestUpdateTaskAcceptsBothFieldNames(t *testing.T) {
 	}
 }
 
+// TestUpdateTaskMovesTheTasksBelowToTheNewProject checks that a task and the tasks
+// below it stay in one project when the task is updated through the API, as they do
+// when it is edited through MCP.
+func TestUpdateTaskMovesTheTasksBelowToTheNewProject(t *testing.T) {
+	server, vy := setupContractTestServer(t)
+	ctx := context.Background()
+	kaynak := kaydetProje(t, vy, "Proje A")
+	hedef := kaydetProje(t, vy, "Proje B")
+
+	tasks := []*gorev.Gorev{
+		{ID: "move-root", Title: "Root"},
+		{ID: "move-child", Title: "Child", ParentID: "move-root"},
+		{ID: "move-grandchild", Title: "Grandchild", ParentID: "move-child"},
+	}
+	for _, task := range tasks {
+		task.Status, task.Priority, task.ProjeID = constants.TaskStatusPending, constants.PriorityMedium, kaynak
+		require.NoError(t, vy.GorevKaydet(ctx, task))
+	}
+	other := kaydetGorev(t, vy, kaynak, "Other", "", constants.TaskStatusPending, constants.PriorityMedium)
+
+	moves := []struct {
+		name    string
+		field   string
+		projeID string
+	}{
+		{name: "to the other project", field: "project_id", projeID: hedef},
+		{name: "back, under its Turkish name", field: "proje_id", projeID: kaynak},
+	}
+	for _, move := range moves {
+		status, envelope := callAPI(t, server, "PUT", "/api/v1/tasks/move-root", map[string]interface{}{move.field: move.projeID})
+		require.Equal(t, http.StatusOK, status, envelope.Message)
+
+		for _, task := range tasks {
+			assert.Equal(t, move.projeID, readTask(t, server, task.ID).ProjeID, "%s: %s", move.name, task.Title)
+		}
+		assert.Equal(t, kaynak, readTask(t, server, other).ProjeID, "%s: a task outside the tree stays", move.name)
+	}
+}
+
 // firstTemplate returns the first of the default templates
 func firstTemplate(t *testing.T, vy *gorev.VeriYonetici) gorev.GorevTemplate {
 	t.Helper()

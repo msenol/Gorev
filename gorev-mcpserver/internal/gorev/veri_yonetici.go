@@ -869,6 +869,40 @@ func (vy *VeriYonetici) GorevEtiketleriniAyarla(ctx context.Context, gorevID str
 	}, 10) // Retry up to 10 times with exponential backoff (capped at 1s)
 }
 
+// altGorevlerSorgusu lists the ids of the tasks below a task, at any depth.
+const altGorevlerSorgusu = `WITH RECURSIVE alt_gorevler AS (
+		SELECT id FROM gorevler WHERE parent_id = ?
+		UNION ALL
+		SELECT g.id FROM gorevler g INNER JOIN alt_gorevler ag ON g.parent_id = ag.id
+	)`
+
+// altGorevleriTasi moves every task below a task to a project, inside the given
+// transaction, and returns the ids of the tasks it moved: those that were in another
+// project (a project that is not set counts as another one).
+func altGorevleriTasi(tx *sql.Tx, gorevID string, projeID interface{}, simdi time.Time) ([]string, error) {
+	rows, err := tx.Query(altGorevlerSorgusu+
+		` UPDATE gorevler SET project_id = ?, updated_at = ?
+		  WHERE id IN (SELECT id FROM alt_gorevler) AND project_id IS NOT ?
+		  RETURNING id`, gorevID, projeID, simdi, projeID)
+	if err != nil {
+		return nil, err
+	}
+	defer releaseCursor(rows)
+
+	var tasinan []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		tasinan = append(tasinan, id)
+	}
+	return tasinan, rows.Err()
+}
+
+// GorevGuncelle updates the columns of a task. When the update names a project, every
+// task below it moves to that project in the same transaction: a task and the tasks
+// below it belong to one project.
 func (vy *VeriYonetici) GorevGuncelle(ctx context.Context, taskID string, params interface{}) error {
 	paramsMap, ok := params.(map[string]interface{})
 	if !ok {
@@ -891,11 +925,37 @@ func (vy *VeriYonetici) GorevGuncelle(ctx context.Context, taskID string, params
 	sorgu := fmt.Sprintf("UPDATE gorevler SET %s WHERE id = ?", strings.Join(setParts, ", "))
 	args = append(args, taskID)
 
-	_, err := vy.db.Exec(sorgu, args...)
+	projeID, projeDegisiyor := paramsMap["project_id"]
+	simdi := time.Now()
+	var tasinan []string
 
-	// Emit task updated event if operation succeeded
+	err := retryOnBusy(func() error {
+		tx, err := vy.db.Begin()
+		if err != nil {
+			return err
+		}
+		defer func() { _ = tx.Rollback() }()
+
+		if _, err := tx.Exec(sorgu, args...); err != nil {
+			return err
+		}
+		if projeDegisiyor {
+			if tasinan, err = altGorevleriTasi(tx, taskID, projeID, simdi); err != nil {
+				return err
+			}
+		}
+		return tx.Commit()
+	}, 10) // Retry up to 10 times with exponential backoff (capped at 1s)
+
+	// Emit task updated events if operation succeeded
 	if err == nil && vy.eventEmitter != nil {
 		vy.eventEmitter.EmitTaskUpdated(vy.workspaceID, taskID, paramsMap)
+		for _, id := range tasinan {
+			vy.eventEmitter.EmitTaskUpdated(vy.workspaceID, id, map[string]interface{}{
+				"project_id": projeID,
+				"updated_at": simdi,
+			})
+		}
 	}
 
 	return err

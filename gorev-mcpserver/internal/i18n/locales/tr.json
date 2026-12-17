@@ -67,8 +67,6 @@
     "invalidStatus": "geçersiz durum: {{.Status}}. Geçerli durumlar: {{.ValidStatuses}}",
     "taskCannotStart": "bu görev başlatılamaz, önce şu görevler tamamlanmalı: {{.Dependencies}}",
     "taskCannotComplete": "bu görev tamamlanamaz, önce tüm alt görevler tamamlanmalı",
-    "subtasksFetchFailed": "alt görevler alınamadı: {{.Error}}",
-    "subtaskUpdateFailed": "alt görev güncellenemedi: {{.Error}}",
     "taskHasSubtasks": "bu görev silinemez, önce {{.Count}} alt görev silinmeli",
     "dependencyFetchFailed": "bağlantılar alınamadı: {{.Error}}",
     "linkAddFailed": "bağlantı eklenemedi: {{.Error}}",

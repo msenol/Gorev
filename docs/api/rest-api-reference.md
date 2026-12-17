@@ -366,6 +366,10 @@ Update a task. Only the fields of the request are changed.
 Tags are given as a list of names (`["api", "backend"]`), as a list of objects with a
 `name` or `isim`, or as a string of names separated by commas (`"api, backend"`).
 
+A new project moves the whole tree: when the request names a project other than the one
+the task is in, the task and every task below it, at any depth, change to that project
+in one transaction.
+
 **Example Response:** the task as it is afterwards
 
 ```json

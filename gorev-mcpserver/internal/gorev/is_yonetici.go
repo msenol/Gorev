@@ -247,55 +247,15 @@ func (iy *IsYonetici) ProjeGetir(ctx context.Context, id string) (*Proje, error)
 	return proje, nil
 }
 
+// GorevDuzenle updates the fields that were given. When the project is one of them, the
+// tasks below this one move to that project with it (see VeriYonetici.GorevGuncelle).
 func (iy *IsYonetici) GorevDuzenle(ctx context.Context, id, baslik, aciklama, oncelik, projeID, sonTarihStr string, baslikVar, aciklamaVar, oncelikVar, projeVar, sonTarihVar bool) error {
-	// Önce mevcut görevi al
-	gorev, err := iy.veriYonetici.GorevGetir(ctx, id)
-	if err != nil {
+	// Önce görevin var olduğunu kontrol et
+	if _, err := iy.veriYonetici.GorevGetir(ctx, id); err != nil {
 		return errors.New(i18n.TEntityNotFound(i18n.FromContext(ctx), "task", err))
 	}
 
 	// Sadece belirtilen alanları güncelle
-	if baslikVar && baslik != "" {
-		gorev.Title = baslik
-	}
-	if aciklamaVar {
-		gorev.Description = aciklama
-	}
-	if oncelikVar && oncelik != "" {
-		gorev.Priority = oncelik
-	}
-	if projeVar {
-		// Proje değiştiriliyorsa, tüm alt görevleri de taşı
-		if gorev.ProjeID != projeID {
-			altGorevler, err := iy.veriYonetici.TumAltGorevleriGetir(ctx, id)
-			if err != nil {
-				return errors.New(i18n.T("error.subtasksFetchFailed", map[string]interface{}{"Error": err}))
-			}
-
-			// Tüm alt görevlerin projesini güncelle
-			for _, altGorev := range altGorevler {
-				if err := iy.veriYonetici.GorevGuncelle(ctx, altGorev.ID, map[string]interface{}{
-					"project_id": projeID,
-					"updated_at": time.Now(),
-				}); err != nil {
-					return errors.New(i18n.T("error.subtaskUpdateFailed", map[string]interface{}{"Error": err}))
-				}
-			}
-		}
-		gorev.ProjeID = projeID
-	}
-	if sonTarihVar {
-		if sonTarihStr == "" {
-			gorev.DueDate = nil
-		} else {
-			t, err := time.Parse("2006-01-02", sonTarihStr)
-			if err != nil {
-				return errors.New(i18n.T("error.invalidDateFormat", map[string]interface{}{"Error": err}))
-			}
-			gorev.DueDate = &t
-		}
-	}
-
 	updateParams := map[string]interface{}{
 		"updated_at": time.Now(),
 	}
@@ -316,12 +276,15 @@ func (iy *IsYonetici) GorevDuzenle(ctx context.Context, id, baslik, aciklama, on
 		if sonTarihStr == "" {
 			updateParams["due_date"] = nil
 		} else {
-			t, _ := time.Parse("2006-01-02", sonTarihStr)
-			updateParams["due_date"] = t
+			tarih, err := time.Parse(constants.DateFormatISO, sonTarihStr)
+			if err != nil {
+				return errors.New(i18n.T("error.invalidDateFormat", map[string]interface{}{"Error": err}))
+			}
+			updateParams["due_date"] = tarih
 		}
 	}
 
-	return iy.veriYonetici.GorevGuncelle(ctx, gorev.ID, updateParams)
+	return iy.veriYonetici.GorevGuncelle(ctx, id, updateParams)
 }
 
 func (iy *IsYonetici) GorevSil(ctx context.Context, id string) error {
