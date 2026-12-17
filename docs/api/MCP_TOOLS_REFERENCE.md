@@ -1,6 +1,6 @@
 # MCP Tools Reference - v0.17.0
 
-Complete reference for **26 optimized MCP tools** (unified from 41 in v0.16.0).
+Complete reference for the **27 MCP tools** the registry registers: 11 core, 7 unified, 4 file watcher and 5 special.
 
 **Last Updated**: December 24, 2025
 
@@ -54,7 +54,7 @@ Individual tools for file watching operations.
 3. `gorev_file_watch_list` - List active file watches
 4. `gorev_file_watch_stats` - Show file watch statistics
 
-### SPECIAL TOOLS (4)
+### SPECIAL TOOLS (5)
 
 Advanced features for summaries, data management, and AI-powered operations.
 
@@ -62,6 +62,7 @@ Advanced features for summaries, data management, and AI-powered operations.
 2. `gorev_suggestions` - Get AI-powered task suggestions
 3. `gorev_export` - Write the tasks of the workspace to a JSON or CSV file
 4. `gorev_import` - Read an export file into the workspace
+5. `gorev_ai` - AI operations (configure|chat|suggest|analyze|decompose|search|estimate)
 
 > **Template Aliases**: `bug`, `feature`, `research`, `refactor`, `test`, `doc`
 
@@ -587,73 +588,7 @@ The answer follows the language of the process (`GOREV_LANG`, `--lang`).
 
 ---
 
-#### 17. gorev_file_watch_add
-
-**Purpose**: Add a file path to watch for automatic task creation
-
-**Parameters**:
-
-- `file_path` (required): Path to file to watch
-- `gorev_id` (optional): Task ID to link to this file
-
-**Example**:
-
-```json
-{
-  "file_path": "/path/to/project/tasks.md",
-  "gorev_id": "abc12345"
-}
-```
-
----
-
-#### 18. gorev_file_watch_remove
-
-**Purpose**: Remove a file path from watching
-
-**Parameters**:
-
-- `file_path` (required): Path to file to remove from watch
-
-**Example**:
-
-```json
-{
-  "file_path": "/path/to/project/tasks.md"
-}
-```
-
----
-
-#### 19. gorev_file_watch_list
-
-**Purpose**: List all active file watches
-
-**Parameters**: None required
-
-**Example**:
-
-```json
-{}
-```
-
----
-
-#### 20. gorev_file_watch_stats
-
-**Purpose**: Show file watch statistics and activity
-
-**Parameters**: None required
-
-**Example**:
-
-```json
-{}
-```
-
----
-
-#### 17. gorev_ide
+#### 16. gorev_ide
 
 **Purpose**: Manage IDE extensions (VS Code extension management)
 
@@ -673,7 +608,7 @@ The answer follows the language of the process (`GOREV_LANG`, `--lang`).
 
 ---
 
-#### 18. gorev_context
+#### 17. gorev_context
 
 **Purpose**: AI context management for active task tracking
 
@@ -693,7 +628,7 @@ The answer follows the language of the process (`GOREV_LANG`, `--lang`).
 
 ---
 
-#### 19. gorev_search
+#### 18. gorev_search
 
 **Purpose**: Search tasks using NLP, advanced filters, or history
 
@@ -776,9 +711,77 @@ so.
 
 ---
 
+### FILE WATCHER TOOLS
+
+#### 19. gorev_file_watch_add
+
+**Purpose**: Add a file path to watch for automatic task creation
+
+**Parameters**:
+
+- `file_path` (required): Path to file to watch
+- `gorev_id` (optional): Task ID to link to this file
+
+**Example**:
+
+```json
+{
+  "file_path": "/path/to/project/tasks.md",
+  "gorev_id": "abc12345"
+}
+```
+
+---
+
+#### 20. gorev_file_watch_remove
+
+**Purpose**: Remove a file path from watching
+
+**Parameters**:
+
+- `file_path` (required): Path to file to remove from watch
+
+**Example**:
+
+```json
+{
+  "file_path": "/path/to/project/tasks.md"
+}
+```
+
+---
+
+#### 21. gorev_file_watch_list
+
+**Purpose**: List all active file watches
+
+**Parameters**: None required
+
+**Example**:
+
+```json
+{}
+```
+
+---
+
+#### 22. gorev_file_watch_stats
+
+**Purpose**: Show file watch statistics and activity
+
+**Parameters**: None required
+
+**Example**:
+
+```json
+{}
+```
+
+---
+
 ### SPECIAL TOOLS
 
-#### 20. ozet_goster
+#### 23. ozet_goster
 
 **Purpose**: Show workspace summary with HTML dashboard
 
@@ -794,7 +797,7 @@ so.
 
 ---
 
-#### 21. gorev_suggestions
+#### 24. gorev_suggestions
 
 **Purpose**: Get AI-powered task suggestions
 
@@ -811,7 +814,7 @@ so.
 
 ---
 
-#### 22. gorev_export
+#### 25. gorev_export
 
 **Purpose**: Write the tasks of the workspace to a file on the machine the server runs on.
 A JSON file is what `gorev_import` reads. A CSV file holds one row per task, for a
@@ -854,7 +857,7 @@ owner only.
 
 ---
 
-#### 23. gorev_import
+#### 26. gorev_import
 
 **Purpose**: Read a file written by `gorev_export` into the workspace
 
@@ -896,6 +899,95 @@ own, whatever the resolution of its conflict, so that a file can be imported aga
 
 ---
 
+#### 27. gorev_ai
+
+**Purpose**: Call an AI provider configured for a project. One tool with seven actions:
+`configure`, `chat`, `suggest`, `analyze`, `decompose`, `search` and `estimate`.
+
+**Parameters**:
+
+- `action` (required): one of the seven actions
+- `project_id` (optional): the project the action works on; the active project when omitted
+- `provider` (configure): `openrouter` or `anannas`
+- `api_key` (configure): the key of the provider
+- `model` (configure, optional): the model identifier, `openai/gpt-4o-mini` by default
+- `temperature` (configure, optional): 0.7 by default
+- `max_tokens` (configure, optional): 2000 by default
+- `message` (chat): the message to send
+- `max_results` (suggest, optional): 10 by default
+- `context` (suggest, optional): text the suggestions take into account
+- `task_id` (decompose): the task to split
+- `max_depth` (decompose, optional): 3 by default
+- `title` (estimate): the title of the task to estimate
+- `description`, `tags` (estimate, optional): what the estimate is based on
+- `query` (search): the search text
+- `limit` (search, optional): 10 by default
+
+**Actions**:
+
+- `configure` stores the provider, the key and the model for the project in the database
+  and registers the provider in the running process. The answer names the project, the
+  provider and the model.
+- `chat` sends the message to the provider and answers with the reply of the model.
+- `suggest` answers with the suggestions of the model for the project: a numbered list
+  of titles with their descriptions, or that there are none.
+- `analyze` sends the task counts of the project to the model and answers with its
+  analysis: the risk level, the critical path, the risk factors, the bottlenecks and the
+  recommendations.
+- `decompose` sends the task to the model and answers with the subtasks it proposes:
+  a numbered list with the description, the estimated hours and the dependencies of each,
+  or that the task could not be decomposed.
+- `search` runs the full-text search of `gorev_search` on the query. Without a
+  configuration the answer says so in its header; with one it adds the description of
+  every result. The search is recorded in the history of `gorev_search`.
+- `estimate` answers with the estimated hours of a task described by its title,
+  description and tags, with the confidence and the reasoning of the model.
+
+**Configuration**: `chat`, `suggest`, `analyze`, `decompose` and `estimate` need a
+configuration for the project. A process holds the configurations it registered itself,
+so each action loads the one of the database first. A project without one answers
+`AI is not configured for this project. Call gorev_ai with action=configure first.`
+A configuration the process cannot register answers with the error of the provider, and
+`search` goes on without it. A parameter an action needs and the request does not give
+is named in the answer. The answers follow the language of the process (`GOREV_LANG`,
+`--lang`).
+
+**Example**:
+
+```json
+// Configure the active project
+{
+  "action": "configure",
+  "provider": "openrouter",
+  "api_key": "sk-or-..."
+}
+
+// Decompose a task
+{
+  "action": "decompose",
+  "task_id": "abc12345",
+  "max_depth": 2
+}
+
+// Estimate a task that does not exist yet
+{
+  "action": "estimate",
+  "title": "Migrate the login form to the new API",
+  "tags": ["backend", "auth"]
+}
+```
+
+**Answer of an estimate**:
+
+```text
+Time estimation for 'Migrate the login form to the new API':
+Estimated: 3.5 hours
+Confidence: 72%
+Reasoning: The form has three endpoints to adapt and a test suite to update.
+```
+
+---
+
 ## 📊 Version History
 
 ### v0.17.0 (December 24, 2025) - Smart Shutdown & Client Tracking
@@ -915,7 +1007,7 @@ own, whatever the resolution of its conflict, so that a file can be imported aga
 
 ### v0.16.0 (October 3, 2025) - Tool Unification
 
-- Reduced from 45 tools to 26 optimized unified tools
+- Reduced from 45 tools to 26 tools; the 27th, `gorev_ai`, followed in v0.18.0
 - 8 unified handlers with action-based routing
 - Improved maintainability and consistency
 
