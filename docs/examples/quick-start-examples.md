@@ -84,6 +84,7 @@ Edit `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) o
 > "Create a new task for implementing user authentication"
 
 **Claude will:**
+
 1. Use `templateden_gorev_olustur` tool
 2. Select appropriate template (`feature`)
 3. Create task with proper structure

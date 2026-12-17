@@ -33,6 +33,7 @@ services:
 ```
 
 Start:
+
 ```bash
 docker-compose up -d
 ```
@@ -144,6 +145,7 @@ curl http://localhost:5082/api/health
 ```
 
 Docker health check in compose:
+
 ```yaml
 healthcheck:
   test: ["CMD", "curl", "-f", "http://localhost:5082/api/health"]
@@ -158,6 +160,7 @@ healthcheck:
 ### Container not starting
 
 Check logs:
+
 ```bash
 docker logs gorev
 docker-compose logs gorev
@@ -166,6 +169,7 @@ docker-compose logs gorev
 ### Port already in use
 
 Change port mapping:
+
 ```yaml
 ports:
   - "5083:5082"  # Host:Container
@@ -174,6 +178,7 @@ ports:
 ### Permission issues
 
 Fix volume permissions:
+
 ```bash
 mkdir -p workspace data logs
 chmod 755 workspace data logs
@@ -182,6 +187,7 @@ chmod 755 workspace data logs
 ### Database locked
 
 Remove lock file:
+
 ```bash
 docker exec gorev rm -f /workspace/.gorev/gorev.db-shm
 docker exec gorev rm -f /workspace/.gorev/gorev.db-wal
@@ -199,6 +205,7 @@ docker exec gorev rm -f /workspace/.gorev/gorev.db-wal
 ### Backup
 
 Backup database volume:
+
 ```bash
 docker run --rm \
   -v gorev_data:/data \

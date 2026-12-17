@@ -145,6 +145,7 @@ Refactor all Turkish code identifiers to English, **except** for domain terminol
 ## 📂 Files to Modify
 
 ### Phase 1: Database Schema (3 files)
+
 - `gorev-mcpserver/internal/veri/migrations/000011_rename_fields_to_english.up.sql` (NEW)
 - `gorev-mcpserver/internal/veri/migrations/000011_rename_fields_to_english.down.sql` (NEW)
 - Embedded into the binaries from this directory (`internal/veri/embed.go`). The copies in `cmd/gorev/migrations/` and `test/migrations/` were removed after they had drifted apart.
@@ -152,6 +153,7 @@ Refactor all Turkish code identifiers to English, **except** for domain terminol
 ### Phase 2: Go Backend (55 files)
 
 **Core Models & Database:**
+
 - `internal/gorev/modeller.go` ⭐
 - `internal/gorev/veri_yonetici.go` ⭐
 - `internal/gorev/veri_yonetici_ext.go` ⭐
@@ -170,22 +172,26 @@ Refactor all Turkish code identifiers to English, **except** for domain terminol
 - `internal/gorev/ide_detector.go`
 
 **Constants:**
+
 - `internal/constants/param_names.go` ⭐
 - `internal/constants/ui_constants.go`
 
 **MCP Layer:**
+
 - `internal/mcp/handlers.go` ⭐
 - `internal/mcp/tool_helpers.go`
 - `internal/mcp/tool_registry.go`
 - `internal/mcp/server.go`
 
 **API Layer:**
+
 - `internal/api/server.go` ⭐
 - `internal/api/mcp_bridge.go`
 - `internal/api/workspace_manager.go`
 - `internal/api/workspace_models.go`
 
 **Test Files (30+ files):**
+
 - `test/integration_test.go`
 - `internal/gorev/*_test.go` (all test files)
 - `internal/mcp/*_test.go` (all test files)
@@ -194,6 +200,7 @@ Refactor all Turkish code identifiers to English, **except** for domain terminol
 ### Phase 3: TypeScript Frontend (20 files)
 
 **Type Definitions:**
+
 - `gorev-web/src/types/index.ts` ⭐
 - `gorev-vscode/src/models/gorev.ts` ⭐
 - `gorev-vscode/src/models/proje.ts`
@@ -201,10 +208,12 @@ Refactor all Turkish code identifiers to English, **except** for domain terminol
 - `gorev-vscode/src/models/treeModels.ts`
 
 **API Clients:**
+
 - `gorev-web/src/api/client.ts` ⭐
 - `gorev-vscode/src/api/client.ts` ⭐
 
 **Components & Providers:**
+
 - `gorev-web/src/components/*.tsx` (10 files)
 - `gorev-vscode/src/providers/*.ts` (5 files)
 - `gorev-vscode/src/commands/*.ts` (5 files)
@@ -213,6 +222,7 @@ Refactor all Turkish code identifiers to English, **except** for domain terminol
 ### Phase 4: Documentation (89 files)
 
 **High Priority:**
+
 - `CLAUDE.md` ⭐
 - `CLAUDE.en.md` ⭐
 - `README.md` ⭐
@@ -224,11 +234,13 @@ Refactor all Turkish code identifiers to English, **except** for domain terminol
 - `docs/guides/features/*.md` (5 files)
 
 **Medium Priority:**
+
 - `docs/development/*.md` (15 files)
 - `docs/examples/*.md` (3 files)
 - `docs/guides/user/*.md` (5 files)
 
 **Low Priority:**
+
 - `docs/releases/*.md` (20 files - historical, less urgent)
 - `docs/legacy/tr/*.md` (6 files - legacy, Turkish docs)
 - Other documentation files
@@ -282,6 +294,7 @@ CREATE INDEX idx_gorev_status ON gorevler(status);
 ### Go Code Update Pattern
 
 **Before:**
+
 ```go
 type Gorev struct {
     ID              string     `json:"id"`
@@ -301,6 +314,7 @@ func (vy *VeriYonetici) GorevGetir(id string) (*Gorev, error) {
 ```
 
 **After:**
+
 ```go
 type Gorev struct {
     ID        string     `json:"id"`
@@ -322,6 +336,7 @@ func (vy *VeriYonetici) GetTask(id string) (*Gorev, error) {
 ### TypeScript Update Pattern
 
 **Before:**
+
 ```typescript
 export interface Task {
   id: string;
@@ -335,6 +350,7 @@ export interface Task {
 ```
 
 **After:**
+
 ```typescript
 export interface Task {
   id: string;
@@ -350,6 +366,7 @@ export interface Task {
 ## ✅ Testing Checklist
 
 ### Database Migration Tests
+
 - [ ] Migration applies successfully
 - [ ] No data loss (record count verification)
 - [ ] Column data integrity preserved
@@ -358,6 +375,7 @@ export interface Task {
 - [ ] Rollback script works
 
 ### Go Backend Tests
+
 - [ ] All unit tests pass (`make test`)
 - [ ] Integration tests pass
 - [ ] MCP tool schemas valid
@@ -365,6 +383,7 @@ export interface Task {
 - [ ] WebSocket events work
 
 ### Frontend Tests
+
 - [ ] TypeScript compilation successful
 - [ ] VS Code extension builds
 - [ ] Web UI builds
@@ -372,6 +391,7 @@ export interface Task {
 - [ ] UI displays data correctly
 
 ### End-to-End Tests
+
 - [ ] Create task via MCP → Verify in Web UI
 - [ ] Create project via Web UI → Verify in VS Code
 - [ ] Update task → WebSocket broadcast received
@@ -381,6 +401,7 @@ export interface Task {
 ## 🚀 Deployment Plan
 
 ### Pre-Deployment
+
 1. Create feature branch: `refactor/english-field-names`
 2. Database backup instructions in migration guide
 3. Version bump to v0.17.0

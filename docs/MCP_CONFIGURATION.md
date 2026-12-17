@@ -10,7 +10,8 @@ Gorev MCP supports three connection modes:
 
 **Best for**: Individual developers, quick testing
 
-#### Setup:
+#### Setup
+
 ```bash
 # Install globally
 npm install -g @mehmetsenol/gorev-mcp-server
@@ -19,7 +20,8 @@ npm install -g @mehmetsenol/gorev-mcp-server
 npx @mehmetsenol/gorev-mcp-server daemon --detach
 ```
 
-#### Configuration (`.mcp.json`):
+#### Configuration (`.mcp.json`)
+
 ```json
 {
   "mcpServers": {
@@ -39,8 +41,10 @@ npx @mehmetsenol/gorev-mcp-server daemon --detach
 
 **Best for**: Team deployments, CI/CD, consistent environments
 
-#### Setup:
+#### Setup
+
 Create `docker-compose.yml`:
+
 ```yaml
 version: '3.8'
 services:
@@ -56,11 +60,13 @@ services:
 ```
 
 Start:
+
 ```bash
 docker-compose up -d
 ```
 
-#### Configuration (`.mcp.json`):
+#### Configuration (`.mcp.json`)
+
 ```json
 {
   "mcpServers": {
@@ -81,14 +87,16 @@ docker-compose up -d
 
 **Best for**: Centralized deployments, multiple clients
 
-#### Server Setup:
+#### Server Setup
+
 ```bash
 # On remote server
 npm install -g @mehmetsenol/gorev-mcp-server
 gorev daemon --detach --port 5082
 ```
 
-#### Configuration (`.mcp.json`):
+#### Configuration (`.mcp.json`)
+
 ```json
 {
   "mcpServers": {
@@ -123,11 +131,13 @@ gorev daemon --detach --port 5082
 ### Daemon not starting
 
 Check daemon status:
+
 ```bash
 curl http://localhost:5082/api/health
 ```
 
 If not running, manually start:
+
 ```bash
 gorev daemon --detach --debug
 ```
@@ -135,6 +145,7 @@ gorev daemon --detach --debug
 ### Docker issues
 
 Check docker logs:
+
 ```bash
 docker-compose logs gorev
 ```
@@ -142,6 +153,7 @@ docker-compose logs gorev
 ### Remote connection issues
 
 Verify connectivity:
+
 ```bash
 curl http://your-server.com:5082/api/health
 ```
@@ -149,6 +161,7 @@ curl http://your-server.com:5082/api/health
 ### MCP proxy logs
 
 Enable debug mode:
+
 ```json
 {
   "mcpServers": {
@@ -173,6 +186,7 @@ Enable debug mode:
 ### Multiple MCP Clients
 
 Same `.mcp.json` works for:
+
 - VS Code MCP Extension
 - Claude Desktop
 - Kilocode MCP Client
@@ -186,6 +200,7 @@ Place `.mcp.json` in project root, Gorev will auto-detect workspace.
 ### Environment-Specific
 
 Use `.mcp.json` for local, environment variables for CI/CD:
+
 ```bash
 export GOREV_MCP_CONNECTION_MODE=docker
 export GOREV_DOCKER_COMPOSE_FILE=./docker-compose.prod.yml

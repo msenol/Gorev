@@ -98,17 +98,22 @@ The following HTML elements are permitted in markdown files:
 ### MD040: Missing Code Block Language
 
 **Problem:**
+
 ```markdown
 ```
+
 code here
+
 ```
 ```
 
 **Fix:**
+
 ```markdown
 ```bash
 code here
 ```
+
 ```
 
 ### MD013: Line Too Long
@@ -119,6 +124,7 @@ This is a very long line that exceeds 120 characters and should be broken into m
 ```
 
 **Fix:**
+
 ```markdown
 This is a very long line that exceeds 120 characters and should be broken
 into multiple lines for better readability and maintainability.
@@ -127,6 +133,7 @@ into multiple lines for better readability and maintainability.
 ### MD022: Missing Blank Lines Around Headings
 
 **Problem:**
+
 ```markdown
 Some text here
 ## Heading
@@ -134,6 +141,7 @@ More text
 ```
 
 **Fix:**
+
 ```markdown
 Some text here
 
@@ -145,11 +153,13 @@ More text
 ### MD047: Missing Final Newline
 
 **Problem:**
+
 ```markdown
 Last line without newline
 ```
 
 **Fix:**
+
 ```markdown
 Last line with newline
 
@@ -229,9 +239,11 @@ npm install
 ```
 
 ❌ Bad:
+
 ```
 npm install
 ```
+
 ```
 
 ### 3. Line Length for Code vs Prose
@@ -263,6 +275,7 @@ Maintain proper heading hierarchy:
 ### `scripts/lint-docs.sh`
 
 **Features:**
+
 - ✅ Colorized output (errors in red, success in green)
 - ✅ Auto-fix mode with `--fix` flag
 - ✅ Excludes `node_modules/`, `dist/`, `build/`, `.vscode-test/`
@@ -271,6 +284,7 @@ Maintain proper heading hierarchy:
 - ✅ Helpful error messages with documentation links
 
 **Exit Codes:**
+
 - `0` - All files compliant
 - `1` - Linting errors found
 
@@ -318,6 +332,7 @@ Update `.markdownlint.json` to disable or configure the rule:
 Full rule reference: [markdownlint Rules](https://github.com/DavidAnson/markdownlint/blob/main/doc/Rules.md)
 
 Quick lookup:
+
 - `MD0XX` - Rule number
 - Each rule has detailed explanation
 - Examples of violations and fixes

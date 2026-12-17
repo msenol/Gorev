@@ -15,6 +15,7 @@ Complete migration of all hardcoded strings (Turkish and English) to the i18n tr
 ## 🎯 Objectives
 
 ### Primary Goals
+
 1. **100% i18n Coverage**: ALL user-facing strings under translation system
 2. **DRY Compliance**: Eliminate redundant translation keys through smart patterns
 3. **Hierarchical Structure**: Logical, maintainable key organization
@@ -22,6 +23,7 @@ Complete migration of all hardcoded strings (Turkish and English) to the i18n tr
 5. **Zero Regressions**: Maintain all functionality and tests
 
 ### Success Metrics
+
 - ✅ 0 hardcoded user-facing strings in codebase
 - ✅ 100% TR/EN translation parity
 - ✅ All 70 tests passing
@@ -33,6 +35,7 @@ Complete migration of all hardcoded strings (Turkish and English) to the i18n tr
 ## 📈 Current State Analysis
 
 ### Existing i18n Infrastructure
+
 ```
 ✅ Library: nicksnyder/go-i18n/v2
 ✅ Manager: internal/i18n/manager.go
@@ -55,6 +58,7 @@ Complete migration of all hardcoded strings (Turkish and English) to the i18n tr
 | Test Code | N/A | ~200 | P3 (Low - skip) |
 
 ### Most Affected Files
+
 ```
 internal/mcp/handlers.go              ~343 strings  ⚠️  CRITICAL
 internal/gorev/veri_yonetici.go       ~120 strings
@@ -138,6 +142,7 @@ root/
 ### DRY Pattern Examples
 
 #### ❌ BEFORE (Duplicate Keys)
+
 ```json
 {
   "taskNotFound": "Görev bulunamadı: {{.Error}}",
@@ -148,6 +153,7 @@ root/
 ```
 
 #### ✅ AFTER (Single Reusable Key)
+
 ```json
 {
   "common": {
@@ -165,6 +171,7 @@ root/
 ```
 
 #### Usage in Code
+
 ```go
 // Before
 return mcp.NewToolResultError("Görev bulunamadı: " + err.Error())
@@ -186,6 +193,7 @@ return mcp.NewToolResultError(i18n.T("common.validation.not_found", map[string]i
 **Objective:** Design and implement reusable translation key structure
 
 #### Tasks
+
 - [ ] 1.1 Analyze all existing 695 TR keys for duplication patterns
 - [ ] 1.2 Design `common.*` hierarchy (validation, operations, entities, fields, labels)
 - [ ] 1.3 Create DRY pattern library document
@@ -195,6 +203,7 @@ return mcp.NewToolResultError(i18n.T("common.validation.not_found", map[string]i
 - [ ] 1.7 Document key naming conventions
 
 #### Deliverables
+
 ```
 ✅ docs/i18n/DRY_PATTERN_LIBRARY.md
 ✅ Updated tr.json with ~50 new common.* keys
@@ -207,6 +216,7 @@ return mcp.NewToolResultError(i18n.T("common.validation.not_found", map[string]i
 ```
 
 #### Acceptance Criteria
+
 - All common patterns identified and keyed
 - Zero redundant keys in new additions
 - Helper functions reduce boilerplate by 70%
@@ -219,6 +229,7 @@ return mcp.NewToolResultError(i18n.T("common.validation.not_found", map[string]i
 **Objective:** Migrate `internal/mcp/handlers.go` (~343 strings)
 
 #### File Analysis
+
 ```bash
 # Hardcoded string patterns found:
 return mcp.NewToolResultError("Turkish hardcoded")     # 156 occurrences
@@ -229,6 +240,7 @@ fmt.Sprintf("Turkish %s", var)                         # 89 occurrences
 #### Migration Strategy
 
 **Error Messages (156 strings)**
+
 ```go
 // BEFORE
 return mcp.NewToolResultError("id parametresi gerekli")
@@ -249,6 +261,7 @@ return mcp.NewToolResultError(i18n.T("mcp.validation.invalid_index", map[string]
 ```
 
 **Success Messages (98 strings)**
+
 ```go
 // BEFORE
 return mcp.NewToolResultText(fmt.Sprintf("✓ Görev düzenlendi: %s", id))
@@ -263,6 +276,7 @@ return mcp.NewToolResultText(i18n.T("common.operations.update_success", map[stri
 ```
 
 #### Tasks
+
 - [ ] 2.1 Backup handlers.go
 - [ ] 2.2 Migrate error messages (lines 400-1500) - ~156 strings
 - [ ] 2.3 Migrate success messages (all fmt.Sprintf success patterns) - ~98 strings
@@ -272,6 +286,7 @@ return mcp.NewToolResultText(i18n.T("common.operations.update_success", map[stri
 - [ ] 2.7 Manual smoke test: Call 10 random MCP tools via CLI
 
 #### Deliverables
+
 ```
 ✅ Migrated handlers.go (0 hardcoded user-facing strings)
 ✅ Added ~150 new translation keys (using DRY patterns)
@@ -280,6 +295,7 @@ return mcp.NewToolResultText(i18n.T("common.operations.update_success", map[stri
 ```
 
 #### Acceptance Criteria
+
 - Zero `grep '".*[ğüşıöçĞÜŞİÖÇ].*"' handlers.go` matches (exclude comments)
 - All MCP tools work identically in TR and EN
 - No test failures
@@ -310,6 +326,7 @@ return mcp.NewToolResultText(i18n.T("common.operations.update_success", map[stri
 #### Common Patterns in These Files
 
 **Database Errors**
+
 ```go
 // Pattern: "{{entity}} {{operation}} failed: {{error}}"
 // Before: "görev güncellenemedi: %v"
@@ -317,6 +334,7 @@ return mcp.NewToolResultText(i18n.T("common.operations.update_success", map[stri
 ```
 
 **Validation Errors**
+
 ```go
 // Pattern: "{{param}} required" or "invalid {{param}}"
 // Before: "proje_id belirtilmedi"
@@ -324,12 +342,14 @@ return mcp.NewToolResultText(i18n.T("common.operations.update_success", map[stri
 ```
 
 **Business Rule Violations**
+
 ```go
 // Before: "bu görev silinemez, önce {{count}} alt görev silinmeli"
 // After: i18n.T("business.task.cannot_delete_has_subtasks", data)
 ```
 
 #### Tasks
+
 - [ ] 3.1 **veri_yonetici.go** - Database errors (~120 strings)
   - [ ] SQL error messages
   - [ ] Constraint violation messages
@@ -358,6 +378,7 @@ return mcp.NewToolResultText(i18n.T("common.operations.update_success", map[stri
 - [ ] 3.7 Integration testing
 
 #### Deliverables
+
 ```
 ✅ 18 migrated business logic files
 ✅ ~200 new translation keys (many DRY reused)
@@ -366,6 +387,7 @@ return mcp.NewToolResultText(i18n.T("common.operations.update_success", map[stri
 ```
 
 #### Acceptance Criteria
+
 - No hardcoded Turkish strings in non-test files
 - Business rules work in both languages
 - Error messages clear and helpful
@@ -378,6 +400,7 @@ return mcp.NewToolResultText(i18n.T("common.operations.update_success", map[stri
 **Objective:** Migrate `internal/api/*.go` files (3 files, ~80 strings)
 
 #### Files
+
 ```
 internal/api/server.go              ~40 strings
 internal/api/workspace_manager.go   ~25 strings
@@ -387,18 +410,21 @@ internal/api/mcp_bridge.go          ~15 strings
 #### Common Patterns
 
 **HTTP Errors**
+
 ```go
 // Before: "workspace ID required"
 // After: i18n.T("api.validation.workspace_id_required")
 ```
 
 **Server Status**
+
 ```go
 // Before: "server starting on port 5082"
 // After: i18n.T("api.server.starting", map[string]interface{}{"Port": port})
 ```
 
 #### Tasks
+
 - [ ] 4.1 Migrate server.go
   - [ ] Server lifecycle messages
   - [ ] HTTP error responses
@@ -413,6 +439,7 @@ internal/api/mcp_bridge.go          ~15 strings
 - [ ] 4.4 API integration testing
 
 #### Deliverables
+
 ```
 ✅ 3 migrated API files
 ✅ ~30 new API-specific keys
@@ -427,6 +454,7 @@ internal/api/mcp_bridge.go          ~15 strings
 **Objective:** Migrate `internal/constants/*.go` and helpers
 
 #### Files
+
 ```
 internal/constants/messages.go      ~35 strings (status/priority labels)
 internal/constants/param_names.go   ~15 strings (descriptions)
@@ -437,6 +465,7 @@ internal/gorev/modeller.go          ~20 strings (emoji + label maps)
 #### Migration Strategy
 
 **Status/Priority Labels** (Currently in modeller.go)
+
 ```go
 // BEFORE
 var StatusLabels = map[string]string{
@@ -452,12 +481,14 @@ func GetStatusLabel(status string) string {
 ```
 
 #### Tasks
+
 - [ ] 5.1 Migrate status/priority labels to i18n
 - [ ] 5.2 Update all references to use i18n.T()
 - [ ] 5.3 Migrate tool helper formatters
 - [ ] 5.4 Update constant descriptions
 
 #### Deliverables
+
 ```
 ✅ Status/priority labels i18n-ready
 ✅ Helper functions updated
@@ -471,6 +502,7 @@ func GetStatusLabel(status string) string {
 **Objective:** Migrate CLI descriptions and help texts
 
 #### Files
+
 ```
 cmd/gorev/main.go                   ~40 strings
 cmd/gorev/mcp_commands.go           ~30 strings
@@ -478,6 +510,7 @@ internal/mcp/tool_registry.go       ~50 strings
 ```
 
 #### Tasks
+
 - [ ] 6.1 Migrate CLI command descriptions
 - [ ] 6.2 Migrate flag descriptions
 - [ ] 6.3 Migrate MCP tool descriptions
@@ -490,6 +523,7 @@ internal/mcp/tool_registry.go       ~50 strings
 **Objective:** Comprehensive validation and testing
 
 #### Tasks
+
 - [ ] 7.1 **Translation Coverage Test**
   - [ ] Write tool to detect hardcoded strings
   - [ ] Scan all .go files (exclude tests)
@@ -515,6 +549,7 @@ internal/mcp/tool_registry.go       ~50 strings
   - [ ] Document DRY pattern usage
 
 #### Deliverables
+
 ```
 ✅ Translation coverage: 100%
 ✅ Missing keys: 0
@@ -529,6 +564,7 @@ internal/mcp/tool_registry.go       ~50 strings
 ## 🧪 Testing Strategy
 
 ### Unit Tests
+
 ```bash
 # Test i18n helpers
 go test internal/i18n/helpers_test.go -v
@@ -538,6 +574,7 @@ go test internal/i18n/manager_test.go -v
 ```
 
 ### Integration Tests
+
 ```bash
 # Run all tests in Turkish
 export GOREV_LANG=tr
@@ -549,6 +586,7 @@ go test ./... -v
 ```
 
 ### Manual Testing Checklist
+
 - [ ] Create task (TR and EN)
 - [ ] Update task status (TR and EN)
 - [ ] Delete task with confirmation (TR and EN)
@@ -562,6 +600,7 @@ go test ./... -v
 ## 📐 DRY Pattern Library
 
 ### Pattern 1: Entity Not Found
+
 ```json
 {
   "common": {
@@ -573,6 +612,7 @@ go test ./... -v
 ```
 
 **Usage:**
+
 ```go
 entity := i18n.T("common.entities.task")
 return i18n.T("common.validation.not_found", map[string]interface{}{
@@ -582,6 +622,7 @@ return i18n.T("common.validation.not_found", map[string]interface{}{
 ```
 
 ### Pattern 2: Operation Failed
+
 ```json
 {
   "common": {
@@ -593,6 +634,7 @@ return i18n.T("common.validation.not_found", map[string]interface{}{
 ```
 
 **Usage:**
+
 ```go
 entity := i18n.T("common.entities.project")
 return i18n.T("common.operations.update_failed", map[string]interface{}{
@@ -602,6 +644,7 @@ return i18n.T("common.operations.update_failed", map[string]interface{}{
 ```
 
 ### Pattern 3: Required Parameter
+
 ```json
 {
   "common": {
@@ -613,6 +656,7 @@ return i18n.T("common.operations.update_failed", map[string]interface{}{
 ```
 
 **Usage:**
+
 ```go
 return i18n.T("common.validation.required", map[string]interface{}{
     "Param": "task_id",
@@ -620,6 +664,7 @@ return i18n.T("common.validation.required", map[string]interface{}{
 ```
 
 ### Pattern 4: Operation Success
+
 ```json
 {
   "common": {
@@ -631,6 +676,7 @@ return i18n.T("common.validation.required", map[string]interface{}{
 ```
 
 **Usage:**
+
 ```go
 entity := i18n.T("common.entities.task")
 return i18n.T("common.operations.create_success", map[string]interface{}{
@@ -645,26 +691,34 @@ return i18n.T("common.operations.create_success", map[string]interface{}{
 ## 🚨 Risk Mitigation
 
 ### Risk 1: Breaking Existing Functionality
+
 **Mitigation:**
+
 - Migrate one file at a time
 - Run tests after each file
 - Keep backups of original files
 - Use git branches for each phase
 
 ### Risk 2: Missing Translations
+
 **Mitigation:**
+
 - Automated key detection tool
 - Fallback to key name if translation missing
 - Pre-commit hook to check translation parity
 
 ### Risk 3: Performance Regression
+
 **Mitigation:**
+
 - Benchmark before/after
 - Cache frequently used translations
 - Profile i18n.T() overhead
 
 ### Risk 4: DRY Pattern Complexity
+
 **Mitigation:**
+
 - Clear documentation with examples
 - Helper functions to simplify usage
 - Code review to catch violations
@@ -674,6 +728,7 @@ return i18n.T("common.operations.create_success", map[string]interface{}{
 ## 📊 Progress Tracking
 
 ### Overall Progress
+
 - [ ] Phase 1: DRY Key Hierarchy Design (0%)
 - [ ] Phase 2: MCP Handlers (0%)
 - [ ] Phase 3: Core Business Logic (0%)
@@ -683,6 +738,7 @@ return i18n.T("common.operations.create_success", map[string]interface{}{
 - [ ] Phase 7: Testing & Validation (0%)
 
 ### Metrics Dashboard
+
 ```
 Translation Coverage: 0% → 100%
 Hardcoded Strings: ~1200 → 0
