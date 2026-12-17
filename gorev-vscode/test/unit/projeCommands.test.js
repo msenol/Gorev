@@ -39,8 +39,12 @@ suite('ProjeCommands Test Suite', () => {
 
   test('should register project commands', () => {
     const module = require('../../dist/commands/projeCommands');
+    const commands = helper.captureCommands();
+
     module.registerProjeCommands(mockContext, mockApiClient, mockProviders);
-    assert(mockContext.subscriptions.length > 0);
+
+    assert.strictEqual(mockContext.subscriptions.length, commands.size);
+    assert(commands.size > 0);
   });
 
   test('should handle project creation', async () => {

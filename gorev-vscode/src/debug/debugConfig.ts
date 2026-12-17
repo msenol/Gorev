@@ -1,7 +1,6 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
-import { Logger } from '../utils/logger';
 
 export interface DebugConfig {
   useDebugWrapper: boolean;
@@ -17,30 +16,6 @@ export function getDebugConfig(): DebugConfig {
     debugLogPath: config.get<string>('debug.logPath', '/tmp/gorev-debug'),
     serverTimeout: config.get<number>('debug.serverTimeout', 5000),
   };
-}
-
-export function getServerPath(): string {
-  const config = vscode.workspace.getConfiguration('gorev');
-  const debugConfig = getDebugConfig();
-
-  // If debug wrapper is enabled, use it
-  if (debugConfig.useDebugWrapper) {
-    const wrapperPath = path.join(
-      path.dirname(config.get<string>('mcp.serverPath') || ''),
-      '..',
-      'debug-wrapper.sh'
-    );
-
-    if (fs.existsSync(wrapperPath)) {
-      Logger.debug(`Using debug wrapper: ${wrapperPath}`);
-      return wrapperPath;
-    } else {
-      Logger.warn(`Debug wrapper not found at: ${wrapperPath}`);
-    }
-  }
-
-  // Fall back to normal server path
-  return config.get<string>('mcp.serverPath') || '';
 }
 
 export function showDebugInfo(outputChannel: vscode.OutputChannel): void {

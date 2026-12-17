@@ -39,8 +39,12 @@ suite('DatabaseCommands Test Suite', () => {
 
   test('should register database commands', () => {
     const module = require('../../dist/commands/databaseCommands');
+    const commands = helper.captureCommands();
+
     module.registerDatabaseCommands(mockContext, mockApiClient, mockProviders);
-    assert(mockContext.subscriptions.length > 0);
+
+    assert.strictEqual(mockContext.subscriptions.length, commands.size);
+    assert(commands.size > 0);
   });
 
   test('should handle database operations', () => {

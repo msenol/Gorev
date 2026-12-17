@@ -200,6 +200,21 @@ class TestHelper {
   }
 
   /**
+   * Capture the commands a registration function registers instead of
+   * registering them for real: the extension itself activates in the test
+   * host, and a second registration of a command fails there.
+   * Returns a Map of command id to callback.
+   */
+  captureCommands() {
+    const commands = new Map();
+    this.sandbox.stub(vscode.commands, 'registerCommand').callsFake((id, callback) => {
+      commands.set(id, callback);
+      return { dispose: this.sandbox.stub() };
+    });
+    return commands;
+  }
+
+  /**
    * Clean up after tests
    */
   cleanup() {
