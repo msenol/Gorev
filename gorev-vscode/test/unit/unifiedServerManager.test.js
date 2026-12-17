@@ -752,6 +752,19 @@ suite('UnifiedServerManager Test Suite', () => {
       assert.deepStrictEqual(proc.signals, ['SIGTERM']);
     });
 
+    test('kills the server hard when it does not stop within five seconds', async () => {
+      const proc = await startedServer();
+      mockAxios.onGet('/daemon/clients/count').reply(200, { success: true, client_count: 1 });
+
+      const { disposed } = await disposeAskingToStop(proc);
+      clock.tick(STOP_GRACE_MS - 1);
+      assert.deepStrictEqual(proc.signals, ['SIGTERM']);
+      clock.tick(1);
+      await disposed;
+
+      assert.deepStrictEqual(proc.signals, ['SIGTERM', 'SIGKILL']);
+    });
+
     test('of a server it did not start only disconnects', async () => {
       const port = await unusedPort();
       await listenOn(port);

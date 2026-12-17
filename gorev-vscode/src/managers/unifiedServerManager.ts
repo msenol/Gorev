@@ -668,7 +668,9 @@ export class UnifiedServerManager extends EventEmitter {
       Logger.info('[UnifiedServerManager] Stopping Gorev server...');
 
       const timeout = setTimeout(() => {
-        if (this.serverProcess && !this.serverProcess.killed) {
+        // The reference is cleared once the process exited; `killed` only says
+        // that a signal was sent, which the SIGTERM above already did
+        if (this.serverProcess) {
           Logger.warn('[UnifiedServerManager] Server did not stop gracefully, forcing kill');
           this.serverProcess.kill('SIGKILL');
         }
