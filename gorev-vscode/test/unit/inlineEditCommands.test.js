@@ -143,6 +143,27 @@ suite('InlineEditCommands Test Suite', () => {
       assert(providers.projeTreeProvider.refresh.calledOnce);
     });
 
+    test('refreshes the two trees at the same time', async () => {
+      mockAxios.onPut('/tasks/t1').reply(200, { success: true });
+      helper.stubs.showQuickPick.onFirstCall().resolves({ value: 'tamamlandi' });
+      let finishTaskTree;
+      tree.refresh.returns(
+        new Promise((resolve) => {
+          finishTaskTree = resolve;
+        })
+      );
+
+      const changing = commands.get(COMMANDS.QUICK_STATUS_CHANGE)(treeItem());
+      await TestHelper.settle();
+
+      // The project tree does not wait for the task tree to finish
+      assert(tree.refresh.calledOnce);
+      assert(providers.projeTreeProvider.refresh.calledOnce);
+
+      finishTaskTree();
+      await changing;
+    });
+
     test('refreshes both trees when the pick is dismissed', async () => {
       helper.stubs.showQuickPick.onFirstCall().resolves(undefined);
 

@@ -58,10 +58,8 @@ export function registerInlineEditCommands(
         Logger.info(t('inlineEdit.quickStatusCallingEditLog'));
         await editProvider.quickStatusChange(item.task);
         Logger.info(t('inlineEdit.quickStatusRefreshingLog'));
-        await treeProvider.refresh();
-
         // The status counts of the project tree change with the task status
-        await providers.projeTreeProvider.refresh();
+        await Promise.all([treeProvider.refresh(), providers.projeTreeProvider.refresh()]);
       } catch (error) {
         Logger.error(t('inlineEdit.quickStatusFailed'), error);
       }
