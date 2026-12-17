@@ -746,5 +746,7 @@
   "messages.noSearchHistory": "Henüz arama yapılmamış.",
   "messages.searchHistoryEntry": "'{{.Query}}' — {{.Count}} sonuç, {{.Time}} ms, {{.Date}}",
   "messages.searchHistoryFilters": ", filtreler: {{.Filters}}",
-  "tools.params.descriptions.history_limit": "history modunda gösterilecek arama sayısı (varsayılan: 20, maksimum: 100)"
+  "tools.params.descriptions.history_limit": "history modunda gösterilecek arama sayısı (varsayılan: 20, maksimum: 100)",
+  "display.parameters": "Parametreler",
+  "display.requiredParams": "Zorunlu"
 }

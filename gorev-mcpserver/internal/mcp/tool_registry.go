@@ -10,9 +10,12 @@ import (
 	"github.com/msenol/gorev/internal/i18n"
 )
 
-// ToolRegistry handles MCP tool registration and schema definitions
+// ToolRegistry defines the MCP tools: the schema of each and the handler of its
+// calls. It is the one place a tool is registered.
 type ToolRegistry struct {
 	handlers *Handlers
+	tools    []mcp.Tool               // the tools defined, in the order of their definition
+	calls    []server.ToolHandlerFunc // the handler of each tool's calls
 }
 
 // NewToolRegistry creates a new tool registry
@@ -22,25 +25,40 @@ func NewToolRegistry(handlers *Handlers) *ToolRegistry {
 	}
 }
 
-// RegisterAllTools registers all MCP tools with the server
+// RegisterAllTools registers every tool with the server
 func (tr *ToolRegistry) RegisterAllTools(s *server.MCPServer) {
-	// The descriptions follow the language of the process (GOREV_LANG)
+	tr.defineTools()
+	for i := range tr.tools {
+		s.AddTool(tr.tools[i], tr.calls[i])
+	}
+}
+
+// defineTools notes every tool with its handler. The descriptions follow the
+// language of the process (GOREV_LANG).
+func (tr *ToolRegistry) defineTools() {
+	tr.tools, tr.calls = nil, nil
 	lang := i18n.FromContext(context.Background())
-	tr.registerTaskManagementTools(s, lang)
-	tr.registerProjectManagementTools(s, lang)
-	tr.registerTemplateTools(s, lang)
-	tr.registerUnifiedTools(s, lang) // 8 unified tools replacing 27 individual tools
-	tr.registerFileWatcherTools(s, lang)
-	tr.registerAdvancedTools(s, lang)
+	tr.registerTaskManagementTools(lang)
+	tr.registerProjectManagementTools(lang)
+	tr.registerTemplateTools(lang)
+	tr.registerUnifiedTools(lang) // 8 unified tools replacing 27 individual tools
+	tr.registerFileWatcherTools(lang)
+	tr.registerAdvancedTools(lang)
+}
+
+// add notes a tool and the handler of its calls
+func (tr *ToolRegistry) add(tool mcp.Tool, call server.ToolHandlerFunc) {
+	tr.tools = append(tr.tools, tool)
+	tr.calls = append(tr.calls, call)
 }
 
 // registerTaskManagementTools registers core task management tools
-func (tr *ToolRegistry) registerTaskManagementTools(s *server.MCPServer, lang string) {
+func (tr *ToolRegistry) registerTaskManagementTools(lang string) {
 	// Note: gorev_olustur was deprecated in v0.10.0 and removed in v0.11.1
 	// Use templateden_gorev_olustur instead
 
 	// Görev listele
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "gorev_listele",
 		Description: i18n.T("tools.descriptions.gorev_listele", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -82,7 +100,7 @@ func (tr *ToolRegistry) registerTaskManagementTools(s *server.MCPServer, lang st
 	}, tr.handlers.GorevListele)
 
 	// Görev detay
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "gorev_detay",
 		Description: i18n.T("tools.descriptions.gorev_detay", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -98,7 +116,7 @@ func (tr *ToolRegistry) registerTaskManagementTools(s *server.MCPServer, lang st
 	}, tr.handlers.GorevDetay)
 
 	// Görev güncelle (status update)
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "gorev_guncelle",
 		Description: i18n.T("tools.descriptions.gorev_guncelle", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -124,7 +142,7 @@ func (tr *ToolRegistry) registerTaskManagementTools(s *server.MCPServer, lang st
 	}, tr.handlers.GorevGuncelle)
 
 	// Görev düzenle (content edit)
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "gorev_duzenle",
 		Description: i18n.T("tools.descriptions.gorev_duzenle", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -157,7 +175,7 @@ func (tr *ToolRegistry) registerTaskManagementTools(s *server.MCPServer, lang st
 	}, tr.handlers.GorevDuzenle)
 
 	// Görev sil
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "gorev_sil",
 		Description: i18n.T("tools.descriptions.gorev_sil", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -178,9 +196,9 @@ func (tr *ToolRegistry) registerTaskManagementTools(s *server.MCPServer, lang st
 }
 
 // registerProjectManagementTools registers project management tools
-func (tr *ToolRegistry) registerProjectManagementTools(s *server.MCPServer, lang string) {
+func (tr *ToolRegistry) registerProjectManagementTools(lang string) {
 	// Proje oluştur
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "proje_olustur",
 		Description: i18n.T("tools.descriptions.proje_olustur", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -200,7 +218,7 @@ func (tr *ToolRegistry) registerProjectManagementTools(s *server.MCPServer, lang
 	}, tr.handlers.ProjeOlustur)
 
 	// Proje listele
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "proje_listele",
 		Description: i18n.T("tools.descriptions.proje_listele", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -210,7 +228,7 @@ func (tr *ToolRegistry) registerProjectManagementTools(s *server.MCPServer, lang
 	}, tr.handlers.ProjeListele)
 
 	// Proje görevleri
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "proje_gorevleri",
 		Description: i18n.T("tools.descriptions.proje_gorevleri", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -237,9 +255,9 @@ func (tr *ToolRegistry) registerProjectManagementTools(s *server.MCPServer, lang
 }
 
 // registerTemplateTools registers template-related tools
-func (tr *ToolRegistry) registerTemplateTools(s *server.MCPServer, lang string) {
+func (tr *ToolRegistry) registerTemplateTools(lang string) {
 	// Template listele
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "template_listele",
 		Description: i18n.T("tools.descriptions.template_listele", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -254,7 +272,7 @@ func (tr *ToolRegistry) registerTemplateTools(s *server.MCPServer, lang string) 
 	}, tr.handlers.TemplateListele)
 
 	// Template'den görev oluştur
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "templateden_gorev_olustur",
 		Description: i18n.T("tools.descriptions.templateden_gorev_olustur", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -281,9 +299,9 @@ func (tr *ToolRegistry) registerTemplateTools(s *server.MCPServer, lang string) 
 // - gorev_nlp_query → gorev_search (mode: nlp)
 
 // registerFileWatcherTools registers file watcher tools
-func (tr *ToolRegistry) registerFileWatcherTools(s *server.MCPServer, lang string) {
+func (tr *ToolRegistry) registerFileWatcherTools(lang string) {
 	// Dosya izleme ekle
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "gorev_file_watch_add",
 		Description: i18n.T("tools.descriptions.gorev_file_watch_add", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -303,7 +321,7 @@ func (tr *ToolRegistry) registerFileWatcherTools(s *server.MCPServer, lang strin
 	}, tr.handlers.GorevFileWatchAdd)
 
 	// Dosya izleme kaldır
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "gorev_file_watch_remove",
 		Description: i18n.T("tools.descriptions.gorev_file_watch_remove", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -323,7 +341,7 @@ func (tr *ToolRegistry) registerFileWatcherTools(s *server.MCPServer, lang strin
 	}, tr.handlers.GorevFileWatchRemove)
 
 	// Dosya izleme listesi
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "gorev_file_watch_list",
 		Description: i18n.T("tools.descriptions.gorev_file_watch_list", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -339,7 +357,7 @@ func (tr *ToolRegistry) registerFileWatcherTools(s *server.MCPServer, lang strin
 	}, tr.handlers.GorevFileWatchList)
 
 	// Dosya izleme istatistikleri
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "gorev_file_watch_stats",
 		Description: i18n.T("tools.descriptions.gorev_file_watch_stats", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -355,7 +373,7 @@ func (tr *ToolRegistry) registerFileWatcherTools(s *server.MCPServer, lang strin
 // - gorev_filter_profile_save, gorev_filter_profile_load, gorev_filter_profile_list, gorev_filter_profile_delete → gorev_filter_profile
 
 // registerAdvancedTools registers advanced and hierarchy tools
-func (tr *ToolRegistry) registerAdvancedTools(s *server.MCPServer, lang string) {
+func (tr *ToolRegistry) registerAdvancedTools(lang string) {
 	if tr.handlers.debug {
 		slog.Debug("Registering advanced tools")
 	}
@@ -363,7 +381,7 @@ func (tr *ToolRegistry) registerAdvancedTools(s *server.MCPServer, lang string) 
 	// Hierarchy tools replaced by unified "gorev_hierarchy" tool with actions: create_subtask|change_parent|show
 
 	// Bağımlılık ekle
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "gorev_bagimlilik_ekle",
 		Description: i18n.T("tools.descriptions.gorev_bagimlilik_ekle", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -388,7 +406,7 @@ func (tr *ToolRegistry) registerAdvancedTools(s *server.MCPServer, lang string) 
 	}, tr.handlers.GorevBagimlilikEkle)
 
 	// Özet göster
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "ozet_goster",
 		Description: i18n.T("tools.descriptions.ozet_goster", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -398,7 +416,7 @@ func (tr *ToolRegistry) registerAdvancedTools(s *server.MCPServer, lang string) 
 	}, tr.handlers.OzetGoster)
 
 	// Gorev Suggestions - AI-powered task suggestions
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "gorev_suggestions",
 		Description: i18n.T("tools.descriptions.gorev_suggestions", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -411,7 +429,7 @@ func (tr *ToolRegistry) registerAdvancedTools(s *server.MCPServer, lang string) 
 	if tr.handlers.debug {
 		slog.Debug("Registering gorev_export tool")
 	}
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "gorev_export",
 		Description: i18n.T("tools.descriptions.gorev_export", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -479,7 +497,7 @@ func (tr *ToolRegistry) registerAdvancedTools(s *server.MCPServer, lang string) 
 	if tr.handlers.debug {
 		slog.Debug("Registering gorev_import tool")
 	}
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "gorev_import",
 		Description: i18n.T("tools.descriptions.gorev_import", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -528,7 +546,7 @@ func (tr *ToolRegistry) registerAdvancedTools(s *server.MCPServer, lang string) 
 
 // registerUnifiedTools registers optimized unified handlers
 // This replaces 27 individual tools with 7 unified handlers (37% reduction)
-func (tr *ToolRegistry) registerUnifiedTools(s *server.MCPServer, lang string) {
+func (tr *ToolRegistry) registerUnifiedTools(lang string) {
 	if tr.handlers.debug {
 		slog.Debug("Registering unified tools - 7 tools replacing 27 individual tools")
 	}
@@ -537,7 +555,7 @@ func (tr *ToolRegistry) registerUnifiedTools(s *server.MCPServer, lang string) {
 	// Active Project Management (1 tool replaces 3)
 	// ========================================
 
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "aktif_proje",
 		Description: i18n.T("tools.descriptions.aktif_proje", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -561,7 +579,7 @@ func (tr *ToolRegistry) registerUnifiedTools(s *server.MCPServer, lang string) {
 	// Bulk Operations (1 tool replaces 3)
 	// ========================================
 
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "gorev_bulk",
 		Description: i18n.T("tools.descriptions.gorev_bulk", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -590,7 +608,7 @@ func (tr *ToolRegistry) registerUnifiedTools(s *server.MCPServer, lang string) {
 	// Hierarchy Management (1 tool replaces 3)
 	// ========================================
 
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "gorev_hierarchy",
 		Description: i18n.T("tools.descriptions.gorev_hierarchy", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -626,7 +644,7 @@ func (tr *ToolRegistry) registerUnifiedTools(s *server.MCPServer, lang string) {
 	// Filter Profile Management (1 tool replaces 4)
 	// ========================================
 
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "gorev_filter_profile",
 		Description: i18n.T("tools.descriptions.gorev_filter_profile", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -666,7 +684,7 @@ func (tr *ToolRegistry) registerUnifiedTools(s *server.MCPServer, lang string) {
 	// IDE Management (1 tool replaces 5)
 	// ========================================
 
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "gorev_ide",
 		Description: i18n.T("tools.descriptions.gorev_ide", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -691,7 +709,7 @@ func (tr *ToolRegistry) registerUnifiedTools(s *server.MCPServer, lang string) {
 	// AI Context Management (1 tool replaces 4)
 	// ========================================
 
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "gorev_context",
 		Description: i18n.T("tools.descriptions.gorev_context", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -719,7 +737,7 @@ func (tr *ToolRegistry) registerUnifiedTools(s *server.MCPServer, lang string) {
 	// Search Operations (1 tool replaces 3)
 	// ========================================
 
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "gorev_search",
 		Description: i18n.T("tools.descriptions.gorev_search", nil),
 		InputSchema: mcp.ToolInputSchema{
@@ -751,7 +769,7 @@ func (tr *ToolRegistry) registerUnifiedTools(s *server.MCPServer, lang string) {
 	// AI-Powered Operations (1 tool with 7 actions)
 	// ========================================
 
-	s.AddTool(mcp.Tool{
+	tr.add(mcp.Tool{
 		Name:        "gorev_ai",
 		Description: i18n.T("tools.descriptions.gorev_ai", nil),
 		InputSchema: mcp.ToolInputSchema{

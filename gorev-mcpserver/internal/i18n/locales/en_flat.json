@@ -746,5 +746,7 @@
   "messages.noSearchHistory": "No searches have been made yet.",
   "messages.searchHistoryEntry": "'{{.Query}}' — {{.Count}} results, {{.Time}} ms, {{.Date}}",
   "messages.searchHistoryFilters": ", filters: {{.Filters}}",
-  "tools.params.descriptions.history_limit": "number of searches to show in history mode (default: 20, max: 100)"
+  "tools.params.descriptions.history_limit": "number of searches to show in history mode (default: 20, max: 100)",
+  "display.parameters": "Parameters",
+  "display.requiredParams": "Required"
 }

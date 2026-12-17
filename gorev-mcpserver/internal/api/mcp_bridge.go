@@ -94,9 +94,8 @@ var errUnknownTool = errors.New("unknown tool")
 
 // dispatchMCPTool dispatches MCP tool call to appropriate handler
 func (s *APIServer) dispatchMCPTool(ctx context.Context, handlers *mcp.Handlers, toolName string, params map[string]interface{}, wsCtx *WorkspaceContext) (interface{}, error) {
-	// Map tool name to handler method
-	// Note: Handler methods use PascalCase (GorevListele, not HandleGorevListele)
-	// All 41 MCP tools are supported
+	// Map tool name to handler method. Every tool the registry registers is
+	// dispatched here, in the order of the registry.
 	var result interface{}
 	var err error
 
@@ -213,7 +212,15 @@ func (s *APIServer) dispatchMCPTool(ctx context.Context, handlers *mcp.Handlers,
 	case "gorev_filter_profile":
 		result, err = handlers.GorevFilterProfile(params)
 
-	// Unified file watch handler
+	// File watch tools
+	case "gorev_file_watch_add":
+		result, err = handlers.GorevFileWatchAdd(params)
+	case "gorev_file_watch_remove":
+		result, err = handlers.GorevFileWatchRemove(params)
+	case "gorev_file_watch_list":
+		result, err = handlers.GorevFileWatchList(params)
+	case "gorev_file_watch_stats":
+		result, err = handlers.GorevFileWatchStats(params)
 	case "gorev_file_watch":
 		result, err = handlers.GorevFileWatch(params)
 
@@ -245,6 +252,8 @@ func (s *APIServer) dispatchMCPTool(ctx context.Context, handlers *mcp.Handlers,
 		}
 
 	// AI advanced (kept separate - complex operations)
+	case "gorev_ai":
+		result, err = handlers.GorevAI(params)
 	case "gorev_suggestions":
 		result, err = handlers.GorevSuggestions(params)
 	case "gorev_intelligent_create":
@@ -274,46 +283,8 @@ func (s *APIServer) dispatchMCPTool(ctx context.Context, handlers *mcp.Handlers,
 		err = nil
 
 	case "tools/list":
-		// Return list of 24 optimized MCP tools (reduced from 45)
-		tools := []map[string]interface{}{
-			// === CORE TOOLS (11) ===
-			// Task CRUD
-			{"name": "gorev_listele", "description": "List and filter tasks", "inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{"status": map[string]interface{}{"type": "string"}, "limit": map[string]interface{}{"type": "number"}}}},
-			{"name": "gorev_detay", "description": "Show task details", "inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{"id": map[string]interface{}{"type": "string"}}, "required": []string{"id"}}},
-			{"name": "gorev_guncelle", "description": "Update task fields", "inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{"id": map[string]interface{}{"type": "string"}, "status": map[string]interface{}{"type": "string"}, "priority": map[string]interface{}{"type": "string"}}, "required": []string{"id"}}},
-			{"name": "gorev_duzenle", "description": "Edit task content", "inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{"id": map[string]interface{}{"type": "string"}, "title": map[string]interface{}{"type": "string"}, "description": map[string]interface{}{"type": "string"}}, "required": []string{"id"}}},
-			{"name": "gorev_sil", "description": "Delete task", "inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{"id": map[string]interface{}{"type": "string"}, "confirm": map[string]interface{}{"type": "boolean"}}, "required": []string{"id", "confirm"}}},
-
-			// Templates
-			{"name": "template_listele", "description": "List templates", "inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{}}},
-			{"name": "templateden_gorev_olustur", "description": "Create task from template", "inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{"template_id": map[string]interface{}{"type": "string", "description": "Template ID or alias (bug, feature, research)"}, "values": map[string]interface{}{"type": "object", "description": "Template field values"}}, "required": []string{"template_id", "values"}}},
-
-			// Projects
-			{"name": "proje_listele", "description": "List projects", "inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{}}},
-			{"name": "proje_olustur", "description": "Create project", "inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{"name": map[string]interface{}{"type": "string"}, "definition": map[string]interface{}{"type": "string"}}, "required": []string{"name"}}},
-			{"name": "proje_gorevleri", "description": "List project tasks", "inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{"project_id": map[string]interface{}{"type": "string"}}, "required": []string{"project_id"}}},
-			{"name": "gorev_bagimlilik_ekle", "description": "Add task dependency", "inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{"source_id": map[string]interface{}{"type": "string", "description": "Source task ID (dependent task)"}, "target_id": map[string]interface{}{"type": "string", "description": "Target task ID (dependency)"}, "connection_type": map[string]interface{}{"type": "string", "description": "Dependency type: blocks, blocked_by, related", "enum": []string{"blocks", "blocked_by", "related"}}}, "required": []string{"source_id", "target_id", "connection_type"}}},
-
-			// === UNIFIED TOOLS (8) ===
-			{"name": "aktif_proje", "description": "Manage active project (unified: set|get|clear)", "inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{"action": map[string]interface{}{"type": "string", "enum": []string{"set", "get", "clear"}}, "project_id": map[string]interface{}{"type": "string"}}, "required": []string{"action"}}},
-			{"name": "gorev_hierarchy", "description": "Manage task hierarchy (unified: create_subtask|change_parent|show)", "inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{"action": map[string]interface{}{"type": "string", "enum": []string{"create_subtask", "change_parent", "show"}}, "parent_id": map[string]interface{}{"type": "string"}, "title": map[string]interface{}{"type": "string"}}, "required": []string{"action"}}},
-			{"name": "gorev_bulk", "description": "Bulk operations (unified: transition|tag|update)", "inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{"operation": map[string]interface{}{"type": "string", "enum": []string{"transition", "tag", "update"}}, "ids": map[string]interface{}{"type": "array"}, "data": map[string]interface{}{"type": "object"}}, "required": []string{"operation", "ids"}}},
-			{"name": "gorev_filter_profile", "description": "Filter profiles (unified: save|load|list|delete)", "inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{"action": map[string]interface{}{"type": "string", "enum": []string{"save", "load", "list", "delete"}}, "name": map[string]interface{}{"type": "string"}}, "required": []string{"action"}}},
-			{"name": "gorev_file_watch", "description": "File watching (unified: add|remove|list|stats)", "inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{"action": map[string]interface{}{"type": "string", "enum": []string{"add", "remove", "list", "stats"}}, "file_path": map[string]interface{}{"type": "string"}}, "required": []string{"action"}}},
-			{"name": "gorev_ide", "description": "IDE management (unified: detect|install|uninstall|status|update)", "inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{"action": map[string]interface{}{"type": "string", "enum": []string{"detect", "install", "uninstall", "status", "update"}}, "ide_type": map[string]interface{}{"type": "string"}}, "required": []string{"action"}}},
-			{"name": "gorev_context", "description": "AI context (unified: set_active|get_active|recent|summary)", "inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{"action": map[string]interface{}{"type": "string", "enum": []string{"set_active", "get_active", "recent", "summary"}}, "task_id": map[string]interface{}{"type": "string"}}, "required": []string{"action"}}},
-			{"name": "gorev_search", "description": "Search tasks (unified: nlp|advanced|history)", "inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{"mode": map[string]interface{}{"type": "string", "enum": []string{"nlp", "advanced", "history"}}, "query": map[string]interface{}{"type": "string"}}, "required": []string{"mode"}}},
-
-			// === SPECIAL TOOLS (5) ===
-			{"name": "ozet_goster", "description": "Show workspace summary", "inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{}}},
-			{"name": "gorev_export", "description": "Export tasks", "inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{"format": map[string]interface{}{"type": "string"}}}},
-			{"name": "gorev_import", "description": "Import tasks", "inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{"data": map[string]interface{}{"type": "object"}}, "required": []string{"data"}}},
-			{"name": "gorev_suggestions", "description": "Get AI task suggestions", "inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{"context": map[string]interface{}{"type": "string"}}}},
-			{"name": "gorev_intelligent_create", "description": "AI-powered task creation", "inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{"title": map[string]interface{}{"type": "string", "description": "Task title"}, "description": map[string]interface{}{"type": "string", "description": "Task description"}, "auto_split": map[string]interface{}{"type": "boolean", "description": "Auto-split into subtasks"}, "estimate_time": map[string]interface{}{"type": "boolean", "description": "Estimate task duration"}, "smart_priority": map[string]interface{}{"type": "boolean", "description": "AI-suggested priority"}, "suggest_template": map[string]interface{}{"type": "boolean", "description": "Suggest matching template"}, "project_id": map[string]interface{}{"type": "string", "description": "Project ID"}}, "required": []string{"title"}}},
-		}
-		result = map[string]interface{}{
-			"tools": tools,
-		}
+		// The tools the registry registers, as the MCP server lists them
+		result = map[string]interface{}{"tools": mcp.ListTools()}
 		err = nil
 
 	case "notifications/initialized":

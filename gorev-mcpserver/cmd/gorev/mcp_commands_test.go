@@ -2,11 +2,14 @@ package main
 
 import (
 	"encoding/json"
+	"io"
+	"os"
 	"strings"
 	"testing"
 
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/i18n"
+	"github.com/msenol/gorev/internal/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -375,4 +378,50 @@ func TestTemplateBasedTaskCreationCLIIntegration(t *testing.T) {
 	assert.Equal(t, "CLI Test Task", parsed["baslik"])
 	assert.Equal(t, "Created via CLI", parsed["aciklama"])
 	assert.Equal(t, "yuksek", parsed["oncelik"])
+}
+
+// captureStdout returns what fn printed to the standard output
+func captureStdout(t *testing.T, fn func()) string {
+	t.Helper()
+
+	original := os.Stdout
+	reader, writer, err := os.Pipe()
+	require.NoError(t, err)
+	os.Stdout = writer
+	defer func() { os.Stdout = original }()
+
+	done := make(chan string)
+	go func() {
+		printed, _ := io.ReadAll(reader)
+		done <- string(printed)
+	}()
+
+	fn()
+	require.NoError(t, writer.Close())
+	os.Stdout = original
+	return <-done
+}
+
+// TestMCPListCommandListsTheRegisteredTools pins that the command line lists the
+// tools that exist, the ones the registry registers, and none of the tools that
+// were replaced
+func TestMCPListCommandListsTheRegisteredTools(t *testing.T) {
+	_ = i18n.Initialize("tr")
+	cmd := createMCPListCommand()
+
+	printed := captureStdout(t, func() {
+		require.NoError(t, cmd.RunE(cmd, nil))
+	})
+
+	tools := mcp.ListTools()
+	require.NotEmpty(t, tools)
+	for _, tool := range tools {
+		assert.Contains(t, printed, "\n"+tool.Name+"\n", tool.Name)
+	}
+	assert.NotContains(t, printed, "gorev_altgorev_olustur")
+	assert.NotContains(t, printed, "proje_aktif_yap")
+	assert.Contains(t, printed, "Kullanılabilir MCP Araçları:")
+	assert.Contains(t, printed, "  Parametreler:")
+	assert.Contains(t, printed, "    - id (string): Görevin benzersiz ID'si")
+	assert.Contains(t, printed, "  Zorunlu: id")
 }

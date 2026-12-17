@@ -325,7 +325,9 @@
     "noAliasTemplates": "No aliased templates found yet.",
     "availableTools": "Available MCP Tools:",
     "toolDescription": "Description: {{.Description}}",
-    "noIDEsDetected": "No IDEs detected yet."
+    "noIDEsDetected": "No IDEs detected yet.",
+    "parameters": "Parameters",
+    "requiredParams": "Required"
   },
   "headers": {
     "taskList": "## Task List",

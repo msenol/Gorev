@@ -324,7 +324,9 @@
     "allTemplatesInfo": "📋 Tüm template'ler için: gorev template list",
     "noAliasTemplates": "Henüz alias tanımlanmış template bulunmuyor.",
     "availableTools": "Kullanılabilir MCP Araçları:",
-    "toolDescription": "Açıklama: {{.Description}}"
+    "toolDescription": "Açıklama: {{.Description}}",
+    "parameters": "Parametreler",
+    "requiredParams": "Zorunlu"
   },
   "headers": {
     "taskList": "## Görev Listesi",
