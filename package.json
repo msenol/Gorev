@@ -20,10 +20,6 @@
     "markdown-link-check": "^3.11.2",
     "markdownlint-cli": "^0.37.0"
   },
-  "overrides": {
-    "cheerio": "1.0.0",
-    "link-check": "5.5.0"
-  },
   "keywords": [
     "documentation",
     "markdown",
