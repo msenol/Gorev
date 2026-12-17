@@ -25,7 +25,6 @@ playwright.config.ts
 # Build/dev scripts
 *.sh
 debug-vscode-tasks.js
-test-coverage.js
 
 # Documentation (keep only README and CHANGELOG)
 DEBUG_GUIDE.md

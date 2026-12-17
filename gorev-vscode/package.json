@@ -1101,8 +1101,6 @@
     "lint": "eslint src --ext ts",
     "test": "node ./test/runTest.js",
     "test-watch": "npm run compile && node ./test/runTest.js --watch",
-    "test-coverage": "node test-coverage.js",
-    "coverage": "node test-coverage.js",
     "test:ui": "playwright test",
     "test:ui:headed": "playwright test --headed",
     "test:ui:debug": "playwright test --debug",
