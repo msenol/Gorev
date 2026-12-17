@@ -728,6 +728,7 @@ export class EnhancedGorevTreeProvider
   dispose(): void {
     this.debouncedConfigChange.cancel();
     this.configSubscription.dispose();
+    this.decorationProvider.dispose();
     this.clearCache();
 
     // Unregister from RefreshManager

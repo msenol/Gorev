@@ -274,6 +274,14 @@ suite('EnhancedGorevTreeProvider Test Suite', () => {
       assert(listener.dispose.calledOnce);
     });
 
+    test('dispose() disposes the decoration provider', () => {
+      const decorationDispose = sandbox.stub(provider.decorationProvider, 'dispose');
+
+      provider.dispose();
+
+      assert(decorationDispose.calledOnce);
+    });
+
     test('dispose() removes the provider from the refresh manager', () => {
       const unregister = sandbox.stub(RefreshManager.getInstance(), 'unregisterProvider');
 

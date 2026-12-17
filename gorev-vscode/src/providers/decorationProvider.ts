@@ -203,18 +203,18 @@ export class TaskDecorationProvider implements vscode.FileDecorationProvider {
       if (task.tamamlanmamis_bagimlilik_sayisi && task.tamamlanmamis_bagimlilik_sayisi > 0) {
         // Has incomplete dependencies - blocked
         badges.push(`🔒${task.tamamlanmamis_bagimlilik_sayisi}`);
-        tooltips.push(`${task.tamamlanmamis_bagimlilik_sayisi} tamamlanmamış bağımlılık`);
+        tooltips.push(t('decoration.incompleteDependencies', task.tamamlanmamis_bagimlilik_sayisi));
       } else {
         // All dependencies completed
         badges.push(`🔓${task.bagimli_gorev_sayisi}`);
-        tooltips.push(`Tüm ${task.bagimli_gorev_sayisi} bağımlılık tamamlandı`);
+        tooltips.push(t('decoration.allDependenciesCompleted', task.bagimli_gorev_sayisi));
       }
     }
 
     // Other tasks depend on this (blocking others)
     if (task.bu_goreve_bagimli_sayisi && task.bu_goreve_bagimli_sayisi > 0) {
       badges.push(`🔗${task.bu_goreve_bagimli_sayisi}`);
-      tooltips.push(`${task.bu_goreve_bagimli_sayisi} görev bunu bekliyor`);
+      tooltips.push(t('decoration.tasksWaiting', task.bu_goreve_bagimli_sayisi));
     }
 
     if (badges.length > 0) {
@@ -257,7 +257,7 @@ export class TaskDecorationProvider implements vscode.FileDecorationProvider {
 
     return {
       badge: `${icon} ${percentage}%`,
-      tooltip: `Alt görevler: ${completed}/${total} tamamlandı (${percentage}%)`,
+      tooltip: t('decoration.subtasksProgress', completed, total, percentage),
     };
   }
 
@@ -295,5 +295,9 @@ export class TaskDecorationProvider implements vscode.FileDecorationProvider {
   clear(): void {
     this.decorations.clear();
     this.refresh();
+  }
+
+  dispose(): void {
+    this._onDidChangeFileDecorations.dispose();
   }
 }

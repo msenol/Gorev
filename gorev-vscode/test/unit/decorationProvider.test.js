@@ -110,7 +110,22 @@ suite('DecorationProvider Test Suite', () => {
       const unlocked = decorationFor(provider, { bagimli_gorev_sayisi: 2 });
 
       assert.strictEqual(locked.badge, '⚡ 🔒1 🔗3');
+      assert.strictEqual(
+        locked.tooltip,
+        [
+          ENGLISH['decoration.mediumPriority'],
+          ENGLISH['decoration.incompleteDependencies'].replace('{0}', '1'),
+          ENGLISH['decoration.tasksWaiting'].replace('{0}', '3'),
+        ].join('\n')
+      );
       assert.strictEqual(unlocked.badge, '⚡ 🔓2');
+      assert.strictEqual(
+        unlocked.tooltip,
+        [
+          ENGLISH['decoration.mediumPriority'],
+          ENGLISH['decoration.allDependenciesCompleted'].replace('{0}', '2'),
+        ].join('\n')
+      );
     });
 
     test('subtasks show their completion percentage', () => {
@@ -124,7 +139,14 @@ suite('DecorationProvider Test Suite', () => {
       });
 
       assert.strictEqual(decoration.badge, '⚡ ◑ 25%');
-      assert(decoration.tooltip.includes('1/4 tamamlandı (25%)'));
+      assert(
+        decoration.tooltip.includes(
+          ENGLISH['decoration.subtasksProgress']
+            .replace('{0}', '1')
+            .replace('{1}', '4')
+            .replace('{2}', '25')
+        )
+      );
     });
 
     test('shows the first three tags', () => {
@@ -162,6 +184,16 @@ suite('DecorationProvider Test Suite', () => {
         provider.provideFileDecoration(vscode.Uri.parse('gorev:task/t1')),
         undefined
       );
+    });
+
+    test('dispose() ends the change event', () => {
+      const changed = helper.sandbox.stub();
+      provider.onDidChangeFileDecorations(changed);
+
+      provider.dispose();
+      provider.updateTaskDecoration(TestHelper.gorev('t1'), undefined);
+
+      assert.strictEqual(changed.callCount, 0);
     });
   });
 });
