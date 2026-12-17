@@ -156,22 +156,7 @@ Added to `package.json`:
 }
 ```
 
-### 5. Test Utilities
-
-**File**: `test/helpers/uiTestHelper.js`
-
-**Purpose**: Helper class for simulating UI interactions
-
-**Features**:
-
-- Tree view click simulation
-- Context menu triggering
-- Command execution with mocked inputs
-- API response mocking setup
-- Workspace setup and cleanup
-- Mock user inputs (input boxes, quick picks, dialogs)
-
-### 6. Documentation
+### 5. Documentation
 
 **File**: `test/integration/playwright/README.md`
 
@@ -202,11 +187,11 @@ Added to `package.json`:
 
 | Category | Test Count | Coverage |
 |----------|-----------|----------|
-| Unit Tests | 104 | ✅ Extension loading (unchanged) |
+| Unit Tests | 537 | ✅ Compiled extension, driven through the `vscode` API and its REST calls |
 | API Integration | 20 | ✅ All API endpoints |
 | Task Workflows | 12 | ✅ User workflows |
 | Extension Integration | 22 | ✅ VS Code extension |
-| **Total** | **158** | ✅ **Complete UI functionality** |
+| **Total** | **591** | ✅ **Complete UI functionality** |
 
 ## Running the Tests
 
@@ -298,8 +283,7 @@ gorev-vscode/
 │   │       ├── api-integration.spec.ts      # API tests (20)
 │   │       ├── task-workflow.spec.ts        # Workflow tests (12)
 │   │       └── vscode-extension.spec.ts     # Extension tests (22)
-│   └── helpers/
-│       └── uiTestHelper.js                  # Test utilities
+│   └── utils/                              # TestHelper and the fake webview panel
 ├── package.json                             # Updated with Playwright scripts
 └── playwright.config.ts                     # Playwright config
 ```
