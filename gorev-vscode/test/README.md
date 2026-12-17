@@ -28,9 +28,12 @@ loaded fails its test. The headless VS Code is downloaded on the first run and
 kept in `.vscode-test/`. On a machine without a display, run it under
 `xvfb-run -a npm test`.
 
-The extension under test activates in the headless VS Code as well and tries to
-start its server there. The runner waits for that activation to finish before
-the first test runs, so that its notifications cannot land in a test.
+The extension under test activates in the headless VS Code as well. The host
+runs it in `ExtensionMode.Test`, in which it registers its commands and views
+but starts no server, reaches none and shows no startup notification: the
+tests bring their own API clients. The runner waits for that activation to
+finish before the first test runs, because the tests stub the `vscode` API the
+activation registers with, and fails the run when it does not happen.
 
 The Playwright tests in `test/integration/playwright/` are not part of
 `npm test`; see the [Playwright README](integration/playwright/README.md) for

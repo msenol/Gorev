@@ -85,27 +85,15 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
   // Initialize UI components
   statusBarManager = new StatusBarManager();
 
-  // Initialize server connection and register workspace
-  try {
-    await serverManager.initialize();
+  // Initialize server connection and register workspace. A test host has
+  // none: the tests bring their own clients, and a server that happens to
+  // run here must not be written to.
+  const isTestHost = extensionContext.extensionMode === vscode.ExtensionMode.Test;
+  if (isTestHost) {
     apiClient = serverManager.getApiClient();
-    Logger.info('Successfully initialized server connection and registered workspace');
-
-    // Update status bar with workspace context
-    const workspaceContext = serverManager.getWorkspaceContext();
-    if (workspaceContext) {
-      statusBarManager.setWorkspaceContext(workspaceContext);
-      vscode.window.showInformationMessage(
-        `Gorev: Workspace "${workspaceContext.workspaceName}" registered successfully`
-      );
-    }
-  } catch (error) {
-    Logger.warn('Failed to initialize server connection:', error);
-    apiClient = serverManager.getApiClient(); // Get client anyway for offline mode
-    statusBarManager.setWorkspaceContext(undefined); // No workspace registered
-    vscode.window.showWarningMessage(
-      'Gorev: Could not connect to API server. Please make sure the server is running.'
-    );
+    statusBarManager.setWorkspaceContext(undefined);
+  } else {
+    await connectToServer();
   }
   gorevTreeProvider = new EnhancedGorevTreeProvider(apiClient);
   projeTreeProvider = new ProjeTreeProvider(apiClient);
@@ -185,23 +173,9 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
     });
   }
 
-  // Try to connect to API server
-  try {
-    const health = await apiClient.checkHealth();
-    if (health.healthy) {
-      Logger.info('[Extension] API server is available');
-      // Development modda otomatik test verisi önerisi
-      if (isDevelopment) {
-        offerTestDataSeeding(apiClient);
-      }
-    } else {
-      Logger.warn(`[Extension] API server is not healthy: ${health.status ?? 'no status'}`);
-    }
-  } catch (error) {
-    Logger.error('[Extension] Failed to connect to API server:', error);
-    vscode.window.showWarningMessage(
-      'Gorev API server is not running. Please start the server with: ./gorev serve --api-port 5082'
-    );
+  // Try to connect to API server; a test host has none to connect to
+  if (!isTestHost) {
+    await checkServerIsAvailable(isDevelopment);
   }
 
   // Set up refresh interval with RefreshManager
@@ -502,6 +476,58 @@ export async function deactivate() {
     aiStatusBar.dispose();
   }
 }
+/**
+ * Starts or reaches the server, registers the workspace with it and tells
+ * the user how it went; the client is kept for the offline mode on failure
+ */
+async function connectToServer(): Promise<void> {
+  try {
+    await serverManager.initialize();
+    apiClient = serverManager.getApiClient();
+    Logger.info('Successfully initialized server connection and registered workspace');
+
+    // Update status bar with workspace context
+    const workspaceContext = serverManager.getWorkspaceContext();
+    if (workspaceContext) {
+      statusBarManager.setWorkspaceContext(workspaceContext);
+      vscode.window.showInformationMessage(
+        `Gorev: Workspace "${workspaceContext.workspaceName}" registered successfully`
+      );
+    }
+  } catch (error) {
+    Logger.warn('Failed to initialize server connection:', error);
+    apiClient = serverManager.getApiClient(); // Get client anyway for offline mode
+    statusBarManager.setWorkspaceContext(undefined); // No workspace registered
+    vscode.window.showWarningMessage(
+      'Gorev: Could not connect to API server. Please make sure the server is running.'
+    );
+  }
+}
+
+/**
+ * Checks that the server is healthy once the views are up, and warns the
+ * user when it is not
+ */
+async function checkServerIsAvailable(isDevelopment: boolean): Promise<void> {
+  try {
+    const health = await apiClient.checkHealth();
+    if (health.healthy) {
+      Logger.info('[Extension] API server is available');
+      // Development modda otomatik test verisi önerisi
+      if (isDevelopment) {
+        offerTestDataSeeding(apiClient);
+      }
+    } else {
+      Logger.warn(`[Extension] API server is not healthy: ${health.status ?? 'no status'}`);
+    }
+  } catch (error) {
+    Logger.error('[Extension] Failed to connect to API server:', error);
+    vscode.window.showWarningMessage(
+      'Gorev API server is not running. Please start the server with: ./gorev serve --api-port 5082'
+    );
+  }
+}
+
 /**
  * Offers to seed test data into an empty workspace, two seconds after the
  * server became available

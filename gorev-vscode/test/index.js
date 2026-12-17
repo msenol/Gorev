@@ -3,21 +3,35 @@ const fs = require('fs');
 const vscode = require('vscode');
 
 const EXTENSION_ID = `${require('../package.json').publisher}.${require('../package.json').name}`;
-// The extension tries to start its server before it finishes activating
 const ACTIVATION_TIMEOUT_MS = 30000;
 const POLL_INTERVAL_MS = 200;
 
 /**
- * The extension under test activates in the host once the workbench has
- * started, and reports its startup (no server is running here) with
- * notifications and command registrations. The tests stub those, so the
- * activation has to finish before the first test runs.
+ * Waits for the extension under test to finish activating. In the test host
+ * it registers its commands and views without starting or reaching a server
+ * (ExtensionMode.Test), and the tests stub that vscode API, so the activation
+ * has to be over before the first one runs.
+ *
+ * The host activates the extension on startup; `activate()` from here would
+ * run it a second time and fail with "command already exists", so the runner
+ * watches `isActive` instead. A host without the extension, or an activation
+ * that does not finish in time, fails the run rather than the first test.
  */
 async function waitForActivation() {
   const extension = vscode.extensions.getExtension(EXTENSION_ID);
+  if (!extension) {
+    throw new Error(`The extension ${EXTENSION_ID} is not loaded in the test host`);
+  }
+
   const deadline = Date.now() + ACTIVATION_TIMEOUT_MS;
-  while (extension && !extension.isActive && Date.now() < deadline) {
+  while (!extension.isActive && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+  }
+
+  if (!extension.isActive) {
+    throw new Error(
+      `The extension ${EXTENSION_ID} did not activate within ${ACTIVATION_TIMEOUT_MS} ms`
+    );
   }
 }
 
