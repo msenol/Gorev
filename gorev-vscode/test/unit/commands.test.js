@@ -99,6 +99,48 @@ suite('Commands Test Suite', () => {
     });
   });
 
+  suite('registerCommands', () => {
+    test('keeps the disposable of every command in the subscriptions of the context', () => {
+      const fresh = helper.createMockContext();
+      const before = vscode.commands.registerCommand.callCount;
+
+      registerCommands(fresh, client, providers);
+
+      const registered = vscode.commands.registerCommand.callCount - before;
+      assert.strictEqual(fresh.subscriptions.length, registered);
+      assert(fresh.subscriptions.every((disposable) => typeof disposable.dispose === 'function'));
+    });
+
+    test('registers the filter commands only when the providers have a filter toolbar', () => {
+      const withToolbar = helper.captureCommands();
+      registerCommands(helper.createMockContext(), client, providers);
+      const withoutToolbar = helper.captureCommands();
+      registerCommands(helper.createMockContext(), client, {
+        ...providers,
+        filterToolbar: undefined,
+      });
+
+      assert.deepStrictEqual(
+        [...withToolbar.keys()].filter((id) => !withoutToolbar.has(id)),
+        [
+          'gorev.showSearchInput',
+          'gorev.showFilterMenu',
+          'gorev.showFilterProfiles',
+          'gorev.clearAllFilters',
+          'gorev.toggleAllProjects',
+          'gorev.filterOverdue',
+          'gorev.filterDueToday',
+          'gorev.filterDueThisWeek',
+          'gorev.filterHighPriority',
+          'gorev.filterActiveProject',
+          'gorev.filterByTag',
+        ]
+      );
+      // Everything else is registered either way
+      assert([...withoutToolbar.keys()].every((id) => withToolbar.has(id)));
+    });
+  });
+
   // The commands of the manifest and the extension have to match in both
   // directions, checked against what the test host registered when it
   // activated the extension for real
@@ -158,6 +200,129 @@ suite('Commands Test Suite', () => {
         [ENGLISH['error.showSummaryFailed'].replace('{0}', 'down')],
       ]);
       assert(vscode.window.createWebviewPanel.notCalled);
+    });
+  });
+
+  suite('the summary dashboard', () => {
+    /** Shows the summary the server sends as `data` and returns the HTML of the panel */
+    async function dashboard(data) {
+      helper.stubConnected(client);
+      mockAxios.onGet('/summary').reply(200, { success: true, data });
+      await commands.get('gorev.showSummary')();
+      return panel.webview.html;
+    }
+
+    test('escapes what the server sends', async () => {
+      const definition = 'Sites <b>for</b> everyone & friends';
+      const html = await dashboard({
+        ...SUMMARY,
+        active_project: { name: '<Web> & "Co"', definition },
+        recent_tasks: [
+          { id: 'a', title: '<script>alert(1)</script>', status: 'beklemede', priority: 'orta' },
+          { id: 'b', baslik: 'Görev <b>', status: 'devam_ediyor', priority: 'yuksek' },
+          { id: 'c', status: 'tamamlandi', priority: 'dusuk' },
+        ],
+      });
+
+      for (const escaped of [
+        '&lt;Web&gt; &amp; &quot;Co&quot;',
+        'Sites &lt;b&gt;for&lt;/b&gt; everyone &amp; friends...',
+        '&lt;script&gt;alert(1)&lt;/script&gt;',
+        'Görev &lt;b&gt;',
+        'Untitled',
+      ]) {
+        assert(html.includes(escaped), `not in the dashboard: ${escaped}`);
+      }
+      assert(!html.includes('<script>alert(1)'));
+    });
+
+    test('shows the icon of the status and the badge of the priority, Turkish or English', async () => {
+      const html = await dashboard({
+        recent_tasks: [
+          { id: 'a', title: 'done', status: 'tamamlandi', priority: 'yuksek' },
+          { id: 'b', title: 'going', status: 'in_progress', priority: 'medium' },
+          { id: 'c', title: 'waiting', status: 'beklemede', priority: 'dusuk' },
+          { id: 'd', title: 'pending', status: 'pending', priority: 'low' },
+        ],
+      });
+
+      for (const fragment of [
+        'task-status tamamlandi">✅',
+        'task-status in_progress">🔄',
+        'task-status beklemede">⏳',
+        'task-status pending">⏳',
+        'task-priority yuksek">High',
+        'task-priority medium">Medium',
+        'task-priority dusuk">Low',
+        'task-priority low">Low',
+      ]) {
+        assert(html.includes(fragment), `not in the dashboard: ${fragment}`);
+      }
+    });
+
+    test('sizes the status bar by the share of each status', async () => {
+      const html = await dashboard({
+        status_counts: { pending: 5, in_progress: 2, completed: 5 },
+      });
+      const widths = [...html.matchAll(/status-segment [a-z-]+" style="width: ([\d.]+)%"/g)].map(
+        (m) => m[1]
+      );
+
+      assert.deepStrictEqual(widths, [
+        '41.66666666666667',
+        '16.666666666666664',
+        '41.66666666666667',
+      ]);
+      assert.deepStrictEqual(
+        [...html.matchAll(/legend-count">(\d+)</g)].map((m) => m[1]),
+        ['5', '2', '5']
+      );
+    });
+
+    test('leaves the status bar empty without tasks', async () => {
+      const html = await dashboard({});
+
+      const widths = [...html.matchAll(/status-segment [a-z-]+" style="width: ([\d.]+)%"/g)].map(
+        (m) => m[1]
+      );
+      assert.deepStrictEqual(widths, ['0', '0', '0']);
+      assert(html.includes('<div class="stat-value">0%</div>'));
+    });
+
+    test('counts the tasks by due date', async () => {
+      const html = await dashboard({
+        due_date_summary: { overdue: 3, due_today: 0, due_this_week: 12 },
+      });
+
+      const counts = [
+        ...html.matchAll(/due-count">(\d+)<\/div>\s*<div class="due-label">([^<]+)</g),
+      ].map((m) => [m[2], m[1]]);
+      assert.deepStrictEqual(counts, [
+        [TestHelper.ENGLISH['summary.overdue'], '3'],
+        [TestHelper.ENGLISH['summary.dueToday'], '0'],
+        [TestHelper.ENGLISH['summary.dueThisWeek'], '12'],
+      ]);
+    });
+
+    test('names the active project with the start of its definition', async () => {
+      const definition = 'd'.repeat(120);
+      const html = await dashboard({ active_project: { name: 'Web', definition } });
+
+      assert(html.includes('<div class="project-name">Web</div>'));
+      assert(html.includes(`<div class="project-desc">${'d'.repeat(100)}...</div>`));
+      assert(!html.includes(definition));
+    });
+
+    test('says so when there is no project, no urgent task and no recent task', async () => {
+      const html = await dashboard({});
+
+      for (const key of [
+        'summary.noActiveProject',
+        'summary.noHighPriorityTasks',
+        'summary.noTasks',
+      ]) {
+        assert(html.includes(`<div class="empty-state">${TestHelper.ENGLISH[key]}</div>`), key);
+      }
     });
   });
 
