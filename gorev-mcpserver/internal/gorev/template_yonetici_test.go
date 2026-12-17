@@ -95,10 +95,14 @@ func TestTemplateAliasVeDilIleGetir(t *testing.T) {
 	}
 
 	// By the alias in its language, active or not; a template without a language is Turkish
-	for template, language := range map[string]string{active.ID: "tr", inactive.ID: "en", plain.ID: ""} {
-		found, err := vy.TemplateAliasVeDilIleGetir(ctx, templateAlias(t, vy, template), language)
+	for _, template := range []*GorevTemplate{active, inactive, plain} {
+		language := template.LanguageCode
+		if template == plain {
+			language = ""
+		}
+		found, err := vy.TemplateAliasVeDilIleGetir(ctx, template.Alias, language)
 		require.NoError(t, err)
-		require.Equal(t, template, found.ID)
+		require.Equal(t, template.ID, found.ID)
 	}
 
 	// Another language, or another alias, finds nothing
@@ -113,13 +117,4 @@ func TestTemplateAliasVeDilIleGetir(t *testing.T) {
 	require.Equal(t, active.ID, found.ID)
 	_, err = vy.TemplateAliasIleGetir(i18n.WithLanguage(ctx, "en"), "arama")
 	require.Error(t, err)
-}
-
-// templateAlias returns the alias of the template with the ID
-func templateAlias(t *testing.T, vy *VeriYonetici, id string) string {
-	t.Helper()
-
-	template, err := vy.TemplateGetir(context.Background(), id)
-	require.NoError(t, err)
-	return template.Alias
 }

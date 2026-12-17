@@ -119,22 +119,6 @@ func DefaultImportOptions(filePath string) ImportOptions {
 	}
 }
 
-// InvalidInputError reports options or a file that an export or an import cannot
-// work with, such as a path that is missing or a format that is unknown. The fault
-// is the caller's: the REST API answers it with 400.
-type InvalidInputError struct {
-	Message string
-}
-
-func (e *InvalidInputError) Error() string {
-	return e.Message
-}
-
-// invalidInput reports a caller's mistake in the language of the server
-func invalidInput(key string, data map[string]interface{}) error {
-	return &InvalidInputError{Message: i18n.T(key, data)}
-}
-
 // DateRange represents a date range for filtering
 type DateRange struct {
 	From *time.Time `json:"from,omitempty"`
