@@ -1,6 +1,6 @@
 const assert = require('assert');
 const TestHelper = require('../utils/testHelper');
-const { debounce, debounceRefresh, debounceConfig } = require('../../dist/utils/debounce');
+const { debounceRefresh, debounceConfig } = require('../../dist/utils/debounce');
 
 const DELAY = 500;
 const RESULT = 'refreshed';
@@ -25,9 +25,9 @@ suite('Debounce Test Suite', () => {
     helper.cleanup();
   });
 
-  suite('debounce (trailing)', () => {
+  suite('debounceRefresh (trailing edge, at the latest after three times the delay)', () => {
     test('runs the function once with the last arguments after the delay', async () => {
-      const debounced = debounce(func, { delay: DELAY });
+      const debounced = debounceRefresh(func, DELAY);
       const promise = debounced('a');
       debounced('b', 1);
 
@@ -42,13 +42,13 @@ suite('Debounce Test Suite', () => {
     });
 
     test('resolves with the return value of the function', async () => {
-      const promise = debounce(func, { delay: DELAY })('a');
+      const promise = debounceRefresh(func, DELAY)('a');
       clock.tick(DELAY);
       assert.strictEqual(await promise, RESULT);
     });
 
     test('calls during the wait do not start a new wait', async () => {
-      const debounced = debounce(func, { delay: DELAY });
+      const debounced = debounceRefresh(func, DELAY);
       const first = debounced('a');
       clock.tick(400);
       const second = debounced('b');
@@ -62,7 +62,7 @@ suite('Debounce Test Suite', () => {
     });
 
     test('starts a new cycle after the function ran', async () => {
-      const debounced = debounce(func, { delay: DELAY });
+      const debounced = debounceRefresh(func, DELAY);
       const first = debounced('a');
       clock.tick(DELAY);
       await first;
@@ -75,19 +75,16 @@ suite('Debounce Test Suite', () => {
     });
 
     test('rejects when the function throws', async () => {
-      const failing = debounce(
-        () => {
-          throw new Error('refresh failed');
-        },
-        { delay: DELAY }
-      );
+      const failing = debounceRefresh(() => {
+        throw new Error('refresh failed');
+      }, DELAY);
       const promise = failing();
       clock.tick(DELAY);
       await assert.rejects(promise, /refresh failed/);
     });
 
     test('runs the function within maxWait even while calls keep coming', async () => {
-      const debounced = debounce(func, { delay: DELAY, maxWait: 3 * DELAY });
+      const debounced = debounceRefresh(func, DELAY);
       const promise = debounced(0);
 
       for (let i = 1; i <= 14; i++) {
@@ -103,7 +100,7 @@ suite('Debounce Test Suite', () => {
     });
 
     test('cancel() drops the pending call and rejects its promise', async () => {
-      const debounced = debounce(func, { delay: DELAY });
+      const debounced = debounceRefresh(func, DELAY);
       const promise = debounced('a');
       debounced.cancel();
 
@@ -114,7 +111,7 @@ suite('Debounce Test Suite', () => {
     });
 
     test('flush() runs the pending call now and resolves its promise', async () => {
-      const debounced = debounce(func, { delay: DELAY, maxWait: 3 * DELAY });
+      const debounced = debounceRefresh(func, DELAY);
       const promise = debounced('a');
       clock.tick(100);
 
@@ -128,9 +125,9 @@ suite('Debounce Test Suite', () => {
     });
   });
 
-  suite('debounce (immediate)', () => {
+  suite('debounceConfig (immediate edge, with a wait)', () => {
     test('runs the function right away and resolves with its result', async () => {
-      const debounced = debounce(func, { delay: DELAY, immediate: true });
+      const debounced = debounceConfig(func, DELAY);
       const promise = debounced('a');
 
       assert.deepStrictEqual(calls, [['a']]);
@@ -138,19 +135,16 @@ suite('Debounce Test Suite', () => {
     });
 
     test('resolves with undefined when the function returns nothing', async () => {
-      const debounced = debounce(
-        () => {
-          calls.push('ran');
-        },
-        { delay: DELAY, immediate: true }
-      );
+      const debounced = debounceConfig(() => {
+        calls.push('ran');
+      }, DELAY);
 
       assert.strictEqual(await debounced(), undefined);
       assert.deepStrictEqual(calls, ['ran']);
     });
 
     test('does not run the function again for calls within the delay', async () => {
-      const debounced = debounce(func, { delay: DELAY, immediate: true });
+      const debounced = debounceConfig(func, DELAY);
       debounced('a');
       debounced('b');
 
@@ -159,7 +153,7 @@ suite('Debounce Test Suite', () => {
     });
 
     test('runs the function again for the calls made during the wait', async () => {
-      const debounced = debounce(func, { delay: DELAY, immediate: true });
+      const debounced = debounceConfig(func, DELAY);
       debounced('a');
       const trailing = debounced('b');
 
@@ -169,43 +163,12 @@ suite('Debounce Test Suite', () => {
     });
 
     test('runs the function again on the next call after the delay', async () => {
-      const debounced = debounce(func, { delay: DELAY, immediate: true });
+      const debounced = debounceConfig(func, DELAY);
       debounced('a');
       clock.tick(DELAY + 1);
       debounced('b');
 
       assert.deepStrictEqual(calls, [['a'], ['b']]);
-    });
-  });
-
-  suite('debounceRefresh', () => {
-    test('waits for the delay and runs at the latest after three times the delay', async () => {
-      const debounced = debounceRefresh(func, DELAY);
-      const promise = debounced('a');
-
-      clock.tick(DELAY);
-      await promise;
-      assert.deepStrictEqual(calls, [['a']]);
-
-      const steady = debounceRefresh(func, DELAY);
-      const steadyPromise = steady(0);
-      for (let i = 1; i <= 14; i++) {
-        clock.tick(100);
-        steady(i);
-      }
-      clock.tick(100);
-      await steadyPromise;
-      assert.deepStrictEqual(calls, [['a'], [14]]);
-    });
-  });
-
-  suite('debounceConfig', () => {
-    test('runs the function immediately', async () => {
-      const debounced = debounceConfig(func, DELAY);
-      const promise = debounced('a');
-
-      assert.deepStrictEqual(calls, [['a']]);
-      assert.strictEqual(await promise, RESULT);
     });
   });
 });

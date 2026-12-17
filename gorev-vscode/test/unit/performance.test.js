@@ -13,8 +13,8 @@ function loadPerformance(helper) {
   delete require.cache[loggerPath];
   delete require.cache[performancePath];
   const channels = helper.fakeOutputChannels();
-  const { Logger, LogLevel } = require(loggerPath);
-  Logger.setLogLevel(LogLevel.Debug);
+  const { Logger } = require(loggerPath);
+  Logger.setLogLevel(0); // the debug level, the most verbose one
   return { measureAsync: require(performancePath).measureAsync, channel: channels[0] };
 }
 

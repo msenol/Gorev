@@ -7,7 +7,7 @@ import { t } from '../utils/l10n';
  * One shape serves the three steps because the webview script reads the
  * fields by name.
  */
-export interface ImportSummary {
+interface ImportSummary {
   totalTasks: number;
   totalProjects: number;
   warnings: string[];
@@ -49,7 +49,7 @@ function incomingName(incoming: unknown): string | undefined {
 }
 
 /** One readable line for a conflict: its type, the incoming item and what happens to it */
-export function describeConflict(conflict: ImportConflict): string {
+function describeConflict(conflict: ImportConflict): string {
   // A type or resolution the extension does not know is shown as the server sends it
   const type = t(CONFLICT_TYPE_KEYS[conflict.type] ?? conflict.type);
   const resolution = t(CONFLICT_RESOLUTION_KEYS[conflict.resolution] ?? conflict.resolution);

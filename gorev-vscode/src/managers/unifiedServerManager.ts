@@ -22,7 +22,7 @@ import { ApiClient } from '../api/client';
 import { Logger } from '../utils/logger';
 import { WorkspaceContext, WorkspaceInfo } from '../models/workspace';
 
-export interface ServerStatus {
+interface ServerStatus {
   connected: boolean;
   workspaceRegistered: boolean;
   lastHealthCheck?: Date;

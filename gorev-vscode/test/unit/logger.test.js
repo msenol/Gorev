@@ -4,6 +4,10 @@ const TestHelper = require('../utils/testHelper');
 
 const loggerPath = require.resolve('../../dist/utils/logger');
 
+// The logger's levels, Debug being the most verbose and Error the least
+const LEVEL_DEBUG = 0;
+const LEVEL_ERROR = 3;
+
 // Logger creates its output channel when the module is evaluated, so the
 // module is loaded again with the channel captured to see what it writes.
 function loadLogger(helper) {
@@ -17,11 +21,10 @@ suite('Logger Test Suite', () => {
   let helper;
   let channel;
   let Logger;
-  let LogLevel;
 
   setup(() => {
     helper = new TestHelper();
-    ({ Logger, LogLevel, channel } = loadLogger(helper));
+    ({ Logger, channel } = loadLogger(helper));
   });
 
   teardown(() => {
@@ -80,7 +83,7 @@ suite('Logger Test Suite', () => {
   });
 
   test('logs debug messages once the level is Debug', () => {
-    Logger.setLogLevel(LogLevel.Debug);
+    Logger.setLogLevel(LEVEL_DEBUG);
     Logger.debug('d');
 
     assert(channel.appendLine.calledOnce);
@@ -88,7 +91,7 @@ suite('Logger Test Suite', () => {
   });
 
   test('logs only errors at the Error level', () => {
-    Logger.setLogLevel(LogLevel.Error);
+    Logger.setLogLevel(LEVEL_ERROR);
     Logger.info('i');
     Logger.warn('w');
     Logger.error('e');

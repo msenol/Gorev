@@ -157,7 +157,7 @@ export class TemplateTreeProvider
   }
 }
 
-export class TemplateCategoryItem extends vscode.TreeItem {
+class TemplateCategoryItem extends vscode.TreeItem {
   constructor(
     public readonly category: TemplateKategori,
     public readonly count: number

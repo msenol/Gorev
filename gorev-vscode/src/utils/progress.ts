@@ -10,7 +10,7 @@ export function stepShare(total: number): number {
   return 100 / total;
 }
 
-export interface ProgressStage {
+interface ProgressStage {
   message: string;
   /** How much of the bar this stage gets in relation to the others (default 1) */
   weight?: number;

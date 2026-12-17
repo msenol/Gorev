@@ -7,7 +7,7 @@ import { Logger } from './logger';
  * Enhanced L10n manager for Gorev VS Code extension
  * Provides robust localization with proper fallback mechanisms
  */
-export class L10nManager {
+class L10nManager {
   private static instance: L10nManager;
   private initialized = false;
   private bundles: Map<string, Record<string, string>> = new Map();

@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 
-export enum LogLevel {
+enum LogLevel {
   Debug = 0,
   Info = 1,
   Warning = 2,

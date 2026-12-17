@@ -5,7 +5,7 @@ import { RefreshManager, RefreshReason, RefreshTarget, RefreshPriority } from '.
 /**
  * WebSocket change event types
  */
-export enum ChangeEventType {
+enum ChangeEventType {
   TASK_CREATED = 'task_created',
   TASK_UPDATED = 'task_updated',
   TASK_DELETED = 'task_deleted',
@@ -19,7 +19,7 @@ export enum ChangeEventType {
 /**
  * WebSocket change event structure
  */
-export interface ChangeEvent {
+interface ChangeEvent {
   type: ChangeEventType;
   workspace_id: string;
   entity_id?: string;

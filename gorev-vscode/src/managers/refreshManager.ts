@@ -30,7 +30,7 @@ export enum RefreshPriority {
   REALTIME = 4, // WebSocket real-time updates (highest priority)
 }
 
-export interface RefreshRequest {
+interface RefreshRequest {
   id: string;
   reason: RefreshReason;
   priority: RefreshPriority;
@@ -53,7 +53,7 @@ export interface RefreshProvider {
   supportsTarget(target: RefreshTarget): boolean;
 }
 
-export interface RefreshStats {
+interface RefreshStats {
   totalRequests: number;
   processedRequests: number;
   deduplicatedRequests: number;

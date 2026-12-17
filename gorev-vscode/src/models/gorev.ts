@@ -22,11 +22,6 @@ export interface Gorev extends Timestamp {
   bu_goreve_bagimli_sayisi?: number; // Number of tasks that depend on this task
 }
 
-export interface GorevDetay extends Gorev {
-  proje_isim: string;
-  bagimliliklar?: Bagimlilik[];
-}
-
 export interface GorevHiyerarsi {
   gorev: Gorev;
   parent_tasks: Gorev[]; // Backend sends "parent_tasks" not "ust_gorevler"

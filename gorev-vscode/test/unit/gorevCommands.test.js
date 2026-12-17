@@ -9,7 +9,6 @@ const { COMMANDS } = require('../../dist/utils/constants');
 const { registerGorevCommands } = require('../../dist/commands/gorevCommands');
 const { TaskDetailPanel } = require('../../dist/ui/taskDetailPanel');
 const { GorevTreeItem } = require('../../dist/providers/gorevTreeProvider');
-const { mapApiTaskToTask } = require('../../dist/api/client');
 
 const TASK = TestHelper.apiTask('t1', { title: 'Release notes', project_id: 'p1' });
 const OTHER_PROJECT_TASK = TestHelper.apiTask('t2', {
@@ -23,9 +22,12 @@ const COMPLETED_TASK = TestHelper.apiTask('t4', {
   status: 'tamamlandi',
 });
 
-/** The tree item of a task the server sent, mapped the way the client maps it */
-function treeItem(task = TASK) {
-  return new GorevTreeItem(mapApiTaskToTask(task));
+/** The tree item of a task the server sent, in the shape of the model */
+function treeItem(apiTask = TASK) {
+  const { id, title, project_id, status } = apiTask;
+  return new GorevTreeItem(
+    TestHelper.gorev(id, { baslik: title, proje_id: project_id, durum: status })
+  );
 }
 
 suite('GorevCommands Test Suite', () => {

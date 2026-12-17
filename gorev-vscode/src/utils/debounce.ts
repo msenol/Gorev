@@ -3,7 +3,7 @@
  * Prevents rapid successive calls to expensive operations
  */
 
-export interface DebounceOptions {
+interface DebounceOptions {
   delay?: number;
   immediate?: boolean;
   maxWait?: number;
@@ -28,7 +28,7 @@ interface PendingCall<T> {
  * @param func Function to debounce
  * @param options Debounce configuration
  */
-export function debounce<T extends (...args: never[]) => unknown>(
+function debounce<T extends (...args: never[]) => unknown>(
   func: T,
   options: DebounceOptions = {}
 ): DebouncedFunction<T> {

@@ -5,13 +5,10 @@ const { ProjeTreeProvider, ProjeTreeItem } = require('../../dist/providers/proje
 const {
   TemplateTreeProvider,
   TemplateTreeItem,
-  TemplateCategoryItem,
 } = require('../../dist/providers/templateTreeProvider');
 const {
   EnhancedGorevTreeProvider,
-  GroupTreeViewItem,
   TaskTreeViewItem,
-  EmptyTreeViewItem,
 } = require('../../dist/providers/enhancedGorevTreeProvider');
 const { GorevTreeItem } = require('../../dist/providers/gorevTreeProvider');
 const { DragDataType } = require('../../dist/utils/dragDropTypes');
@@ -178,7 +175,7 @@ suite('TreeProviders Test Suite', () => {
       const categories = await provider.getChildren();
 
       assert.strictEqual(categories.length, 1);
-      assert(categories[0] instanceof TemplateCategoryItem);
+      assert.strictEqual(categories[0].collapsibleState, vscode.TreeItemCollapsibleState.Expanded);
       assert.strictEqual(categories[0].label, 'Bug');
       const templates = await provider.getChildren(categories[0]);
 
@@ -252,7 +249,7 @@ suite('TreeProviders Test Suite', () => {
       const items = await provider.getChildren();
 
       assert.strictEqual(items.length, 1);
-      assert(items[0] instanceof EmptyTreeViewItem);
+      assert.strictEqual(items[0].contextValue, 'empty');
       assert.strictEqual(items[0].label, ENGLISH['enhancedTree.notConnected']);
       assert.strictEqual(mockAxios.history.get.length, 0);
     });
@@ -269,7 +266,7 @@ suite('TreeProviders Test Suite', () => {
         ['Devam Ediyor', 'Beklemede']
       );
       items.forEach((item) => {
-        assert(item instanceof GroupTreeViewItem);
+        assert(/^group:/.test(item.contextValue), `${item.label} is a group`);
         assert.strictEqual(item.collapsibleState, vscode.TreeItemCollapsibleState.Expanded);
       });
       assert.strictEqual(items[0].description, '2 2 görev');

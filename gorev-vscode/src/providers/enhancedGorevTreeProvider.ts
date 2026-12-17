@@ -940,7 +940,7 @@ export class EnhancedGorevTreeProvider
 /**
  * Grup TreeView item'ı
  */
-export class GroupTreeViewItem extends vscode.TreeItem {
+class GroupTreeViewItem extends vscode.TreeItem {
   type = TreeItemType.Group;
 
   constructor(
@@ -1344,7 +1344,7 @@ export class TaskTreeViewItem extends vscode.TreeItem {
 /**
  * Boş durum TreeView item'ı
  */
-export class EmptyTreeViewItem extends vscode.TreeItem {
+class EmptyTreeViewItem extends vscode.TreeItem {
   type = TreeItemType.Empty;
 
   constructor(message: string) {
@@ -1357,4 +1357,4 @@ export class EmptyTreeViewItem extends vscode.TreeItem {
 /**
  * Enhanced TreeView item türleri
  */
-export type EnhancedTreeViewItem = GroupTreeViewItem | TaskTreeViewItem | EmptyTreeViewItem;
+type EnhancedTreeViewItem = GroupTreeViewItem | TaskTreeViewItem | EmptyTreeViewItem;

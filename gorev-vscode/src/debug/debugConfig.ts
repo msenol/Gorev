@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
 
-export interface DebugConfig {
+interface DebugConfig {
   useDebugWrapper: boolean;
   debugLogPath: string;
   serverTimeout: number;

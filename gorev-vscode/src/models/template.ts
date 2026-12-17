@@ -14,7 +14,7 @@ export interface GorevTemplate {
   aktif: boolean;
 }
 
-export interface TemplateAlan {
+interface TemplateAlan {
   isim: string;
   tur: 'metin' | 'sayi' | 'tarih' | 'secim';
   zorunlu: boolean;

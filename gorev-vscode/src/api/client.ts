@@ -10,7 +10,7 @@ import {
 } from '../models/workspace';
 import { Bagimlilik, GorevDurum } from '../models/gorev';
 
-export interface ApiResponse<T = unknown> {
+interface ApiResponse<T = unknown> {
   data: T;
   success: boolean;
   message?: string;
@@ -83,7 +83,7 @@ interface ApiDependency {
 }
 
 // Map API task (English fields) to frontend Task (Turkish fields)
-export function mapApiTaskToTask(apiTask: ApiTask): Task {
+function mapApiTaskToTask(apiTask: ApiTask): Task {
   return {
     id: apiTask.id,
     baslik: apiTask.title,
@@ -145,12 +145,12 @@ export interface TemplateField {
   description?: string;
 }
 
-export interface CreateTaskFromTemplateRequest {
+interface CreateTaskFromTemplateRequest {
   template_id: string;
   degerler: Record<string, string>;
 }
 
-export interface TaskFilter {
+interface TaskFilter {
   durum?: string;
   oncelik?: string;
   proje_id?: string;
@@ -162,7 +162,7 @@ export interface TaskFilter {
   tum_projeler?: boolean;
 }
 
-export interface SubtaskData {
+interface SubtaskData {
   baslik: string;
   aciklama?: string;
   oncelik?: string;
@@ -171,7 +171,7 @@ export interface SubtaskData {
 }
 
 // API response from backend (uses English field names)
-export interface ApiTaskHierarchy {
+interface ApiTaskHierarchy {
   gorev: ApiTask;
   parent_tasks: ApiTask[];
   total_subtasks: number;
@@ -182,7 +182,7 @@ export interface ApiTaskHierarchy {
 }
 
 // Frontend model (uses Turkish field names for consistency)
-export interface TaskHierarchy {
+interface TaskHierarchy {
   gorev: Task;
   parent_tasks: Task[];
   total_subtasks: number;
@@ -192,13 +192,13 @@ export interface TaskHierarchy {
   progress_percentage: number;
 }
 
-export interface DependencyRequest {
+interface DependencyRequest {
   kaynak_id: string;
   baglanti_tipi?: string;
 }
 
 // Dependency info returned from backend
-export interface DependencyInfo {
+interface DependencyInfo {
   source_id: string;
   target_id: string;
   connection_type: string;
@@ -228,7 +228,7 @@ export interface ImportRequest {
 }
 
 /** Answer of POST /export: where the file was written and what it holds */
-export interface ExportResult {
+interface ExportResult {
   path: string;
   format: 'json' | 'csv';
   tasks: number;

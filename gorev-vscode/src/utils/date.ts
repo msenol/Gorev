@@ -41,7 +41,7 @@ export function daysUntilDue(sonTarih: string): number {
   return calendarDay(parseDueDate(sonTarih)) - calendarDay(startOfToday());
 }
 
-export type DueDateBucket = 'overdue' | 'today' | 'tomorrow' | 'this-week' | 'later';
+type DueDateBucket = 'overdue' | 'today' | 'tomorrow' | 'this-week' | 'later';
 
 /** A task due within this many days counts as due soon, the seventh day included */
 export const DUE_SOON_DAYS = 7;
