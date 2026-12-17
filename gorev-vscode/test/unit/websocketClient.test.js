@@ -24,17 +24,13 @@ function nextCall(stub) {
 
 /**
  * Waits for the line to reach the output channel the given number of
- * times, up to five seconds: the client's socket is its own, so what the
- * client writes is all a test can await for its connection
+ * times: the client's socket is its own, so what the client writes is all
+ * a test can await for its connection
  */
 async function waitForLine(channel, line, times = 1) {
   const written = () => channel.lines.filter((written) => written === line).length;
-  const deadline = Date.now() + 5000;
-  while (written() < times && Date.now() < deadline) {
-    await TestHelper.settle();
-  }
-  assert(
-    written() >= times,
+  await TestHelper.waitFor(
+    () => written() >= times,
     `${line} was written ${written()} times, not ${times}: ${channel.lines}`
   );
 }

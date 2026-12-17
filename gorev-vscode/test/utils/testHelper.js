@@ -18,6 +18,22 @@ class TestHelper {
   }
 
   /**
+   * Wait for `condition` to hold, up to five seconds, letting the work of
+   * the extension host finish in between: for what shows only in time (a
+   * socket, a process) and that nothing lets a test await. The bound counts
+   * on its own clock, so it holds under fake timers too.
+   */
+  static async waitFor(condition, message) {
+    const deadline = process.hrtime.bigint() + 5_000_000_000n;
+    while (!condition() && process.hrtime.bigint() < deadline) {
+      await TestHelper.settle();
+    }
+    if (!condition()) {
+      throw new Error(message);
+    }
+  }
+
+  /**
    * A task in the shape the REST server sends it (English field names),
    * with the given id and the given fields replaced.
    */
@@ -115,9 +131,12 @@ class TestHelper {
     const ApiClient = clientModule.ApiClient;
 
     const client = new ApiClient('http://localhost:5082');
-    const mockAxios = new MockAdapter(client.axiosInstance);
+    return { client, mockAxios: this.mockApi(client) };
+  }
 
-    return { client, mockAxios };
+  /** Answer the REST calls a client of the extension makes from now on */
+  mockApi(client) {
+    return new MockAdapter(client.axiosInstance);
   }
 
   /**
