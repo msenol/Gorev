@@ -5,6 +5,7 @@ import { EnhancedGorevTreeProvider } from './providers/enhancedGorevTreeProvider
 import { ProjeTreeProvider } from './providers/projeTreeProvider';
 import { TemplateTreeProvider } from './providers/templateTreeProvider';
 import { registerCommands } from './commands';
+import { registerMCPDebugCommands } from './commands/mcpDebugCommands';
 import { StatusBarManager } from './ui/statusBar';
 import { FilterToolbar } from './ui/filterToolbar';
 import { Logger } from './utils/logger';
@@ -168,6 +169,11 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
     statusBarManager,
     filterToolbar,
   });
+
+  // The MCP debug commands are declared in the manifest for every mode
+  const debugOutputChannel = vscode.window.createOutputChannel('Gorev Debug');
+  context.subscriptions.push(debugOutputChannel);
+  registerMCPDebugCommands(context, debugOutputChannel);
 
   // Register debug commands if in development mode
   if (isDevelopment) {
