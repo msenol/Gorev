@@ -586,8 +586,3 @@ func (iy *IsYonetici) GorevHiyerarsiGetir(ctx context.Context, gorevID string) (
 func (iy *IsYonetici) AltGorevleriGetir(ctx context.Context, parentID string) ([]*Gorev, error) {
 	return iy.veriYonetici.AltGorevleriGetir(ctx, parentID)
 }
-
-// TumAltGorevleriGetir bir görevin tüm alt görev ağacını getirir
-func (iy *IsYonetici) TumAltGorevleriGetir(ctx context.Context, parentID string) ([]*Gorev, error) {
-	return iy.veriYonetici.TumAltGorevleriGetir(ctx, parentID)
-}

@@ -202,15 +202,6 @@ func (m *MockVeriYoneticiAI) AltGorevleriGetir(ctx context.Context, parentID str
 	}
 	return args.Get(0).([]*Gorev), args.Error(1)
 }
-
-func (m *MockVeriYoneticiAI) TumAltGorevleriGetir(ctx context.Context, parentID string) ([]*Gorev, error) {
-	args := m.Called(parentID)
-	if args.Get(0) == nil {
-		return nil, args.Error(1)
-	}
-	return args.Get(0).([]*Gorev), args.Error(1)
-}
-
 func (m *MockVeriYoneticiAI) UstGorevleriGetir(ctx context.Context, gorevID string) ([]*Gorev, error) {
 	args := m.Called(gorevID)
 	if args.Get(0) == nil {

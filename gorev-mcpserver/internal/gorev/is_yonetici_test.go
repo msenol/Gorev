@@ -855,11 +855,6 @@ func (m *MockVeriYonetici) AltGorevleriGetir(ctx context.Context, parentID strin
 	return result, nil
 }
 
-func (m *MockVeriYonetici) TumAltGorevleriGetir(ctx context.Context, parentID string) ([]*Gorev, error) {
-	// Simplified implementation for testing
-	return m.AltGorevleriGetir(ctx, parentID)
-}
-
 func (m *MockVeriYonetici) UstGorevleriGetir(ctx context.Context, gorevID string) ([]*Gorev, error) {
 	var result []*Gorev
 	gorev, ok := m.gorevler[gorevID]

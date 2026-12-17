@@ -39,7 +39,6 @@ type VeriYoneticiInterface interface {
 	TemplatedenGorevOlustur(ctx context.Context, templateID string, degerler map[string]string) (*Gorev, error)
 	VarsayilanTemplateleriOlustur(ctx context.Context) error
 	AltGorevleriGetir(ctx context.Context, parentID string) ([]*Gorev, error)
-	TumAltGorevleriGetir(ctx context.Context, parentID string) ([]*Gorev, error)
 	UstGorevleriGetir(ctx context.Context, gorevID string) ([]*Gorev, error)
 	GorevHiyerarsiGetir(ctx context.Context, gorevID string) (*GorevHiyerarsi, error)
 	ParentIDGuncelle(ctx context.Context, gorevID, yeniParentID string) error

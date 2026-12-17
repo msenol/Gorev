@@ -55,14 +55,6 @@ func TestConcurrentReadsDoNotDeadlock(t *testing.T) {
 			},
 		},
 		{
-			name:      "TumAltGorevleriGetir",
-			wantTasks: 3,
-			check:     assertTagsLoaded,
-			read: func(vy *VeriYonetici, root *Gorev) ([]*Gorev, error) {
-				return vy.TumAltGorevleriGetir(context.Background(), root.ID)
-			},
-		},
-		{
 			name:      "performFTSSearch",
 			wantTasks: 1,
 			check:     assertTagsLoaded,
