@@ -15,23 +15,21 @@ const COMMAND_IDS = [
   'gorev.testConnection',
 ];
 
-/** An output channel that records its lines */
-function fakeOutputChannel(sandbox) {
-  return {
-    show: sandbox.stub(),
-    appendLine: sandbox.stub(),
-    dispose: sandbox.stub(),
-    lines: [],
-  };
-}
-
 suite('MCPDebugCommands Test Suite', () => {
   let helper;
   let sandbox;
   let commands;
   let config;
   let values;
-  let output;
+  /** The output channels the commands created, the first of which is the debug channel */
+  let channels;
+
+  /** The debug output channel, created by the first debug command that writes to it */
+  function output() {
+    assert.strictEqual(channels.length, 1);
+    assert.strictEqual(channels[0].name, 'Gorev Debug');
+    return channels[0];
+  }
 
   function written(name, content = 'log') {
     const file = path.join(logDir, name);
@@ -60,9 +58,8 @@ suite('MCPDebugCommands Test Suite', () => {
       }),
     };
     sandbox.stub(vscode.workspace, 'getConfiguration').returns(config);
-    output = fakeOutputChannel(sandbox);
-    output.appendLine.callsFake((line) => output.lines.push(line));
-    registerMCPDebugCommands(helper.createMockContext(), output);
+    channels = helper.fakeOutputChannels();
+    registerMCPDebugCommands(helper.createMockContext());
   });
 
   teardown(() => {
@@ -71,6 +68,17 @@ suite('MCPDebugCommands Test Suite', () => {
   });
 
   suite('registration', () => {
+    test('creates its output channel only once a command writes to it', async () => {
+      assert.strictEqual(channels.length, 0);
+
+      helper.stubs.showQuickPick.onFirstCall().resolves(undefined);
+      await commands.get('gorev.showDebugLogs')();
+      assert.strictEqual(channels.length, 0);
+
+      await commands.get('gorev.testConnection')();
+      assert.strictEqual(channels.length, 1);
+    });
+
     test('registers the debug commands', () => {
       assert.deepStrictEqual([...commands.keys()].sort(), COMMAND_IDS.slice().sort());
     });
@@ -86,7 +94,7 @@ suite('MCPDebugCommands Test Suite', () => {
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
         [t('mcpDebug.toggleMessage', t('mcpDebug.enabled'))],
       ]);
-      assert(output.lines.includes(`Debug logs will be written to: ${logDir}`));
+      assert(output().lines.includes(`Debug logs will be written to: ${logDir}`));
     });
 
     test('disables the debug mode', async () => {
@@ -98,7 +106,7 @@ suite('MCPDebugCommands Test Suite', () => {
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
         [t('mcpDebug.toggleMessage', t('mcpDebug.disabled'))],
       ]);
-      assert.strictEqual(output.lines.length, 0);
+      assert.strictEqual(channels.length, 0);
     });
   });
 
@@ -188,11 +196,11 @@ suite('MCPDebugCommands Test Suite', () => {
     test('asks for the server path when none is configured', async () => {
       await commands.get('gorev.testConnection')();
 
-      assert(output.show.calledOnce);
-      assert.strictEqual(output.lines.length, 3);
-      assert.strictEqual(output.lines[0], t('mcpDebug.testingConnection'));
-      assert(output.lines[1].startsWith('Time: '));
-      assert.strictEqual(output.lines[2], t('mcpDebug.noServerPath'));
+      assert(output().show.calledOnce);
+      assert.strictEqual(output().lines.length, 3);
+      assert.strictEqual(output().lines[0], t('mcpDebug.testingConnection'));
+      assert(output().lines[1].startsWith('Time: '));
+      assert.strictEqual(output().lines[2], t('mcpDebug.noServerPath'));
       assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
         [t('mcpDebug.configureServerPath')],
       ]);
@@ -203,7 +211,7 @@ suite('MCPDebugCommands Test Suite', () => {
 
       await commands.get('gorev.testConnection')();
 
-      assert.deepStrictEqual(output.lines.slice(2), [
+      assert.deepStrictEqual(output().lines.slice(2), [
         t('mcpDebug.serverPath', path.join(logDir, 'missing-gorev')),
         t('mcpDebug.serverNotFound'),
       ]);
@@ -223,7 +231,7 @@ suite('MCPDebugCommands Test Suite', () => {
 
       await commands.get('gorev.testConnection')();
 
-      assert.deepStrictEqual(output.lines.slice(2), [
+      assert.deepStrictEqual(output().lines.slice(2), [
         t('mcpDebug.serverPath', server),
         t('mcpDebug.serverExecutable'),
         t('mcpDebug.serverResponded'),

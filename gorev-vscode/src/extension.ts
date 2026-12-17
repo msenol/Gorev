@@ -171,9 +171,7 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
   });
 
   // The MCP debug commands are declared in the manifest for every mode
-  const debugOutputChannel = vscode.window.createOutputChannel('Gorev Debug');
-  context.subscriptions.push(debugOutputChannel);
-  registerMCPDebugCommands(context, debugOutputChannel);
+  registerMCPDebugCommands(context);
 
   // Register debug commands if in development mode
   if (isDevelopment) {

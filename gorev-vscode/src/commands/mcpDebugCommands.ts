@@ -5,10 +5,18 @@ import * as path from 'path';
 import { spawn } from 'child_process';
 import { getDebugConfig, showDebugInfo } from '../debug/debugConfig';
 
-export function registerMCPDebugCommands(
-  context: vscode.ExtensionContext,
-  outputChannel: vscode.OutputChannel
-) {
+export function registerMCPDebugCommands(context: vscode.ExtensionContext): void {
+  // The debug output channel is created the first time a debug command writes
+  // to it: most users never run one
+  let outputChannel: vscode.OutputChannel | undefined;
+  const debugOutput = (): vscode.OutputChannel => {
+    if (!outputChannel) {
+      outputChannel = vscode.window.createOutputChannel('Gorev Debug');
+      context.subscriptions.push(outputChannel);
+    }
+    return outputChannel;
+  };
+
   // Toggle debug mode
   context.subscriptions.push(
     vscode.commands.registerCommand('gorev.toggleDebugMode', async () => {
@@ -22,7 +30,7 @@ export function registerMCPDebugCommands(
       );
 
       if (!currentValue) {
-        showDebugInfo(outputChannel);
+        showDebugInfo(debugOutput());
       }
     })
   );
@@ -110,24 +118,24 @@ export function registerMCPDebugCommands(
   // Test MCP connection
   context.subscriptions.push(
     vscode.commands.registerCommand('gorev.testConnection', async () => {
-      outputChannel.show();
-      outputChannel.appendLine(t('mcpDebug.testingConnection'));
-      outputChannel.appendLine(t('mcpDebug.testTime', new Date().toISOString()));
+      debugOutput().show();
+      debugOutput().appendLine(t('mcpDebug.testingConnection'));
+      debugOutput().appendLine(t('mcpDebug.testTime', new Date().toISOString()));
 
       const config = vscode.workspace.getConfiguration('gorev');
       const serverPath = config.get<string>('mcp.serverPath') || config.get<string>('serverPath');
 
       if (!serverPath) {
-        outputChannel.appendLine(t('mcpDebug.noServerPath'));
+        debugOutput().appendLine(t('mcpDebug.noServerPath'));
         vscode.window.showErrorMessage(t('mcpDebug.configureServerPath'));
         return;
       }
 
-      outputChannel.appendLine(t('mcpDebug.serverPath', serverPath));
+      debugOutput().appendLine(t('mcpDebug.serverPath', serverPath));
 
       // Check if file exists
       if (!fs.existsSync(serverPath)) {
-        outputChannel.appendLine(t('mcpDebug.serverNotFound'));
+        debugOutput().appendLine(t('mcpDebug.serverNotFound'));
         vscode.window.showErrorMessage(t('mcpDebug.serverNotFoundAt', serverPath));
         return;
       }
@@ -135,9 +143,9 @@ export function registerMCPDebugCommands(
       // Check if executable
       try {
         fs.accessSync(serverPath, fs.constants.X_OK);
-        outputChannel.appendLine(t('mcpDebug.serverExecutable'));
+        debugOutput().appendLine(t('mcpDebug.serverExecutable'));
       } catch {
-        outputChannel.appendLine(t('mcpDebug.serverNotExecutable'));
+        debugOutput().appendLine(t('mcpDebug.serverNotExecutable'));
       }
 
       // Try a simple MCP call
@@ -177,21 +185,21 @@ export function registerMCPDebugCommands(
         });
 
         if (response) {
-          outputChannel.appendLine(t('mcpDebug.serverResponded'));
-          outputChannel.appendLine(t('mcpDebug.responsePreview', response.substring(0, 200)));
+          debugOutput().appendLine(t('mcpDebug.serverResponded'));
+          debugOutput().appendLine(t('mcpDebug.responsePreview', response.substring(0, 200)));
         } else {
-          outputChannel.appendLine(t('mcpDebug.noResponse'));
+          debugOutput().appendLine(t('mcpDebug.noResponse'));
         }
 
         if (error) {
-          outputChannel.appendLine(t('mcpDebug.stderr', error));
+          debugOutput().appendLine(t('mcpDebug.stderr', error));
         }
       } catch (e) {
         const errorMessage = e instanceof Error ? e.message : String(e);
-        outputChannel.appendLine(t('mcpDebug.error', errorMessage));
+        debugOutput().appendLine(t('mcpDebug.error', errorMessage));
       }
 
-      outputChannel.appendLine(t('mcpDebug.testComplete'));
+      debugOutput().appendLine(t('mcpDebug.testComplete'));
     })
   );
 }

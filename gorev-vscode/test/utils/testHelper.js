@@ -313,6 +313,42 @@ class TestHelper {
   }
 
   /**
+   * A fake output channel that records what is written to it in `lines`,
+   * and whether it was shown, hidden or disposed
+   */
+  fakeOutputChannel() {
+    const channel = {
+      lines: [],
+      show: this.sandbox.stub(),
+      hide: this.sandbox.stub(),
+      append: this.sandbox.stub(),
+      appendLine: this.sandbox.stub(),
+      clear: this.sandbox.stub(),
+      replace: this.sandbox.stub(),
+      dispose: this.sandbox.stub(),
+    };
+    channel.append.callsFake((text) => channel.lines.push(text));
+    channel.appendLine.callsFake((line) => channel.lines.push(line));
+    return channel;
+  }
+
+  /**
+   * Stub vscode.window.createOutputChannel to hand out fake channels
+   * (`fakeOutputChannel()`) that know their name. Returns the channels
+   * created so far.
+   */
+  fakeOutputChannels() {
+    const channels = [];
+    this.sandbox.stub(vscode.window, 'createOutputChannel').callsFake((name) => {
+      const channel = this.fakeOutputChannel();
+      channel.name = name;
+      channels.push(channel);
+      return channel;
+    });
+    return channels;
+  }
+
+  /**
    * Stub vscode.commands.executeCommand (resolves) and return the stub
    */
   stubExecuteCommand() {
