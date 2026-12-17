@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -97,7 +98,8 @@ func TestExportAnswersBadRequestForWhatItCannotDo(t *testing.T) {
 }
 
 // TestImportDryRunReportsTheFileAndChangesNothing checks a dry run on the workspace
-// the file was exported from: it names what the file holds and what exists already.
+// the file was exported from: it names what the file holds, and under the IDs of the
+// file what exists already. Nothing is written.
 func TestImportDryRunReportsTheFileAndChangesNothing(t *testing.T) {
 	server, vy := setupContractTestServer(t)
 	proje := kaydetProje(t, vy, "Proje A")
@@ -105,7 +107,17 @@ func TestImportDryRunReportsTheFileAndChangesNothing(t *testing.T) {
 	kaydetGorev(t, vy, proje, "Second", "", constants.TaskStatusPending, constants.PriorityMedium)
 	file := exportWorkspace(t, server)
 
+	// The default options give the records of the file new IDs: nothing is run into
 	status, envelope := callAPI(t, server, "POST", "/api/v1/import", map[string]interface{}{"file_path": file, "dry_run": true})
+	require.Equal(t, http.StatusOK, status, envelope.Message)
+	assert.Equal(t, "Dry run completed: nothing was imported", envelope.Message)
+
+	var copied gorev.ImportResult
+	require.NoError(t, json.Unmarshal(envelope.Data, &copied))
+	assert.Empty(t, copied.Conflicts)
+
+	// Under the IDs of the file the project and both tasks exist already
+	status, envelope = callAPI(t, server, "POST", "/api/v1/import", map[string]interface{}{"file_path": file, "dry_run": true, "preserve_ids": true})
 	require.Equal(t, http.StatusOK, status, envelope.Message)
 	assert.Equal(t, "Dry run completed: nothing was imported", envelope.Message)
 
@@ -116,7 +128,6 @@ func TestImportDryRunReportsTheFileAndChangesNothing(t *testing.T) {
 	assert.Equal(t, 1, result.TotalProjects)
 	assert.Equal(t, 0, result.ImportedTasks)
 
-	// The project and both tasks of the file exist in this workspace already
 	require.Len(t, result.Conflicts, 3)
 	for _, conflict := range result.Conflicts {
 		assert.Equal(t, "skip", conflict.Resolution)
@@ -190,11 +201,58 @@ func TestImportReadsTheFileIntoAnEmptyWorkspace(t *testing.T) {
 	}
 }
 
+// templatesInWorkspace returns how many templates the workspace of the server has
+func templatesInWorkspace(t *testing.T, vy *gorev.VeriYonetici) int {
+	t.Helper()
+
+	db, err := vy.GetDB()
+	require.NoError(t, err)
+	var count int
+	require.NoError(t, db.QueryRow("SELECT COUNT(*) FROM gorev_templateleri").Scan(&count))
+	return count
+}
+
+// TestImportKnowsTheTemplatesOfTheFileByTheirAlias exports a workspace with its
+// templates and imports the file into a workspace that has the same templates,
+// as two workspaces with the default templates do. Every template of the file is
+// one the workspace has already, so none is added.
+func TestImportKnowsTheTemplatesOfTheFileByTheirAlias(t *testing.T) {
+	ctx := context.Background()
+	source, vy := setupContractTestServer(t)
+	require.NoError(t, vy.VarsayilanTemplateleriOlustur(ctx))
+	proje := kaydetProje(t, vy, "Proje A")
+	kaydetGorev(t, vy, proje, "First", "", constants.TaskStatusPending, constants.PriorityMedium)
+
+	path := filepath.Join(t.TempDir(), "export.json")
+	status, envelope := callAPI(t, source, "POST", "/api/v1/export", map[string]interface{}{"output_path": path, "include_templates": true})
+	require.Equal(t, http.StatusOK, status, envelope.Message)
+	var reported map[string]interface{}
+	require.NoError(t, json.Unmarshal(envelope.Data, &reported))
+	require.Greater(t, reported["templates"], float64(0))
+
+	target, targetVy := setupContractTestServer(t)
+	require.NoError(t, targetVy.VarsayilanTemplateleriOlustur(ctx))
+	before := templatesInWorkspace(t, targetVy)
+
+	status, envelope = callAPI(t, target, "POST", "/api/v1/import", map[string]interface{}{"file_path": path})
+	require.Equal(t, http.StatusOK, status, envelope.Message)
+	assert.Equal(t, "Import completed successfully", envelope.Message)
+
+	var result gorev.ImportResult
+	require.NoError(t, json.Unmarshal(envelope.Data, &result))
+	assert.Empty(t, result.Errors)
+	assert.Equal(t, 1, result.ImportedTasks)
+	assert.Equal(t, 0, result.ImportedTemplates)
+	assert.Equal(t, before, templatesInWorkspace(t, targetVy))
+}
+
 func TestImportAnswersBadRequestForWhatItCannotDo(t *testing.T) {
 	server, _ := setupContractTestServer(t)
 
 	file := filepath.Join(t.TempDir(), "empty.json")
 	require.NoError(t, os.WriteFile(file, []byte("{}"), 0o600))
+	notJSON := filepath.Join(t.TempDir(), "notes.json")
+	require.NoError(t, os.WriteFile(notJSON, []byte("not json"), 0o600))
 
 	tests := []struct {
 		name string
@@ -202,7 +260,8 @@ func TestImportAnswersBadRequestForWhatItCannotDo(t *testing.T) {
 	}{
 		{name: "without a path", body: map[string]interface{}{}},
 		{name: "for a file that does not exist", body: map[string]interface{}{"file_path": filepath.Join(t.TempDir(), "missing.json")}},
-		{name: "in an unknown mode", body: map[string]interface{}{"file_path": file, "import_mode": "replace_all"}},
+		{name: "for a file that is not JSON", body: map[string]interface{}{"file_path": notJSON}},
+		{name: "in a mode an import does not have", body: map[string]interface{}{"file_path": file, "import_mode": "replace"}},
 		{name: "with an unknown conflict resolution", body: map[string]interface{}{"file_path": file, "conflict_resolution": "rename"}},
 	}
 	for _, tt := range tests {

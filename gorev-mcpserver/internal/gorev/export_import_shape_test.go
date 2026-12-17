@@ -228,3 +228,226 @@ func TestImportOverwriteWithPreservedIDsUpdatesWhatExists(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, baglantilar, 1)
 }
+
+// templatesWithAlias returns how many templates the workspace has under the alias,
+// in every language
+func templatesWithAlias(t *testing.T, vy *gorev.VeriYonetici, alias string) int {
+	t.Helper()
+
+	db, err := vy.GetDB()
+	require.NoError(t, err)
+	var sayi int
+	require.NoError(t, db.QueryRow("SELECT COUNT(*) FROM gorev_templateleri WHERE alias = ?", alias).Scan(&sayi))
+	return sayi
+}
+
+// resolutionsByType counts the conflicts of a result by the type of their record
+// and fails unless every one of them has the given resolution
+func resolutionsByType(t *testing.T, result *gorev.ImportResult, resolution string) map[string]int {
+	t.Helper()
+
+	resolutions := map[string]int{}
+	for _, conflict := range result.Conflicts {
+		require.Equal(t, resolution, conflict.Resolution)
+		resolutions[conflict.Type]++
+	}
+	return resolutions
+}
+
+// TestImportKnowsATemplateByItsAlias imports a file with templates into a
+// workspace that has templates under the same aliases, as two workspaces with the
+// default templates do: a template of the file takes the ID of the one the
+// workspace has instead of running into the one-alias-per-language rule, and a
+// template new to the workspace gets a new ID and names the base it has there.
+func TestImportKnowsATemplateByItsAlias(t *testing.T) {
+	ctx := context.Background()
+	source := newImportTestVeriYonetici(t)
+	testinghelpers.SeedExportShape(t, source)
+	file := testinghelpers.ExportWorkspaceToFile(t, gorev.YeniIsYonetici(source))
+
+	// The file holds a template on its own, a base template and one in English
+	// that names the base
+	baseID := "file-base"
+	data := readExportFile(t, file)
+	data.Templates = []*gorev.GorevTemplate{
+		{ID: "file-template", Name: "Dosyadaki", Definition: "Dosyadan tanım", Alias: "sekil", LanguageCode: "tr", Active: true},
+		{ID: baseID, Name: "Kök", Alias: "kok", LanguageCode: "tr", Active: true},
+		{ID: "file-english", Name: "Root", Alias: "kok", LanguageCode: "en", BaseTemplateID: &baseID, Active: true},
+	}
+	writeExportFile(t, file, data)
+
+	// The workspace has the template on its own and the base, under other IDs, and
+	// nothing in English
+	target := newImportTestVeriYonetici(t)
+	for _, template := range []*gorev.GorevTemplate{
+		{ID: "target-template", Name: "Çalışma alanındaki", Alias: "sekil", LanguageCode: "tr", Active: true},
+		{ID: "target-base", Name: "Kök", Alias: "kok", LanguageCode: "tr", Active: true},
+	} {
+		require.NoError(t, target.TemplateOlustur(ctx, template))
+	}
+	iy := gorev.YeniIsYonetici(target)
+
+	// The default options skip what the workspace has and create what it lacks
+	skipped, err := iy.ImportData(ctx, gorev.DefaultImportOptions(file))
+	require.NoError(t, err)
+	require.True(t, skipped.Success, skipped.Errors)
+	require.Equal(t, 1, skipped.ImportedProjects)
+	require.Equal(t, 2, skipped.ImportedTasks)
+	require.Equal(t, 1, skipped.ImportedTemplates)
+	require.Equal(t, map[string]int{"template": 2}, resolutionsByType(t, skipped, "skip"))
+
+	kept, err := target.TemplateGetir(ctx, "target-template")
+	require.NoError(t, err)
+	require.Equal(t, "Çalışma alanındaki", kept.Name)
+
+	created, err := target.TemplateAliasVeDilIleGetir(ctx, "kok", "en")
+	require.NoError(t, err)
+	require.NotEqual(t, "file-english", created.ID)
+	require.Equal(t, "target-base", *created.BaseTemplateID)
+	require.Equal(t, 1, templatesWithAlias(t, target, "sekil"))
+	require.Equal(t, 2, templatesWithAlias(t, target, "kok"))
+
+	// With overwrite, the templates the workspace has take what the file holds and
+	// keep their IDs; the one in English keeps naming the base of the workspace
+	overwrite := gorev.DefaultImportOptions(file)
+	overwrite.ConflictResolution = "overwrite"
+	overwritten, err := iy.ImportData(ctx, overwrite)
+	require.NoError(t, err)
+	require.True(t, overwritten.Success, overwritten.Errors)
+	require.Equal(t, map[string]int{"template": 3}, resolutionsByType(t, overwritten, "overwrite"))
+
+	updated, err := target.TemplateGetir(ctx, "target-template")
+	require.NoError(t, err)
+	require.Equal(t, "Dosyadan tanım", updated.Definition)
+	english, err := target.TemplateAliasVeDilIleGetir(ctx, "kok", "en")
+	require.NoError(t, err)
+	require.Equal(t, created.ID, english.ID)
+	require.Equal(t, "target-base", *english.BaseTemplateID)
+	require.Equal(t, 1, templatesWithAlias(t, target, "sekil"))
+	require.Equal(t, 2, templatesWithAlias(t, target, "kok"))
+}
+
+// TestImportDryRunReportsWhatTheImportWouldRunInto checks a dry run on the
+// workspace the file was exported from. With the default options the records of
+// the file get new IDs, so only the template, which is known by its alias, would
+// be run into; with the IDs of the file every record exists already. Nothing is
+// written either way.
+func TestImportDryRunReportsWhatTheImportWouldRunInto(t *testing.T) {
+	ctx := context.Background()
+	source := newImportTestVeriYonetici(t)
+	shape := testinghelpers.SeedExportShape(t, source)
+	require.NoError(t, source.TemplateOlustur(ctx, &gorev.GorevTemplate{
+		ID: "workspace-template", Name: "Çalışma alanındaki", Alias: "sekil", LanguageCode: "tr", Active: true,
+	}))
+	iy := gorev.YeniIsYonetici(source)
+
+	// A template in the file under another ID: an export leaves the templates out
+	file := testinghelpers.ExportWorkspaceToFile(t, iy)
+	data := readExportFile(t, file)
+	data.Templates = []*gorev.GorevTemplate{{ID: "file-template", Name: "Dosyadaki", Alias: "sekil", LanguageCode: "tr", Active: true}}
+	writeExportFile(t, file, data)
+
+	// New IDs: the file would be copied in as new records, except the template,
+	// which the workspace has under its alias
+	dryRun := gorev.DefaultImportOptions(file)
+	dryRun.DryRun = true
+	copied, err := iy.ImportData(ctx, dryRun)
+	require.NoError(t, err)
+	require.Equal(t, 2, copied.TotalTasks)
+	require.Equal(t, 1, copied.TotalProjects)
+	require.Equal(t, map[string]int{"template": 1}, resolutionsByType(t, copied, "skip"))
+	require.Equal(t, 0, copied.ImportedTasks)
+
+	// The IDs of the file: every record would be skipped, or overwritten
+	dryRun.PreserveIDs = true
+	skipped, err := iy.ImportData(ctx, dryRun)
+	require.NoError(t, err)
+	require.Equal(t, map[string]int{"project": 1, "task": 2, "template": 1}, resolutionsByType(t, skipped, "skip"))
+
+	dryRun.ConflictResolution = "overwrite"
+	overwritten, err := iy.ImportData(ctx, dryRun)
+	require.NoError(t, err)
+	require.Equal(t, map[string]int{"project": 1, "task": 2, "template": 1}, resolutionsByType(t, overwritten, "overwrite"))
+
+	// Nothing was written
+	testinghelpers.CheckExportShape(t, source, shape.Proje.ID)
+	template, err := source.TemplateGetir(ctx, "workspace-template")
+	require.NoError(t, err)
+	require.Equal(t, "Çalışma alanındaki", template.Name)
+	require.Equal(t, 1, templatesWithAlias(t, source, "sekil"))
+}
+
+// TestExportAndImportReportTheMistakeOfTheCaller checks that options and a file
+// an export or an import cannot work with come back as one kind of error, the one
+// the REST API answers with 400
+func TestExportAndImportReportTheMistakeOfTheCaller(t *testing.T) {
+	ctx := context.Background()
+	iy := gorev.YeniIsYonetici(newImportTestVeriYonetici(t))
+
+	notJSON := filepath.Join(t.TempDir(), "not.json")
+	require.NoError(t, os.WriteFile(notJSON, []byte("not json"), 0o600))
+	dangling := filepath.Join(t.TempDir(), "dangling.json")
+	writeExportFile(t, dangling, &gorev.ExportFormat{Version: "v0.11.1", Tasks: []*gorev.Gorev{{ID: "task", ProjeID: "no-such-project"}}})
+
+	from := time.Date(2026, time.December, 31, 0, 0, 0, 0, time.UTC)
+	to := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+	inXML := gorev.DefaultExportOptions(filepath.Join(t.TempDir(), "export.xml"))
+	inXML.Format = "xml"
+	backwards := gorev.DefaultExportOptions(filepath.Join(t.TempDir(), "export.json"))
+	backwards.DateRange = &gorev.DateRange{From: &from, To: &to}
+
+	tests := []struct {
+		name string
+		call func() error
+	}{
+		{
+			name: "an export to no path",
+			call: func() error {
+				data, err := iy.ExportData(ctx, gorev.DefaultExportOptions(""))
+				require.NoError(t, err)
+				return iy.SaveExportToFile(ctx, data, gorev.DefaultExportOptions(""))
+			},
+		},
+		{name: "an export in an unknown format", call: func() error {
+			data, err := iy.ExportData(ctx, inXML)
+			require.NoError(t, err)
+			return iy.SaveExportToFile(ctx, data, inXML)
+		}},
+		{name: "an export of a date range that ends before it starts", call: func() error {
+			_, err := iy.ExportData(ctx, backwards)
+			return err
+		}},
+		{name: "an import from no path", call: func() error {
+			_, err := iy.ImportData(ctx, gorev.ImportOptions{})
+			return err
+		}},
+		{name: "an import in a mode an import does not have", call: func() error {
+			_, err := iy.ImportData(ctx, gorev.ImportOptions{FilePath: notJSON, ImportMode: "replace"})
+			return err
+		}},
+		{name: "an import with an unknown conflict resolution", call: func() error {
+			_, err := iy.ImportData(ctx, gorev.ImportOptions{FilePath: notJSON, ConflictResolution: "rename"})
+			return err
+		}},
+		{name: "an import of a file that does not exist", call: func() error {
+			_, err := iy.ImportData(ctx, gorev.DefaultImportOptions(filepath.Join(t.TempDir(), "missing.json")))
+			return err
+		}},
+		{name: "an import of a file that is not JSON", call: func() error {
+			_, err := iy.ImportData(ctx, gorev.DefaultImportOptions(notJSON))
+			return err
+		}},
+		{name: "an import of a task that names a project the file does not hold", call: func() error {
+			_, err := iy.ImportData(ctx, gorev.DefaultImportOptions(dangling))
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.call()
+			var invalid *gorev.InvalidInputError
+			require.ErrorAs(t, err, &invalid)
+			require.NotEmpty(t, invalid.Message)
+		})
+	}
+}

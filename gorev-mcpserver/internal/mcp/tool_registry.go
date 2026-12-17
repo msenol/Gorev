@@ -489,7 +489,7 @@ func (tr *ToolRegistry) registerAdvancedTools(s *server.MCPServer) {
 				"import_mode": map[string]interface{}{
 					"type":        "string",
 					"description": i18n.T("tools.params.import.import_mode", nil),
-					"enum":        []string{"merge", "replace"},
+					"enum":        []string{"merge"},
 					"default":     "merge",
 				},
 				"conflict_resolution": map[string]interface{}{

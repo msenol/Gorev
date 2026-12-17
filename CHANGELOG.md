@@ -68,6 +68,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the dependencies are imported. Overwrite updates a project, a template or a task that exists
   instead of inserting it again, and an export lists a dependency once, not once per task it
   names.
+- **A file with templates could not be imported into a workspace with the same templates**:
+  the database allows one template per alias and language, so the import of a file that holds
+  the default templates failed on them. A template of the file is known by its alias now: it
+  is skipped, overwritten or reported like a project or a task, and a template new to the
+  workspace names the base template it has there.
+- **A dry run reported conflicts that the import could not run into**: it looked the records
+  up under the IDs of the file, while the import gives them new IDs unless asked otherwise.
+  The dry run and the import use the same IDs now.
+- `import_mode: replace` was accepted and ignored. `merge` is the only mode an import has,
+  and any other value is rejected.
+- **Export and import over the REST API never worked**: `POST /api/v1/export` and
+  `POST /api/v1/import` answered `503` from the day they were added, because the handlers
+  were never given the business layer. They write and read the file now, and answer `400`
+  for what they cannot work with: a path that is missing, an unknown format, mode or
+  conflict resolution, a file that does not exist or is not JSON.
+- **Setting the tags of a task wrote every link again**: each call deleted and created all
+  the links of the task again, which also rewrote its row in the search index once per tag.
+  Only the links that change are written, and a tag given twice is one link instead of an
+  error.
+- **The search index was rewritten on every update of a task**: a change of the status or
+  of the priority rewrote the row of the task. Migration `000016_refresh_fts_on_text_change`
+  refreshes the row only when the title or the description change.
+- **Subtasks stayed behind when a task moved to another project**: `PUT /api/v1/tasks/:id`
+  with `project_id` moves the tasks below the task with it, in one statement.
+- **The import wizard of the extension showed wrong numbers**: it read them out of the
+  message of the server, in Turkish. It reads the result of the server now and names what
+  the file holds, what a dry run would import and what an import did.
+- **Placeholders in translations were shown as written**: `t()` replaced only `{0}`, so the
+  places that pass an object showed `{error}` and the like to the user. A `{name}`
+  placeholder takes its value from the object now.
+- **The extension package shipped the download of a test run**: `.vscodeignore` included
+  `.vscode-test/` again on a machine that ran the extension tests. The package has 790
+  files instead of 938.
 
 ### Changed
 
@@ -85,6 +118,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   caps. Unchecked errors are handled, and code without a caller is gone: `ensureDaemonRunning`,
   `stopDaemon`, `getDaemonStatus`, `Proxy.unregisterClient` and two methods of
   `IntelligentTaskCreator`.
+- `make fmt` formats the extension: `gorev-vscode` has prettier and a `format` script, and
+  the Makefile no longer prints that the script is not available.
+- `gorev_import` with `dry_run` lists what the file holds instead of four counts of zero.
+- The documentation checks pass in CI: the workflow runs on Node 22 with a lock file at the
+  root, the spell check knows Turkish and checks prose only, and the markdown findings and
+  the broken links are fixed. `validate-docs.sh` runs past its first check, and the version
+  check reads only the manifests.
+- The test download of the extension (`.vscode-test/`) is left out of the spell check.
 
 ### Tests
 

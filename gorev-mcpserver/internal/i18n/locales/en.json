@@ -688,7 +688,7 @@
       },
       "import": {
         "file_path": "Path to the file to import",
-        "import_mode": "Import mode (merge: add to existing, replace: replace all)",
+        "import_mode": "Import mode (merge: add to existing)",
         "conflict_resolution": "Conflict resolution (skip: skip, overwrite: overwrite, prompt: ask)",
         "preserve_ids": "Preserve original IDs (default: false)",
         "dry_run": "Only analyze, don't make changes (default: false)",
@@ -711,6 +711,8 @@
     "importedTasks": "Imported tasks",
     "importedProjects": "Imported projects",
     "importedTags": "Imported tags",
+    "tasksInFile": "Tasks in the file",
+    "projectsInFile": "Projects in the file",
     "importedTemplates": "Imported templates",
     "conflicts": "Conflicts",
     "conflictResolution": "resolution",

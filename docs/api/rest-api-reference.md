@@ -1111,8 +1111,8 @@ Read a file written by an export into the workspace.
 
 | Field                 | Type    | Default | Notes                                                                  |
 |-----------------------|---------|---------|------------------------------------------------------------------------|
-| `file_path`           | string  |         | Required. The file must exist                                         |
-| `import_mode`         | string  | `merge` | `merge` is the only mode                                               |
+| `file_path`           | string  |         | Required. The file must exist and hold JSON                           |
+| `import_mode`         | string  | `merge` | `merge` is the only mode: an import never replaces the data            |
 | `conflict_resolution` | string  | `skip`  | `skip`, `overwrite` or `prompt`, see below                             |
 | `dry_run`             | boolean | `false` | Report what the file holds and what exists already, and change nothing |
 | `preserve_ids`        | boolean | `false` | Keep the IDs of the file. Without it everything in the file gets new IDs |
@@ -1140,8 +1140,8 @@ Read a file written by an export into the workspace.
 ```
 
 `total_tasks` and `total_projects` count what the file holds; the `imported_*` fields
-count what was added to the workspace. A conflict is a project or a task of the file
-that exists in the workspace already:
+count what was added to the workspace. A conflict is a project, a template or a task of
+the file that exists in the workspace already:
 
 ```json
 { "type": "task", "existing": { "...": "..." }, "incoming": { "...": "..." }, "resolution": "skip" }
@@ -1150,10 +1150,17 @@ that exists in the workspace already:
 `skip` keeps what exists, `overwrite` replaces it with the version of the file, and
 `prompt` keeps it and reports the conflict for the caller to resolve.
 
+A template is known by its alias and its language, so a file that holds the default
+templates can be imported into a workspace that has them: they are not added twice.
+
 A dry run answers with the message `Dry run completed: nothing was imported`: the
-`imported_*` counts are 0 and `conflicts` names what would collide. An import that fails
-in part answers `500` with `{ "error": true, "message": "...", "data": { "...": "..." } }`,
-where `data` is the object above with `success` set to `false` and the errors listed.
+`imported_*` counts are 0 and `conflicts` names what an import with the same options
+would run into. An import that fails in part answers `500` with
+`{ "error": true, "message": "...", "data": { "...": "..." } }`, where `data` is the
+object above with `success` set to `false` and the errors listed.
+
+Both endpoints answer `400` for what they cannot work with: a path that is missing, an
+unknown format, mode or conflict resolution, a file that does not exist or is not JSON.
 
 ---
 

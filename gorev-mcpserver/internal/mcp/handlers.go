@@ -2632,7 +2632,6 @@ func (h *Handlers) GorevExport(params map[string]interface{}) (*mcp.CallToolResu
 
 	options.ProjectFilter = projectFilter
 	options.DateRange = dateRange
-	options.IncludeMetadata = true
 
 	// Export data
 	exportData, err := h.isYonetici.ExportData(ctx, options)
@@ -2722,23 +2721,38 @@ func (h *Handlers) GorevImport(params map[string]interface{}) (*mcp.CallToolResu
 	}
 
 	fmt.Fprintf(&summary, "📊 **%s**\n", i18n.T("import.statistics", nil))
+	if options.DryRun {
+		// A dry run imports nothing: it reports what the file holds
+		fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.tasksInFile", nil), result.TotalTasks)
+		fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.projectsInFile", nil), result.TotalProjects)
+		writeImportFindings(&summary, result)
+		return mcp.NewToolResultText(summary.String()), nil
+	}
 	fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.importedTasks", nil), result.ImportedTasks)
 	fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.importedProjects", nil), result.ImportedProjects)
 	fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.importedTags", nil), result.ImportedTags)
 	fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.importedTemplates", nil), result.ImportedTemplates)
 
+	writeImportFindings(&summary, result)
+
+	return mcp.NewToolResultText(summary.String()), nil
+}
+
+// writeImportFindings adds the conflicts, the errors and the warnings of an import
+// to its summary
+func writeImportFindings(summary *strings.Builder, result *gorev.ImportResult) {
 	if len(result.Conflicts) > 0 {
-		fmt.Fprintf(&summary, "\n⚠️ **%s (%d)**\n", i18n.T("import.conflicts", nil), len(result.Conflicts))
+		fmt.Fprintf(summary, "\n⚠️ **%s (%d)**\n", i18n.T("import.conflicts", nil), len(result.Conflicts))
 		for i, conflict := range result.Conflicts {
 			if i < 5 { // Show max 5 conflicts
-				fmt.Fprintf(&summary, "- %s %s: %s\n",
+				fmt.Fprintf(summary, "- %s %s: %s\n",
 					cases.Title(language.Und).String(conflict.Type),
 					i18n.T("import.conflictResolution", nil),
 					conflict.Resolution)
 			}
 		}
 		if len(result.Conflicts) > 5 {
-			fmt.Fprintf(&summary, "... %s %d %s\n",
+			fmt.Fprintf(summary, "... %s %d %s\n",
 				i18n.T("import.and", nil),
 				len(result.Conflicts)-5,
 				i18n.T("import.moreConflicts", nil))
@@ -2746,20 +2760,18 @@ func (h *Handlers) GorevImport(params map[string]interface{}) (*mcp.CallToolResu
 	}
 
 	if len(result.Errors) > 0 {
-		fmt.Fprintf(&summary, "\n❌ **%s**\n", i18n.T("import.errors", nil))
+		fmt.Fprintf(summary, "\n❌ **%s**\n", i18n.T("import.errors", nil))
 		for _, errMsg := range result.Errors {
-			fmt.Fprintf(&summary, "- %s\n", errMsg)
+			fmt.Fprintf(summary, "- %s\n", errMsg)
 		}
 	}
 
 	if len(result.Warnings) > 0 {
-		fmt.Fprintf(&summary, "\n⚠️ **%s**\n", i18n.T("import.warnings", nil))
+		fmt.Fprintf(summary, "\n⚠️ **%s**\n", i18n.T("import.warnings", nil))
 		for _, warning := range result.Warnings {
-			fmt.Fprintf(&summary, "- %s\n", warning)
+			fmt.Fprintf(summary, "- %s\n", warning)
 		}
 	}
-
-	return mcp.NewToolResultText(summary.String()), nil
 }
 
 // IDEDetect detects all installed IDEs on the system
