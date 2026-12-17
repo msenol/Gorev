@@ -10,38 +10,38 @@
 
 ### TEMEL ARAÇLAR (11)
 
-1. `gorev_listele` - Görevleri listele ve filtrele
-2. `gorev_detay` - Detaylı görev bilgisi göster
-3. `gorev_guncelle` - Görev durumu/önceliği güncelle ⭐ **v0.16.3 GENİŞLETİLDİ**
-4. `gorev_duzenle` - Görev içeriği ve özelliklerini düzenle
-5. `gorev_sil` - Güvenlik kontrolleriyle görev sil
-6. `gorev_bagimlilik_ekle` - Görev bağımlılıkları oluştur
-7. `template_listele` - Kullanılabilir şablonları listele
-8. `templateden_gorev_olustur` - Şablondan görev oluştur
-9. `proje_olustur` - Yeni proje oluştur
-10. `proje_listele` - Projeleri görev sayılarıyla listele
-11. `proje_gorevleri` - Bir projenin görevlerini göster
+- **1.** `gorev_listele` - Görevleri listele ve filtrele
+- **2.** `gorev_detay` - Detaylı görev bilgisi göster
+- **3.** `gorev_guncelle` - Görev durumu/önceliği güncelle ⭐ **v0.16.3 GENİŞLETİLDİ**
+- **4.** `gorev_duzenle` - Görev içeriği ve özelliklerini düzenle
+- **5.** `gorev_sil` - Güvenlik kontrolleriyle görev sil
+- **6.** `gorev_bagimlilik_ekle` - Görev bağımlılıkları oluştur
+- **7.** `template_listele` - Kullanılabilir şablonları listele
+- **8.** `templateden_gorev_olustur` - Şablondan görev oluştur
+- **9.** `proje_olustur` - Yeni proje oluştur
+- **10.** `proje_listele` - Projeleri görev sayılarıyla listele
+- **11.** `proje_gorevleri` - Bir projenin görevlerini göster
 
 ### BİRLEŞİK ARAÇLAR (9)
 
-12. `aktif_proje` - Aktif proje yönetimi (set|get|clear)
-13. `gorev_hierarchy` - Görev hiyerarşi işlemleri
-14. `gorev_bulk` - Toplu işlemler ⭐ **v0.16.3 DÜZELTİLDİ**
-15. `gorev_filter_profile` - Filtre profili yönetimi (create|list|get|update|delete)
-16. `gorev_file_watch` - Dosya izleme işlemleri (add|list|remove|get)
-17. `gorev_ide_manage` - IDE uzantı yönetimi (detect|status|restart)
-18. `gorev_ai_context` - AI context yönetimi (set_active|get_active|recent|summary)
-19. `gorev_search` - Gelişmiş arama ve NLP sorguları ⭐ **v0.16.3 DÜZELTİLDİ**
-20. `gorev_ai` - AI işlemleri ⭐ **v0.18.0 YENİ**
+- **12.** `aktif_proje` - Aktif proje yönetimi (set|get|clear)
+- **13.** `gorev_hierarchy` - Görev hiyerarşi işlemleri
+- **14.** `gorev_bulk` - Toplu işlemler ⭐ **v0.16.3 DÜZELTİLDİ**
+- **15.** `gorev_filter_profile` - Filtre profili yönetimi (create|list|get|update|delete)
+- **16.** `gorev_file_watch` - Dosya izleme işlemleri (add|list|remove|get)
+- **17.** `gorev_ide_manage` - IDE uzantı yönetimi (detect|status|restart)
+- **18.** `gorev_ai_context` - AI context yönetimi (set_active|get_active|recent|summary)
+- **19.** `gorev_search` - Gelişmiş arama ve NLP sorguları ⭐ **v0.16.3 DÜZELTİLDİ**
+- **20.** `gorev_ai` - AI işlemleri ⭐ **v0.18.0 YENİ**
 
 ### ÖZEL ARAÇLAR (6)
 
-21. `ozet_goster` - Çalışma alanı özetini göster
-22. `gorev_export` - Görevleri dışa aktar (json|csv|markdown)
-23. `gorev_import` - Görevleri içe aktar (json|csv)
-24. `gorev_intelligent_create` - AI önerileriyle görev oluştur
-25. `gorev_nlp_query` - Doğal dil sorguları
-26. `gorev_ozet` - Özet dashboard (HTML) ⭐ **v0.18.0 YENİ**
+- **21.** `ozet_goster` - Çalışma alanı özetini göster
+- **22.** `gorev_export` - Görevleri dışa aktar (json|csv|markdown)
+- **23.** `gorev_import` - Görevleri içe aktar (json|csv)
+- **24.** `gorev_intelligent_create` - AI önerileriyle görev oluştur
+- **25.** `gorev_nlp_query` - Doğal dil sorguları
+- **26.** `gorev_ozet` - Özet dashboard (HTML) ⭐ **v0.18.0 YENİ**
 
 ---
 
@@ -983,7 +983,8 @@ Doğal dil sorgularını işler ve çalıştırır.
 ### v0.16.0 (3 Ekim 2025) - Araç Birleştirme
 
 - **45 araçtan 24 optimize araca** indirgeme
-- 8 birleşik handler: Aktif Proje, Hiyerarşi, Toplu İşlemler, Filtre Profilleri, Dosya İzleme, IDE Yönetimi, AI Context, Arama
+- 8 birleşik handler: Aktif Proje, Hiyerarşi, Toplu İşlemler, Filtre Profilleri, Dosya İzleme, IDE Yönetimi, AI Context,
+  Arama
 - Action tabanlı routing ile gelişmiş bakım kolaylığı
 
 ---
@@ -1190,6 +1191,7 @@ AI işlemleri için unified tool - 7 farklı action destekler.
 AI yapılandırmasını kaydeder (provider, API key, model).
 
 **Parametreler:**
+
 - `provider` (string, gerekli): AI sağlayıcısı (openrouter, openai, anthropic, etc.)
 - `api_key` (string, gerekli): API anahtarı
 - `model` (string, opsiyonel): Model adı (varsayılan: `openai/gpt-4o-mini`)
@@ -1212,6 +1214,7 @@ AI yapılandırmasını kaydeder (provider, API key, model).
 AI ile sohbet eder.
 
 **Parametreler:**
+
 - `message` (string, gerekli): Mesaj
 
 **Örnek:**
@@ -1232,6 +1235,7 @@ AI ile sohbet eder.
 Görevi alt görevlere ayırır.
 
 **Parametreler:**
+
 - `task_id` (string, gerekli): Görev ID
 - `max_depth` (number, opsiyonel): Maksimum derinlik (varsayılan: 3)
 
@@ -1254,6 +1258,7 @@ Görevi alt görevlere ayırır.
 Proje analizi yapar.
 
 **Parametreler:**
+
 - `project_name` (string, gerekli): Proje adı
 
 **Örnek:**
@@ -1274,6 +1279,7 @@ Proje analizi yapar.
 Görev süresi tahmini yapar.
 
 **Parametreler:**
+
 - `task_id` (string, gerekli): Görev ID
 
 **Örnek:**
@@ -1294,6 +1300,7 @@ Görev süresi tahmini yapar.
 AI önerileri üretir.
 
 **Parametreler:**
+
 - `max_results` (number, opsiyonel): Maksimum sonuç (varsayılan: 5)
 - `context` (string, opsiyonel): Bağlam bilgisi
 

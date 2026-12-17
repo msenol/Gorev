@@ -210,7 +210,8 @@ All notable changes to the "gorev-vscode" extension will be documented in this f
 
 ### Fixed
 
-- **Critical Keyboard Blocking Issue**: Completely resolved VS Code keyboard input blocking with comprehensive architecture solution
+- **Critical Keyboard Blocking Issue**: Completely resolved VS Code keyboard input blocking with comprehensive
+  architecture solution
   - **Root Cause**: Eliminated aggressive 30-second refresh cycles causing UI thread saturation
   - **RefreshManager Singleton**: Implemented centralized refresh coordination with intelligent batching and deduplication
   - **Advanced Debouncing**: Priority-based debouncing system (High: 100ms, Normal: 500ms, Low: 2s) with Promise support
@@ -358,7 +359,8 @@ All notable changes to the "gorev-vscode" extension will be documented in this f
 
 ### ⚠️ BREAKING CHANGES
 
-- **Template Usage is Now Mandatory**: Direct task creation via `gorev_olustur` is no longer supported. All tasks must be created using templates.
+- **Template Usage is Now Mandatory**: Direct task creation via `gorev_olustur` is no longer supported. All tasks must
+  be created using templates.
 - The "Create Task" (Ctrl+Shift+G) command now opens the template wizard
 - The "Quick Create Task" command now opens the quick template selection
 

@@ -6,7 +6,9 @@
 
 ## 🎯 Overview
 
-The Template Wizard received a complete professional redesign in v0.6.14, transforming it from a basic interface to a sophisticated, user-friendly task creation system. This enhancement addresses the user feedback that the previous template wizard was "too simple" and provides a comprehensive solution for template-based task creation.
+The Template Wizard received a complete professional redesign in v0.6.14, transforming it from a basic interface to a
+sophisticated, user-friendly task creation system. This enhancement addresses the user feedback that the previous
+template wizard was "too simple" and provides a comprehensive solution for template-based task creation.
 
 ## 🚀 Key Improvements
 
@@ -73,7 +75,7 @@ The Template Wizard received a complete professional redesign in v0.6.14, transf
 
 ### File Structure
 
-```
+```text
 gorev-vscode/
 ├── src/ui/templateWizard.ts           # Main TypeScript implementation
 ├── media/templateWizard.js            # Enhanced JavaScript frontend
@@ -289,7 +291,8 @@ function sanitizeInput(value, fieldType) {
 
 ### For Users
 
-**No action required** - the enhanced template wizard is backward compatible with existing templates. Users will immediately see the improved interface when creating tasks from templates.
+**No action required** - the enhanced template wizard is backward compatible with existing templates. Users will
+ immediately see the improved interface when creating tasks from templates.
 
 ### For Developers
 
@@ -324,9 +327,13 @@ interface TemplateField {
 
 ## 🎉 Conclusion
 
-The Template Wizard v0.6.14 enhancement represents a significant leap forward in task creation UX. By addressing user feedback about the interface being "too simple," this update delivers a professional, feature-rich wizard that maintains ease of use while providing advanced capabilities for power users.
+The Template Wizard v0.6.14 enhancement represents a significant leap forward in task creation UX. By addressing user
+feedback about the interface being "too simple," this update delivers a professional, feature-rich wizard that maintains
+ease of use while providing advanced capabilities for power users.
 
-The combination of enhanced field types, real-time validation, professional styling, and local asset bundling creates a secure, fast, and user-friendly experience that sets a new standard for template-based task creation in VS Code extensions.
+The combination of enhanced field types, real-time validation, professional styling, and local asset bundling creates a
+secure, fast, and user-friendly experience that sets a new standard for template-based task creation in VS Code
+extensions.
 
 ---
 

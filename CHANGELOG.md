@@ -203,11 +203,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Files: `gorev-web/src/components/TaskList.tsx`, `gorev-web/src/components/TaskCard.tsx`, `gorev-web/src/components/Header.tsx`
 
 - **Database Schema: Workspace ID Support** (migration 000013): Multi-tenant isolation for centralized mode
-  - Added `workspace_id` column to all 10 core tables (gorevler, projeler, baglantilar, etiketler, gorev_templateleri, ai_interactions, ai_context, aktif_proje, filter_profiles, search_history)
+  - Added `workspace_id` column to all 10 core tables (gorevler, projeler, baglantilar, etiketler, gorev_templateleri,
+    ai_interactions, ai_context, aktif_proje, filter_profiles, search_history)
   - Created indexes for efficient workspace filtering on all tables
   - Added composite indexes for common queries (workspace+status, workspace+project)
   - Enables multi-workspace support in centralized Docker deployments
   - Files: `internal/veri/migrations/000013_add_workspace_id.up.sql`, `internal/veri/migrations/000013_add_workspace_id.down.sql`
+
+- **Heavy Development Warnings**: Added prominent warnings across all platforms
+  - Added warning banners to README.md (English) and README.tr.md (Turkish)
+  - Added warning banner to public website https://gorev.work
+  - Added warning banner to embedded web UI with animated CSS styling
+  - All warnings clearly state project is under active development
 
 ### Fixed
 
@@ -215,7 +222,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - All schema definitions updated: `isim`→`name`, `tanim`→`definition`, `durum`→`status`, `onay`→`confirm`
   - Handler parameter extraction uses `constants.ParamXxx` for consistency
   - Additional parameters migrated: `kategori`→`category`, `etiket`→`tag`, `sirala`→`order_by`, `filtre`→`filter`, `tum_projeler`→`all_projects`
-  - All test files updated to use English parameter names (handlers_test.go, handlers_coverage_test.go, handlers_edge_cases_test.go, integration_test.go)
+  - All test files updated to use English parameter names (handlers_test.go, handlers_coverage_test.go,
+    handlers_edge_cases_test.go, integration_test.go)
   - Files: `internal/mcp/handlers.go`, `internal/mcp/tool_registry.go`, `internal/api/mcp_bridge.go`, `internal/mcp/test_helpers.go`
 
 - **i18n**: CLI template commands now properly respect `GOREV_LANG` environment variable
@@ -238,18 +246,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Docker Workspace Registration**: Fixed workspace not found errors after Docker rebuild
   - Workspace must be registered via `/api/v1/workspaces/register` in centralized mode
 
-### Changed
-
-- **VS Code Extension**: Refactored 13 TypeScript files for type safety
-  - Updated `ui/taskDetailPanel.ts`, `providers/*.ts`, `commands/*.ts` with proper typing
-  - Maintained 100% test pass rate (104/104 tests) throughout refactoring
-- **Version Alignment**: Updated all modules to v0.17.0 for consistency
-- **Enhanced Debug Logging**: Improved task loading logs in EnhancedGorevTreeProvider
-  - Now shows count and names of tasks with subtasks
-  - File: `gorev-vscode/src/providers/enhancedGorevTreeProvider.ts`
-
-### Fixed
-
 - **Critical Workspace Isolation Bug**: Fixed workspace_id not being set on task creation
   - Template-based task creation now properly assigns workspace_id
   - Subtask creation now includes workspace_id from parent task
@@ -268,15 +264,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added graceful handling for MCP-only tools (set_active, nlp_query, context_summary, batch_update)
   - Files: `gorev-vscode/src/api/client.ts`, `gorev-vscode/src/debug/testDataSeeder.ts`
 
-### Added
-
-- **Heavy Development Warnings**: Added prominent warnings across all platforms
-  - Added warning banners to README.md (English) and README.tr.md (Turkish)
-  - Added warning banner to public website https://gorev.work
-  - Added warning banner to embedded web UI with animated CSS styling
-  - All warnings clearly state project is under active development
-
 ### Changed
+
+- **VS Code Extension**: Refactored 13 TypeScript files for type safety
+  - Updated `ui/taskDetailPanel.ts`, `providers/*.ts`, `commands/*.ts` with proper typing
+  - Maintained 100% test pass rate (104/104 tests) throughout refactoring
+- **Version Alignment**: Updated all modules to v0.17.0 for consistency
+- **Enhanced Debug Logging**: Improved task loading logs in EnhancedGorevTreeProvider
+  - Now shows count and names of tasks with subtasks
+  - File: `gorev-vscode/src/providers/enhancedGorevTreeProvider.ts`
 
 - **Website**: Updated to v0.17.0 with warning banner
   - New warning banner at top of site with pulse animation
@@ -288,6 +284,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 #### 🚀 DevOps Improvements
+
 - **Automated Testing Workflow**: New GitHub Action `go-test.yml` for automated Go testing and linting
   - Runs `golangci-lint` for code quality
   - Executes `go test` with coverage reporting
@@ -296,6 +293,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 #### 📚 Documentation
+
 - Updated all documentation to reflect v0.17.0 version
 - Synchronized version numbers across all components (VS Code, NPM, Web, Server)
 
@@ -380,16 +378,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Technical Details
 
 **Core Architecture:**
+
 - Lock File: `~/.gorev-daemon/.lock` (JSON format with PID, port, start time)
 - Health Check: `http://localhost:5082/api/v1/health`
 - WebSocket: `ws://localhost:5082/ws?workspace_id=<id>`
 - REST API: 23 endpoints for CRUD operations
 
 **Dependencies Added:**
+
 - `github.com/gofiber/contrib/websocket` v1.3.4
 - WebSocket support for real-time updates
 
 **Performance:**
+
 - Multi-client support with minimal overhead
 - Shared database connections
 - Efficient workspace context caching
@@ -608,14 +609,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### New Dependencies (gorev-mcpserver)
 
-```
+```text
 github.com/gofiber/fiber/v2 v2.52.5
 github.com/gofiber/cors/v2 v2.2.2
 ```
 
 #### New Dependencies (gorev-vscode)
 
-```
+```text
 axios ^1.7.9            # HTTP client for REST API
 axios-mock-adapter ^2.1.0  # HTTP mocking for tests
 ```
@@ -898,8 +899,10 @@ None - All changes are additive. Existing functionality remains unchanged.
 ### 🔧 Fixed
 
 - **VS Code Extension Dependency Display** - Critical fix for dependency visualization in VS Code extension
-  - **Root Cause**: MCP handlers (`gorev_listele`, `gorev_detay`) were not including dependency count information in markdown output
-  - **Solution**: Enhanced `GorevListele` and `GorevDetay` handlers to include dependency information using `gorevBagimlilikBilgisi` helper
+  - **Root Cause**: MCP handlers (`gorev_listele`, `gorev_detay`) were not including dependency count information in
+    markdown output
+  - **Solution**: Enhanced `GorevListele` and `GorevDetay` handlers to include dependency information using
+    `gorevBagimlilikBilgisi` helper
   - **Impact**: VS Code extension now displays 🔒/🔓 icons, dependency counts, and proper task blocking indicators
   - **Fields**: Now properly transmits `bagimli_gorev_sayisi`, `tamamlanmamis_bagimlilik_sayisi`, `bu_goreve_bagimli_sayisi`
 - **Compilation Fix** - Resolved missing `log` import in `export_import.go`
@@ -1037,7 +1040,8 @@ None - All changes are additive. Existing functionality remains unchanged.
 
 ### Added
 
-- **VS Code Extension Database Path Configuration**: Users can now specify a custom database file path in VS Code extension settings
+- **VS Code Extension Database Path Configuration**: Users can now specify a custom database file path in VS Code
+  extension settings
   - New configuration setting: `gorev.databasePath` in VS Code extension settings
   - Server enhancement: Added `GOREV_DB_PATH` environment variable support with priority over automatic detection
   - Automatic directory creation for custom database paths
@@ -1212,7 +1216,8 @@ None - All changes are additive. Existing functionality remains unchanged.
 
 ### Technical Achievements
 
-- **Complete Feature Integration**: VS Code extension now provides full visual interface for all MCP server export/import capabilities
+- **Complete Feature Integration**: VS Code extension now provides full visual interface for all MCP server
+  export/import capabilities
 - **Production-Ready UI**: WebView security, proper error handling, user experience optimization
 - **Rule 15 Compliance**: Zero technical debt, comprehensive solution without shortcuts
 - **Bilingual Excellence**: Consistent Turkish/English support across all components
@@ -1362,7 +1367,8 @@ None - All changes are additive. Existing functionality remains unchanged.
 
 #### Fixed
 
-- **Critical Pagination Bug**: Fixed duplicate task display issue where subtasks appeared both independently and under their parent
+- **Critical Pagination Bug**: Fixed duplicate task display issue where subtasks appeared both independently and under
+  their parent
   - Changed pagination to only apply to root-level tasks
   - Subtasks now always appear with their parent task
   - Fixed infinite loop in VS Code when offset exceeded available tasks
@@ -1428,7 +1434,8 @@ templateden_gorev_olustur template_id='bug_report_v2' degerler={
 
 #### Fixed
 
-- **Enhanced Pagination to Show ALL Descendants**: Fixed critical issue where subtasks weren't displayed if their parent task wasn't in the current paginated set
+- **Enhanced Pagination to Show ALL Descendants**: Fixed critical issue where subtasks weren't displayed if their parent
+  task wasn't in the current paginated set
   - Added `gorevHiyerarsiYazdirVeIsaretle` and `gorevHiyerarsiYazdirInternal` functions to track displayed tasks
   - Tasks without visible parents are now shown as root-level tasks
   - Ensures complete task hierarchy is always visible regardless of pagination boundaries
@@ -1446,7 +1453,8 @@ templateden_gorev_olustur template_id='bug_report_v2' degerler={
 
 #### Fixed
 
-- **Critical Pagination Bug**: Fixed issue where pagination was counting all tasks (147) but only paginating through root tasks (38)
+- **Critical Pagination Bug**: Fixed issue where pagination was counting all tasks (147) but only paginating through
+  root tasks (38)
   - Second page (offset 100+) was returning empty responses
   - Now correctly paginates through all tasks including subtasks
   - VS Code extension now displays all tasks correctly
@@ -1602,7 +1610,7 @@ templateden_gorev_olustur template_id='bug_report_v2' degerler={
 
 - Updated `enhancedGorevTreeProvider` to use pagination when calling MCP tools
 
-## VS Code Extension
+## VS Code Extension (continued)
 
 ### [0.3.3] - 2025-06-30
 
@@ -1640,7 +1648,7 @@ templateden_gorev_olustur template_id='bug_report_v2' degerler={
 - Fixed task detail panel UI issues in dark theme
 - Fixed single-click task selection in TreeView
 
-## MCP Server
+## MCP Server (continued)
 
 ### [0.8.0] - 2025-06-30
 

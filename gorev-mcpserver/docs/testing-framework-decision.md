@@ -6,7 +6,8 @@
 
 ## Summary
 
-After evaluating testing frameworks for gorev-mcpserver, we have decided to continue using **testify** as our primary testing framework.
+After evaluating testing frameworks for gorev-mcpserver, we have decided to continue using **testify** as our primary
+testing framework.
 
 ## Key Factors in Decision
 

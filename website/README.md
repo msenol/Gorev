@@ -4,7 +4,7 @@ Modern task management platform landing page for gorev.work domain.
 
 ## 📁 Directory Structure
 
-```
+```text
 website/
 ├── index.html    - Main landing page (11KB)
 ├── styles.css    - Styling (10KB)
@@ -15,6 +15,7 @@ website/
 ## 🚀 Quick Deployment
 
 ### From Gorev Project Directory
+
 ```bash
 cd /home/msenol/Projects/Gorev
 ./scripts/deploy-website.sh --dry-run    # Test deployment
@@ -22,6 +23,7 @@ cd /home/msenol/Projects/Gorev
 ```
 
 ### From ToolsServer
+
 ```bash
 cd /home/msenol/vpsServers/toolsServer
 ./deploy-gorev.sh --dry-run    # Test deployment
@@ -31,6 +33,7 @@ cd /home/msenol/vpsServers/toolsServer
 ## 🔧 Development
 
 ### Local Testing
+
 ```bash
 # Serve website locally (Python)
 cd website
@@ -40,6 +43,7 @@ python3 -m http.server 8080
 ```
 
 ### Making Changes
+
 1. Edit files in `website/` directory
 2. Test locally with `python3 -m http.server 8080`
 3. Run `./scripts/deploy-website.sh --dry-run` to preview changes
@@ -48,6 +52,7 @@ python3 -m http.server 8080
 ## 📝 File Descriptions
 
 ### index.html
+
 - Main landing page with modern hero section
 - English content (AI-Powered Task Management)
 - Responsive design (mobile-first)
@@ -55,6 +60,7 @@ python3 -m http.server 8080
 - Clean HTML5 structure (200 lines)
 
 ### styles.css
+
 - Modern dark theme with blue/purple gradients
 - CSS Custom Properties for easy maintenance
 - CSS Grid and Flexbox layouts
@@ -64,6 +70,7 @@ python3 -m http.server 8080
 - 510 lines of clean CSS
 
 ### script.js
+
 - Vanilla JavaScript (no frameworks)
 - Smooth scrolling navigation
 - GitHub API calls for repo stats
@@ -83,12 +90,14 @@ python3 -m http.server 8080
 Deployment uses SSH key authentication. VPS credentials are stored in a separate config file:
 
 **Important Security Notes:**
+
 - ⚠️ **DO NOT commit sensitive credentials to Git**
 - Configuration is in `../scripts/deploy-config.sh` (excluded via `.gitignore`)
 - Example config: `../scripts/deploy-config.example.sh`
 - Always use SSH key authentication (no password)
 
 **Setup:**
+
 1. Copy example config: `cp ../scripts/deploy-config.example.sh ../scripts/deploy-config.sh`
 2. Edit `../scripts/deploy-config.sh` with your VPS details
 3. Ensure SSH key is added to VPS: `~/.ssh/id_rsa` or `~/.ssh/id_ed25519`
@@ -119,6 +128,7 @@ Deployment uses SSH key authentication. VPS credentials are stored in a separate
 ## 🐛 Troubleshooting
 
 ### Deployment Fails
+
 ```bash
 # Check if config file exists
 ls -la scripts/deploy-config.sh
@@ -134,6 +144,7 @@ ssh -i ~/.ssh/id_rsa USER@VPS_IP
 ```
 
 ### Website Not Loading
+
 ```bash
 # Check VPS file permissions (replace USER and VPS_IP)
 ssh -i ~/.ssh/id_rsa USER@VPS_IP "ls -la /var/www/gorev.work/"
@@ -146,6 +157,7 @@ ssh -i ~/.ssh/id_rsa USER@VPS_IP "systemctl status nginx"
 ```
 
 ### Permission Issues
+
 ```bash
 # Run deploy with correct user (replace USER and VPS_IP)
 ssh -i ~/.ssh/id_rsa USER@VPS_IP "chown -R www-data:www-data /var/www/gorev.work"
@@ -154,6 +166,7 @@ ssh -i ~/.ssh/id_rsa USER@VPS_IP "chown -R www-data:www-data /var/www/gorev.work
 ## 📝 Website Content
 
 The website showcases:
+
 - AI-Powered Task Management for Modern Development
 - MCP (Model Context Protocol) integration
 - Smart task hierarchy with unlimited subtasks
@@ -185,6 +198,7 @@ For detailed hosting information, see:
 ## 🔄 Recent Updates (November 22, 2025)
 
 **Complete Website Redesign & Security Fix:**
+
 - **Language:** Turkish → English (global audience)
 - **Design:** Light theme → Modern dark theme
 - **Code:** Reduced by 60% (HTML), 15% (CSS), 75% (JS)

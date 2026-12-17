@@ -3,7 +3,8 @@
 > **Version**: This documentation is valid for v0.11.0+  
 > **Last Updated**: August 13, 2025
 
-This document explains the development environment setup, code standards, and contribution processes for those who want to contribute to the Gorev project.
+This document explains the development environment setup, code standards, and contribution processes for those who want
+to contribute to the Gorev project.
 
 ## Table of Contents
 
@@ -75,7 +76,7 @@ go test ./...
 
 ## Project Structure
 
-```
+```text
 gorev/
 ├── gorev-mcpserver/             # MCP server project
 │   ├── cmd/
@@ -381,7 +382,7 @@ npm run watch
 
 ### Commit Message Format
 
-```
+```text
 <type>(<scope>): <subject>
 
 <body>
@@ -445,10 +446,10 @@ func TestXXX(t *testing.T) {
 
 ## Related Documentation
 
-- [System Architecture](../architecture/architecture-v2.md)
-- [API Reference](../api/reference.md)
-- [MCP Tools](../guides/user/mcp-tools.md)
-- [VS Code Extension](../guides/user/vscode-extension.md)
+- [System Architecture](docs/architecture/architecture-v2.md)
+- [API Reference](docs/api/reference.md)
+- [MCP Tools](docs/guides/user/mcp-tools.md)
+- [VS Code Extension](docs/guides/user/vscode-extension.md)
 
 ---
 

@@ -1,6 +1,7 @@
 # CLAUDE.md
 
-This file provides essential guidance to AI assistants using MCP (Model Context Protocol) when working with code in this repository. Compatible with Claude Code, VS Code with MCP extension, Windsurf, Cursor, and other MCP-enabled editors.
+This file provides essential guidance to AI assistants using MCP (Model Context Protocol) when working with code in this
+repository. Compatible with Claude Code, VS Code with MCP extension, Windsurf, Cursor, and other MCP-enabled editors.
 
 **Last Updated:** Auto-condensed on $(date '+%d %B %Y') | **Version:** v0.15.24
 
@@ -91,7 +92,7 @@ git commit -m "feat: your message"
 
 **Commit Message Format:**
 
-```
+```text
 <type>(<scope>): <subject>
 
 Examples:
@@ -103,8 +104,8 @@ test(handlers): add edge case tests for bulk operations
 
 ---
 
-> 💡 **Token Optimization**: Detailed information moved to `docs/` folder. This file contains only essential guidance for daily development work.
-
+> 💡 **Token Optimization**: Detailed information moved to `docs/` folder. This file contains only essential guidance
+> for daily development work.
 
 
 ## 🏗️ Architecture
@@ -232,6 +233,7 @@ The VS Code extension supports **4 connection modes** via `gorev.connectionMode`
 | **remote** | Connects to existing remote server | Server must be started manually |
 
 **Local Development Setup** (recommended for contributors):
+
 ```json
 {
   "gorev.connectionMode": "local",
@@ -240,6 +242,7 @@ The VS Code extension supports **4 connection modes** via `gorev.connectionMode`
 ```
 
 Build the local binary first:
+
 ```bash
 cd gorev-mcpserver
 make build
@@ -273,7 +276,7 @@ cd gorev-vscode && rm -rf out/         # Extension only
 
 ## 📚 Essential References
 
-- **MCP Tools Reference**: @docs/tr/mcp-araclari.md (Turkish documentation)
+- **MCP Tools Reference**: @docs/api/MCP_TOOLS_REFERENCE.md
 - **Architecture Details**: Project structure above + clean architecture pattern
 - **Database Migrations**: @internal/veri/migrations/ (including FTS5 migration 000010)
 - **Testing Guide**: DRY patterns, table-driven tests, 90%+ server coverage, 100% extension coverage
@@ -282,4 +285,5 @@ cd gorev-vscode && rm -rf out/         # Extension only
 
 ---
 
-> 💡 **Token Optimization**: Detailed information moved to `docs/` folder. This file contains only essential guidance for daily development work.
+> 💡 **Token Optimization**: Detailed information moved to `docs/` folder. This file contains only essential guidance
+> for daily development work.

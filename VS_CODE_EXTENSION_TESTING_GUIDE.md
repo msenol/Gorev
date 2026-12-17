@@ -116,7 +116,7 @@ VS Code Settings (`Ctrl+,` → Extensions → Gorev):
 
 ### 3. Key Log Messages to Look For
 
-```
+```text
 [EnhancedGorevTreeProvider] Task loading summary:
   - Total tasks fetched: X
   - Expected total: Y
@@ -266,4 +266,5 @@ htop
 
 ---
 
-**Bu kılavuz ile VS Code extension'ının task display sorunlarını tespit edip çözebilirsiniz. Test data generation sistemi ile çeşitli senaryoları test edebilir, debug logging ile sorunları izleyebilirsiniz.**
+**Bu kılavuz ile VS Code extension'ının task display sorunlarını tespit edip çözebilirsiniz. Test data generation
+ sistemi ile çeşitli senaryoları test edebilir, debug logging ile sorunları izleyebilirsiniz.**

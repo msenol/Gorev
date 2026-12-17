@@ -1,8 +1,8 @@
 # Gorev - Gelişmiş Görev Yönetimi ve AI Entegrasyonu VS Code için
 
-<p align="center">
+<div align="center">
   <img src="media/icon.png" alt="Gorev Logo" width="128" height="128">
-</p>
+</div>
 
 <div align="center">
 
@@ -15,7 +15,8 @@
 
 **48 MCP aracı, sınırsız hiyerarşi ve sorunsuz AI asistan entegrasyonu ile nihai görev yönetimi güç merkezi**
 
-> 🚀 **v0.6.14'te YENİ**: Profesyonel Template Sihirbazı! 9 alan tipi, gerçek zamanlı doğrulama, markdown önizleme ve gelişmiş UX ile tamamen yeniden tasarlandı. Artı sıfır kurulum NPX desteği!
+> 🚀 **v0.6.14'te YENİ**: Profesyonel Template Sihirbazı! 9 alan tipi, gerçek zamanlı doğrulama, markdown önizleme ve
+> gelişmiş UX ile tamamen yeniden tasarlandı. Artı sıfır kurulum NPX desteği!
 
 </div>
 
@@ -98,7 +99,7 @@ Tüm MCP uyumlu AI asistanlarıyla sorunsuz çalışır:
 
 AI asistanınızla doğal şekilde konuşun:
 
-```
+```text
 🗨️ "Dark mode implementasyonu için yüksek öncelikli yeni bir görev oluştur"
 🗨️ "Bağımlılıkları olan tüm geciken görevleri göster"
 🗨️ "#42 numaralı görevi tamamlandı olarak işaretle ve bağımlılıkları güncelle"
@@ -132,7 +133,7 @@ AI asistanınızla doğal şekilde konuşun:
 
 ### Hiyerarşi Örnekleri
 
-```
+```text
 📁 Proje: E-ticaret Platformu
 ├── 🚀 Kullanıcı Kimlik Doğrulama Sistemi (%75 tamamlandı)
 │   ├── ✅ JWT Middleware Kurulumu
@@ -538,7 +539,7 @@ Proje içgörüleri için yerleşik analitik:
 
 ### Başlangıç İş Akışı
 
-```
+```text
 1. 📦 Extension Kur → VS Code marketplace'te "Gorev" ara
 2. 🚀 Otomatik Kurulum → Extension otomatik NPX modunu yapılandırır
 3. 📁 Proje Oluştur → "Web Uygulaması Geliştirme"
@@ -552,7 +553,7 @@ Proje içgörüleri için yerleşik analitik:
 
 ### AI Asistan İş Akışı
 
-```
+```text
 🤖 "Merhaba Claude, proje görevlerimi organize etmekte yardıma ihtiyacım var"
 🗨️ "Login form doğrulama sorunu için bug raporu görevi oluştur"
    → Önem derecesi, adımlar, ortam ile yapısal bug raporu oluşturur
@@ -566,7 +567,7 @@ Proje içgörüleri için yerleşik analitik:
 
 ### Gelişmiş Arama Örnekleri
 
-```
+```text
 🔍 "kimlik doğrulama bug yüksek"     → Başlık/açıklamalarda bulanık arama
 🔍 "status:pending priority:high"   → Yapısal filtre sorgusu
 🔍 "project:WebApp overdue"         → Proje özel geciken görevler
@@ -578,7 +579,7 @@ Proje içgörüleri için yerleşik analitik:
 
 ### Yöntem 1: VS Code Marketplace (Önerilen)
 
-```
+```text
 1. VS Code'u aç
 2. Extensions'a git (Ctrl+Shift+X)
 3. "Gorev" ara
@@ -687,7 +688,8 @@ Sorun giderme için debug logging'i etkinleştir:
 - 📖 [Ana Repository](https://github.com/msenol/Gorev) - Tam kaynak kod ve dokümanlar
 - 🔧 [MCP Araçları Referansı](https://github.com/msenol/Gorev/blob/main/docs/mcp-araclari.md) - Tüm 48 araç dokümanlandı
 - 📋 [Kurulum Kılavuzu](https://github.com/msenol/Gorev/blob/main/README.md#-kurulum) - Binary kurulum talimatları
-- 🎯 [VS Code Extension Kılavuzu](https://github.com/msenol/Gorev/blob/main/docs/user-guide/vscode-extension.md) - Gelişmiş kullanım
+- 🎯 [VS Code Extension Kılavuzu](https://github.com/msenol/Gorev/blob/main/docs/user-guide/vscode-extension.md) -
+  Gelişmiş kullanım
 
 ### Topluluk ve Destek
 

@@ -56,7 +56,7 @@ VS Code l10n.t(key) → Manual bundle lookup → English fallback → Key fallba
 
 ### Before Fix
 
-```
+```text
 Status Bar: "statusBar.connected"
 Filter: "filterToolbar.search"
 UI: All translation keys visible
@@ -64,7 +64,7 @@ UI: All translation keys visible
 
 ### After Fix
 
-```
+```text
 Status Bar: "$(check) Gorev: Connected"
 Filter: "$(search) Search"
 UI: Proper localized text (EN/TR)

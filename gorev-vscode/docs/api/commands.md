@@ -232,7 +232,7 @@ vscode.commands.executeCommand('gorev.showSummary');
 
 **Display Format**:
 
-```
+```text
 📊 Görev Özeti
 
 Toplam Görev: 25

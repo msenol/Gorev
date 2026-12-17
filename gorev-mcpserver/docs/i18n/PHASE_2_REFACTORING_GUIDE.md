@@ -1,6 +1,7 @@
 # Phase 2: i18n Refactoring Guide (v0.17.0)
 
 ## Status: READY TO EXECUTE
+
 **Phase 1 Complete:** Core infrastructure stable, all tests passing
 
 ---
@@ -10,6 +11,7 @@
 This guide provides step-by-step instructions for refactoring 227 i18n function calls to support per-request language selection.
 
 ### Completed (Phase 1)
+
 ✅ `internal/context/language.go` - Context helpers
 ✅ `internal/i18n/manager.go` - TWithLang() function
 ✅ `internal/i18n/manager_test.go` - Bilingual tests (all passing)
@@ -17,6 +19,7 @@ This guide provides step-by-step instructions for refactoring 227 i18n function 
 ✅ Backward compatible - existing code still works
 
 ### Remaining (Phase 2)
+
 🔄 227 i18n function calls in MCP handlers
 🔄 20+ i18n helper functions in helpers.go
 
@@ -28,7 +31,7 @@ This guide provides step-by-step instructions for refactoring 227 i18n function 
 
 **Pattern:** Add `lang string` as first parameter to all helper functions
 
-### Example Transformation:
+### Example Transformation
 
 ```go
 // BEFORE:
@@ -48,7 +51,7 @@ func TFetchFailed(lang string, entity string, err error) string {
 }
 ```
 
-### Functions to Update (20+):
+### Functions to Update (20+)
 
 1. `TCommon(lang string, key string, data map[string]interface{}) string`
 2. `TParam(lang string, paramName string) string`
@@ -91,6 +94,7 @@ cp internal/i18n/helpers.go internal/i18n/helpers.go.backup
 ```
 
 **Verification:**
+
 ```bash
 go build -o /dev/null ./internal/i18n/...
 ```
@@ -100,16 +104,17 @@ go build -o /dev/null ./internal/i18n/...
 ## Step 2: Update MCP Handler Functions
 
 **Files:**
+
 - `internal/mcp/handlers.go` (157 calls)
 - `internal/mcp/tool_helpers.go` (50 calls)
 - `internal/mcp/tool_registry.go` (20 calls)
 
-### Pattern:
+### Pattern
 
 1. Add `lang := h.extractLanguage()` at the start of each handler
 2. Update all i18n helper calls to pass `lang` as first parameter
 
-### Example Transformation:
+### Example Transformation
 
 ```go
 // BEFORE:
@@ -137,24 +142,28 @@ func (h *Handlers) OzetGoster(params map[string]interface{}) (*mcp.CallToolResul
 }
 ```
 
-### Systematic Approach:
+### Systematic Approach
 
 **Step 2.1:** Find all handler functions
+
 ```bash
 grep -n "func (h \*Handlers)" internal/mcp/handlers.go | wc -l
 # Output: ~30 handlers
 ```
 
 **Step 2.2:** For each handler, add language extraction
+
 ```go
 lang := h.extractLanguage()
 ```
 
 **Step 2.3:** Update all i18n calls in that handler
+
 - `i18n.T(` → `i18n.TWithLang(lang,`
 - `i18n.TFoo(` → `i18n.TFoo(lang,` (for all helpers)
 
 **Step 2.4:** Verify after each file
+
 ```bash
 go build -o /dev/null ./internal/mcp/...
 go test ./internal/mcp/... -run TestHandlerName
@@ -200,7 +209,8 @@ Description: i18n.T("tools.descriptions.ozet_goster"),
 Description: i18n.TWithLang("tr", "tools.descriptions.ozet_goster"),
 ```
 
-**Rationale:** Tool registry is static, registered once at startup. Using default "tr" is acceptable here, as tool metadata doesn't need per-request translation.
+**Rationale:** Tool registry is static, registered once at startup. Using default "tr" is acceptable here, as tool
+ metadata doesn't need per-request translation.
 
 ---
 
@@ -208,7 +218,7 @@ Description: i18n.TWithLang("tr", "tools.descriptions.ozet_goster"),
 
 **Files:** All `*_test.go` files in `internal/mcp/`
 
-### Test Pattern:
+### Test Pattern
 
 ```go
 // BEFORE:
@@ -238,6 +248,7 @@ func TestOzetGosterEnglish(t *testing.T) {
 ```
 
 **Add bilingual test cases for key handlers:**
+
 - OzetGoster (Turkish + English)
 - GorevListele (Turkish + English)
 - TemplateListele (Turkish + English)
@@ -246,35 +257,39 @@ func TestOzetGosterEnglish(t *testing.T) {
 
 ## Step 6: Compilation & Testing Strategy
 
-### Incremental Verification:
+### Incremental Verification
 
 **After each file modification:**
 
 1. **Compile Check:**
-```bash
-go build -o /dev/null ./internal/i18n/...
-go build -o /dev/null ./internal/mcp/...
-```
+
+   ```bash
+   go build -o /dev/null ./internal/i18n/...
+   go build -o /dev/null ./internal/mcp/...
+   ```
 
 2. **Run Affected Tests:**
-```bash
-go test -v ./internal/i18n/... -run TestTWithLang
-go test -v ./internal/mcp/... -run TestHandlerName
-```
+
+   ```bash
+   go test -v ./internal/i18n/... -run TestTWithLang
+   go test -v ./internal/mcp/... -run TestHandlerName
+   ```
 
 3. **Full Test Suite:**
-```bash
-go test ./internal/... -cover
-```
+
+   ```bash
+   go test ./internal/... -cover
+   ```
 
 4. **Integration Test:**
-```bash
-# Start server with GOREV_LANG=en
-GOREV_LANG=en ./gorev serve --debug
 
-# In another terminal, test MCP calls
-echo '{"method": "tools/call", "params": {"name": "ozet_goster"}}' | npx @modelcontextprotocol/inspector
-```
+   ```bash
+   # Start server with GOREV_LANG=en
+   GOREV_LANG=en ./gorev serve --debug
+
+   # In another terminal, test MCP calls
+   echo '{"method": "tools/call", "params": {"name": "ozet_goster"}}' | npx @modelcontextprotocol/inspector
+   ```
 
 ---
 
@@ -283,6 +298,7 @@ echo '{"method": "tools/call", "params": {"name": "ozet_goster"}}' | npx @modelc
 If issues arise during refactoring:
 
 **Git Safety:**
+
 ```bash
 # Create branch before starting
 git checkout -b feature/phase2-i18n-refactoring
@@ -297,6 +313,7 @@ git commit -m "wip: handlers.go partial (50/157 calls)"
 ```
 
 **Rollback if needed:**
+
 ```bash
 git reset --hard HEAD~1  # Undo last commit
 git checkout main        # Abandon branch

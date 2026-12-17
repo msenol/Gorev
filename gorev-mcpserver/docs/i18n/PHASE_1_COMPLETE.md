@@ -8,7 +8,8 @@
 
 ## Summary
 
-Phase 1 establishes the foundation for per-request language selection in Gorev MCP Server. The infrastructure is complete, tested, and backward compatible.
+Phase 1 establishes the foundation for per-request language selection in Gorev MCP Server. The infrastructure is
+complete, tested, and backward compatible.
 
 ---
 
@@ -19,6 +20,7 @@ Phase 1 establishes the foundation for per-request language selection in Gorev M
 **New Package:** `github.com/msenol/gorev/internal/context`
 
 **Key Functions:**
+
 ```go
 func WithLanguage(ctx context.Context, lang string) context.Context
 func GetLanguage(ctx context.Context) string
@@ -26,6 +28,7 @@ func ValidateLanguage(lang string) string
 ```
 
 **Features:**
+
 - Language extraction from context
 - Fallback to `GOREV_LANG` environment variable
 - Default to "tr" if not specified
@@ -38,11 +41,13 @@ func ValidateLanguage(lang string) string
 **Breaking Change:** Removed global localizer (internal-only change)
 
 **New Primary Function:**
+
 ```go
 func TWithLang(lang string, messageID string, templateData ...map[string]interface{}) string
 ```
 
 **Backward Compatible:**
+
 ```go
 func T(messageID string, templateData ...map[string]interface{}) string {
     return TWithLang("tr", messageID, templateData...)  // Defaults to Turkish
@@ -50,11 +55,13 @@ func T(messageID string, templateData ...map[string]interface{}) string {
 ```
 
 **Helper Function:**
+
 ```go
 func createLocalizerForLanguage(bundle *i18n.Bundle, lang string) *i18n.Localizer
 ```
 
 **Deprecated (Still Works):**
+
 - `SetLanguage()` - No-op in new architecture
 - `GetCurrentLanguage()` - Returns system default "tr"
 
@@ -65,6 +72,7 @@ func createLocalizerForLanguage(bundle *i18n.Bundle, lang string) *i18n.Localize
 ### 3. MCP Handler Language Extraction (`internal/mcp/handlers.go`)
 
 **New Method:**
+
 ```go
 func (h *Handlers) extractLanguage() string {
     return contextutil.GetLanguage(context.Background())
@@ -72,11 +80,13 @@ func (h *Handlers) extractLanguage() string {
 ```
 
 **Import Added:**
+
 ```go
 contextutil "github.com/msenol/gorev/internal/context"
 ```
 
 **Usage Pattern (for Phase 2):**
+
 ```go
 func (h *Handlers) OzetGoster(params map[string]interface{}) (*mcp.CallToolResult, error) {
     lang := h.extractLanguage()  // Extract language from GOREV_LANG env
@@ -110,6 +120,7 @@ func (h *Handlers) OzetGoster(params map[string]interface{}) (*mcp.CallToolResul
    - T() still returns Turkish (default)
 
 **Test Results:**
+
 ```bash
 $ go test -v ./internal/i18n/... -run "TestTWithLang|TestTBackwardCompatibility"
 === RUN   TestTWithLang
@@ -121,7 +132,7 @@ $ go test -v ./internal/i18n/... -run "TestTWithLang|TestTBackwardCompatibility"
 === RUN   TestTBackwardCompatibility
 --- PASS: TestTBackwardCompatibility (0.00s)
 PASS
-ok  	github.com/msenol/gorev/internal/i18n	0.016s
+ok   github.com/msenol/gorev/internal/i18n 0.016s
 ```
 
 ---
@@ -130,7 +141,7 @@ ok  	github.com/msenol/gorev/internal/i18n	0.016s
 
 ### Architecture Overview
 
-```
+```text
 ┌──────────────────────────────────────────────────────┐
 │ MCP Client (Kilo Code, Windsurf, VS Code Extension) │
 │ Sets: GOREV_LANG=en                                  │
@@ -164,6 +175,7 @@ ok  	github.com/msenol/gorev/internal/i18n	0.016s
 2. **Default:** "tr" (Turkish)
 
 **Example MCP Config:**
+
 ```json
 {
   "mcpServers": {
@@ -195,6 +207,7 @@ mesaj := i18n.TWithLang("en", "messages.summary")
 ```
 
 **Test Evidence:**
+
 - All existing tests pass without modification
 - `TestTBackwardCompatibility` specifically validates this
 
@@ -217,20 +230,23 @@ mesaj := i18n.TWithLang("en", "messages.summary")
 ## Testing
 
 ### Unit Tests
+
 ```bash
 $ go test ./internal/i18n/... -cover
 PASS
 coverage: 89.2% of statements
-ok  	github.com/msenol/gorev/internal/i18n	0.016s
+ok   github.com/msenol/gorev/internal/i18n 0.016s
 ```
 
 ### Compilation
+
 ```bash
 $ go build -o /dev/null ./...
 # Success - no errors
 ```
 
 ### Integration Test (Manual)
+
 ```bash
 # Test 1: Turkish (default)
 $ ./gorev version
@@ -282,6 +298,7 @@ Phase 1 doesn't break anything. These still use Turkish (will be updated in Phas
 ## Next Steps
 
 **Phase 2:** Refactor 227 i18n calls in MCP handlers
+
 - See: `docs/i18n/PHASE_2_REFACTORING_GUIDE.md`
 - Estimated: 8-10 hours
 - Status: Ready to execute
@@ -295,7 +312,7 @@ Phase 1 doesn't break anything. These still use Turkish (will be updated in Phas
 
 ## Commit Message
 
-```
+```text
 feat(i18n): Phase 1 - per-request language infrastructure (v0.17.0-rc1)
 
 **What:**

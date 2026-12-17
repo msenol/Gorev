@@ -1,10 +1,11 @@
 # Gorev VS Code Extension Test Suite
 
-This directory contains comprehensive tests for the Gorev VS Code extension, including unit tests, integration tests, and end-to-end tests.
+This directory contains comprehensive tests for the Gorev VS Code extension, including unit tests, integration tests,
+and end-to-end tests.
 
 ## Test Structure
 
-```
+```text
 test/
 ├── unit/                  # Unit tests for individual components
 │   ├── markdownParser.test.js
@@ -29,22 +30,22 @@ test/
 
 1. Install dependencies:
 
-```bash
-npm install
-```
+   ```bash
+   npm install
+   ```
 
 2. Compile TypeScript:
 
-```bash
-npm run compile
-```
+   ```bash
+   npm run compile
+   ```
 
 3. Ensure the Gorev MCP server is built:
 
-```bash
-cd ../gorev-mcpserver
-make build
-```
+   ```bash
+   cd ../gorev-mcpserver
+   make build
+   ```
 
 ### Run All Tests
 
@@ -185,10 +186,10 @@ npm run compile
 
 1. Build the Gorev server:
 
-```bash
-cd ../gorev-mcpserver
-make build
-```
+   ```bash
+   cd ../gorev-mcpserver
+   make build
+   ```
 
 2. Update the server path in tests or VS Code settings
 

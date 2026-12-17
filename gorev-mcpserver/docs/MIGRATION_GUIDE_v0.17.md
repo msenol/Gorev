@@ -5,9 +5,12 @@
 
 ## 🚨 Overview
 
-Version 0.17.0 is a **major refactoring release** that renames all database columns and API fields from Turkish to English. This change improves international accessibility and code maintainability while preserving the project's Turkish domain terminology (`gorevler`, `projeler`).
+Version 0.17.0 is a **major refactoring release** that renames all database columns and API fields from Turkish to
+English. This change improves international accessibility and code maintainability while preserving the project's
+Turkish domain terminology (`gorevler`, `projeler`).
 
 **Key Points:**
+
 - ✅ **Automatic Migration**: Database schema updates automatically on first run
 - ✅ **Data Preserved**: All your tasks, projects, and templates remain intact
 - ⚠️ **Irreversible**: Once migrated, you cannot downgrade to v0.16.x
@@ -49,6 +52,7 @@ ps aux | grep gorev
 ### 4. Document Custom Integrations
 
 Review and document any custom scripts, tools, or integrations that:
+
 - Use Gorev REST API
 - Query the SQLite database directly
 - Reference Turkish field names in code
@@ -100,7 +104,8 @@ gorev serve --debug
 ```
 
 **Expected Output:**
-```
+
+```text
 2025/10/11 10:00:00 DEBUG: Schema migrations table ready
 2025/10/11 10:00:00 DEBUG: Found 11 migration files
 2025/10/11 10:00:00 DEBUG: Migration 11 applied: rename_fields_to_english
@@ -180,6 +185,7 @@ gorev task-detail <task-id>
 ### REST API Changes
 
 **Before (v0.16.x):**
+
 ```typescript
 // Old field names
 const task = {
@@ -197,6 +203,7 @@ fetch('http://localhost:5082/api/gorevler', {
 ```
 
 **After (v0.17.0):**
+
 ```typescript
 // New field names
 const task = {
@@ -216,6 +223,7 @@ fetch('http://localhost:5082/api/gorevler', {
 ### Direct SQL Queries
 
 **Before (v0.16.x):**
+
 ```sql
 SELECT baslik, aciklama, durum, oncelik
 FROM gorevler
@@ -225,6 +233,7 @@ ORDER BY olusturma_tarih DESC;
 ```
 
 **After (v0.17.0):**
+
 ```sql
 SELECT title, description, status, priority
 FROM gorevler
@@ -236,6 +245,7 @@ ORDER BY created_at DESC;
 ### Template Values
 
 **Before (v0.16.x):**
+
 ```json
 {
   "template_id": "bug",
@@ -248,6 +258,7 @@ ORDER BY created_at DESC;
 ```
 
 **After (v0.17.0):**
+
 ```json
 {
   "template_id": "bug",
@@ -266,22 +277,27 @@ ORDER BY created_at DESC;
 ### Issue: Migration Fails
 
 **Symptoms:**
-```
+
+```text
 ERROR: Migration 11 failed: SQL error
 ```
 
 **Solutions:**
+
 1. Restore from backup:
+
    ```bash
    cp ~/.gorev/gorev.db.backup-YYYYMMDD ~/.gorev/gorev.db
    ```
 
 2. Check database integrity:
+
    ```bash
    sqlite3 ~/.gorev/gorev.db "PRAGMA integrity_check;"
    ```
 
 3. Review migration logs:
+
    ```bash
    gorev serve --debug 2>&1 | grep -A 10 "Migration 11"
    ```
@@ -297,6 +313,7 @@ ERROR: Migration 11 failed: SQL error
 **Cause:** Templates created before v0.17.0 may use Turkish placeholders (`{{baslik}}`).
 
 **Solution:** Built-in templates are auto-updated. For custom templates:
+
 ```bash
 # List your templates
 gorev template-list
@@ -313,6 +330,7 @@ WHERE id = 'your-template-id';"
 **Cause:** Extension not updated to v0.17.0.
 
 **Solution:**
+
 1. Update VS Code extension to v0.17.0
 2. Reload VS Code window (Cmd/Ctrl + Shift + P → "Developer: Reload Window")
 3. Restart Gorev daemon
@@ -401,9 +419,9 @@ gorev mcp search --query "status:beklemede priority:yuksek"
 ## 📚 Additional Resources
 
 - **Full CHANGELOG**: [CHANGELOG.md](../CHANGELOG.md)
-- **API Documentation**: [docs/API_REFERENCE.md](API_REFERENCE.md)
-- **MCP Tools Reference**: [docs/MCP_TOOLS_REFERENCE.md](MCP_TOOLS_REFERENCE.md)
-- **Database Schema**: [docs/architecture/database-schema.md](architecture/database-schema.md)
+- **API Documentation**: [docs/api/reference.md](../../docs/api/reference.md)
+- **MCP Tools Reference**: [docs/api/MCP_TOOLS_REFERENCE.md](../../docs/api/MCP_TOOLS_REFERENCE.md)
+- **Database Schema**: docs/architecture/database-schema.md
 
 ---
 
@@ -416,6 +434,7 @@ If you encounter issues during migration:
 3. **Backup First**: Always ensure you have a working backup before attempting fixes
 
 **Common Questions:**
+
 - **Q: Will my data be lost?**
   A: No, migration preserves all data. Only column names change.
 

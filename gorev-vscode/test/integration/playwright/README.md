@@ -1,6 +1,7 @@
 # Playwright UI Testing Suite
 
-This directory contains comprehensive UI testing for the Gorev VS Code Extension using Playwright. These tests verify actual UI functionality, not just extension loading.
+This directory contains comprehensive UI testing for the Gorev VS Code Extension using Playwright. These tests verify
+actual UI functionality, not just extension loading.
 
 ## Overview
 
@@ -27,7 +28,7 @@ integration and VS Code extension suites only need the mock server.
 
 ## Test Structure
 
-```
+```text
 test/integration/playwright/
 ├── README.md                 # This file
 ├── mock-server.ts            # Mock API server for testing
@@ -41,11 +42,13 @@ test/integration/playwright/
 ## Running Tests
 
 ### All Tests
+
 ```bash
 npm run test:ui
 ```
 
 ### Specific Test Suites
+
 ```bash
 # API integration tests only
 npm run test:api
@@ -55,6 +58,7 @@ npm run test:workflow
 ```
 
 ### Debug Modes
+
 ```bash
 # Run with browser visible (headed mode)
 npm run test:ui:headed
@@ -64,6 +68,7 @@ npm run test:ui:debug
 ```
 
 ### Individual Test Files
+
 ```bash
 npx playwright test api-integration.spec.ts
 npx playwright test task-workflow.spec.ts
@@ -74,6 +79,7 @@ npx playwright test task-workflow.spec.ts
 ### 1. API Integration Tests
 
 These tests verify the REST API endpoints work correctly:
+
 - ✅ Health check endpoint
 - ✅ Task CRUD operations (Create, Read, Update, Delete)
 - ✅ Subtask operations
@@ -89,6 +95,7 @@ These tests verify the REST API endpoints work correctly:
 ### 2. Task Workflow Tests
 
 These tests simulate real user interactions:
+
 - ✅ Load tasks from API and display in tree view
 - ✅ Filter tasks by project
 - ✅ Create new task from template
@@ -116,6 +123,7 @@ The `mock-server.ts` provides a lightweight Express.js server that mimics the Go
 ### Mock Data
 
 The server includes:
+
 - 1 test project
 - 3 tasks (1 completed, 1 in progress, 1 pending)
 - 1 subtask
@@ -204,6 +212,7 @@ To make tests more resilient, use `data-testid` attributes in the Web UI:
 ### playwright.config.ts
 
 Key settings:
+
 - **baseURL**: http://localhost:5082 (the Gorev server, which serves the REST API and the embedded Web UI)
 - **retries**: 2 (on CI)
 - **workers**: Parallel test execution
@@ -224,6 +233,7 @@ API_URL=http://localhost:5083 npm run test:e2e
 ## Continuous Integration
 
 Tests are designed to run in CI:
+
 - Headless browser mode
 - Automatic retries on failure
 - Screenshot/video on failure
@@ -248,17 +258,21 @@ Example GitHub Actions step:
 ## Debugging
 
 ### Using Playwright Inspector
+
 ```bash
 npm run test:ui:debug
 ```
 
 ### Using Browser Developer Tools
+
 ```bash
 npm run test:ui:headed
 ```
+
 Then right-click and "Inspect" in the Chromium window.
 
 ### Check Test Output
+
 ```bash
 # View HTML report
 open playwright-report/index.html
@@ -268,9 +282,11 @@ cat test-results/results.json
 ```
 
 ### Screenshot on Failure
+
 Screenshots are automatically saved to `test-results/` when tests fail.
 
 ### Video on Failure
+
 Videos are automatically recorded and saved to `test-results/` when tests fail.
 
 ## Best Practices
@@ -287,6 +303,7 @@ Videos are automatically recorded and saved to `test-results/` when tests fail.
 ## Common Patterns
 
 ### Waiting for Elements
+
 ```typescript
 // Wait for element to be visible
 await expect(page.locator('[data-testid="task-list"]')).toBeVisible({ timeout: 10000 });
@@ -296,6 +313,7 @@ await expect(page.locator('[data-testid="task-count"]')).toContainText('3');
 ```
 
 ### Handling Dialogs
+
 ```typescript
 // Handle browser dialog (confirm, alert, prompt)
 page.on('dialog', dialog => dialog.accept());
@@ -308,6 +326,7 @@ page.on('dialog', dialog => {
 ```
 
 ### Mocking API Responses
+
 ```typescript
 // Intercept and mock API calls
 await page.route('**/api/v1/tasks', route => {
@@ -318,6 +337,7 @@ await page.route('**/api/v1/tasks', route => {
 ```
 
 ### Testing with MockServer
+
 ```typescript
 import MockServer from './mock-server';
 
@@ -336,25 +356,30 @@ test.afterAll(async () => {
 
 ## Limitations
 
-1. **VS Code Extension**: These tests focus on the Web UI. For VS Code extension UI testing, use `@vscode/test-electron` (already in the project).
+1. **VS Code Extension**: These tests focus on the Web UI. For VS Code extension UI testing, use `@vscode/test-electron`
+   (already in the project).
 2. **Browser Support**: Tests run on Chromium, Firefox, and WebKit. Some features may need browser-specific handling.
 3. **Real-time Updates**: Mock server doesn't support WebSocket connections. Test real-time features with actual Gorev server.
 
 ## Troubleshooting
 
 ### Port Already in Use
+
 The real-server suites expect the Gorev server on port 5082. Either free the port
 for `gorev serve`, or point the suites at a server on another port:
+
 ```bash
 API_URL=http://localhost:5083 npm run test:e2e
 ```
 
 ### Playwright Browser Not Installed
+
 ```bash
 npx playwright install chromium
 ```
 
 ### Tests Timing Out
+
 ```typescript
 // Increase timeout for slow operations
 test('slow test', async ({ page }) => {
@@ -364,6 +389,7 @@ test('slow test', async ({ page }) => {
 ```
 
 ### Element Not Found
+
 ```typescript
 // Wait for element before interacting
 await page.waitForSelector('[data-testid="task-item"]');
@@ -380,6 +406,7 @@ await page.click('[data-testid="task-item"]');
 ## Contributing
 
 When adding new tests:
+
 1. Follow the naming convention: `{feature}.spec.ts`
 2. Use descriptive test names that explain what is being tested
 3. Group related tests with `test.describe()`
@@ -395,6 +422,7 @@ When adding new tests:
 - **Error Scenarios**: 80%+ coverage
 
 Current status:
+
 - ✅ API Integration: 20 tests
 - ✅ Task Workflows: 12 tests
 - 🔄 Total Coverage: 32 tests (growing)

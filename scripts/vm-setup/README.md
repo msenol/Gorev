@@ -295,7 +295,7 @@ Script'ler şu alanları test eder:
 
 ## 📁 Kurulum Sonrası Dizin Yapısı
 
-```
+```text
 ~/workspace/
 └── Gorev/                          # Ana proje
     ├── gorev-mcpserver/            # Go server
@@ -391,4 +391,5 @@ code --install-extension *.vsix
 
 ---
 
-Bu kurulum script'leri ile VirtualBox Linux VM'nizde Gorev'i tam kapsamlı test edebilirsiniz. Her script modüler olarak tasarlanmış ve bağımsız çalışabilir.
+Bu kurulum script'leri ile VirtualBox Linux VM'nizde Gorev'i tam kapsamlı test edebilirsiniz. Her script modüler olarak
+tasarlanmış ve bağımsız çalışabilir.

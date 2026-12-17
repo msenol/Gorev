@@ -2,7 +2,8 @@
 
 ## 🎯 Objective
 
-Transform Gorev into an AI-optimized task management system that solves critical issues: 77.5% tasks stuck in "beklemede", 0% active tasks, and context loss in AI interactions.
+Transform Gorev into an AI-optimized task management system that solves critical issues: 77.5% tasks stuck in
+"beklemede", 0% active tasks, and context loss in AI interactions.
 
 ## 🔍 Current Problem Analysis
 
@@ -318,8 +319,10 @@ func (m *AutoStateManager) OnInactivity(taskID int) {
 
 ### Success Celebration
 
-When we achieve **>20% active tasks** and **<5 context switches per session**, we'll have fundamentally transformed Gorev from a static task tracker into an intelligent AI companion! 🎉
+When we achieve **>20% active tasks** and **<5 context switches per session**, we'll have fundamentally transformed
+Gorev from a static task tracker into an intelligent AI companion! 🎉
 
 ---
 
-*This comprehensive plan addresses the core inefficiencies in current AI-task management workflows and positions Gorev as a leader in AI-optimized productivity tools.*
+*This comprehensive plan addresses the core inefficiencies in current AI-task management workflows and positions Gorev
+ as a leader in AI-optimized productivity tools.*

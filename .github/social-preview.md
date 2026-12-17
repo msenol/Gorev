@@ -4,8 +4,9 @@
 
 ### Repository Description
 
-```
-Modern task management system with Turkish support for MCP-compatible AI assistants (Claude, VS Code, Windsurf, Cursor). Features unlimited subtask hierarchy, dependencies, templates, and 84.6% test coverage.
+```text
+Modern task management system with Turkish support for MCP-compatible AI assistants (Claude, VS Code, Windsurf, Cursor).
+Features unlimited subtask hierarchy, dependencies, templates, and 84.6% test coverage.
 ```
 
 ### Topics Added
@@ -27,7 +28,7 @@ Modern task management system with Turkish support for MCP-compatible AI assista
 
 ### Twitter/X Post Template
 
-```
+```text
 🚀 Introducing Gorev - Modern task management for AI assistants!
 
 ✨ Features:
@@ -44,7 +45,7 @@ https://github.com/msenol/Gorev
 
 ### LinkedIn Post Template
 
-```
+```text
 Excited to share Gorev - a powerful task management system designed for AI assistants! 🤖
 
 Key highlights:
@@ -62,10 +63,11 @@ Perfect for developers and teams using AI-powered workflows. Available on GitHub
 
 ### Reddit Post Template (r/golang, r/productivity)
 
-```
+```text
 Title: Gorev - Task Management System for AI Assistants (MCP Compatible)
 
-I've built a task management system specifically designed to work with AI assistants like Claude and VS Code Copilot through the Model Context Protocol (MCP).
+I've built a task management system specifically designed to work with AI assistants like Claude and VS Code Copilot
+through the Model Context Protocol (MCP).
 
 Key features:
 - Natural language task creation

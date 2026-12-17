@@ -9,18 +9,21 @@
 ## ✅ Pre-Release Checks
 
 ### Code Quality
+
 - [x] All tests passing in CI/CD
 - [x] No linting errors
 - [x] Code coverage maintained (~71% server, 100% extension)
 - [x] No critical security vulnerabilities
 
 ### Version Consistency
+
 - [x] `gorev-npm/package.json`: v0.16.3
 - [x] `gorev-vscode/package.json`: v0.16.3
 - [x] `gorev-mcpserver`: Version injected at build time
 - [x] All inter-package dependencies aligned
 
 ### Documentation
+
 - [x] CHANGELOG.md updated with v0.16.3 entry
 - [x] README.md reflects latest features
 - [x] CLAUDE.md updated with v0.16.3 notes
@@ -28,6 +31,7 @@
 - [x] MCP tools reference up-to-date
 
 ### Testing
+
 - [x] **npm pack + global install test** (Ubuntu)
   - Binary included: ✅
   - npx command works: ✅
@@ -41,6 +45,7 @@
   - Linux (arm64): ⚠️ Not tested locally (CI will test)
 
 ### Critical Fixes Verified
+
 - [x] `bin/gorev-mcp` has `wrapper.main()` call
 - [x] postinstall.js downloads binaries correctly
 - [x] VS Code extension auto-starts server
@@ -61,6 +66,7 @@ git push origin v0.16.3
 ```
 
 **GitHub Actions will:**
+
 1. Build binaries for all platforms (`.github/workflows/npm-publish.yml`)
 2. Run tests on Linux, Windows, macOS
 3. Publish to NPM
@@ -72,6 +78,7 @@ git push origin v0.16.3
 ### 2. Manual Verification (Post-Release)
 
 **NPM Package:**
+
 ```bash
 # Wait for NPM publish to complete (~2 minutes after workflow starts)
 npm view @mehmetsenol/gorev-mcp-server version
@@ -84,6 +91,7 @@ npx @mehmetsenol/gorev-mcp-server --version
 ```
 
 **GitHub Release:**
+
 - Visit: https://github.com/msenol/Gorev/releases/tag/v0.16.3
 - Verify binaries attached:
   - `gorev-linux-amd64`
@@ -94,6 +102,7 @@ npx @mehmetsenol/gorev-mcp-server --version
   - `checksums.txt`
 
 **MCP Registry:**
+
 - Visit: https://registry.modelcontextprotocol.io/servers/io.github.msenol.gorev
 - Verify version: 0.16.3
 - Verify README displays correctly
@@ -114,7 +123,7 @@ vsce publish
 
 ## 📝 Release Notes Template
 
-```markdown
+````markdown
 ## 🚀 Gorev v0.16.3 - Daemon Architecture
 
 ### 🎯 Major Feature: Background Daemon
@@ -168,19 +177,22 @@ npm update -g @mehmetsenol/gorev-mcp-server
 ---
 
 **Full Changelog:** https://github.com/msenol/Gorev/blob/main/CHANGELOG.md#0163---2025-10-07
-```
+
+````
 
 ---
 
 ## 🔍 Post-Release Monitoring
 
 ### First 24 Hours
+
 - [ ] Monitor NPM download stats
 - [ ] Check GitHub issues for installation problems
 - [ ] Review user feedback in VS Code marketplace
 - [ ] Monitor MCP Registry stats
 
 ### First Week
+
 - [ ] Address any critical bugs with patch release
 - [ ] Update documentation based on user feedback
 - [ ] Plan v0.17.0 features
@@ -192,6 +204,7 @@ npm update -g @mehmetsenol/gorev-mcp-server
 If critical issues are found:
 
 1. **NPM Deprecation:**
+
    ```bash
    npm deprecate @mehmetsenol/gorev-mcp-server@0.16.3 "Critical bug, use v0.16.2"
    ```
@@ -209,6 +222,7 @@ If critical issues are found:
 ## 📊 Success Metrics
 
 **Release is successful if:**
+
 - ✅ NPM package installs without errors on all platforms
 - ✅ VS Code extension connects and works
 - ✅ No critical bugs reported within 48 hours
@@ -220,6 +234,7 @@ If critical issues are found:
 ## 🎉 Announcement Channels
 
 After successful release:
+
 - [ ] GitHub Discussion post
 - [ ] Update README.md badges
 - [ ] Social media announcement (if applicable)
