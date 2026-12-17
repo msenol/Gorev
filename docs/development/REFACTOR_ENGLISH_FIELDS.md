@@ -147,7 +147,7 @@ Refactor all Turkish code identifiers to English, **except** for domain terminol
 ### Phase 1: Database Schema (3 files)
 - `gorev-mcpserver/internal/veri/migrations/000011_rename_fields_to_english.up.sql` (NEW)
 - `gorev-mcpserver/internal/veri/migrations/000011_rename_fields_to_english.down.sql` (NEW)
-- Copy to: `cmd/gorev/migrations/` and `test/migrations/`
+- Embedded into the binaries from this directory (`internal/veri/embed.go`). The copies in `cmd/gorev/migrations/` and `test/migrations/` were removed after they had drifted apart.
 
 ### Phase 2: Go Backend (55 files)
 
@@ -387,6 +387,7 @@ export interface Task {
 4. CHANGELOG.md entry created
 
 ### Deployment Steps
+
 1. Stop daemon: `gorev daemon --stop`
 2. Backup database: `cp ~/.gorev-daemon/workspaces/{id}/gorev.db gorev.db.backup`
 3. Update binary
@@ -395,6 +396,7 @@ export interface Task {
 6. Verify with `gorev ozet_goster`
 
 ### Rollback Procedure
+
 1. Stop daemon
 2. Restore database: `cp gorev.db.backup ~/.gorev-daemon/workspaces/{id}/gorev.db`
 3. Downgrade binary to v0.16.3

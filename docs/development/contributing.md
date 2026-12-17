@@ -579,16 +579,18 @@ make test
 1. **Create migration file**:
 
 ```bash
-# File: migrations/000011_add_task_priority_level.up.sql
+# File: gorev-mcpserver/internal/veri/migrations/000011_add_task_priority_level.up.sql
 ALTER TABLE gorevler ADD COLUMN priority_level INTEGER DEFAULT 0;
 CREATE INDEX idx_gorevler_priority_level ON gorevler(priority_level);
 ```
 
 ```bash
-# File: migrations/000011_add_task_priority_level.down.sql
+# File: gorev-mcpserver/internal/veri/migrations/000011_add_task_priority_level.down.sql
 DROP INDEX IF EXISTS idx_gorevler_priority_level;
 ALTER TABLE gorevler DROP COLUMN priority_level;
 ```
+
+This directory is the only copy of the migrations. `internal/veri/embed.go` embeds it into the server and its tests, so nothing else needs to be updated for a new migration.
 
 2. **Update data model** in `internal/gorev/modeller.go`:
 

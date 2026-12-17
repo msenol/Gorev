@@ -1,21 +1,13 @@
 package main
 
 import (
-	"embed"
 	"io/fs"
+
+	"github.com/msenol/gorev/internal/veri"
 )
 
-// Embed migrations directory into the binary
-// This allows the NPX package to work without external migration files
-//
-//go:embed migrations
-var embeddedMigrations embed.FS
-
-// getEmbeddedMigrationsFS returns the embedded migrations filesystem
+// getEmbeddedMigrationsFS returns the migrations embedded in the binary. This lets the
+// binary work without migration files next to it.
 func getEmbeddedMigrationsFS() (fs.FS, error) {
-	migrationsFS, err := fs.Sub(embeddedMigrations, "migrations")
-	if err != nil {
-		return nil, err
-	}
-	return migrationsFS, nil
+	return veri.MigrationsFS()
 }
