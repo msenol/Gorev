@@ -9,6 +9,7 @@ on:
       - '.markdownlint.json'
       - 'cspell.json'
       - 'package.json'
+      - 'package-lock.json'
   pull_request:
     branches: [ main, develop ]
     paths:
@@ -17,6 +18,7 @@ on:
       - '.markdownlint.json'
       - 'cspell.json'
       - 'package.json'
+      - 'package-lock.json'
   workflow_dispatch:
 
 env:
@@ -78,7 +80,7 @@ jobs:
         # Only check critical external links to avoid rate limiting
         echo "Checking critical external links..."
         npx markdown-link-check README.md --config .github/link-check-config.json || true
-        npx markdown-link-check docs/tr/README.md --config .github/link-check-config.json || true
+        npx markdown-link-check docs/README.md --config .github/link-check-config.json || true
 
   spell-check:
     name: Spell Check
@@ -187,9 +189,9 @@ jobs:
           "README.md"
           "CHANGELOG.md"
           "LICENSE"
-          "docs/tr/kurulum.md"
-          "docs/tr/kullanim.md"
-          "docs/tr/mcp-araclari.md"
+          "docs/guides/getting-started/installation.md"
+          "docs/guides/user/usage.md"
+          "docs/api/MCP_TOOLS_REFERENCE.md"
           "docs/api/api-referans.md"
           "docs/development/gelistirme.md"
           ".markdownlint.json"
