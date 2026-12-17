@@ -262,40 +262,6 @@ export class PerformanceMonitor {
 }
 
 /**
- * Decorator for automatic performance monitoring
- */
-export function performanceMonitor(operation: string, logResults = true) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return function (target: any, propertyName: string, descriptor: PropertyDescriptor) {
-    const method = descriptor.value;
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    descriptor.value = async function (...args: any[]) {
-      const monitor = PerformanceMonitor.getInstance();
-      const operationId = `${operation}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-
-      monitor.startOperation(operationId, operation);
-
-      try {
-        const result = await method.apply(this, args);
-        const metrics = monitor.endOperation(operationId, true);
-
-        if (logResults && metrics && metrics.duration !== undefined) {
-          Logger.debug(`[Performance] ${operation} completed in ${metrics.duration.toFixed(2)}ms`);
-        }
-
-        return result;
-      } catch (error) {
-        monitor.endOperation(operationId, false, error as Error);
-        throw error;
-      }
-    };
-
-    return descriptor;
-  };
-}
-
-/**
  * Utility function to measure async operations
  */
 export async function measureAsync<T>(

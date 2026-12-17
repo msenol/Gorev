@@ -9,8 +9,7 @@ export interface DebounceOptions {
   maxWait?: number;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export interface DebouncedFunction<T extends (...args: any[]) => any> {
+export interface DebouncedFunction<T extends (...args: never[]) => unknown> {
   (...args: Parameters<T>): Promise<ReturnType<T>>;
   cancel(): void;
   flush(): Promise<ReturnType<T> | undefined>;
@@ -29,8 +28,7 @@ interface PendingCall<T> {
  * @param func Function to debounce
  * @param options Debounce configuration
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function debounce<T extends (...args: any[]) => any>(
+export function debounce<T extends (...args: never[]) => unknown>(
   func: T,
   options: DebounceOptions = {}
 ): DebouncedFunction<T> {
@@ -214,8 +212,7 @@ export function debounce<T extends (...args: any[]) => any>(
  * Specialized debounce for refresh operations
  * Optimized for tree view refreshes with sensible defaults
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function debounceRefresh<T extends (...args: any[]) => any>(
+export function debounceRefresh<T extends (...args: never[]) => unknown>(
   func: T,
   delay = 500
 ): DebouncedFunction<T> {
@@ -230,8 +227,7 @@ export function debounceRefresh<T extends (...args: any[]) => any>(
  * Specialized debounce for configuration changes
  * Uses immediate execution to provide responsive UI feedback
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function debounceConfig<T extends (...args: any[]) => any>(
+export function debounceConfig<T extends (...args: never[]) => unknown>(
   func: T,
   delay = 100
 ): DebouncedFunction<T> {

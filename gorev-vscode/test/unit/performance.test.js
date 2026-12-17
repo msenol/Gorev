@@ -3,7 +3,6 @@ const TestHelper = require('../utils/testHelper');
 const {
   PerformanceMonitor,
   performanceMonitorInstance,
-  performanceMonitor,
   measureAsync,
   measureSync,
 } = require('../../dist/utils/performance');
@@ -198,43 +197,6 @@ suite('Performance Test Suite', () => {
       );
       assert.strictEqual(
         performanceMonitorInstance.getAggregates('group.tasks').failedOperations,
-        1
-      );
-    });
-  });
-
-  suite('performanceMonitor decorator', () => {
-    // The decorator is applied the way TypeScript emits it for a method
-    class Sample {
-      async run(value) {
-        if (value === 'fail') {
-          throw new Error('decorated failure');
-        }
-        return value * 2;
-      }
-    }
-    Object.defineProperty(
-      Sample.prototype,
-      'run',
-      performanceMonitor('decorated.run')(
-        Sample.prototype,
-        'run',
-        Object.getOwnPropertyDescriptor(Sample.prototype, 'run')
-      )
-    );
-
-    test('records a successful call and returns its result', async () => {
-      assert.strictEqual(await new Sample().run(21), 42);
-      assert.strictEqual(
-        performanceMonitorInstance.getAggregates('decorated.run').successfulOperations,
-        1
-      );
-    });
-
-    test('records a failed call and rethrows', async () => {
-      await assert.rejects(new Sample().run('fail'), /decorated failure/);
-      assert.strictEqual(
-        performanceMonitorInstance.getAggregates('decorated.run').failedOperations,
         1
       );
     });

@@ -1133,7 +1133,6 @@
     "typescript": "^5.8.3"
   },
   "dependencies": {
-    "@types/axios": "^0.9.36",
     "@types/ws": "^8.18.1",
     "@vscode/l10n": "^0.0.18",
     "axios": "^1.12.2",

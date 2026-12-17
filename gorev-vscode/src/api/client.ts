@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axios, { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { EventEmitter } from 'events';
 import { Logger } from '../utils/logger';
 import {
@@ -344,8 +344,7 @@ export class ApiClient extends EventEmitter {
   private setupInterceptors(): void {
     // Request interceptor for logging and workspace header injection
     this.axiosInstance.interceptors.request.use(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (config: any) => {
+      (config: InternalAxiosRequestConfig) => {
         // Inject workspace headers if context is set
         if (this.workspaceContext) {
           config.headers['X-Workspace-Id'] = this.workspaceContext.workspaceId;
@@ -359,8 +358,7 @@ export class ApiClient extends EventEmitter {
         );
         return config;
       },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (error: any) => {
+      (error: unknown) => {
         Logger.error('[ApiClient] Request Error:', error);
         return Promise.reject(error);
       }
@@ -368,16 +366,14 @@ export class ApiClient extends EventEmitter {
 
     // Response interceptor for logging and error handling
     this.axiosInstance.interceptors.response.use(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (response: any) => {
+      (response: AxiosResponse) => {
         Logger.debug(
           `[ApiClient] Response: ${response.status} ${response.config.url}`,
           response.data
         );
         return response;
       },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (error: any) => {
+      (error: AxiosError) => {
         // Convert axios error to ApiError
         if (error.response) {
           const statusCode = error.response.status;
