@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { t } from '../utils/l10n';
+import { parseDueDate } from '../utils/date';
 import { ApiClient } from '../api/client';
 import { Gorev, GorevDurum, GorevOncelik, GorevHiyerarsi } from '../models/gorev';
 import { Logger } from '../utils/logger';
@@ -99,6 +100,9 @@ export class TaskDetailPanel {
   }
 
   private async update() {
+    // A hierarchy that cannot be loaded this time must not linger from the
+    // previous update
+    this.hierarchyInfo = undefined;
     try {
       // Get fresh task details from server using REST API
       const taskResult = await this.apiClient.getTask(this.task.id);
@@ -125,8 +129,8 @@ export class TaskDetailPanel {
           this.task.bagimliliklar = depsResult.data
             .filter((dep) => dep.target_id === this.task.id) // Dependencies where this task is the target
             .map((dep) => ({
-              kaynak_id: dep.source_id,
-              hedef_id: dep.target_id,
+              kaynak_id: dep.target_id,
+              hedef_id: dep.source_id,
               baglanti_tip: dep.connection_type,
               hedef_baslik: dep.source_title, // The source is what we depend on
               hedef_durum: dep.source_status as GorevDurum,
@@ -1786,7 +1790,7 @@ export class TaskDetailPanel {
   private getDueDateClass(): string {
     if (!this.task.son_tarih) return '';
 
-    const due = new Date(this.task.son_tarih);
+    const due = parseDueDate(this.task.son_tarih);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 

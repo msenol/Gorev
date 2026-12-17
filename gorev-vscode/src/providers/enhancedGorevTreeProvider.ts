@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { t } from '../utils/l10n';
+import { parseDueDate } from '../utils/date';
 import { ApiClient, ApiError, Task, Project } from '../api/client';
 import { Gorev, GorevDurum, GorevOncelik } from '../models/gorev';
 import {
@@ -11,6 +12,7 @@ import {
   TaskSelection,
   TreeViewEvents,
   TreeViewUtils,
+  startOfToday,
 } from '../models/treeModels';
 import { GroupingStrategyProvider } from './groupingStrategy';
 import { DragDropController } from './dragDropController';
@@ -359,7 +361,12 @@ export class EnhancedGorevTreeProvider
     if (this.config.filters.searchQuery) {
       return t('enhancedTree.searchNoResults', this.config.filters.searchQuery);
     }
-    if (Object.keys(this.config.filters).length > 0) {
+    // showAllProjects is a view setting that is always present, not a filter
+    // the user narrowed the list with
+    const activeFilters = Object.keys(this.config.filters).filter(
+      (key) => key !== 'showAllProjects'
+    );
+    if (activeFilters.length > 0) {
       return t('enhancedTree.filterNoResults');
     }
     return t('enhancedTree.noTasks');
@@ -962,7 +969,10 @@ export class GroupTreeViewItem extends vscode.TreeItem {
     // Grup metadata'sı
     const completedCount = tasks.filter((t) => t.durum === GorevDurum.Tamamlandi).length;
     const overdueCount = tasks.filter(
-      (t) => t.son_tarih && new Date(t.son_tarih) < new Date() && t.durum !== GorevDurum.Tamamlandi
+      (t) =>
+        t.son_tarih &&
+        parseDueDate(t.son_tarih) < startOfToday() &&
+        t.durum !== GorevDurum.Tamamlandi
     ).length;
 
     // Icon ve açıklama
@@ -1136,7 +1146,7 @@ export class TaskTreeViewItem extends vscode.TreeItem {
 
     // Due date with smart formatting
     if (this.task.son_tarih) {
-      const dueDate = new Date(this.task.son_tarih);
+      const dueDate = parseDueDate(this.task.son_tarih);
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       const tomorrow = new Date(today);
@@ -1243,7 +1253,7 @@ export class TaskTreeViewItem extends vscode.TreeItem {
 
     // Due date with smart formatting
     if (this.task.son_tarih) {
-      const dueDate = new Date(this.task.son_tarih);
+      const dueDate = parseDueDate(this.task.son_tarih);
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       const diffTime = dueDate.getTime() - today.getTime();

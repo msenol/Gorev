@@ -51,6 +51,9 @@ export class Logger {
     const timestamp = new Date().toISOString();
     const message = args
       .map((arg) => {
+        if (arg instanceof Error) {
+          return arg.stack || `${arg.name}: ${arg.message}`;
+        }
         if (typeof arg === 'object') {
           try {
             return JSON.stringify(arg, null, 2);

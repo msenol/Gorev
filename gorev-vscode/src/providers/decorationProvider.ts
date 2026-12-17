@@ -3,6 +3,7 @@ import { Gorev, GorevDurum, GorevOncelik } from '../models/gorev';
 import { TaskTreeViewItem } from './enhancedGorevTreeProvider';
 import { COLORS } from '../utils/constants';
 import { t } from '../utils/l10n';
+import { parseDueDate } from '../utils/date';
 
 /**
  * Task decoration provider for visual enhancements
@@ -152,7 +153,7 @@ export class TaskDecorationProvider implements vscode.FileDecorationProvider {
       return undefined;
     }
 
-    const dueDate = new Date(task.son_tarih);
+    const dueDate = parseDueDate(task.son_tarih);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const tomorrow = new Date(today);

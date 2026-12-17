@@ -143,7 +143,8 @@ export class DragDropController implements vscode.TreeDragAndDropController<vsco
           return {
             type: DropTargetType.ProjectGroup,
             groupKey: target.groupKey || '',
-            newProjectId: target.groupKey !== 'no-project' ? target.groupKey : undefined,
+            // The project-less group moves the task out of its project
+            newProjectId: target.groupKey === 'no-project' ? '' : target.groupKey,
           };
         default:
           return null;
@@ -202,8 +203,9 @@ export class DragDropController implements vscode.TreeDragAndDropController<vsco
           break;
       }
 
-      // UI'da başarı göstergesi
-      if (this.config.animateOnDrop) {
+      // Confirm a move to another project; the other drops either change
+      // the task in place or already report what became of the task
+      if (dropTarget.type === DropTargetType.ProjectGroup && this.config.animateOnDrop) {
         vscode.window.showInformationMessage(t('dragDrop.taskMoved', task.baslik));
       }
     } catch (error) {
@@ -412,7 +414,6 @@ export class DragDropController implements vscode.TreeDragAndDropController<vsco
       } else {
         vscode.window.showErrorMessage(t('dragDrop.parentChangeFailed', errorMessage));
       }
-      throw error;
     }
   }
 
@@ -429,7 +430,6 @@ export class DragDropController implements vscode.TreeDragAndDropController<vsco
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       vscode.window.showErrorMessage(t('dragDrop.parentRemoveFailed', errorMessage));
-      throw error;
     }
   }
 

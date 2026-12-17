@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { Gorev, GorevDurum, GorevOncelik } from './gorev';
+import { parseDueDate } from '../utils/date';
 
 /**
  * Gruplama stratejileri
@@ -149,7 +150,7 @@ export interface GroupMetadata {
   averageCompletionTime?: number;
 }
 
-function startOfToday(): Date {
+export function startOfToday(): Date {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   return today;
@@ -210,7 +211,7 @@ export class TreeViewUtils {
   private static getDueDateGroup(dueDate?: string): string {
     if (!dueDate) return 'no-due-date';
 
-    const due = new Date(dueDate);
+    const due = parseDueDate(dueDate);
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const tomorrow = new Date(today);
@@ -321,7 +322,7 @@ export class TreeViewUtils {
       // Son tarih aralığı
       if (filter.dueDateRange) {
         if (!task.son_tarih) return false;
-        const dueDate = new Date(task.son_tarih);
+        const dueDate = parseDueDate(task.son_tarih);
         if (filter.dueDateRange.start && dueDate < filter.dueDateRange.start) return false;
         if (filter.dueDateRange.end && dueDate > filter.dueDateRange.end) return false;
       }
@@ -330,7 +331,7 @@ export class TreeViewUtils {
       if (filter.overdue) {
         const isOverdue =
           task.son_tarih &&
-          new Date(task.son_tarih) < startOfToday() &&
+          parseDueDate(task.son_tarih) < startOfToday() &&
           task.durum !== GorevDurum.Tamamlandi;
         if (!isOverdue) return false;
       }
@@ -341,7 +342,7 @@ export class TreeViewUtils {
         const today = startOfToday();
         const tomorrow = new Date(today);
         tomorrow.setDate(tomorrow.getDate() + 1);
-        const dueDate = new Date(task.son_tarih);
+        const dueDate = parseDueDate(task.son_tarih);
         if (dueDate < today || dueDate >= tomorrow) return false;
       }
 
@@ -351,7 +352,7 @@ export class TreeViewUtils {
         const today = startOfToday();
         const nextWeek = new Date(today);
         nextWeek.setDate(nextWeek.getDate() + 7);
-        const dueDate = new Date(task.son_tarih);
+        const dueDate = parseDueDate(task.son_tarih);
         if (dueDate < today || dueDate >= nextWeek) return false;
       }
 
@@ -360,9 +361,13 @@ export class TreeViewUtils {
         if (!task.etiketler || task.etiketler.length === 0) return false;
       }
 
-      // Bağımlılığı olan görevler
+      // Bağımlılığı olan görevler: kayıtları veya API'nin sayıları varsa
       if (filter.hasDependency) {
-        if (!task.bagimliliklar || task.bagimliliklar.length === 0) return false;
+        const hasDependency =
+          !!task.bagimliliklar?.length ||
+          !!task.bagimli_gorev_sayisi ||
+          !!task.bu_goreve_bagimli_sayisi;
+        if (!hasDependency) return false;
       }
 
       return true;

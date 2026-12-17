@@ -189,8 +189,10 @@ export class InlineEditProvider {
 
     if (newDate !== undefined && newDate !== currentDate) {
       try {
+        // An empty string is how the due date is cleared; undefined would be
+        // dropped from the request and leave the date as it was
         await this.apiClient.updateTask(task.id, {
-          son_tarih: newDate || undefined,
+          son_tarih: newDate,
         });
 
         vscode.window.showInformationMessage(

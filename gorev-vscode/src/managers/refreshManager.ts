@@ -216,35 +216,22 @@ export class RefreshManager {
     targets: RefreshTarget[] = [RefreshTarget.ALL],
     metadata?: Record<string, unknown>
   ): Promise<void> {
-    const request: RefreshRequest = {
+    await this.processRequest({
       id: this.generateRequestId(),
       reason,
       priority: RefreshPriority.CRITICAL,
       targets,
       timestamp: Date.now(),
       metadata,
-    };
-
-    // Logger.debug(`[RefreshManager] Processing immediate refresh: ${request.id} (${reason})`); // Reduced logging
-
-    await measureAsync(
-      'immediate-refresh',
-      async () => {
-        await this.processBatch([request]);
-      },
-      reason,
-      { targets, metadata }
-    );
+    });
   }
 
   private async scheduleProcessing(request: RefreshRequest): Promise<void> {
     switch (request.priority) {
       case RefreshPriority.REALTIME:
-        // WebSocket real-time events - immediate refresh, no debouncing
-        await this.requestImmediateRefresh(request.reason, request.targets, request.metadata);
-        break;
       case RefreshPriority.CRITICAL:
-        await this.requestImmediateRefresh(request.reason, request.targets, request.metadata);
+        // WebSocket real-time events and critical requests: no debouncing
+        await this.processRequest(request);
         break;
       case RefreshPriority.HIGH:
         await this.debouncedRefreshHigh();
@@ -256,6 +243,20 @@ export class RefreshManager {
         await this.debouncedRefreshLow();
         break;
     }
+  }
+
+  /** Refreshes one request now; it is no longer pending once this returns */
+  private async processRequest(request: RefreshRequest): Promise<void> {
+    await measureAsync(
+      'immediate-refresh',
+      async () => {
+        await this.processBatch([request]);
+      },
+      request.reason,
+      { targets: request.targets, metadata: request.metadata }
+    );
+    this.pendingRequests.delete(request.id);
+    this.stats.pendingRequests = this.pendingRequests.size;
   }
 
   private async processRequestsByPriority(priority: RefreshPriority): Promise<void> {
