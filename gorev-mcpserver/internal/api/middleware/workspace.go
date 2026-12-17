@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"context"
 	"log"
 
 	"github.com/gofiber/fiber/v2"
@@ -9,7 +10,7 @@ import (
 // WorkspaceGetter is a minimal interface for getting workspaces
 // This is satisfied by *api.WorkspaceManager
 type WorkspaceGetter interface {
-	GetWorkspace(workspaceID string) (any, error)
+	GetWorkspace(ctx context.Context, workspaceID string) (any, error)
 }
 
 // WorkspaceMiddleware creates a middleware that extracts workspace context from request headers
@@ -32,7 +33,7 @@ func WorkspaceMiddleware(getter WorkspaceGetter) fiber.Handler {
 
 		// If workspace ID is provided, try to load the workspace context
 		if workspaceID != "" {
-			workspace, err := getter.GetWorkspace(workspaceID)
+			workspace, err := getter.GetWorkspace(c.UserContext(), workspaceID)
 			if err != nil {
 				log.Printf("[Workspace Middleware] ❌ Failed to get workspace %s: %v", workspaceID, err)
 				// Don't fail the request, just log the error

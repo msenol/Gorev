@@ -2431,7 +2431,7 @@ func (h *Handlers) GorevFileWatchAdd(params map[string]interface{}) (*mcp.CallTo
 	}
 
 	// Add file path to watcher
-	if err := h.fileWatcher.AddTaskPath(taskID, filePath); err != nil {
+	if err := h.fileWatcher.AddTaskPath(ctx, taskID, filePath); err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("Dosya izleme eklenemedi: %v", err)), nil
 	}
 
@@ -2440,6 +2440,7 @@ func (h *Handlers) GorevFileWatchAdd(params map[string]interface{}) (*mcp.CallTo
 
 // GorevFileWatchRemove removes a file path from being watched for a specific task
 func (h *Handlers) GorevFileWatchRemove(params map[string]interface{}) (*mcp.CallToolResult, error) {
+	ctx := context.Background()
 	if h.fileWatcher == nil {
 		return mcp.NewToolResultError("Dosya izleme sistemi başlatılamadı"), nil
 	}
@@ -2457,7 +2458,7 @@ func (h *Handlers) GorevFileWatchRemove(params map[string]interface{}) (*mcp.Cal
 	}
 
 	// Remove file path from watcher
-	if err := h.fileWatcher.RemoveTaskPath(taskID, filePath); err != nil {
+	if err := h.fileWatcher.RemoveTaskPath(ctx, taskID, filePath); err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("Dosya izleme kaldırılamadı: %v", err)), nil
 	}
 
@@ -2764,9 +2765,10 @@ func writeImportFindings(summary *strings.Builder, result *gorev.ImportResult) {
 
 // IDEDetect detects all installed IDEs on the system
 func (h *Handlers) IDEDetect(params map[string]interface{}) (*mcp.CallToolResult, error) {
+	ctx := context.Background()
 	detector := gorev.NewIDEDetector()
 
-	detectedIDEs, err := detector.DetectAllIDEs()
+	detectedIDEs, err := detector.DetectAllIDEs(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("IDE detection failed: %w", err)
 	}
@@ -2811,7 +2813,7 @@ func (h *Handlers) IDEInstallExtension(params map[string]interface{}) (*mcp.Call
 
 	// Create detector and installer
 	detector := gorev.NewIDEDetector()
-	if _, err := detector.DetectAllIDEs(); err != nil {
+	if _, err := detector.DetectAllIDEs(ctx); err != nil {
 		return nil, fmt.Errorf("IDE detection failed: %w", err)
 	}
 
@@ -2874,6 +2876,7 @@ func (h *Handlers) IDEInstallExtension(params map[string]interface{}) (*mcp.Call
 
 // IDEUninstallExtension removes the Gorev extension from specified IDE
 func (h *Handlers) IDEUninstallExtension(params map[string]interface{}) (*mcp.CallToolResult, error) {
+	ctx := context.Background()
 	// Parse parameters
 	ideType, exists := params["ide_type"].(string)
 	if !exists {
@@ -2891,13 +2894,13 @@ func (h *Handlers) IDEUninstallExtension(params map[string]interface{}) (*mcp.Ca
 
 	// Create detector and installer
 	detector := gorev.NewIDEDetector()
-	if _, err := detector.DetectAllIDEs(); err != nil {
+	if _, err := detector.DetectAllIDEs(ctx); err != nil {
 		return nil, fmt.Errorf("IDE detection failed: %w", err)
 	}
 
 	installer := gorev.NewExtensionInstaller(detector)
 
-	result, err := installer.UninstallExtension(gorev.IDEType(ideType), extensionID)
+	result, err := installer.UninstallExtension(ctx, gorev.IDEType(ideType), extensionID)
 	if err != nil {
 		return nil, err
 	}
@@ -2923,7 +2926,7 @@ func (h *Handlers) IDEExtensionStatus(params map[string]interface{}) (*mcp.CallT
 
 	// Create detector and installer
 	detector := gorev.NewIDEDetector()
-	detectedIDEs, err := detector.DetectAllIDEs()
+	detectedIDEs, err := detector.DetectAllIDEs(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -2948,14 +2951,14 @@ func (h *Handlers) IDEExtensionStatus(params map[string]interface{}) (*mcp.CallT
 		fmt.Fprintf(&output, "## %s %s\n", getIDEIcon(ideType), ide.Name)
 
 		// Check if extension is installed
-		isInstalled, err := detector.IsExtensionInstalled(ideType, "mehmetsenol.gorev-vscode")
+		isInstalled, err := detector.IsExtensionInstalled(ctx, ideType, "mehmetsenol.gorev-vscode")
 		if err != nil {
 			fmt.Fprintf(&output, "- **Status**: ❌ Error checking installation: %s\n", err)
 		} else if !isInstalled {
 			output.WriteString("- **Status**: ❌ Not installed\n")
 		} else {
 			// Get installed version
-			installedVersion, err := detector.GetExtensionVersion(ideType, "mehmetsenol.gorev-vscode")
+			installedVersion, err := detector.GetExtensionVersion(ctx, ideType, "mehmetsenol.gorev-vscode")
 			if err != nil {
 				output.WriteString("- **Status**: ✅ Installed (version unknown)\n")
 			} else {
@@ -2994,7 +2997,7 @@ func (h *Handlers) IDEUpdateExtension(params map[string]interface{}) (*mcp.CallT
 
 	// Create detector and installer
 	detector := gorev.NewIDEDetector()
-	if _, err := detector.DetectAllIDEs(); err != nil {
+	if _, err := detector.DetectAllIDEs(ctx); err != nil {
 		return nil, fmt.Errorf("IDE detection failed: %w", err)
 	}
 
@@ -3083,6 +3086,7 @@ func getIDEIcon(ideType gorev.IDEType) string {
 
 // GorevSearchAdvanced performs advanced search with FTS5 and fuzzy matching
 func (h *Handlers) GorevSearchAdvanced(params map[string]interface{}) (*mcp.CallToolResult, error) {
+	ctx := context.Background()
 	// Extract parameters
 	query := h.toolHelpers.Validator.ValidateOptionalString(params, "query")
 
@@ -3168,7 +3172,7 @@ func (h *Handlers) GorevSearchAdvanced(params map[string]interface{}) (*mcp.Call
 		return mcp.NewToolResultError(fmt.Sprintf("Database access failed: %v", err)), nil
 	}
 	searchEngine := gorev.NewSearchEngine(h.isYonetici.VeriYonetici(), db)
-	response, err := searchEngine.Search(options)
+	response, err := searchEngine.Search(ctx, options)
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("Search failed: %v", err)), nil
 	}
@@ -4035,10 +4039,10 @@ func (h *Handlers) GorevAIDecompose(params map[string]interface{}) (*mcp.CallToo
 // GorevAISearch - Semantic search across tasks
 // Falls back to FTS search if AI is not configured (graceful degradation)
 func (h *Handlers) GorevAISearch(params map[string]interface{}) (*mcp.CallToolResult, error) {
+	ctx := context.Background()
 	// Get active project ID
 	projectID, ok := params["project_id"].(string)
 	if !ok || projectID == "" {
-		ctx := context.Background()
 		activeProje, err := h.isYonetici.AktifProjeGetir(ctx)
 		if err != nil || activeProje == nil {
 			return mcp.NewToolResultError(i18n.T("error.noActiveProject", nil)), nil
@@ -4077,7 +4081,7 @@ func (h *Handlers) GorevAISearch(params map[string]interface{}) (*mcp.CallToolRe
 			SortDirection:  "desc",
 		}
 
-		response, err := searchEngine.Search(options)
+		response, err := searchEngine.Search(ctx, options)
 		if err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("FTS search failed: %v", err)), nil
 		}
@@ -4118,7 +4122,7 @@ func (h *Handlers) GorevAISearch(params map[string]interface{}) (*mcp.CallToolRe
 		SortDirection:  "desc",
 	}
 
-	response, err := searchEngine.Search(options)
+	response, err := searchEngine.Search(ctx, options)
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("search failed: %v", err)), nil
 	}

@@ -63,7 +63,7 @@ func TestConcurrentReadsDoNotDeadlock(t *testing.T) {
 				if err != nil {
 					return nil, err
 				}
-				results, err := NewSearchEngine(vy, db).performFTSSearch(SearchOptions{Query: "grandchild", MaxResults: 50})
+				results, err := NewSearchEngine(vy, db).performFTSSearch(context.Background(), SearchOptions{Query: "grandchild", MaxResults: 50})
 				if err != nil {
 					return nil, err
 				}

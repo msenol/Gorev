@@ -1,6 +1,7 @@
 package gorev
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -45,7 +46,7 @@ func NewIDEDetector() *IDEDetector {
 }
 
 // DetectAllIDEs detects all supported IDEs on the system
-func (d *IDEDetector) DetectAllIDEs() (map[IDEType]*IDEInfo, error) {
+func (d *IDEDetector) DetectAllIDEs(ctx context.Context) (map[IDEType]*IDEInfo, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
@@ -56,7 +57,7 @@ func (d *IDEDetector) DetectAllIDEs() (map[IDEType]*IDEInfo, error) {
 	ideTypes := []IDEType{IDETypeVSCode, IDETypeCursor, IDETypeWindsurf}
 
 	for _, ideType := range ideTypes {
-		ideInfo, err := d.detectIDE(ideType)
+		ideInfo, err := d.detectIDE(ctx, ideType)
 		if err == nil && ideInfo != nil {
 			d.detectedIDEs[ideType] = ideInfo
 		}
@@ -94,21 +95,21 @@ func (d *IDEDetector) GetAllDetectedIDEs() map[IDEType]*IDEInfo {
 }
 
 // detectIDE detects a specific IDE type
-func (d *IDEDetector) detectIDE(ideType IDEType) (*IDEInfo, error) {
+func (d *IDEDetector) detectIDE(ctx context.Context, ideType IDEType) (*IDEInfo, error) {
 	switch ideType {
 	case IDETypeVSCode:
-		return d.detectVSCode()
+		return d.detectVSCode(ctx)
 	case IDETypeCursor:
-		return d.detectCursor()
+		return d.detectCursor(ctx)
 	case IDETypeWindsurf:
-		return d.detectWindsurf()
+		return d.detectWindsurf(ctx)
 	default:
-		return nil, errors.New(i18n.T("error.ide.unsupportedType", map[string]interface{}{"Type": string(ideType)}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.unsupportedType", map[string]interface{}{"Type": string(ideType)}))
 	}
 }
 
 // detectVSCode detects VS Code installation
-func (d *IDEDetector) detectVSCode() (*IDEInfo, error) {
+func (d *IDEDetector) detectVSCode(ctx context.Context) (*IDEInfo, error) {
 	ide := &IDEInfo{
 		Type: IDETypeVSCode,
 		Name: "Visual Studio Code",
@@ -183,7 +184,7 @@ func (d *IDEDetector) detectVSCode() (*IDEInfo, error) {
 	}
 
 	if !ide.IsInstalled {
-		return nil, errors.New(i18n.T("error.ide.notFound", map[string]interface{}{"IDE": "VS Code"}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.notFound", map[string]interface{}{"IDE": "VS Code"}))
 	}
 
 	// Try to get version
@@ -193,7 +194,7 @@ func (d *IDEDetector) detectVSCode() (*IDEInfo, error) {
 }
 
 // detectCursor detects Cursor IDE installation
-func (d *IDEDetector) detectCursor() (*IDEInfo, error) {
+func (d *IDEDetector) detectCursor(ctx context.Context) (*IDEInfo, error) {
 	ide := &IDEInfo{
 		Type: IDETypeCursor,
 		Name: "Cursor",
@@ -267,7 +268,7 @@ func (d *IDEDetector) detectCursor() (*IDEInfo, error) {
 	}
 
 	if !ide.IsInstalled {
-		return nil, errors.New(i18n.T("error.ide.notFound", map[string]interface{}{"IDE": "Cursor"}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.notFound", map[string]interface{}{"IDE": "Cursor"}))
 	}
 
 	// Try to get version
@@ -277,7 +278,7 @@ func (d *IDEDetector) detectCursor() (*IDEInfo, error) {
 }
 
 // detectWindsurf detects Windsurf IDE installation
-func (d *IDEDetector) detectWindsurf() (*IDEInfo, error) {
+func (d *IDEDetector) detectWindsurf(ctx context.Context) (*IDEInfo, error) {
 	ide := &IDEInfo{
 		Type: IDETypeWindsurf,
 		Name: "Windsurf",
@@ -351,7 +352,7 @@ func (d *IDEDetector) detectWindsurf() (*IDEInfo, error) {
 	}
 
 	if !ide.IsInstalled {
-		return nil, errors.New(i18n.T("error.ide.notFound", map[string]interface{}{"IDE": "Windsurf"}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.notFound", map[string]interface{}{"IDE": "Windsurf"}))
 	}
 
 	// Try to get version
@@ -392,14 +393,14 @@ func dirExists(path string) bool {
 }
 
 // IsExtensionInstalled checks if the Gorev extension is installed in the specified IDE
-func (d *IDEDetector) IsExtensionInstalled(ideType IDEType, extensionID string) (bool, error) {
+func (d *IDEDetector) IsExtensionInstalled(ctx context.Context, ideType IDEType, extensionID string) (bool, error) {
 	ide, exists := d.detectedIDEs[ideType]
 	if !exists || !ide.IsInstalled {
-		return false, errors.New(i18n.T("error.ide.notDetected", map[string]interface{}{"IDE": string(ideType)}))
+		return false, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.notDetected", map[string]interface{}{"IDE": string(ideType)}))
 	}
 
 	if ide.ExtensionsPath == "" {
-		return false, errors.New(i18n.T("error.ide.extensionsPathNotFound", map[string]interface{}{"IDE": ide.Name}))
+		return false, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.extensionsPathNotFound", map[string]interface{}{"IDE": ide.Name}))
 	}
 
 	// Check if extension directory exists
@@ -409,7 +410,7 @@ func (d *IDEDetector) IsExtensionInstalled(ideType IDEType, extensionID string) 
 
 	entries, err := os.ReadDir(ide.ExtensionsPath)
 	if err != nil {
-		return false, errors.New(i18n.T("error.ide.cannotReadExtensions", map[string]interface{}{
+		return false, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.cannotReadExtensions", map[string]interface{}{
 			"Path":  ide.ExtensionsPath,
 			"Error": err,
 		}))
@@ -425,14 +426,14 @@ func (d *IDEDetector) IsExtensionInstalled(ideType IDEType, extensionID string) 
 }
 
 // GetExtensionVersion returns the installed version of the Gorev extension
-func (d *IDEDetector) GetExtensionVersion(ideType IDEType, extensionID string) (string, error) {
+func (d *IDEDetector) GetExtensionVersion(ctx context.Context, ideType IDEType, extensionID string) (string, error) {
 	ide, exists := d.detectedIDEs[ideType]
 	if !exists || !ide.IsInstalled {
-		return "", errors.New(i18n.T("error.ide.notDetected", map[string]interface{}{"IDE": string(ideType)}))
+		return "", errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.notDetected", map[string]interface{}{"IDE": string(ideType)}))
 	}
 
 	if ide.ExtensionsPath == "" {
-		return "", errors.New(i18n.T("error.ide.extensionsPathNotFound", map[string]interface{}{"IDE": ide.Name}))
+		return "", errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.extensionsPathNotFound", map[string]interface{}{"IDE": ide.Name}))
 	}
 
 	// Extension directory'sini bul
@@ -454,7 +455,7 @@ func (d *IDEDetector) GetExtensionVersion(ideType IDEType, extensionID string) (
 		}
 	}
 
-	return "", errors.New(i18n.T("error.ide.extensionNotInstalled", map[string]interface{}{
+	return "", errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.extensionNotInstalled", map[string]interface{}{
 		"Extension": extensionID,
 		"IDE":       ide.Name,
 	}))

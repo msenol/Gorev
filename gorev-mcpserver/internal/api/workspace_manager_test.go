@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"sync"
@@ -37,7 +38,7 @@ func TestRegisterWorkspace_Success(t *testing.T) {
 	workspaceDir := setupTestWorkspaceDir(t)
 
 	// Register workspace
-	ws, err := wm.RegisterWorkspace(workspaceDir, "Test Workspace")
+	ws, err := wm.RegisterWorkspace(context.Background(), workspaceDir, "Test Workspace")
 	if err != nil {
 		t.Fatalf("RegisterWorkspace failed: %v", err)
 	}
@@ -77,7 +78,7 @@ func TestRegisterWorkspace_AutoName(t *testing.T) {
 	workspaceDir := setupTestWorkspaceDir(t)
 
 	// Register without name
-	ws, err := wm.RegisterWorkspace(workspaceDir, "")
+	ws, err := wm.RegisterWorkspace(context.Background(), workspaceDir, "")
 	if err != nil {
 		t.Fatalf("RegisterWorkspace failed: %v", err)
 	}
@@ -94,13 +95,13 @@ func TestRegisterWorkspace_Duplicate(t *testing.T) {
 	workspaceDir := setupTestWorkspaceDir(t)
 
 	// Register first time
-	ws1, err := wm.RegisterWorkspace(workspaceDir, "First")
+	ws1, err := wm.RegisterWorkspace(context.Background(), workspaceDir, "First")
 	if err != nil {
 		t.Fatalf("First RegisterWorkspace failed: %v", err)
 	}
 
 	// Register same path again
-	ws2, err := wm.RegisterWorkspace(workspaceDir, "Second")
+	ws2, err := wm.RegisterWorkspace(context.Background(), workspaceDir, "Second")
 	if err != nil {
 		t.Fatalf("Second RegisterWorkspace failed: %v", err)
 	}
@@ -126,7 +127,7 @@ func TestRegisterWorkspace_InvalidPath(t *testing.T) {
 	wm := NewWorkspaceManager()
 	invalidPath := "/this/path/does/not/exist/at/all"
 
-	ws, err := wm.RegisterWorkspace(invalidPath, "Invalid")
+	ws, err := wm.RegisterWorkspace(context.Background(), invalidPath, "Invalid")
 	if err == nil {
 		t.Fatal("Expected error for invalid path, got nil")
 	}
@@ -140,13 +141,13 @@ func TestGetWorkspace_Success(t *testing.T) {
 	workspaceDir := setupTestWorkspaceDir(t)
 
 	// Register workspace
-	registered, err := wm.RegisterWorkspace(workspaceDir, "Test")
+	registered, err := wm.RegisterWorkspace(context.Background(), workspaceDir, "Test")
 	if err != nil {
 		t.Fatalf("RegisterWorkspace failed: %v", err)
 	}
 
 	// Get workspace
-	retrieved, err := wm.GetWorkspace(registered.ID)
+	retrieved, err := wm.GetWorkspace(context.Background(), registered.ID)
 	if err != nil {
 		t.Fatalf("GetWorkspace failed: %v", err)
 	}
@@ -170,7 +171,7 @@ func TestGetWorkspace_Success(t *testing.T) {
 func TestGetWorkspace_NotFound(t *testing.T) {
 	wm := NewWorkspaceManager()
 
-	ws, err := wm.GetWorkspace("nonexistent-id")
+	ws, err := wm.GetWorkspace(context.Background(), "nonexistent-id")
 	if err == nil {
 		t.Fatal("Expected error for non-existent workspace, got nil")
 	}
@@ -184,13 +185,13 @@ func TestGetWorkspaceContext_Success(t *testing.T) {
 	workspaceDir := setupTestWorkspaceDir(t)
 
 	// Register workspace
-	registered, err := wm.RegisterWorkspace(workspaceDir, "Test")
+	registered, err := wm.RegisterWorkspace(context.Background(), workspaceDir, "Test")
 	if err != nil {
 		t.Fatalf("RegisterWorkspace failed: %v", err)
 	}
 
 	// Get workspace context
-	ws, err := wm.GetWorkspaceContext(registered.ID)
+	ws, err := wm.GetWorkspaceContext(context.Background(), registered.ID)
 	if err != nil {
 		t.Fatalf("GetWorkspaceContext failed: %v", err)
 	}
@@ -226,7 +227,7 @@ func TestListWorkspaces_Multiple(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Failed to create test dir: %v", err)
 		}
-		_, err = wm.RegisterWorkspace(dir, filepath.Base(dir))
+		_, err = wm.RegisterWorkspace(context.Background(), dir, filepath.Base(dir))
 		if err != nil {
 			t.Fatalf("RegisterWorkspace failed: %v", err)
 		}
@@ -244,7 +245,7 @@ func TestUnregisterWorkspace_Success(t *testing.T) {
 	workspaceDir := setupTestWorkspaceDir(t)
 
 	// Register workspace
-	ws, err := wm.RegisterWorkspace(workspaceDir, "Test")
+	ws, err := wm.RegisterWorkspace(context.Background(), workspaceDir, "Test")
 	if err != nil {
 		t.Fatalf("RegisterWorkspace failed: %v", err)
 	}
@@ -256,7 +257,7 @@ func TestUnregisterWorkspace_Success(t *testing.T) {
 	}
 
 	// Unregister
-	err = wm.UnregisterWorkspace(ws.ID)
+	err = wm.UnregisterWorkspace(context.Background(), ws.ID)
 	if err != nil {
 		t.Fatalf("UnregisterWorkspace failed: %v", err)
 	}
@@ -268,7 +269,7 @@ func TestUnregisterWorkspace_Success(t *testing.T) {
 	}
 
 	// Verify can't get it anymore
-	_, err = wm.GetWorkspace(ws.ID)
+	_, err = wm.GetWorkspace(context.Background(), ws.ID)
 	if err == nil {
 		t.Error("Expected error when getting unregistered workspace")
 	}
@@ -277,7 +278,7 @@ func TestUnregisterWorkspace_Success(t *testing.T) {
 func TestUnregisterWorkspace_NotFound(t *testing.T) {
 	wm := NewWorkspaceManager()
 
-	err := wm.UnregisterWorkspace("nonexistent-id")
+	err := wm.UnregisterWorkspace(context.Background(), "nonexistent-id")
 	if err == nil {
 		t.Fatal("Expected error for non-existent workspace, got nil")
 	}
@@ -288,7 +289,7 @@ func TestUpdateTaskCount(t *testing.T) {
 	workspaceDir := setupTestWorkspaceDir(t)
 
 	// Register workspace
-	ws, err := wm.RegisterWorkspace(workspaceDir, "Test")
+	ws, err := wm.RegisterWorkspace(context.Background(), workspaceDir, "Test")
 	if err != nil {
 		t.Fatalf("RegisterWorkspace failed: %v", err)
 	}
@@ -299,13 +300,13 @@ func TestUpdateTaskCount(t *testing.T) {
 	}
 
 	// Update task count
-	err = wm.UpdateTaskCount(ws.ID)
+	err = wm.UpdateTaskCount(context.Background(), ws.ID)
 	if err != nil {
 		t.Fatalf("UpdateTaskCount failed: %v", err)
 	}
 
 	// Task count should still be 0 (no tasks created)
-	updatedWs, _ := wm.GetWorkspaceContext(ws.ID)
+	updatedWs, _ := wm.GetWorkspaceContext(context.Background(), ws.ID)
 	if updatedWs.TaskCount() != 0 {
 		t.Errorf("Expected task count 0 after update, got %d", updatedWs.TaskCount())
 	}
@@ -316,7 +317,7 @@ func TestCleanup(t *testing.T) {
 
 	// Create workspace
 	workspaceDir := setupTestWorkspaceDir(t)
-	ws, err := wm.RegisterWorkspace(workspaceDir, "Test")
+	ws, err := wm.RegisterWorkspace(context.Background(), workspaceDir, "Test")
 	if err != nil {
 		t.Fatalf("RegisterWorkspace failed: %v", err)
 	}
@@ -342,7 +343,7 @@ func TestCleanup_RecentWorkspace(t *testing.T) {
 
 	// Create workspace
 	workspaceDir := setupTestWorkspaceDir(t)
-	ws, err := wm.RegisterWorkspace(workspaceDir, "Test")
+	ws, err := wm.RegisterWorkspace(context.Background(), workspaceDir, "Test")
 	if err != nil {
 		t.Fatalf("RegisterWorkspace failed: %v", err)
 	}
@@ -375,7 +376,7 @@ func TestCloseAll(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Failed to create dir: %v", err)
 		}
-		_, err = wm.RegisterWorkspace(dir, "Test"+string(rune('0'+i)))
+		_, err = wm.RegisterWorkspace(context.Background(), dir, "Test"+string(rune('0'+i)))
 		if err != nil {
 			t.Fatalf("RegisterWorkspace failed: %v", err)
 		}
@@ -405,7 +406,7 @@ func TestConcurrentAccess(t *testing.T) {
 
 	// Create test workspace
 	workspaceDir := setupTestWorkspaceDir(t)
-	ws, err := wm.RegisterWorkspace(workspaceDir, "Test")
+	ws, err := wm.RegisterWorkspace(context.Background(), workspaceDir, "Test")
 	if err != nil {
 		t.Fatalf("RegisterWorkspace failed: %v", err)
 	}
@@ -416,7 +417,7 @@ func TestConcurrentAccess(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, err := wm.GetWorkspace(ws.ID)
+			_, err := wm.GetWorkspace(context.Background(), ws.ID)
 			if err != nil {
 				t.Errorf("Concurrent GetWorkspace failed: %v", err)
 			}
@@ -437,7 +438,7 @@ func TestConcurrentAccess(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			workspace, err := wm.GetWorkspaceContext(ws.ID)
+			workspace, err := wm.GetWorkspaceContext(context.Background(), ws.ID)
 			if err != nil {
 				t.Errorf("Concurrent GetWorkspaceContext failed: %v", err)
 				return
@@ -451,7 +452,7 @@ func TestConcurrentAccess(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if err := wm.UpdateTaskCount(ws.ID); err != nil {
+			if err := wm.UpdateTaskCount(context.Background(), ws.ID); err != nil {
 				t.Errorf("Concurrent UpdateTaskCount failed: %v", err)
 			}
 		}()
@@ -501,8 +502,8 @@ func TestWorkspaceIDGeneration(t *testing.T) {
 		}
 	}
 
-	ws1, _ := wm.RegisterWorkspace(ws1Dir, "WS1")
-	ws2, _ := wm.RegisterWorkspace(ws2Dir, "WS2")
+	ws1, _ := wm.RegisterWorkspace(context.Background(), ws1Dir, "WS1")
+	ws2, _ := wm.RegisterWorkspace(context.Background(), ws2Dir, "WS2")
 
 	// IDs should be different
 	if ws1.ID == ws2.ID {
@@ -510,7 +511,7 @@ func TestWorkspaceIDGeneration(t *testing.T) {
 	}
 
 	// Same path should generate same ID
-	ws1Again, _ := wm.RegisterWorkspace(ws1Dir, "WS1-Again")
+	ws1Again, _ := wm.RegisterWorkspace(context.Background(), ws1Dir, "WS1-Again")
 	if ws1.ID != ws1Again.ID {
 		t.Error("Same workspace path should generate same ID")
 	}
@@ -520,7 +521,7 @@ func TestWorkspaceContextInterface(t *testing.T) {
 	wm := NewWorkspaceManager()
 	workspaceDir := setupTestWorkspaceDir(t)
 
-	ws, err := wm.RegisterWorkspace(workspaceDir, "Test")
+	ws, err := wm.RegisterWorkspace(context.Background(), workspaceDir, "Test")
 	if err != nil {
 		t.Fatalf("RegisterWorkspace failed: %v", err)
 	}

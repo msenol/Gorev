@@ -76,7 +76,7 @@ func (acy *AIContextYonetici) SetActiveTask(ctx context.Context, taskID string) 
 	}
 
 	// Get current context
-	context, err := acy.getContextUnsafe()
+	context, err := acy.getContextUnsafe(ctx)
 	if err != nil {
 		// Initialize new context if not exists
 		context = &AIContext{
@@ -98,20 +98,20 @@ func (acy *AIContextYonetici) SetActiveTask(ctx context.Context, taskID string) 
 	}
 
 	// Save context
-	if err := acy.saveContextUnsafe(context); err != nil {
-		return errors.New(i18n.T("error.contextSaveFailed", map[string]interface{}{"Error": err}))
+	if err := acy.saveContextUnsafe(ctx, context); err != nil {
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.contextSaveFailed", map[string]interface{}{"Error": err}))
 	}
 
 	// Record interaction
 	if err := acy.recordInteraction(ctx, taskID, "set_active", nil); err != nil {
-		return errors.New(i18n.T("error.interactionSaveFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.interactionSaveFailed", map[string]interface{}{"Error": err}))
 	}
 
 	// Auto-transition to constants.TaskStatusInProgress if task is in constants.TaskStatusPending
 	if gorev.Status == constants.TaskStatusPending {
 		gorev.Status = constants.TaskStatusInProgress
 		if err := acy.veriYonetici.GorevGuncelle(ctx, gorev.ID, map[string]interface{}{"status": constants.TaskStatusInProgress}); err != nil {
-			return errors.New(i18n.T("error.statusUpdateFailed", map[string]interface{}{"Error": err}))
+			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.statusUpdateFailed", map[string]interface{}{"Error": err}))
 		}
 	}
 
@@ -123,7 +123,7 @@ func (acy *AIContextYonetici) GetActiveTask(ctx context.Context) (*Gorev, error)
 	acy.mu.RLock()
 	defer acy.mu.RUnlock()
 
-	context, err := acy.getContextUnsafe()
+	context, err := acy.getContextUnsafe(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +140,7 @@ func (acy *AIContextYonetici) GetRecentTasks(ctx context.Context, limit int) ([]
 	acy.mu.RLock()
 	defer acy.mu.RUnlock()
 
-	context, err := acy.getContextUnsafe()
+	context, err := acy.getContextUnsafe(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -180,7 +180,7 @@ func (acy *AIContextYonetici) GetContextSummary(ctx context.Context) (*AIContext
 	}
 
 	// Get session summary from interactions
-	interactions, err := acy.getSessionInteractions()
+	interactions, err := acy.getSessionInteractions(ctx)
 	if err == nil {
 		for _, interaction := range interactions {
 			switch interaction.ActionType {
@@ -235,7 +235,7 @@ func (acy *AIContextYonetici) RecordTaskView(ctx context.Context, taskID string)
 	if gorev.Status == constants.TaskStatusPending {
 		gorev.Status = constants.TaskStatusInProgress
 		if err := acy.veriYonetici.GorevGuncelle(ctx, gorev.ID, map[string]interface{}{"status": constants.TaskStatusInProgress}); err != nil {
-			return errors.New(i18n.T("error.autoStatusUpdateFailed", map[string]interface{}{"Error": err}))
+			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.autoStatusUpdateFailed", map[string]interface{}{"Error": err}))
 		}
 		// Record the state change
 		if err := acy.recordInteraction(ctx, taskID, "updated", map[string]interface{}{
@@ -248,36 +248,36 @@ func (acy *AIContextYonetici) RecordTaskView(ctx context.Context, taskID string)
 	}
 
 	// Update last AI interaction time
-	if err := acy.updateLastInteraction(taskID); err != nil {
+	if err := acy.updateLastInteraction(ctx, taskID); err != nil {
 		return err
 	}
 
 	// Add task to recent tasks
-	return acy.addToRecentTasks(taskID)
+	return acy.addToRecentTasks(ctx, taskID)
 }
 
 // Helper functions
 
-func (acy *AIContextYonetici) GetContext() (*AIContext, error) {
+func (acy *AIContextYonetici) GetContext(ctx context.Context) (*AIContext, error) {
 	acy.mu.RLock()
 	defer acy.mu.RUnlock()
-	return acy.getContextUnsafe()
+	return acy.getContextUnsafe(ctx)
 }
 
-func (acy *AIContextYonetici) saveContext(context *AIContext) error {
+func (acy *AIContextYonetici) saveContext(ctx context.Context, context *AIContext) error {
 	acy.mu.Lock()
 	defer acy.mu.Unlock()
-	return acy.saveContextUnsafe(context)
+	return acy.saveContextUnsafe(ctx, context)
 }
 
 // getContextUnsafe is the internal method without mutex protection
-func (acy *AIContextYonetici) getContextUnsafe() (*AIContext, error) {
-	return acy.veriYonetici.AIContextGetir()
+func (acy *AIContextYonetici) getContextUnsafe(ctx context.Context) (*AIContext, error) {
+	return acy.veriYonetici.AIContextGetir(ctx)
 }
 
 // saveContextUnsafe is the internal method without mutex protection
-func (acy *AIContextYonetici) saveContextUnsafe(context *AIContext) error {
-	return acy.veriYonetici.AIContextKaydet(context)
+func (acy *AIContextYonetici) saveContextUnsafe(ctx context.Context, context *AIContext) error {
+	return acy.veriYonetici.AIContextKaydet(ctx, context)
 }
 
 func (acy *AIContextYonetici) RecordInteraction(ctx context.Context, taskID, actionType string, context interface{}) error {
@@ -302,20 +302,20 @@ func (acy *AIContextYonetici) recordInteraction(ctx context.Context, taskID, act
 		Timestamp:  time.Now(),
 	}
 
-	return acy.veriYonetici.AIInteractionKaydet(interaction)
+	return acy.veriYonetici.AIInteractionKaydet(ctx, interaction)
 }
 
-func (acy *AIContextYonetici) getSessionInteractions() ([]*AIInteraction, error) {
-	return acy.veriYonetici.AIInteractionlariGetir(constants.MaxInteractionHistory) // Get last 50 interactions for session
+func (acy *AIContextYonetici) getSessionInteractions(ctx context.Context) ([]*AIInteraction, error) {
+	return acy.veriYonetici.AIInteractionlariGetir(ctx, constants.MaxInteractionHistory) // Get last 50 interactions for session
 }
 
-func (acy *AIContextYonetici) updateLastInteraction(taskID string) error {
-	return acy.veriYonetici.AILastInteractionGuncelle(taskID, time.Now())
+func (acy *AIContextYonetici) updateLastInteraction(ctx context.Context, taskID string) error {
+	return acy.veriYonetici.AILastInteractionGuncelle(ctx, taskID, time.Now())
 }
 
-func (acy *AIContextYonetici) addToRecentTasks(taskID string) error {
+func (acy *AIContextYonetici) addToRecentTasks(ctx context.Context, taskID string) error {
 	// Get current AI context
-	context, err := acy.GetContext()
+	context, err := acy.GetContext(ctx)
 	if err != nil {
 		// If no context exists, create new one
 		context = &AIContext{
@@ -340,7 +340,7 @@ func (acy *AIContextYonetici) addToRecentTasks(taskID string) error {
 	}
 
 	// Save updated context
-	return acy.saveContext(context)
+	return acy.saveContext(ctx, context)
 }
 
 // BatchUpdate represents a single update in a batch operation
@@ -384,7 +384,7 @@ func (acy *AIContextYonetici) BatchUpdate(ctx context.Context, updates []BatchUp
 			if !isValid {
 				result.Failed = append(result.Failed, BatchUpdateError{
 					TaskID: update.ID,
-					Error:  i18n.T("error.invalidStatusBatch", map[string]interface{}{"Status": durum}),
+					Error:  i18n.TWithLang(i18n.FromContext(ctx), "error.invalidStatusBatch", map[string]interface{}{"Status": durum}),
 				})
 				continue
 			}
@@ -404,7 +404,7 @@ func (acy *AIContextYonetici) BatchUpdate(ctx context.Context, updates []BatchUp
 			if !isValid {
 				result.Failed = append(result.Failed, BatchUpdateError{
 					TaskID: update.ID,
-					Error:  i18n.T("error.invalidPriorityBatch", map[string]interface{}{"Priority": oncelik}),
+					Error:  i18n.TWithLang(i18n.FromContext(ctx), "error.invalidPriorityBatch", map[string]interface{}{"Priority": oncelik}),
 				})
 				continue
 			}
@@ -415,7 +415,7 @@ func (acy *AIContextYonetici) BatchUpdate(ctx context.Context, updates []BatchUp
 			if strings.TrimSpace(baslik) == "" {
 				result.Failed = append(result.Failed, BatchUpdateError{
 					TaskID: update.ID,
-					Error:  i18n.T("error.titleCannotBeEmpty"),
+					Error:  i18n.TWithLang(i18n.FromContext(ctx), "error.titleCannotBeEmpty"),
 				})
 				continue
 			}
@@ -432,7 +432,7 @@ func (acy *AIContextYonetici) BatchUpdate(ctx context.Context, updates []BatchUp
 				if _, err := time.Parse("2006-01-02", sonTarih); err != nil {
 					result.Failed = append(result.Failed, BatchUpdateError{
 						TaskID: update.ID,
-						Error:  i18n.T("error.invalidDateFormatBatch", map[string]interface{}{"Date": sonTarih}),
+						Error:  i18n.TWithLang(i18n.FromContext(ctx), "error.invalidDateFormatBatch", map[string]interface{}{"Date": sonTarih}),
 					})
 					continue
 				}
@@ -445,7 +445,7 @@ func (acy *AIContextYonetici) BatchUpdate(ctx context.Context, updates []BatchUp
 			if err := acy.veriYonetici.GorevGuncelle(ctx, update.ID, updateFields); err != nil {
 				result.Failed = append(result.Failed, BatchUpdateError{
 					TaskID: update.ID,
-					Error:  i18n.T("error.taskUpdateError", map[string]interface{}{"Error": err}),
+					Error:  i18n.TWithLang(i18n.FromContext(ctx), "error.taskUpdateError", map[string]interface{}{"Error": err}),
 				})
 				continue
 			}
@@ -496,7 +496,7 @@ func (acy *AIContextYonetici) basicNLPQuery(ctx context.Context, query string) (
 	patterns := map[string]func() ([]*Gorev, error){
 		"bugün": func() ([]*Gorev, error) {
 			// Tasks interacted with today
-			interactions, err := acy.getTodayInteractions()
+			interactions, err := acy.getTodayInteractions(ctx)
 			if err != nil {
 				return nil, err
 			}
@@ -616,8 +616,8 @@ func (acy *AIContextYonetici) basicNLPQuery(ctx context.Context, query string) (
 
 // Helper functions for NLP queries
 
-func (acy *AIContextYonetici) getTodayInteractions() ([]*AIInteraction, error) {
-	return acy.veriYonetici.AITodayInteractionlariGetir()
+func (acy *AIContextYonetici) getTodayInteractions(ctx context.Context) ([]*AIInteraction, error) {
+	return acy.veriYonetici.AITodayInteractionlariGetir(ctx)
 }
 
 func (acy *AIContextYonetici) getTasksFromInteractions(ctx context.Context, interactions []*AIInteraction) ([]*Gorev, error) {

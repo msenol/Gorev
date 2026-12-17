@@ -102,7 +102,7 @@ func NewFileWatcher(veriYonetici VeriYoneticiInterface, config FileWatcherConfig
 }
 
 // AddTaskPath associates a file path with a task ID for monitoring
-func (fw *FileWatcher) AddTaskPath(taskID string, path string) error {
+func (fw *FileWatcher) AddTaskPath(ctx context.Context, taskID string, path string) error {
 	fw.mu.Lock()
 	defer fw.mu.Unlock()
 
@@ -112,7 +112,7 @@ func (fw *FileWatcher) AddTaskPath(taskID string, path string) error {
 	// Check if path exists and get info
 	info, err := filepath.Glob(cleanPath)
 	if err != nil {
-		return errors.New(i18n.T("error.invalidPathPattern", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.invalidPathPattern", map[string]interface{}{"Error": err}))
 	}
 
 	if len(info) == 0 {
@@ -131,13 +131,13 @@ func (fw *FileWatcher) AddTaskPath(taskID string, path string) error {
 	if err := fw.watcher.Add(watchPath); err != nil {
 		// Ignore "already watching" errors
 		if !strings.Contains(err.Error(), "already watching") {
-			return errors.New(i18n.T("error.watcherAddFailed", map[string]interface{}{"Error": err}))
+			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.watcherAddFailed", map[string]interface{}{"Error": err}))
 		}
 	}
 
 	// Save to database for persistence
-	if err := fw.veriYonetici.GorevDosyaYoluEkle(taskID, cleanPath); err != nil {
-		return errors.New(i18n.T("error.pathSaveFailed", map[string]interface{}{"Error": err}))
+	if err := fw.veriYonetici.GorevDosyaYoluEkle(ctx, taskID, cleanPath); err != nil {
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.pathSaveFailed", map[string]interface{}{"Error": err}))
 	}
 
 	// Update internal mappings
@@ -149,7 +149,7 @@ func (fw *FileWatcher) AddTaskPath(taskID string, path string) error {
 }
 
 // RemoveTaskPath removes monitoring for a specific task-path combination
-func (fw *FileWatcher) RemoveTaskPath(taskID string, path string) error {
+func (fw *FileWatcher) RemoveTaskPath(ctx context.Context, taskID string, path string) error {
 	fw.mu.Lock()
 	defer fw.mu.Unlock()
 
@@ -213,7 +213,7 @@ func (fw *FileWatcher) RemoveTaskPath(taskID string, path string) error {
 	}
 
 	// Remove from database
-	if err := fw.veriYonetici.GorevDosyaYoluSil(taskID, cleanPath); err != nil {
+	if err := fw.veriYonetici.GorevDosyaYoluSil(ctx, taskID, cleanPath); err != nil {
 		// Log but don't fail - path might not be in DB
 		log.Printf("Warning: failed to remove path from database: %v", err)
 	}
@@ -223,14 +223,14 @@ func (fw *FileWatcher) RemoveTaskPath(taskID string, path string) error {
 }
 
 // RemoveTask removes all paths associated with a task
-func (fw *FileWatcher) RemoveTask(taskID string) error {
+func (fw *FileWatcher) RemoveTask(ctx context.Context, taskID string) error {
 	fw.mu.RLock()
 	paths := make([]string, len(fw.taskPaths[taskID]))
 	copy(paths, fw.taskPaths[taskID])
 	fw.mu.RUnlock()
 
 	for _, path := range paths {
-		if err := fw.RemoveTaskPath(taskID, path); err != nil {
+		if err := fw.RemoveTaskPath(ctx, taskID, path); err != nil {
 			log.Printf("Error removing path %s for task %s: %v", path, taskID, err)
 		}
 	}
@@ -357,7 +357,7 @@ func (fw *FileWatcher) updateTaskOnFileChange(ctx context.Context, taskID string
 	// Get current task
 	gorev, err := fw.veriYonetici.GorevGetir(ctx, taskID)
 	if err != nil {
-		return errors.New(i18n.T("error.taskGetFailed", map[string]interface{}{"TaskID": taskID, "Error": err}))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.taskGetFailed", map[string]interface{}{"TaskID": taskID, "Error": err}))
 	}
 
 	// Create interaction record
@@ -367,7 +367,7 @@ func (fw *FileWatcher) updateTaskOnFileChange(ctx context.Context, taskID string
 	})
 
 	// Record the file change interaction
-	if err := fw.veriYonetici.AIEtkilemasimKaydet(taskID, "file_change", string(interactionData), "file_watcher"); err != nil {
+	if err := fw.veriYonetici.AIEtkilemasimKaydet(ctx, taskID, "file_change", string(interactionData), "file_watcher"); err != nil {
 		log.Printf("Failed to record AI interaction for task %s: %v", taskID, err)
 	}
 
@@ -383,7 +383,7 @@ func (fw *FileWatcher) updateTaskOnFileChange(ctx context.Context, taskID string
 				"status": constants.TaskStatusInProgress,
 			}
 			if err := fw.veriYonetici.GorevGuncelle(ctx, taskID, updateParams); err != nil {
-				return errors.New(i18n.T("error.statusUpdateFailed", map[string]interface{}{"Error": err}))
+				return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.statusUpdateFailed", map[string]interface{}{"Error": err}))
 			}
 
 			log.Printf("Auto-transitioned task %s to in-progress due to file changes", taskID)
@@ -391,7 +391,7 @@ func (fw *FileWatcher) updateTaskOnFileChange(ctx context.Context, taskID string
 	}
 
 	// Update last AI interaction timestamp
-	if err := fw.veriYonetici.GorevSonAIEtkilesiminiGuncelle(taskID, time.Now()); err != nil {
+	if err := fw.veriYonetici.GorevSonAIEtkilesiminiGuncelle(ctx, taskID, time.Now()); err != nil {
 		log.Printf("Failed to update last AI interaction for task %s: %v", taskID, err)
 	}
 

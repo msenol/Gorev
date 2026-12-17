@@ -72,7 +72,7 @@ func TestAIContextYonetici_addToRecentTasks(t *testing.T) {
 			vy.aiContext.RecentTasks = tc.existingTasks
 
 			// Call addToRecentTasks
-			require.NoError(t, acy.addToRecentTasks(tc.taskID))
+			require.NoError(t, acy.addToRecentTasks(context.Background(), tc.taskID))
 
 			// Verify results
 			if len(vy.aiContext.RecentTasks) != tc.expectedLength {
@@ -111,7 +111,7 @@ func TestAIContextYonetici_GetContext_ErrorHandling(t *testing.T) {
 	vy.shouldReturnError = true
 	vy.errorToReturn = errors.New("database connection failed")
 
-	_, err := acy.GetContext()
+	_, err := acy.GetContext(context.Background())
 	if err == nil {
 		t.Error("Expected error but got none")
 	}

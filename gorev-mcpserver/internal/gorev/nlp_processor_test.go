@@ -1,6 +1,7 @@
 package gorev
 
 import (
+	"context"
 	"strings"
 	"testing"
 )
@@ -474,7 +475,7 @@ func TestNLPProcessor_ValidateIntent(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := nlp.ValidateIntent(tt.intent)
+			err := nlp.ValidateIntent(context.Background(), tt.intent)
 
 			if tt.expectError && err == nil {
 				t.Error("Expected error but got none")

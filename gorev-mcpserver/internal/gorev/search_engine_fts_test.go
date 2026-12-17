@@ -112,7 +112,7 @@ func TestPerformFTSSearch(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			results, err := se.performFTSSearch(SearchOptions{Query: tt.query, MaxResults: 50})
+			results, err := se.performFTSSearch(context.Background(), SearchOptions{Query: tt.query, MaxResults: 50})
 			require.NoError(t, err)
 
 			got := searchTitles(results)
@@ -127,13 +127,13 @@ func TestPerformFTSSearch(t *testing.T) {
 
 	t.Run("finds a task through a tag attached after its creation", func(t *testing.T) {
 		// The words of these tags appear in no title or description
-		results, err := se.performFTSSearch(SearchOptions{Query: "frontend", MaxResults: 50})
+		results, err := se.performFTSSearch(context.Background(), SearchOptions{Query: "frontend", MaxResults: 50})
 		require.NoError(t, err)
 		assert.Equal(t, []string{"Fix the login button"}, searchTitles(results))
 	})
 
 	t.Run("results carry the tags and the project of their task", func(t *testing.T) {
-		results, err := se.performFTSSearch(SearchOptions{Query: "login", MaxResults: 50})
+		results, err := se.performFTSSearch(context.Background(), SearchOptions{Query: "login", MaxResults: 50})
 		require.NoError(t, err)
 		require.Len(t, results, 1)
 
@@ -143,7 +143,7 @@ func TestPerformFTSSearch(t *testing.T) {
 	})
 
 	t.Run("MaxResults limits the number of results", func(t *testing.T) {
-		results, err := se.performFTSSearch(SearchOptions{Query: "the", MaxResults: 2})
+		results, err := se.performFTSSearch(context.Background(), SearchOptions{Query: "the", MaxResults: 2})
 		require.NoError(t, err)
 		assert.Len(t, results, 2)
 	})
@@ -155,11 +155,11 @@ func TestPerformFTSSearch(t *testing.T) {
 		require.NoError(t, vy.GorevEtiketleriniAyarla(context.Background(), ids["notes"], config))
 
 		// The old tag is gone from the index and the new one is in it
-		results, err := se.performFTSSearch(SearchOptions{Query: "gecici", MaxResults: 50})
+		results, err := se.performFTSSearch(context.Background(), SearchOptions{Query: "gecici", MaxResults: 50})
 		require.NoError(t, err)
 		assert.Equal(t, []string{"Write the release notes"}, searchTitles(results))
 
-		results, err = se.performFTSSearch(SearchOptions{Query: "frontend", MaxResults: 50})
+		results, err = se.performFTSSearch(context.Background(), SearchOptions{Query: "frontend", MaxResults: 50})
 		require.NoError(t, err)
 		assert.Empty(t, searchTitles(results))
 	})
@@ -168,7 +168,7 @@ func TestPerformFTSSearch(t *testing.T) {
 		require.NoError(t, vy.GorevSil(context.Background(), ids["login"]))
 
 		for _, query := range []string{"login", "frontend"} {
-			results, err := se.performFTSSearch(SearchOptions{Query: query, MaxResults: 50})
+			results, err := se.performFTSSearch(context.Background(), SearchOptions{Query: query, MaxResults: 50})
 			require.NoError(t, err)
 			assert.Empty(t, searchTitles(results), "query %q", query)
 		}
@@ -179,7 +179,7 @@ func TestPerformFTSSearch(t *testing.T) {
 func TestSearchUsesFullTextSearch(t *testing.T) {
 	se, _, ids := setupSearchEngine(t)
 
-	response, err := se.Search(SearchOptions{Query: "login", MaxResults: 50})
+	response, err := se.Search(context.Background(), SearchOptions{Query: "login", MaxResults: 50})
 	require.NoError(t, err)
 
 	// The words that no task has are searched for without error and give no results
@@ -196,6 +196,6 @@ func TestSearchUsesFullTextSearch(t *testing.T) {
 	assert.True(t, found, "the task whose title contains the word is among the results")
 	assert.False(t, response.UsedFuzzy, "full-text search found enough, so no fallback was needed")
 
-	_, err = se.Search(SearchOptions{Query: "it's NEAR(a): ***", MaxResults: 50})
+	_, err = se.Search(context.Background(), SearchOptions{Query: "it's NEAR(a): ***", MaxResults: 50})
 	require.NoError(t, err, "punctuation and keywords of the query language are no error")
 }

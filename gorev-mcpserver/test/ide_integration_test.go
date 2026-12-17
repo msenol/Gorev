@@ -30,7 +30,7 @@ func TestIDEIntegration_CompleteFlow(t *testing.T) {
 		}
 
 		// Detect all IDEs
-		detectedIDEs, err := detector.DetectAllIDEs()
+		detectedIDEs, err := detector.DetectAllIDEs(context.Background())
 		if err != nil {
 			t.Errorf("IDE detection failed: %v", err)
 		}
@@ -153,7 +153,7 @@ func TestIDEIntegration_CompleteFlow(t *testing.T) {
 		}
 
 		// Test uninstall
-		uninstallResult, err := installer.UninstallExtension(gorev.IDETypeVSCode, "test.extension")
+		uninstallResult, err := installer.UninstallExtension(context.Background(), gorev.IDETypeVSCode, "test.extension")
 		if uninstallResult == nil {
 			t.Error("UninstallExtension should return result even on failure")
 		}
@@ -409,7 +409,7 @@ func TestIDEIntegration_Performance(t *testing.T) {
 		start := time.Now()
 
 		detector := gorev.NewIDEDetector()
-		detectedIDEs, err := detector.DetectAllIDEs()
+		detectedIDEs, err := detector.DetectAllIDEs(context.Background())
 
 		elapsed := time.Since(start)
 
@@ -463,7 +463,7 @@ func TestIDEIntegration_Performance(t *testing.T) {
 
 		for i := 0; i < numGoroutines; i++ {
 			go func() {
-				ides, err := detector.DetectAllIDEs()
+				ides, err := detector.DetectAllIDEs(context.Background())
 				if err != nil {
 					errors <- err
 					return
@@ -506,7 +506,7 @@ func BenchmarkIDEDetection(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		detector := gorev.NewIDEDetector()
-		if _, err := detector.DetectAllIDEs(); err != nil {
+		if _, err := detector.DetectAllIDEs(context.Background()); err != nil {
 			b.Fatalf("IDE detection failed: %v", err)
 		}
 	}

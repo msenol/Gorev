@@ -47,20 +47,20 @@ type VeriYoneticiInterface interface {
 	AltGorevOlustur(ctx context.Context, parentID, baslik, aciklama, oncelik, sonTarihStr string, etiketIsimleri []string) (*Gorev, error)
 
 	// AI Context Management methods
-	AIContextGetir() (*AIContext, error)
-	AIContextKaydet(context *AIContext) error
-	AIInteractionKaydet(interaction *AIInteraction) error
-	AIInteractionlariGetir(limit int) ([]*AIInteraction, error)
-	AITodayInteractionlariGetir() ([]*AIInteraction, error)
-	AILastInteractionGuncelle(taskID string, timestamp time.Time) error
+	AIContextGetir(ctx context.Context) (*AIContext, error)
+	AIContextKaydet(ctx context.Context, context *AIContext) error
+	AIInteractionKaydet(ctx context.Context, interaction *AIInteraction) error
+	AIInteractionlariGetir(ctx context.Context, limit int) ([]*AIInteraction, error)
+	AITodayInteractionlariGetir(ctx context.Context) ([]*AIInteraction, error)
+	AILastInteractionGuncelle(ctx context.Context, taskID string, timestamp time.Time) error
 
 	// File Watcher Integration methods (using string IDs to match existing interface)
-	GorevDosyaYoluEkle(taskID string, path string) error
-	GorevDosyaYoluSil(taskID string, path string) error
+	GorevDosyaYoluEkle(ctx context.Context, taskID string, path string) error
+	GorevDosyaYoluSil(ctx context.Context, taskID string, path string) error
 	GorevDosyaYollariGetir(taskID string) ([]string, error)
 	DosyaYoluGorevleriGetir(path string) ([]string, error)
-	AIEtkilemasimKaydet(taskID string, interactionType, data, sessionID string) error
-	GorevSonAIEtkilesiminiGuncelle(taskID string, timestamp time.Time) error
+	AIEtkilemasimKaydet(ctx context.Context, taskID string, interactionType, data, sessionID string) error
+	GorevSonAIEtkilesiminiGuncelle(ctx context.Context, taskID string, timestamp time.Time) error
 
 	// Additional methods for NLP and auto state management
 	GorevDetay(ctx context.Context, taskID string) (*Gorev, error)

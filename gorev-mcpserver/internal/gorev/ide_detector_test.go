@@ -1,6 +1,7 @@
 package gorev
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -151,7 +152,7 @@ func BenchmarkIDEDetection(b *testing.B) {
 		// Detection fails when no supported IDE is installed (the usual case in
 		// the test environment); the benchmark measures the detection attempt
 		// itself, so its result is deliberately ignored.
-		_, _ = detector.DetectAllIDEs()
+		_, _ = detector.DetectAllIDEs(context.Background())
 	}
 }
 
@@ -160,7 +161,7 @@ func TestIDEDetectionError(t *testing.T) {
 	detector := NewIDEDetector()
 
 	// Test detection with no IDEs installed (expected in test environment)
-	detectedIDEs, err := detector.DetectAllIDEs()
+	detectedIDEs, err := detector.DetectAllIDEs(context.Background())
 
 	// This should not error, just return empty results
 	if err != nil {
@@ -182,7 +183,7 @@ func TestDetectIDEUnsupportedType(t *testing.T) {
 	detector := NewIDEDetector()
 
 	// Test with invalid IDE type
-	_, err := detector.detectIDE("unsupported")
+	_, err := detector.detectIDE(context.Background(), "unsupported")
 	if err == nil {
 		t.Error("Expected error for unsupported IDE type")
 	}
@@ -242,7 +243,7 @@ func TestIsExtensionInstalled(t *testing.T) {
 	detector := NewIDEDetector()
 
 	// Test with no IDEs detected
-	installed, err := detector.IsExtensionInstalled(IDETypeVSCode, "mehmetsenol.gorev-vscode")
+	installed, err := detector.IsExtensionInstalled(context.Background(), IDETypeVSCode, "mehmetsenol.gorev-vscode")
 	if err == nil {
 		t.Error("Expected error when IDE is not detected")
 	}
@@ -256,7 +257,7 @@ func TestIsExtensionInstalled(t *testing.T) {
 		Name:        "VS Code",
 		IsInstalled: true,
 	}
-	installed, err = detector.IsExtensionInstalled(IDETypeVSCode, "mehmetsenol.gorev-vscode")
+	installed, err = detector.IsExtensionInstalled(context.Background(), IDETypeVSCode, "mehmetsenol.gorev-vscode")
 	if err == nil {
 		t.Error("Expected error when extensions path is empty")
 	}
@@ -266,7 +267,7 @@ func TestIsExtensionInstalled(t *testing.T) {
 
 	// Test with valid IDE info but non-existent extensions path
 	detector.detectedIDEs[IDETypeVSCode].ExtensionsPath = "/nonexistent/extensions/path"
-	installed, err = detector.IsExtensionInstalled(IDETypeVSCode, "mehmetsenol.gorev-vscode")
+	installed, err = detector.IsExtensionInstalled(context.Background(), IDETypeVSCode, "mehmetsenol.gorev-vscode")
 	if err != nil {
 		t.Logf("Expected error for non-existent extensions path: %v", err)
 	}
@@ -280,7 +281,7 @@ func TestGetExtensionVersion(t *testing.T) {
 	detector := NewIDEDetector()
 
 	// Test with no IDEs detected
-	version, err := detector.GetExtensionVersion(IDETypeVSCode, "mehmetsenol.gorev-vscode")
+	version, err := detector.GetExtensionVersion(context.Background(), IDETypeVSCode, "mehmetsenol.gorev-vscode")
 	if err == nil {
 		t.Error("Expected error when IDE is not detected")
 	}
@@ -294,7 +295,7 @@ func TestGetExtensionVersion(t *testing.T) {
 		Name:        "VS Code",
 		IsInstalled: true,
 	}
-	version, err = detector.GetExtensionVersion(IDETypeVSCode, "mehmetsenol.gorev-vscode")
+	version, err = detector.GetExtensionVersion(context.Background(), IDETypeVSCode, "mehmetsenol.gorev-vscode")
 	if err == nil {
 		t.Error("Expected error when extensions path is empty")
 	}
@@ -304,7 +305,7 @@ func TestGetExtensionVersion(t *testing.T) {
 
 	// Test with valid IDE info but non-existent extensions path
 	detector.detectedIDEs[IDETypeVSCode].ExtensionsPath = "/nonexistent/extensions/path"
-	version, err = detector.GetExtensionVersion(IDETypeVSCode, "mehmetsenol.gorev-vscode")
+	version, err = detector.GetExtensionVersion(context.Background(), IDETypeVSCode, "mehmetsenol.gorev-vscode")
 	if err == nil {
 		t.Log("Note: No error for non-existent extensions path (this is expected)")
 	}
@@ -389,7 +390,7 @@ func TestDetectAllIDEsThreadSafety(t *testing.T) {
 	done := make(chan bool, 10)
 	for i := 0; i < 10; i++ {
 		go func() {
-			_, err := detector.DetectAllIDEs()
+			_, err := detector.DetectAllIDEs(context.Background())
 			if err != nil {
 				t.Logf("Concurrent detection error: %v", err)
 			}
@@ -408,13 +409,13 @@ func TestDetectAllIDEsReturnsCopy(t *testing.T) {
 	detector := NewIDEDetector()
 
 	// Get initial results
-	ides1, err := detector.DetectAllIDEs()
+	ides1, err := detector.DetectAllIDEs(context.Background())
 	if err != nil {
 		t.Fatalf("DetectAllIDEs failed: %v", err)
 	}
 
 	// Get results again
-	ides2, err := detector.DetectAllIDEs()
+	ides2, err := detector.DetectAllIDEs(context.Background())
 	if err != nil {
 		t.Fatalf("DetectAllIDEs failed: %v", err)
 	}

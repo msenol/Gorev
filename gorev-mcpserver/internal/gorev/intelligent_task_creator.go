@@ -130,13 +130,13 @@ func (itc *IntelligentTaskCreator) CreateIntelligentTask(ctx context.Context, re
 		"due_date":    "", // due date will be set by caller if needed
 	})
 	if err != nil {
-		return nil, errors.New(i18n.T("error.mainTaskCreateFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.mainTaskCreateFailed", map[string]interface{}{"Error": err}))
 	}
 
 	// Get the created task for response
 	mainTask, err := itc.veriYonetici.GorevGetir(ctx, mainTaskID)
 	if err != nil {
-		return nil, errors.New(i18n.T("error.createdTaskFetchFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.createdTaskFetchFailed", map[string]interface{}{"Error": err}))
 	}
 
 	response.MainTask = mainTask

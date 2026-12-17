@@ -1,6 +1,7 @@
 package gorev
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -460,13 +461,13 @@ func (nlp *NLPProcessor) FormatResponse(action string, results interface{}, lang
 }
 
 // ValidateIntent checks if the parsed intent is actionable
-func (nlp *NLPProcessor) ValidateIntent(intent *QueryIntent) error {
+func (nlp *NLPProcessor) ValidateIntent(ctx context.Context, intent *QueryIntent) error {
 	if intent.Confidence < constants.ConfidenceThreshold {
-		return errors.New(i18n.T("error.queryConfidenceTooLow", map[string]interface{}{"Confidence": fmt.Sprintf("%.2f", intent.Confidence), "Query": intent.Raw}))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.queryConfidenceTooLow", map[string]interface{}{"Confidence": fmt.Sprintf("%.2f", intent.Confidence), "Query": intent.Raw}))
 	}
 
 	if intent.Action == "" {
-		return errors.New(i18n.T("error.noActionIdentified", map[string]interface{}{"Query": intent.Raw}))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.noActionIdentified", map[string]interface{}{"Query": intent.Raw}))
 	}
 
 	// Validate action-specific requirements
@@ -475,12 +476,12 @@ func (nlp *NLPProcessor) ValidateIntent(intent *QueryIntent) error {
 		// Create actions should have some content indication
 		if !strings.Contains(strings.ToLower(intent.Raw), "görev") &&
 			!strings.Contains(strings.ToLower(intent.Raw), "task") {
-			return errors.New(i18n.T("error.createActionRequiresContent"))
+			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.createActionRequiresContent"))
 		}
 	case "update", "complete", "delete":
 		// These actions need task reference
 		if refs, ok := intent.Parameters["task_references"]; !ok || len(refs.([]string)) == 0 {
-			return errors.New(i18n.T("error.actionRequiresTaskReference", map[string]interface{}{"Action": intent.Action}))
+			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.actionRequiresTaskReference", map[string]interface{}{"Action": intent.Action}))
 		}
 	}
 

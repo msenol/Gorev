@@ -115,7 +115,7 @@ func TestFileWatcher_AddTaskPath(t *testing.T) {
 	testFile := filepath.Join(tempDir, "test.go")
 
 	// Test adding a file path
-	err = fw.AddTaskPath("task-1", testFile)
+	err = fw.AddTaskPath(context.Background(), "task-1", testFile)
 	if err != nil {
 		t.Errorf("Failed to add task path: %v", err)
 	}
@@ -132,7 +132,7 @@ func TestFileWatcher_AddTaskPath(t *testing.T) {
 	fw.mu.RUnlock()
 
 	// Test adding multiple tasks to same path
-	err = fw.AddTaskPath("task-2", testFile)
+	err = fw.AddTaskPath(context.Background(), "task-2", testFile)
 	if err != nil {
 		t.Errorf("Failed to add second task to path: %v", err)
 	}
@@ -145,14 +145,14 @@ func TestFileWatcher_AddTaskPath(t *testing.T) {
 	fw.mu.RUnlock()
 
 	// Test adding directory path
-	err = fw.AddTaskPath("task-3", tempDir)
+	err = fw.AddTaskPath(context.Background(), "task-3", tempDir)
 	if err != nil {
 		t.Errorf("Failed to add directory path: %v", err)
 	}
 
 	// Test adding non-existent path (should not error)
 	nonExistentPath := filepath.Join(tempDir, "nonexistent.txt")
-	err = fw.AddTaskPath("task-4", nonExistentPath)
+	err = fw.AddTaskPath(context.Background(), "task-4", nonExistentPath)
 	if err != nil {
 		t.Errorf("Failed to add non-existent path: %v", err)
 	}
@@ -175,11 +175,11 @@ func TestFileWatcher_RemoveTaskPath(t *testing.T) {
 	testFile := filepath.Join(tempDir, "test.go")
 
 	// Add some tasks
-	require.NoError(t, fw.AddTaskPath("task-1", testFile))
-	require.NoError(t, fw.AddTaskPath("task-2", testFile))
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-1", testFile))
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-2", testFile))
 
 	// Remove one task
-	err = fw.RemoveTaskPath("task-1", testFile)
+	err = fw.RemoveTaskPath(context.Background(), "task-1", testFile)
 	if err != nil {
 		t.Errorf("Failed to remove task path: %v", err)
 	}
@@ -197,7 +197,7 @@ func TestFileWatcher_RemoveTaskPath(t *testing.T) {
 	fw.mu.RUnlock()
 
 	// Remove last task (should clean up path completely)
-	err = fw.RemoveTaskPath("task-2", testFile)
+	err = fw.RemoveTaskPath(context.Background(), "task-2", testFile)
 	if err != nil {
 		t.Errorf("Failed to remove last task from path: %v", err)
 	}
@@ -231,12 +231,12 @@ func TestFileWatcher_RemoveTask(t *testing.T) {
 	testFile2 := filepath.Join(tempDir, "test2.go")
 
 	// Add multiple paths for one task
-	require.NoError(t, fw.AddTaskPath("task-1", testFile1))
-	require.NoError(t, fw.AddTaskPath("task-1", testFile2))
-	require.NoError(t, fw.AddTaskPath("task-2", testFile1)) // Another task using same path
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-1", testFile1))
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-1", testFile2))
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-2", testFile1)) // Another task using same path
 
 	// Remove all paths for task-1
-	err = fw.RemoveTask("task-1")
+	err = fw.RemoveTask(context.Background(), "task-1")
 	if err != nil {
 		t.Errorf("Failed to remove task: %v", err)
 	}
@@ -400,9 +400,9 @@ func TestFileWatcher_GetWatchedPaths(t *testing.T) {
 	}
 
 	// Add some paths
-	require.NoError(t, fw.AddTaskPath("task-1", testFile1))
-	require.NoError(t, fw.AddTaskPath("task-2", testFile1))
-	require.NoError(t, fw.AddTaskPath("task-1", testFile2))
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-1", testFile1))
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-2", testFile1))
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-1", testFile2))
 
 	paths = fw.GetWatchedPaths()
 	if len(paths) != 2 {
@@ -459,9 +459,9 @@ func TestFileWatcher_GetTaskPaths(t *testing.T) {
 	}
 
 	// Add paths for a task
-	require.NoError(t, fw.AddTaskPath("task-1", testFile1))
-	require.NoError(t, fw.AddTaskPath("task-1", testFile2))
-	require.NoError(t, fw.AddTaskPath("task-2", testFile3))
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-1", testFile1))
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-1", testFile2))
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-2", testFile3))
 
 	// Test task-1 paths
 	paths = fw.GetTaskPaths("task-1")
@@ -541,9 +541,9 @@ func TestFileWatcher_GetStats(t *testing.T) {
 	}
 
 	// Add some paths and check updated stats
-	require.NoError(t, fw.AddTaskPath("task-1", testFile1))
-	require.NoError(t, fw.AddTaskPath("task-1", testFile2))
-	require.NoError(t, fw.AddTaskPath("task-2", testFile1))
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-1", testFile1))
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-1", testFile2))
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-2", testFile1))
 
 	stats = fw.GetStats()
 
@@ -638,7 +638,7 @@ func TestFileWatcher_StopAndClose(t *testing.T) {
 
 	// Add a path that exists, so the watcher really has something to watch
 	// (a missing parent directory makes AddTaskPath fail)
-	require.NoError(t, fw.AddTaskPath("task-1", filepath.Join(t.TempDir(), "file.go")))
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-1", filepath.Join(t.TempDir(), "file.go")))
 
 	// Test Stop
 	err = fw.Stop()
@@ -691,7 +691,7 @@ func TestFileWatcher_StopDiscardsPendingEvents(t *testing.T) {
 	if err := os.WriteFile(testFile, []byte("package main"), 0644); err != nil {
 		t.Fatalf("Failed to create test file: %v", err)
 	}
-	if err := fw.AddTaskPath("task-1", testFile); err != nil {
+	if err := fw.AddTaskPath(context.Background(), "task-1", testFile); err != nil {
 		t.Fatalf("Failed to add task path: %v", err)
 	}
 
@@ -843,7 +843,7 @@ func TestFileWatcher_ConcurrentOperations(t *testing.T) {
 			defer wg.Done()
 			taskID := fmt.Sprintf("task-%d", id)
 			path := testFiles[id]
-			err := fw.AddTaskPath(taskID, path)
+			err := fw.AddTaskPath(context.Background(), taskID, path)
 			if err != nil {
 				t.Errorf("Concurrent AddTaskPath failed: %v", err)
 			}
@@ -878,7 +878,7 @@ func TestFileWatcher_ConcurrentOperations(t *testing.T) {
 		go func(id int) {
 			defer wg.Done()
 			taskID := fmt.Sprintf("task-%d", id)
-			err := fw.RemoveTask(taskID)
+			err := fw.RemoveTask(context.Background(), taskID)
 			if err != nil {
 				t.Errorf("Concurrent RemoveTask failed: %v", err)
 			}

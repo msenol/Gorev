@@ -64,7 +64,7 @@ func configureSQLiteForConcurrency(db *sql.DB) error {
 }
 
 // retryOnBusy retries a database operation if it fails with SQLITE_BUSY error
-func retryOnBusy(operation func() error, maxRetries int) error {
+func retryOnBusy(ctx context.Context, operation func() error, maxRetries int) error {
 	var err error
 	for i := 0; i <= maxRetries; i++ {
 		err = operation()
@@ -87,7 +87,7 @@ func retryOnBusy(operation func() error, maxRetries int) error {
 		// Not a busy error, return immediately
 		return err
 	}
-	return errors.New(i18n.T("error.operationRetryFailed", map[string]interface{}{"Retries": maxRetries, "Error": err}))
+	return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.operationRetryFailed", map[string]interface{}{"Retries": maxRetries, "Error": err}))
 }
 
 func YeniVeriYonetici(dbYolu string, migrationsYolu string) (*VeriYonetici, error) {
@@ -451,7 +451,7 @@ func (vy *VeriYonetici) AltGorevOlustur(ctx context.Context, parentID, title, de
 	if sonTarihStr != "" {
 		t, err := time.Parse("2006-01-02", sonTarihStr)
 		if err != nil {
-			return nil, errors.New(i18n.T("error.invalidDateFormat", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.invalidDateFormat", map[string]interface{}{"Error": err}))
 		}
 		sonTarih = &t
 	}
@@ -475,7 +475,7 @@ func (vy *VeriYonetici) AltGorevOlustur(ctx context.Context, parentID, title, de
 	if len(etiketIsimleri) > 0 {
 		etiketler, err := vy.EtiketleriGetirVeyaOlustur(ctx, etiketIsimleri)
 		if err != nil {
-			return nil, errors.New(i18n.T("error.tagsProcessFailed", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.tagsProcessFailed", map[string]interface{}{"Error": err}))
 		}
 		if err := vy.GorevEtiketleriniAyarla(ctx, gorev.ID, etiketler); err != nil {
 			return nil, errors.New(i18n.TSetFailed(i18n.FromContext(ctx), "task_tags", err))
@@ -557,7 +557,7 @@ func (vy *VeriYonetici) GorevKaydet(ctx context.Context, gorev *Gorev) error {
 	}
 
 	// Use retry logic for better concurrent write handling
-	err := retryOnBusy(func() error {
+	err := retryOnBusy(ctx, func() error {
 		_, err := vy.db.Exec(sorgu,
 			gorev.ID,
 			gorev.Title,
@@ -795,19 +795,19 @@ func (vy *VeriYonetici) EtiketleriGetirVeyaOlustur(ctx context.Context, isimler 
 	etiketler := make([]*Etiket, 0, len(isimler))
 	tx, err := vy.db.Begin()
 	if err != nil {
-		return nil, errors.New(i18n.T("error.transactionFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.transactionFailed", map[string]interface{}{"Error": err}))
 	}
 	defer func() { _ = tx.Rollback() }() // Hata durumunda geri al
 
 	stmtSelect, err := tx.Prepare("SELECT id, name FROM etiketler WHERE name = ?")
 	if err != nil {
-		return nil, errors.New(i18n.T("error.selectPrepFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.selectPrepFailed", map[string]interface{}{"Error": err}))
 	}
 	defer func() { _ = stmtSelect.Close() }()
 
 	stmtInsert, err := tx.Prepare("INSERT INTO etiketler (id, name) VALUES (?, ?)")
 	if err != nil {
-		return nil, errors.New(i18n.T("error.insertPrepFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.insertPrepFailed", map[string]interface{}{"Error": err}))
 	}
 	defer func() { _ = stmtInsert.Close() }()
 
@@ -821,10 +821,10 @@ func (vy *VeriYonetici) EtiketleriGetirVeyaOlustur(ctx context.Context, isimler 
 			// Etiket yok, oluştur
 			etiket.ID = uuid.New().String()
 			if _, err := stmtInsert.Exec(etiket.ID, etiket.Name); err != nil {
-				return nil, errors.New(i18n.T("error.tagCreateFailed", map[string]interface{}{"Tag": etiket.Name, "Error": err}))
+				return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.tagCreateFailed", map[string]interface{}{"Tag": etiket.Name, "Error": err}))
 			}
 		} else if err != nil {
-			return nil, errors.New(i18n.T("error.tagQueryFailed", map[string]interface{}{"Tag": etiket.Name, "Error": err}))
+			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.tagQueryFailed", map[string]interface{}{"Tag": etiket.Name, "Error": err}))
 		}
 		etiketler = append(etiketler, etiket)
 	}
@@ -837,10 +837,10 @@ func (vy *VeriYonetici) EtiketleriGetirVeyaOlustur(ctx context.Context, isimler 
 // the task in the full-text index (migration 000015), so only what changed is written.
 func (vy *VeriYonetici) GorevEtiketleriniAyarla(ctx context.Context, gorevID string, etiketler []*Etiket) error {
 	// Use retry logic for the entire transaction
-	return retryOnBusy(func() error {
+	return retryOnBusy(ctx, func() error {
 		tx, err := vy.db.Begin()
 		if err != nil {
-			return errors.New(i18n.T("error.transactionFailed", map[string]interface{}{"Error": err}))
+			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.transactionFailed", map[string]interface{}{"Error": err}))
 		}
 		defer func() {
 			// Silently ignore rollback errors as transaction may already be committed
@@ -851,7 +851,7 @@ func (vy *VeriYonetici) GorevEtiketleriniAyarla(ctx context.Context, gorevID str
 		kalacak := make([]interface{}, 0, len(etiketler))
 		for _, etiket := range etiketler {
 			if _, err := tx.Exec("INSERT OR IGNORE INTO gorev_etiketleri (task_id, tag_id) VALUES (?, ?)", gorevID, etiket.ID); err != nil {
-				return errors.New(i18n.T("error.taskTagAddFailed", map[string]interface{}{"Tag": etiket.Name, "Error": err}))
+				return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.taskTagAddFailed", map[string]interface{}{"Tag": etiket.Name, "Error": err}))
 			}
 			kalacak = append(kalacak, etiket.ID)
 		}
@@ -862,7 +862,7 @@ func (vy *VeriYonetici) GorevEtiketleriniAyarla(ctx context.Context, gorevID str
 			sorgu += " AND tag_id NOT IN (" + strings.TrimSuffix(strings.Repeat("?, ", len(kalacak)), ", ") + ")"
 		}
 		if _, err := tx.Exec(sorgu, append([]interface{}{gorevID}, kalacak...)...); err != nil {
-			return errors.New(i18n.T("error.currentTagsRemoveFailed", map[string]interface{}{"Error": err}))
+			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.currentTagsRemoveFailed", map[string]interface{}{"Error": err}))
 		}
 
 		return tx.Commit()
@@ -906,7 +906,7 @@ func altGorevleriTasi(tx *sql.Tx, gorevID string, projeID interface{}, simdi tim
 func (vy *VeriYonetici) GorevGuncelle(ctx context.Context, taskID string, params interface{}) error {
 	paramsMap, ok := params.(map[string]interface{})
 	if !ok {
-		return errors.New(i18n.T("error.invalidParamsType"))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.invalidParamsType"))
 	}
 
 	if len(paramsMap) == 0 {
@@ -929,7 +929,7 @@ func (vy *VeriYonetici) GorevGuncelle(ctx context.Context, taskID string, params
 	simdi := time.Now()
 	var tasinan []string
 
-	err := retryOnBusy(func() error {
+	err := retryOnBusy(ctx, func() error {
 		tx, err := vy.db.Begin()
 		if err != nil {
 			return err
@@ -1189,7 +1189,7 @@ func (vy *VeriYonetici) BaglantiSil(ctx context.Context, kaynakID, hedefID strin
 	}
 
 	if rowsAffected == 0 {
-		return errors.New(i18n.T("error.dependencyNotFound", map[string]interface{}{"Source": kaynakID, "Target": hedefID}))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.dependencyNotFound", map[string]interface{}{"Source": kaynakID, "Target": hedefID}))
 	}
 
 	return nil
@@ -1401,7 +1401,7 @@ func (vy *VeriYonetici) ParentIDGuncelle(ctx context.Context, gorevID, yeniParen
 			return err
 		}
 		if daireVar {
-			return errors.New(i18n.T("error.circularDependency"))
+			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.circularDependency"))
 		}
 	}
 
@@ -1585,7 +1585,7 @@ func (vy *VeriYonetici) BulkBuGoreveBagimliSayilariGetir(gorevIDs []string) (map
 // AI Context Management Methods
 
 // AIContextGetir retrieves the current AI context from the database
-func (vy *VeriYonetici) AIContextGetir() (*AIContext, error) {
+func (vy *VeriYonetici) AIContextGetir(ctx context.Context) (*AIContext, error) {
 	var activeTaskID sql.NullString
 	var recentTasksJSON, sessionDataJSON string
 	var lastUpdated time.Time
@@ -1602,12 +1602,12 @@ func (vy *VeriYonetici) AIContextGetir() (*AIContext, error) {
 				LastUpdated: time.Now(),
 			}
 			// Save the default context
-			if err := vy.AIContextKaydet(defaultContext); err != nil {
-				return nil, errors.New(i18n.T("error.contextInitializationFailed", map[string]interface{}{"Error": err}))
+			if err := vy.AIContextKaydet(ctx, defaultContext); err != nil {
+				return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.contextInitializationFailed", map[string]interface{}{"Error": err}))
 			}
 			return defaultContext, nil
 		}
-		return nil, errors.New(i18n.T("error.contextRetrievalFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.contextRetrievalFailed", map[string]interface{}{"Error": err}))
 	}
 
 	// Parse JSON fields
@@ -1635,15 +1635,15 @@ func (vy *VeriYonetici) AIContextGetir() (*AIContext, error) {
 }
 
 // AIContextKaydet saves the AI context to the database
-func (vy *VeriYonetici) AIContextKaydet(context *AIContext) error {
+func (vy *VeriYonetici) AIContextKaydet(ctx context.Context, context *AIContext) error {
 	recentTasksJSON, err := json.Marshal(context.RecentTasks)
 	if err != nil {
-		return errors.New(i18n.T("error.jsonMarshalFailed", map[string]interface{}{"Field": "recent_tasks", "Error": err}))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.jsonMarshalFailed", map[string]interface{}{"Field": "recent_tasks", "Error": err}))
 	}
 
 	sessionDataJSON, err := json.Marshal(context.SessionData)
 	if err != nil {
-		return errors.New(i18n.T("error.jsonMarshalFailed", map[string]interface{}{"Field": "session_data", "Error": err}))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.jsonMarshalFailed", map[string]interface{}{"Field": "session_data", "Error": err}))
 	}
 
 	var activeTaskID *string
@@ -1657,14 +1657,14 @@ func (vy *VeriYonetici) AIContextKaydet(context *AIContext) error {
 
 	_, err = vy.db.Exec(sorgu, activeTaskID, string(recentTasksJSON), string(sessionDataJSON), time.Now())
 	if err != nil {
-		return errors.New(i18n.T("error.contextSaveFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.contextSaveFailed", map[string]interface{}{"Error": err}))
 	}
 
 	return nil
 }
 
 // AIInteractionKaydet records an AI interaction
-func (vy *VeriYonetici) AIInteractionKaydet(interaction *AIInteraction) error {
+func (vy *VeriYonetici) AIInteractionKaydet(ctx context.Context, interaction *AIInteraction) error {
 	contextJSON := ""
 	if interaction.Context != "" {
 		contextJSON = interaction.Context
@@ -1676,14 +1676,14 @@ func (vy *VeriYonetici) AIInteractionKaydet(interaction *AIInteraction) error {
 
 	_, err := vy.db.Exec(sorgu, interaction.GorevID, interaction.ActionType, contextJSON, time.Now())
 	if err != nil {
-		return errors.New(i18n.T("error.interactionSaveFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.interactionSaveFailed", map[string]interface{}{"Error": err}))
 	}
 
 	return nil
 }
 
 // AIInteractionlariGetir retrieves recent AI interactions
-func (vy *VeriYonetici) AIInteractionlariGetir(limit int) ([]*AIInteraction, error) {
+func (vy *VeriYonetici) AIInteractionlariGetir(ctx context.Context, limit int) ([]*AIInteraction, error) {
 	if limit <= 0 {
 		limit = 10
 	}
@@ -1696,7 +1696,7 @@ func (vy *VeriYonetici) AIInteractionlariGetir(limit int) ([]*AIInteraction, err
 
 	rows, err := vy.db.Query(sorgu, limit)
 	if err != nil {
-		return nil, errors.New(i18n.T("error.interactionQueryFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.interactionQueryFailed", map[string]interface{}{"Error": err}))
 	}
 	defer releaseCursor(rows)
 
@@ -1723,7 +1723,7 @@ func (vy *VeriYonetici) AIInteractionlariGetir(limit int) ([]*AIInteraction, err
 }
 
 // AITodayInteractionlariGetir retrieves today's AI interactions
-func (vy *VeriYonetici) AITodayInteractionlariGetir() ([]*AIInteraction, error) {
+func (vy *VeriYonetici) AITodayInteractionlariGetir(ctx context.Context) ([]*AIInteraction, error) {
 	today := time.Now().Truncate(24 * time.Hour)
 	tomorrow := today.Add(24 * time.Hour)
 
@@ -1735,7 +1735,7 @@ func (vy *VeriYonetici) AITodayInteractionlariGetir() ([]*AIInteraction, error) 
 
 	rows, err := vy.db.Query(sorgu, today, tomorrow)
 	if err != nil {
-		return nil, errors.New(i18n.T("error.todayInteractionQueryFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.todayInteractionQueryFailed", map[string]interface{}{"Error": err}))
 	}
 	defer releaseCursor(rows)
 
@@ -1762,19 +1762,19 @@ func (vy *VeriYonetici) AITodayInteractionlariGetir() ([]*AIInteraction, error) 
 }
 
 // AILastInteractionGuncelle updates the last AI interaction timestamp for a task
-func (vy *VeriYonetici) AILastInteractionGuncelle(taskID string, timestamp time.Time) error {
+func (vy *VeriYonetici) AILastInteractionGuncelle(ctx context.Context, taskID string, timestamp time.Time) error {
 	sorgu := `UPDATE gorevler SET last_ai_interaction = ? WHERE id = ?`
 
 	_, err := vy.db.Exec(sorgu, timestamp, taskID)
 	if err != nil {
-		return errors.New(i18n.T("error.lastInteractionUpdateFailed", map[string]interface{}{"TaskID": taskID, "Error": err}))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.lastInteractionUpdateFailed", map[string]interface{}{"TaskID": taskID, "Error": err}))
 	}
 
 	return nil
 }
 
 // AIEtkilemasimKaydet saves an AI interaction record
-func (vy *VeriYonetici) AIEtkilemasimKaydet(taskID string, interactionType, data, sessionID string) error {
+func (vy *VeriYonetici) AIEtkilemasimKaydet(ctx context.Context, taskID string, interactionType, data, sessionID string) error {
 	// For now, we'll use the existing AIInteractionKaydet method
 	// This is a simplified implementation that matches the interface
 	interaction := &AIInteraction{
@@ -1783,16 +1783,16 @@ func (vy *VeriYonetici) AIEtkilemasimKaydet(taskID string, interactionType, data
 		Context:    data,
 		Timestamp:  time.Now(),
 	}
-	return vy.AIInteractionKaydet(interaction)
+	return vy.AIInteractionKaydet(ctx, interaction)
 }
 
 // GorevSonAIEtkilesiminiGuncelle updates the last AI interaction timestamp for a task
-func (vy *VeriYonetici) GorevSonAIEtkilesiminiGuncelle(taskID string, timestamp time.Time) error {
-	return vy.AILastInteractionGuncelle(taskID, timestamp)
+func (vy *VeriYonetici) GorevSonAIEtkilesiminiGuncelle(ctx context.Context, taskID string, timestamp time.Time) error {
+	return vy.AILastInteractionGuncelle(ctx, taskID, timestamp)
 }
 
 // GorevDosyaYoluEkle adds a file path to a task
-func (vy *VeriYonetici) GorevDosyaYoluEkle(taskID string, path string) error {
+func (vy *VeriYonetici) GorevDosyaYoluEkle(ctx context.Context, taskID string, path string) error {
 	// Insert file path for task into task_file_paths table
 	query := `
 		INSERT INTO task_file_paths (task_id, file_path)
@@ -1801,13 +1801,13 @@ func (vy *VeriYonetici) GorevDosyaYoluEkle(taskID string, path string) error {
 	`
 	_, err := vy.db.Exec(query, taskID, path)
 	if err != nil {
-		return errors.New(i18n.T("error.filePathAddFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.filePathAddFailed", map[string]interface{}{"Error": err}))
 	}
 	return nil
 }
 
 // GorevDosyaYoluSil removes a file path from a task
-func (vy *VeriYonetici) GorevDosyaYoluSil(taskID string, path string) error {
+func (vy *VeriYonetici) GorevDosyaYoluSil(ctx context.Context, taskID string, path string) error {
 	// Delete file path from task_file_paths table
 	query := `
 		DELETE FROM task_file_paths
@@ -1815,12 +1815,12 @@ func (vy *VeriYonetici) GorevDosyaYoluSil(taskID string, path string) error {
 	`
 	result, err := vy.db.Exec(query, taskID, path)
 	if err != nil {
-		return errors.New(i18n.T("error.filePathRemoveFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.filePathRemoveFailed", map[string]interface{}{"Error": err}))
 	}
 
 	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected == 0 {
-		return errors.New(i18n.T("error.filePathNotFound"))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.filePathNotFound"))
 	}
 
 	return nil

@@ -454,7 +454,7 @@ func TestValidateExportOptions(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := iy.validateExportFileOptions(tt.options)
+			err := iy.validateExportFileOptions(context.Background(), tt.options)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("validateExportFileOptions() error = %v, wantErr %v", err, tt.wantErr)
 			}
@@ -520,7 +520,7 @@ func TestValidateImportOptions(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := iy.validateImportOptions(tt.options)
+			err := iy.validateImportOptions(context.Background(), tt.options)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("validateImportOptions() error = %v, wantErr %v", err, tt.wantErr)
 			}

@@ -55,7 +55,7 @@ func (s *APIServer) registerWorkspaceHandler(c *fiber.Ctx) error {
 		}
 
 		// Register by workspace ID (no local path validation in centralized mode)
-		workspace, err = s.workspaceManager.RegisterWorkspaceByID(workspaceID, workspaceName)
+		workspace, err = s.workspaceManager.RegisterWorkspaceByID(s.getContextFromRequest(c), workspaceID, workspaceName)
 		if err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 				"success": false,
@@ -81,7 +81,7 @@ func (s *APIServer) registerWorkspaceHandler(c *fiber.Ctx) error {
 
 		// Register workspace with path. What fails from here on is the setup of
 		// the workspace itself, not the request.
-		workspace, err = s.workspaceManager.RegisterWorkspace(req.Path, req.Name)
+		workspace, err = s.workspaceManager.RegisterWorkspace(s.getContextFromRequest(c), req.Path, req.Name)
 		if err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 				"success": false,
@@ -124,7 +124,7 @@ func (s *APIServer) getWorkspaceHandler(c *fiber.Ctx) error {
 		})
 	}
 
-	workspace, err := s.workspaceManager.GetWorkspaceContext(workspaceID)
+	workspace, err := s.workspaceManager.GetWorkspaceContext(s.getContextFromRequest(c), workspaceID)
 	if err != nil {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
 			"success": false,
@@ -149,14 +149,14 @@ func (s *APIServer) unregisterWorkspaceHandler(c *fiber.Ctx) error {
 	}
 
 	// A workspace that is not registered cannot be removed
-	if _, err := s.workspaceManager.GetWorkspaceContext(workspaceID); err != nil {
+	if _, err := s.workspaceManager.GetWorkspaceContext(s.getContextFromRequest(c), workspaceID); err != nil {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
 			"success": false,
 			"error":   err.Error(),
 		})
 	}
 
-	if err := s.workspaceManager.UnregisterWorkspace(workspaceID); err != nil {
+	if err := s.workspaceManager.UnregisterWorkspace(s.getContextFromRequest(c), workspaceID); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"success": false,
 			"error":   err.Error(),

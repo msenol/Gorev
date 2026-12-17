@@ -555,7 +555,7 @@ func checkAndPromptIDEExtensions() {
 	time.Sleep(3 * time.Second)
 
 	detector := gorev.NewIDEDetector()
-	detectedIDEs, err := detector.DetectAllIDEs()
+	detectedIDEs, err := detector.DetectAllIDEs(context.Background())
 	if err != nil {
 		return // Sessizce çık, hata vermek server başlangıcını etkilemesin
 	}
@@ -585,12 +585,12 @@ func checkAndPromptIDEExtensions() {
 	}
 
 	for ideType, ide := range detectedIDEs {
-		isInstalled, err := detector.IsExtensionInstalled(ideType, "mehmetsenol.gorev-vscode")
+		isInstalled, err := detector.IsExtensionInstalled(context.Background(), ideType, "mehmetsenol.gorev-vscode")
 		if err != nil || !isInstalled {
 			uninstalledIDEs = append(uninstalledIDEs, ideType)
 		} else {
 			// Version kontrolü
-			installedVersion, err := detector.GetExtensionVersion(ideType, "mehmetsenol.gorev-vscode")
+			installedVersion, err := detector.GetExtensionVersion(context.Background(), ideType, "mehmetsenol.gorev-vscode")
 			if err == nil && installedVersion != latestExtension.Version {
 				outdatedIDEs = append(outdatedIDEs, ideType)
 			}
@@ -871,7 +871,7 @@ func createIDECommand() *cobra.Command {
 // runIDEDetect runs IDE detection
 func runIDEDetect() error {
 	detector := gorev.NewIDEDetector()
-	detectedIDEs, err := detector.DetectAllIDEs()
+	detectedIDEs, err := detector.DetectAllIDEs(context.Background())
 	if err != nil {
 		return err
 	}
@@ -896,7 +896,7 @@ func runIDEDetect() error {
 // runIDEInstall installs extension to IDE(s)
 func runIDEInstall(ideType string) error {
 	detector := gorev.NewIDEDetector()
-	if _, err := detector.DetectAllIDEs(); err != nil {
+	if _, err := detector.DetectAllIDEs(context.Background()); err != nil {
 		return err
 	}
 
@@ -951,13 +951,13 @@ func runIDEInstall(ideType string) error {
 // runIDEUninstall uninstalls extension from IDE
 func runIDEUninstall(ideType string) error {
 	detector := gorev.NewIDEDetector()
-	if _, err := detector.DetectAllIDEs(); err != nil {
+	if _, err := detector.DetectAllIDEs(context.Background()); err != nil {
 		return err
 	}
 
 	installer := gorev.NewExtensionInstaller(detector)
 
-	result, err := installer.UninstallExtension(gorev.IDEType(ideType), "mehmetsenol.gorev-vscode")
+	result, err := installer.UninstallExtension(context.Background(), gorev.IDEType(ideType), "mehmetsenol.gorev-vscode")
 	if err != nil {
 		return err
 	}
@@ -974,7 +974,7 @@ func runIDEUninstall(ideType string) error {
 func runIDEStatus() error {
 	ctx := context.Background()
 	detector := gorev.NewIDEDetector()
-	detectedIDEs, err := detector.DetectAllIDEs()
+	detectedIDEs, err := detector.DetectAllIDEs(context.Background())
 	if err != nil {
 		return err
 	}
@@ -999,14 +999,14 @@ func runIDEStatus() error {
 		fmt.Printf("%s %s\n", icon, ide.Name)
 
 		// Check if extension is installed
-		isInstalled, err := detector.IsExtensionInstalled(ideType, "mehmetsenol.gorev-vscode")
+		isInstalled, err := detector.IsExtensionInstalled(context.Background(), ideType, "mehmetsenol.gorev-vscode")
 		if err != nil {
 			fmt.Printf("   Status: ❌ Error checking installation: %s\n", err)
 		} else if !isInstalled {
 			fmt.Printf("   Status: ❌ Not installed\n")
 		} else {
 			// Get installed version
-			installedVersion, err := detector.GetExtensionVersion(ideType, "mehmetsenol.gorev-vscode")
+			installedVersion, err := detector.GetExtensionVersion(context.Background(), ideType, "mehmetsenol.gorev-vscode")
 			if err != nil {
 				fmt.Printf("   Status: ✅ Installed (version unknown)\n")
 			} else {
@@ -1030,7 +1030,7 @@ func runIDEStatus() error {
 // runIDEUpdate updates extension to latest version
 func runIDEUpdate(ideType string) error {
 	detector := gorev.NewIDEDetector()
-	if _, err := detector.DetectAllIDEs(); err != nil {
+	if _, err := detector.DetectAllIDEs(context.Background()); err != nil {
 		return err
 	}
 

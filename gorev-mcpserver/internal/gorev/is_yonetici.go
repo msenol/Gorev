@@ -58,7 +58,7 @@ func (iy *IsYonetici) GorevOlustur(ctx context.Context, baslik, aciklama, onceli
 	if sonTarihStr != "" {
 		t, err := time.Parse("2006-01-02", sonTarihStr)
 		if err != nil {
-			return nil, errors.New(i18n.T("error.invalidDateFormat", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.invalidDateFormat", map[string]interface{}{"Error": err}))
 		}
 		sonTarih = &t
 	}
@@ -83,7 +83,7 @@ func (iy *IsYonetici) GorevOlustur(ctx context.Context, baslik, aciklama, onceli
 	if len(etiketIsimleri) > 0 {
 		etiketler, err := iy.veriYonetici.EtiketleriGetirVeyaOlustur(ctx, etiketIsimleri)
 		if err != nil {
-			return nil, errors.New(i18n.T("error.tagsProcessFailed", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.tagsProcessFailed", map[string]interface{}{"Error": err}))
 		}
 		if err := iy.veriYonetici.GorevEtiketleriniAyarla(ctx, gorev.ID, etiketler); err != nil {
 			return nil, errors.New(i18n.TSetFailed(i18n.FromContext(ctx), "task_tags", err))
@@ -171,7 +171,7 @@ func (iy *IsYonetici) GorevDurumGuncelle(ctx context.Context, id, durum string) 
 		}
 	}
 	if !isValidStatus {
-		return errors.New(i18n.T("error.invalidStatus", map[string]interface{}{"Status": durum, "ValidStatuses": validStatuses}))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.invalidStatus", map[string]interface{}{"Status": durum, "ValidStatuses": validStatuses}))
 	}
 
 	gorev, err := iy.veriYonetici.GorevGetir(ctx, id)
@@ -187,7 +187,7 @@ func (iy *IsYonetici) GorevDurumGuncelle(ctx context.Context, id, durum string) 
 		}
 
 		if !bagimli {
-			return errors.New(i18n.T("error.taskCannotStartDependencies", map[string]interface{}{"Dependencies": tamamlanmamislar}))
+			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.taskCannotStartDependencies", map[string]interface{}{"Dependencies": tamamlanmamislar}))
 		}
 	}
 
@@ -195,12 +195,12 @@ func (iy *IsYonetici) GorevDurumGuncelle(ctx context.Context, id, durum string) 
 	if durum == constants.TaskStatusCompleted && gorev.Status != constants.TaskStatusCompleted {
 		altGorevler, err := iy.veriYonetici.AltGorevleriGetir(ctx, id)
 		if err != nil {
-			return errors.New(i18n.T("error.subtasksCheckFailed", map[string]interface{}{"Error": err}))
+			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.subtasksCheckFailed", map[string]interface{}{"Error": err}))
 		}
 
 		for _, altGorev := range altGorevler {
 			if altGorev.Status != constants.TaskStatusCompleted {
-				return errors.New(i18n.T("error.taskCannotCompleteSubtasks"))
+				return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.taskCannotCompleteSubtasks"))
 			}
 		}
 	}
@@ -242,7 +242,7 @@ func (iy *IsYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, error)
 func (iy *IsYonetici) ProjeGetir(ctx context.Context, id string) (*Proje, error) {
 	proje, err := iy.veriYonetici.ProjeGetir(ctx, id)
 	if err != nil {
-		return nil, errors.New(i18n.T("error.projectNotFound", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.projectNotFound", map[string]interface{}{"Error": err}))
 	}
 	return proje, nil
 }
@@ -278,7 +278,7 @@ func (iy *IsYonetici) GorevDuzenle(ctx context.Context, id, baslik, aciklama, on
 		} else {
 			tarih, err := time.Parse(constants.DateFormatISO, sonTarihStr)
 			if err != nil {
-				return errors.New(i18n.T("error.invalidDateFormat", map[string]interface{}{"Error": err}))
+				return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.invalidDateFormat", map[string]interface{}{"Error": err}))
 			}
 			updateParams["due_date"] = tarih
 		}
@@ -297,11 +297,11 @@ func (iy *IsYonetici) GorevSil(ctx context.Context, id string) error {
 	// Alt görevleri kontrol et
 	altGorevler, err := iy.veriYonetici.AltGorevleriGetir(ctx, id)
 	if err != nil {
-		return errors.New(i18n.T("error.subtasksCheckFailed", map[string]interface{}{"Error": err}))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.subtasksCheckFailed", map[string]interface{}{"Error": err}))
 	}
 
 	if len(altGorevler) > 0 {
-		return errors.New(i18n.T("error.taskHasSubtasksCannotDelete", map[string]interface{}{"Count": len(altGorevler)}))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.taskHasSubtasksCannotDelete", map[string]interface{}{"Count": len(altGorevler)}))
 	}
 
 	return iy.veriYonetici.GorevSil(ctx, id)
@@ -385,12 +385,12 @@ func (iy *IsYonetici) AktifProjeKaldir(ctx context.Context) error {
 func (iy *IsYonetici) OzetAl(ctx context.Context) (*Ozet, error) {
 	gorevler, err := iy.veriYonetici.GorevleriGetir(ctx, "", "", "")
 	if err != nil {
-		return nil, errors.New(i18n.T("error.tasksFetchFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.tasksFetchFailed", map[string]interface{}{"Error": err}))
 	}
 
 	projeler, err := iy.veriYonetici.ProjeleriGetir(ctx)
 	if err != nil {
-		return nil, errors.New(i18n.T("error.projectListFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.projectListFailed", map[string]interface{}{"Error": err}))
 	}
 
 	ozet := &Ozet{
@@ -425,11 +425,11 @@ func (iy *IsYonetici) GorevBagimlilikEkle(ctx context.Context, kaynakID, hedefID
 	// Görevlerin var olup olmadığını kontrol et
 	_, err := iy.veriYonetici.GorevGetir(ctx, kaynakID)
 	if err != nil {
-		return nil, errors.New(i18n.T("error.sourceTaskNotFound", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.sourceTaskNotFound", map[string]interface{}{"Error": err}))
 	}
 	_, err = iy.veriYonetici.GorevGetir(ctx, hedefID)
 	if err != nil {
-		return nil, errors.New(i18n.T("error.targetTaskNotFound", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.targetTaskNotFound", map[string]interface{}{"Error": err}))
 	}
 
 	baglanti := &Baglanti{
@@ -454,7 +454,7 @@ func (iy *IsYonetici) GorevBaglantilariGetir(ctx context.Context, gorevID string
 func (iy *IsYonetici) GorevBagimliMi(ctx context.Context, gorevID string) (bool, []string, error) {
 	baglantilar, err := iy.veriYonetici.BaglantilariGetir(ctx, gorevID)
 	if err != nil {
-		return false, nil, errors.New(i18n.T("error.dependencyFetchFailed", map[string]interface{}{"Error": err}))
+		return false, nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.dependencyFetchFailed", map[string]interface{}{"Error": err}))
 	}
 
 	var tamamlanmamisBagimliliklar []string
@@ -465,7 +465,7 @@ func (iy *IsYonetici) GorevBagimliMi(ctx context.Context, gorevID string) (bool,
 			// Kaynak görevin durumunu kontrol et
 			kaynakGorev, err := iy.veriYonetici.GorevGetir(ctx, baglanti.SourceID)
 			if err != nil {
-				return false, nil, errors.New(i18n.T("error.dependentTaskNotFound", map[string]interface{}{"Error": err}))
+				return false, nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.dependentTaskNotFound", map[string]interface{}{"Error": err}))
 			}
 
 			// Eğer bağımlı görev tamamlanmamışsa
@@ -500,14 +500,14 @@ func (iy *IsYonetici) AltGorevOlustur(ctx context.Context, parentID, baslik, aci
 	// Parent görevi kontrol et
 	parent, err := iy.veriYonetici.GorevGetir(ctx, parentID)
 	if err != nil {
-		return nil, errors.New(i18n.T("error.parentTaskNotFound"))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.parentTaskNotFound"))
 	}
 
 	var sonTarih *time.Time
 	if sonTarihStr != "" {
 		t, err := time.Parse("2006-01-02", sonTarihStr)
 		if err != nil {
-			return nil, errors.New(i18n.T("error.invalidDateFormat", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.invalidDateFormat", map[string]interface{}{"Error": err}))
 		}
 		sonTarih = &t
 	}
@@ -533,10 +533,10 @@ func (iy *IsYonetici) AltGorevOlustur(ctx context.Context, parentID, baslik, aci
 	if len(etiketIsimleri) > 0 {
 		etiketler, err := iy.veriYonetici.EtiketleriGetirVeyaOlustur(ctx, etiketIsimleri)
 		if err != nil {
-			return nil, errors.New(i18n.T("error.tagsProcessFailed", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.tagsProcessFailed", map[string]interface{}{"Error": err}))
 		}
 		if err := iy.veriYonetici.GorevEtiketleriniAyarla(ctx, gorev.ID, etiketler); err != nil {
-			return nil, errors.New(i18n.T("error.tagsSetFailed", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.tagsSetFailed", map[string]interface{}{"Error": err}))
 		}
 		gorev.Tags = etiketler
 	}
@@ -556,21 +556,21 @@ func (iy *IsYonetici) GorevUstDegistir(ctx context.Context, gorevID, yeniParentI
 	if yeniParentID != "" {
 		parent, err := iy.veriYonetici.GorevGetir(ctx, yeniParentID)
 		if err != nil {
-			return errors.New(i18n.T("error.parentTaskNotFound"))
+			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.parentTaskNotFound"))
 		}
 
 		// Circular dependency kontrolü
 		circular, err := iy.veriYonetici.DaireBagimliligiKontrolEt(ctx, gorevID, yeniParentID)
 		if err != nil {
-			return errors.New(i18n.T("error.circularDependencyCheckFailed", map[string]interface{}{"Error": err}))
+			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.circularDependencyCheckFailed", map[string]interface{}{"Error": err}))
 		}
 		if circular {
-			return errors.New(i18n.T("error.circularDependency"))
+			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.circularDependency"))
 		}
 
 		// Alt görev ve üst görev aynı projede olmalı
 		if gorev.ProjeID != parent.ProjeID {
-			return errors.New(i18n.T("error.subtaskProjectMismatch"))
+			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.subtaskProjectMismatch"))
 		}
 	}
 

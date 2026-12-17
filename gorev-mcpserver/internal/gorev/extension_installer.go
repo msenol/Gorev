@@ -65,7 +65,7 @@ func NewExtensionInstaller(detector *IDEDetector) *ExtensionInstaller {
 func (ei *ExtensionInstaller) InstallExtension(ctx context.Context, ideType IDEType, extensionInfo *ExtensionInfo) (*InstallResult, error) {
 	// Handle nil extension info
 	if extensionInfo == nil {
-		return nil, errors.New(i18n.T("error.ide.extensionInfoNil"))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.extensionInfoNil"))
 	}
 
 	result := &InstallResult{
@@ -76,19 +76,19 @@ func (ei *ExtensionInstaller) InstallExtension(ctx context.Context, ideType IDET
 	// Check if IDE is detected
 	ide, exists := ei.detector.GetDetectedIDE(ideType)
 	if !exists {
-		result.Message = i18n.T("error.ide.notDetected", map[string]interface{}{"IDE": string(ideType)})
+		result.Message = i18n.TWithLang(i18n.FromContext(ctx), "error.ide.notDetected", map[string]interface{}{"IDE": string(ideType)})
 		return result, fmt.Errorf(result.Message)
 	}
 
 	// Check if extension is already installed
-	isInstalled, err := ei.detector.IsExtensionInstalled(ideType, extensionInfo.ID)
+	isInstalled, err := ei.detector.IsExtensionInstalled(ctx, ideType, extensionInfo.ID)
 	if err == nil && isInstalled {
 		// Check version
-		installedVersion, err := ei.detector.GetExtensionVersion(ideType, extensionInfo.ID)
+		installedVersion, err := ei.detector.GetExtensionVersion(ctx, ideType, extensionInfo.ID)
 		if err == nil && installedVersion == extensionInfo.Version {
 			result.Success = true
 			result.Version = installedVersion
-			result.Message = i18n.T("success.ide.extensionAlreadyInstalled", map[string]interface{}{
+			result.Message = i18n.TWithLang(i18n.FromContext(ctx), "success.ide.extensionAlreadyInstalled", map[string]interface{}{
 				"Extension": extensionInfo.Name,
 				"IDE":       ide.Name,
 				"Version":   installedVersion,
@@ -100,7 +100,7 @@ func (ei *ExtensionInstaller) InstallExtension(ctx context.Context, ideType IDET
 	// Download VSIX file
 	vsixPath, err := ei.downloadVSIX(ctx, extensionInfo)
 	if err != nil {
-		result.Message = i18n.T("error.ide.downloadFailed", map[string]interface{}{
+		result.Message = i18n.TWithLang(i18n.FromContext(ctx), "error.ide.downloadFailed", map[string]interface{}{
 			"Extension": extensionInfo.Name,
 			"Error":     err,
 		})
@@ -109,9 +109,9 @@ func (ei *ExtensionInstaller) InstallExtension(ctx context.Context, ideType IDET
 	defer func() { _ = os.Remove(vsixPath) }() // Cleanup
 
 	// Install using IDE CLI
-	err = ei.installVSIX(ide, vsixPath)
+	err = ei.installVSIX(ctx, ide, vsixPath)
 	if err != nil {
-		result.Message = i18n.T("error.ide.installFailed", map[string]interface{}{
+		result.Message = i18n.TWithLang(i18n.FromContext(ctx), "error.ide.installFailed", map[string]interface{}{
 			"Extension": extensionInfo.Name,
 			"IDE":       ide.Name,
 			"Error":     err,
@@ -121,7 +121,7 @@ func (ei *ExtensionInstaller) InstallExtension(ctx context.Context, ideType IDET
 
 	result.Success = true
 	result.Version = extensionInfo.Version
-	result.Message = i18n.T("success.ide.extensionInstalled", map[string]interface{}{
+	result.Message = i18n.TWithLang(i18n.FromContext(ctx), "success.ide.extensionInstalled", map[string]interface{}{
 		"Extension": extensionInfo.Name,
 		"IDE":       ide.Name,
 		"Version":   extensionInfo.Version,
@@ -136,7 +136,7 @@ func (ei *ExtensionInstaller) InstallToAllIDEs(ctx context.Context, extensionInf
 
 	allIDEs := ei.detector.GetAllDetectedIDEs()
 	if len(allIDEs) == 0 {
-		return results, errors.New(i18n.T("error.ide.noIDEsDetected"))
+		return results, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.noIDEsDetected"))
 	}
 
 	for ideType := range allIDEs {
@@ -154,7 +154,7 @@ func (ei *ExtensionInstaller) InstallToAllIDEs(ctx context.Context, extensionInf
 }
 
 // UninstallExtension removes the extension from the specified IDE
-func (ei *ExtensionInstaller) UninstallExtension(ideType IDEType, extensionID string) (*InstallResult, error) {
+func (ei *ExtensionInstaller) UninstallExtension(ctx context.Context, ideType IDEType, extensionID string) (*InstallResult, error) {
 	result := &InstallResult{
 		Extension: extensionID,
 		IDE:       string(ideType),
@@ -162,14 +162,14 @@ func (ei *ExtensionInstaller) UninstallExtension(ideType IDEType, extensionID st
 
 	ide, exists := ei.detector.GetDetectedIDE(ideType)
 	if !exists {
-		result.Message = i18n.T("error.ide.notDetected", map[string]interface{}{"IDE": string(ideType)})
+		result.Message = i18n.TWithLang(i18n.FromContext(ctx), "error.ide.notDetected", map[string]interface{}{"IDE": string(ideType)})
 		return result, fmt.Errorf(result.Message)
 	}
 
 	// Check if extension is installed
-	isInstalled, err := ei.detector.IsExtensionInstalled(ideType, extensionID)
+	isInstalled, err := ei.detector.IsExtensionInstalled(ctx, ideType, extensionID)
 	if err != nil || !isInstalled {
-		result.Message = i18n.T("error.ide.extensionNotInstalled", map[string]interface{}{
+		result.Message = i18n.TWithLang(i18n.FromContext(ctx), "error.ide.extensionNotInstalled", map[string]interface{}{
 			"Extension": extensionID,
 			"IDE":       ide.Name,
 		})
@@ -177,9 +177,9 @@ func (ei *ExtensionInstaller) UninstallExtension(ideType IDEType, extensionID st
 	}
 
 	// Uninstall using IDE CLI
-	err = ei.uninstallExtension(ide, extensionID)
+	err = ei.uninstallExtension(ctx, ide, extensionID)
 	if err != nil {
-		result.Message = i18n.T("error.ide.uninstallFailed", map[string]interface{}{
+		result.Message = i18n.TWithLang(i18n.FromContext(ctx), "error.ide.uninstallFailed", map[string]interface{}{
 			"Extension": extensionID,
 			"IDE":       ide.Name,
 			"Error":     err,
@@ -188,7 +188,7 @@ func (ei *ExtensionInstaller) UninstallExtension(ideType IDEType, extensionID st
 	}
 
 	result.Success = true
-	result.Message = i18n.T("success.ide.extensionUninstalled", map[string]interface{}{
+	result.Message = i18n.TWithLang(i18n.FromContext(ctx), "success.ide.extensionUninstalled", map[string]interface{}{
 		"Extension": extensionID,
 		"IDE":       ide.Name,
 	})
@@ -231,7 +231,7 @@ func (ei *ExtensionInstaller) downloadVSIX(ctx context.Context, extensionInfo *E
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return "", errors.New(i18n.T("error.ide.downloadFailedStatus", map[string]interface{}{"Status": resp.StatusCode}))
+		return "", errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.downloadFailedStatus", map[string]interface{}{"Status": resp.StatusCode}))
 	}
 
 	// Create file
@@ -257,7 +257,7 @@ func (ei *ExtensionInstaller) downloadVSIX(ctx context.Context, extensionInfo *E
 		valid, err := ei.verifyChecksum(filePath, extensionInfo.Checksum)
 		if err != nil || !valid {
 			_ = os.Remove(filePath)
-			return "", errors.New(i18n.T("error.ide.checksumFailed"))
+			return "", errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.checksumFailed"))
 		}
 	}
 
@@ -282,9 +282,9 @@ func (ei *ExtensionInstaller) verifyChecksum(filePath, expectedChecksum string) 
 }
 
 // installVSIX installs a VSIX file using the IDE's CLI
-func (ei *ExtensionInstaller) installVSIX(ide *IDEInfo, vsixPath string) error {
+func (ei *ExtensionInstaller) installVSIX(ctx context.Context, ide *IDEInfo, vsixPath string) error {
 	if ide.ExecutablePath == "" {
-		return errors.New(i18n.T("error.ide.executableNotFound"))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.executableNotFound"))
 	}
 
 	var args []string
@@ -292,7 +292,7 @@ func (ei *ExtensionInstaller) installVSIX(ide *IDEInfo, vsixPath string) error {
 	case IDETypeVSCode, IDETypeCursor, IDETypeWindsurf:
 		args = []string{"--install-extension", vsixPath}
 	default:
-		return errors.New(i18n.T("error.ide.unsupportedType", map[string]interface{}{"Type": ide.Type}))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.unsupportedType", map[string]interface{}{"Type": ide.Type}))
 	}
 
 	cmd := exec.Command(ide.ExecutablePath, args...)
@@ -303,9 +303,9 @@ func (ei *ExtensionInstaller) installVSIX(ide *IDEInfo, vsixPath string) error {
 }
 
 // uninstallExtension uninstalls an extension using the IDE's CLI
-func (ei *ExtensionInstaller) uninstallExtension(ide *IDEInfo, extensionID string) error {
+func (ei *ExtensionInstaller) uninstallExtension(ctx context.Context, ide *IDEInfo, extensionID string) error {
 	if ide.ExecutablePath == "" {
-		return errors.New(i18n.T("error.ide.executableNotFound"))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.executableNotFound"))
 	}
 
 	var args []string
@@ -313,7 +313,7 @@ func (ei *ExtensionInstaller) uninstallExtension(ide *IDEInfo, extensionID strin
 	case IDETypeVSCode, IDETypeCursor, IDETypeWindsurf:
 		args = []string{"--uninstall-extension", extensionID}
 	default:
-		return errors.New(i18n.T("error.ide.unsupportedType", map[string]interface{}{"Type": ide.Type}))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.unsupportedType", map[string]interface{}{"Type": ide.Type}))
 	}
 
 	cmd := exec.Command(ide.ExecutablePath, args...)
@@ -379,7 +379,7 @@ func (ei *ExtensionInstaller) GetLatestExtensionInfo(ctx context.Context, repoOw
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, errors.New(i18n.T("error.ide.githubApiFailed", map[string]interface{}{"Status": resp.StatusCode}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.githubApiFailed", map[string]interface{}{"Status": resp.StatusCode}))
 	}
 
 	var release struct {
@@ -408,7 +408,7 @@ func (ei *ExtensionInstaller) GetLatestExtensionInfo(ctx context.Context, repoOw
 	}
 
 	if vsixAsset == nil {
-		return nil, errors.New(i18n.T("error.ide.noVsixAsset"))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.noVsixAsset"))
 	}
 
 	// Parse extension info from asset name
@@ -416,7 +416,7 @@ func (ei *ExtensionInstaller) GetLatestExtensionInfo(ctx context.Context, repoOw
 	baseName := strings.TrimSuffix(vsixAsset.Name, ".vsix")
 	parts := strings.Split(baseName, "-")
 	if len(parts) < 3 {
-		return nil, errors.New(i18n.T("error.ide.invalidAssetName", map[string]interface{}{"Name": vsixAsset.Name}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.invalidAssetName", map[string]interface{}{"Name": vsixAsset.Name}))
 	}
 
 	version := strings.TrimPrefix(release.TagName, "v")

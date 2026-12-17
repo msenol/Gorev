@@ -247,7 +247,7 @@ func (se *SearchEngine) PerformSearch(query string, filters SearchFilters) (*Sea
 }
 
 // Search performs advanced search with FTS5 and fuzzy matching support
-func (se *SearchEngine) Search(options SearchOptions) (*SearchResponse, error) {
+func (se *SearchEngine) Search(ctx context.Context, options SearchOptions) (*SearchResponse, error) {
 	startTime := time.Now()
 
 	// Set default options
@@ -288,18 +288,18 @@ func (se *SearchEngine) Search(options SearchOptions) (*SearchResponse, error) {
 
 	// Try FTS5 search first if query is provided
 	if strings.TrimSpace(options.Query) != "" {
-		ftsResults, err := se.performFTSSearch(options)
+		ftsResults, err := se.performFTSSearch(ctx, options)
 		if err != nil {
-			log.Printf("%s", i18n.T("error.ftsSearchFailed", map[string]interface{}{"Error": err}))
+			log.Printf("%s", i18n.TWithLang(i18n.FromContext(ctx), "error.ftsSearchFailed", map[string]interface{}{"Error": err}))
 		} else {
 			results = append(results, ftsResults...)
 		}
 
 		// If FTS didn't return enough results and fuzzy is enabled, try fuzzy search
 		if len(results) < options.MaxResults/2 && options.UseFuzzySearch {
-			fuzzyResults, err := se.performFuzzySearch(context.Background(), options)
+			fuzzyResults, err := se.performFuzzySearch(ctx, options)
 			if err != nil {
-				log.Printf("%s", i18n.T("error.fuzzySearchFailed", map[string]interface{}{"Error": err}))
+				log.Printf("%s", i18n.TWithLang(i18n.FromContext(ctx), "error.fuzzySearchFailed", map[string]interface{}{"Error": err}))
 			} else {
 				results = append(results, fuzzyResults...)
 				usedFuzzy = true
@@ -311,11 +311,11 @@ func (se *SearchEngine) Search(options SearchOptions) (*SearchResponse, error) {
 	if len(options.Filters) > 0 {
 		if len(results) == 0 {
 			// No text search, just filter all tasks
-			allTasks, err := se.veriYonetici.GorevListele(context.Background(), map[string]interface{}{
+			allTasks, err := se.veriYonetici.GorevListele(ctx, map[string]interface{}{
 				"limit": 1000,
 			})
 			if err != nil {
-				return nil, errors.New(i18n.T("error.tasksRetrieveFailed", map[string]interface{}{"Error": err}))
+				return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.tasksRetrieveFailed", map[string]interface{}{"Error": err}))
 			}
 
 			for _, task := range allTasks {
@@ -341,7 +341,7 @@ func (se *SearchEngine) Search(options SearchOptions) (*SearchResponse, error) {
 	}
 
 	// Record search history
-	se.recordSearchHistory(options, len(results), time.Since(startTime))
+	se.recordSearchHistory(ctx, options, len(results), time.Since(startTime))
 
 	// Generate suggestions based on NLP analysis and search history
 	suggestions := se.generateSuggestions(originalQuery, nlpIntent, results)
@@ -356,7 +356,7 @@ func (se *SearchEngine) Search(options SearchOptions) (*SearchResponse, error) {
 }
 
 // performFTSSearch executes FTS5 full-text search
-func (se *SearchEngine) performFTSSearch(options SearchOptions) ([]SearchResult, error) {
+func (se *SearchEngine) performFTSSearch(ctx context.Context, options SearchOptions) ([]SearchResult, error) {
 	query := se.prepareFTSQuery(options.Query)
 	if query == "" {
 		return nil, nil
@@ -380,7 +380,7 @@ func (se *SearchEngine) performFTSSearch(options SearchOptions) ([]SearchResult,
 
 	rows, err := se.db.Query(sqlQuery, query, options.MaxResults)
 	if err != nil {
-		return nil, errors.New(i18n.T("error.ftsSearchFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ftsSearchFailed", map[string]interface{}{"Error": err}))
 	}
 	defer releaseCursor(rows)
 
@@ -406,14 +406,14 @@ func (se *SearchEngine) performFTSSearch(options SearchOptions) ([]SearchResult,
 		if err != nil {
 			// A row that cannot be read points at a defect. Returning it beats
 			// handing out a search result that silently lacks tasks.
-			return nil, errors.New(i18n.T("error.scanResultFailed", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.scanResultFailed", map[string]interface{}{"Error": err}))
 		}
 		hit.task.ProjeID = projeID.String
 		hit.task.ParentID = parentID.String
 		hits = append(hits, hit)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, errors.New(i18n.T("error.ftsSearchFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ftsSearchFailed", map[string]interface{}{"Error": err}))
 	}
 
 	var results []SearchResult
@@ -421,7 +421,7 @@ func (se *SearchEngine) performFTSSearch(options SearchOptions) ([]SearchResult,
 		task := hit.task
 
 		// Load the tags of the task
-		taskDetail, err := se.veriYonetici.GorevDetay(context.Background(), task.ID)
+		taskDetail, err := se.veriYonetici.GorevDetay(ctx, task.ID)
 		if err == nil && taskDetail != nil {
 			task.Tags = taskDetail.Tags
 		}
@@ -440,11 +440,11 @@ func (se *SearchEngine) performFTSSearch(options SearchOptions) ([]SearchResult,
 // performFuzzySearch executes fuzzy string matching
 func (se *SearchEngine) performFuzzySearch(ctx context.Context, options SearchOptions) ([]SearchResult, error) {
 	// Get all tasks for fuzzy matching
-	allTasks, err := se.veriYonetici.GorevListele(context.Background(), map[string]interface{}{
+	allTasks, err := se.veriYonetici.GorevListele(ctx, map[string]interface{}{
 		"limit": 1000,
 	})
 	if err != nil {
-		return nil, errors.New(i18n.T("error.tasksRetrieveFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.tasksRetrieveFailed", map[string]interface{}{"Error": err}))
 	}
 
 	var results []SearchResult
@@ -456,7 +456,7 @@ func (se *SearchEngine) performFuzzySearch(ctx context.Context, options SearchOp
 		descScore := se.calculateLevenshteinSimilarity(query, strings.ToLower(task.Description))
 
 		// Get tag names for fuzzy matching
-		taskDetail, _ := se.veriYonetici.GorevDetay(context.Background(), task.ID)
+		taskDetail, _ := se.veriYonetici.GorevDetay(ctx, task.ID)
 		var tagNames []string
 		if taskDetail != nil && taskDetail.Tags != nil {
 			for _, etiket := range taskDetail.Tags {
@@ -810,7 +810,7 @@ func (se *SearchEngine) removeDuplicates(results []SearchResult) []SearchResult 
 }
 
 // recordSearchHistory records search queries for analytics
-func (se *SearchEngine) recordSearchHistory(options SearchOptions, resultCount int, executionTime time.Duration) {
+func (se *SearchEngine) recordSearchHistory(ctx context.Context, options SearchOptions, resultCount int, executionTime time.Duration) {
 	if se.db == nil {
 		return
 	}
@@ -823,7 +823,7 @@ func (se *SearchEngine) recordSearchHistory(options SearchOptions, resultCount i
 	`, options.Query, string(filtersJSON), resultCount, int(executionTime.Milliseconds()))
 
 	if err != nil {
-		log.Printf("%s", i18n.T("error.searchHistoryFailed", map[string]interface{}{"Error": err}))
+		log.Printf("%s", i18n.TWithLang(i18n.FromContext(ctx), "error.searchHistoryFailed", map[string]interface{}{"Error": err}))
 	}
 }
 

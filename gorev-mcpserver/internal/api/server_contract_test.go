@@ -32,6 +32,14 @@ type apiResponse struct {
 func callAPI(t *testing.T, server *APIServer, method, path string, body interface{}) (int, apiResponse) {
 	t.Helper()
 
+	return callAPIInLanguage(t, server, "", method, path, body)
+}
+
+// callAPIInLanguage performs a request with the given Accept-Language (none when
+// empty) and decodes the response envelope. A nil body is sent without one.
+func callAPIInLanguage(t *testing.T, server *APIServer, lang, method, path string, body interface{}) (int, apiResponse) {
+	t.Helper()
+
 	var reader io.Reader
 	if body != nil {
 		encoded, err := json.Marshal(body)
@@ -41,6 +49,9 @@ func callAPI(t *testing.T, server *APIServer, method, path string, body interfac
 
 	req := httptest.NewRequest(method, path, reader)
 	req.Header.Set("Content-Type", "application/json")
+	if lang != "" {
+		req.Header.Set("Accept-Language", lang)
+	}
 	resp, err := server.app.Test(req)
 	require.NoError(t, err)
 

@@ -123,14 +123,14 @@ func TestE2E_WorkspaceDatabaseIsolation(t *testing.T) {
 
 	// Verify workspace isolation by checking project counts
 	// Get workspace 1 context and verify it has 2 projects
-	ws1Context, err := manager.GetWorkspaceContext(ws1ID)
+	ws1Context, err := manager.GetWorkspaceContext(context.Background(), ws1ID)
 	require.NoError(t, err)
 	ws1Projects, err := ws1Context.IsYonetici.ProjeListele(context.Background())
 	require.NoError(t, err)
 	assert.Len(t, ws1Projects, 2, "Workspace 1 should have 2 projects")
 
 	// Get workspace 2 context and verify it has 3 projects
-	ws2Context, err := manager.GetWorkspaceContext(ws2ID)
+	ws2Context, err := manager.GetWorkspaceContext(context.Background(), ws2ID)
 	require.NoError(t, err)
 	ws2Projects, err := ws2Context.IsYonetici.ProjeListele(context.Background())
 	require.NoError(t, err)
@@ -316,7 +316,7 @@ func setupTestServer(manager *WorkspaceManager) *fiber.App {
 			return c.Status(400).JSON(fiber.Map{"success": false, "error": err.Error()})
 		}
 
-		workspace, err := manager.RegisterWorkspace(req.Path, req.Name)
+		workspace, err := manager.RegisterWorkspace(context.Background(), req.Path, req.Name)
 		if err != nil {
 			return c.Status(500).JSON(fiber.Map{"success": false, "error": err.Error()})
 		}
@@ -345,7 +345,7 @@ func setupTestServer(manager *WorkspaceManager) *fiber.App {
 
 	apiGroup.Delete("/workspaces/:id", func(c *fiber.Ctx) error {
 		id := c.Params("id")
-		if err := manager.UnregisterWorkspace(id); err != nil {
+		if err := manager.UnregisterWorkspace(context.Background(), id); err != nil {
 			return c.Status(500).JSON(fiber.Map{"success": false, "error": err.Error()})
 		}
 		return c.JSON(fiber.Map{"success": true})
@@ -358,7 +358,7 @@ func setupTestServer(manager *WorkspaceManager) *fiber.App {
 			return c.JSON(fiber.Map{"tasks": []interface{}{}})
 		}
 
-		workspace, err := manager.GetWorkspace(wsID)
+		workspace, err := manager.GetWorkspace(context.Background(), wsID)
 		if err != nil {
 			return c.JSON(fiber.Map{"tasks": []interface{}{}})
 		}
@@ -383,7 +383,7 @@ func setupTestServer(manager *WorkspaceManager) *fiber.App {
 		}
 
 		wsID := c.Get("X-Workspace-Id")
-		workspace, err := manager.GetWorkspace(wsID)
+		workspace, err := manager.GetWorkspace(context.Background(), wsID)
 		if err != nil {
 			return c.Status(404).JSON(fiber.Map{"error": "Workspace not found"})
 		}

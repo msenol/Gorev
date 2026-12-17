@@ -305,7 +305,7 @@ func (m *MockVeriYoneticiAI) BulkBuGoreveBagimliSayilariGetir(gorevIDs []string)
 }
 
 // AI Context Management methods
-func (m *MockVeriYoneticiAI) AIContextGetir() (*AIContext, error) {
+func (m *MockVeriYoneticiAI) AIContextGetir(ctx context.Context) (*AIContext, error) {
 	args := m.Called()
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
@@ -313,17 +313,17 @@ func (m *MockVeriYoneticiAI) AIContextGetir() (*AIContext, error) {
 	return args.Get(0).(*AIContext), args.Error(1)
 }
 
-func (m *MockVeriYoneticiAI) AIContextKaydet(context *AIContext) error {
+func (m *MockVeriYoneticiAI) AIContextKaydet(ctx context.Context, context *AIContext) error {
 	args := m.Called(context)
 	return args.Error(0)
 }
 
-func (m *MockVeriYoneticiAI) AIInteractionKaydet(interaction *AIInteraction) error {
+func (m *MockVeriYoneticiAI) AIInteractionKaydet(ctx context.Context, interaction *AIInteraction) error {
 	args := m.Called(interaction)
 	return args.Error(0)
 }
 
-func (m *MockVeriYoneticiAI) AIInteractionlariGetir(limit int) ([]*AIInteraction, error) {
+func (m *MockVeriYoneticiAI) AIInteractionlariGetir(ctx context.Context, limit int) ([]*AIInteraction, error) {
 	args := m.Called(limit)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
@@ -331,7 +331,7 @@ func (m *MockVeriYoneticiAI) AIInteractionlariGetir(limit int) ([]*AIInteraction
 	return args.Get(0).([]*AIInteraction), args.Error(1)
 }
 
-func (m *MockVeriYoneticiAI) AITodayInteractionlariGetir() ([]*AIInteraction, error) {
+func (m *MockVeriYoneticiAI) AITodayInteractionlariGetir(ctx context.Context) ([]*AIInteraction, error) {
 	args := m.Called()
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
@@ -339,7 +339,7 @@ func (m *MockVeriYoneticiAI) AITodayInteractionlariGetir() ([]*AIInteraction, er
 	return args.Get(0).([]*AIInteraction), args.Error(1)
 }
 
-func (m *MockVeriYoneticiAI) AILastInteractionGuncelle(taskID string, timestamp time.Time) error {
+func (m *MockVeriYoneticiAI) AILastInteractionGuncelle(ctx context.Context, taskID string, timestamp time.Time) error {
 	args := m.Called(taskID, timestamp)
 	return args.Error(0)
 }
@@ -355,12 +355,12 @@ func (m *MockVeriYoneticiAI) AltGorevOlustur(ctx context.Context, parentID, basl
 	return args.Get(0).(*Gorev), args.Error(1)
 }
 
-func (m *MockVeriYoneticiAI) GorevDosyaYoluEkle(taskID string, path string) error {
+func (m *MockVeriYoneticiAI) GorevDosyaYoluEkle(ctx context.Context, taskID string, path string) error {
 	args := m.Called(taskID, path)
 	return args.Error(0)
 }
 
-func (m *MockVeriYoneticiAI) GorevDosyaYoluSil(taskID string, path string) error {
+func (m *MockVeriYoneticiAI) GorevDosyaYoluSil(ctx context.Context, taskID string, path string) error {
 	args := m.Called(taskID, path)
 	return args.Error(0)
 }
@@ -375,12 +375,12 @@ func (m *MockVeriYoneticiAI) DosyaYoluGorevleriGetir(path string) ([]string, err
 	return args.Get(0).([]string), args.Error(1)
 }
 
-func (m *MockVeriYoneticiAI) AIEtkilemasimKaydet(taskID string, interactionType, data, sessionID string) error {
+func (m *MockVeriYoneticiAI) AIEtkilemasimKaydet(ctx context.Context, taskID string, interactionType, data, sessionID string) error {
 	args := m.Called(taskID, interactionType, data, sessionID)
 	return args.Error(0)
 }
 
-func (m *MockVeriYoneticiAI) GorevSonAIEtkilesiminiGuncelle(taskID string, timestamp time.Time) error {
+func (m *MockVeriYoneticiAI) GorevSonAIEtkilesiminiGuncelle(ctx context.Context, taskID string, timestamp time.Time) error {
 	args := m.Called(taskID, timestamp)
 	return args.Error(0)
 }
@@ -1065,7 +1065,7 @@ func TestAIContextRaceCondition(t *testing.T) {
 				}
 			case 2:
 				// GetContext (read operation)
-				_, err := acy.GetContext()
+				_, err := acy.GetContext(context.Background())
 				if err != nil {
 					errors <- fmt.Errorf("GetContext failed: %w", err)
 					return
@@ -1108,7 +1108,7 @@ func TestAIContextRaceCondition(t *testing.T) {
 	}
 
 	// Verify final state is consistent
-	aiContext, err := acy.GetContext()
+	aiContext, err := acy.GetContext(context.Background())
 	assert.NoError(t, err)
 	assert.NotNil(t, aiContext)
 

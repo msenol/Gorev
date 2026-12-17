@@ -108,7 +108,7 @@ func TestAIContextYonetici_getTodayInteractions(t *testing.T) {
 	vy.todayInteractions = []*AIInteraction{todayInteraction}
 
 	// Test getting today's interactions
-	interactions, err := acy.getTodayInteractions()
+	interactions, err := acy.getTodayInteractions(context.Background())
 	if err != nil {
 		t.Errorf("Expected no error but got: %v", err)
 	}

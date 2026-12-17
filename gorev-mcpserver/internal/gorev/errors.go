@@ -1,6 +1,7 @@
 package gorev
 
 import (
+	"context"
 	"database/sql"
 
 	"github.com/msenol/gorev/internal/i18n"
@@ -17,9 +18,9 @@ func (e *InvalidInputError) Error() string {
 	return e.Message
 }
 
-// invalidInput reports a caller's mistake in the language of the server
-func invalidInput(key string, data map[string]interface{}) error {
-	return &InvalidInputError{Message: i18n.T(key, data)}
+// invalidInput reports a caller's mistake in the language of the request
+func invalidInput(ctx context.Context, key string, data map[string]interface{}) error {
+	return &InvalidInputError{Message: i18n.TWithLang(i18n.FromContext(ctx), key, data)}
 }
 
 // NotFoundError says that there is no record with the ID or with the alias that was

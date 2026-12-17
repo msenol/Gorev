@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -36,7 +37,8 @@ func (s *APIServer) handleMCPToolCall(c *fiber.Ctx) error {
 	}
 
 	// Get workspace context from manager, with fallback to global
-	wsCtx, err := s.workspaceManager.GetWorkspaceContext(workspaceID.(string))
+	ctx := s.getContextFromRequest(c)
+	wsCtx, err := s.workspaceManager.GetWorkspaceContext(ctx, workspaceID.(string))
 	var handlers *mcp.Handlers
 
 	if err != nil {
@@ -72,7 +74,7 @@ func (s *APIServer) handleMCPToolCall(c *fiber.Ctx) error {
 	}
 
 	// Call the appropriate MCP tool handler
-	result, err := s.dispatchMCPTool(handlers, toolName, params, wsCtx)
+	result, err := s.dispatchMCPTool(ctx, handlers, toolName, params, wsCtx)
 	if err != nil {
 		status, what := fiber.StatusInternalServerError, "Tool execution failed"
 		if errors.Is(err, errUnknownTool) {
@@ -91,7 +93,7 @@ func (s *APIServer) handleMCPToolCall(c *fiber.Ctx) error {
 var errUnknownTool = errors.New("unknown tool")
 
 // dispatchMCPTool dispatches MCP tool call to appropriate handler
-func (s *APIServer) dispatchMCPTool(handlers *mcp.Handlers, toolName string, params map[string]interface{}, wsCtx *WorkspaceContext) (interface{}, error) {
+func (s *APIServer) dispatchMCPTool(ctx context.Context, handlers *mcp.Handlers, toolName string, params map[string]interface{}, wsCtx *WorkspaceContext) (interface{}, error) {
 	// Map tool name to handler method
 	// Note: Handler methods use PascalCase (GorevListele, not HandleGorevListele)
 	// All 41 MCP tools are supported
@@ -337,7 +339,7 @@ func (s *APIServer) dispatchMCPTool(handlers *mcp.Handlers, toolName string, par
 		// Execute a tool call - body should have "name" and "arguments"
 		toolCallName, ok := params["name"].(string)
 		if !ok {
-			return nil, errors.New(i18n.T("error.toolsCallNameRequired"))
+			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.toolsCallNameRequired"))
 		}
 
 		// Get arguments (optional)
@@ -350,10 +352,10 @@ func (s *APIServer) dispatchMCPTool(handlers *mcp.Handlers, toolName string, par
 
 		// Recursively call dispatchMCPTool with the actual tool name
 		fmt.Fprintf(os.Stderr, "[MCP Bridge] tools/call executing: %s with args: %v\n", toolCallName, toolArgs)
-		return s.dispatchMCPTool(handlers, toolCallName, toolArgs, wsCtx)
+		return s.dispatchMCPTool(ctx, handlers, toolCallName, toolArgs, wsCtx)
 
 	default:
-		return nil, fmt.Errorf("%w: %s", errUnknownTool, i18n.T("error.unknownTool", map[string]interface{}{"Tool": toolName}))
+		return nil, fmt.Errorf("%w: %s", errUnknownTool, i18n.TWithLang(i18n.FromContext(ctx), "error.unknownTool", map[string]interface{}{"Tool": toolName}))
 	}
 
 	return result, err

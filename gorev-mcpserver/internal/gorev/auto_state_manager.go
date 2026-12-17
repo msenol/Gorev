@@ -329,7 +329,7 @@ func (asm *AutoStateManager) ProcessNaturalLanguageQuery(ctx context.Context, qu
 	}
 
 	// Validate the intent
-	if err := asm.nlpProcessor.ValidateIntent(intent); err != nil {
+	if err := asm.nlpProcessor.ValidateIntent(ctx, intent); err != nil {
 		return nil, err
 	}
 

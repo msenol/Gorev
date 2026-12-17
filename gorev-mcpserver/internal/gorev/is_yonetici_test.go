@@ -905,14 +905,14 @@ func (m *MockVeriYonetici) DaireBagimliligiKontrolEt(ctx context.Context, gorevI
 }
 
 // AI Context Management methods
-func (m *MockVeriYonetici) AIContextGetir() (*AIContext, error) {
+func (m *MockVeriYonetici) AIContextGetir(ctx context.Context) (*AIContext, error) {
 	if m.shouldReturnError {
 		return nil, m.errorToReturn
 	}
 	return m.aiContext, nil
 }
 
-func (m *MockVeriYonetici) AIContextKaydet(context *AIContext) error {
+func (m *MockVeriYonetici) AIContextKaydet(ctx context.Context, context *AIContext) error {
 	if m.shouldReturnError {
 		return m.errorToReturn
 	}
@@ -920,7 +920,7 @@ func (m *MockVeriYonetici) AIContextKaydet(context *AIContext) error {
 	return nil
 }
 
-func (m *MockVeriYonetici) AIInteractionKaydet(interaction *AIInteraction) error {
+func (m *MockVeriYonetici) AIInteractionKaydet(ctx context.Context, interaction *AIInteraction) error {
 	if m.shouldReturnError {
 		return m.errorToReturn
 	}
@@ -928,7 +928,7 @@ func (m *MockVeriYonetici) AIInteractionKaydet(interaction *AIInteraction) error
 	return nil
 }
 
-func (m *MockVeriYonetici) AIInteractionlariGetir(limit int) ([]*AIInteraction, error) {
+func (m *MockVeriYonetici) AIInteractionlariGetir(ctx context.Context, limit int) ([]*AIInteraction, error) {
 	if m.shouldReturnError {
 		return nil, m.errorToReturn
 	}
@@ -938,14 +938,14 @@ func (m *MockVeriYonetici) AIInteractionlariGetir(limit int) ([]*AIInteraction, 
 	return m.interactions[:limit], nil
 }
 
-func (m *MockVeriYonetici) AITodayInteractionlariGetir() ([]*AIInteraction, error) {
+func (m *MockVeriYonetici) AITodayInteractionlariGetir(ctx context.Context) ([]*AIInteraction, error) {
 	if m.shouldReturnError {
 		return nil, m.errorToReturn
 	}
 	return m.todayInteractions, nil
 }
 
-func (m *MockVeriYonetici) AILastInteractionGuncelle(taskID string, timestamp time.Time) error {
+func (m *MockVeriYonetici) AILastInteractionGuncelle(ctx context.Context, taskID string, timestamp time.Time) error {
 	return nil
 }
 
@@ -953,11 +953,11 @@ func (m *MockVeriYonetici) AltGorevOlustur(ctx context.Context, parentID, baslik
 	return nil, nil
 }
 
-func (m *MockVeriYonetici) GorevDosyaYoluEkle(gorevID, dosyaYolu string) error {
+func (m *MockVeriYonetici) GorevDosyaYoluEkle(ctx context.Context, gorevID, dosyaYolu string) error {
 	return nil
 }
 
-func (m *MockVeriYonetici) GorevDosyaYoluSil(gorevID, dosyaYolu string) error {
+func (m *MockVeriYonetici) GorevDosyaYoluSil(ctx context.Context, gorevID, dosyaYolu string) error {
 	return nil
 }
 
@@ -969,11 +969,11 @@ func (m *MockVeriYonetici) DosyaYoluGorevleriGetir(dosyaYolu string) ([]string, 
 	return nil, nil
 }
 
-func (m *MockVeriYonetici) AIEtkilemasimKaydet(taskID string, interactionType, data, sessionID string) error {
+func (m *MockVeriYonetici) AIEtkilemasimKaydet(ctx context.Context, taskID string, interactionType, data, sessionID string) error {
 	return nil
 }
 
-func (m *MockVeriYonetici) GorevSonAIEtkilesiminiGuncelle(gorevID string, timestamp time.Time) error {
+func (m *MockVeriYonetici) GorevSonAIEtkilesiminiGuncelle(ctx context.Context, gorevID string, timestamp time.Time) error {
 	return nil
 }
 

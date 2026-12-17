@@ -386,7 +386,7 @@ func TestExtensionInstaller_UninstallExtension(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			result, err := installer.UninstallExtension(tc.ideType, tc.extensionID)
+			result, err := installer.UninstallExtension(context.Background(), tc.ideType, tc.extensionID)
 
 			if tc.expectError && err == nil {
 				t.Error("Expected error but got none")
