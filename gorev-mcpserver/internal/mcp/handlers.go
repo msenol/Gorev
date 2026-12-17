@@ -3511,6 +3511,7 @@ func (h *Handlers) GorevAI(params map[string]interface{}) (*mcp.CallToolResult, 
 		return result, nil
 	}
 
+	h.toolHelpers.SetLanguage(h.extractLanguage())
 	switch action {
 	case constants.ActionConfigure:
 		return h.GorevAIConfigure(params)
@@ -3532,19 +3533,47 @@ func (h *Handlers) GorevAI(params map[string]interface{}) (*mcp.CallToolResult, 
 	}
 }
 
+// aiProjectID names the project an AI action works on: the one its parameters
+// give, else the active project. The second value is the answer of the tool when
+// there is neither
+func (h *Handlers) aiProjectID(ctx context.Context, params map[string]interface{}) (string, *mcp.CallToolResult) {
+	if projectID, ok := params["project_id"].(string); ok && projectID != "" {
+		return projectID, nil
+	}
+	activeProje, err := h.isYonetici.AktifProjeGetir(ctx)
+	if err != nil || activeProje == nil {
+		return "", mcp.NewToolResultError(i18n.TWithLang(i18n.FromContext(ctx), "error.noActiveProject", nil))
+	}
+	return activeProje.ID, nil
+}
+
+// aiConfiguration reports whether the project has an AI configuration. The service
+// holds the configurations of a process only, so the one of the database is loaded
+// first. The error says why the project has none: the load failed, or nothing
+// configures it
+func (h *Handlers) aiConfiguration(ctx context.Context, projectID string) (bool, error) {
+	if err := h.loadAIConfigIfNeeded(ctx, projectID); err != nil {
+		return false, err
+	}
+	if !h.aiService.IsConfiguredForProject(projectID) {
+		return false, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.aiNotConfigured", nil))
+	}
+	return true, nil
+}
+
 // loadAIConfigIfNeeded loads AI configuration from the database if not already in memory
 // This is needed because MCP commands create new service instances each time
-func (h *Handlers) loadAIConfigIfNeeded(projectID string) error {
+func (h *Handlers) loadAIConfigIfNeeded(ctx context.Context, projectID string) error {
+	lang := i18n.FromContext(ctx)
 	// Check if already configured in memory
 	if h.aiService.IsConfiguredForProject(projectID) {
 		return nil
 	}
 
 	// Load from database
-	ctx := context.Background()
 	config, err := h.isYonetici.VeriYonetici().AISAProviderGetir(ctx, projectID)
 	if err != nil {
-		return fmt.Errorf("failed to load AI config from database: %w", err)
+		return fmt.Errorf("%s: %w", i18n.TWithLang(lang, "error.aiConfigLoadFailed"), err)
 	}
 	if config == nil {
 		// Not configured in database either
@@ -3553,54 +3582,62 @@ func (h *Handlers) loadAIConfigIfNeeded(projectID string) error {
 
 	// Register in memory
 	if err := h.aiService.LoadConfigFromDB(projectID, config.Provider, config.APIKeyEncrypted); err != nil {
-		return fmt.Errorf("failed to register AI provider: %w", err)
+		return fmt.Errorf("%s: %w", i18n.TWithLang(lang, "error.aiProviderRegisterFailed"), err)
 	}
 
 	return nil
 }
 
+// aiFailure answers the error of an AI action with the cause of the provider
+func aiFailure(lang string, key string, err error) *mcp.CallToolResult {
+	return mcp.NewToolResultError(i18n.TWithLang(lang, key, map[string]interface{}{"Error": err}))
+}
+
+// aiContext is the context of an AI action in the language of the request
+func aiContext(lang string) context.Context {
+	return i18n.WithLanguage(context.Background(), lang)
+}
+
+// aiMessage is the line of a gorev_ai answer in the language of the request
+func aiMessage(lang string, key string, data map[string]interface{}) string {
+	return i18n.TWithLang(lang, "messages."+key, data)
+}
+
+// aiNumber reads a number parameter with the value it takes when the parameter is
+// absent
+func aiNumber(params map[string]interface{}, name string, fallback float64) float64 {
+	if value, ok := params[name].(float64); ok {
+		return value
+	}
+	return fallback
+}
+
 // GorevAIConfigure - Configure AI provider for a project
 func (h *Handlers) GorevAIConfigure(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	// Get active project ID
-	projectID, ok := params["project_id"].(string)
-	if !ok || projectID == "" {
-		// Try to get active project
-		ctx := context.Background()
-		activeProje, err := h.isYonetici.AktifProjeGetir(ctx)
-		if err != nil || activeProje == nil {
-			return mcp.NewToolResultError(i18n.T("error.noActiveProject", nil)), nil
-		}
-		projectID = activeProje.ID
+	lang := h.extractLanguage()
+	ctx := aiContext(lang)
+	projectID, result := h.aiProjectID(ctx, params)
+	if result != nil {
+		return result, nil
 	}
 
 	// Get required parameters
-	provider, ok := params["provider"].(string)
-	if !ok || provider == "" {
-		return mcp.NewToolResultError("provider is required (openrouter|anannas)"), nil
+	provider, result := h.toolHelpers.Validator.ValidateRequiredString(params, "provider")
+	if result != nil {
+		return mcp.NewToolResultError(i18n.TWithLang(lang, "error.aiProviderRequired", nil)), nil
 	}
-
-	apiKey, ok := params["api_key"].(string)
-	if !ok || apiKey == "" {
-		return mcp.NewToolResultError("api_key is required"), nil
+	apiKey, result := h.toolHelpers.Validator.ValidateRequiredString(params, "api_key")
+	if result != nil {
+		return mcp.NewToolResultError(i18n.TWithLang(lang, "error.aiAPIKeyRequired", nil)), nil
 	}
 
 	// Optional parameters
-	model, _ := params["model"].(string)
+	model := h.toolHelpers.Validator.ValidateOptionalString(params, "model")
 	if model == "" {
 		model = "openai/gpt-4o-mini" // Default model
 	}
-
-	var temperature float64
-	if temp, ok := params["temperature"].(float64); ok {
-		temperature = temp
-	} else {
-		temperature = 0.7
-	}
-
-	maxTokens := 2000
-	if mt, ok := params["max_tokens"].(float64); ok {
-		maxTokens = int(mt)
-	}
+	temperature := aiNumber(params, "temperature", 0.7)
+	maxTokens := int(aiNumber(params, "max_tokens", 2000))
 
 	// Create AI configuration
 	config := &ai.ProjectAIConfig{
@@ -3613,9 +3650,8 @@ func (h *Handlers) GorevAIConfigure(params map[string]interface{}) (*mcp.CallToo
 	}
 
 	// Save configuration to database
-	ctx := context.Background()
 	if err := h.isYonetici.VeriYonetici().AISAProviderKaydet(ctx, projectID, provider, apiKey, model, temperature, maxTokens); err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("failed to save AI configuration: %v", err)), nil
+		return aiFailure(lang, "error.aiConfigSaveFailed", err), nil
 	}
 
 	// Also register in memory for current session
@@ -3624,43 +3660,37 @@ func (h *Handlers) GorevAIConfigure(params map[string]interface{}) (*mcp.CallToo
 		slog.Default().Warn("Failed to register AI in memory", "error", err)
 	}
 
-	return mcp.NewToolResultText(fmt.Sprintf("✓ AI configured for project %s\nProvider: %s\nModel: %s", projectID, provider, model)), nil
+	return mcp.NewToolResultText(i18n.TWithLang(lang, "messages.aiConfigured", map[string]interface{}{
+		"Project":  projectID,
+		"Provider": provider,
+		"Model":    model,
+	})), nil
 }
 
 // GorevAIChat - Interactive AI chat
 func (h *Handlers) GorevAIChat(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	// Get active project ID
-	projectID, ok := params["project_id"].(string)
-	if !ok || projectID == "" {
-		ctx := context.Background()
-		activeProje, err := h.isYonetici.AktifProjeGetir(ctx)
-		if err != nil || activeProje == nil {
-			return mcp.NewToolResultError(i18n.T("error.noActiveProject", nil)), nil
-		}
-		projectID = activeProje.ID
-	}
-
-	// Load AI config from database if needed
-	if err := h.loadAIConfigIfNeeded(projectID); err != nil {
-		return mcp.NewToolResultError(err.Error()), nil
+	lang := h.extractLanguage()
+	ctx := aiContext(lang)
+	projectID, result := h.aiProjectID(ctx, params)
+	if result != nil {
+		return result, nil
 	}
 
 	// Get message
-	message, ok := params["message"].(string)
-	if !ok || message == "" {
-		return mcp.NewToolResultError("message is required"), nil
+	message, result := h.toolHelpers.Validator.ValidateRequiredString(params, "message")
+	if result != nil {
+		return result, nil
 	}
 
 	// Check if AI is configured
-	if !h.aiService.IsConfiguredForProject(projectID) {
-		return mcp.NewToolResultError("AI not configured for this project. Use gorev_ai with action=configure first."), nil
+	if _, err := h.aiConfiguration(ctx, projectID); err != nil {
+		return mcp.NewToolResultError(err.Error()), nil
 	}
 
 	// Call AI
-	ctx := context.Background()
 	response, err := h.aiService.Chat(ctx, projectID, message)
 	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("AI chat failed: %v", err)), nil
+		return aiFailure(lang, "error.aiChatFailed", err), nil
 	}
 
 	return mcp.NewToolResultText(response), nil
@@ -3668,48 +3698,34 @@ func (h *Handlers) GorevAIChat(params map[string]interface{}) (*mcp.CallToolResu
 
 // GorevAISuggest - Get AI-powered task suggestions
 func (h *Handlers) GorevAISuggest(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	// Get active project ID
-	projectID, ok := params["project_id"].(string)
-	if !ok || projectID == "" {
-		ctx := context.Background()
-		activeProje, err := h.isYonetici.AktifProjeGetir(ctx)
-		if err != nil || activeProje == nil {
-			return mcp.NewToolResultError(i18n.T("error.noActiveProject", nil)), nil
-		}
-		projectID = activeProje.ID
+	lang := h.extractLanguage()
+	ctx := aiContext(lang)
+	projectID, result := h.aiProjectID(ctx, params)
+	if result != nil {
+		return result, nil
 	}
 
-	// Load AI config from database if needed
-	if err := h.loadAIConfigIfNeeded(projectID); err != nil {
+	maxResults := int(aiNumber(params, "max_results", 10))
+	contextStr := h.toolHelpers.Validator.ValidateOptionalString(params, "context")
+
+	// Check if AI is configured
+	if _, err := h.aiConfiguration(ctx, projectID); err != nil {
 		return mcp.NewToolResultError(err.Error()), nil
 	}
 
-	maxResults := 10
-	if mr, ok := params["max_results"].(float64); ok {
-		maxResults = int(mr)
-	}
-
-	contextStr, _ := params["context"].(string)
-
-	// Check if AI is configured
-	if !h.aiService.IsConfiguredForProject(projectID) {
-		return mcp.NewToolResultError("AI not configured for this project. Use gorev_ai with action=configure first."), nil
-	}
-
 	// Get suggestions
-	ctx := context.Background()
 	suggestions, err := h.aiService.GetSuggestions(ctx, projectID, maxResults, contextStr)
 	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("failed to get suggestions: %v", err)), nil
+		return aiFailure(lang, "error.aiSuggestFailed", err), nil
 	}
 
 	// Format response
 	if len(suggestions) == 0 {
-		return mcp.NewToolResultText("No suggestions available."), nil
+		return mcp.NewToolResultText(i18n.TWithLang(lang, "messages.aiNoSuggestions", nil)), nil
 	}
 
 	var response strings.Builder
-	fmt.Fprintf(&response, "Found %d suggestions:\n\n", len(suggestions))
+	fmt.Fprint(&response, i18n.TWithLang(lang, "messages.aiSuggestionsHeader", map[string]interface{}{"Count": len(suggestions)}))
 	for i, suggestion := range suggestions {
 		fmt.Fprintf(&response, "%d. %s\n", i+1, suggestion.Title)
 		if suggestion.Description != "" {
@@ -3722,28 +3738,23 @@ func (h *Handlers) GorevAISuggest(params map[string]interface{}) (*mcp.CallToolR
 
 // GorevAIAnalyze - Analyze tasks/projects (critical path, risk)
 func (h *Handlers) GorevAIAnalyze(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	// Get active project ID
-	projectID, ok := params["project_id"].(string)
-	if !ok || projectID == "" {
-		ctx := context.Background()
-		activeProje, err := h.isYonetici.AktifProjeGetir(ctx)
-		if err != nil || activeProje == nil {
-			return mcp.NewToolResultError(i18n.T("error.noActiveProject", nil)), nil
-		}
-		projectID = activeProje.ID
+	lang := h.extractLanguage()
+	ctx := aiContext(lang)
+	projectID, result := h.aiProjectID(ctx, params)
+	if result != nil {
+		return result, nil
 	}
 
 	// Get project details
-	ctx := context.Background()
 	proje, err := h.isYonetici.VeriYonetici().ProjeGetir(ctx, projectID)
 	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("project not found: %v", err)), nil
+		return aiFailure(lang, "error.projectNotFound", err), nil
 	}
 
 	// Get task statistics
 	gorevler, err := h.isYonetici.ProjeGorevleri(ctx, projectID)
 	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("failed to get tasks: %v", err)), nil
+		return aiFailure(lang, "error.tasksRetrieveFailed", err), nil
 	}
 
 	completedCount := 0
@@ -3756,120 +3767,96 @@ func (h *Handlers) GorevAIAnalyze(params map[string]interface{}) (*mcp.CallToolR
 		}
 	}
 
-	// Load AI config from database if needed
-	if err := h.loadAIConfigIfNeeded(projectID); err != nil {
-		return mcp.NewToolResultError(err.Error()), nil
-	}
-
 	// Check if AI is configured
-	if !h.aiService.IsConfiguredForProject(projectID) {
-		return mcp.NewToolResultError("AI not configured for this project. Use gorev_ai with action=configure first."), nil
+	if _, err := h.aiConfiguration(ctx, projectID); err != nil {
+		return mcp.NewToolResultError(err.Error()), nil
 	}
 
 	// Analyze project
 	analysis, err := h.aiService.AnalyzeProject(ctx, projectID, proje.Name, len(gorevler), completedCount, pendingCount)
 	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("project analysis failed: %v", err)), nil
+		return aiFailure(lang, "error.aiAnalyzeFailed", err), nil
 	}
 
 	// Format response
 	var response strings.Builder
-	fmt.Fprintf(&response, "Project Analysis: %s\n\n", proje.Name)
-	fmt.Fprintf(&response, "Total Tasks: %d\n", len(gorevler))
-	fmt.Fprintf(&response, "Completed: %d\n", completedCount)
-	fmt.Fprintf(&response, "Pending: %d\n\n", pendingCount)
+	fmt.Fprint(&response, aiMessage(lang, "aiAnalysisHeader", map[string]interface{}{"Name": proje.Name}))
+	fmt.Fprint(&response, aiMessage(lang, "aiAnalysisTotal", map[string]interface{}{"Count": len(gorevler)}))
+	fmt.Fprint(&response, aiMessage(lang, "aiAnalysisCompleted", map[string]interface{}{"Count": completedCount}))
+	fmt.Fprint(&response, aiMessage(lang, "aiAnalysisPending", map[string]interface{}{"Count": pendingCount})+"\n")
 
-	fmt.Fprintf(&response, "Risk Level: %s\n", analysis.RiskLevel)
+	fmt.Fprint(&response, aiMessage(lang, "aiRiskLevel", map[string]interface{}{"Level": analysis.RiskLevel}))
 	if len(analysis.CriticalPath) > 0 {
-		fmt.Fprintf(&response, "Critical Path: %s\n", strings.Join(analysis.CriticalPath, " → "))
+		fmt.Fprint(&response, aiMessage(lang, "aiCriticalPath", map[string]interface{}{"Path": strings.Join(analysis.CriticalPath, " → ")}))
 	}
-	if len(analysis.RiskFactors) > 0 {
-		response.WriteString("\nRisk Factors:\n")
-		for _, factor := range analysis.RiskFactors {
-			fmt.Fprintf(&response, "  • %s\n", factor)
+	list := func(key string, items []string) {
+		if len(items) == 0 {
+			return
+		}
+		fmt.Fprint(&response, "\n"+aiMessage(lang, key, nil))
+		for _, item := range items {
+			fmt.Fprint(&response, aiMessage(lang, "aiBullet", map[string]interface{}{"Item": item}))
 		}
 	}
-	if len(analysis.Bottlenecks) > 0 {
-		response.WriteString("\nBottlenecks:\n")
-		for _, bottleneck := range analysis.Bottlenecks {
-			fmt.Fprintf(&response, "  • %s\n", bottleneck)
-		}
-	}
-	if len(analysis.Recommendations) > 0 {
-		response.WriteString("\nRecommendations:\n")
-		for _, rec := range analysis.Recommendations {
-			fmt.Fprintf(&response, "  • %s\n", rec)
-		}
-	}
+	list("aiRiskFactors", analysis.RiskFactors)
+	list("aiBottlenecks", analysis.Bottlenecks)
+	list("aiRecommendations", analysis.Recommendations)
 
 	return mcp.NewToolResultText(response.String()), nil
 }
 
 // GorevAIDecompose - Break complex tasks into subtasks
 func (h *Handlers) GorevAIDecompose(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	// Get active project ID
-	projectID, ok := params["project_id"].(string)
-	if !ok || projectID == "" {
-		ctx := context.Background()
-		activeProje, err := h.isYonetici.AktifProjeGetir(ctx)
-		if err != nil || activeProje == nil {
-			return mcp.NewToolResultError(i18n.T("error.noActiveProject", nil)), nil
-		}
-		projectID = activeProje.ID
+	lang := h.extractLanguage()
+	ctx := aiContext(lang)
+	projectID, result := h.aiProjectID(ctx, params)
+	if result != nil {
+		return result, nil
 	}
 
 	// Get required parameters
-	taskID, ok := params["task_id"].(string)
-	if !ok || taskID == "" {
-		return mcp.NewToolResultError("task_id is required"), nil
+	taskID, result := h.toolHelpers.Validator.ValidateRequiredString(params, "task_id")
+	if result != nil {
+		return result, nil
 	}
 
 	// Get task details
-	ctx := context.Background()
 	gorev, err := h.isYonetici.VeriYonetici().GorevGetir(ctx, taskID)
 	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("task not found: %v", err)), nil
+		return aiFailure(lang, "error.taskNotFound", err), nil
 	}
 
 	// Get optional max_depth
-	maxDepth := 3
-	if md, ok := params["max_depth"].(float64); ok {
-		maxDepth = int(md)
-	}
-
-	// Load AI config from database if needed
-	if err := h.loadAIConfigIfNeeded(projectID); err != nil {
-		return mcp.NewToolResultError(err.Error()), nil
-	}
+	maxDepth := int(aiNumber(params, "max_depth", 3))
 
 	// Check if AI is configured
-	if !h.aiService.IsConfiguredForProject(projectID) {
-		return mcp.NewToolResultError("AI not configured for this project. Use gorev_ai with action=configure first."), nil
+	if _, err := h.aiConfiguration(ctx, projectID); err != nil {
+		return mcp.NewToolResultError(err.Error()), nil
 	}
 
 	// Decompose task
 	subtasks, err := h.aiService.DecomposeTask(ctx, projectID, taskID, gorev.Title, gorev.Description, maxDepth)
 	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("task decomposition failed: %v", err)), nil
+		return aiFailure(lang, "error.aiDecomposeFailed", err), nil
 	}
 
 	// Format response
 	if len(subtasks) == 0 {
-		return mcp.NewToolResultText("Could not decompose task into subtasks."), nil
+		return mcp.NewToolResultText(i18n.TWithLang(lang, "messages.aiDecomposeEmpty", nil)), nil
 	}
 
 	var response strings.Builder
-	fmt.Fprintf(&response, "Task decomposition for '%s':\n\n", gorev.Title)
+	fmt.Fprint(&response, aiMessage(lang, "aiDecomposeHeader", map[string]interface{}{"Title": gorev.Title}))
 	for i, subtask := range subtasks {
 		fmt.Fprintf(&response, "%d. %s\n", i+1, subtask.Title)
 		if subtask.Description != "" {
-			fmt.Fprintf(&response, "   Description: %s\n", subtask.Description)
+			fmt.Fprint(&response, aiMessage(lang, "aiSubtaskDescription", map[string]interface{}{"Description": subtask.Description}))
 		}
 		if subtask.EstimatedHours > 0 {
-			fmt.Fprintf(&response, "   Estimated: %.1f hours\n", subtask.EstimatedHours)
+			fmt.Fprint(&response, "   "+aiMessage(lang, "aiEstimatedHours", map[string]interface{}{"Hours": fmt.Sprintf("%.1f", subtask.EstimatedHours)}))
 		}
 		if len(subtask.Dependencies) > 0 {
-			fmt.Fprintf(&response, "   Dependencies: %s\n", strings.Join(subtask.Dependencies, ", "))
+			fmt.Fprint(&response, aiMessage(lang, "aiSubtaskDependencies", map[string]interface{}{"Dependencies": strings.Join(subtask.Dependencies, ", ")}))
 		}
 		response.WriteString("\n")
 	}
@@ -3877,85 +3864,9 @@ func (h *Handlers) GorevAIDecompose(params map[string]interface{}) (*mcp.CallToo
 	return mcp.NewToolResultText(response.String()), nil
 }
 
-// GorevAISearch - Semantic search across tasks
-// Falls back to FTS search if AI is not configured (graceful degradation)
-func (h *Handlers) GorevAISearch(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	ctx := context.Background()
-	// Get active project ID
-	projectID, ok := params["project_id"].(string)
-	if !ok || projectID == "" {
-		activeProje, err := h.isYonetici.AktifProjeGetir(ctx)
-		if err != nil || activeProje == nil {
-			return mcp.NewToolResultError(i18n.T("error.noActiveProject", nil)), nil
-		}
-		projectID = activeProje.ID
-	}
-
-	// Get query
-	query, ok := params["query"].(string)
-	if !ok || query == "" {
-		return mcp.NewToolResultError("query is required"), nil
-	}
-
-	// Get limit
-	limit := 10
-	if l, ok := params["limit"].(float64); ok {
-		limit = int(l)
-	}
-
-	// Check if AI is configured - if not, fall back to FTS search
-	if !h.aiService.IsConfiguredForProject(projectID) {
-		// Fallback to FTS search (graceful degradation)
-		// Create search engine and perform search
-		db, err := h.isYonetici.VeriYonetici().GetDB()
-		if err != nil {
-			return mcp.NewToolResultError(fmt.Sprintf("Database access failed: %v", err)), nil
-		}
-		searchEngine := gorev.NewSearchEngine(h.isYonetici.VeriYonetici(), db)
-
-		options := gorev.SearchOptions{
-			Query:          query,
-			UseFuzzySearch: true,
-			FuzzyThreshold: 0.6,
-			MaxResults:     limit,
-			SortBy:         "relevance",
-			SortDirection:  "desc",
-		}
-
-		response, err := searchEngine.Search(ctx, options)
-		if err != nil {
-			return mcp.NewToolResultError(fmt.Sprintf("FTS search failed: %v", err)), nil
-		}
-		h.aramaKaydet(ctx, query, nil, response.TotalCount, response.QueryTime)
-
-		// Format response
-		var responseText strings.Builder
-		fmt.Fprintf(&responseText, "FTS Search Results (AI not configured): %d results\n\n", response.TotalCount)
-		for i, result := range response.Results {
-			if i >= limit {
-				break
-			}
-			fmt.Fprintf(&responseText, "%d. %s\n", i+1, result.Task.Title)
-			fmt.Fprintf(&responseText, "   Status: %s | Priority: %s\n", result.Task.Status, result.Task.Priority)
-			if result.Task.DueDate != nil {
-				fmt.Fprintf(&responseText, "   Due: %s\n", result.Task.DueDate.Format("2006-01-02"))
-			}
-			fmt.Fprintf(&responseText, "   ID: %s\n\n", result.Task.ID)
-		}
-
-		return mcp.NewToolResultText(responseText.String()), nil
-	}
-
-	// AI-powered semantic search (requires embeddings - placeholder for now)
-	// For now, we'll use a simple keyword-based approach as a basic semantic approximation
-	// Create search engine and perform search
-	db, err := h.isYonetici.VeriYonetici().GetDB()
-	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("Database access failed: %v", err)), nil
-	}
-	searchEngine := gorev.NewSearchEngine(h.isYonetici.VeriYonetici(), db)
-
-	options := gorev.SearchOptions{
+// aiSearchOptions are the options of the task search behind the search action
+func aiSearchOptions(query string, limit int) gorev.SearchOptions {
+	return gorev.SearchOptions{
 		Query:          query,
 		UseFuzzySearch: true,
 		FuzzyThreshold: 0.6,
@@ -3963,59 +3874,98 @@ func (h *Handlers) GorevAISearch(params map[string]interface{}) (*mcp.CallToolRe
 		SortBy:         "relevance",
 		SortDirection:  "desc",
 	}
+}
 
-	response, err := searchEngine.Search(ctx, options)
+// aiSearchTasks runs the full-text search of the tasks and lists its results under
+// the header of the key, with the description of a task when withDescription is set
+func (h *Handlers) aiSearchTasks(ctx context.Context, lang, query string, limit int, header string, withDescription bool) (*mcp.CallToolResult, error) {
+	db, err := h.isYonetici.VeriYonetici().GetDB()
 	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("search failed: %v", err)), nil
+		return aiFailure(lang, "error.databaseGetFailed", err), nil
+	}
+	response, err := gorev.NewSearchEngine(h.isYonetici.VeriYonetici(), db).Search(ctx, aiSearchOptions(query, limit))
+	if err != nil {
+		return aiFailure(lang, "error.searchFailed", err), nil
 	}
 	h.aramaKaydet(ctx, query, nil, response.TotalCount, response.QueryTime)
 
-	// Format response
-	var responseText strings.Builder
-	fmt.Fprintf(&responseText, "Semantic Search Results: %d results\n\n", response.TotalCount)
+	var text strings.Builder
+	fmt.Fprint(&text, i18n.TWithLang(lang, "messages."+header, map[string]interface{}{"Count": response.TotalCount}))
 	for i, result := range response.Results {
 		if i >= limit {
 			break
 		}
-		fmt.Fprintf(&responseText, "%d. %s\n", i+1, result.Task.Title)
-		fmt.Fprintf(&responseText, "   Status: %s | Priority: %s\n", result.Task.Status, result.Task.Priority)
+		fmt.Fprint(&text, aiMessage(lang, "aiSearchEntry", map[string]interface{}{"Index": i + 1, "Title": result.Task.Title}))
+		fmt.Fprint(&text, aiMessage(lang, "aiSearchEntryStatus", map[string]interface{}{
+			"Status":   i18n.TStatus(lang, result.Task.Status),
+			"Priority": i18n.TPriority(lang, result.Task.Priority),
+		}))
 		if result.Task.DueDate != nil {
-			fmt.Fprintf(&responseText, "   Due: %s\n", result.Task.DueDate.Format("2006-01-02"))
+			fmt.Fprint(&text, aiMessage(lang, "aiSearchEntryDue", map[string]interface{}{"Date": result.Task.DueDate.Format("2006-01-02")}))
 		}
-		if result.Task.Description != "" {
+		if withDescription && result.Task.Description != "" {
 			// Truncate description for display
 			desc := result.Task.Description
 			if len(desc) > 100 {
 				desc = desc[:100] + "..."
 			}
-			fmt.Fprintf(&responseText, "   Description: %s\n", desc)
+			fmt.Fprint(&text, aiMessage(lang, "aiSubtaskDescription", map[string]interface{}{"Description": desc}))
 		}
-		fmt.Fprintf(&responseText, "   ID: %s\n\n", result.Task.ID)
+		fmt.Fprint(&text, aiMessage(lang, "aiSearchEntryID", map[string]interface{}{"Id": result.Task.ID})+"\n")
 	}
 
-	return mcp.NewToolResultText(responseText.String()), nil
+	return mcp.NewToolResultText(text.String()), nil
+}
+
+// GorevAISearch - Semantic search across tasks
+// Falls back to the full-text search, saying so, when the project has no AI
+// configuration or the one of the database cannot be loaded
+func (h *Handlers) GorevAISearch(params map[string]interface{}) (*mcp.CallToolResult, error) {
+	lang := h.extractLanguage()
+	ctx := aiContext(lang)
+	projectID, result := h.aiProjectID(ctx, params)
+	if result != nil {
+		return result, nil
+	}
+
+	// Get query
+	query, result := h.toolHelpers.Validator.ValidateRequiredString(params, "query")
+	if result != nil {
+		return result, nil
+	}
+
+	// Get limit
+	limit := int(aiNumber(params, "limit", 10))
+
+	// Check if AI is configured - if not, fall back to FTS search (graceful degradation)
+	header := "aiSearchFallbackHeader"
+	configured, err := h.aiConfiguration(ctx, projectID)
+	if err != nil {
+		slog.Debug("The search falls back to the full-text search", "project_id", projectID, "error", err)
+	}
+	if configured {
+		header = "aiSearchHeader"
+	}
+
+	return h.aiSearchTasks(ctx, lang, query, limit, header, header == "aiSearchHeader")
 }
 
 // GorevAIEstimate - Time estimation for tasks
 func (h *Handlers) GorevAIEstimate(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	// Get active project ID
-	projectID, ok := params["project_id"].(string)
-	if !ok || projectID == "" {
-		ctx := context.Background()
-		activeProje, err := h.isYonetici.AktifProjeGetir(ctx)
-		if err != nil || activeProje == nil {
-			return mcp.NewToolResultError(i18n.T("error.noActiveProject", nil)), nil
-		}
-		projectID = activeProje.ID
+	lang := h.extractLanguage()
+	ctx := aiContext(lang)
+	projectID, result := h.aiProjectID(ctx, params)
+	if result != nil {
+		return result, nil
 	}
 
 	// Get task parameters
-	title, ok := params["title"].(string)
-	if !ok || title == "" {
-		return mcp.NewToolResultError("title is required"), nil
+	title, result := h.toolHelpers.Validator.ValidateRequiredString(params, "title")
+	if result != nil {
+		return result, nil
 	}
 
-	description, _ := params["description"].(string)
+	description := h.toolHelpers.Validator.ValidateOptionalString(params, "description")
 
 	// Get tags
 	var tags []string
@@ -4028,24 +3978,23 @@ func (h *Handlers) GorevAIEstimate(params map[string]interface{}) (*mcp.CallTool
 	}
 
 	// Check if AI is configured
-	if !h.aiService.IsConfiguredForProject(projectID) {
-		return mcp.NewToolResultError("AI not configured for this project. Use gorev_ai with action=configure first."), nil
+	if _, err := h.aiConfiguration(ctx, projectID); err != nil {
+		return mcp.NewToolResultError(err.Error()), nil
 	}
 
 	// Estimate time
-	ctx := context.Background()
 	estimation, err := h.aiService.EstimateTime(ctx, projectID, "", title, description, tags)
 	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("time estimation failed: %v", err)), nil
+		return aiFailure(lang, "error.aiEstimateFailed", err), nil
 	}
 
 	// Format response
 	var response strings.Builder
-	fmt.Fprintf(&response, "Time estimation for '%s':\n", title)
-	fmt.Fprintf(&response, "Estimated: %.1f hours\n", estimation.EstimatedHours)
-	fmt.Fprintf(&response, "Confidence: %.0f%%\n", estimation.Confidence*100)
+	fmt.Fprint(&response, aiMessage(lang, "aiEstimateHeader", map[string]interface{}{"Title": title}))
+	fmt.Fprint(&response, aiMessage(lang, "aiEstimatedHours", map[string]interface{}{"Hours": fmt.Sprintf("%.1f", estimation.EstimatedHours)}))
+	fmt.Fprint(&response, aiMessage(lang, "aiEstimateConfidence", map[string]interface{}{"Percent": fmt.Sprintf("%.0f", estimation.Confidence*100)}))
 	if estimation.Reasoning != "" {
-		fmt.Fprintf(&response, "Reasoning: %s\n", estimation.Reasoning)
+		fmt.Fprint(&response, aiMessage(lang, "aiEstimateReasoning", map[string]interface{}{"Reasoning": estimation.Reasoning}))
 	}
 
 	return mcp.NewToolResultText(response.String()), nil
