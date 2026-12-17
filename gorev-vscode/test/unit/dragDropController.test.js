@@ -307,7 +307,7 @@ suite('DragDropController Test Suite', () => {
 
     test('several tasks dropped on a status group are all updated under a progress bar', async () => {
       mockAxios.onPut(/\/tasks\/[ab]$/).reply(200, { success: true });
-      helper.stubProgress();
+      const { report } = helper.stubProgress();
 
       await controller.handleDrop(
         STATUS_GROUP,
@@ -319,6 +319,8 @@ suite('DragDropController Test Suite', () => {
         mockAxios.history.put.map((request) => request.url),
         ['/tasks/a', '/tasks/b']
       );
+      // One share per operation: the bar is full after the last one, not beyond
+      assert.deepStrictEqual(report.args, [[{ increment: 50 }], [{ increment: 50 }]]);
       assert(
         stubs.showInformationMessage.calledOnceWithExactly(
           ENGLISH['dragDrop.tasksMoved'].replace('{0}', '2')

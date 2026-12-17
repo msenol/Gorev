@@ -6,6 +6,7 @@ const TestHelper = require('../utils/testHelper');
 const { createFakeWebviewPanel, lastPosted } = require('../utils/fakeWebviewPanel');
 
 const { initializeL10n } = require('../../dist/utils/l10n');
+const ENGLISH = require('../../l10n/bundle.l10n.json');
 const { ExportDialog } = require('../../dist/ui/exportDialog');
 
 const EXTENSION_ROOT = path.resolve(__dirname, '../..');
@@ -212,7 +213,7 @@ suite('ExportDialog Test Suite', () => {
   suite('export', () => {
     test('exports and offers to open the file the server wrote', async () => {
       sandbox.useFakeTimers();
-      stubProgress();
+      const { report } = stubProgress();
       const executeCommand = helper.stubExecuteCommand();
       mockAxios.onPost('/export').reply(200, {
         success: true,
@@ -232,6 +233,14 @@ suite('ExportDialog Test Suite', () => {
 
       assert(posted('exportStarted'));
       assert.strictEqual(posted('exportCompleted').path, '/tmp/gorev-export.json');
+      assert.deepStrictEqual(
+        report.args.map(([update]) => [update.increment, update.message]),
+        [
+          [10, ENGLISH['export.preparing']],
+          [80, ENGLISH['export.completing']],
+          [10, ENGLISH['export.complete']],
+        ]
+      );
 
       const request = JSON.parse(mockAxios.history.post[0].data);
       assert.strictEqual(request.output_path, '/tmp/gorev-export.json');
@@ -336,7 +345,7 @@ suite('ExportDialog Test Suite', () => {
   });
 
   function stubProgress() {
-    helper.stubProgress();
+    return helper.stubProgress();
   }
 
   /** The last message the dialog posted with this command */

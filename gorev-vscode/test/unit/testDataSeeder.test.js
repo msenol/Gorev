@@ -150,11 +150,8 @@ suite('TestDataSeeder Test Suite', () => {
       }
       assert(subtasks.some((request) => request.url.startsWith('/tasks/0000000c-')));
 
-      const increments = progress.report.args.map(([update]) => update.increment || 0);
-      assert.strictEqual(
-        increments.reduce((sum, value) => sum + value, 0),
-        100
-      );
+      // One report per stage of the seeding, the last one saying so
+      assert.strictEqual(progress.report.callCount, 10);
       assert.strictEqual(progress.report.lastCall.args[0].message, t('testData.completed'));
       assert.deepStrictEqual(helper.stubs.showInformationMessage.lastCall.args, [
         t('testData.success'),

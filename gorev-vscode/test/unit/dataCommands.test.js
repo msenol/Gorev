@@ -5,6 +5,7 @@ const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
 
 const { initializeL10n } = require('../../dist/utils/l10n');
+const ENGLISH = require('../../l10n/bundle.l10n.json');
 const { COMMANDS } = require('../../dist/utils/constants');
 const dataCommands = require('../../dist/commands/dataCommands');
 const { ImportWizard } = require('../../dist/ui/importWizard');
@@ -27,13 +28,14 @@ suite('DataCommands Test Suite', () => {
   let mockContext;
   let mockProviders;
   let commands;
+  let progress;
 
   setup(async () => {
     helper = new TestHelper();
     sandbox = helper.sandbox;
     helper.setupCommonStubs();
     helper.stubExecuteCommand();
-    helper.stubProgress();
+    progress = helper.stubProgress();
 
     ({ client: mockApiClient, mockAxios } = helper.createMockAPIClient());
     helper.setupMockAPIClient(mockAxios);
@@ -148,6 +150,28 @@ suite('DataCommands Test Suite', () => {
       assert.deepStrictEqual(JSON.parse(mockAxios.history.post[0].data).project_filter, [
         'project-1',
       ]);
+    });
+
+    test('reports the stages of an export in shares that fill the progress bar', async () => {
+      sandbox.stub(vscode.window, 'showSaveDialog').resolves(vscode.Uri.file('/tmp/view.json'));
+      mockAxios.onPost('/export').reply(200, { success: true, message: 'ok', data: EXPORT_RESULT });
+      helper.stubs.showInformationMessage.resolves(undefined);
+
+      await commands.get(COMMANDS.EXPORT_CURRENT_VIEW)();
+      await commands.get(COMMANDS.QUICK_EXPORT)();
+
+      assert.deepStrictEqual(
+        progress.report.args.map(([update]) => [update.increment, update.message]),
+        [
+          [10, ENGLISH['export.preparing']],
+          [30, ENGLISH['export.exporting']],
+          [50, ENGLISH['export.completing']],
+          [10, ENGLISH['export.complete']],
+          [20, ENGLISH['export.preparing']],
+          [50, ENGLISH['export.exporting']],
+          [30, ENGLISH['export.complete']],
+        ]
+      );
     });
 
     test('does not filter when the element has no project context', async () => {

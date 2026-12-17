@@ -3,6 +3,7 @@ import { t } from '../utils/l10n';
 import { ApiClient } from '../api/client';
 import { CommandContext } from './index';
 import { COMMANDS } from '../utils/constants';
+import { stepShare } from '../utils/progress';
 import { GorevDurum, GorevOncelik } from '../models/common';
 import { GroupingStrategy, SortingCriteria, TaskFilter } from '../models/treeModels';
 import { EnhancedGorevTreeProvider } from '../providers/enhancedGorevTreeProvider';
@@ -331,16 +332,12 @@ export function registerEnhancedGorevCommands(
             cancellable: false,
           },
           async (progress) => {
-            let completed = 0;
-            for (const task of selectedTasks) {
+            const increment = stepShare(selectedTasks.length);
+            for (const [index, task] of selectedTasks.entries()) {
               await apiClient.updateTask(task.id, {
                 durum: newStatus.value,
               });
-              completed++;
-              progress.report({
-                increment: (1 / selectedTasks.length) * 100,
-                message: `${completed}/${selectedTasks.length}`,
-              });
+              progress.report({ increment, message: `${index + 1}/${selectedTasks.length}` });
             }
           }
         );
@@ -382,14 +379,10 @@ export function registerEnhancedGorevCommands(
             cancellable: false,
           },
           async (progress) => {
-            let completed = 0;
-            for (const task of selectedTasks) {
+            const increment = stepShare(selectedTasks.length);
+            for (const [index, task] of selectedTasks.entries()) {
               await apiClient.deleteTask(task.id);
-              completed++;
-              progress.report({
-                increment: (1 / selectedTasks.length) * 100,
-                message: `${completed}/${selectedTasks.length}`,
-              });
+              progress.report({ increment, message: `${index + 1}/${selectedTasks.length}` });
             }
           }
         );

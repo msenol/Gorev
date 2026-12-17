@@ -4,6 +4,7 @@ import * as path from 'path';
 import { ApiClient, ImportRequest, ImportResult } from '../api/client';
 import { CommandContext } from '../commands/index';
 import { Logger } from '../utils/logger';
+import { ProgressBudget } from '../utils/progress';
 import { summarizeImportResult } from './importResult';
 
 /**
@@ -232,7 +233,12 @@ export class ImportWizard {
           cancellable: false,
         },
         async (progress) => {
-          progress.report({ increment: 10, message: t('import.preparing') });
+          const budget = new ProgressBudget(progress, [
+            { message: t('import.preparing'), weight: 1 },
+            { message: t('import.processing'), weight: 8 },
+            { message: t('import.complete'), weight: 1 },
+          ]);
+          budget.next();
 
           // Remove dry_run flag for actual import
           const importOptions = {
@@ -243,8 +249,8 @@ export class ImportWizard {
           // Call REST API import endpoint
           const result = await this.requestImport(importOptions);
 
-          progress.report({ increment: 80, message: t('import.processing') });
-          progress.report({ increment: 100, message: t('import.complete') });
+          budget.next();
+          budget.next();
 
           const summary = summarizeImportResult(result);
 

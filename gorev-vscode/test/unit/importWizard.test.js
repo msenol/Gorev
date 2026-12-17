@@ -5,6 +5,7 @@ const TestHelper = require('../utils/testHelper');
 const { createFakeWebviewPanel, lastPosted } = require('../utils/fakeWebviewPanel');
 
 const { initializeL10n } = require('../../dist/utils/l10n');
+const ENGLISH = require('../../l10n/bundle.l10n.json');
 const { summarizeImportResult } = require('../../dist/ui/importResult');
 const { ImportWizard } = require('../../dist/ui/importWizard');
 
@@ -291,7 +292,7 @@ suite('ImportWizard Test Suite', () => {
 
     test('imports and reports the counts, then refreshes the views', async () => {
       sandbox.useFakeTimers();
-      stubProgress();
+      const { report } = stubProgress();
       mockAxios.onPost('/import').reply(200, {
         success: true,
         message: 'Import completed successfully',
@@ -317,6 +318,14 @@ suite('ImportWizard Test Suite', () => {
 
       const request = JSON.parse(mockAxios.history.post[0].data);
       assert.strictEqual(request.dry_run, false);
+      assert.deepStrictEqual(
+        report.args.map(([update]) => [update.increment, update.message]),
+        [
+          [10, ENGLISH['import.preparing']],
+          [80, ENGLISH['import.processing']],
+          [10, ENGLISH['import.complete']],
+        ]
+      );
 
       assert(providers.gorevTreeProvider.refresh.calledOnce);
       assert(providers.projeTreeProvider.refresh.calledOnce);
@@ -510,7 +519,7 @@ suite('ImportWizard Test Suite', () => {
   });
 
   function stubProgress() {
-    helper.stubProgress();
+    return helper.stubProgress();
   }
 
   /** The last message the wizard posted with this command */

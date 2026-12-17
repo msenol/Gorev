@@ -4,6 +4,7 @@ import * as path from 'path';
 import * as os from 'os';
 import { ApiClient, ExportRequest } from '../api/client';
 import { Logger } from '../utils/logger';
+import { ProgressBudget } from '../utils/progress';
 import { validateExportOptions, estimateExportSize } from '../commands/dataCommands';
 
 /**
@@ -218,18 +219,23 @@ export class ExportDialog {
           cancellable: false,
         },
         async (progress) => {
-          progress.report({ increment: 10, message: t('export.preparing') });
+          const budget = new ProgressBudget(progress, [
+            { message: t('export.preparing'), weight: 1 },
+            { message: t('export.completing'), weight: 8 },
+            { message: t('export.complete'), weight: 1 },
+          ]);
+          budget.next();
 
           // Call REST API export endpoint
           const result = await this.apiClient.exportData(options as unknown as ExportRequest);
 
-          progress.report({ increment: 90, message: t('export.completing') });
+          budget.next();
 
           if (!result.success) {
             throw new Error(result.message || 'Export failed');
           }
 
-          progress.report({ increment: 100, message: t('export.complete') });
+          budget.next();
 
           // Notify webview of success
           const exportReq = options as unknown as ExportRequest;

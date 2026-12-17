@@ -6,6 +6,7 @@ import { ApiClient, ExportRequest } from '../api/client';
 import { CommandContext } from './index';
 import { COMMANDS } from '../utils/constants';
 import { Logger } from '../utils/logger';
+import { ProgressBudget } from '../utils/progress';
 import { ExportDialog } from '../ui/exportDialog';
 import { ImportWizard } from '../ui/importWizard';
 
@@ -140,7 +141,13 @@ async function exportCurrentView(
       cancellable: false,
     },
     async (progress) => {
-      progress.report({ increment: 10, message: t('export.preparing') });
+      const budget = new ProgressBudget(progress, [
+        { message: t('export.preparing'), weight: 1 },
+        { message: t('export.exporting'), weight: 3 },
+        { message: t('export.completing'), weight: 5 },
+        { message: t('export.complete'), weight: 1 },
+      ]);
+      budget.next();
 
       // Build export options based on current view context
       const exportOptions: ExportOptions = {
@@ -159,18 +166,18 @@ async function exportCurrentView(
         }
       }
 
-      progress.report({ increment: 30, message: t('export.exporting') });
+      budget.next();
 
       // Call REST API export endpoint
       const result = await apiClient.exportData(exportOptions as ExportRequest);
 
-      progress.report({ increment: 80, message: t('export.completing') });
+      budget.next();
 
       if (!result.success) {
         throw new Error(result.message || 'Export failed');
       }
 
-      progress.report({ increment: 100, message: t('export.complete') });
+      budget.next();
 
       // Show success message with option to open file
       const openAction = t('export.openFile');
@@ -208,7 +215,12 @@ async function quickExport(apiClient: ApiClient): Promise<void> {
       cancellable: false,
     },
     async (progress) => {
-      progress.report({ increment: 20, message: t('export.preparing') });
+      const budget = new ProgressBudget(progress, [
+        { message: t('export.preparing'), weight: 2 },
+        { message: t('export.exporting'), weight: 5 },
+        { message: t('export.complete'), weight: 3 },
+      ]);
+      budget.next();
 
       const exportOptions = {
         output_path: defaultPath,
@@ -219,7 +231,7 @@ async function quickExport(apiClient: ApiClient): Promise<void> {
         include_ai_context: false,
       };
 
-      progress.report({ increment: 50, message: t('export.exporting') });
+      budget.next();
 
       // Call REST API export endpoint
       const result = await apiClient.exportData(exportOptions as ExportRequest);
@@ -228,7 +240,7 @@ async function quickExport(apiClient: ApiClient): Promise<void> {
         throw new Error(result.message || 'Quick export failed');
       }
 
-      progress.report({ increment: 100, message: t('export.complete') });
+      budget.next();
 
       // Show success notification
       const openAction = t('export.openFile');

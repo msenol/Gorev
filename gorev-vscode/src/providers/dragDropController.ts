@@ -12,6 +12,7 @@ import { Gorev, GorevDurum, GorevOncelik } from '../models/gorev';
 import { GroupingStrategy } from '../models/treeModels';
 import { ApiClient } from '../api/client';
 import { Logger } from '../utils/logger';
+import { stepShare } from '../utils/progress';
 
 /**
  * Extended tree item interface for type safety with custom properties
@@ -270,13 +271,11 @@ export class DragDropController implements vscode.TreeDragAndDropController<vsco
             cancellable: false,
           },
           async (progress) => {
-            let completed = 0;
+            // One share per operation, so that the bar is full after the last one
+            const increment = stepShare(operations.length);
             for (const op of operations) {
               await op;
-              completed++;
-              progress.report({
-                increment: (completed / operations.length) * 100,
-              });
+              progress.report({ increment });
             }
           }
         );

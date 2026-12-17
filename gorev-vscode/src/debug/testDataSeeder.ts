@@ -2,6 +2,7 @@ import { ApiClient, MCPToolResult } from '../api/client';
 import { t } from '../utils/l10n';
 import { GorevDurum, GorevOncelik } from '../models/common';
 import { Logger } from '../utils/logger';
+import { ProgressBudget } from '../utils/progress';
 import * as vscode from 'vscode';
 
 /**
@@ -70,47 +71,61 @@ export class TestDataSeeder {
           cancellable: false,
         },
         async (progress) => {
+          // The stages of the seeding, weighted by the work they take
+          const budget = new ProgressBudget(progress, [
+            { message: 'Fetching templates...', weight: 1 },
+            { message: t('testData.creatingProjects'), weight: 2 },
+            { message: t('testData.creatingTasks'), weight: 4 },
+            { message: 'Creating tasks for pagination testing...', weight: 3 },
+            { message: 'Creating hierarchy test tasks...', weight: 2 },
+            { message: t('testData.creatingDependencies'), weight: 2 },
+            { message: t('testData.creatingSubtasks'), weight: 2 },
+            { message: t('testData.creatingExamples'), weight: 2 },
+            { message: t('testData.updatingStatuses'), weight: 1 },
+            { message: t('testData.completed'), weight: 1 },
+          ]);
+
           // 0. Fetch template IDs first
-          progress.report({ increment: 5, message: 'Fetching templates...' });
+          budget.next();
           await this.fetchTemplateIds();
 
           // 1. Test projeleri oluştur
-          progress.report({ increment: 10, message: t('testData.creatingProjects') });
+          budget.next();
           const projectIds = await this.createTestProjects();
 
           // 2. Test görevleri oluştur
-          progress.report({ increment: 20, message: t('testData.creatingTasks') });
+          budget.next();
           const taskIds = await this.createTestTasks(projectIds);
 
           // 3. Pagination test için çok sayıda görev oluştur
-          progress.report({ increment: 15, message: 'Creating tasks for pagination testing...' });
+          budget.next();
           const paginationTaskIds = await this.createPaginationTestTasks(projectIds);
           taskIds.push(...paginationTaskIds);
 
           // 4. Hierarchy test görevleri oluştur
-          progress.report({ increment: 10, message: 'Creating hierarchy test tasks...' });
+          budget.next();
           const hierarchyTaskIds = await this.createHierarchyTestTasks(projectIds);
           taskIds.push(...hierarchyTaskIds);
 
           // 5. Bağımlılıklar oluştur
-          progress.report({ increment: 10, message: t('testData.creatingDependencies') });
+          budget.next();
           await this.createTestDependencies(taskIds);
 
           // 6. Alt görevler oluştur
-          progress.report({ increment: 10, message: t('testData.creatingSubtasks') });
+          budget.next();
           await this.createSubtasks(taskIds);
 
           // 7. Extra template görevler oluştur (örnekler için)
-          progress.report({ increment: 10, message: t('testData.creatingExamples') });
+          budget.next();
           await this.createAdditionalTemplateExamples(projectIds);
 
           // 8. Bazı görevleri tamamla
-          progress.report({ increment: 5, message: t('testData.updatingStatuses') });
+          budget.next();
           await this.updateSomeTaskStatuses(taskIds);
 
           // Note: AI context tools are MCP-only, skipped for VS Code extension testing
 
-          progress.report({ increment: 5, message: t('testData.completed') });
+          budget.next();
         }
       );
 
