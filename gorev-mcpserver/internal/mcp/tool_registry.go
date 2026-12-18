@@ -766,7 +766,7 @@ func (tr *ToolRegistry) registerUnifiedTools(lang string) {
 	}, tr.handlers.GorevSearch)
 
 	// ========================================
-	// AI-Powered Operations (1 tool with 7 actions)
+	// AI-Powered Operations (1 tool with 8 actions)
 	// ========================================
 
 	tr.add(mcp.Tool{

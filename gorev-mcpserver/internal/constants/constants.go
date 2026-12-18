@@ -430,5 +430,5 @@ var (
 	ValidSearchModes = []string{ModeNLP, ModeAdvanced, ModeHistory}
 
 	// ValidAIActions for gorev_ai tool
-	ValidAIActions = []string{ActionConfigure, ActionChat, ActionSuggest, ActionAnalyze, ActionDecompose, ActionSearchAI, ActionEstimate}
+	ValidAIActions = []string{ActionConfigure, ActionChat, ActionSuggest, ActionAnalyze, ActionDecompose, ActionSearchAI, ActionEstimate, ActionStatus}
 )

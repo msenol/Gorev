@@ -320,6 +320,7 @@
     "aiAnalyzeFailed": "proje analizi başarısız oldu: {{.Error}}",
     "aiDecomposeFailed": "görev alt görevlere ayrılamadı: {{.Error}}",
     "aiEstimateFailed": "süre tahmini başarısız oldu: {{.Error}}",
+    "aiStatusFailed": "AI yapılandırması okunamadı: {{.Error}}",
     "fileWatcherUnavailable": "Dosya izleme sistemi başlatılamadı",
     "ideConfigLoadFailed": "IDE yapılandırması yüklenemedi",
     "ideConfigInvalidDuration": "geçersiz süre biçimi: {{.Value}} (örnek: 24h, 30m)",
@@ -525,6 +526,11 @@
     "aiEstimateHeader": "'{{.Title}}' için süre tahmini:\n",
     "aiEstimateConfidence": "Güven: {{.Percent}}%\n",
     "aiEstimateReasoning": "Gerekçe: {{.Reasoning}}\n",
+    "aiStatusProject": "Project: {{.Project}}\n",
+    "aiStatusConfigured": "Configured: yes\n",
+    "aiStatusNotConfigured": "Configured: no",
+    "aiStatusProvider": "Provider: {{.Provider}}\n",
+    "aiStatusModel": "Model: {{.Model}}",
     "activeTaskHeader": "# Aktif Görev: {{.Title}}",
     "activeTaskDescription": "## 📝 Açıklama\n{{.Description}}",
     "noRecentTasks": "ℹ️ Son etkileşimde bulunulan görev yok.",
@@ -874,7 +880,7 @@
       "gorev_ide": "IDE extension yönetimi (VS Code, Cursor, Windsurf). Aksiyonlar: detect (algıla), install (kur), uninstall (kaldır), status (durum), update (güncelle).",
       "gorev_context": "AI context yönetimi. Aksiyonlar: set_active (aktif görev ayarla), get_active (aktif görev), recent (son görevler), summary (özet).",
       "gorev_search": "Görev arama. Modlar: nlp (doğal dil), advanced (FTS5 tam metin arama ve filtreler), history (arama geçmişi).",
-      "gorev_ai": "AI destekli görev işlemleri. Aksiyonlar: configure (yapılandır), chat (sohbet), suggest (öner), analyze (analiz et), decompose (alt görevlere böl), search (ara), estimate (tahmin et)."
+      "gorev_ai": "AI destekli görev işlemleri. Aksiyonlar: configure (yapılandır), chat (sohbet), suggest (öner), analyze (analiz et), decompose (alt görevlere böl), search (ara), estimate (tahmin et), status (yapılandırılmış sağlayıcıyı ve modeli gösterir)."
     },
     "params": {
       "descriptions": {
@@ -927,7 +933,7 @@
         "ide_action": "IDE işlemi: detect (IDE'leri algılar), install (uzantıyı kurar), uninstall (uzantıyı kaldırır), status (uzantıların durumunu gösterir), update (uzantıyı günceller)",
         "context_action": "AI bağlam işlemi: set_active (aktif görevi ayarlar), get_active (aktif görevi gösterir), recent (son görevleri listeler), summary (oturum özetini gösterir)",
         "search_mode": "Arama modu: nlp (doğal dil sorgusu), advanced (tam metin arama ve filtreler), history (yapılan aramalar)",
-        "ai_action": "AI işlemi: configure (sağlayıcıyı ayarlar), chat (sohbet eder), suggest (öneri verir), analyze (projeyi analiz eder), decompose (alt görevlere böler), search (anlamsal arama yapar), estimate (süreyi tahmin eder)",
+        "ai_action": "AI işlemi: configure (sağlayıcıyı ayarlar), chat (sohbet eder), suggest (öneri verir), analyze (projeyi analiz eder), decompose (alt görevlere böler), search (anlamsal arama yapar), estimate (süreyi tahmin eder), status (bir sağlayıcı yapılandırılmış mı, hangisi, gösterir)",
         "ai_project_id": "Projenin ID'si (varsayılan: aktif proje)",
         "ai_provider": "AI sağlayıcısı (openrouter veya anannas)",
         "ai_api_key": "Sağlayıcının API anahtarı",

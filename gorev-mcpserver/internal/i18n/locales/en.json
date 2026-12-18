@@ -320,6 +320,7 @@
     "aiAnalyzeFailed": "project analysis failed: {{.Error}}",
     "aiDecomposeFailed": "task decomposition failed: {{.Error}}",
     "aiEstimateFailed": "time estimation failed: {{.Error}}",
+    "aiStatusFailed": "failed to read the AI configuration: {{.Error}}",
     "fileWatcherUnavailable": "The file watcher could not be started",
     "ideConfigLoadFailed": "failed to load the IDE configuration",
     "ideConfigInvalidDuration": "invalid duration format: {{.Value}} (example: 24h, 30m)",
@@ -526,6 +527,11 @@
     "aiEstimateHeader": "Time estimation for '{{.Title}}':\n",
     "aiEstimateConfidence": "Confidence: {{.Percent}}%\n",
     "aiEstimateReasoning": "Reasoning: {{.Reasoning}}\n",
+    "aiStatusProject": "Project: {{.Project}}\n",
+    "aiStatusConfigured": "Configured: yes\n",
+    "aiStatusNotConfigured": "Configured: no",
+    "aiStatusProvider": "Provider: {{.Provider}}\n",
+    "aiStatusModel": "Model: {{.Model}}",
     "activeTaskHeader": "# Active Task: {{.Title}}",
     "activeTaskDescription": "## 📝 Description\n{{.Description}}",
     "noRecentTasks": "ℹ️ No task was interacted with recently.",
@@ -868,7 +874,7 @@
       "gorev_ide": "IDE extension management (VS Code, Cursor, Windsurf). Actions: detect, install, uninstall, status, update.",
       "gorev_context": "AI context management. Actions: set_active (set the active task), get_active (active task), recent (recent tasks), summary (summary).",
       "gorev_search": "Task search. Modes: nlp (natural language), advanced (FTS5 full-text search and filters), history (search history).",
-      "gorev_ai": "AI-powered task operations. Actions: configure, chat, suggest, analyze, decompose (split into subtasks), search, estimate."
+      "gorev_ai": "AI-powered task operations. Actions: configure, chat, suggest, analyze, decompose (split into subtasks), search, estimate, status (shows the configured provider and model)."
     },
     "params": {
       "descriptions": {
@@ -921,7 +927,7 @@
         "ide_action": "IDE operation: detect (detects the IDEs), install (installs the extension), uninstall (uninstalls the extension), status (shows the state of the extensions), update (updates the extension)",
         "context_action": "AI context operation: set_active (sets the active task), get_active (shows the active task), recent (lists the recent tasks), summary (shows the session summary)",
         "search_mode": "Search mode: nlp (natural language query), advanced (full-text search and filters), history (the searches made)",
-        "ai_action": "AI operation: configure (sets the provider), chat (chats), suggest (suggests), analyze (analyzes the project), decompose (splits into subtasks), search (semantic search), estimate (estimates the time)",
+        "ai_action": "AI operation: configure (sets the provider), chat (chats), suggest (suggests), analyze (analyzes the project), decompose (splits into subtasks), search (semantic search), estimate (estimates the time), status (shows whether a provider is configured, and which)",
         "ai_project_id": "ID of the project (default: the active project)",
         "ai_provider": "AI provider (openrouter or anannas)",
         "ai_api_key": "API key of the provider",

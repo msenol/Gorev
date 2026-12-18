@@ -109,3 +109,53 @@ func TestAIConfigureStoresNothingTheProcessCannotUse(t *testing.T) {
 	assert.Nil(t, stored, "a configuration the process cannot use is not stored")
 	assert.False(t, h.aiService.IsConfiguredForProject(proje.ID))
 }
+
+// TestAIStatusReportsTheStoredConfiguration pins the status action in both languages:
+// its lines carry the same labels, so that the extension reads them; it names the
+// stored provider and model and never the key; it needs no provider registered in the
+// process; and a project without a configuration is not an error
+func TestAIStatusReportsTheStoredConfiguration(t *testing.T) {
+	env := SetupTestEnvironment(t)
+	t.Cleanup(func() { _ = env.DataManager.Kapat() })
+	h := env.Handlers
+	ctx := context.Background()
+
+	// status answers for the project it is given, and for the active one when it is
+	// given none
+	status := func(t *testing.T, params map[string]interface{}) string {
+		t.Helper()
+		params["action"] = "status"
+		result, err := h.GorevAI(params)
+		require.NoError(t, err)
+		assert.False(t, result.IsError, "the answer of the status action is not an error: %s", getResultText(result))
+		return getResultText(result)
+	}
+
+	for _, lang := range []string{"en", "tr"} {
+		t.Run(lang, func(t *testing.T) {
+			t.Setenv(i18n.LanguageEnv, lang)
+			// A project of its own: the configuration one language stores stays
+			proje, err := h.isYonetici.ProjeOlustur(ctx, "AI Projesi "+lang, "")
+			require.NoError(t, err)
+			require.NoError(t, h.isYonetici.AktifProjeAyarla(ctx, proje.ID))
+
+			// The lines are the same in every language
+			notConfigured := "Project: " + proje.ID + "\nConfigured: no"
+			assert.Equal(t, notConfigured, status(t, map[string]interface{}{"project_id": proje.ID}))
+			assert.Equal(t, notConfigured, status(t, map[string]interface{}{}))
+
+			// The configuration is stored the way configure leaves it; nothing registers
+			// the provider in the process
+			const key = "sk-or-v1-status"
+			require.NoError(t, h.isYonetici.VeriYonetici().AISAProviderKaydet(ctx, proje.ID, "openrouter", key, "openai/gpt-4o-mini", 0.7, 2000))
+			require.False(t, h.aiService.IsConfiguredForProject(proje.ID))
+
+			configured := "Project: " + proje.ID + "\nConfigured: yes\nProvider: openrouter\nModel: openai/gpt-4o-mini"
+			answer := status(t, map[string]interface{}{"project_id": proje.ID})
+			assert.Equal(t, configured, answer)
+			assert.Equal(t, configured, status(t, map[string]interface{}{}))
+			assert.NotContains(t, answer, key)
+			assert.False(t, h.aiService.IsConfiguredForProject(proje.ID), "status registers no provider")
+		})
+	}
+}

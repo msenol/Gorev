@@ -62,7 +62,7 @@ Advanced features for summaries, data management, and AI-powered operations.
 2. `gorev_suggestions` - Get AI-powered task suggestions
 3. `gorev_export` - Write the tasks of the workspace to a JSON or CSV file
 4. `gorev_import` - Read an export file into the workspace
-5. `gorev_ai` - AI operations (configure|chat|suggest|analyze|decompose|search|estimate)
+5. `gorev_ai` - AI operations (configure|chat|suggest|analyze|decompose|search|estimate|status)
 
 > **Template Aliases**: `bug`, `feature`, `research`, `refactor`, `test`, `doc`
 
@@ -920,12 +920,12 @@ are, and `warnings` names the ones that were not.
 
 #### 27. gorev_ai
 
-**Purpose**: Call an AI provider configured for a project. One tool with seven actions:
-`configure`, `chat`, `suggest`, `analyze`, `decompose`, `search` and `estimate`.
+**Purpose**: Call an AI provider configured for a project. One tool with eight actions:
+`configure`, `chat`, `suggest`, `analyze`, `decompose`, `search`, `estimate` and `status`.
 
 **Parameters**:
 
-- `action` (required): one of the seven actions
+- `action` (required): one of the eight actions
 - `project_id` (optional): the project the action works on; the active project when omitted
 - `provider` (configure): `openrouter` or `anannas`
 - `api_key` (configure): the key of the provider
@@ -962,6 +962,10 @@ are, and `warnings` names the ones that were not.
   every result. The search is recorded in the history of `gorev_search`.
 - `estimate` answers with the estimated hours of a task described by its title,
   description and tags, with the confidence and the reasoning of the model.
+- `status` answers whether the project has an AI configuration, and names its provider and
+  its model. It reads the configuration from the database: it never shows the key, it calls
+  no provider and it needs none registered in the process. A project without a
+  configuration is not an error: the answer says so.
 
 **Configuration**: `chat`, `suggest`, `analyze`, `decompose` and `estimate` need a
 configuration for the project. A process holds the configurations it registered itself,
@@ -971,6 +975,22 @@ A saved configuration the process cannot register answers with the error of the 
 and `search` goes on without it. A parameter an action needs and the request does not give
 is named in the answer. The answers follow the language of the process (`GOREV_LANG`,
 `--lang`).
+
+**Answer of a status**: a few lines whose labels are the same in every language, so that
+the VS Code extension can read them. `Project` names the project, `Configured` is `yes`
+or `no`, and a configured project adds its `Provider` and its `Model`:
+
+```text
+Project: 3f2a9c1e-5b7d-4e6f-8a9b-0c1d2e3f4a5b
+Configured: yes
+Provider: openrouter
+Model: openai/gpt-4o-mini
+```
+
+```text
+Project: 3f2a9c1e-5b7d-4e6f-8a9b-0c1d2e3f4a5b
+Configured: no
+```
 
 **Example**:
 
@@ -994,6 +1014,11 @@ is named in the answer. The answers follow the language of the process (`GOREV_L
   "action": "estimate",
   "title": "Migrate the login form to the new API",
   "tags": ["backend", "auth"]
+}
+
+// Ask whether the active project has an AI configuration
+{
+  "action": "status"
 }
 ```
 

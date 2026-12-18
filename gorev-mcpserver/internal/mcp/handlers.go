@@ -1973,7 +1973,7 @@ func (h *Handlers) CallTool(toolName string, params map[string]interface{}) (*mc
 		return h.GorevFilterProfile(params)
 	case "gorev_ide": // replaces gorev_ide_detect, gorev_ide_install, gorev_ide_uninstall, gorev_ide_status, gorev_ide_update
 		return h.IDEManage(params)
-	case "gorev_ai": // Unified AI tool with 7 actions (configure|chat|suggest|analyze|decompose|search|estimate)
+	case "gorev_ai": // Unified AI tool with 8 actions (configure|chat|suggest|analyze|decompose|search|estimate|status)
 		return h.GorevAI(params)
 
 	default:
@@ -3493,8 +3493,9 @@ func (h *Handlers) GorevSearch(params map[string]interface{}) (*mcp.CallToolResu
 }
 
 // GorevAI - Unified handler for AI-powered operations
-// Actions: configure, chat, suggest, analyze, decompose, search, estimate
-// Requires AI provider configuration to function properly
+// Actions: configure, chat, suggest, analyze, decompose, search, estimate, status
+// Requires AI provider configuration to function properly; status reports whether
+// the project has one
 func (h *Handlers) GorevAI(params map[string]interface{}) (*mcp.CallToolResult, error) {
 	action, result := h.toolAction(params, "action", constants.ValidAIActions)
 	if result != nil {
@@ -3517,6 +3518,8 @@ func (h *Handlers) GorevAI(params map[string]interface{}) (*mcp.CallToolResult, 
 		return h.GorevAISearch(params)
 	case constants.ActionEstimate:
 		return h.GorevAIEstimate(params)
+	case constants.ActionStatus:
+		return h.GorevAIStatus(params)
 	default:
 		// toolAction lets only the actions above through
 		return nil, fmt.Errorf("GorevAI: no handler for the action %q", action)
@@ -3662,6 +3665,36 @@ func (h *Handlers) GorevAIConfigure(params map[string]interface{}) (*mcp.CallToo
 		"Provider": provider,
 		"Model":    model,
 	})), nil
+}
+
+// GorevAIStatus reports whether the project has an AI configuration, and the
+// provider and the model it names. The configuration is read from the database
+// the way the next process reads it: the key is not shown, no provider is called,
+// and a project without a configuration is not an error. The lines of the answer
+// carry the same labels in every language, so that the VS Code extension reads them
+func (h *Handlers) GorevAIStatus(params map[string]interface{}) (*mcp.CallToolResult, error) {
+	lang := h.extractLanguage()
+	ctx := aiContext(lang)
+	projectID, result := h.aiProjectID(ctx, params)
+	if result != nil {
+		return result, nil
+	}
+
+	config, err := h.isYonetici.VeriYonetici().AISAProviderGetir(ctx, projectID)
+	if err != nil {
+		return aiFailure(lang, "error.aiStatusFailed", err), nil
+	}
+
+	var response strings.Builder
+	fmt.Fprint(&response, aiMessage(lang, "aiStatusProject", map[string]interface{}{"Project": projectID}))
+	if config == nil {
+		fmt.Fprint(&response, aiMessage(lang, "aiStatusNotConfigured", nil))
+		return mcp.NewToolResultText(response.String()), nil
+	}
+	fmt.Fprint(&response, aiMessage(lang, "aiStatusConfigured", nil))
+	fmt.Fprint(&response, aiMessage(lang, "aiStatusProvider", map[string]interface{}{"Provider": config.Provider}))
+	fmt.Fprint(&response, aiMessage(lang, "aiStatusModel", map[string]interface{}{"Model": config.Model}))
+	return mcp.NewToolResultText(response.String()), nil
 }
 
 // GorevAIChat - Interactive AI chat
