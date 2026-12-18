@@ -99,9 +99,11 @@ func sparkled(title string) string {
 	return "✨ " + title
 }
 
-// inDays gives the date in so many days, as the due date of a task is written
+// inDays gives the date in so many days, as the due date of a task is written. The
+// days are counted from today in UTC: a due date is the midnight of its day in UTC,
+// and the task list and the suggestions count whole days from it
 func inDays(days int) string {
-	return time.Now().AddDate(0, 0, days).Format(constants.DateFormatISO)
+	return time.Now().UTC().AddDate(0, 0, days).Format(constants.DateFormatISO)
 }
 
 // comesInOrder says whether the texts come in this order in the list

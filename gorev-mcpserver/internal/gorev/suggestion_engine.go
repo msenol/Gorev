@@ -94,7 +94,7 @@ func (se *SuggestionEngine) GetSuggestions(ctx context.Context, request Suggesti
 	}
 
 	if len(request.Types) == 0 || contains(request.Types, "deadline_risk") {
-		deadlineRisks, err := se.generateDeadlineRiskSuggestions(ctx, request)
+		deadlineRisks, err := se.generateDeadlineRiskSuggestions(ctx, startTime, request)
 		if err != nil {
 			log.Printf("Failed to generate deadline risk suggestions: error=%v", err)
 		} else {
@@ -327,8 +327,20 @@ func (se *SuggestionEngine) generateTemplateSuggestions(ctx context.Context, req
 	return suggestions, nil
 }
 
-// generateDeadlineRiskSuggestions analyzes deadline risks
-func (se *SuggestionEngine) generateDeadlineRiskSuggestions(ctx context.Context, request SuggestionRequest) ([]Suggestion, error) {
+// daysUntilDue gives how many calendar days lie between today and the due date of a
+// task: 0 for a task due today, negative once its date has passed. A due date is
+// stored as the midnight of its day in UTC, and the days are counted by date, the way
+// the quick filters of the task list count them
+func daysUntilDue(now, due time.Time) int {
+	year, month, day := now.UTC().Date()
+	today := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
+	year, month, day = due.UTC().Date()
+	dueDay := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
+	return int(dueDay.Sub(today).Hours() / 24)
+}
+
+// generateDeadlineRiskSuggestions analyzes deadline risks as of now
+func (se *SuggestionEngine) generateDeadlineRiskSuggestions(ctx context.Context, now time.Time, request SuggestionRequest) ([]Suggestion, error) {
 	var suggestions []Suggestion
 
 	// Get tasks with deadlines
@@ -337,7 +349,6 @@ func (se *SuggestionEngine) generateDeadlineRiskSuggestions(ctx context.Context,
 		return suggestions, err
 	}
 
-	now := time.Now()
 	var riskyTasks []*Gorev
 
 	for _, task := range allTasks {
@@ -345,10 +356,10 @@ func (se *SuggestionEngine) generateDeadlineRiskSuggestions(ctx context.Context,
 			continue
 		}
 
-		daysUntilDeadline := task.DueDate.Sub(now).Hours() / 24
+		daysUntilDeadline := daysUntilDue(now, *task.DueDate)
 
-		// Tasks due within 3 days are high risk
-		if daysUntilDeadline <= 3 && daysUntilDeadline > 0 {
+		// Tasks due within 3 days are high risk, the ones due today the most
+		if daysUntilDeadline >= 0 && daysUntilDeadline <= 3 {
 			riskyTasks = append(riskyTasks, task)
 		}
 
@@ -358,12 +369,12 @@ func (se *SuggestionEngine) generateDeadlineRiskSuggestions(ctx context.Context,
 				Type:        "deadline_risk",
 				Priority:    "high",
 				Title:       "Gecikmiş görev!",
-				Description: fmt.Sprintf("'%s' görevi %d gün gecikmiş", task.Title, int(-daysUntilDeadline)),
+				Description: fmt.Sprintf("'%s' görevi %d gün gecikmiş", task.Title, -daysUntilDeadline),
 				Action:      fmt.Sprintf("gorev_detay id='%s'", task.ID),
 				Context: map[string]interface{}{
 					"task_title":   task.Title,
 					"task_id":      task.ID,
-					"days_overdue": int(-daysUntilDeadline),
+					"days_overdue": -daysUntilDeadline,
 					"deadline":     task.DueDate.Format(constants.DateFormatISO),
 				},
 				Confidence: constants.ConfidenceVeryHigh,
@@ -383,7 +394,7 @@ func (se *SuggestionEngine) generateDeadlineRiskSuggestions(ctx context.Context,
 			break
 		}
 
-		daysUntil := int(task.DueDate.Sub(now).Hours() / 24)
+		daysUntil := daysUntilDue(now, *task.DueDate)
 		suggestions = append(suggestions, Suggestion{
 			Type:        "deadline_risk",
 			Priority:    "high",
