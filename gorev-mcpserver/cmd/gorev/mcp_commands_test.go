@@ -461,7 +461,7 @@ func TestMCPCommandsRefuseBadInput(t *testing.T) {
 				cmd.SetArgs([]string{"templateden_gorev_olustur", constants.ParamValues + `={baslik:"Test"}`})
 				err := cmd.Execute()
 				require.Error(t, err)
-				assert.True(t, strings.HasPrefix(err.Error(), i18n.T("error.degerlerNotJSON")+":"), err.Error())
+				assert.True(t, strings.HasPrefix(err.Error(), i18n.T("error.valuesNotJSON")+":"), err.Error())
 				var syntax *json.SyntaxError
 				assert.True(t, errors.As(err, &syntax), "the cause stays reachable: %v", err)
 			})

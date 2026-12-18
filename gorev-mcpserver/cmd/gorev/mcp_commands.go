@@ -106,13 +106,13 @@ func createMCPCallCommand() *cobra.Command {
 						key := parts[0]
 						value := parts[1]
 
-						// Special handling for degerler parameter (JSON object)
+						// The values parameter takes a JSON object
 						if key == constants.ParamValues {
-							var degerlerMap map[string]interface{}
-							if err := json.Unmarshal([]byte(value), &degerlerMap); err == nil {
-								params[key] = degerlerMap
+							var values map[string]interface{}
+							if err := json.Unmarshal([]byte(value), &values); err == nil {
+								params[key] = values
 							} else {
-								return fmt.Errorf("%s: %w", i18n.T("error.degerlerNotJSON"), err)
+								return fmt.Errorf("%s: %w", i18n.T("error.valuesNotJSON"), err)
 							}
 							continue
 						}

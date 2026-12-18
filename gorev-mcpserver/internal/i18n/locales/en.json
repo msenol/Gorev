@@ -363,7 +363,7 @@
     "templatesListFailed": "failed to list the templates",
     "templateFetchFailed": "failed to get the template",
     "templatesCreateFailed": "failed to create the templates",
-    "degerlerNotJSON": "the degerler parameter must be a valid JSON object",
+    "valuesNotJSON": "the values parameter must be a JSON object",
     "templateRequired": "a template ID or alias is required. Usage: --template=bug or --template=feature\nFor the available aliases: gorev template aliases",
     "unsupportedExportFormat": "Unsupported export format: {{.Format}}",
     "dataManagerInit": "failed to initialize the data manager",

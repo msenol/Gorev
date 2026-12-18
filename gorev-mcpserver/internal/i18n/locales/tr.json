@@ -182,7 +182,7 @@
     "templatesListFailed": "template'ler listelenemedi",
     "templateFetchFailed": "template getirilemedi",
     "templatesCreateFailed": "template'ler oluşturulamadı",
-    "degerlerNotJSON": "degerler parametresi geçerli bir JSON objesi olmalı",
+    "valuesNotJSON": "values parametresi geçerli bir JSON objesi olmalı",
     "templateRequired": "template ID'si veya alias gerekli. Kullanım: --template=bug veya --template=feature\nMevcut alias'ler için: gorev template aliases",
     "templateNotFoundId": "template bulunamadı: {{.Id}}",
     "templateNotFoundAlias": "template bulunamadı (alias): {{.Alias}}",
