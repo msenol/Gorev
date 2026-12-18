@@ -241,25 +241,30 @@ Güvenlik kontrolleriyle görev siler.
 
 ### 6. gorev_bagimlilik_ekle
 
-İki görev arasında bağımlılık oluşturur.
+İki görevi bağlar: `source_id` görevi önce tamamlanır, `target_id` görevi onu bekler.
 
 **Parametreler:**
 
-- `kaynak_id` (string, zorunlu): Kaynak görev ID'si
-- `hedef_id` (string, zorunlu): Hedef görev ID'si
-- `baglanti_tipi` (string, zorunlu): Bağlantı tipi
-  - `engelliyor`: Kaynak görev tamamlanmadan hedef görev başlayamaz
-  - `iliskili`: İlişkili görevler (bilgi amaçlı)
+- `source_id` (string, zorunlu): Önce tamamlanması gereken görevin ID'si (`bagli_gorev_id` de kabul edilir)
+- `target_id` (string, zorunlu): Bekleyen görevin ID'si (`gorev_id` de kabul edilir)
+- `connection_type` (string, isteğe bağlı): Bağlantı türü (`baglanti_tipi` de kabul edilir).
+  Şema `depends_on` (varsayılan), `related`, `iliskili` ve `blocker` türlerini sunar; yeni bir
+  bağlantı bu modelden önce yazılmış `onceki`, `bagimli` ve `blocks` türleriyle de kurulabilir.
+  Başka her tür reddedilir: araç, türü ve geçerli türleri adlandıran sunucu iletisiyle yanıt verir.
+  - `related`, `iliskili`: İki görevin ilgili olduğunu söyler, hiçbir şeyi bekletmez
+  - Diğer her tür: Kaynak görev tamamlanmadan hedef görev başlayamaz
 
-**Dairesel Bağımlılık Kontrolü:** Sistem otomatik olarak dairesel bağımlılıkları engeller
+**Denetimler:** Bir görev kendisi için ya da kendisini bekleyen bir görev için bekleyemez (dairesel
+bağımlılık); sunucunun tanımadığı bir tür kabul edilmez. Reddedilen bağlantı saklanmaz. Çalışma
+alanında bulunan bir bağlantı olduğu gibi bırakılır ve türü ne olursa olsun aynı kuralla okunur.
 
 **Örnek:**
 
 ```json
 {
-  "kaynak_id": "abc12345",
-  "hedef_id": "def67890",
-  "baglanti_tipi": "engelliyor"
+  "source_id": "abc12345",
+  "target_id": "def67890",
+  "connection_type": "blocker"
 }
 ```
 

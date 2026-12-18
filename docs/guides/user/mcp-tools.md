@@ -792,6 +792,9 @@ görevdir. `source_id` yerine `bagli_gorev_id`, `target_id` yerine `gorev_id`, `
 | `target_id` | string | ✅ | Bekleyen görevin ID'si (`gorev_id`) |
 | `connection_type` | string | - | Bağlantı türü: `depends_on` (varsayılan), `related`, `iliskili`, `blocker` (`baglanti_tipi`) |
 
+Şema bu dört türü sunar; yeni bir bağlantı bu modelden önce yazılmış üç türle de kurulabilir:
+`onceki`, `bagimli` ve `blocks`. Başka her tür reddedilir.
+
 `related` ve `iliskili` yalnızca iki görevin ilgili olduğunu söyler, hiçbir şeyi bekletmez. Diğer her
 tür, `target_id` görevini `source_id` tamamlanana kadar bekletir.
 
@@ -822,7 +825,9 @@ tür, `target_id` görevini `source_id` tamamlanana kadar bekletir.
 **Not:** Bağımlılık eklendikten sonra, bekleyen görev "devam_ediyor" durumuna geçmek için önce
 tamamlanması gereken görevin "tamamlandi" durumunda olması gerekir. Bir görev kendisi için, ya da
 kendisini bekleyen bir görev için bekleyemez: böyle bir bağlantı bir daire kapatır ve reddedilir.
-Çalışma alanında bulunan bir bağlantı ikinci kez eklenmez.
+Sunucunun tanımadığı bir tür de çağıranın hatasıdır: araç, türü ve geçerli türleri adlandıran sunucu
+iletisiyle bir araç sonucu olarak yanıt verir ve hiçbir şey saklanmaz. Çalışma alanında bulunan bir
+bağlantı ikinci kez eklenmez; türü ne olursa olsun yukarıdaki kurala göre okunur.
 
 ---
 

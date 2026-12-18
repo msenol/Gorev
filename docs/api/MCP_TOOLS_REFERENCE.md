@@ -340,23 +340,28 @@ waits for it
   `target_id`
 - `bagli_gorev_id` (required): the task that has to be completed first. The schema names it
   `source_id`
-- `baglanti_tipi` (optional): the type of the link, named `connection_type` in the schema:
-  `depends_on` (the default), `related`, `iliskili` or `blocker`
+- `baglanti_tipi` (optional): the type of the link, named `connection_type` in the schema.
+  The schema offers `depends_on` (the default), `related`, `iliskili` and `blocker`; a new
+  link can also be made with the three types written before this model, `onceki`, `bagimli`
+  and `blocks`. Any other type is refused
 
 **What a link means**: the source task (`bagli_gorev_id`) is done first and the target task
 (`gorev_id`) waits for it. A link of type `related` or `iliskili` only says that the two tasks
 have to do with each other: it holds nothing back. A link of any other type holds the target
 back, it cannot move to `devam_ediyor` until the source is `tamamlandi`. The rule is the same
 for the types written before this version (`onceki`, `bagimli`, `blocks`): only an `onceki`
-link held its target back then, now every link but a relation does.
+link held its target back then, now every link but a relation does. A link the workspace
+holds already keeps following this rule whatever its type, even one the server does not know.
 
 **Answers**: `✓ <target> now waits for <source> (<type>)`, or `✓ <source> and <target> are
 linked (<type>)` for a relation
 
-**Errors**: a task that would wait for itself; a link that would close a circle, in which no
-task could be started (a relation is not followed when a circle is looked for); a task the
-workspace does not have. Nothing is stored. A link the workspace holds already is left as it
-is and answers like the first time.
+**Errors**: a type the server does not know, with the message of the server naming the type
+and the ones a link can be made with; a task that would wait for itself; a link that would
+close a circle, in which no task could be started (a relation is not followed when a circle is
+looked for); a task the workspace does not have. Each is the mistake of the caller, the tool
+answers it as a tool result and nothing is stored. A link the workspace holds already is left
+as it is and answers like the first time.
 
 **Example**:
 
@@ -902,9 +907,9 @@ The AI interactions of the file (see `include_ai_context` of `gorev_export`) are
 the tasks the import creates, with their timestamps. A task that exists already keeps its
 own, whatever the resolution of its conflict, so that a file can be imported again.
 
-The links of the file go through the checks of `gorev_bagimlilik_ekle`: one that would make
-a task wait for itself, or for a task that waits for it, is not imported while the others
-are, and `warnings` names the ones that were not.
+The links of the file go through the checks of `gorev_bagimlilik_ekle`: one of a type the
+server does not know, or that would make a task wait for itself or for a task that waits for
+it, is not imported while the others are, and `warnings` names the ones that were not.
 
 **Example**:
 

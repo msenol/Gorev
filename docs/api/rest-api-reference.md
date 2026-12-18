@@ -839,6 +839,11 @@ to `devam_ediyor` until the source is `tamamlandi`. `dependency_count`,
 `uncompleted_dependency_count`, `dependent_on_this_count` and `bagimliliklar` are about these
 links only.
 
+A new link can be made with `depends_on`, `related`, `iliskili` or `blocker`, and with the
+three types written before this model, `onceki`, `bagimli` and `blocks`. Any other type is
+refused. A link the workspace holds already keeps following the rule above whatever its type,
+even one the server does not know.
+
 #### POST `/api/v1/tasks/:id/dependencies`
 
 Make the task `:id` wait for the task `kaynak_id`.
@@ -864,9 +869,10 @@ Make the task `:id` wait for the task `kaynak_id`.
 { "success": true, "message": "Dependency added successfully" }
 ```
 
-**Errors:** `400` when `kaynak_id` is missing, when the task would wait for itself or when
-the link would close a circle, in which no task could be started; `404` when one of the tasks
-does not exist. A link the workspace holds already is left as it is.
+**Errors:** `400` when `kaynak_id` is missing, when `baglanti_tipi` is a type the server does
+not know (the message names the type and the valid ones), when the task would wait for itself
+or when the link would close a circle, in which no task could be started; `404` when one of
+the tasks does not exist. A link the workspace holds already is left as it is.
 
 #### GET `/api/v1/tasks/:id/dependencies`
 
