@@ -607,35 +607,61 @@ type satirTara interface {
 	Scan(dest ...interface{}) error
 }
 
-// gorevTara reads the task from a row that holds gorevSutunlari. The tags and the name of
-// the project are not read here
-func gorevTara(satir satirTara) (*Gorev, error) {
-	gorev := &Gorev{}
-	var projeID, parentID sql.NullString
+// gorevDegerleri holds the columns of a task row as a query hands them out. Every one
+// of them is nullable, since the task of a LEFT JOIN is a row of NULLs when it is gone
+type gorevDegerleri struct {
+	id, title, description, status, priority, projeID, parentID sql.NullString
+	createdAt, updatedAt, dueDate                               sql.NullTime
+}
 
-	if err := satir.Scan(
-		&gorev.ID,
-		&gorev.Title,
-		&gorev.Description,
-		&gorev.Status,
-		&gorev.Priority,
-		&projeID,
-		&parentID,
-		&gorev.CreatedAt,
-		&gorev.UpdatedAt,
-		&gorev.DueDate,
-	); err != nil {
+// taramaHedefleri is where the columns of a task row are read, in the order of
+// gorevSutunlari
+func (d *gorevDegerleri) taramaHedefleri() []interface{} {
+	return []interface{}{
+		&d.id, &d.title, &d.description, &d.status, &d.priority,
+		&d.projeID, &d.parentID, &d.createdAt, &d.updatedAt, &d.dueDate,
+	}
+}
+
+// gorev is the task of the row, or nil when the row holds no task: its ID is NULL, as
+// the task of a LEFT JOIN is when it is gone. The tags and the name of the project are
+// not read here
+func (d gorevDegerleri) gorev() *Gorev {
+	if !d.id.Valid {
+		return nil
+	}
+
+	gorev := &Gorev{
+		ID:          d.id.String,
+		Title:       d.title.String,
+		Description: d.description.String,
+		Status:      d.status.String,
+		Priority:    d.priority.String,
+		CreatedAt:   d.createdAt.Time,
+		UpdatedAt:   d.updatedAt.Time,
+	}
+	if d.projeID.Valid {
+		gorev.ProjeID = d.projeID.String
+	}
+	if d.parentID.Valid {
+		gorev.ParentID = d.parentID.String
+	}
+	if d.dueDate.Valid {
+		sonTarih := d.dueDate.Time
+		gorev.DueDate = &sonTarih
+	}
+
+	return gorev
+}
+
+// gorevTara reads the task from a row that holds gorevSutunlari, as a query of tasks
+// answers it. The tags and the name of the project are not read here
+func gorevTara(satir satirTara) (*Gorev, error) {
+	var degerler gorevDegerleri
+	if err := satir.Scan(degerler.taramaHedefleri()...); err != nil {
 		return nil, err
 	}
-
-	if projeID.Valid {
-		gorev.ProjeID = projeID.String
-	}
-	if parentID.Valid {
-		gorev.ParentID = parentID.String
-	}
-
-	return gorev, nil
+	return degerler.gorev(), nil
 }
 
 func (vy *VeriYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, error) {
@@ -1231,6 +1257,39 @@ func (vy *VeriYonetici) BaglantilariGetir(ctx context.Context, gorevID string) (
 	return vy.baglantilarSorgusu(`SELECT id, source_id, target_id, connection_type FROM baglantilar WHERE source_id = ? OR target_id = ?`, gorevID, gorevID)
 }
 
+// BaglantilariGorevlerleGetir lists the links of a task, those it is the source of and
+// those it is the target of, with the tasks at both ends read in the same query. A link
+// whose task is gone is answered too, with nil at that end: the caller decides what to
+// do with it
+func (vy *VeriYonetici) BaglantilariGorevlerleGetir(ctx context.Context, gorevID string) ([]*BaglantiDetay, error) {
+	sorgu := `SELECT b.id, b.source_id, b.target_id, b.connection_type,
+		` + onekliGorevSutunlari("kaynak.") + `, ` + onekliGorevSutunlari("hedef.") + `
+		FROM baglantilar b
+		LEFT JOIN gorevler kaynak ON kaynak.id = b.source_id
+		LEFT JOIN gorevler hedef ON hedef.id = b.target_id
+		WHERE b.source_id = ? OR b.target_id = ?`
+
+	rows, err := vy.db.Query(sorgu, gorevID, gorevID)
+	if err != nil {
+		return nil, fmt.Errorf("the links of task %s: %w", gorevID, err)
+	}
+	defer releaseCursor(rows)
+
+	var baglantilar []*BaglantiDetay
+	for rows.Next() {
+		detay := &BaglantiDetay{}
+		var kaynak, hedef gorevDegerleri
+		taranacak := append(append(detay.taramaHedefleri(), kaynak.taramaHedefleri()...), hedef.taramaHedefleri()...)
+		if err := rows.Scan(taranacak...); err != nil {
+			return nil, err
+		}
+		detay.Kaynak, detay.Hedef = kaynak.gorev(), hedef.gorev()
+		baglantilar = append(baglantilar, detay)
+	}
+
+	return baglantilar, rows.Err()
+}
+
 // EngelleyenBaglantilar lists every link of the workspace that holds its target back: a
 // walk that looks for a circle follows them
 func (vy *VeriYonetici) EngelleyenBaglantilar(ctx context.Context) ([]*Baglanti, error) {
@@ -1249,7 +1308,7 @@ func (vy *VeriYonetici) baglantilarSorgusu(sorgu string, args ...interface{}) ([
 	var baglantilar []*Baglanti
 	for rows.Next() {
 		b := &Baglanti{}
-		if err := rows.Scan(&b.ID, &b.SourceID, &b.TargetID, &b.ConnectionType); err != nil {
+		if err := rows.Scan(b.taramaHedefleri()...); err != nil {
 			return nil, err
 		}
 		baglantilar = append(baglantilar, b)

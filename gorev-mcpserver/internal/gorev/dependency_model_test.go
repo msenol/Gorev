@@ -2,6 +2,7 @@ package gorev_test
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
+	testinghelpers "github.com/msenol/gorev/internal/testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -51,6 +53,67 @@ func yeniBaglantiAlani(t *testing.T) baglantiAlani {
 	}
 
 	return alan
+}
+
+// TestTheLinksOfATaskComeWithTheirTasks checks that the links of a task are answered
+// with the tasks at their ends from one query: the ID, the title and the status of the
+// source and of the target, whichever end the task is, with a relation among them, and
+// a link whose task is gone with nil at that end
+func TestTheLinksOfATaskComeWithTheirTasks(t *testing.T) {
+	ctx := context.Background()
+	vy := newImportTestVeriYonetici(t)
+	iy := gorev.YeniIsYonetici(vy)
+	sekil := testinghelpers.SeedLinksOfATask(t, vy, iy)
+
+	// The status of an end is the one its task has at the time of the read
+	require.NoError(t, iy.GorevDurumGuncelle(ctx, sekil.Son.ID, constants.TaskStatusCompleted))
+
+	baglantilar, err := vy.BaglantilariGorevlerleGetir(ctx, sekil.Orta.ID)
+	require.NoError(t, err)
+	require.Len(t, baglantilar, 4)
+
+	// Each link by its source, its target and its type
+	uzerinden := map[string]*gorev.BaglantiDetay{}
+	for _, detay := range baglantilar {
+		uzerinden[fmt.Sprintf("%s>%s:%s", detay.SourceID, detay.TargetID, detay.ConnectionType)] = detay
+	}
+
+	// The task waits for the first one: the first one is the source, the task the target
+	beklenen := uzerinden[sekil.Onceki.ID+">"+sekil.Orta.ID+":"+constants.DependencyTypeDependsOn]
+	require.NotNil(t, beklenen)
+	assert.Equal(t, sekil.Onceki.ID, beklenen.Kaynak.ID)
+	assert.Equal(t, sekil.Onceki.Title, beklenen.Kaynak.Title)
+	assert.Equal(t, constants.TaskStatusPending, beklenen.Kaynak.Status)
+	assert.Equal(t, sekil.Orta.ID, beklenen.Hedef.ID)
+	assert.Equal(t, sekil.Orta.Title, beklenen.Hedef.Title)
+
+	// The last task waits for it, and is completed by now
+	bekleyen := uzerinden[sekil.Orta.ID+">"+sekil.Son.ID+":"+constants.DependencyTypeBlocker]
+	require.NotNil(t, bekleyen)
+	assert.Equal(t, sekil.Orta.ID, bekleyen.Kaynak.ID)
+	assert.Equal(t, sekil.Son.ID, bekleyen.Hedef.ID)
+	assert.Equal(t, sekil.Son.Title, bekleyen.Hedef.Title)
+	assert.Equal(t, constants.TaskStatusCompleted, bekleyen.Hedef.Status)
+
+	// A relation is a link too, with both tasks
+	iliski := uzerinden[sekil.Onceki.ID+">"+sekil.Orta.ID+":"+constants.DependencyTypeRelated]
+	require.NotNil(t, iliski)
+	assert.Equal(t, sekil.Onceki.ID, iliski.Kaynak.ID)
+	assert.Equal(t, sekil.Orta.ID, iliski.Hedef.ID)
+
+	// The link to the task that is gone is answered, with nothing at that end
+	giden := uzerinden[sekil.Orta.ID+">"+sekil.Giden.ID+":onceki"]
+	require.NotNil(t, giden)
+	assert.Equal(t, sekil.Orta.ID, giden.Kaynak.ID)
+	assert.Nil(t, giden.Hedef)
+	assert.True(t, giden.BekletirMi())
+
+	// A task without a link has none
+	yalniz := &gorev.Gorev{ID: "yalniz", Title: "Yalnız görev", Status: constants.TaskStatusPending, Priority: constants.PriorityMedium, CreatedAt: time.Now(), UpdatedAt: time.Now()}
+	require.NoError(t, vy.GorevKaydet(ctx, yalniz))
+	baglantilar, err = vy.BaglantilariGorevlerleGetir(ctx, yalniz.ID)
+	require.NoError(t, err)
+	assert.Empty(t, baglantilar)
 }
 
 func TestALinkHoldsItsTargetBackUntilItsSourceIsCompleted(t *testing.T) {

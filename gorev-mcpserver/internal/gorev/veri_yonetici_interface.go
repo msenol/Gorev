@@ -25,6 +25,7 @@ type VeriYoneticiInterface interface {
 	BaglantiEkleYoksa(ctx context.Context, baglanti *Baglanti) error
 	BaglantiSil(ctx context.Context, kaynakID, hedefID string) error
 	BaglantilariGetir(ctx context.Context, gorevID string) ([]*Baglanti, error)
+	BaglantilariGorevlerleGetir(ctx context.Context, gorevID string) ([]*BaglantiDetay, error)
 	EngelleyenBaglantilar(ctx context.Context) ([]*Baglanti, error)
 	BulkBagimlilikSayilariGetir(gorevIDs []string) (map[string]int, error)
 	BulkTamamlanmamiaBagimlilikSayilariGetir(gorevIDs []string) (map[string]int, error)

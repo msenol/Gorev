@@ -507,10 +507,6 @@ func (iy *IsYonetici) baglantiGrafigiYukle(ctx context.Context) (baglantiGrafigi
 	return grafik, nil
 }
 
-func (iy *IsYonetici) GorevBaglantilariGetir(ctx context.Context, gorevID string) ([]*Baglanti, error) {
-	return iy.veriYonetici.BaglantilariGetir(ctx, gorevID)
-}
-
 // GorevBagimliMi says whether a task can be started: every task it waits for is completed.
 // The second value lists the ones that are not. A link whose source task is gone is not
 // waited for.

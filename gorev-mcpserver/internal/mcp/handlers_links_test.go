@@ -1,0 +1,84 @@
+package mcp
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/msenol/gorev/internal/constants"
+	"github.com/msenol/gorev/internal/gorev"
+	"github.com/msenol/gorev/internal/i18n"
+	testinghelpers "github.com/msenol/gorev/internal/testing"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// bolumOf returns the part of a text that follows a header, up to the next header of
+// the same level, or "" when the text has no such header
+func bolumOf(metin, baslik string) string {
+	_, kalan, found := strings.Cut(metin, baslik)
+	if !found {
+		return ""
+	}
+	if son := strings.Index(kalan, "\n### "); son >= 0 {
+		return kalan[:son]
+	}
+	return kalan
+}
+
+// TestGorevDetayListsTheLinksOfATaskWithTheirTasks checks the listing under the
+// dependencies header of gorev_detay: the tasks this one waits for, the tasks waiting
+// for it and the related tasks, and a task that is gone not listed. The links are read
+// once with the tasks at their ends: no task is read per link
+func TestGorevDetayListsTheLinksOfATaskWithTheirTasks(t *testing.T) {
+	require.NoError(t, i18n.Initialize())
+	require.NoError(t, i18n.SetLanguage("en"))
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
+
+	vy, cleanup := testinghelpers.SetupTestDatabase(t, &testinghelpers.TestDatabaseConfig{
+		UseTempFile:    true,
+		MigrationsPath: constants.TestMigrationsPathMCP,
+	})
+	t.Cleanup(cleanup)
+
+	sayan := &testinghelpers.SayanVeriYonetici{VeriYoneticiInterface: vy}
+	iy := gorev.YeniIsYonetici(sayan)
+	sekil := testinghelpers.SeedLinksOfATask(t, vy, iy)
+
+	// The status of an end is the one its task has at the time of the read
+	require.NoError(t, iy.GorevDurumGuncelle(context.Background(), sekil.Son.ID, constants.TaskStatusCompleted))
+
+	handlers := YeniHandlers(iy)
+	t.Cleanup(func() { require.NoError(t, handlers.Close()) })
+
+	sayan.Sifirla()
+	result, err := handlers.GorevDetay(map[string]interface{}{"id": sekil.Orta.ID})
+	require.NoError(t, err)
+	assert.False(t, result.IsError)
+	metin := getResultText(result)
+
+	// The task waits for the first one, which is not completed
+	bekleyenler := bolumOf(metin, i18n.TWithLang("en", "headers.waitingTasks", nil))
+	require.NotEmpty(t, bekleyenler)
+	assert.Contains(t, bekleyenler, constants.EmojiStatusPending+" - "+sekil.Onceki.Title+" (`"+sekil.Onceki.Status+"`)")
+	assert.NotContains(t, bekleyenler, sekil.Son.Title)
+
+	// The completed last task is among the tasks waiting for it
+	bagimlilar := bolumOf(metin, i18n.TWithLang("en", "headers.dependentTasks", nil))
+	require.NotEmpty(t, bagimlilar)
+	assert.Contains(t, bagimlilar, "- "+sekil.Son.Title+" (`"+constants.TaskStatusCompleted+"`)")
+	assert.NotContains(t, bagimlilar, sekil.Onceki.Title)
+
+	// The relation names the first task a second time, under its own header
+	iliskililer := bolumOf(metin, i18n.TWithLang("en", "headers.relatedTasks", nil))
+	require.NotEmpty(t, iliskililer)
+	assert.Contains(t, iliskililer, "- "+sekil.Onceki.Title+" (`"+sekil.Onceki.Status+"`)")
+
+	// The task that is gone is not listed
+	assert.NotContains(t, metin, sekil.Giden.Title)
+
+	// The task is read once for its details and once more for the record of the view,
+	// and its links once with the tasks at their ends
+	assert.Equal(t, 2, sayan.TaskReads, "no task is read per link")
+	assert.Equal(t, 1, sayan.LinksWithTasksReads)
+}

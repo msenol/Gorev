@@ -863,7 +863,7 @@ func (h *Handlers) GorevDetay(params map[string]interface{}) (*mcp.CallToolResul
 	// Bağımlılıkları ekle - Her zaman göster
 	metin += "\n\n" + i18n.TWithLang(lang, "headers.dependencies") + "\n"
 
-	baglantilar, err := h.isYonetici.GorevBaglantilariGetir(ctx, gorev.ID)
+	baglantilar, err := h.isYonetici.VeriYonetici().BaglantilariGorevlerleGetir(ctx, gorev.ID)
 	if err != nil {
 		metin += i18n.TWithLang(lang, "messages.dependenciesNotAvailable") + "\n"
 	} else if len(baglantilar) == 0 {
@@ -875,8 +875,11 @@ func (h *Handlers) GorevDetay(params map[string]interface{}) (*mcp.CallToolResul
 		var oncekiler, sonrakiler, iliskililer []string
 
 		for _, b := range baglantilar {
-			diger, err := h.isYonetici.GorevGetir(ctx, b.DigerTarafi(gorev.ID))
-			if err != nil {
+			diger := b.Kaynak
+			if b.SourceID == gorev.ID {
+				diger = b.Hedef
+			}
+			if diger == nil {
 				continue
 			}
 			satir := fmt.Sprintf("- %s (`%s`)", diger.Title, diger.Status)

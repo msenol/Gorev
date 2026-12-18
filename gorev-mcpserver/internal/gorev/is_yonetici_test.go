@@ -826,6 +826,19 @@ func (m *MockVeriYonetici) BaglantilariGetir(ctx context.Context, gorevID string
 	return result, nil
 }
 
+func (m *MockVeriYonetici) BaglantilariGorevlerleGetir(ctx context.Context, gorevID string) ([]*BaglantiDetay, error) {
+	baglantilar, err := m.BaglantilariGetir(ctx, gorevID)
+	if err != nil {
+		return nil, err
+	}
+
+	var result []*BaglantiDetay
+	for _, b := range baglantilar {
+		result = append(result, &BaglantiDetay{Baglanti: *b, Kaynak: m.gorevler[b.SourceID], Hedef: m.gorevler[b.TargetID]})
+	}
+	return result, nil
+}
+
 func (m *MockVeriYonetici) EngelleyenBaglantilar(ctx context.Context) ([]*Baglanti, error) {
 	var result []*Baglanti
 	for _, b := range m.baglantilar {

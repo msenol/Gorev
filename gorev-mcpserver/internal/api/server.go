@@ -303,7 +303,7 @@ func (s *APIServer) getTask(c *fiber.Ctx) error {
 	}
 
 	// Load the tasks that wait for this one (for VS Code extension task detail panel)
-	baglantilari, err := iy.VeriYonetici().BaglantilariGetir(ctx, task.ID)
+	baglantilari, err := iy.VeriYonetici().BaglantilariGorevlerleGetir(ctx, task.ID)
 	if err == nil {
 		bagimliliklar := make([]gorev.Bagimlilik, 0, len(baglantilari))
 		for _, b := range baglantilari {
@@ -317,10 +317,9 @@ func (s *APIServer) getTask(c *fiber.Ctx) error {
 				HedefID:     b.TargetID,
 				BaglantiTip: b.ConnectionType,
 			}
-			// Get target task info for display
-			if targetTask, err := iy.VeriYonetici().GorevGetir(ctx, b.TargetID); err == nil {
-				dep.HedefBaslik = targetTask.Title
-				dep.HedefDurum = targetTask.Status
+			if b.Hedef != nil {
+				dep.HedefBaslik = b.Hedef.Title
+				dep.HedefDurum = b.Hedef.Status
 			}
 			bagimliliklar = append(bagimliliklar, dep)
 		}
@@ -1027,8 +1026,8 @@ func (s *APIServer) getDependencies(c *fiber.Ctx) error {
 	iy := s.getIsYoneticiFromContext(c)
 	ctx := s.getContextFromRequest(c)
 
-	// Get all connections for this task
-	baglantilari, err := iy.VeriYonetici().BaglantilariGetir(ctx, taskID)
+	// Get all connections for this task, with the tasks at their ends
+	baglantilari, err := iy.VeriYonetici().BaglantilariGorevlerleGetir(ctx, taskID)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to get dependencies for task %s: %v", taskID, err))
 	}
@@ -1052,16 +1051,13 @@ func (s *APIServer) getDependencies(c *fiber.Ctx) error {
 			ConnectionType: b.ConnectionType,
 		}
 
-		// Get source task info
-		if sourceTask, err := iy.VeriYonetici().GorevGetir(ctx, b.SourceID); err == nil {
-			dep.SourceTitle = sourceTask.Title
-			dep.SourceStatus = sourceTask.Status
+		if b.Kaynak != nil {
+			dep.SourceTitle = b.Kaynak.Title
+			dep.SourceStatus = b.Kaynak.Status
 		}
-
-		// Get target task info
-		if targetTask, err := iy.VeriYonetici().GorevGetir(ctx, b.TargetID); err == nil {
-			dep.TargetTitle = targetTask.Title
-			dep.TargetStatus = targetTask.Status
+		if b.Hedef != nil {
+			dep.TargetTitle = b.Hedef.Title
+			dep.TargetStatus = b.Hedef.Status
 		}
 
 		dependencies = append(dependencies, dep)

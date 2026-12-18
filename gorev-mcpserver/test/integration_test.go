@@ -534,7 +534,7 @@ func TestGorevBagimlilikEkle(t *testing.T) {
 	assert.Contains(t, text, constants.DependencyTypeBlocker)
 
 	// Bağımlılığı doğrula
-	baglantilar, err := isYonetici.GorevBaglantilariGetir(context.Background(), gorev1.ID)
+	baglantilar, err := isYonetici.VeriYonetici().BaglantilariGetir(context.Background(), gorev1.ID)
 	require.NoError(t, err)
 	assert.Len(t, baglantilar, 1)
 	assert.Equal(t, gorev1.ID, baglantilar[0].SourceID)

@@ -1389,7 +1389,7 @@ func TestGorevBagimlilikEkle_EdgeCases(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.False(t, result.IsError)
-	baglantilar, err := handlers.isYonetici.GorevBaglantilariGetir(context.Background(), task1ID)
+	baglantilar, err := handlers.isYonetici.VeriYonetici().BaglantilariGetir(context.Background(), task1ID)
 	require.NoError(t, err)
 	require.Len(t, baglantilar, 1)
 
@@ -1422,7 +1422,7 @@ func TestGorevBagimlilikEkle_EdgeCases(t *testing.T) {
 		require.NoError(t, err)
 		assert.False(t, result.IsError)
 	}
-	baglantilar, err = handlers.isYonetici.GorevBaglantilariGetir(context.Background(), task3ID)
+	baglantilar, err = handlers.isYonetici.VeriYonetici().BaglantilariGetir(context.Background(), task3ID)
 	require.NoError(t, err)
 	var baglantiMetinleri []string
 	for _, baglanti := range baglantilar {
@@ -1464,7 +1464,7 @@ func TestGorevBagimlilikEkle_RefusesATypeTheServerDoesNotKnow(t *testing.T) {
 	assert.True(t, result.IsError)
 	assert.Equal(t, "invalid dependency type: relted. Valid types: "+strings.Join(constants.KnownDependencyTypes(), ", "), getResultText(result))
 
-	baglantilar, err := handlers.isYonetici.GorevBaglantilariGetir(ctx, task2ID)
+	baglantilar, err := handlers.isYonetici.VeriYonetici().BaglantilariGetir(ctx, task2ID)
 	require.NoError(t, err)
 	assert.Empty(t, baglantilar, "nothing is stored")
 
@@ -1478,7 +1478,7 @@ func TestGorevBagimlilikEkle_RefusesATypeTheServerDoesNotKnow(t *testing.T) {
 		require.NoError(t, err)
 		assert.False(t, result.IsError, tip)
 	}
-	baglantilar, err = handlers.isYonetici.GorevBaglantilariGetir(ctx, task3ID)
+	baglantilar, err = handlers.isYonetici.VeriYonetici().BaglantilariGetir(ctx, task3ID)
 	require.NoError(t, err)
 	var tipler []string
 	for _, baglanti := range baglantilar {

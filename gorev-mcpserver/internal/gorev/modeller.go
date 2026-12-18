@@ -84,13 +84,19 @@ func (b *Baglanti) BekletirMi() bool {
 	return !constants.IsRelationDependency(b.ConnectionType)
 }
 
-// DigerTarafi returns the task of the link that is not the given one. The given task
-// has to be at one end of the link
-func (b *Baglanti) DigerTarafi(gorevID string) string {
-	if b.SourceID == gorevID {
-		return b.TargetID
-	}
-	return b.SourceID
+// taramaHedefleri is where the columns of a link are read, in the order the queries of
+// the links select them
+func (b *Baglanti) taramaHedefleri() []interface{} {
+	return []interface{}{&b.ID, &b.SourceID, &b.TargetID, &b.ConnectionType}
+}
+
+// BaglantiDetay is a link with the tasks at its two ends, as VeriYonetici.
+// BaglantilariGorevlerleGetir answers it. The tasks are read without their tags. A task
+// that is gone is nil
+type BaglantiDetay struct {
+	Baglanti
+	Kaynak *Gorev // the task that is done first
+	Hedef  *Gorev // the task that waits
 }
 
 // GorevTemplate görev oluşturma şablonu (task creation template). Its Fields and
