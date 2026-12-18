@@ -555,6 +555,7 @@
   "taskDetail.activity": "Activity",
   "taskDetail.duplicateTask": "Duplicate",
   "taskDetail.thisDependsOn": "This task depends on:",
+  "taskDetail.dependentTask": "{0} task",
   "taskDetail.dependentTasks": "{0} tasks",
   "taskDetail.incompleteCount": "{0} incomplete",
   "taskDetail.allCompleted": "All completed",

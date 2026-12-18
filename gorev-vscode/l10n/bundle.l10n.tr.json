@@ -555,6 +555,7 @@
   "taskDetail.activity": "Aktivite",
   "taskDetail.duplicateTask": "Kopyala",
   "taskDetail.thisDependsOn": "Bu görev bağımlı:",
+  "taskDetail.dependentTask": "{0} görev",
   "taskDetail.dependentTasks": "{0} görev",
   "taskDetail.incompleteCount": "{0} tamamlanmamış",
   "taskDetail.allCompleted": "Tümü tamamlanmış",

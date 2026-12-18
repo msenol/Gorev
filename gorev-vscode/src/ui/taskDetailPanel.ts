@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { t } from '../utils/l10n';
 import { dueDateBucket } from '../utils/date';
+import { escapeHtml } from '../utils/html';
 import { ApiClient } from '../api/client';
 import { Gorev, GorevDurum, GorevOncelik, GorevHiyerarsi } from '../models/gorev';
 import { Logger } from '../utils/logger';
@@ -319,7 +320,7 @@ export class TaskDetailPanel {
                             <span>${this.getStatusLabel()}</span>
                         </div>
                         <h1 class="task-title">
-                            <span contenteditable="true" id="taskTitle">${this.escapeHtml(this.task.baslik)}</span>
+                            <span contenteditable="true" id="taskTitle">${escapeHtml(this.task.baslik)}</span>
                         </h1>
                         <div class="task-meta">
                             <span class="priority-badge priority-${this.task.oncelik.toLowerCase()}">
@@ -431,7 +432,7 @@ export class TaskDetailPanel {
                         </div>
                         <div class="editor-container" id="editorContainer">
                             <div class="editor-pane">
-                                <textarea id="descriptionEditor" class="editor-content" placeholder="${t('taskDetail.writeSomething')}">${this.escapeHtml(this.task.aciklama || '')}</textarea>
+                                <textarea id="descriptionEditor" class="editor-content" placeholder="${t('taskDetail.writeSomething')}">${escapeHtml(this.task.aciklama || '')}</textarea>
                             </div>
                             <div class="preview-pane" id="previewPane" style="display: none;">
                                 <div id="descriptionPreview" class="preview-content"></div>
@@ -450,8 +451,8 @@ export class TaskDetailPanel {
                                 .map(
                                   (tag: { id: string; isim: string }) => `
                                 <span class="tag">
-                                    <span class="tag-text">${this.escapeHtml(tag.isim)}</span>
-                                    <button class="tag-remove" data-tag="${this.escapeHtml(tag.isim)}">
+                                    <span class="tag-text">${escapeHtml(tag.isim)}</span>
+                                    <button class="tag-remove" data-tag="${escapeHtml(tag.isim)}">
                                         <i class="codicon codicon-close"></i>
                                     </button>
                                 </span>
@@ -525,7 +526,7 @@ export class TaskDetailPanel {
         // Handle title editing
         document.getElementById('taskTitle').addEventListener('blur', function() {
             const newTitle = this.textContent.trim();
-            if (newTitle !== '${this.escapeHtml(this.task.baslik)}') {
+            if (newTitle !== '${escapeHtml(this.task.baslik)}') {
                 vscode.postMessage({
                     command: 'updateTitle',
                     title: newTitle
@@ -994,7 +995,7 @@ export class TaskDetailPanel {
     const projectName = this.task.proje_id
       ? t('taskDetail.breadcrumbProject', this.task.proje_id)
       : t('taskDetail.breadcrumbProjects');
-    breadcrumbHtml += `<a href="#" class="breadcrumb-item">${this.escapeHtml(projectName)}</a>`;
+    breadcrumbHtml += `<a href="#" class="breadcrumb-item">${escapeHtml(projectName)}</a>`;
 
     // Add parent task chain if available from hierarchy info
     if (
@@ -1005,7 +1006,7 @@ export class TaskDetailPanel {
       for (const parentTask of this.hierarchyInfo.parent_tasks) {
         breadcrumbHtml += `
                     <i class="codicon codicon-chevron-right"></i>
-                    <a href="#" class="breadcrumb-item">${this.escapeHtml(parentTask.baslik)}</a>`;
+                    <a href="#" class="breadcrumb-item">${escapeHtml(parentTask.baslik)}</a>`;
       }
     } else if (this.task.parent_id) {
       // Fallback: indicate there's a parent but we don't have full hierarchy
@@ -1017,7 +1018,7 @@ export class TaskDetailPanel {
     // Current task
     breadcrumbHtml += `
             <i class="codicon codicon-chevron-right"></i>
-            <span class="breadcrumb-current">${this.escapeHtml(this.task.baslik)}</span>
+            <span class="breadcrumb-current">${escapeHtml(this.task.baslik)}</span>
         </div>`;
 
     return breadcrumbHtml;
@@ -1152,7 +1153,7 @@ export class TaskDetailPanel {
                     <div class="tree-item parent" ${indent}>
                         <span class="tree-icon"><i class="codicon codicon-chevron-down"></i></span>
                         <span class="tree-content" onclick="vscode.postMessage({command: 'openTask', taskId: '${parent.id}'})">
-                            <i class="codicon codicon-symbol-class"></i> ${this.escapeHtml(parent.baslik)}
+                            <i class="codicon codicon-symbol-class"></i> ${escapeHtml(parent.baslik)}
                         </span>
                     </div>
                 `;
@@ -1178,7 +1179,7 @@ export class TaskDetailPanel {
             <div class="tree-item ${this.task.parent_id ? 'child' : ''} current" ${currentIndent}>
                 <span class="tree-icon"></span>
                 <span class="tree-content">
-                    <i class="codicon codicon-circle-filled"></i> ${this.escapeHtml(this.task.baslik)}
+                    <i class="codicon codicon-circle-filled"></i> ${escapeHtml(this.task.baslik)}
                     <span class="tree-badge">${t('taskDetail.currentTask')}</span>
                 </span>
             </div>
@@ -1242,7 +1243,7 @@ export class TaskDetailPanel {
                         ${hasChildren ? '<i class="codicon codicon-chevron-right"></i>' : ''}
                     </span>
                     <span class="tree-content">
-                        <i class="codicon codicon-symbol-method"></i> ${this.escapeHtml(subtask.baslik)}
+                        <i class="codicon codicon-symbol-method"></i> ${escapeHtml(subtask.baslik)}
                         <span class="tree-status ${statusClass}">${statusIcon}</span>
                     </span>
                 </div>
@@ -1318,7 +1319,7 @@ export class TaskDetailPanel {
                         <div class="stat-item">
                             <i class="codicon codicon-arrow-right"></i>
                             <span class="stat-label">${t('taskDetail.thisDependsOn')}</span>
-                            <span class="stat-value">${t('taskDetail.dependentTasks', this.task.bagimli_gorev_sayisi.toString())}</span>
+                            <span class="stat-value">${this.dependentTasksLabel(this.task.bagimli_gorev_sayisi)}</span>
                             ${
                               this.task.tamamlanmamis_bagimlilik_sayisi
                                 ? `
@@ -1339,7 +1340,7 @@ export class TaskDetailPanel {
                         <div class="stat-item">
                             <i class="codicon codicon-arrow-left"></i>
                             <span class="stat-label">${t('taskDetail.dependsOnThis')}</span>
-                            <span class="stat-value">${t('taskDetail.dependentTasks', this.task.bu_goreve_bagimli_sayisi.toString())}</span>
+                            <span class="stat-value">${this.dependentTasksLabel(this.task.bu_goreve_bagimli_sayisi)}</span>
                         </div>
                     `
                         : ''
@@ -1368,7 +1369,7 @@ export class TaskDetailPanel {
                             <span class="dep-status ${this.getDepStatusClass(dep.hedef_durum || 'beklemede')}">
                                 <i class="codicon ${this.getDepStatusIcon(dep.hedef_durum || 'beklemede')}"></i>
                             </span>
-                            <span class="dep-title">${this.escapeHtml(dep.hedef_baslik || t('taskDetail.task'))}</span>
+                            <span class="dep-title">${escapeHtml(dep.hedef_baslik || t('taskDetail.task'))}</span>
                             <button class="link-button" onclick="vscode.postMessage({command: 'openTask', taskId: '${dep.hedef_id}'})" title="${t('taskDetail.openTask')}">
                                 <i class="codicon codicon-arrow-right"></i>
                             </button>
@@ -1388,6 +1389,13 @@ export class TaskDetailPanel {
         `;
 
     return html;
+  }
+
+  /** How many tasks a dependency line counts: one task, or a number of them */
+  private dependentTasksLabel(count: number): string {
+    return count === 1
+      ? t('taskDetail.dependentTask', '1')
+      : t('taskDetail.dependentTasks', count.toString());
   }
 
   private getDepStatusClass(durum: string): string {
@@ -1465,44 +1473,6 @@ export class TaskDetailPanel {
     }
 
     return html;
-  }
-
-  private renderDependencyGraph(): string {
-    // Simple dependency visualization
-    return `
-            <svg class="dep-graph" viewBox="0 0 400 200">
-                <defs>
-                    <marker id="arrowhead" markerWidth="10" markerHeight="7" 
-                            refX="9" refY="3.5" orient="auto">
-                        <polygon points="0 0, 10 3.5, 0 7" fill="#666" />
-                    </marker>
-                </defs>
-                
-                <!-- Current task -->
-                <rect x="150" y="80" width="100" height="40" rx="5" 
-                      class="current-task-node" />
-                <text x="200" y="105" text-anchor="middle" class="node-text">
-                    ${this.escapeHtml(this.task.baslik.substring(0, 10))}...
-                </text>
-
-                ${
-                  this.task.bagimliliklar
-                    ?.map(
-                      (dep, index) => `
-                    <!-- Dependency ${index + 1} -->
-                    <rect x="${50 + index * 120}" y="20" width="100" height="40" rx="5"
-                          class="dep-node status-${dep.hedef_durum || 'beklemede'}" />
-                    <text x="${100 + index * 120}" y="45" text-anchor="middle" class="node-text">
-                        ${this.escapeHtml((dep.hedef_baslik || t('taskDetail.task')).substring(0, 10))}...
-                    </text>
-                    <line x1="${100 + index * 120}" y1="60" x2="200" y2="80"
-                          stroke="#666" stroke-width="2" marker-end="url(#arrowhead)" />
-                `
-                    )
-                    .join('') || ''
-                }
-            </svg>
-        `;
   }
 
   private async handleMessage(message: { command: string; [key: string]: unknown }) {
@@ -1840,18 +1810,6 @@ export class TaskDetailPanel {
     } else {
       return this.formatDate(dateStr);
     }
-  }
-
-  private escapeHtml(text: string): string {
-    const map: Record<string, string> = {
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#039;',
-    };
-
-    return text.replace(/[&<>"']/g, (m) => map[m]);
   }
 
   private getNonce(): string {
