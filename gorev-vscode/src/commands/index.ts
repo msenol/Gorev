@@ -8,7 +8,7 @@ import { FilterToolbar } from '../ui/filterToolbar';
 import { COMMANDS } from '../utils/constants';
 import { Logger } from '../utils/logger';
 import { t } from '../utils/l10n';
-import { escapeHtml } from '../utils/html';
+import { escapeHtml, truncate } from '../utils/html';
 import { registerGorevCommands } from './gorevCommands';
 import { registerProjeCommands } from './projeCommands';
 import { registerTemplateCommands } from './templateCommands';
@@ -177,9 +177,9 @@ function getSummaryHtml(data: SummaryData): string {
       .map(
         (task) => `
       <div class="task-item">
-        <span class="task-status ${task.status}">${getStatusIcon(task.status)}</span>
+        <span class="task-status ${escapeHtml(task.status)}">${getStatusIcon(task.status)}</span>
         <span class="task-title">${escapeHtml(task.title || task.baslik || 'Untitled')}</span>
-        <span class="task-priority ${task.priority}">${getPriorityBadge(task.priority)}</span>
+        <span class="task-priority ${escapeHtml(task.priority || '')}">${getPriorityBadge(task.priority)}</span>
       </div>
     `
       )
@@ -704,7 +704,7 @@ function getSummaryHtml(data: SummaryData): string {
                     <span class="project-icon">📂</span>
                     <div>
                         <div class="project-name">${escapeHtml(activeProject.name)}</div>
-                        ${activeProject.definition ? `<div class="project-desc">${escapeHtml(activeProject.definition).substring(0, 100)}...</div>` : ''}
+                        ${activeProject.definition ? `<div class="project-desc">${escapeHtml(truncate(activeProject.definition, 100))}</div>` : ''}
                     </div>
                 </div>
                 `

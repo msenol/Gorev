@@ -235,19 +235,23 @@ suite('Commands Test Suite', () => {
           { id: 'a', title: '<script>alert(1)</script>', status: 'beklemede', priority: 'orta' },
           { id: 'b', baslik: 'Görev <b>', status: 'devam_ediyor', priority: 'yuksek' },
           { id: 'c', status: 'tamamlandi', priority: 'dusuk' },
+          { id: 'd', title: 'odd', status: 'a"onclick="x', priority: '<i>' },
         ],
       });
 
       for (const escaped of [
         '&lt;Web&gt; &amp; &quot;Co&quot;',
-        'Sites &lt;b&gt;for&lt;/b&gt; everyone &amp; friends...',
+        '<div class="project-desc">Sites &lt;b&gt;for&lt;/b&gt; everyone &amp; friends</div>',
         '&lt;script&gt;alert(1)&lt;/script&gt;',
         'Görev &lt;b&gt;',
         'Untitled',
+        'task-status a&quot;onclick=&quot;x">⏳',
+        'task-priority &lt;i&gt;">Low',
       ]) {
         assert(html.includes(escaped), `not in the dashboard: ${escaped}`);
       }
       assert(!html.includes('<script>alert(1)'));
+      assert(!html.includes('onclick="x'));
     });
 
     test('shows the icon of the status and the badge of the priority, Turkish or English', async () => {
@@ -325,6 +329,17 @@ suite('Commands Test Suite', () => {
       assert(html.includes('<div class="project-name">Web</div>'));
       assert(html.includes(`<div class="project-desc">${'d'.repeat(100)}...</div>`));
       assert(!html.includes(definition));
+    });
+
+    test('cuts the definition of the active project before escaping it', async () => {
+      // The cut falls between the two characters of what becomes an entity
+      const definition = `${'<'.repeat(99)}&co <b>tail</b>`;
+      const html = await dashboard({ active_project: { name: 'Web', definition } });
+
+      const shown = html.match(/<div class="project-desc">([^<]*)<\/div>/)[1];
+      assert.strictEqual(shown, `${'&lt;'.repeat(99)}&amp;...`);
+      assert(!html.includes('&co'));
+      assert(!html.includes('&lt;b'));
     });
 
     test('says so when there is no project, no urgent task and no recent task', async () => {
