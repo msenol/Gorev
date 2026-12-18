@@ -112,7 +112,7 @@ func createMCPCallCommand() *cobra.Command {
 							if err := json.Unmarshal([]byte(value), &degerlerMap); err == nil {
 								params[key] = degerlerMap
 							} else {
-								return fmt.Errorf("degerler parametresi geçerli JSON objesi olmalı: %v", err)
+								return fmt.Errorf("%s: %w", i18n.T("error.degerlerNotJSON"), err)
 							}
 							continue
 						}
@@ -146,7 +146,7 @@ func createMCPCallCommand() *cobra.Command {
 			// Initialize managers
 			veriYonetici, _, err := openVeriYonetici(dbPath)
 			if err != nil {
-				return errors.New(i18n.T("error.dataManagerCreate", map[string]interface{}{"Error": err}))
+				return fmt.Errorf("%s: %w", i18n.T("error.dataManagerCreate"), err)
 			}
 			defer func() { _ = veriYonetici.Kapat() }()
 
@@ -156,14 +156,14 @@ func createMCPCallCommand() *cobra.Command {
 			// Call the tool
 			result, err := handlers.CallTool(toolName, params)
 			if err != nil {
-				return errors.New(i18n.T("error.toolCallFailed", map[string]interface{}{"Error": err}))
+				return fmt.Errorf("%s: %w", i18n.T("error.toolCallFailed"), err)
 			}
 
 			// Display result
 			if jsonOutput {
 				jsonData, err := json.MarshalIndent(result, "", "  ")
 				if err != nil {
-					return errors.New(i18n.T("error.jsonOutputFailed", map[string]interface{}{"Error": err}))
+					return fmt.Errorf("%s: %w", i18n.T("error.jsonOutputFailed"), err)
 				}
 				fmt.Println(string(jsonData))
 			} else {
@@ -217,7 +217,7 @@ func createMCPListTasksCommand() *cobra.Command {
 	}
 
 	cmd.Flags().BoolVar(&allProjects, "all-projects", true, i18n.T("flags.allProjects"))
-	cmd.Flags().StringVar(&status, "status", "", "Durum filtresi (beklemede, devam_ediyor, tamamlandi)")
+	cmd.Flags().StringVar(&status, "status", "", i18n.T("flags.statusFilter"))
 	cmd.Flags().IntVar(&limit, "limit", 50, i18n.T("flags.maxTasks"))
 	cmd.Flags().IntVar(&offset, "offset", 0, i18n.T("flags.offset"))
 
@@ -234,11 +234,10 @@ func createMCPCreateTaskCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "create-task --template=<template-id-or-alias>",
 		Short: i18n.T("cli.createTask"),
-		Long:  "Create task from template. Use 'gorev template aliases' to see available shortcuts.",
+		Long:  i18n.T("cli.createTaskLong"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if templateID == "" {
-				return fmt.Errorf("template ID veya alias gerekli. Kullanım: --template=bug veya --template=feature\n" +
-					"Mevcut alias'ler için: gorev template aliases")
+				return errors.New(i18n.T("error.templateRequired"))
 			}
 
 			// Build template values
@@ -266,7 +265,7 @@ func createMCPCreateTaskCommand() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringVar(&templateID, "template", "", "Template ID or alias (required). Use 'gorev template aliases' to see shortcuts")
+	cmd.Flags().StringVar(&templateID, "template", "", i18n.T("flags.templateIdOrAlias"))
 	cmd.Flags().StringVar(&title, "title", "", i18n.T("flags.title"))
 	cmd.Flags().StringVar(&description, "description", "", i18n.T("flags.taskDescription"))
 	cmd.Flags().StringVar(&priority, "priority", constants.PriorityMedium, i18n.T("flags.priority"))
@@ -310,7 +309,7 @@ func callMCPTool(toolName string, params map[string]interface{}) error {
 	// Initialize managers
 	veriYonetici, _, err := openVeriYonetici(dbPath)
 	if err != nil {
-		return fmt.Errorf("veri yönetici oluşturulamadı: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("error.dataManagerCreate"), err)
 	}
 	defer func() { _ = veriYonetici.Kapat() }()
 
@@ -320,7 +319,7 @@ func callMCPTool(toolName string, params map[string]interface{}) error {
 	// Call the tool
 	result, err := handlers.CallTool(toolName, params)
 	if err != nil {
-		return fmt.Errorf("araç çağrısı başarısız: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("error.toolCallFailed"), err)
 	}
 
 	if debugMode {

@@ -313,7 +313,7 @@ func (iy *IsYonetici) SaveExportToFile(ctx context.Context, exportData *ExportFo
 	// Ensure output directory exists
 	outputDir := filepath.Dir(outputPath)
 	if err := os.MkdirAll(outputDir, 0755); err != nil {
-		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.failedToCreateDirectory", map[string]interface{}{"Path": outputDir, "Error": err}))
+		return fmt.Errorf("%s: %w", i18n.TWithLang(i18n.FromContext(ctx), "error.failedToCreateDirectory", map[string]interface{}{"Path": outputDir}), err)
 	}
 
 	switch options.Format {

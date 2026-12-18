@@ -2,15 +2,20 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -228,89 +233,249 @@ func TestCreateVeriYonetici(t *testing.T) {
 	})
 }
 
+// TestRunServer starts the server as `gorev serve` does, on a port of its own so
+// that the daemon of the machine is left alone, and in debug mode, which does not
+// ask GitHub about the IDEs of the machine; the test waits until the server answers
 func TestRunServer(t *testing.T) {
-	t.Run("server startup", func(t *testing.T) {
-		// Set up environment for server test
-		tempDir := t.TempDir()
-		dbPath := filepath.Join(tempDir, "gorev.db")
+	port := freePort(t)
+	previousPort, previousDebug := apiPortFlag, debugFlag
+	apiPortFlag, debugFlag = port, true
+	t.Cleanup(func() { apiPortFlag, debugFlag = previousPort, previousDebug })
+	t.Setenv("GOREV_DB_PATH", filepath.Join(t.TempDir(), "gorev.db"))
 
-		t.Setenv("GOREV_DB_PATH", dbPath)
+	// The server runs until a signal ends it: it stays up for the rest of the test binary
+	go func() { _ = runServer() }()
 
-		// Start server in goroutine (this will likely fail due to server setup, but we test the call)
-		done := make(chan bool)
-		go func() {
-			err := runServer()
-			assert.Error(t, err) // Expect error due to server setup limitations in test
-			done <- true
-		}()
-
-		select {
-		case <-done:
-			// Server completed (likely with error)
-		case <-time.After(500 * time.Millisecond):
-			// Timeout, server might be running
-			t.Log("Server likely started successfully")
+	health := "http://localhost:" + port + "/api/health"
+	require.Eventually(t, func() bool {
+		resp, err := http.Get(health)
+		if err != nil {
+			return false
 		}
-	})
+		_ = resp.Body.Close()
+		return resp.StatusCode == http.StatusOK
+	}, 30*time.Second, 100*time.Millisecond, "the server answers on its port")
+}
+
+// freePort returns a port that was free a moment ago, for a server of the test
+func freePort(t *testing.T) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	port := fmt.Sprint(listener.Addr().(*net.TCPAddr).Port)
+	require.NoError(t, listener.Close())
+	return port
 }
 
 func TestInitWorkspaceDatabase(t *testing.T) {
-	t.Run("successful workspace initialization", func(t *testing.T) {
-		tempDir := t.TempDir()
+	require.NoError(t, i18n.Initialize())
+	// Every reader of the environment variable treats an empty value as not set
+	t.Setenv("GOREV_DB_PATH", "")
 
-		// Change to temp directory
-		chdir(t, tempDir)
+	for _, lang := range []string{"en", "tr"} {
+		t.Run(lang, func(t *testing.T) {
+			require.NoError(t, i18n.SetLanguage(lang))
+			t.Cleanup(func() { _ = i18n.SetLanguage("") })
 
-		err := initWorkspaceDatabase(false)
-		require.NoError(t, err)
+			t.Run("successful workspace initialization", func(t *testing.T) {
+				tempDir := t.TempDir()
 
-		// Check if .gorev directory was created
-		gorevDir := filepath.Join(tempDir, ".gorev")
-		_, err = os.Stat(gorevDir)
-		assert.NoError(t, err)
+				// Change to temp directory
+				chdir(t, tempDir)
 
-		// Check if database file was created
-		dbPath := filepath.Join(gorevDir, "gorev.db")
-		_, err = os.Stat(dbPath)
-		assert.NoError(t, err)
-	})
+				printed := captureStdout(t, func() {
+					require.NoError(t, initWorkspaceDatabase(false))
+				})
 
-	t.Run("successful global initialization", func(t *testing.T) {
-		// Set up a fake home directory
-		tempHome := useTempHome(t)
+				// Check if .gorev directory was created
+				gorevDir := filepath.Join(tempDir, ".gorev")
+				_, err := os.Stat(gorevDir)
+				assert.NoError(t, err)
 
-		err := initWorkspaceDatabase(true)
-		require.NoError(t, err)
+				// Check if database file was created
+				dbPath := filepath.Join(gorevDir, "gorev.db")
+				_, err = os.Stat(dbPath)
+				assert.NoError(t, err)
 
-		// Check if .gorev directory was created in home directory
-		gorevDir := filepath.Join(tempHome, ".gorev")
-		_, err = os.Stat(gorevDir)
-		assert.NoError(t, err)
+				// The path of the database is reported
+				assert.Equal(t, i18n.T("cli.dbInitialized", map[string]interface{}{"Path": dbPath})+"\n", printed)
+			})
 
-		// Check if database file was created
-		dbPath := filepath.Join(gorevDir, "gorev.db")
-		_, err = os.Stat(dbPath)
-		assert.NoError(t, err)
-	})
+			t.Run("successful global initialization", func(t *testing.T) {
+				// Set up a fake home directory
+				tempHome := useTempHome(t)
 
-	t.Run("database already exists", func(t *testing.T) {
-		tempDir := t.TempDir()
+				captureStdout(t, func() { require.NoError(t, initWorkspaceDatabase(true)) })
 
-		// Change to temp directory
-		chdir(t, tempDir)
+				// Check if .gorev directory was created in home directory
+				gorevDir := filepath.Join(tempHome, ".gorev")
+				_, err := os.Stat(gorevDir)
+				assert.NoError(t, err)
 
-		// Create database first
-		gorevDir := filepath.Join(tempDir, ".gorev")
-		require.NoError(t, os.MkdirAll(gorevDir, 0755))
+				// Check if database file was created
+				dbPath := filepath.Join(gorevDir, "gorev.db")
+				_, err = os.Stat(dbPath)
+				assert.NoError(t, err)
+			})
 
-		dbPath := filepath.Join(gorevDir, "gorev.db")
-		require.NoError(t, os.WriteFile(dbPath, nil, 0644))
+			t.Run("database already exists", func(t *testing.T) {
+				tempDir := t.TempDir()
 
-		// Try to initialize again - should return error
-		err := initWorkspaceDatabase(false)
-		assert.Error(t, err)
-		assert.Contains(t, err.Error(), "database already exists")
-	})
+				// Change to temp directory
+				chdir(t, tempDir)
+
+				// Create database first
+				gorevDir := filepath.Join(tempDir, ".gorev")
+				require.NoError(t, os.MkdirAll(gorevDir, 0755))
+
+				dbPath := filepath.Join(gorevDir, "gorev.db")
+				require.NoError(t, os.WriteFile(dbPath, nil, 0644))
+
+				// The path that exists is named
+				assert.EqualError(t, initWorkspaceDatabase(false),
+					i18n.T("error.databaseAlreadyExists", map[string]interface{}{"Path": dbPath}))
+			})
+
+			t.Run("directory cannot be created", func(t *testing.T) {
+				// The database is asked for under a file: no directory can be made there
+				file := filepath.Join(t.TempDir(), "file")
+				require.NoError(t, os.WriteFile(file, nil, 0644))
+				t.Setenv("GOREV_DB_PATH", filepath.Join(file, "gorev.db"))
+
+				err := initWorkspaceDatabase(false)
+				require.Error(t, err)
+				assert.True(t, errors.Is(err, syscall.ENOTDIR), "the cause stays reachable: %v", err)
+				assert.True(t, strings.HasPrefix(err.Error(),
+					i18n.T("error.failedToCreateDirectory", map[string]interface{}{"Path": file})+":"), err.Error())
+			})
+
+			t.Run("database cannot be opened", func(t *testing.T) {
+				// A directory nobody writes to keeps the database from being made in it
+				locked := filepath.Join(t.TempDir(), "locked")
+				require.NoError(t, os.Mkdir(locked, 0555))
+				t.Setenv("GOREV_DB_PATH", filepath.Join(locked, "gorev.db"))
+
+				err := initWorkspaceDatabase(false)
+				require.Error(t, err)
+				assert.True(t, strings.HasPrefix(err.Error(), i18n.T("error.dbInitFailed")+":"), err.Error())
+			})
+
+			t.Run("no home directory", func(t *testing.T) {
+				useTempHome(t)
+				t.Setenv("HOME", "")
+				t.Setenv("USERPROFILE", "")
+
+				err := initWorkspaceDatabase(true)
+				require.Error(t, err)
+				assert.True(t, strings.HasPrefix(err.Error(), i18n.T("error.userHomeDirFailed")+":"), err.Error())
+			})
+		})
+	}
+}
+
+// TestWriteError pins that a failed command is reported with its message in the
+// language of the process
+func TestWriteError(t *testing.T) {
+	require.NoError(t, i18n.Initialize())
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
+
+	var out bytes.Buffer
+	require.NoError(t, i18n.SetLanguage("tr"))
+	require.NoError(t, writeError(&out, errors.New("boom")))
+	require.NoError(t, i18n.SetLanguage("en"))
+	require.NoError(t, writeError(&out, errors.New("boom")))
+	assert.Equal(t, "Hata: boom\nError: boom\n", out.String())
+
+	// A closed output is reported
+	require.EqualError(t, writeError(failingWriter{}, errors.New("boom")), "closed")
+}
+
+// TestCommandHelpsFollowTheLanguage pins that the help of a command shows its
+// description, its examples and the descriptions of its flags in the language the
+// process resolved, and that each of these texts is the one of the bundles
+func TestCommandHelpsFollowTheLanguage(t *testing.T) {
+	require.NoError(t, i18n.Initialize())
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
+	t.Setenv("LANG", "")
+
+	commands := []struct {
+		args  []string    // the command, whose help is shown
+		short string      // the key of its description in the list of its parent
+		texts []string    // the keys of the description and the examples the help shows
+		flags [][2]string // a flag of the command and the key of its description
+	}{
+		{
+			args:  []string{"serve"},
+			short: "cli.serve",
+			texts: []string{"cli.serveLongDescription", "cli.serveExamples"},
+			flags: [][2]string{{"api-port", "flags.apiPort"}, {"no-api", "flags.noApi"}, {"mode", "flags.serverMode"},
+				{"db-path", "flags.dbPath"}, {"debug", "cli.debug"}},
+		},
+		{
+			args:  []string{"init"},
+			short: "cli.init",
+			texts: []string{"cli.initLongDescription", "cli.initExamples"},
+			flags: [][2]string{{"global", "flags.global"}},
+		},
+		{
+			args:  []string{"mcp"},
+			short: "cli.mcpTest",
+			texts: []string{"cli.mcpDescription"},
+			flags: [][2]string{{"debug", "cli.debug"}},
+		},
+		{args: []string{"mcp", "list"}, short: "cli.list", flags: [][2]string{{"debug", "cli.debug"}}},
+		{
+			args:  []string{"mcp", "call"},
+			short: "cli.call",
+			flags: [][2]string{{"json", "flags.jsonOutput"}, {"debug", "cli.debug"}},
+		},
+		{
+			args:  []string{"mcp", "list-tasks"},
+			short: "cli.listTasks",
+			flags: [][2]string{{"all-projects", "flags.allProjects"}, {"status", "flags.statusFilter"}, {"limit", "flags.maxTasks"},
+				{"offset", "flags.offset"}, {"debug", "cli.debug"}},
+		},
+		{
+			args:  []string{"mcp", "create-task"},
+			short: "cli.createTask",
+			texts: []string{"cli.createTaskLong"},
+			flags: [][2]string{{"template", "flags.templateIdOrAlias"}, {"title", "flags.title"},
+				{"description", "flags.taskDescription"}, {"priority", "flags.priority"}, {"project", "flags.projectId"}},
+		},
+		{args: []string{"mcp", "task-detail"}, short: "cli.showTask", flags: [][2]string{{"debug", "cli.debug"}}},
+		{args: []string{"mcp", "projects"}, short: "cli.listProjects", flags: [][2]string{{"debug", "cli.debug"}}},
+	}
+
+	for _, lang := range []string{"en", "tr"} {
+		t.Run(lang, func(t *testing.T) {
+			t.Setenv("GOREV_LANG", lang)
+
+			for _, command := range commands {
+				t.Run(strings.Join(command.args, " "), func(t *testing.T) {
+					var help bytes.Buffer
+					root := newRootCommand()
+					root.SetOut(&help)
+					root.SetErr(&help)
+					root.SetArgs(append(slices.Clone(command.args), "--help"))
+					require.NoError(t, root.Execute())
+					assert.Equal(t, lang, i18n.GetCurrentLanguage())
+
+					for _, key := range command.texts {
+						assert.Contains(t, help.String(), i18n.T(key), key)
+					}
+					cmd, _, err := root.Find(command.args)
+					require.NoError(t, err)
+					assert.Equal(t, i18n.T(command.short), cmd.Short)
+					// The language of the process is a flag of every command
+					for _, flag := range append(command.flags, [2]string{"lang", "flags.language"}) {
+						defined := cmd.Flags().Lookup(flag[0])
+						require.NotNil(t, defined, flag[0])
+						assert.Equal(t, i18n.T(flag[1]), defined.Usage, flag[0])
+					}
+				})
+			}
+		})
+	}
 }
 
 func TestTemplateCommands(t *testing.T) {
@@ -319,26 +484,41 @@ func TestTemplateCommands(t *testing.T) {
 	dbPath := filepath.Join(tempDir, "gorev.db")
 
 	t.Setenv("GOREV_DB_PATH", dbPath)
+	require.NoError(t, i18n.Initialize())
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
 
 	t.Run("list templates", func(t *testing.T) {
-		err := listTemplates("")
-		require.NoError(t, err)
+		captureStdout(t, func() {
+			require.NoError(t, listTemplates(""))
+		})
 	})
 
 	t.Run("show template", func(t *testing.T) {
 		// Show the "bug" template using its alias
-		err := showTemplate("bug")
-		require.NoError(t, err)
+		captureStdout(t, func() {
+			require.NoError(t, showTemplate("bug"))
+		})
+	})
+
+	t.Run("show a template that is not there", func(t *testing.T) {
+		for _, lang := range []string{"en", "tr"} {
+			require.NoError(t, i18n.SetLanguage(lang))
+			err := showTemplate("no-such-template")
+			require.Error(t, err)
+			assert.True(t, strings.HasPrefix(err.Error(), i18n.T("error.templateFetchFailed")+":"), err.Error())
+		}
 	})
 
 	t.Run("init templates", func(t *testing.T) {
-		err := initTemplates()
-		require.NoError(t, err)
+		captureStdout(t, func() {
+			require.NoError(t, initTemplates())
+		})
 	})
 
 	t.Run("list template aliases", func(t *testing.T) {
-		err := listTemplateAliases()
-		require.NoError(t, err)
+		captureStdout(t, func() {
+			require.NoError(t, listTemplateAliases())
+		})
 	})
 }
 
@@ -455,6 +635,29 @@ func TestIDECommands(t *testing.T) {
 				assert.Equal(t, "✅ vscode: done\n❌ cursor: refused\n\n"+
 					i18n.T("cli.ideInstallSummary", map[string]interface{}{"Success": 1, "Total": 2})+"\n", out.String())
 			})
+
+			t.Run("cleanup", func(t *testing.T) {
+				// The installer downloads under the temporary directory of the process
+				t.Setenv("TMPDIR", t.TempDir())
+				tools, err := detectIDEs()
+				require.NoError(t, err)
+
+				// Nothing downloaded, nothing said
+				var out bytes.Buffer
+				require.NoError(t, tools.cleanup(&out))
+				assert.Empty(t, out.String())
+
+				// A directory nobody writes to keeps its file from being removed
+				downloads := filepath.Join(os.TempDir(), "gorev-extensions")
+				locked := filepath.Join(downloads, "locked")
+				require.NoError(t, os.MkdirAll(locked, 0755))
+				require.NoError(t, os.WriteFile(filepath.Join(locked, "file"), nil, 0644))
+				require.NoError(t, os.Chmod(locked, 0555))
+				t.Cleanup(func() { _ = os.Chmod(locked, 0755) })
+
+				require.Error(t, tools.cleanup(&out))
+				assert.True(t, strings.HasPrefix(out.String(), i18n.T("error.ide.cleanupFailed")+": "), out.String())
+			})
 		})
 	}
 }
@@ -526,9 +729,55 @@ func TestCreateIDECommand(t *testing.T) {
 	})
 }
 
+// TestIDEExtensionPrompt pins the prompt of the server about the extension: the
+// IDEs without it, those whose extension is not of the latest version, and the
+// command to run for each, in both languages
 func TestIDEExtensionPrompt(t *testing.T) {
+	require.NoError(t, i18n.Initialize())
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
+
 	// A detector that found nothing has nothing to prompt
 	assert.Empty(t, ideExtensionPrompt(gorev.NewIDEDetector(), &gorev.ExtensionInfo{Version: "1.2.3"}))
+
+	tools, err := detectIDEs()
+	require.NoError(t, err)
+	detected := tools.detector.GetAllDetectedIDEs()
+	if len(detected) == 0 {
+		return
+	}
+
+	// A version no IDE has: every detected IDE is listed, either without the
+	// extension or with one that is not of this version
+	var missing, outdated []string
+	for ideType, ide := range detected {
+		line := "   " + getIDEIconForCLI(ideType) + " " + ide.Name + "\n"
+		if _, err := tools.detector.GetExtensionVersion(context.Background(), ideType, gorev.ExtensionID); err != nil {
+			missing = append(missing, line)
+		} else {
+			outdated = append(outdated, line)
+		}
+	}
+
+	for _, lang := range []string{"en", "tr"} {
+		t.Run(lang, func(t *testing.T) {
+			require.NoError(t, i18n.SetLanguage(lang))
+
+			var want []string
+			if len(missing) > 0 {
+				want = append(want, "\n"+i18n.T("cli.ideMissingExtension", map[string]interface{}{"Count": len(missing)})+"\n")
+				want = append(want, missing...)
+				want = append(want, "\n"+i18n.T("cli.ideInstallHint")+"\n\n")
+			}
+			if len(outdated) > 0 {
+				want = append(want, "\n"+i18n.T("cli.ideOutdatedExtension", map[string]interface{}{"Count": len(outdated)})+"\n")
+				want = append(want, outdated...)
+				want = append(want, "\n"+i18n.T("cli.ideUpdateHint")+"\n\n")
+			}
+
+			prompt := ideExtensionPrompt(tools.detector, &gorev.ExtensionInfo{Version: "0.0.0-test"})
+			assert.Equal(t, strings.Join(want, ""), prompt)
+		})
+	}
 }
 
 // failingWriter fails every write, as a closed output does

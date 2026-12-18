@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"strings"
@@ -404,23 +405,73 @@ func captureStdout(t *testing.T, fn func()) string {
 
 // TestMCPListCommandListsTheRegisteredTools pins that the command line lists the
 // tools that exist, the ones the registry registers, and none of the tools that
-// were replaced
+// were replaced, with the texts of the process language
 func TestMCPListCommandListsTheRegisteredTools(t *testing.T) {
-	_ = i18n.Initialize()
-	cmd := createMCPListCommand()
+	require.NoError(t, i18n.Initialize())
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
 
-	printed := captureStdout(t, func() {
-		require.NoError(t, cmd.RunE(cmd, nil))
-	})
+	for _, lang := range []string{"en", "tr"} {
+		t.Run(lang, func(t *testing.T) {
+			require.NoError(t, i18n.SetLanguage(lang))
+			cmd := createMCPListCommand()
 
-	tools := mcp.ListTools()
-	require.NotEmpty(t, tools)
-	for _, tool := range tools {
-		assert.Contains(t, printed, "\n"+tool.Name+"\n", tool.Name)
+			printed := captureStdout(t, func() {
+				require.NoError(t, cmd.RunE(cmd, nil))
+			})
+
+			tools := mcp.ListTools()
+			require.NotEmpty(t, tools)
+			for _, tool := range tools {
+				assert.Contains(t, printed, "\n"+tool.Name+"\n", tool.Name)
+			}
+			assert.NotContains(t, printed, "gorev_altgorev_olustur")
+			assert.Contains(t, printed, i18n.T("display.availableTools")+"\n")
+			assert.Contains(t, printed, "  "+i18n.T("display.parameters")+":\n")
+			assert.Contains(t, printed, "  "+i18n.T("display.requiredParams")+": id\n")
+
+			// The parameter of the detail tool is listed with its description
+			detail := -1
+			for i, tool := range tools {
+				if tool.Name == "gorev_detay" {
+					detail = i
+				}
+			}
+			require.NotEqual(t, -1, detail, "gorev_detay is registered")
+			id, ok := tools[detail].InputSchema.Properties["id"].(map[string]interface{})
+			require.True(t, ok)
+			assert.Contains(t, printed, "    - id (string): "+id["description"].(string)+"\n")
+		})
 	}
-	assert.NotContains(t, printed, "gorev_altgorev_olustur")
-	assert.Contains(t, printed, "Kullanılabilir MCP Araçları:")
-	assert.Contains(t, printed, "  Parametreler:")
-	assert.Contains(t, printed, "    - id (string): Görevin benzersiz ID'si")
-	assert.Contains(t, printed, "  Zorunlu: id")
+}
+
+// TestMCPCommandsRefuseBadInput pins that the mcp commands name what the caller
+// got wrong before anything is opened, in both languages
+func TestMCPCommandsRefuseBadInput(t *testing.T) {
+	require.NoError(t, i18n.Initialize())
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
+
+	for _, lang := range []string{"en", "tr"} {
+		t.Run(lang, func(t *testing.T) {
+			require.NoError(t, i18n.SetLanguage(lang))
+
+			t.Run("values is not a JSON object", func(t *testing.T) {
+				cmd := createMCPCallCommand()
+				cmd.SetOut(io.Discard)
+				cmd.SetErr(io.Discard)
+				cmd.SetArgs([]string{"templateden_gorev_olustur", constants.ParamValues + `={baslik:"Test"}`})
+				err := cmd.Execute()
+				require.Error(t, err)
+				assert.True(t, strings.HasPrefix(err.Error(), i18n.T("error.degerlerNotJSON")+":"), err.Error())
+				var syntax *json.SyntaxError
+				assert.True(t, errors.As(err, &syntax), "the cause stays reachable: %v", err)
+			})
+
+			t.Run("create-task without a template", func(t *testing.T) {
+				cmd := createMCPCreateTaskCommand()
+				cmd.SetOut(io.Discard)
+				cmd.SetErr(io.Discard)
+				require.EqualError(t, cmd.Execute(), i18n.T("error.templateRequired"))
+			})
+		})
+	}
 }
