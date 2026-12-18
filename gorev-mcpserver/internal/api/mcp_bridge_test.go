@@ -106,6 +106,12 @@ func TestMCPBridgeDispatchesTheRegisteredTools(t *testing.T) {
 	for _, name := range []string{"gorev_file_watch", "gorev_intelligent_create", "proje_aktif_yap"} {
 		status, body := call(name)
 		require.Equal(t, http.StatusNotFound, status, "%s: %s", name, body)
-		assert.Contains(t, body, "Unknown tool")
+
+		// The tool is named once, in the language of the process
+		var answer struct {
+			Error string `json:"error"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(body), &answer))
+		assert.Equal(t, i18n.T("error.unknownTool", map[string]interface{}{"Tool": name}), answer.Error)
 	}
 }

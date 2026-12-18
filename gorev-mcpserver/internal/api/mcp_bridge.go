@@ -74,21 +74,28 @@ func (s *APIServer) handleMCPToolCall(c *fiber.Ctx) error {
 	// Call the appropriate MCP tool handler
 	result, err := s.dispatchMCPTool(ctx, handlers, toolName, params, wsCtx)
 	if err != nil {
-		status, what := fiber.StatusInternalServerError, "Tool execution failed"
-		if errors.Is(err, errUnknownTool) {
-			status, what = fiber.StatusNotFound, "Unknown tool"
+		// The message of the bundles names the tool the bridge does not know
+		var unknown *unknownToolError
+		if errors.As(err, &unknown) {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": err.Error()})
 		}
-		return c.Status(status).JSON(fiber.Map{
-			"error": fmt.Sprintf("%s: %v", what, err),
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": fmt.Sprintf("Tool execution failed: %v", err),
 		})
 	}
 
 	return c.JSON(result)
 }
 
-// errUnknownTool tells a request for a tool the bridge does not dispatch apart
-// from a tool that failed
-var errUnknownTool = errors.New("unknown tool")
+// unknownToolError says that the bridge dispatches no tool of that name. Its message is
+// the one of the bundles, in the language of the request
+type unknownToolError struct {
+	message string
+}
+
+func (e *unknownToolError) Error() string {
+	return e.message
+}
 
 // dispatchMCPTool dispatches MCP tool call to appropriate handler
 func (s *APIServer) dispatchMCPTool(ctx context.Context, handlers *mcp.Handlers, toolName string, params map[string]interface{}, wsCtx *WorkspaceContext) (interface{}, error) {
@@ -310,7 +317,7 @@ func (s *APIServer) dispatchMCPTool(ctx context.Context, handlers *mcp.Handlers,
 		return s.dispatchMCPTool(ctx, handlers, toolCallName, toolArgs, wsCtx)
 
 	default:
-		return nil, fmt.Errorf("%w: %s", errUnknownTool, i18n.TWithLang(i18n.FromContext(ctx), "error.unknownTool", map[string]interface{}{"Tool": toolName}))
+		return nil, &unknownToolError{i18n.TWithLang(i18n.FromContext(ctx), "error.unknownTool", map[string]interface{}{"Tool": toolName})}
 	}
 
 	return result, err
