@@ -944,9 +944,10 @@ are, and `warnings` names the ones that were not.
 
 **Actions**:
 
-- `configure` stores the provider, the key and the model for the project in the database
-  and registers the provider in the running process. The answer names the project, the
-  provider and the model.
+- `configure` registers the provider in the running process, which checks the provider, the
+  key and the network, then stores the provider, the key and the model for the project in
+  the database. The answer names the project, the provider and the model. A provider the
+  process cannot register answers with the error of the provider, and nothing is stored.
 - `chat` sends the message to the provider and answers with the reply of the model.
 - `suggest` answers with the suggestions of the model for the project: a numbered list
   of titles with their descriptions, or that there are none.
@@ -966,8 +967,8 @@ are, and `warnings` names the ones that were not.
 configuration for the project. A process holds the configurations it registered itself,
 so each action loads the one of the database first. A project without one answers
 `AI is not configured for this project. Call gorev_ai with action=configure first.`
-A configuration the process cannot register answers with the error of the provider, and
-`search` goes on without it. A parameter an action needs and the request does not give
+A saved configuration the process cannot register answers with the error of the provider,
+and `search` goes on without it. A parameter an action needs and the request does not give
 is named in the answer. The answers follow the language of the process (`GOREV_LANG`,
 `--lang`).
 

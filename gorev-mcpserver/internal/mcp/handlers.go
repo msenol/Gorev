@@ -3572,7 +3572,7 @@ func (h *Handlers) loadAIConfigIfNeeded(ctx context.Context, projectID string) e
 
 	// Register in memory
 	if err := h.aiService.LoadConfigFromDB(projectID, config.Provider, config.APIKeyEncrypted); err != nil {
-		return fmt.Errorf("%s: %w", i18n.TWithLang(lang, "error.aiProviderRegisterFailed"), err)
+		return aiRegisterFailure(lang, err)
 	}
 
 	return nil
@@ -3581,6 +3581,12 @@ func (h *Handlers) loadAIConfigIfNeeded(ctx context.Context, projectID string) e
 // aiFailure answers the error of an AI action with the cause of the provider
 func aiFailure(lang string, key string, err error) *mcp.CallToolResult {
 	return mcp.NewToolResultError(i18n.TWithLang(lang, key, map[string]interface{}{"Error": err}))
+}
+
+// aiRegisterFailure is the error of a provider the process could not register, with
+// the cause of the provider, in the language of the request
+func aiRegisterFailure(lang string, err error) error {
+	return fmt.Errorf("%s: %w", i18n.TWithLang(lang, "error.aiProviderRegisterFailed"), err)
 }
 
 // aiContext is the context of an AI action in the language of the request
@@ -3639,15 +3645,16 @@ func (h *Handlers) GorevAIConfigure(params map[string]interface{}) (*mcp.CallToo
 		MaxTokens:   maxTokens,
 	}
 
-	// Save configuration to database
-	if err := h.isYonetici.VeriYonetici().AISAProviderKaydet(ctx, projectID, provider, apiKey, model, temperature, maxTokens); err != nil {
-		return aiFailure(lang, "error.aiConfigSaveFailed", err), nil
+	// The provider is registered in the running process first: that checks the
+	// provider, the key and the network. A configuration the process cannot use is
+	// reported with the cause of the provider and is not stored
+	if err := h.aiService.SaveConfig(ctx, config); err != nil {
+		return mcp.NewToolResultError(aiRegisterFailure(lang, err).Error()), nil
 	}
 
-	// Also register in memory for current session
-	if err := h.aiService.SaveConfig(ctx, config); err != nil {
-		// Log but don't fail - database save is the source of truth
-		slog.Default().Warn("Failed to register AI in memory", "error", err)
+	// The next process reads the configuration from the database
+	if err := h.isYonetici.VeriYonetici().AISAProviderKaydet(ctx, projectID, provider, apiKey, model, temperature, maxTokens); err != nil {
+		return aiFailure(lang, "error.aiConfigSaveFailed", err), nil
 	}
 
 	return mcp.NewToolResultText(i18n.TWithLang(lang, "messages.aiConfigured", map[string]interface{}{

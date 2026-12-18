@@ -79,3 +79,33 @@ func TestAIToolAnswersInTheProcessLanguage(t *testing.T) {
 	search = callAI(t, h, map[string]interface{}{"action": "search", "project_id": proje.ID, "query": "login"})
 	assert.Contains(t, search, "Tam metin arama sonuçları (AI yapılandırılmamış): 1 sonuç\n\n1. Fix the login button\n   Durum: Beklemede | Öncelik: Orta\n   ID: ", search)
 }
+
+// TestAIConfigureStoresNothingTheProcessCannotUse checks that configure registers the
+// provider before it stores the configuration: a provider that cannot be created is
+// answered with its cause, and the project is left without a configuration
+func TestAIConfigureStoresNothingTheProcessCannotUse(t *testing.T) {
+	env := SetupTestEnvironment(t)
+	t.Cleanup(func() { _ = env.DataManager.Kapat() })
+	h := env.Handlers
+	ctx := context.Background()
+
+	proje, err := h.isYonetici.ProjeOlustur(ctx, "AI Projesi", "")
+	require.NoError(t, err)
+
+	t.Setenv(i18n.LanguageEnv, "en")
+	result, err := h.GorevAI(map[string]interface{}{
+		"action":     "configure",
+		"project_id": proje.ID,
+		"provider":   "no-such-provider",
+		"api_key":    "a key",
+	})
+	require.NoError(t, err)
+	assert.True(t, result.IsError)
+	answer := getResultText(result)
+	assert.Equal(t, "failed to register the AI provider: register provider: create provider: invalid provider type: no-such-provider", answer)
+
+	stored, err := h.isYonetici.VeriYonetici().AISAProviderGetir(ctx, proje.ID)
+	require.NoError(t, err)
+	assert.Nil(t, stored, "a configuration the process cannot use is not stored")
+	assert.False(t, h.aiService.IsConfiguredForProject(proje.ID))
+}
