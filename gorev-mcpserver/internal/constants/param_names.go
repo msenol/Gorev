@@ -42,6 +42,10 @@ const (
 	ParamTaskID  = "task_id"
 	ParamQuery   = "query"
 	ParamUpdates = "updates"
+
+	// The sort of the advanced mode of gorev_search
+	ParamSortBy        = "sort_by"
+	ParamSortDirection = "sort_direction"
 )
 
 // MCP tool names to eliminate hardcoded strings

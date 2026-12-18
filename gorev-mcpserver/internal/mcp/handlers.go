@@ -2973,14 +2973,14 @@ func (h *Handlers) GorevSearchAdvanced(params map[string]interface{}) (*mcp.Call
 	query := h.toolHelpers.Validator.ValidateOptionalString(params, "query")
 
 	// The sort is one the schema offers; anything else is refused
-	sortBy, result := h.toolHelpers.Validator.ValidateEnum(params, "sort_by", constants.ValidSearchSortBy, false)
+	sortBy, result := h.toolHelpers.Validator.ValidateEnum(params, constants.ParamSortBy, constants.ValidSearchSortBy, false)
 	if result != nil {
 		return result, nil
 	}
 	if sortBy == "" {
 		sortBy = constants.SearchSortRelevance
 	}
-	sortDirection, result := h.toolHelpers.Validator.ValidateEnum(params, "sort_direction", constants.ValidSearchSortDirections, false)
+	sortDirection, result := h.toolHelpers.Validator.ValidateEnum(params, constants.ParamSortDirection, constants.ValidSearchSortDirections, false)
 	if result != nil {
 		return result, nil
 	}
@@ -3925,8 +3925,8 @@ func aiSearchOptions(query string, limit int) gorev.SearchOptions {
 		UseFuzzySearch: true,
 		FuzzyThreshold: 0.6,
 		MaxResults:     limit,
-		SortBy:         "relevance",
-		SortDirection:  "desc",
+		SortBy:         constants.SearchSortRelevance,
+		SortDirection:  constants.SearchSortDescending,
 	}
 }
 

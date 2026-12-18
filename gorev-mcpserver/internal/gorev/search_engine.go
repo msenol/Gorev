@@ -571,23 +571,30 @@ func matchesDueDateFilter(taskDate *time.Time, filter string) bool {
 // sortResults sorts search results by the specified criteria
 func (se *SearchEngine) sortResults(results []SearchResult, sortBy, direction string) {
 	if sortBy == "" {
-		sortBy = "relevance"
+		sortBy = constants.SearchSortRelevance
 	}
 	if direction == "" {
-		direction = "desc"
+		direction = constants.SearchSortDescending
+	}
+
+	// The priorities from the least to the most urgent
+	priorityRank := map[string]int{
+		constants.PriorityLow:    1,
+		constants.PriorityMedium: 2,
+		constants.PriorityHigh:   3,
 	}
 
 	sort.Slice(results, func(i, j int) bool {
 		var less bool
 
 		switch sortBy {
-		case "relevance":
+		case constants.SearchSortRelevance:
 			less = results[i].RelevanceScore < results[j].RelevanceScore
-		case "created":
+		case constants.SearchSortCreated:
 			less = results[i].Task.CreatedAt.Before(results[j].Task.CreatedAt)
-		case "updated":
+		case constants.SearchSortUpdated:
 			less = results[i].Task.UpdatedAt.Before(results[j].Task.UpdatedAt)
-		case "due_date":
+		case constants.SearchSortDueDate:
 			if results[i].Task.DueDate == nil && results[j].Task.DueDate == nil {
 				less = false
 			} else if results[i].Task.DueDate == nil {
@@ -597,18 +604,13 @@ func (se *SearchEngine) sortResults(results []SearchResult, sortBy, direction st
 			} else {
 				less = results[i].Task.DueDate.Before(*results[j].Task.DueDate)
 			}
-		case "priority":
-			priOrder := map[string]int{
-				"yuksek": 3,
-				"orta":   2,
-				"dusuk":  1,
-			}
-			less = priOrder[results[i].Task.Priority] < priOrder[results[j].Task.Priority]
+		case constants.SearchSortPriority:
+			less = priorityRank[results[i].Task.Priority] < priorityRank[results[j].Task.Priority]
 		default:
 			less = results[i].RelevanceScore < results[j].RelevanceScore
 		}
 
-		if direction == "desc" {
+		if direction == constants.SearchSortDescending {
 			return !less
 		}
 		return less
