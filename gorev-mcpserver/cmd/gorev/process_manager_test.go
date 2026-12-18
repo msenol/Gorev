@@ -1,0 +1,112 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/msenol/gorev/internal/i18n"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// fakeCommand writes a script that prints how it was called, writes its arguments
+// down next to itself in a file of its name and ".args", and exits with the code given
+func fakeCommand(t testing.TB, path string, exitCode int) {
+	t.Helper()
+	script := "#!/bin/sh\nprintf '%s\\n' \"$0 $*\"\nprintf '%s\\n' \"$*\" > \"$0.args\"\nexit " + strconv.Itoa(exitCode) + "\n"
+	require.NoError(t, os.WriteFile(path, []byte(script), 0755))
+}
+
+// calledWith returns the arguments the script of fakeCommand was called with last
+func calledWith(t testing.TB, path string) string {
+	t.Helper()
+	args, err := os.ReadFile(path + ".args")
+	require.NoError(t, err)
+	return strings.TrimSpace(string(args))
+}
+
+// TestDockerModeNamesAFailingCompose pins that the docker mode runs the compose
+// file of the environment and names a compose that fails with its output, in both
+// languages. A script stands in for docker-compose, so nothing is started
+func TestDockerModeNamesAFailingCompose(t *testing.T) {
+	require.NoError(t, i18n.Initialize())
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
+
+	compose := fakeCommandPath(t, "docker-compose")
+	fakeCommand(t, compose, 3)
+	t.Setenv("GOREV_DOCKER_COMPOSE_FILE", "/nowhere/docker-compose.yml")
+
+	for _, lang := range []string{"en", "tr"} {
+		require.NoError(t, i18n.SetLanguage(lang))
+		_, err := handleDockerMode()
+		assert.EqualError(t, err, i18n.T("error.dockerComposeFailed")+": exit status 3\n"+
+			i18n.T("messages.commandOutput", map[string]interface{}{"Output": compose + " -f /nowhere/docker-compose.yml up -d\n"}), lang)
+	}
+	assert.Equal(t, "-f /nowhere/docker-compose.yml up -d", calledWith(t, compose))
+}
+
+// TestLocalModeNamesAFailingBinary pins that the local mode runs the binary of the
+// environment as a detached daemon on the port of the REST API, and names a binary
+// that fails with the hint to install gorev, in both languages. A script stands in
+// for the binary, so no daemon is started
+func TestLocalModeNamesAFailingBinary(t *testing.T) {
+	require.NoError(t, i18n.Initialize())
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
+
+	server := fakeCommandPath(t, "gorev")
+	fakeCommand(t, server, 1)
+	t.Setenv("GOREV_SERVER_PATH", server)
+
+	for _, lang := range []string{"en", "tr"} {
+		require.NoError(t, i18n.SetLanguage(lang))
+		_, err := handleLocalMode()
+		assert.EqualError(t, err, i18n.T("error.localDaemonStartFailed")+": exit status 1. "+i18n.T("messages.installGorevHint"), lang)
+	}
+	assert.Equal(t, "daemon --detach --port 5082", calledWith(t, server))
+}
+
+// TestAutoModeFallsBackToTheLocalBinary pins the order of the automatic mode: a
+// compose file in the directory is tried first, and when the compose fails the
+// local binary follows. Its failure is the one reported. Scripts stand in for both
+// commands, so nothing is started
+func TestAutoModeFallsBackToTheLocalBinary(t *testing.T) {
+	require.NoError(t, i18n.Initialize())
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
+	t.Setenv("GOREV_API_HOST", "localhost")
+	t.Setenv("GOREV_DOCKER_COMPOSE_FILE", "")
+
+	compose := fakeCommandPath(t, "docker-compose")
+	fakeCommand(t, compose, 1)
+	server := fakeCommandPath(t, "gorev")
+	fakeCommand(t, server, 1)
+	t.Setenv("GOREV_SERVER_PATH", server)
+
+	// Without a compose file in the directory the local binary is run at once
+	chdir(t, t.TempDir())
+	_, err := handleAutoMode()
+	assert.Error(t, err)
+	assert.NoFileExists(t, compose+".args", "docker-compose was not run")
+
+	// With one, the compose runs first
+	chdir(t, t.TempDir())
+	require.NoError(t, os.WriteFile("docker-compose.yml", []byte("services: {}\n"), 0644))
+	for _, lang := range []string{"en", "tr"} {
+		require.NoError(t, i18n.SetLanguage(lang))
+		_, err := handleAutoMode()
+		assert.EqualError(t, err, i18n.T("error.localDaemonStartFailed")+": exit status 1. "+i18n.T("messages.installGorevHint"), lang)
+	}
+	assert.Equal(t, "-f ./docker-compose.yml up -d", calledWith(t, compose), "the compose file of the directory")
+}
+
+// fakeCommandPath returns the path of a script of the name in a directory of its
+// own, which the test puts first on the PATH: exec finds a command by its name
+// there, while the path is also given to the handlers that take one
+func fakeCommandPath(t testing.TB, name string) string {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return filepath.Join(dir, name)
+}
