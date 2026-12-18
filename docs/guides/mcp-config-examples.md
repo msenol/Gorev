@@ -1,34 +1,46 @@
 # MCP Configuration Examples
 
-Production-ready MCP server configuration examples for various AI coding assistants with **daemon architecture** support.
+How to connect an AI coding assistant to Gorev over MCP, with the configuration of the clients the project
+is tested with.
 
-> **Version**: v0.16.3
-> **Last Updated**: 7 October 2025
-> **Note**: Daemon automatically starts on first connection. No manual setup required!
+**Applies to**: v0.18.0
+**Last Updated**: December 18, 2026
 
 ---
 
 ## Prerequisites
 
-Install Gorev MCP server via NPM:
+Install the Gorev server through npm:
 
 ```bash
 npm install -g @mehmetsenol/gorev-mcp-server
 ```
 
-Or use directly with `npx`:
+Or run it directly with `npx`, which downloads it on first use:
 
 ```bash
 npx @mehmetsenol/gorev-mcp-server --version
 ```
 
+The package wraps the Go binary; every argument is handed to it. Without an argument it runs `gorev serve`:
+the MCP server on stdio, the REST API and the Web UI on port 5082. With `mcp-proxy` it runs the proxy
+instead, which connects to the daemon and starts one when there is none, so that several assistants share
+one server. The [Daemon Architecture](../architecture/daemon-architecture.md) explains the difference.
+
 ---
 
-## Configuration by IDE
+## Configuration by Client
 
-### Claude Code (Desktop App)
+Every client takes the same server entry; only the file it reads differs. The 27 tools the server offers
+are listed under [Available MCP Tools](#available-mcp-tools).
 
-**Location**: `~/.claude/config.json` (macOS/Linux) or `%APPDATA%\.claude\config.json` (Windows)
+### Claude Desktop
+
+**Location**: `claude_desktop_config.json`:
+
+- Windows: `%APPDATA%\Claude\claude_desktop_config.json`
+- macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- Linux: `~/.config/Claude/claude_desktop_config.json`
 
 ```json
 {
@@ -37,7 +49,8 @@ npx @mehmetsenol/gorev-mcp-server --version
       "command": "npx",
       "args": [
         "-y",
-        "@mehmetsenol/gorev-mcp-server@latest"
+        "@mehmetsenol/gorev-mcp-server@latest",
+        "mcp-proxy"
       ],
       "env": {
         "GOREV_LANG": "en"
@@ -47,7 +60,10 @@ npx @mehmetsenol/gorev-mcp-server --version
 }
 ```
 
-**With custom database path**:
+### Claude Code
+
+**Location**: `.mcp.json` in the project root, for the project; or add the server with
+`claude mcp add gorev -- npx -y @mehmetsenol/gorev-mcp-server@latest mcp-proxy`.
 
 ```json
 {
@@ -56,22 +72,24 @@ npx @mehmetsenol/gorev-mcp-server --version
       "command": "npx",
       "args": [
         "-y",
-        "@mehmetsenol/gorev-mcp-server@latest"
+        "@mehmetsenol/gorev-mcp-server@latest",
+        "mcp-proxy"
       ],
       "env": {
-        "GOREV_LANG": "en",
-        "GOREV_DB_PATH": "/path/to/custom/.gorev/gorev.db"
+        "GOREV_LANG": "en"
       }
     }
   }
 }
 ```
 
----
-
 ### Kilo Code (VS Code Extension)
 
-**Location**: `.kilocode/mcp.json` in your workspace root
+**Location**: `.kilocode/mcp.json` in the workspace root.
+
+Kilo Code asks before it calls a tool unless the tool is in `alwaysAllow`. The list has to name the tools
+the way the server's registry does; a name the registry does not have is never called. This is the whole
+set of 27:
 
 ```json
 {
@@ -86,53 +104,44 @@ npx @mehmetsenol/gorev-mcp-server --version
         "GOREV_LANG": "en"
       },
       "alwaysAllow": [
-        "ozet_goster",
-        "proje_listele",
         "gorev_listele",
-        "template_listele",
-        "gorev_search_advanced",
-        "gorev_context_summary",
-        "gorev_ide_status",
-        "templateden_gorev_olustur",
         "gorev_detay",
         "gorev_guncelle",
-        "gorev_altgorev_olustur",
-        "gorev_hiyerarsi_goster",
-        "gorev_bagimlilik_ekle",
-        "gorev_file_watch_add",
-        "gorev_file_watch_stats",
-        "gorev_filter_profile_save",
-        "gorev_filter_profile_list",
-        "gorev_nlp_query",
-        "gorev_batch_update",
-        "gorev_ust_degistir",
-        "gorev_export",
-        "gorev_search_history",
-        "gorev_set_active",
-        "gorev_get_active",
         "gorev_duzenle",
+        "gorev_sil",
+        "template_listele",
+        "templateden_gorev_olustur",
+        "proje_listele",
+        "proje_olustur",
         "proje_gorevleri",
-        "gorev_file_watch_list",
-        "gorev_filter_profile_load",
-        "gorev_recent",
-        "gorev_filter_profile_delete",
+        "gorev_bagimlilik_ekle",
+        "aktif_proje",
+        "gorev_bulk",
+        "gorev_hierarchy",
+        "gorev_filter_profile",
+        "gorev_ide",
+        "gorev_context",
+        "gorev_search",
+        "gorev_file_watch_add",
         "gorev_file_watch_remove",
-        "gorev_ide_detect",
-        "aktif_proje_ayarla",
-        "aktif_proje_kaldir",
-        "gorev_ide_uninstall",
-        "gorev_sil"
+        "gorev_file_watch_list",
+        "gorev_file_watch_stats",
+        "ozet_goster",
+        "gorev_suggestions",
+        "gorev_export",
+        "gorev_import",
+        "gorev_ai"
       ]
     }
   }
 }
 ```
 
----
+Leave out the tools you want to confirm by hand, such as `gorev_sil`, `gorev_import` and `gorev_ide`.
 
-### Cursor (AI Code Editor)
+### Cursor
 
-**Location**: `.cursor/mcp.json` in your workspace root
+**Location**: `.cursor/mcp.json` in the workspace root.
 
 ```json
 {
@@ -151,15 +160,35 @@ npx @mehmetsenol/gorev-mcp-server --version
 }
 ```
 
----
+### Windsurf
 
-### Windsurf (Codeium IDE)
-
-**Location**: `.windsurf/mcp.json` in your workspace root
+**Location**: `.windsurf/mcp.json` in the workspace root.
 
 ```json
 {
   "mcpServers": {
+    "gorev": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@mehmetsenol/gorev-mcp-server@latest"
+      ],
+      "env": {
+        "GOREV_LANG": "en"
+      }
+    }
+  }
+}
+```
+
+### VS Code
+
+VS Code reads `.vscode/mcp.json` in the workspace root; the server goes under `servers`. The Gorev
+extension is not needed for this: the extension talks to the REST API, the MCP server to the assistant.
+
+```json
+{
+  "servers": {
     "gorev": {
       "command": "npx",
       "args": [
@@ -180,10 +209,12 @@ npx @mehmetsenol/gorev-mcp-server --version
 
 ### Environment Variables
 
-| Variable | Description | Default | Values |
-|----------|-------------|---------|--------|
-| `GOREV_LANG` | Interface language | `tr` | `en`, `tr` |
-| `GOREV_DB_PATH` | Custom database path | Auto-detected | Full path to `.gorev/gorev.db` |
+The `env` block of the configuration sets the environment of the server process.
+
+| Variable       | Description                               | Default        | Values                           |
+|----------------|-------------------------------------------|----------------|----------------------------------|
+| `GOREV_LANG`   | Language of the answers and the templates | `tr`           | `en`, `tr`                       |
+| `GOREV_DB_PATH`| Database file to use                      | auto-detected  | A full path to a `.gorev/gorev.db` |
 
 ### Language Options
 
@@ -203,13 +234,16 @@ npx @mehmetsenol/gorev-mcp-server --version
 }
 ```
 
+The language decides the wording of every answer and the names of the templates. The parameters keep
+their names in both languages.
+
 ### Workspace-Specific Database
 
 **Auto-detection** (recommended):
 
 - No `GOREV_DB_PATH` specified
-- Gorev will look for `.gorev/gorev.db` in current workspace
-- Falls back to global database at `~/.gorev/gorev.db`
+- Gorev looks for `.gorev/gorev.db` in the current workspace, then in its parents up to three levels up
+- Falls back to `~/.gorev/gorev.db` when that file exists
 
 **Custom path**:
 
@@ -225,81 +259,114 @@ npx @mehmetsenol/gorev-mcp-server --version
 
 ### First-time Setup
 
-1. **Initialize workspace**:
+1. **Initialize the workspace**:
 
    ```bash
    cd /path/to/your/project
    npx @mehmetsenol/gorev-mcp-server init
    ```
 
-2. **Create MCP config** (see examples above for your IDE)
+2. **Create the MCP configuration** of your client (see above).
 
-3. **Restart your IDE/extension**
+3. **Restart your IDE or extension**.
 
-4. **Verify connection**:
-   - Check MCP server status in your IDE
-   - Should show "gorev" as connected
+4. **Verify the connection**:
+   - Check the MCP server status in your IDE
+   - It should show `gorev` as connected
 
-### Testing Connection
+`init` refuses to run when the database exists. The server also creates a database on its own when it
+finds none, so the step can be skipped.
 
-Use these commands in your AI assistant:
+### Testing the Connection
+
+Ask your assistant:
 
 ```text
 List all my projects
 ```
 
 ```text
-Show me available task templates
+Show me the available task templates
 ```
 
 ```text
 Create a new project called "Test Project"
 ```
 
+The assistant should call `proje_listele`, `template_listele` and `proje_olustur`. When it reports that a
+tool is unknown, the client did not load the server: check its log.
+
 ---
 
 ## Available MCP Tools
 
-Gorev provides **41 MCP tools** across 10 categories:
+Gorev registers **27 MCP tools** in four groups. The schemas are in the
+[MCP Tools Reference](../api/MCP_TOOLS_REFERENCE.md).
 
-### Core Features
+### Core (11)
 
-- **Task Management**: 6 tools
-- **Subtask Management**: 3 tools
-- **Templates**: 2 tools
-- **Project Management**: 6 tools
-- **AI Context Management**: 6 tools
+- **Task management** (5): `gorev_listele`, `gorev_detay`, `gorev_guncelle`, `gorev_duzenle`, `gorev_sil`
+- **Templates** (2): `template_listele`, `templateden_gorev_olustur`
+- **Projects** (3): `proje_listele`, `proje_olustur`, `proje_gorevleri`
+- **Links** (1): `gorev_bagimlilik_ekle`
 
-### Advanced Features
+### Unified (7)
 
-- **Search & Filtering**: 6 tools (FTS5, fuzzy matching)
-- **Data Export/Import**: 2 tools (JSON/CSV)
-- **IDE Management**: 5 tools
-- **File Watching**: 4 tools
-- **Reporting**: 1 tool
+One tool per group of actions, told apart by `action` or `operation`: `aktif_proje`, `gorev_bulk`,
+`gorev_hierarchy`, `gorev_filter_profile`, `gorev_ide`, `gorev_context`, `gorev_search`.
 
-**Full documentation**: See [MCP Tools Reference](../api/MCP_TOOLS_REFERENCE.md)
+### File Watcher (4)
+
+`gorev_file_watch_add`, `gorev_file_watch_remove`, `gorev_file_watch_list`, `gorev_file_watch_stats`.
+
+### Special (5)
+
+`ozet_goster`, `gorev_suggestions`, `gorev_export`, `gorev_import`, `gorev_ai`.
+
+The tools named in older documents, such as `gorev_altgorev_olustur`, `gorev_ara`, `gorev_set_active`,
+`gorev_batch_update` or `gorev_search_advanced`, were replaced by the unified tools in v0.16.0:
+`gorev_hierarchy` took the hierarchy tools, `gorev_context` the context tools, `gorev_bulk` the batch
+update, and `gorev_search` the three search tools.
 
 ---
 
 ## Template Aliases
 
-Quick shortcuts for common task templates:
+Tasks are created from a template, and the built-in templates answer to an alias:
 
-| Alias | Template | Description |
-|-------|----------|-------------|
-| `bug` | Bug Raporu | Bug report with details |
-| `feature` | Özellik Geliştirme | Feature development |
-| `research` | Araştırma | Research task |
-| `refactor` | Refactoring | Code refactoring |
-| `test` | Test Yazma | Test writing |
-| `doc` | Dokümantasyon | Documentation |
+| Alias         | Template          | Description                                         |
+|---------------|-------------------|-----------------------------------------------------|
+| `bug`         | Bug Report        | A bug with steps, environment and expected behavior |
+| `feature`     | Feature Request   | A feature with purpose, users and criteria          |
+| `debt`        | Technical Debt    | A debt with analysis and fix                        |
+| `research`    | Research Task     | A research with questions and criteria              |
+| `bug2`        | Bug Report v2     | A bug with versions, severity and affected users    |
+| `spike`       | Spike Research    | Time-boxed research with a decision deadline        |
+| `performance` | Performance Issue | A performance problem with current and target values|
+| `security`    | Security Fix      | A vulnerability with severity and mitigation        |
+| `refactor`    | Refactoring       | A refactoring with strategy and rollback plan       |
 
-**Usage example**:
+Each exists in Turkish and in English; `template_listele` shows the ones of the language of the server.
+The fields of a template have the same names in both languages, so a call works the same way too:
 
-```text
-Create a bug task using the bug template for login issue
+```json
+{
+  "name": "templateden_gorev_olustur",
+  "arguments": {
+    "template_id": "feature",
+    "values": {
+      "title": "Dark mode toggle",
+      "description": "Add a dark and light theme switcher to the settings page",
+      "purpose": "Let users pick a theme",
+      "users": "Every signed-in user",
+      "criteria": "The choice persists and follows the system setting",
+      "priority": "orta"
+    }
+  }
+}
 ```
+
+In conversation: "Create a bug task using the bug template for a login issue."
 
 ---
 
@@ -307,29 +374,36 @@ Create a bug task using the bug template for login issue
 
 ### MCP Server Not Connecting
 
-1. **Check NPM installation**:
+1. **Check the npm installation**:
 
    ```bash
    npx @mehmetsenol/gorev-mcp-server --version
    ```
 
-2. **Verify config syntax** (JSON must be valid)
+2. **Verify the configuration syntax** (the JSON has to be valid).
 
-3. **Check IDE logs** for error messages
+3. **Check the IDE log** for the error of the server.
 
-4. **Restart IDE** after config changes
+4. **Restart the IDE** after a change to the configuration.
+
+### The Assistant Does Not Know a Tool
+
+- A tool named in a document written before v0.16.0 may have been replaced; see
+  [Available MCP Tools](#available-mcp-tools).
+- With an `alwaysAllow` list, a name the registry does not have is never called. Check the list against the
+  registry: `npx @mehmetsenol/gorev-mcp-server mcp list` prints the tools with their parameters.
 
 ### Database Not Found
 
-1. **Initialize workspace**:
+1. **Initialize the workspace**:
 
    ```bash
    npx @mehmetsenol/gorev-mcp-server init
    ```
 
-2. **Check GOREV_DB_PATH** if using custom path
+2. **Check `GOREV_DB_PATH`** when a custom path is used.
 
-3. **Verify file permissions** on `.gorev/` directory
+3. **Verify the permissions** of the `.gorev/` directory.
 
 ### Permission Errors
 
@@ -340,7 +414,7 @@ chmod 755 ~/.gorev
 chmod 644 ~/.gorev/gorev.db
 ```
 
-**Windows**: Run terminal as Administrator
+**Windows**: run the terminal as Administrator.
 
 ---
 
@@ -348,15 +422,15 @@ chmod 644 ~/.gorev/gorev.db
 
 ### Option 1: Auto-Detection (Recommended)
 
-Don't specify `GOREV_DB_PATH`. Gorev will automatically:
+Leave `GOREV_DB_PATH` out. Gorev then:
 
-1. Look for `.gorev/gorev.db` in current workspace
-2. Create new database if not found
-3. Register workspace with Web UI
+1. Looks for `.gorev/gorev.db` in the current workspace and its parents.
+2. Creates a new database when none is found.
+3. Registers the workspace with the daemon, so the Web UI can switch between workspaces.
 
 ### Option 2: Explicit Path Per Workspace
 
-Create workspace-specific config:
+Give each workspace its own configuration.
 
 **Project A** (`.kilocode/mcp.json`):
 
@@ -396,11 +470,14 @@ Create workspace-specific config:
 }
 ```
 
+A profile saved in one workspace, a search made there or a filter profile is not in another: everything
+is scoped to the workspace, the way tasks are.
+
 ---
 
 ## Web UI Access
 
-When MCP server is running, Web UI is available at:
+While the server runs, the Web UI is at:
 
 ```text
 http://localhost:5082
@@ -410,28 +487,32 @@ Features:
 
 - Multi-workspace switcher
 - Project and task management
-- Visual task creation
-- Export/import data
+- Task creation from a template
+- Export and import of data
 - Bilingual interface (TR/EN)
 
 ---
 
 ## Security Notes
 
-1. **Local-only**: MCP server runs locally, no external connections
-2. **File Permissions**: Ensure `.gorev/` directory has proper permissions
-3. **Database Backup**: Regular backups recommended (use `gorev_export` tool)
-4. **Sensitive Data**: Database is not encrypted, don't store secrets
+1. **Local only**: the server runs locally; only `gorev_ide` and `gorev_ai` talk to the network.
+2. **File permissions**: keep the `.gorev/` directory to your user.
+3. **Database backup**: export regularly with `gorev_export`.
+4. **Sensitive data**: the database is not encrypted; do not store secrets in tasks. The key that
+   `gorev_ai` stores for a provider is kept in the `ai_providers` table of the same database.
 
 ---
 
 ## Additional Resources
 
-- **MCP Tools Reference**: [`docs/legacy/tr/mcp-araclari.md`](../legacy/tr/mcp-araclari.md)
-- **NPM Package**: [npmjs.com/package/@mehmetsenol/gorev-mcp-server](https://www.npmjs.com/package/@mehmetsenol/gorev-mcp-server)
+- **MCP Tools Reference**: [docs/api/MCP_TOOLS_REFERENCE.md](../api/MCP_TOOLS_REFERENCE.md)
+- **API Reference**: [docs/api/reference.md](../api/reference.md): data models, command line, configuration
+- **NPM Package**:
+  [npmjs.com/package/@mehmetsenol/gorev-mcp-server](https://www.npmjs.com/package/@mehmetsenol/gorev-mcp-server)
 - **GitHub Repository**: [github.com/msenol/gorev](https://github.com/msenol/gorev)
-- **VS Code Extension Guide**: [docs/guides/user/vscode-data-export-import.md](../guides/user/vscode-data-export-import.md)
+- **VS Code Extension Guide**: [docs/guides/user/vscode-extension.md](user/vscode-extension.md)
+- **VS Code Export/Import**: [docs/guides/user/vscode-data-export-import.md](user/vscode-data-export-import.md)
 
 ---
 
-**Need help?** Open an issue at [GitHub Issues](https://github.com/msenol/gorev/issues)
+**Need help?** Open an issue at [GitHub Issues](https://github.com/msenol/gorev/issues).
