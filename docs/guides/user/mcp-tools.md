@@ -1,30 +1,27 @@
-# MCP Araçları Referansı
+# MCP Araçları Kullanım Kılavuzu
 
-Gorev'in sağladığı 48 MCP tool'unun detaylı açıklaması.
+Gorev, kayıt defterinin (registry) kaydettiği **27 MCP aracını** sağlar: 11 temel, 7 birleşik, 4 dosya izleme ve 5
+özel araç. Bu kılavuz her aracı, şemasının bildirdiği parametreleriyle ve örnek çağrılarıyla anlatır. Parametre
+adları şemadaki adlardır: bir araç, başka bir adla gelen parametreyi okumaz.
 
-> ⚠️ **BREAKING CHANGE (v0.10.0)**: `gorev_olustur` artık kullanılamaz! Template kullanımı zorunludur. Detaylar için
-> [templateden_gorev_olustur](#templateden_gorev_olustur) bölümüne bakın.
->
-> **Not**: AI Context Management araçları için [AI MCP Araçları Dokümantasyonu](../features/ai-context-management.md)'na
-> bakın.
+> **Kaldırılan araç**: `gorev_olustur` v0.10.0'da kullanımdan kaldırıldı ve v0.11.1'de silindi. Görev oluşturmak
+> için [templateden_gorev_olustur](#templateden_gorev_olustur) kullanılır. Sunucu `gorev_olustur` çağrısını "bilinmeyen
+> araç" olarak yanıtlar.
+
+Bir işleyicinin (handler) okuduğu ama şemanın bildirmediği bir parametre varsa, araçta **Şemanın bildirmediği
+parametreler** başlığıyla ayrıca yazılıdır: sunucu bir çağrıyı şemaya göre denetlemez, bu yüzden istemci parametreyi
+gönderirse çalışır.
 
 ## 📋 Araç Listesi
 
 ### Görev Yönetimi
 
-1. [gorev_olustur](#gorev_olustur) - ⚠️ **DEPRECATED (v0.10.0)** - Template kullanımı zorunlu
-2. [gorev_listele](#gorev_listele) - Görevleri listeleme
-3. [gorev_detay](#gorev_detay) - Görev detaylarını görüntüleme (markdown)
-4. [gorev_guncelle](#gorev_guncelle) - Görev durumu güncelleme
-5. [gorev_duzenle](#gorev_duzenle) - Görev bilgilerini düzenleme
-6. [gorev_sil](#gorev_sil) - Görev silme
-7. [gorev_bagimlilik_ekle](#gorev_bagimlilik_ekle) - Görevler arası bağımlılık oluşturma
-
-### Subtask Yönetimi (v0.8.0+)
-
-1. [gorev_altgorev_olustur](#gorev_altgorev_olustur) - Alt görev oluşturma
-2. [gorev_ust_degistir](#gorev_ust_degistir) - Görevin üst görevini değiştirme
-3. [gorev_hiyerarsi_goster](#gorev_hiyerarsi_goster) - Görev hiyerarşisini gösterme
+1. [gorev_listele](#gorev_listele) - Görevleri listeleme ve filtreleme
+2. [gorev_detay](#gorev_detay) - Görev detaylarını görüntüleme (markdown)
+3. [gorev_guncelle](#gorev_guncelle) - Görevin durumunu ve önceliğini güncelleme
+4. [gorev_duzenle](#gorev_duzenle) - Görev içeriğini düzenleme
+5. [gorev_sil](#gorev_sil) - Görev silme
+6. [gorev_bagimlilik_ekle](#gorev_bagimlilik_ekle) - Görevler arası bağlantı kurma
 
 ### Görev Şablonları
 
@@ -36,113 +33,57 @@ Gorev'in sağladığı 48 MCP tool'unun detaylı açıklaması.
 1. [proje_olustur](#proje_olustur) - Yeni proje oluşturma
 2. [proje_listele](#proje_listele) - Tüm projeleri listeleme
 3. [proje_gorevleri](#proje_gorevleri) - Bir projenin görevlerini listeleme
-4. [aktif_proje](#aktif_proje) - Aktif projeyi ayarlama, görüntüleme ve kaldırma
 
-### Raporlama
+### Birleşik Araçlar
 
-1. [ozet_goster](#ozet_goster) - Sistem özeti görüntüleme
+1. [aktif_proje](#aktif_proje) - Aktif projeyi ayarlama, görüntüleme ve kaldırma
+2. [gorev_hierarchy](#gorev_hierarchy) - Görev hiyerarşisi: alt görev oluşturma, üst görevi değiştirme, gösterme
+3. [gorev_bulk](#gorev_bulk) - Toplu işlem: durum geçişi, etiket, alan güncelleme
+4. [gorev_filter_profile](#gorev_filter_profile) - Filtre profili kaydetme, yükleme, listeleme, silme
+5. [gorev_ide](#gorev_ide) - IDE uzantısını tespit etme, kurma, kaldırma, durumunu görme, güncelleme
+6. [gorev_context](#gorev_context) - AI oturumunun aktif görevi, son görevler ve özeti
+7. [gorev_search](#gorev_search) - Doğal dil, gelişmiş filtreler ve arama geçmişiyle arama
 
-### AI Context Management (v0.9.0+)
+### Dosya İzleme Araçları
 
-1. [gorev_set_active](#ai-context-management-v090) - Aktif görevi ayarlama ve otomatik durum yönetimi
-2. [gorev_get_active](#ai-context-management-v090) - Aktif görevi görüntüleme
-3. [gorev_recent](#ai-context-management-v090) - Son görüntülenen görevleri listeleme
-4. [gorev_context_summary](#ai-context-management-v090) - AI oturum özeti
-5. [gorev_batch_update](#ai-context-management-v090) - Toplu görev güncelleme
-6. [gorev_nlp_query](#ai-context-management-v090) - Doğal dil ile görev arama
+1. [gorev_file_watch_add](#gorev_file_watch_add) - İzlenecek dosya ekleme
+2. [gorev_file_watch_remove](#gorev_file_watch_remove) - İzleme listesinden dosya kaldırma
+3. [gorev_file_watch_list](#gorev_file_watch_list) - İzleme listesini gösterme
+4. [gorev_file_watch_stats](#gorev_file_watch_stats) - Dosya izleme istatistikleri
 
-> **Detaylı bilgi için**: [AI MCP Araçları Dokümantasyonu](../features/ai-context-management.md)
+### Özel Araçlar
 
----
+1. [ozet_goster](#ozet_goster) - Çalışma alanı özeti
+2. [gorev_suggestions](#gorev_suggestions) - Yapılacaklar için öneriler
+3. [gorev_export](#gorev_export) - Görevleri JSON veya CSV dosyasına yazma
+4. [gorev_import](#gorev_import) - Dışa aktarılmış bir dosyayı çalışma alanına okuma
+5. [gorev_ai](#gorev_ai) - Yapay zeka işlemleri
 
-## gorev_olustur
-
-⚠️ **DEPRECATED (v0.10.0)**: Bu araç artık kullanılamaz! Template kullanımı zorunludur.
-
-### Migration
-
-`gorev_olustur` yerine artık [templateden_gorev_olustur](#templateden_gorev_olustur) kullanılmalıdır.
-
-**Eski Kullanım:**
-
-```json
-{
-  "name": "gorev_olustur",
-  "arguments": {
-    "baslik": "Bug fix",
-    "aciklama": "Login sorunu",
-    "oncelik": "yuksek"
-  }
-}
-```
-
-**Yeni Kullanım:**
-
-```json
-{
-  "name": "templateden_gorev_olustur", 
-  "arguments": {
-    "template_id": "bug_raporu_id",
-    "degerler": {
-      "baslik": "Bug fix",
-      "aciklama": "Login sorunu", 
-      "modul": "Authentication",
-      "ortam": "production",
-      "oncelik": "yuksek"
-    }
-  }
-}
-```
-
-### Error Message
-
-Bu araç çağrıldığında aşağıdaki hata mesajı döner:
-
-> ❌ gorev_olustur artık kullanılmıyor!
->
-> Template kullanımı zorunludur. Önce kullanılabilir template'leri görmek için:
-> template_listele
->
-> Sonra template kullanarak görev oluşturmak için:
-> templateden_gorev_olustur template_id='...' degerler={...}
-
-### ✅ Çözüm
-
-Artık [templateden_gorev_olustur](#templateden_gorev_olustur) kullanın. Bu daha iyi çünkü:
-
-- **Tutarlılık**: Her görev belirli standartlara uygun
-- **Kalite**: Zorunlu alanlar eksik bilgi girişini engeller  
-- **Otomasyon**: Template tipine göre otomatik workflow
-- **Raporlama**: Görev tipine göre detaylı metrikler
-
-### Yanıt
-
-```json
-{
-  "content": [{
-    "type": "text",
-    "text": "✓ Görev oluşturuldu: API authentication implementasyonu (ID: 550e8400-e29b-41d4-a716-446655440000)"
-  }]
-}
-```
+> **Görev ID'leri**: araçlar görevin tam ID'sini alır; `gorev_listele` ve `gorev_detay` bunu gösterir. Kısa ID
+> çözümlenmez.
 
 ---
 
 ## gorev_listele
 
-Görevleri filtreleyerek listeler.
+Görevleri filtreleyerek, hiyerarşik bir ağaç olarak listeler.
 
 ### Parametreler
 
 | Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
 |-----------|-----|---------|----------|------------|
-| `durum` | string | ❌ | Filtrelenecek durum: `beklemede`, `devam_ediyor`, `tamamlandi` | Tümü |
-| `tum_projeler` | boolean | ❌ | Tüm projelerdeki görevleri göster | `false` |
-| `sirala` | string | ❌ | Sıralama: `son_tarih_asc`, `son_tarih_desc` | - |
-| `filtre` | string | ❌ | Zaman filtresi: `acil` (7 gün içinde), `gecmis` (gecikmiş) | - |
-| `etiket` | string | ❌ | Etiket adına göre filtreleme | - |
-| `limit` | number | ❌ | Maksimum görev sayısı (pagination) | 50 |
-| `offset` | number | ❌ | Kaç görev atlanacak (pagination) | 0 |
+| `status` | string | ❌ | Durum filtresi (beklemede\|devam_ediyor\|tamamlandi) | - |
+| `sort` | string | ❌ | Sıralama (due_date_asc\|due_date_desc) | - |
+| `filter` | string | ❌ | Hızlı filtre (urgent\|overdue): 7 gün içinde teslim, ya da gecikmiş | - |
+| `tag` | string | ❌ | Etiket adına göre filtreleme | - |
+| `all_projects` | boolean | ❌ | `true` ise tüm projelerdeki görevler; `false` ya da verilmezse yalnızca aktif projenin görevleri | `false` |
+| `limit` | number | ❌ | Döndürülecek en fazla kök görev (en çok 200) | 50 |
+| `offset` | number | ❌ | Sayfalama için atlanan kök görev sayısı | 0 |
+
+**Bugün işleyicinin uyguladığı:** `status`, `tag`, `all_projects`, `limit` ve `offset` çalışır. `sort` ve `filter`
+şemada var ama etkisi yok: işleyici sıralamayı başka bir adla okuyor, hızlı filtreyi de sorgunun okumadığı bir adla
+devrediyor. Görevler oluşturulma sırasına göre, en yeni önce gelir. Son tarih filtresi için `gorev_search` aracı
+`mode=advanced` ile çağrılır ve `filters` içinde `son_tarih` verilir.
 
 ### Örnek Kullanım
 
@@ -161,7 +102,7 @@ Görevleri filtreleyerek listeler.
 {
   "name": "gorev_listele",
   "arguments": {
-    "durum": "devam_ediyor"
+    "status": "devam_ediyor"
   }
 }
 ```
@@ -172,19 +113,7 @@ Görevleri filtreleyerek listeler.
 {
   "name": "gorev_listele",
   "arguments": {
-    "tum_projeler": true
-  }
-}
-```
-
-**Acil görevler (7 gün içinde son tarih):**
-
-```json
-{
-  "name": "gorev_listele",
-  "arguments": {
-    "filtre": "acil",
-    "sirala": "son_tarih_asc"
+    "all_projects": true
   }
 }
 ```
@@ -195,12 +124,12 @@ Görevleri filtreleyerek listeler.
 {
   "name": "gorev_listele",
   "arguments": {
-    "etiket": "güvenlik"
+    "tag": "güvenlik"
   }
 }
 ```
 
-**Pagination kullanımı:**
+**Sayfalama:**
 
 ```json
 {
@@ -214,32 +143,36 @@ Görevleri filtreleyerek listeler.
 
 **Not:**
 
-- `tum_projeler` parametresi `false` veya verilmezse ve aktif proje varsa, sadece aktif projenin görevleri listelenir.
-- Pagination özelliği v0.8.1+ sürümünde eklenmiştir. Büyük görev listeleri için token limit hatalarını önler.
+- `all_projects` `false` ya da verilmezse ve aktif proje varsa, yalnızca aktif projenin görevleri listelenir.
+- Sayfalama kök görevlere uygulanır; alt görevler üst görevleriyle birlikte gösterilir. Bir yanıt yaklaşık 20.000
+  karakterde kalır: sonraki görev sığmazsa, yanıt kaç görevin gösterilmediğini söyler.
 
 ### Yanıt
 
 ```markdown
-## Görev Listesi
+Toplam 2 görev
+=== E-ticaret Sitesi ===
 
-- [devam_ediyor] API authentication implementasyonu (yuksek öncelik)
-  JWT tabanlı authentication sistemi kur. Refresh token desteği olmalı.
-- [beklemede] README dosyasını güncelle (orta öncelik)
-- [tamamlandi] Veritabanı şemasını oluştur (yuksek öncelik)
-  User ve Task tabloları oluşturuldu.
+[🔄] API authentication implementasyonu (Y)
+  JWT tabanlı authentication sistemi kur. | Son Tarih: 20/12 | ID:550e8400-e29b-41d4-a716-446655440000
+
+[⏳] README dosyasını güncelle (O)
+  ID:550e8400-e29b-41d4-a716-446655440001
 ```
 
 ---
 
 ## gorev_detay
 
-Bir görevin detaylı bilgilerini markdown formatında görüntüler. Bağımlılık bilgileri her zaman gösterilir (boş olsa bile).
+Bir görevin detaylı bilgilerini markdown formatında görüntüler. Bağımlılıklar her zaman gösterilir (boş olsa bile).
 
 ### Parametreler
 
-| Parametre | Tip | Zorunlu | Açıklama |
-|-----------|-----|---------|----------|
-| `id` | string | ✅ | Görev ID'si |
+| Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
+|-----------|-----|---------|----------|------------|
+| `id` | string | ✅ | Görevin tam ID'si | - |
+
+Çağrı, görevin görüntülendiğini AI bağlamı için kaydeder (bkz. [gorev_context](#gorev_context)).
 
 ### Örnek Kullanım
 
@@ -254,43 +187,31 @@ Bir görevin detaylı bilgilerini markdown formatında görüntüler. Bağımlı
 
 ### Yanıt
 
-```markdown
-# API authentication implementasyonu
-
-## 📋 Genel Bilgiler
-- **ID:** 550e8400-e29b-41d4-a716-446655440000
-- **Durum:** devam_ediyor
-- **Öncelik:** yuksek
-- **Oluşturma Tarihi:** 2024-01-15 14:30:00
-- **Son Güncelleme:** 2024-01-16 10:45:00
-- **Proje:** E-ticaret Sitesi
-
-## 📝 Açıklama
-JWT tabanlı authentication sistemi kur. Refresh token desteği olmalı.
-
-### Yapılacaklar:
-- [ ] JWT library entegrasyonu
-- [ ] User authentication endpoint
-- [ ] Token refresh mekanizması
-- [ ] Rate limiting
-
----
-
-*Son güncelleme: 28 June 2025*
-```
+Yanıtta görevin başlığı; ID'si, durumu, önceliği, oluşturma ve güncelleme zamanı; proje adı ve varsa üst görevin
+başlığı; son tarihi ve etiketleri; beklediği ve kendisini bekleyen görevlerin sayıları; açıklaması; ve bağlantıları
+yer alır: beklediği görevler (tamamlanmış olup olmadıklarıyla), kendisini bekleyen görevler ve ilgili görevler.
+Görev `beklemede` durumundaysa ve tamamlanmamış bir bağlantısı varsa bir uyarı eklenir.
 
 ---
 
 ## gorev_guncelle
 
-Bir görevin durumunu günceller.
+Bir görevin durumunu ve/veya önceliğini günceller.
 
 ### Parametreler
 
-| Parametre | Tip | Zorunlu | Açıklama |
-|-----------|-----|---------|----------|
-| `id` | string | ✅ | Görev ID'si |
-| `durum` | string | ✅ | Yeni durum: `beklemede`, `devam_ediyor`, `tamamlandi` |
+| Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
+|-----------|-----|---------|----------|------------|
+| `id` | string | ✅ | Görevin tam ID'si | - |
+| `status` | string | ❌ | Yeni durum (beklemede\|devam_ediyor\|tamamlandi\|iptal) | - |
+| `priority` | string | ❌ | Yeni öncelik (dusuk\|orta\|yuksek) | - |
+
+**Not:** `status` ya da `priority`'den en az biri verilmelidir. Verilen ama boş bir durum reddedilir.
+
+**Doğrulama:**
+
+- `beklemede` durumundaki bir görev, beklediği bir görev `tamamlandi` olana kadar `devam_ediyor` durumuna geçirilemez
+- Alt görevlerinden biri `tamamlandi` değilken görev `tamamlandi` yapılamaz
 
 ### Örnek Kullanım
 
@@ -299,19 +220,19 @@ Bir görevin durumunu günceller.
   "name": "gorev_guncelle",
   "arguments": {
     "id": "550e8400-e29b-41d4-a716-446655440000",
-    "durum": "tamamlandi"
+    "status": "tamamlandi"
   }
 }
 ```
 
-### Yanıt
-
 ```json
 {
-  "content": [{
-    "type": "text",
-    "text": "✓ Görev güncellendi: 550e8400-e29b-41d4-a716-446655440000 → tamamlandi"
-  }]
+  "name": "gorev_guncelle",
+  "arguments": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "status": "devam_ediyor",
+    "priority": "yuksek"
+  }
 }
 ```
 
@@ -319,55 +240,34 @@ Bir görevin durumunu günceller.
 
 ## gorev_duzenle
 
-Bir görevin başlık, açıklama, öncelik veya proje bilgilerini düzenler.
+Bir görevin başlığını, açıklamasını, önceliğini veya son tarihini düzenler.
 
 ### Parametreler
 
-| Parametre | Tip | Zorunlu | Açıklama | Değerler |
-|-----------|-----|---------|----------|----------|
-| `id` | string | ✅ | Görev ID'si | - |
-| `baslik` | string | ❌ | Yeni başlık | - |
-| `aciklama` | string | ❌ | Yeni açıklama (markdown destekler) | - |
-| `oncelik` | string | ❌ | Yeni öncelik seviyesi | `dusuk`, `orta`, `yuksek` |
-| `proje_id` | string | ❌ | Yeni proje ID'si | - |
+| Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
+|-----------|-----|---------|----------|------------|
+| `id` | string | ✅ | Görevin tam ID'si | - |
+| `title` | string | ❌ | Yeni başlık. Boş başlık yok sayılır | - |
+| `description` | string | ❌ | Yeni açıklama (markdown destekler). Boş metin açıklamayı siler | - |
+| `priority` | string | ❌ | Yeni öncelik (dusuk\|orta\|yuksek) | - |
+| `due_date` | string | ❌ | Yeni son tarih (YYYY-MM-DD). Boş metin son tarihi siler | - |
 
-**Not:** En az bir düzenleme alanı belirtilmelidir.
+**Not:** En az bir alan verilmelidir.
+
+**Şemanın bildirmediği parametreler:** işleyici `project_id`'yi de okur; görev o projeye taşınır.
 
 ### Örnek Kullanım
 
-**Başlık ve açıklama güncelleme:**
-
 ```json
 {
   "name": "gorev_duzenle",
   "arguments": {
     "id": "550e8400-e29b-41d4-a716-446655440000",
-    "baslik": "JWT Authentication Sistemı v2",
-    "aciklama": "## JWT Authentication\n\n- Refresh token desteği\n- Role-based access control\n- Session management"
+    "title": "JWT Authentication Sistemi v2",
+    "description": "## JWT Authentication\n\n- Refresh token desteği\n- Role-based access control",
+    "priority": "dusuk",
+    "due_date": "2026-12-31"
   }
-}
-```
-
-**Öncelik değiştirme:**
-
-```json
-{
-  "name": "gorev_duzenle",
-  "arguments": {
-    "id": "550e8400-e29b-41d4-a716-446655440000",
-    "oncelik": "dusuk"
-  }
-}
-```
-
-### Yanıt
-
-```json
-{
-  "content": [{
-    "type": "text",
-    "text": "✓ Görev düzenlendi: 550e8400-e29b-41d4-a716-446655440000"
-  }]
 }
 ```
 
@@ -379,10 +279,12 @@ Bir görevi kalıcı olarak siler.
 
 ### Parametreler
 
-| Parametre | Tip | Zorunlu | Açıklama |
-|-----------|-----|---------|----------|
-| `id` | string | ✅ | Görev ID'si |
-| `onay` | boolean | ✅ | Silme işlemini onaylamak için `true` olmalı |
+| Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
+|-----------|-----|---------|----------|------------|
+| `id` | string | ✅ | Görevin tam ID'si | - |
+| `confirm` | boolean | ✅ | `true` olmalıdır; başka her değer reddedilir | - |
+
+**Güvenlik:** Alt görevi olan bir görev silinmez (önce alt görevler silinir). Görevin tüm bağlantıları kaldırılır.
 
 ### Örnek Kullanım
 
@@ -391,19 +293,8 @@ Bir görevi kalıcı olarak siler.
   "name": "gorev_sil",
   "arguments": {
     "id": "550e8400-e29b-41d4-a716-446655440000",
-    "onay": true
+    "confirm": true
   }
-}
-```
-
-### Yanıt
-
-```json
-{
-  "content": [{
-    "type": "text",
-    "text": "✓ Görev silindi: API authentication implementasyonu (ID: 550e8400-e29b-41d4-a716-446655440000)"
-  }]
 }
 ```
 
@@ -419,42 +310,20 @@ Yeni bir proje oluşturur. Projeler görevleri gruplamak için kullanılır.
 
 | Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
 |-----------|-----|---------|----------|------------|
-| `isim` | string | ✅ | Proje ismi | - |
-| `tanim` | string | ❌ | Proje tanımı/açıklaması | "" |
+| `name` | string | ✅ | Proje adı | - |
+| `definition` | string | ❌ | Proje tanımı/açıklaması | "" |
+
+**Şemanın bildirmediği parametreler:** işleyici bu ikisini `isim` ve `tanim` adlarıyla da okur.
 
 ### Örnek Kullanım
 
-**Basit proje:**
-
 ```json
 {
   "name": "proje_olustur",
   "arguments": {
-    "isim": "E-ticaret Sitesi"
+    "name": "Mobil Uygulama v2.0",
+    "definition": "React Native ile cross-platform mobil uygulama. iOS ve Android desteği."
   }
-}
-```
-
-**Detaylı proje:**
-
-```json
-{
-  "name": "proje_olustur",
-  "arguments": {
-    "isim": "Mobil Uygulama v2.0",
-    "tanim": "React Native ile cross-platform mobil uygulama. iOS ve Android desteği, offline çalışma özelliği."
-  }
-}
-```
-
-### Yanıt
-
-```json
-{
-  "content": [{
-    "type": "text",
-    "text": "✓ Proje oluşturuldu: Mobil Uygulama v2.0 (ID: 6ba7b810-9dad-11d1-80b4-00c04fd430c8)"
-  }]
 }
 ```
 
@@ -487,12 +356,6 @@ Bu araç parametre almaz.
 - **Tanım:** Online satış platformu geliştirme projesi
 - **Oluşturma:** 15 Jan 2024, 10:00
 - **Görev Sayısı:** 12
-
-### Mobil Uygulama v2.0
-- **ID:** 6ba7b814-9dad-11d1-80b4-00c04fd430c8
-- **Tanım:** React Native ile cross-platform mobil uygulama
-- **Oluşturma:** 20 Jan 2024, 14:30
-- **Görev Sayısı:** 8
 ```
 
 ---
@@ -505,9 +368,14 @@ Belirtilen projeye ait görevleri durum gruplarına göre listeler.
 
 | Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
 |-----------|-----|---------|----------|------------|
-| `proje_id` | string | ✅ | Proje ID'si | - |
-| `limit` | number | ❌ | Maksimum görev sayısı (pagination) | 50 |
-| `offset` | number | ❌ | Kaç görev atlanacak (pagination) | 0 |
+| `project_id` | string | ✅ | Proje ID'si | - |
+| `limit` | number | ❌ | Maksimum görev sayısı | 50 |
+| `offset` | number | ❌ | Sayfalama için atlanan görev sayısı | 0 |
+
+**Şemanın bildirmediği parametreler:** işleyici proje ID'sini `proje_id` adıyla da okur.
+
+**Not:** Yanıtta her görevin ID'sinin ilk 8 karakteri gösterilir. Diğer araçlar tam ID'yi alır; tam ID'yi
+`gorev_listele` ve `gorev_detay` gösterir.
 
 ### Örnek Kullanım
 
@@ -515,71 +383,128 @@ Belirtilen projeye ait görevleri durum gruplarına göre listeler.
 {
   "name": "proje_gorevleri",
   "arguments": {
-    "proje_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+    "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+    "limit": 30
+  }
+}
+```
+
+---
+
+## template_listele
+
+Kullanılabilir görev şablonlarını listeler. Şablonlar görev oluşturmayı hızlandırır ve standartlaştırır.
+
+### Parametreler
+
+| Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
+|-----------|-----|---------|----------|------------|
+| `category` | string | ❌ | Yalnızca bu kategorideki şablonlar; kategori sürecin dilinde yazılır (`GOREV_LANG`, `--lang`), örneğin `Teknik` ya da `Technical` | - |
+
+**Yanıt:** Şablonlar kategorilerine göre gruplandırılır. Her şablonda adı, ID'si ve varsa takma adı; açıklaması ve
+başlık şablonu; alanları (ad, tip, zorluğu, varsayılanı ve seçenekleri) gösterilir.
+
+### Örnek Kullanım
+
+```json
+{
+  "name": "template_listele",
+  "arguments": {
+    "category": "Teknik"
+  }
+}
+```
+
+---
+
+## templateden_gorev_olustur
+
+Seçilen şablonu kullanarak özelleştirilmiş bir görev oluşturur.
+
+### Parametreler
+
+| Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
+|-----------|-----|---------|----------|------------|
+| `template_id` | string | ✅ | Şablonun ID'si ya da takma adı. Yerleşik şablonlar `bug`, `feature`, `debt`, `research`, `bug2`, `spike`, `performance`, `security` ve `refactor` takma adlarıyla çağrılır | - |
+| `values` | object | ✅ | Şablonun zorunlu her alanı için bir değer. Alan adları `template_listele`'in gösterdiği adlardır ve her dilde aynıdır; `select` alanı seçeneklerinden birini alır, varsayılanı olan alan verilmeyebilir | - |
+
+Görev aktif projeye gider. Aktif proje yoksa çağrı başarısız olur.
+
+**Şemanın bildirmediği parametreler:** işleyici değerleri `degerler` adıyla da okur.
+
+**Hatalar:** çalışma alanında olmayan bir şablon; eksik ya da boş bir zorunlu alan (yanıtta zorunlu alanların
+listesi ve bir örnek gelir); seçeneklerinden olmayan bir `select` değeri.
+
+### Örnek Kullanım
+
+```json
+{
+  "name": "templateden_gorev_olustur",
+  "arguments": {
+    "template_id": "bug",
+    "values": {
+      "title": "Login butonu çalışmıyor",
+      "description": "Kullanıcı giriş sayfasında login butonu tıklamaya yanıt vermiyor",
+      "module": "auth",
+      "environment": "production",
+      "steps": "1. Login sayfasına git\n2. Email ve şifre gir\n3. Login butonuna tıkla",
+      "expected": "Kullanıcı ana sayfaya yönlendirilmeli",
+      "actual": "Hiçbir şey olmuyor, buton tepki vermiyor",
+      "priority": "yuksek",
+      "tags": "bug,auth"
+    }
+  }
+}
+```
+
+---
+
+## gorev_bagimlilik_ekle
+
+Görevler arası bağlantı kurar: `source_id` görevi önce tamamlanır, `target_id` görevi onu bekler.
+
+### Parametreler
+
+| Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
+|-----------|-----|---------|----------|------------|
+| `source_id` | string | ✅ | Önce tamamlanması gereken görevin tam ID'si (`bagli_gorev_id` da kabul edilir) | - |
+| `target_id` | string | ✅ | Bekleyen görevin tam ID'si (`gorev_id` da kabul edilir) | - |
+| `connection_type` | string | ❌ | Bağlantı türü (depends_on\|related\|iliskili\|blocker), `baglanti_tipi` da kabul edilir | `depends_on` |
+
+Yeni bir bağlantı, bu modelden önce yazılmış üç türle de kurulabilir: `onceki`, `bagimli` ve `blocks`. Başka her
+tür reddedilir.
+
+`related` ve `iliskili` yalnızca iki görevin ilgili olduğunu söyler, hiçbir şeyi bekletmez. Diğer her tür,
+`target_id` görevini `source_id` tamamlanana kadar bekletir. Bu modelden önce yazılmış türler için de kural aynıdır:
+eskiden yalnızca `onceki` bekletirdi, şimdi ilişki dışında her tür bekletir. Çalışma alanında bulunan bir bağlantı,
+türü ne olursa olsa bu kuralla okunur.
+
+### Örnek Kullanım
+
+```json
+{
+  "name": "gorev_bagimlilik_ekle",
+  "arguments": {
+    "source_id": "550e8400-e29b-41d4-a716-446655440000",
+    "target_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+    "connection_type": "depends_on"
   }
 }
 ```
 
 ### Yanıt
 
-```markdown
-## E-ticaret Sitesi - Görevler
+Araç sonucunun metni:
 
-### 🔵 Devam Ediyor
-- **API authentication implementasyonu** (yuksek öncelik)
-  JWT tabanlı authentication sistemi kur
-  `ID: 550e8400-e29b-41d4-a716-446655440000`
-
-### ⚪ Beklemede  
-- **Ödeme sistemi entegrasyonu** (yuksek öncelik)
-  Stripe ve PayPal entegrasyonu
-  `ID: 550e8400-e29b-41d4-a716-446655440001`
-- **Ürün arama özelliği** (orta öncelik)
-  Elasticsearch ile gelişmiş arama
-  `ID: 550e8400-e29b-41d4-a716-446655440002`
-
-### ✅ Tamamlandı
-- ~~Veritabanı şeması tasarımı~~ (yuksek öncelik)
-  `ID: 550e8400-e29b-41d4-a716-446655440003`
+```text
+✓ 7c9e6679-7425-40de-944b-e07fc1f90ae7 artık 550e8400-e29b-41d4-a716-446655440000 için bekliyor (depends_on)
 ```
 
----
-
-## ozet_goster
-
-Sistem genelinde görev ve proje özetini gösterir.
-
-### Parametreler
-
-Bu araç parametre almaz.
-
-### Örnek Kullanım
-
-```json
-{
-  "name": "ozet_goster",
-  "arguments": {}
-}
-```
-
-### Yanıt
-
-```markdown
-## Özet Rapor
-
-**Toplam Proje:** 3
-**Toplam Görev:** 15
-
-### Durum Dağılımı
-- Beklemede: 8
-- Devam Ediyor: 3
-- Tamamlandı: 4
-
-### Öncelik Dağılımı
-- Yüksek: 5
-- Orta: 7
-- Düşük: 3
-```
+**Not:** Bağımlılık eklendikten sonra, bekleyen görev "devam_ediyor" durumuna geçmek için önce tamamlanması gereken
+görevin "tamamlandi" durumunda olması gerekir. Bir görev kendisi için, ya da kendisini bekleyen bir görev için
+bekleyemez: böyle bir bağlantı bir daire kapatır ve reddedilir. Sunucunun tanımadığı bir tür de çağıranın hatasıdır:
+araç, türü ve geçerli türleri adlandıran sunucu iletisiyle bir araç sonucu olarak yanıt verir ve hiçbir şey
+saklanmaz. Çalışma alanında bulunan bir bağlantı ikinci kez eklenmez.
 
 ---
 
@@ -589,14 +514,14 @@ Aktif projeyi yönetir: ayarlar, gösterir veya kaldırır. `aktif_proje_ayarla`
 `aktif_proje_kaldir` araçlarının yerini tek araçta, `action` parametresiyle alır.
 
 Aktif proje ayarlandığında, `templateden_gorev_olustur` ve `gorev_listele` komutları varsayılan olarak bu projeyi
-kullanır. Aktif proje ayarı kaldırıldığında görev oluşturma ve listeleme işlemleri tüm projeler üzerinde çalışır.
+kullanır. Aktif proje ayarı kaldırıldığında görev oluşturma başarısız olur, listeleme tüm projeler üzerinden çalışır.
 
 ### Parametreler
 
-| Parametre | Tip | Zorunlu | Açıklama |
-|-----------|-----|---------|----------|
-| `action` | string | ✅ | `set`, `get` veya `clear` |
-| `project_id` | string | `set` için | Aktif yapılacak proje ID'si (`proje_id` da kabul edilir) |
+| Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
+|-----------|-----|---------|----------|------------|
+| `action` | string | ✅ | (set\|get\|clear) | - |
+| `project_id` | string | `set` için | Aktif yapılacak projenin ID'si (`proje_id` da kabul edilir). Proje var olmalı | - |
 
 ### Örnek Kullanım
 
@@ -671,184 +596,724 @@ Henüz aktif proje ayarlanmamış.
 
 ---
 
-## template_listele
+## gorev_hierarchy
 
-Kullanılabilir görev şablonlarını listeler. Şablonlar görev oluşturmayı hızlandırır ve standartlaştırır.
+Görev hiyerarşisini yönetir. `gorev_altgorev_olustur`, `gorev_ust_degistir` ve `gorev_hiyerarsi_goster` araçlarının
+yerini tek araçta, `action` parametresiyle alır.
 
 ### Parametreler
 
-| Parametre | Tip | Zorunlu | Açıklama |
-|-----------|-----|---------|----------|
-| `kategori` | string | ❌ | Filtrelenecek kategori (Teknik, Özellik, Araştırma) |
+| Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
+|-----------|-----|---------|----------|------------|
+| `action` | string | ✅ | (create_subtask\|change_parent\|show) | - |
+| `task_id` | string | `change_parent` için | Taşınacak görevin tam ID'si. `show` da görevi burada alır | - |
+| `parent_id` | string | `create_subtask` için | Üst görevin tam ID'si. `show` da gösterilecek görevi burada alır | - |
+| `title` | string | `create_subtask` için | Alt görevin başlığı | - |
+| `description` | string | ❌ | Alt görevin açıklaması (`create_subtask`) | - |
+
+**Şemanın bildirmediği parametreler:** `create_subtask` ayrıca `priority` (dusuk, orta, yuksek; varsayılan
+`orta`), `due_date` (YYYY-MM-DD) ve `tags` (virgülle ayrılmış tek bir metin) okur. `change_parent` yeni üst görevi
+`new_parent_id` adıyla okur: `parent_id`'yi okumaz; yalnızca `parent_id` verilen bir çağrı görevi kök seviyeye taşır.
+
+**İşlemler:**
+
+- **create_subtask**: Üst görevin altına, onun projesinde, `beklemede` durumunda bir alt görev oluşturur
+- **change_parent**: Görevi `new_parent_id` altına, boşsa kök seviyeye taşır. Yeni üst görev var olmalı; görevin
+  kendisi ya da alt görevlerinden biri olamaz ve görevle aynı projede olmalıdır
+- **show**: Görevin hiyerarşisini gösterir: üstündeki görevler, alt görevlerinin sayısı ve kaçarı tamamlanmış,
+  devam ediyor ya da beklemede; tamamlanma yüzdesi ve doğrudan alt görevleri
 
 ### Örnek Kullanım
 
 ```json
 {
-  "name": "template_listele",
+  "name": "gorev_hierarchy",
   "arguments": {
-    "kategori": "Teknik"
+    "action": "create_subtask",
+    "parent_id": "550e8400-e29b-41d4-a716-446655440000",
+    "title": "API endpoint'lerini test et",
+    "description": "Tüm REST API endpoint'lerinin unit test'lerini yaz"
   }
 }
 ```
 
-### Yanıt
-
 ```json
 {
-  "content": [{
-    "type": "text",
-    "text": "## 📋 Görev Template'leri\n\n### Teknik\n\n#### Bug Raporu\n- **ID:** `39f28dbd-...`\n..."
-  }]
+  "name": "gorev_hierarchy",
+  "arguments": {
+    "action": "change_parent",
+    "task_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+    "new_parent_id": "550e8400-e29b-41d4-a716-446655440000"
+  }
 }
 ```
 
-`text` alanının tamamı:
-
-```text
-## 📋 Görev Template'leri
-
-### Teknik
-
-#### Bug Raporu
-- **ID:** `39f28dbd-10f3-454c-8b35-52ae6b7ea391`
-- **Açıklama:** Yazılım hatası bildirimi için detaylı template
-- **Başlık Şablonu:** `🐛 [{{modul}}] {{baslik}}`
-- **Alanlar:**
-  - `baslik` (text) *(zorunlu)*
-  - `aciklama` (text) *(zorunlu)*
-  - `modul` (text) *(zorunlu)*
-  - `ortam` (select) *(zorunlu)* - seçenekler: development, staging, production
-  - `adimlar` (text) *(zorunlu)*
-  - `beklenen` (text) *(zorunlu)*
-  - `mevcut` (text) *(zorunlu)*
-  - `ekler` (text)
-  - `cozum` (text)
-  - `oncelik` (select) *(zorunlu)* - varsayılan: orta - seçenekler: dusuk, orta, yuksek
-  - `etiketler` (text) - varsayılan: bug
-
-💡 **Kullanım:** `templateden_gorev_olustur` komutunu template ID'si ve alan değerleriyle kullanın.
+```json
+{
+  "name": "gorev_hierarchy",
+  "arguments": {
+    "action": "show",
+    "parent_id": "550e8400-e29b-41d4-a716-446655440000"
+  }
+}
 ```
 
 ---
 
-## templateden_gorev_olustur
+## gorev_bulk
 
-Seçilen şablonu kullanarak özelleştirilmiş bir görev oluşturur.
+Birden fazla görevde tek seferde işlem yapar. `gorev_batch_update`, `gorev_bulk_transition` ve `gorev_bulk_tag`
+işlemlerinin yerini tek araçta, `operation` parametresiyle alır.
 
 ### Parametreler
 
-| Parametre | Tip | Zorunlu | Açıklama |
-|-----------|-----|---------|----------|
-| `template_id` | string | ✅ | Kullanılacak template'in ID'si |
-| `degerler` | object | ✅ | Template alanları için değerler (key-value çiftleri) |
+| Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
+|-----------|-----|---------|----------|------------|
+| `operation` | string | ✅ | (transition\|tag\|update) | - |
+| `ids` | array | ✅ | Görevlerin tam ID'leri | - |
+| `data` | object | ❌ | İşleme ait alanlar. Şema zorunlu saymaz ama her işlemin ona ihtiyacı var | - |
 
-### Örnek Kullanım
+`data`'nın alanları işleme göre değişir.
+
+**update:** Her görevi aynı alanlarla günceller. `data` şu alanları alır: `status` (dört durumdan biri),
+`priority` (dusuk\|orta\|yuksek), `title` (boş olamaz), `description` ve `due_date` (YYYY-MM-DD). Başka adlı bir
+alan hiçbir şeyi değiştirmez; geçersiz bir değer her görev için başarısız sayılır.
 
 ```json
 {
-  "name": "templateden_gorev_olustur",
+  "name": "gorev_bulk",
   "arguments": {
-    "template_id": "39f28dbd-10f3-454c-8b35-52ae6b7ea391",
-    "degerler": {
-      "baslik": "Login butonu çalışmıyor",
-      "aciklama": "Kullanıcı giriş sayfasında login butonu tıklamaya yanıt vermiyor",
-      "modul": "auth",
-      "ortam": "production",
-      "adimlar": "1. Login sayfasına git\n2. Email ve şifre gir\n3. Login butonuna tıkla",
-      "beklenen": "Kullanıcı ana sayfaya yönlendirilmeli",
-      "mevcut": "Hiçbir şey olmuyor, buton tepki vermiyor",
-      "oncelik": "yuksek",
-      "etiketler": "bug,acil,auth"
+    "operation": "update",
+    "ids": ["550e8400-e29b-41d4-a716-446655440000", "7c9e6679-7425-40de-944b-e07fc1f90ae7"],
+    "data": {
+      "priority": "yuksek",
+      "status": "devam_ediyor"
     }
   }
 }
 ```
 
-### Yanıt
+**transition:** Her görevi yeni bir duruma geçirir. `data` şu alanları alır: `status` (zorunlu, dört durumdan biri;
+`new_status` da kabul edilir) ve boolean `force` (bağımlılık denetimini atla), `check_dependencies` ve `dry_run`
+(rapor ver, hiçbir şeyi değiştirme). Verilmezlerse hepsi `false`'tur.
 
 ```json
 {
-  "content": [{
-    "type": "text",
-    "text": "✓ Template kullanılarak görev oluşturuldu: 🐛 [auth] Login butonu çalışmıyor (ID: d7f4e8b9-2a1c-4f5e-9d3b-8c1a2e3f4d5b)"
-  }]
+  "name": "gorev_bulk",
+  "arguments": {
+    "operation": "transition",
+    "ids": ["550e8400-e29b-41d4-a716-446655440000", "7c9e6679-7425-40de-944b-e07fc1f90ae7"],
+    "data": {
+      "status": "devam_ediyor",
+      "check_dependencies": true,
+      "dry_run": false
+    }
+  }
 }
 ```
 
+**tag:** Etiket ekler, kaldırır ya da değiştirir. `data` şu alanları alır: `tags` (zorunlu, etiket adları dizisi) ve
+etiket işlemi `operation` (add\|remove\|replace; `tag_operation` da kabul edilir, verilmezse `add`), ayrıca
+boolean `dry_run`.
+
+```json
+{
+  "name": "gorev_bulk",
+  "arguments": {
+    "operation": "tag",
+    "ids": ["550e8400-e29b-41d4-a716-446655440000"],
+    "data": {
+      "tags": ["acil", "backend"],
+      "operation": "add"
+    }
+  }
+}
+```
+
+**Yanıt:** Kaç görevin işlendiği, kaçının başarılı olduğu, başarısız olduğu ya da uyarı aldığı, ne kadar sürdüğü ve
+başarıyla başarısız görevler, her başarısızlığın nedeniyle.
+
 ---
 
-## gorev_bagimlilik_ekle
+## gorev_filter_profile
 
-Görevler arası bağlantı kurar: `source_id` önce tamamlanması gereken görev, `target_id` onu bekleyen
-görevdir. `source_id` yerine `bagli_gorev_id`, `target_id` yerine `gorev_id`, `connection_type` yerine
-`baglanti_tipi` de kullanılabilir.
+Çalışma alanının filtre profillerini kaydeder, yükler, listeler ya da siler. Profil, bir adla `filter_profiles`
+tablosunda saklanan bir arama filtresi kümesidir; görevler gibi çalışma alanına bağlıdır: bir çalışma alanında
+kaydedilen profil başka çalışma alanında listelenmiyor.
 
 ### Parametreler
 
-| Parametre | Tip | Zorunlu | Açıklama |
-|-----------|-----|---------|----------|
-| `source_id` | string | ✅ | Önce tamamlanması gereken görevin ID'si (`bagli_gorev_id`) |
-| `target_id` | string | ✅ | Bekleyen görevin ID'si (`gorev_id`) |
-| `connection_type` | string | - | Bağlantı türü: `depends_on` (varsayılan), `related`, `iliskili`, `blocker` (`baglanti_tipi`) |
+| Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
+|-----------|-----|---------|----------|------------|
+| `action` | string | ✅ | (save\|load\|list\|delete) | - |
+| `name` | string | `save` için | Profil adı. Bu adda bir profil varsa güncellenir, yoksa oluşturulur | - |
+| `filters` | object | `save` için | Profilin tuttuğu filtreler; `gorev_search`'ün uyguladığı filtrelerdir, her biri bir metin: `durum` (beklemede, devam_ediyor, tamamlandi, iptal), `oncelik` (dusuk, orta, yuksek), `proje_id`, `etiket`, `son_tarih` (today, tomorrow, this_week, overdue, upcoming, no_date). En az bir filtre gerekli | - |
+| `description` | string | ❌ | Profilin açıklaması (`save`) | - |
+| `profile_id` | string | `load`, `delete` için | Profilin ID'si | - |
+| `profile_name` | string | `load`, `delete` için | Profilin adı, `profile_id` yerine. Sayı olan bir metin ID'yi adlandırır | - |
 
-Şema bu dört türü sunar; yeni bir bağlantı bu modelden önce yazılmış üç türle de kurulabilir:
-`onceki`, `bagimli` ve `blocks`. Başka her tür reddedilir.
+**Yanıtlar:**
 
-`related` ve `iliskili` yalnızca iki görevin ilgili olduğunu söyler, hiçbir şeyi bekletmez. Diğer her
-tür, `target_id` görevini `source_id` tamamlanana kadar bekletir.
+- `save` ve `load`: profil ID'si, adı, açıklaması, `gorev_search`'ün `mode=advanced` ile `filters` olarak aldığı
+  JSON nesnesi biçimindeki filtreleri ve kaç kez yüklendiğiyle birlikte. `load` kullanımı sayar
+- `list`: çalışma alanındaki profiller, aynı ayrıntılarla
+- `delete`: silinen profilin adı ve ID'si
+
+**Hatalar:** çalışma alanında olmayan bir profil bulunamaz; `gorev_search`'ün kabul etmediği filtreler (bilinmeyen
+bir anahtar, metin olmayan bir değer, var olmayan bir durum, öncelik ya da son tarih filtresi) çağıranın hatasıdır
+ve hiçbir şey saklanmaz.
 
 ### Örnek Kullanım
 
 ```json
 {
-  "name": "gorev_bagimlilik_ekle",
+  "name": "gorev_filter_profile",
   "arguments": {
-    "source_id": "550e8400-e29b-41d4-a716-446655440000",
-    "target_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-    "connection_type": "depends_on"
+    "action": "save",
+    "name": "acil-gorevlerim",
+    "description": "Önce yapılması gerekenler",
+    "filters": {
+      "durum": "beklemede",
+      "oncelik": "yuksek"
+    }
   }
+}
+```
+
+```json
+{
+  "name": "gorev_filter_profile",
+  "arguments": {
+    "action": "load",
+    "profile_name": "acil-gorevlerim"
+  }
+}
+```
+
+---
+
+## gorev_ide
+
+Sunucunun çalıştığı makinedeki IDE'lere Gorev uzantısını kurar, kaldırır, günceller ve durumunu gösterir.
+
+### Parametreler
+
+| Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
+|-----------|-----|---------|----------|------------|
+| `action` | string | ✅ | (detect\|install\|uninstall\|status\|update) | - |
+| `ide_type` | string | şemada ❌ | (vscode\|cursor\|windsurf\|all). `install` ve `update` için gerekli, `all` tespit edilen tüm IDE'ler demek; `uninstall` için `vscode`, `cursor` ya da `windsurf`'dan biri gerekli ve `all` reddedilir; `detect` ve `status` yok sayar | - |
+
+**Şemanın bildirmediği parametreler:** `uninstall` ayrıca kaldırılacak uzantıyı `extension_id` ile okur;
+verilmezse Gorev uzantısı kaldırılır.
+
+**İşlemler:**
+
+- **detect**: Makinede tespit edilen IDE'ler; her biri türü, çalıştırılabilir dosyası, yapılandırma ve uzantı
+  yollarıyla, ya da hiçbir IDE tespit edilmediği
+- **install**: GitHub'dan sorulan en son sürüm, seçilen IDE'ye ya da tespit edilen tüm IDE'lere kurulur: sürüm ve
+  IDE başına başarılı olup olmadığı
+- **uninstall**: Uzantı IDE'den kaldırılır
+- **status**: Tespit edilen her IDE için uzantının kurulu olup olmadığı ve sürümü, en son sürümden eski olup
+  olmadığı. En son sürüm GitHub'dan sorulur; ağ yoksa rapor onsuz devam eder
+- **update**: En son sürüm, IDE'deki sürümün üzerine kurulur; yanıtı `install` ile aynıdır
+
+### Örnek Kullanım
+
+```json
+{
+  "name": "gorev_ide",
+  "arguments": {
+    "action": "install",
+    "ide_type": "all"
+  }
+}
+```
+
+```json
+{
+  "name": "gorev_ide",
+  "arguments": {
+    "action": "status"
+  }
+}
+```
+
+---
+
+## gorev_context
+
+AI oturumunun çalıştığı görevi yönetir. `gorev_set_active`, `gorev_get_active`, `gorev_recent` ve
+`gorev_context_summary` araçlarının yerini tek araçta, `action` parametresiyle alır.
+
+### Parametreler
+
+| Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
+|-----------|-----|---------|----------|------------|
+| `action` | string | ✅ | (set_active\|get_active\|recent\|summary) | - |
+| `task_id` | string | `set_active` için | Aktif yapılacak görevin tam ID'si | - |
+| `limit` | number | ❌ | `recent` için kaç görev gösterileceği | 5 |
+
+**İşlemler:**
+
+- **set_active**: Oturumun aktif görevini ayarlar ve görevin görüntülendiğini kaydeder
+- **get_active**: Aktif görev; durumu, önceliği, projesi ve açıklamasıyla, ya da aktif görev olmadığı
+- **recent**: Oturumun en son uğraştığı görevler
+- **summary**: Aktif görev, çalışılan proje, oturumun oluşturduğu, güncellediği ve tamamladığı görevler, sıradaki
+  görevler ve engelleyen görevler
+
+### Örnek Kullanım
+
+```json
+{
+  "name": "gorev_context",
+  "arguments": {
+    "action": "set_active",
+    "task_id": "550e8400-e29b-41d4-a716-446655440000"
+  }
+}
+```
+
+---
+
+## gorev_search
+
+Görevleri doğal dil, gelişmiş filtreler ya da arama geçmişiyle arar. `gorev_nlp_query`, `gorev_search_advanced`
+ve `gorev_search_history` araçlarının yerini tek araçta, `mode` parametresiyle alır.
+
+### Parametreler
+
+| Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
+|-----------|-----|---------|----------|------------|
+| `mode` | string | ✅ | (nlp\|advanced\|history) | - |
+| `query` | string | `nlp` için | Arama metni; gelişmiş modda isteğe bağlı | - |
+| `filters` | object | ❌ | Gelişmiş modda uygulanan filtreler, her biri bir metin: `durum`, `oncelik`, `proje_id`, `etiket`, `son_tarih` (`gorev_filter_profile`'ın değerleri tam olarak bunlardır) | - |
+| `limit` | number | ❌ | Geçmiş modunda kaç arama gösterileceği (en çok 100) | 20 |
+
+**Şemanın bildirmediği parametreler:** işleyici arama metnini `arama_metni` adıyla da okur. Gelişmiş mod ayrıca
+şunları okur: `use_fuzzy_search` (boolean, varsayılan `true`), `fuzzy_threshold` (0.0 ile 1.0 arasında sayı,
+varsayılan 0.6), `max_results` (sayı, varsayılan 50), `sort_by` (varsayılan `relevance`; `created`, `updated`,
+`due_date` ya da `priority`) ve `sort_direction` (varsayılan `desc`, ya da `asc`). Okuduğu ama bugün hiçbir şeyi
+değiştirmeyen `include_completed` ve `search_fields` da vardır: tamamlanan görevler de sonuçlara girer.
+
+### Mod: nlp
+
+Doğal dil sorgularını anlar:
+
+```json
+{
+  "name": "gorev_search",
+  "arguments": {
+    "mode": "nlp",
+    "query": "kullanıcı kayıt formu"
+  }
+}
+```
+
+### Mod: advanced
+
+Sorgu dizisindeki anahtar:değer örüntülerini çözer:
+
+```json
+{
+  "name": "gorev_search",
+  "arguments": {
+    "mode": "advanced",
+    "query": "durum:devam_ediyor oncelik:yuksek etiket:frontend"
+  }
+}
+```
+
+`filters` verilmediğinde sorgu şöyle ayrıştırılır:
+
+```json
+{
+  "filters": {
+    "durum": "devam_ediyor",
+    "oncelik": "yuksek",
+    "etiket": "frontend"
+  }
+}
+```
+
+Yanıt; sorguyu, kaç sonuç olduğunu, ne kadar sürdüğünü, bulanık aramanın kullanılıp kullanılmadığını ve en iyi beş
+sonucu gösterir.
+
+### Mod: history
+
+Bu araçla, hangi modda olursa olsun, çalışma alanında yapılan aramaları en yeniden eskiye doğru listeler: arama
+metni, kaç sonucu olduğu, ne kadar sürdüğü, ne zaman yapıldığı ve filtreleri varsa filtreleri. Aramalar, görevler
+gibi çalışma alanına bağlı olarak `search_history` tablosunda saklanır: bir çalışma alanında yapılan arama başka
+çalışma alanının geçmişinde görünmez. Hiç arama yapılmadıysa yanıt bunu söyler.
+
+```json
+{
+  "name": "gorev_search",
+  "arguments": {
+    "mode": "history",
+    "limit": 5
+  }
+}
+```
+
+**Yanıt:**
+
+```text
+## 🕘 Arama Geçmişi (2)
+
+1. 'release notes' — 1 sonuç, 5 ms, 2026-12-17 18:29
+2. 'login' — 3 sonuç, 12 ms, 2026-12-17 18:28, filtreler: {"durum":"beklemede"}
+```
+
+---
+
+## gorev_file_watch_add
+
+Bir görev için izlenecek dosya yolunu ekler.
+
+### Parametreler
+
+| Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
+|-----------|-----|---------|----------|------------|
+| `task_id` | string | ✅ | Var olan bir görevin tam ID'si | - |
+| `file_path` | string | ✅ | İzlenecek dosyanın yolu | - |
+
+### Örnek Kullanım
+
+```json
+{
+  "name": "gorev_file_watch_add",
+  "arguments": {
+    "task_id": "550e8400-e29b-41d4-a716-446655440000",
+    "file_path": "/path/to/project/tasks.md"
+  }
+}
+```
+
+---
+
+## gorev_file_watch_remove
+
+Bir görev için izlenen dosya yolunu kaldırır.
+
+### Parametreler
+
+| Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
+|-----------|-----|---------|----------|------------|
+| `task_id` | string | ✅ | Görevin tam ID'si | - |
+| `file_path` | string | ✅ | İzleme listesinden çıkarılacak dosyanın yolu | - |
+
+### Örnek Kullanım
+
+```json
+{
+  "name": "gorev_file_watch_remove",
+  "arguments": {
+    "task_id": "550e8400-e29b-41d4-a716-446655440000",
+    "file_path": "/path/to/project/tasks.md"
+  }
+}
+```
+
+---
+
+## gorev_file_watch_list
+
+Bir görev için izlenen dosya yollarını listeler.
+
+### Parametreler
+
+| Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
+|-----------|-----|---------|----------|------------|
+| `task_id` | string | ✅ | Yolları listelenecek görevin tam ID'si | - |
+
+**Yanıt:** Görevin tam adıyla birlikte izlenen yolları, ya da yol olmadığı; işleyici `task_id` verilmediğinde de
+tüm izlenen yolları görevleriyle listeler; şema bunu kabul etmez.
+
+### Örnek Kullanım
+
+```json
+{
+  "name": "gorev_file_watch_list",
+  "arguments": {
+    "task_id": "550e8400-e29b-41d4-a716-446655440000"
+  }
+}
+```
+
+---
+
+## gorev_file_watch_stats
+
+Dosya izleyicinin istatistiklerini ve yapılandırmasını gösterir.
+
+### Parametreler
+
+Bu araç parametre almaz.
+
+**Yanıt:** Kaç yolun, kaç görev için izlendiği; sonra yapılandırma: bir değişikliğin görevin durumunu güncelleyip
+güncellemediği, bekleme süresi (debounce), en büyük dosya boyutu, izlenen uzantılar ve yok sayılan örüntüler.
+
+Dosya izleyici başlatılamadı: dört dosya izleme aracı da "kullanılamıyor" yanıtı verir.
+
+### Örnek Kullanım
+
+```json
+{
+  "name": "gorev_file_watch_stats",
+  "arguments": {}
+}
+```
+
+---
+
+## ozet_goster
+
+Çalışma alanının özetini gösterir.
+
+### Parametreler
+
+Bu araç parametre almaz.
+
+### Örnek Kullanım
+
+```json
+{
+  "name": "ozet_goster",
+  "arguments": {}
 }
 ```
 
 ### Yanıt
 
-```json
-{
-  "content": [{
-    "type": "text",
-    "text": "✓ 7c9e6679-7425-40de-944b-e07fc1f90ae7 artık 550e8400-e29b-41d4-a716-446655440000 için bekliyor (depends_on)"
-  }]
-}
-```
+Proje ve görev sayıları, durumlara göre görev dağılımı (`beklemede`, `devam_ediyor`, `tamamlandi`) ve önceliklere
+göre dağılım (`yuksek`, `orta`, `dusuk`):
 
-**Not:** Bağımlılık eklendikten sonra, bekleyen görev "devam_ediyor" durumuna geçmek için önce
-tamamlanması gereken görevin "tamamlandi" durumunda olması gerekir. Bir görev kendisi için, ya da
-kendisini bekleyen bir görev için bekleyemez: böyle bir bağlantı bir daire kapatır ve reddedilir.
-Sunucunun tanımadığı bir tür de çağıranın hatasıdır: araç, türü ve geçerli türleri adlandıran sunucu
-iletisiyle bir araç sonucu olarak yanıt verir ve hiçbir şey saklanmaz. Çalışma alanında bulunan bir
-bağlantı ikinci kez eklenmez; türü ne olursa olsun yukarıdaki kurala göre okunur.
+```markdown
+## Özet Rapor
+
+**Toplam Proje:** 3
+**Toplam Görev:** 15
+
+### Durum Dağılımı
+- Beklemede: 8
+- Devam Ediyor: 3
+- Tamamlandı: 4
+
+### Öncelik Dağılımı
+- Yüksek: 5
+- Orta: 7
+- Düşük: 3
+```
 
 ---
 
-## 🔄 Gelecek Sürümlerde Eklenecek Araçlar
+## gorev_suggestions
 
-### Planlanan Araçlar
+Çalışma alanındaki görevlere bakarak sıradaki işler için öneriler verir.
 
-1. ~~**gorev_bagla** - Görevler arası bağımlılık oluşturma~~ ✅ Eklendi (gorev_bagimlilik_ekle)
-2. **gorev_ara** - Görevlerde arama yapma
-3. **gorev_filtrele** - Çoklu kriterlere göre filtreleme
-4. ~~**gorev_etiketle** - Görevlere etiket ekleme~~ ✅ Eklendi (gorev_olustur ile)
-5. **gorev_not_ekle** - Göreve not/yorum ekleme
-6. **proje_sil** - Proje silme (görevleriyle birlikte)
-7. **rapor_olustur** - Detaylı proje raporları
-8. **proje_ihrac** - Projeyi JSON/Markdown formatında dışa aktarma
-9. **proje_ice_aktar** - JSON formatında proje içe aktarma
-10. **gorev_istatistik** - Görev tamamlanma süreleri ve istatistikler
+### Parametreler
 
-### Özellik Önerileri
+Şema parametre bildirmez.
 
-Yeni araç önerileri için [GitHub Issues](https://github.com/msenol/gorev/issues) üzerinden talepte bulunabilirsiniz.
+**Şemanın bildirmediği parametreler:** işleyici `limit` (sayı, varsayılan 10) ve `types` (bir dizi; `deadline_risk`,
+`next_action`, `similar_task` ve `template`'den herhangi biri; verilmezse her türden öneri verilir) okur.
+
+**Yanıt:** Kaç öneri olduğu ve ne kadar sürdükleri; türlerine göre gruplu olarak: son tarihini kaçırma riski
+taşıyan bir görev, atılacak sonraki adım, aktif göreve benzer bir görev ve uyan bir şablon. Her öneri önceliğini,
+başlığını, açıklamasını, atılacak adımı, bir güven değerini ve ilgili olduğu görevi gösterir.
+
+### Örnek Kullanım
+
+```json
+{
+  "name": "gorev_suggestions",
+  "arguments": {}
+}
+```
+
+---
+
+## gorev_export
+
+Çalışma alanındaki görevleri, sunucunun çalıştığı makinede bir dosyaya yazar. `gorev_import` okuduğu dosya JSON
+dosyasıdır. CSV dosyası, bir tablo için her göreve bir satır tutar.
+
+### Parametreler
+
+| Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
+|-----------|-----|---------|----------|------------|
+| `output_path` | string | ✅ | Yazılacak dosyanın yolu. Eksik bir dizin oluşturulur | - |
+| `format` | string | ❌ | (json\|csv) | `json` |
+| `include_completed` | boolean | ❌ | Tamamlanan görevler dahil edilsin | `true` |
+| `include_dependencies` | boolean | ❌ | Dışa aktarılan görevler arasındaki bağlantılar | `true` |
+| `include_templates` | boolean | ❌ | Çalışma alanının şablonları, yalnızca JSON dosyasında | `false` |
+| `include_ai_context` | boolean | ❌ | Görevlerle ilgili AI etkileşimleri, yalnızca JSON dosyasında | `false` |
+| `project_filter` | array | ❌ | Proje ID'leri. Yalnızca bu projelerin görevleri | - |
+| `date_range` | object | ❌ | RFC 3339 tarih-saatleri olarak `{ "from", "to" }`. Yalnızca bu aralıkta oluşturulan görevler | - |
+
+JSON dosyası projeleri, görevleri, etiketleri ve etiket bağlantılarını, görevler arasındaki bağımlılıkları ve
+istenmişse şablonlarla AI bağlamını tutar. CSV dosyasında `ID`, `Title`, `Description`, `Status`, `Priority`,
+`Project`, `Created`, `Updated` ve `Tags` sütunları vardır; etiketler `;` ile ayrılır.
+
+Dosya, yolunun yanında geçici bir adla yazılır ve tamamlanınca yerine yerleştirilir; başarısız bir dışa aktarma var olan
+dosyayı olduğu gibi bırakır. Yeni dosya yalnızca sahibi tarafından okunabilir.
+
+### Örnek Kullanım
+
+```json
+{
+  "name": "gorev_export",
+  "arguments": {
+    "output_path": "/home/user/gorev-backup.json",
+    "include_templates": true
+  }
+}
+```
+
+---
+
+## gorev_import
+
+`gorev_export` ile yazılmış bir dosyayı çalışma alanına okur.
+
+### Parametreler
+
+| Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
+|-----------|-----|---------|----------|------------|
+| `file_path` | string | ✅ | Sunucunun çalıştığı makinedeki bir JSON dışa aktarma dosyasının yolu | - |
+| `import_mode` | string | ❌ | (merge), tek mod. Bir içe aktarma çalışma alanının verisini hiçbir zaman değiştirmez | `merge` |
+| `conflict_resolution` | string | ❌ | (skip\|overwrite\|prompt), aşağıya bakın | `skip` |
+| `preserve_ids` | boolean | ❌ | Dosyanın ID'leri korunsun. Verilmezse dosyadaki her şey yeni ID'ler alır, kayıtlar arasındaki başvurular bunları izler | `false` |
+| `dry_run` | boolean | ❌ | Dosyanın ne tuttuğunu ve neyin var olduğunu raporla, hiçbir şeyi değiştirme | `false` |
+| `project_mapping` | object | ❌ | Dosyadaki bir proje ID'si için, görevlerinin gideceği çalışma alanındaki projenin ID'si | - |
+
+Çakışma, dosyadaki bir projenin, şablonun ya da görevin çalışma alanında zaten var olmasıdır. `skip` ve `prompt`
+var olanı korur, `overwrite` onu dosyadaki sürümle değiştirir. Yanıt her çakışmayı çözümüyle listeler. Bir şablon
+takma adı ve diliyle tanınır; bu yüzden yerleşik şablonlar onlara sahip bir çalışma alanına aktarılabilir.
+
+Deneme çalıştırması (`dry_run`) içe aktarmanın karşılaşacağı çakışmaları, vereceği ID'lerle raporlar.
+
+Dosyanın AI etkileşimleri (`gorev_export`'ta `include_ai_context`) içe aktarmanın oluşturduğu görevlere zaman
+zaman damgalarıyla eklenir. Zaten var olan görev kendisininkini korur, çakışmasının çözümü ne olursa olsun; böylece bir
+dosya yeniden aktarılabilir.
+
+Dosyanın bağlantıları `gorev_bagimlilik_ekle`'nin denetimlerinden geçer: sunucunun tanımadığı bir türde olan ya da
+bir görevin kendisini ya da kendisini bekleyen bir görevi beklemesine yol açan bağlantı, diğerleri aktarılırken
+aktarılmaz; `warnings` aktarılmayan bağlantıları adlandırır.
+
+### Örnek Kullanım
+
+```json
+{
+  "name": "gorev_import",
+  "arguments": {
+    "file_path": "/home/user/gorev-backup.json",
+    "conflict_resolution": "overwrite",
+    "dry_run": true
+  }
+}
+```
+
+---
+
+## gorev_ai
+
+Proje için yapılandırılmış bir yapay zeka sağlayıcısını çağırır. Sekiz işlemli tek araç: `configure`, `chat`,
+`suggest`, `analyze`, `decompose`, `search`, `estimate` ve `status`.
+
+### Parametreler
+
+| Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
+|-----------|-----|---------|----------|------------|
+| `action` | string | ✅ | (configure\|chat\|suggest\|analyze\|decompose\|search\|estimate\|status) | - |
+| `project_id` | string | ❌ | Üzerinde işlem yapılan proje; verilmezse aktif proje | - |
+| `provider` | string | `configure` için | (openrouter\|anannas) | - |
+| `api_key` | string | `configure` için | Sağlayıcının anahtarı | - |
+| `model` | string | ❌ | Model tanımlayıcısı (`configure`) | `openai/gpt-4o-mini` |
+| `temperature` | number | ❌ | (`configure`) | 0.7 |
+| `max_tokens` | number | ❌ | (`configure`) | 2000 |
+| `message` | string | `chat` için | Gönderilecek mesaj | - |
+| `max_results` | number | ❌ | (`suggest`) | 10 |
+| `context` | string | ❌ | Önerilerin hesaba kattığı metin (`suggest`) | - |
+| `task_id` | string | `decompose` için | Bölünecek görevin tam ID'si | - |
+| `max_depth` | number | ❌ | (`decompose`) | 3 |
+| `title` | string | `estimate` için | Süresi tahmin edilecek görevin başlığı | - |
+| `description` | string | ❌ | Tahminin dayandığı açıklama (`estimate`) | - |
+| `tags` | array | ❌ | Tahminin dayandığı etiket adları (`estimate`) | - |
+| `query` | string | `search` için | Arama metni | - |
+| `limit` | number | ❌ | (`search`) | 10 |
+
+**İşlemler:**
+
+- **configure**: Sağlayıcıyı çalışan süreçte kaydeder; bu kayıt sağlayıcıyı, anahtarı ve ağı denetler. Sonra
+  sağlayıcıyı, anahtarı ve modeli proje için veritabanına saklar. Yanıt projeyi, sağlayıcıyı ve modeli adlandırır.
+  Sürecin kaydedemediği bir sağlayıcı, sağlayıcının hatasıyla yanıtlanır ve hiçbir şey saklanmaz.
+- **chat**: Mesajı sağlayıcıya gönderir, modelin yanıtıyla yanıtlar.
+- **suggest**: Modelin proje için önerileriyle yanıtlar: açıklamalı başlıkların numaralı listesi, ya da öneri olmadığı.
+- **analyze**: Projenin görev sayılarını modele gönderir ve analiziyle yanıtlar: risk düzeyi, kritik yol, risk
+  etkenleri, darboğazlar ve öneriler.
+- **decompose**: Görevi modele gönderir ve önerdiği alt görevlerle yanıtlar: her birinin açıklaması, tahmini saati
+  ve bağımlılıklarıyla numaralı bir liste, ya da görevin bölünemediği.
+- **search**: Arama metninde `gorev_search`'ün tam metin aramasını çalıştırır. Yapılandırma yoksa yanıt başlığında
+  bunu söyler; varsa her sonucun açıklamasını ekler. Arama `gorev_search`'ün geçmişine kaydedilir.
+- **estimate**: Başlığı, açıklaması ve etiketleriyle tanımlanan bir görevin tahmini saatini, modelin güven değeri ve
+  gerekçesiyle yanıtlar.
+- **status**: Projenin yapay zeka yapılandırması olup olmadığını, varsa sağlayıcısını ve modelini söyler.
+  Yapılandırmayı veritabanı üzerinden okur: anahtarı hiçbir zaman göstermez, hiçbir sağlayıcıyı çağırmaz ve süreçte
+  kayıtlı bir sağlayıcıya ihtiyaç duymaz. Yapılandırması olmayan proje hata değildir: yanıt bunu söyler.
+
+**Yapılandırma:** `chat`, `suggest`, `analyze`, `decompose` ve `estimate` proje için bir yapılandırma ister. Süreç
+yalnızca kendi kaydettiği yapılandırmaları tutar; bu yüzden her işlem önce veritabanına kaydedileni yükler.
+Yapılandırması olmayan proje şu yanıtı verir: `AI is not configured for this project. Call gorev_ai with
+action=configure first.` Sürecin kaydedemediği kayıtlı bir yapılandırma, sağlayıcının hatasıyla yanıtlanır;
+`search` onsuz da devam eder. Bir işlemin istekte verilmeyen bir parametresi, yanıtta adlandırılır. Yanıtlar sürecin
+dilini (`GOREV_LANG`, `--lang`) izler.
+
+**Bir `status` yanıtı:** etiketleri her dilde aynı olan birkaç satır, böylece VS Code uzantısı onları okuyabilir.
+`Project` projeyi adlandırır, `Configured` `yes` ya da `no`'dur; yapılandırılmış bir proje `Provider` ve `Model`
+satırlarını ekler:
+
+```text
+Project: 3f2a9c1e-5b7d-4e6f-8a9b-0c1d2e3f4a5b
+Configured: yes
+Provider: openrouter
+Model: openai/gpt-4o-mini
+```
+
+### Örnek Kullanım
+
+```json
+{
+  "name": "gorev_ai",
+  "arguments": {
+    "action": "configure",
+    "provider": "openrouter",
+    "api_key": "sk-or-..."
+  }
+}
+```
+
+```json
+{
+  "name": "gorev_ai",
+  "arguments": {
+    "action": "decompose",
+    "task_id": "550e8400-e29b-41d4-a716-446655440000",
+    "max_depth": 2
+  }
+}
+```
+
+```json
+{
+  "name": "gorev_ai",
+  "arguments": {
+    "action": "estimate",
+    "title": "Migrate the login form to the new API",
+    "tags": ["backend", "auth"]
+  }
+}
+```
 
 ---
 
@@ -856,9 +1321,9 @@ Yeni araç önerileri için [GitHub Issues](https://github.com/msenol/gorev/issu
 
 ### 1. ID Yönetimi
 
-- Görev ID'leri UUID formatındadır
-- Claude genellikle son oluşturulan görevin ID'sini hatırlar
-- ID yerine görev başlığı ile referans verebilirsiniz
+- Görev ID'leri UUID formatındadır ve araçlar tam ID'yi alır
+- Tam ID'yi `gorev_listele` ve `gorev_detay` gösterir; `proje_gorevleri` yalnızca ilk 8 karakteri gösterir
+- Bir görev başlığıyla referans verilemez
 
 ### 2. Durum Geçişleri
 
@@ -868,116 +1333,40 @@ Yeni araç önerileri için [GitHub Issues](https://github.com/msenol/gorev/issu
 beklemede → devam_ediyor → tamamlandi
 ```
 
+Dördüncü durum `iptal`'dir. `devam_ediyor` için beklenen tüm görevlerin, `tamamlandi` için tüm alt görevlerin
+tamamlanmış olması gerekir.
+
 ### 3. Öncelik Seviyeleri
 
 - **yuksek**: Acil ve kritik işler
 - **orta**: Normal iş akışı
 - **dusuk**: İleride yapılabilecek işler
 
-### 4. Hata Durumları
+### 4. Hatalar
 
-| Hata Kodu | Açıklama | Çözüm |
-|-----------|----------|-------|
-| -32602 | Geçersiz parametreler | Parametre tiplerini kontrol edin |
-| -32000 | İşlem hatası | Görev ID'sinin doğru olduğundan emin olun |
+Bir araç, hataları araç sonucu olarak (`isError: true`) iletisiyle yanıtlar: var olmayan bir görev ya da proje,
+geçersiz bir durum ya da öncelik, eksik bir zorunlu parametre. Yanıtta neyin yanlış olduğu adlandırılır.
 
 ---
 
-## gorev_altgorev_olustur
+## 🔄 Gelecek Sürümlerde Eklenecek Araçlar
 
-Ana görevin altında yeni bir alt görev oluşturur.
+### Planlanan Araçlar
 
-### Parametreler
+1. ~~**gorev_bagla** - Görevler arası bağımlılık oluşturma~~ ✅ Eklendi (gorev_bagimlilik_ekle)
+2. ~~**gorev_ara** - Görevlerde arama yapma~~ ✅ Eklendi (gorev_search)
+3. ~~**gorev_filtrele** - Çoklu kriterlere göre filtreleme~~ ✅ Eklendi (gorev_search, gorev_filter_profile)
+4. ~~**gorev_etiketle** - Görevlere etiket ekleme~~ ✅ Eklendi (gorev_bulk, tag işlemi)
+5. **gorev_not_ekle** - Göreve not/yorum ekleme
+6. **proje_sil** - Proje silme (görevleriyle birlikte)
+7. **rapor_olustur** - Detaylı proje raporları
+8. ~~**proje_ihrac** - Projeyi JSON/Markdown formatında dışa aktarma~~ ✅ Eklendi (gorev_export)
+9. ~~**proje_ice_aktar** - JSON formatında proje içe aktarma~~ ✅ Eklendi (gorev_import)
+10. **gorev_istatistik** - Görev tamamlanma süreleri ve istatistikler
 
-| Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
-|-----------|-----|---------|----------|------------|
-| `parent_id` | string | ✅ | Ana görev ID'si | - |
-| `baslik` | string | ✅ | Alt görev başlığı | - |
-| `aciklama` | string | ❌ | Alt görev açıklaması | "" |
-| `oncelik` | string | ❌ | Öncelik seviyesi | `orta` |
-| `son_tarih` | string | ❌ | Son teslim tarihi (YYYY-AA-GG) | - |
-| `etiketler` | string | ❌ | Virgülle ayrılmış etiketler | - |
+### Özellik Önerileri
 
-### Örnek Kullanım
-
-```json
-{
-  "name": "gorev_altgorev_olustur",
-  "arguments": {
-    "parent_id": "550e8400-e29b-41d4-a716-446655440000",
-    "baslik": "API endpoint'lerini test et",
-    "aciklama": "Tüm REST API endpoint'lerinin unit test'lerini yaz",
-    "oncelik": "yuksek"
-  }
-}
-```
-
----
-
-## gorev_ust_degistir
-
-Bir görevin üst görevini değiştirir veya kök seviyeye taşır.
-
-### Parametreler
-
-| Parametre | Tip | Zorunlu | Açıklama |
-|-----------|-----|---------|----------|
-| `gorev_id` | string | ✅ | Taşınacak görev ID'si |
-| `yeni_parent_id` | string | ❌ | Yeni ana görev ID'si (boş ise kök seviyeye taşır) |
-
-### Örnek Kullanım
-
-```json
-{
-  "name": "gorev_ust_degistir",
-  "arguments": {
-    "gorev_id": "550e8400-e29b-41d4-a716-446655440001",
-    "yeni_parent_id": "550e8400-e29b-41d4-a716-446655440002"
-  }
-}
-```
-
----
-
-## gorev_hiyerarsi_goster
-
-Bir görevin tüm hiyerarşisini (üst görevler ve alt görevler) gösterir.
-
-### Parametreler
-
-| Parametre | Tip | Zorunlu | Açıklama |
-|-----------|-----|---------|----------|
-| `gorev_id` | string | ✅ | Hiyerarşisi gösterilecek görev ID'si |
-
-### Örnek Kullanım
-
-```json
-{
-  "name": "gorev_hiyerarsi_goster",
-  "arguments": {
-    "gorev_id": "550e8400-e29b-41d4-a716-446655440000"
-  }
-}
-```
-
-### Çıktı Formatı
-
-```markdown
-# Görev Hiyerarşisi: Ana Proje
-
-## 📊 Hiyerarşi İstatistikleri
-- **Toplam alt görev**: 3
-- **Tamamlanan**: 1 (33%)
-- **Devam eden**: 2 (67%)
-
-## 🌳 Üst Görevler
-*Bu görev kök seviyededir*
-
-## 📋 Alt Görevler
-└─ [🔄] Backend API (yüksek öncelik)
-  └─ [✓] Veritabanı tasarımı (orta öncelik)
-  └─ [⏳] API endpoint'leri (yüksek öncelik)
-```
+Yeni araç önerileri için [GitHub Issues](https://github.com/msenol/gorev/issues) üzerinden talepte bulunabilirsiniz.
 
 ---
 
@@ -986,3 +1375,4 @@ Bir görevin tüm hiyerarşisini (üst görevler ve alt görevler) gösterir.
 - [Kullanım Kılavuzu](usage.md) - Pratik kullanım örnekleri
 - [Örnekler](../../examples/quick-start-examples.md) - Gerçek dünya senaryoları
 - [API Referansı](../../api/reference.md) - Programatik erişim
+- [MCP Araçları Referansı](../../api/MCP_TOOLS_REFERENCE.md) - İngilizce eksiksiz referans
