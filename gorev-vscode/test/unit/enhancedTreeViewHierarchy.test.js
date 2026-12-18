@@ -53,6 +53,11 @@ suite('EnhancedTreeViewHierarchy Test Suite', () => {
 
       assert(items.every((item) => item instanceof TaskTreeViewItem));
       assert.deepStrictEqual(TestHelper.taskIds(items), ['root', 'lone', 'blocked', 'orphan']);
+      // Every item carries the uri of its task, the one its decoration is asked for
+      assert.deepStrictEqual(
+        items.map((item) => item.resourceUri.toString()),
+        ['root', 'lone', 'blocked', 'orphan'].map((id) => `gorev:task/${id}`)
+      );
       assert.strictEqual(items[0].collapsibleState, vscode.TreeItemCollapsibleState.Collapsed);
       assert.strictEqual(items[3].collapsibleState, vscode.TreeItemCollapsibleState.None);
     });

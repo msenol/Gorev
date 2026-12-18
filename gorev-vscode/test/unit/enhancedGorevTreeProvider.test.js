@@ -275,7 +275,7 @@ suite('EnhancedGorevTreeProvider Test Suite', () => {
     });
 
     test('dispose() disposes the decoration provider', () => {
-      const decorationDispose = sandbox.stub(provider.decorationProvider, 'dispose');
+      const decorationDispose = sandbox.stub(provider.decorations, 'dispose');
 
       provider.dispose();
 

@@ -54,6 +54,8 @@ suite('Extension Test Suite', () => {
   /** The stubs of the views and the folders, of the sandbox of the current test */
   let createTreeView;
   let workspaceFolders;
+  /** The file decoration providers the extension registered, and what registering them returned */
+  let decorationRegistrations;
 
   /** The tree views the extension creates, with the providers it gives them */
   function fakeTreeViews() {
@@ -127,6 +129,12 @@ suite('Extension Test Suite', () => {
     workspaceFolders = undefined;
     commands = helper.captureCommands();
     views = fakeTreeViews();
+    decorationRegistrations = [];
+    sandbox.stub(vscode.window, 'registerFileDecorationProvider').callsFake((provider) => {
+      const disposable = { dispose: sandbox.stub() };
+      decorationRegistrations.push({ provider, disposable });
+      return disposable;
+    });
     watchers = helper.fakeFileSystemWatchers();
     items = helper.fakeStatusBarItems();
     channels = helper.fakeOutputChannels();
@@ -171,9 +179,10 @@ suite('Extension Test Suite', () => {
     test('keeps everything it registers in the subscriptions of the context', async () => {
       await start();
 
-      // The commands, the three views, the configuration listener, the
-      // database watcher, the status bar, the filter toolbar and the AI status bar
-      assert.strictEqual(context.subscriptions.length, commands.size + 3 + 1 + 1 + 1 + 1 + 1);
+      // The commands, the three views, the decoration provider, the
+      // configuration listener, the database watcher, the status bar, the
+      // filter toolbar and the AI status bar
+      assert.strictEqual(context.subscriptions.length, commands.size + 3 + 1 + 1 + 1 + 1 + 1 + 1);
       assert.strictEqual(vscode.commands.registerCommand.callCount, commands.size);
     });
 
@@ -195,6 +204,16 @@ suite('Extension Test Suite', () => {
       for (const view of views) {
         assert(context.subscriptions.includes(view), `${view.id} is not disposed with the context`);
       }
+    });
+
+    test('registers the decoration provider of the task tree, for the context to dispose', async () => {
+      await start();
+
+      assert.deepStrictEqual(
+        decorationRegistrations.map((registration) => registration.provider),
+        [provider('gorevTasks').decorations]
+      );
+      assert(context.subscriptions.includes(decorationRegistrations[0].disposable));
     });
 
     test('registers the views with the refresh manager', async () => {

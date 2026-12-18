@@ -135,6 +135,12 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
 
   context.subscriptions.push(tasksView, projectsView, templatesView);
 
+  // The badge and the colour of a task reach the tree through the uri of
+  // its item, when a provider is registered for it
+  context.subscriptions.push(
+    vscode.window.registerFileDecorationProvider(gorevTreeProvider.decorations)
+  );
+
   // Listen for API client events
   apiClient.on('connected', () => {
     Logger.info('[Extension] Connected to API server');

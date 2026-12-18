@@ -56,7 +56,8 @@ export class EnhancedGorevTreeProvider
   readonly dragMimeTypes: readonly string[];
 
   // Decoration provider
-  private decorationProvider: TaskDecorationProvider;
+  /** The badge and colour of every task shown, a file decoration provider */
+  readonly decorations: TaskDecorationProvider;
 
   // Differential update support
   private previousTasksHash = '';
@@ -92,7 +93,7 @@ export class EnhancedGorevTreeProvider
     this.dragMimeTypes = this.dragDropController.dragMimeTypes;
 
     // Decoration provider
-    this.decorationProvider = new TaskDecorationProvider();
+    this.decorations = new TaskDecorationProvider();
 
     // Initialize debounced configuration change handler
     this.debouncedConfigChange = debounceConfig(this.handleConfigurationChange.bind(this));
@@ -320,14 +321,14 @@ export class EnhancedGorevTreeProvider
       // Show all tasks to prevent complete loss of visibility
       return sortedTasks.map((task) => {
         const item = new TaskTreeViewItem(task, this.selection, group);
-        this.decorationProvider.updateTaskDecoration(task, item);
+        this.decorations.updateTaskDecoration(task);
         return item;
       });
     }
 
     return visibleTasks.map((task) => {
       const item = new TaskTreeViewItem(task, this.selection, group);
-      this.decorationProvider.updateTaskDecoration(task, item);
+      this.decorations.updateTaskDecoration(task);
       return item;
     });
   }
@@ -349,7 +350,7 @@ export class EnhancedGorevTreeProvider
 
     return sortedSubtasks.map((task) => {
       const item = new TaskTreeViewItem(task, this.selection);
-      this.decorationProvider.updateTaskDecoration(task, item);
+      this.decorations.updateTaskDecoration(task);
       return item;
     });
   }
@@ -728,7 +729,7 @@ export class EnhancedGorevTreeProvider
   dispose(): void {
     this.debouncedConfigChange.cancel();
     this.configSubscription.dispose();
-    this.decorationProvider.dispose();
+    this.decorations.dispose();
     this.clearCache();
 
     // Unregister from RefreshManager
@@ -1026,6 +1027,10 @@ export class TaskTreeViewItem extends vscode.TreeItem {
         : vscode.TreeItemCollapsibleState.None;
 
     super(task.baslik, collapsibleState);
+
+    // The uri the decoration of the task is kept under: the workbench asks
+    // a registered provider for it
+    this.resourceUri = TaskDecorationProvider.taskUri(task.id);
 
     // Seçim durumu
     const isSelected = !!(task.id && selection.selectedTasks.has(task.id));
