@@ -1,7 +1,7 @@
 # Gorev Documentation
 
-**Version:** v0.16.0
-**Last Updated:** October 5, 2025
+**Version:** v0.18.0
+**Last Updated:** December 18, 2026
 **Primary Language:** English
 **Secondary Language:** Turkish (see [Legacy Documentation](#secondary-language-turkish))
 
@@ -16,9 +16,9 @@ Code, Windsurf, Cursor) with MCP (Model Context Protocol) integration.
 
 - 🌐 Embedded Web UI (React + TypeScript)
 - 🗂️ Multi-Workspace Support (isolated databases per project)
-- 🤖 41 MCP Tools for AI integration
+- 🤖 27 MCP Tools for AI integration
 - 📋 Template System with human-readable aliases
-- 🔌 REST API (23 Fiber endpoints)
+- 🔌 REST API (37 endpoints)
 - 💻 VS Code Extension (optional)
 
 ---
@@ -33,9 +33,10 @@ Start here → **[Quick Start Guide](guides/getting-started/quick-start.md)** (1
 
 See → **[Installation Guide](guides/getting-started/installation.md)** (platform-specific)
 
-### Upgrading from v0.15.x
+### Upgrading Gorev
 
-Read → **[Migration Guide](migration/v0.15-to-v0.16.md)** (15-30 minutes)
+Read → **[Changelog](../CHANGELOG.md)**: every version that needs a step before or after the upgrade
+has an upgrade note in its section. The one from v0.15.x: **[Migration Guide](migration/v0.15-to-v0.16.md)**
 
 ### Having Issues
 
@@ -61,6 +62,7 @@ Check → **[Troubleshooting Guide](guides/getting-started/troubleshooting.md)**
 | [Multi-Workspace Support](guides/features/multi-workspace.md) | Managing multiple isolated workspaces | 15 min | Advanced users |
 | [Template System](guides/features/template-system.md) | Task templates and aliases | 15 min | All users |
 | [AI Context Management](guides/features/ai-context-management.md) | AI assistant integration | 15 min | AI users |
+| [Advanced Search](user-guide/advanced-search-guide.md) | Search, filter profiles and the search history (Turkish) | 15 min | All users |
 
 ### Configuration & Setup
 
@@ -75,8 +77,21 @@ Check → **[Troubleshooting Guide](guides/getting-started/troubleshooting.md)**
 
 | Reference | Description | Audience |
 |-----------|-------------|----------|
-| [MCP Tools Reference](legacy/tr/mcp-araclari.md) | Complete reference for 41 MCP tools (Turkish) | Developers |
-| [MCP Tools Reference (API)](api/MCP_TOOLS_REFERENCE.md) | API documentation for MCP tools | Developers |
+| [MCP Tools Reference](api/MCP_TOOLS_REFERENCE.md) | The 27 tools with their parameters, answers and errors | Developers, AI users |
+| [MCP Araçları Referansı](../gorev-mcpserver/docs/mcp-araclari.md) | The same reference in Turkish | Turkish users |
+| [MCP Araçları Kılavuzu](guides/user/mcp-tools.md) | The tools explained with examples (Turkish) | Turkish users |
+| [REST API Reference](api/rest-api-reference.md) | The 37 routes with their JSON | Developers |
+| [API Reference](api/reference.md) | Data models, MCP transport, CLI commands, database schema | Developers |
+| [API Referansı](api/api-referans.md) | The same reference in Turkish | Turkish developers |
+
+A test in `internal/mcp` compares the three tool documents with the registry of the tools, so that
+they cannot drift from the server.
+
+### Examples
+
+| Document | Description | Est. Time | Audience |
+|----------|-------------|-----------|----------|
+| [Interactive Demos](examples/interactive-demos.md) | Walkthroughs of the CLI, the tools and the REST API | 20 min | All users |
 
 ### Development
 
@@ -93,7 +108,13 @@ Check → **[Troubleshooting Guide](guides/getting-started/troubleshooting.md)**
 |-------|-------------|-----------|----------|
 | [v0.15 → v0.16 Migration](migration/v0.15-to-v0.16.md) | Upgrade from v0.15.x to v0.16.0 | 15-30 min | Existing users |
 
-### Release Information (v0.16.0)
+### Release Information
+
+| Document | Description | Audience |
+|----------|-------------|----------|
+| [Changelog](../CHANGELOG.md) | Every version since the start, the newest first | All users |
+
+Release notes written for v0.16.0:
 
 | Document | Description | Audience |
 |----------|-------------|----------|
@@ -101,7 +122,6 @@ Check → **[Troubleshooting Guide](guides/getting-started/troubleshooting.md)**
 | [Testing Guide](guides/user/bug_fixes_testing_guide_v0.16.0.md) | Bug fix testing procedures | Testers |
 | [Documentation Update Report](development/documentation_update_v0.16.0.md) | Documentation changes | Developers |
 | [Release Notes](releases/RELEASE_NOTES_v0.16.0.md) | Full release documentation | All users |
-| [Changelog](../CHANGELOG.md) | Complete version history | All users |
 
 ---
 
@@ -117,6 +137,13 @@ All new documentation (v0.16.0+) is written in English as the primary language. 
 - Migration guides
 
 ### Secondary Language: Turkish
+
+Documents in Turkish that describe the server of today:
+
+- [MCP Araçları Referansı](../gorev-mcpserver/docs/mcp-araclari.md): the reference of the 27 tools
+- [MCP Araçları Kılavuzu](guides/user/mcp-tools.md): the tools with examples
+- [API Referansı](api/api-referans.md): data models, protocol, commands, schema
+- [Gelişmiş Arama Kılavuzu](user-guide/advanced-search-guide.md): search and filter profiles
 
 Legacy Turkish documentation has been preserved in the `legacy/tr/` directory:
 
@@ -167,8 +194,15 @@ docs/
 ├── development/                      # Development documentation
 │   ├── TASKS.md                     # Development history
 │   └── contributing.md              # Contributing guide
+├── user-guide/                      # Guides kept from earlier versions
+│   └── advanced-search-guide.md     # Search and filter profiles (TR)
+├── examples/                        # Walkthroughs
+│   └── interactive-demos.md         # CLI, tools and REST API
 ├── api/                             # API documentation
-│   └── MCP_TOOLS_REFERENCE.md       # MCP API reference
+│   ├── MCP_TOOLS_REFERENCE.md       # The 27 MCP tools
+│   ├── rest-api-reference.md        # The 37 REST routes
+│   ├── reference.md                 # Data models, protocol, commands
+│   └── api-referans.md              # The same in Turkish
 └── releases/                        # Release documentation
     ├── v0.16.0_bug_fixes_summary.md
     └── RELEASE_NOTES_v0.16.0.md
@@ -197,14 +231,14 @@ docs/
 
 1. Read architecture: [System Architecture](architecture/architecture-v2.md)
 2. Review contributing guide: [Contributing Guide](development/contributing.md)
-3. Understand MCP tools: [MCP Tools Reference](legacy/tr/mcp-araclari.md)
+3. Understand MCP tools: [MCP Tools Reference](api/MCP_TOOLS_REFERENCE.md)
 4. Check development history: [Development History](development/TASKS.md)
 
 **AI Assistant Users (Claude, Copilot, etc.)**
 
 1. Configure MCP: [MCP Configuration Examples](guides/mcp-config-examples.md)
 2. Understand AI context: [AI Context Management](guides/features/ai-context-management.md)
-3. Learn MCP tools: [MCP Tools Reference](legacy/tr/mcp-araclari.md)
+3. Learn MCP tools: [MCP Tools Reference](api/MCP_TOOLS_REFERENCE.md)
 
 ### By Task
 
@@ -225,20 +259,6 @@ docs/
 
 **Upgrading Gorev**
 → [Migration Guide](migration/v0.15-to-v0.16.md)
-
----
-
-## 📊 Documentation Stats
-
-| Category | Files | Total Words | Status |
-|----------|-------|-------------|--------|
-| Getting Started | 3 | ~25,000 | ✅ Complete |
-| Features | 4 | ~47,000 | ✅ Complete |
-| User Guides | 3 | ~15,000 | ✅ Complete |
-| Migration | 1 | ~8,000 | ✅ Complete |
-| Reference | 2 | ~30,000 | ✅ Complete |
-| Development | 3 | ~20,000 | ✅ Complete |
-| **Total** | **16+** | **~145,000** | **✅ v0.16.0** |
 
 ---
 
@@ -268,7 +288,21 @@ docs/
 
 ## 🔄 Version History
 
-### v0.16.0 (October 4, 2025) - Current
+### v0.18.0 (December 18, 2026) - Current
+
+- AI providers (OpenRouter, Anannas) through the `gorev_ai` tool
+- Export and import of the tasks of a workspace
+- One model for the links between tasks
+- The tool documents and the REST reference describe the server as it is
+
+### v0.17.0 (December 4, 2025)
+
+- Field names of the database and of the API in English (migration 000011)
+- Templates in more than one language
+- Workspaces in the centralized mode (migration 000013)
+- The parameters of the MCP tools in English
+
+### v0.16.0 (October 4, 2025)
 
 - Embedded Web UI (React + TypeScript)
 - Multi-workspace support
