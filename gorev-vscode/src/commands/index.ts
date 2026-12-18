@@ -8,6 +8,7 @@ import { FilterToolbar } from '../ui/filterToolbar';
 import { COMMANDS } from '../utils/constants';
 import { Logger } from '../utils/logger';
 import { t } from '../utils/l10n';
+import { escapeHtml } from '../utils/html';
 import { registerGorevCommands } from './gorevCommands';
 import { registerProjeCommands } from './projeCommands';
 import { registerTemplateCommands } from './templateCommands';
@@ -770,13 +771,4 @@ function getPriorityBadge(priority: string): string {
     default:
       return t('summary.low');
   }
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
 }

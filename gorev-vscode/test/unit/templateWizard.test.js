@@ -168,7 +168,7 @@ suite('TemplateWizard Test Suite', () => {
       assert(
         stubs.showInformationMessage.calledOnceWithExactly(ENGLISH['templateWizard.taskCreated'])
       );
-      assert(panel.dispose.calledOnce);
+      assert(panel.dispose.called);
       assert(vscode.commands.executeCommand.calledOnceWithExactly('gorev.refreshTasks'));
     });
 

@@ -130,7 +130,7 @@ suite('TaskDetailPanel Test Suite', () => {
 
       await TaskDetailPanel.createOrShow(client, other, vscode.Uri.file(TestHelper.EXTENSION_ROOT));
 
-      assert(panel.dispose.calledOnce);
+      assert(panel.dispose.called);
       assert.strictEqual(vscode.window.createWebviewPanel.callCount, 2);
     });
   });
@@ -224,7 +224,7 @@ suite('TaskDetailPanel Test Suite', () => {
 
       assert(stubs.showWarningMessage.firstCall.args[0].includes('Write the release notes'));
       assert.strictEqual(mockAxios.history.delete[0].url, '/tasks/t1');
-      assert(panel.dispose.calledOnce);
+      assert(panel.dispose.called);
       assert(stubs.showInformationMessage.calledOnceWithExactly(ENGLISH['taskDetail.taskDeleted']));
       assert(vscode.commands.executeCommand.calledOnceWithExactly('gorev.refreshTasks'));
     });

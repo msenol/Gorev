@@ -1,7 +1,9 @@
 const assert = require('assert');
 const net = require('net');
 const vscode = require('vscode');
+const sinon = require('sinon');
 const TestHelper = require('../utils/testHelper');
+const { createFakeWebviewPanel } = require('../utils/fakeWebviewPanel');
 
 const { activate, deactivate } = require('../../dist/extension');
 const { UnifiedServerManager } = require('../../dist/managers/unifiedServerManager');
@@ -107,6 +109,7 @@ suite('Extension Test Suite', () => {
     // instances it created come back afterwards
     hostInstances = { aiStatusBar: AIStatusBar.instance, aiPanel: AIPanelProvider.instance };
     AIStatusBar.instance = undefined;
+    AIPanelProvider.instance = undefined;
     await deactivate();
 
     // The extension reads its settings through getConfiguration('gorev'): bare keys
@@ -341,10 +344,212 @@ suite('Extension Test Suite', () => {
 
       await commands.get('gorev.ai.togglePanel')();
       await commands.get('gorev.ai.configure')();
+      await commands.get('gorev.ai.analyzeProject')();
 
+      // The tool analyzes the active project when it is given none
       assert.deepStrictEqual(helper.stubs.executeCommand.args, [
         ['gorev.ai.showPanel'],
-        ['gorev.ai.showPanel'],
+        ['gorev.ai.showPanel', 'configure'],
+        ['gorev.ai.showPanel', 'analyze', { type: 'analyze', payload: {} }],
+      ]);
+    });
+  });
+
+  suite('the AI commands', () => {
+    const PROJECT = { success: true, data: TestHelper.apiProject() };
+    const ANSWER = { content: [{ type: 'text', text: 'Hello' }] };
+    let panel;
+    let posted;
+    const aiStatusBar = () => AIStatusBar.instance;
+
+    /** The panel of the extension, with the project active and the webview listening */
+    async function openPanel(request, tab = 'chat', answer = ANSWER) {
+      panel = createFakeWebviewPanel(sandbox);
+      posted = () => panel.webview.postMessage.args.map(([message]) => message);
+      mockAxios.onGet('/active-project').reply(200, PROJECT);
+      helper.stubs.executeCommand
+        .withArgs('gorev.mcp.call', 'gorev_ai', sinon.match.any)
+        .resolves(answer);
+      await commands.get('gorev.ai.showPanel')(tab, request);
+      await panel.onMessage({ type: 'ready' });
+    }
+
+    test('showPanel warns and opens nothing when there is no active project', async () => {
+      await start();
+      panel = createFakeWebviewPanel(sandbox);
+      mockAxios.onGet('/active-project').reply(200, { success: true, data: null });
+
+      await commands.get('gorev.ai.showPanel')();
+
+      assert.deepStrictEqual(helper.stubs.showWarningMessage.args, [
+        [TestHelper.ENGLISH['ai.requiresActiveProject']],
+      ]);
+      assert(vscode.window.createWebviewPanel.notCalled);
+    });
+
+    test('showPanel says what went wrong when the project cannot be read', async () => {
+      await start();
+      mockAxios.onGet('/active-project').reply(500, { error: true, message: 'down' });
+
+      await commands.get('gorev.ai.showPanel')();
+
+      assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
+        [
+          TestHelper.ENGLISH['ai.panelOpenFailed'].replace(
+            '{0}',
+            'ApiError: API Error 500 at /active-project: down'
+          ),
+        ],
+      ]);
+    });
+
+    test('chat asks for a message and hands it to the panel as a chat request', async () => {
+      await start();
+      helper.stubs.showInputBox.resolves('hi');
+
+      await commands.get('gorev.ai.chat')();
+
+      assert.deepStrictEqual(helper.stubs.showInputBox.args, [
+        [
+          {
+            prompt: TestHelper.ENGLISH['ai.chatPrompt'],
+            placeHolder: TestHelper.ENGLISH['ai.chatPlaceholder'],
+          },
+        ],
+      ]);
+      assert.deepStrictEqual(helper.stubs.executeCommand.args, [
+        ['gorev.ai.showPanel', 'chat', { type: 'chat', payload: { message: 'hi' } }],
+      ]);
+    });
+
+    test('chat opens nothing when the user gives no message', async () => {
+      await start();
+      helper.stubs.showInputBox.resolves('given');
+      await commands.get('gorev.ai.chat')();
+      helper.stubs.showInputBox.resolves(undefined);
+      helper.stubs.executeCommand.resetHistory();
+
+      await commands.get('gorev.ai.chat')();
+
+      assert(helper.stubs.executeCommand.notCalled);
+    });
+
+    test('a request runs on the panel once its webview listens, and the answer reaches it', async () => {
+      await start();
+
+      await openPanel({ type: 'chat', payload: { message: 'hi' } });
+
+      assert.deepStrictEqual(
+        helper.stubs.executeCommand.args.filter(([command]) => command === 'gorev.mcp.call'),
+        [['gorev.mcp.call', 'gorev_ai', { action: 'chat', message: 'hi' }]]
+      );
+      assert.deepStrictEqual(posted(), [
+        { type: 'tab', tab: 'chat' },
+        { type: 'chat', message: 'hi' },
+        { type: 'chatResponse', success: true, text: 'Hello' },
+      ]);
+    });
+
+    test('a provider configured on the panel reaches the AI status bar', async () => {
+      await start();
+
+      await openPanel(
+        { type: 'configure', payload: { provider: 'anannas', apiKey: 'sk-1' } },
+        'configure',
+        {
+          content: [
+            { type: 'text', text: '✓ AI configured for project p1\nProvider: anannas\nModel: m' },
+          ],
+        }
+      );
+
+      assert.strictEqual(aiStatusBar().isAIConfigured(), true);
+      assert.strictEqual(items.at(-1).text, '$(robot) anannas: m');
+    });
+
+    test('toggle hides the open panel and shows a closed one', async () => {
+      await start();
+      await openPanel(undefined);
+      assert.strictEqual(panel.dispose.callCount, 0);
+
+      await commands.get('gorev.ai.togglePanel')();
+      assert.strictEqual(panel.dispose.callCount, 1);
+
+      helper.stubs.executeCommand.resetHistory();
+      await commands.get('gorev.ai.togglePanel')();
+      assert.deepStrictEqual(helper.stubs.executeCommand.args, [['gorev.ai.showPanel']]);
+    });
+
+    test('estimate picks a task and hands its title, description and tags to the panel', async () => {
+      await start();
+      const task = TestHelper.apiTask('t1', {
+        title: 'Ship it',
+        description: 'Do it',
+        tags: [{ id: 'g1', name: 'urgent' }],
+      });
+      mockAxios.onGet(/\/tasks\?/).reply(200, { success: true, data: [task], total: 1 });
+      mockAxios.onGet('/tasks/t1').reply(200, { success: true, data: task });
+      const offered = helper.pickQuickPick(0, (items) => items[0]);
+
+      await commands.get('gorev.ai.estimateTask')();
+
+      assert.deepStrictEqual(offered[0], [{ label: 'Ship it', description: '', taskId: 't1' }]);
+      assert.deepStrictEqual(helper.stubs.executeCommand.args, [
+        [
+          'gorev.ai.showPanel',
+          'estimate',
+          {
+            type: 'estimate',
+            payload: { title: 'Ship it', description: 'Do it', tags: ['urgent'] },
+          },
+        ],
+      ]);
+    });
+
+    test('estimate estimates the task it was given without a pick', async () => {
+      await start();
+      mockAxios.onGet('/tasks/t1').reply(200, {
+        success: true,
+        data: TestHelper.apiTask('t1', { title: 'Ship it' }),
+      });
+
+      await commands.get('gorev.ai.estimateTask')('t1');
+
+      assert(helper.stubs.showQuickPick.notCalled);
+      assert.deepStrictEqual(helper.stubs.executeCommand.args, [
+        [
+          'gorev.ai.showPanel',
+          'estimate',
+          { type: 'estimate', payload: { title: 'Ship it', description: '', tags: [] } },
+        ],
+      ]);
+    });
+
+    test('estimate says so when there is no task to pick from', async () => {
+      await start();
+      mockAxios.onGet(/\/tasks\?/).reply(200, { success: true, data: [], total: 0 });
+
+      await commands.get('gorev.ai.estimateTask')();
+
+      assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
+        [TestHelper.ENGLISH['ai.noTasksToEstimate']],
+      ]);
+      assert(helper.stubs.executeCommand.notCalled);
+    });
+
+    test('estimate says what went wrong when the task cannot be read', async () => {
+      await start();
+      mockAxios.onGet('/tasks/t1').reply(500, { error: true, message: 'down' });
+
+      await commands.get('gorev.ai.estimateTask')('t1');
+
+      assert.deepStrictEqual(helper.stubs.showErrorMessage.args, [
+        [
+          TestHelper.ENGLISH['ai.estimateFailed'].replace(
+            '{0}',
+            'ApiError: API Error 500 at /tasks/t1: down'
+          ),
+        ],
       ]);
     });
   });

@@ -8,7 +8,8 @@ const vscode = require('vscode');
  *
  * panel.onMessage(message) delivers a message from the webview,
  * panel.viewStateChanged() a change of the view, and panel.didDispose()
- * reports that the user closed the panel. A listener the extension
+ * reports that the user closed the panel; panel.dispose() tells the
+ * listener of the disposal, as the disposal of a real panel does. A listener the extension
  * registers hands out a disposable that records its disposal in
  * panel.listenerDisposables and goes into the array the caller passed, as
  * the API of VS Code does.
@@ -40,8 +41,15 @@ function createFakeWebviewPanel(sandbox) {
     reveal: sandbox.stub(),
     onDidChangeViewState: listener('viewStateChanged'),
     onDidDispose: listener('didDispose'),
-    dispose: sandbox.stub(),
+    dispose: sandbox.stub().callsFake(() => {
+      // The disposal is told once, as a real panel does
+      if (!disposed) {
+        disposed = true;
+        panel.didDispose?.();
+      }
+    }),
   };
+  let disposed = false;
   sandbox.stub(vscode.window, 'createWebviewPanel').returns(panel);
   return panel;
 }

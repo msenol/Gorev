@@ -1,32 +1,29 @@
-// AI Status Bar Indicator for Gorev VS Code Extension
-// Shows AI configuration status and provides quick access to AI features
+// AI Status Bar Indicator for the Gorev VS Code extension
+// Opens the AI panel and shows the provider once one was configured
 
 import * as vscode from 'vscode';
-import { ApiClient } from '../api/client';
 import { t } from '../utils/l10n';
 
-interface AIConfig {
-  provider?: string;
-  model?: string;
-  success?: boolean;
-}
+/**
+ * What the item knows about the AI of the active project
+ */
+type AIStatus = 'unknown' | 'configured';
 
 /**
  * AI Status Bar Indicator
- * - Shows AI status: "AI not configured" or provider info (e.g., "openrouter: gpt-4o-mini")
- * - Click to open AI panel or configuration
- * - Rule 15 compliance: Gracefully shows "not configured" when AI disabled
+ * - Opens the AI panel when clicked
+ * - Shows the provider and the model once a provider was configured from
+ *   the panel: the server answers a provider only through the configure
+ *   call that saves one, so there is nothing to ask it for
  */
 export class AIStatusBar {
   private static instance: AIStatusBar;
   private statusBarItem: vscode.StatusBarItem;
-  private apiClient: ApiClient;
   private currentProjectId: string | null = null;
-  private aiConfigured = false;
+  private status: AIStatus = 'unknown';
   private providerInfo = '';
 
-  private constructor(apiClient: ApiClient) {
-    this.apiClient = apiClient;
+  private constructor() {
     this.statusBarItem = vscode.window.createStatusBarItem(
       'gorev.aiStatus',
       vscode.StatusBarAlignment.Right,
@@ -36,15 +33,15 @@ export class AIStatusBar {
     this.statusBarItem.command = 'gorev.ai.togglePanel';
 
     // Initial update
-    this.update();
+    this.setUnknown();
   }
 
   /**
    * Get singleton instance
    */
-  public static getInstance(apiClient: ApiClient): AIStatusBar {
+  public static getInstance(): AIStatusBar {
     if (!AIStatusBar.instance) {
-      AIStatusBar.instance = new AIStatusBar(apiClient);
+      AIStatusBar.instance = new AIStatusBar();
     }
     return AIStatusBar.instance;
   }
@@ -64,93 +61,47 @@ export class AIStatusBar {
   }
 
   /**
-   * Update AI status based on current project configuration
+   * The active project changed: the configuration of a provider is kept per
+   * project, so another project starts over as unknown
    */
-  public async update(projectId?: string): Promise<void> {
-    if (projectId) {
+  public update(projectId?: string): void {
+    if (projectId && projectId !== this.currentProjectId) {
       this.currentProjectId = projectId;
-    }
-
-    if (!this.currentProjectId) {
-      this.setNotConfigured();
-      return;
-    }
-
-    try {
-      // Check AI configuration via MCP tool
-      const result = await vscode.commands.executeCommand<unknown>(
-        'gorev.mcp.call',
-        'gorev_ai',
-        'action=configure'
-      );
-
-      if (result && (result as { success: boolean }).success) {
-        this.aiConfigured = true;
-        this.providerInfo = this.formatProviderInfo(result);
-        this.setConfigured();
-      } else {
-        this.aiConfigured = false;
-        this.setNotConfigured();
-      }
-    } catch {
-      // If AI check fails, assume not configured (Rule 15 compliance)
-      this.aiConfigured = false;
-      this.setNotConfigured();
+      this.setUnknown();
     }
   }
 
   /**
-   * Set status bar to "not configured" state
+   * A provider was configured for the active project from the AI panel
    */
-  private setNotConfigured(): void {
-    this.statusBarItem.text = '$(robot) Gorev AI';
-    this.statusBarItem.tooltip = t('ai.statusNotConfigured');
-    this.statusBarItem.color = undefined;
-    this.aiConfigured = false;
-  }
-
-  /**
-   * Set status bar to "configured" state with provider info
-   */
-  private setConfigured(): void {
+  public setConfigured(provider: string, model?: string): void {
+    this.providerInfo = model ? `${provider}: ${model}` : provider;
     this.statusBarItem.text = `$(robot) ${this.providerInfo}`;
     this.statusBarItem.tooltip = t('ai.statusConfigured', this.providerInfo);
     this.statusBarItem.color = new vscode.ThemeColor('terminal.ansiGreen');
-    this.aiConfigured = true;
+    this.status = 'configured';
   }
 
   /**
-   * Format provider information for display
+   * The item says nothing about a provider until one was configured
    */
-  private formatProviderInfo(config: unknown): string {
-    const aiConfig = config as AIConfig;
-    const provider = aiConfig.provider || 'unknown';
-    const model = aiConfig.model || 'unknown';
-
-    // Shorten provider names
-    const providerShort =
-      provider === 'openrouter'
-        ? 'OR'
-        : provider === 'anannas'
-          ? 'AN'
-          : provider.substring(0, 2).toUpperCase();
-
-    // Shorten model names
-    const modelShort = model.includes('/') ? model.split('/').pop() : model;
-    const modelShortened = modelShort ? modelShort.substring(0, 15) : 'unknown';
-
-    return `${providerShort}: ${modelShortened}`;
+  private setUnknown(): void {
+    this.statusBarItem.text = '$(robot) Gorev AI';
+    this.statusBarItem.tooltip = t('ai.statusUnknown');
+    this.statusBarItem.color = undefined;
+    this.status = 'unknown';
+    this.providerInfo = '';
   }
 
   /**
-   * Check if AI is configured for current project
+   * Whether a provider was configured for the active project in this session
    */
   public isAIConfigured(): boolean {
-    return this.aiConfigured;
+    return this.status === 'configured';
   }
 
   /**
-   * Get current provider info
+   * The provider and the model shown, empty while nothing is known
    */
   public getProviderInfo(): string {
     return this.providerInfo;

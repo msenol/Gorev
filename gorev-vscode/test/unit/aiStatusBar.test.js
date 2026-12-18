@@ -4,23 +4,29 @@ const TestHelper = require('../utils/testHelper');
 
 const { AIStatusBar } = require('../../dist/statusbar/aiStatusBar');
 
-const NOT_CONFIGURED_TEXT = '$(robot) Gorev AI';
-const NOT_CONFIGURED_TOOLTIP = 'AI is not configured for this project. Click to configure.';
-const MCP_CONFIGURE_CALL = ['gorev.mcp.call', 'gorev_ai', 'action=configure'];
+const UNKNOWN_TEXT = '$(robot) Gorev AI';
+const UNKNOWN_TOOLTIP = TestHelper.ENGLISH['ai.statusUnknown'];
+const CONFIGURED = TestHelper.ENGLISH['ai.statusConfigured'];
 
 suite('AIStatusBar Test Suite', () => {
   let helper;
   let sandbox;
-  let client;
   let items;
-  let executeCommand;
-  let hostInstance;
+  let hostInstances;
 
   const item = () => items[0];
 
-  /** A fresh status bar for the client, the first one any test creates */
+  /** A fresh status bar, the first one any test creates */
   function createStatusBar() {
-    return AIStatusBar.getInstance(client);
+    return AIStatusBar.getInstance();
+  }
+
+  /** What the item shows for a provider, with or without a model */
+  function shown(providerInfo) {
+    return {
+      text: `$(robot) ${providerInfo}`,
+      tooltip: CONFIGURED.replace('{0}', providerInfo),
+    };
   }
 
   setup(() => {
@@ -28,15 +34,13 @@ suite('AIStatusBar Test Suite', () => {
     sandbox = helper.sandbox;
     // The activation of the test host created the one instance there is; the
     // tests get their own and hand the host's back afterwards
-    hostInstance = AIStatusBar.instance;
+    hostInstances = AIStatusBar.instance;
     AIStatusBar.instance = undefined;
-    ({ client } = helper.createMockAPIClient());
     items = helper.fakeStatusBarItems();
-    executeCommand = helper.stubExecuteCommand();
   });
 
   teardown(() => {
-    AIStatusBar.instance = hostInstance;
+    AIStatusBar.instance = hostInstances;
     helper.cleanup();
   });
 
@@ -55,9 +59,8 @@ suite('AIStatusBar Test Suite', () => {
 
     test('is the same instance for every caller', () => {
       const first = createStatusBar();
-      const second = AIStatusBar.getInstance({});
 
-      assert.strictEqual(second, first);
+      assert.strictEqual(AIStatusBar.getInstance(), first);
       assert.strictEqual(items.length, 1);
     });
 
@@ -72,123 +75,83 @@ suite('AIStatusBar Test Suite', () => {
     });
 
     test('dispose disposes the item', () => {
-      const statusBar = createStatusBar();
-
-      statusBar.dispose();
+      createStatusBar().dispose();
 
       assert.strictEqual(item().dispose.callCount, 1);
     });
   });
 
   suite('states', () => {
-    test('starts as not configured without asking anything', () => {
+    test('starts as unknown, asking nothing: the server does not report a provider', () => {
       const statusBar = createStatusBar();
 
-      assert.strictEqual(item().text, NOT_CONFIGURED_TEXT);
-      assert.strictEqual(item().tooltip, NOT_CONFIGURED_TOOLTIP);
+      assert.strictEqual(item().text, UNKNOWN_TEXT);
+      assert.strictEqual(item().tooltip, UNKNOWN_TOOLTIP);
       assert.strictEqual(item().color, undefined);
       assert.strictEqual(statusBar.isAIConfigured(), false);
       assert.strictEqual(statusBar.getProviderInfo(), '');
-      assert(executeCommand.notCalled);
     });
 
-    test('asks the AI tool about the project and shows the provider and model', async () => {
+    test('shows the provider and the model as they are, once one was configured', () => {
       const statusBar = createStatusBar();
-      executeCommand.resolves({
-        success: true,
-        provider: 'openrouter',
-        model: 'openai/gpt-4o-mini',
-      });
 
-      await statusBar.update('p1');
+      statusBar.setConfigured('openrouter', 'openai/gpt-4o-mini');
 
-      assert.deepStrictEqual(executeCommand.args, [MCP_CONFIGURE_CALL]);
-      assert.strictEqual(item().text, '$(robot) OR: gpt-4o-mini');
-      assert.strictEqual(item().tooltip, 'AI configured: OR: gpt-4o-mini\nClick to open AI panel');
+      assert.strictEqual(item().text, shown('openrouter: openai/gpt-4o-mini').text);
+      assert.strictEqual(item().tooltip, shown('openrouter: openai/gpt-4o-mini').tooltip);
       assert(item().color instanceof vscode.ThemeColor);
       assert.strictEqual(item().color.id, 'terminal.ansiGreen');
       assert.strictEqual(statusBar.isAIConfigured(), true);
-      assert.strictEqual(statusBar.getProviderInfo(), 'OR: gpt-4o-mini');
+      assert.strictEqual(statusBar.getProviderInfo(), 'openrouter: openai/gpt-4o-mini');
     });
 
-    test('shortens the provider to two letters and the model to its last part', async () => {
+    test('shows the provider alone when the model is not known', () => {
       const statusBar = createStatusBar();
-      const shown = {};
-      for (const [provider, model] of [
-        ['anannas', 'anannas/claude-sonnet-4'],
-        ['anthropic', 'claude-sonnet-4-20250514'],
-        ['Azure', 'gpt-4o'],
-        ['x', 'a/b/c'],
-        ['openrouter', undefined],
-      ]) {
-        executeCommand.resolves({ success: true, provider, model });
-        await statusBar.update(`project of ${provider}`);
-        shown[provider] = statusBar.getProviderInfo();
-      }
 
-      assert.deepStrictEqual(shown, {
-        anannas: 'AN: claude-sonnet-4',
-        anthropic: 'AN: claude-sonnet-4', // the first 15 characters of the model
-        Azure: 'AZ: gpt-4o',
-        x: 'X: c',
-        openrouter: 'OR: unknown',
-      });
+      statusBar.setConfigured('anannas');
+
+      assert.strictEqual(item().text, '$(robot) anannas');
+      assert.strictEqual(item().tooltip, CONFIGURED.replace('{0}', 'anannas'));
+      assert.strictEqual(statusBar.getProviderInfo(), 'anannas');
     });
 
-    test('is not configured when the tool reports a failure', async () => {
+    test('tells the last provider configured', () => {
       const statusBar = createStatusBar();
-      executeCommand
-        .onFirstCall()
-        .resolves({ success: true, provider: 'anthropic', model: 'haiku' });
-      await statusBar.update('p1');
-      executeCommand.onSecondCall().resolves({ success: false, error: 'no key' });
+      statusBar.setConfigured('openrouter', 'gpt-4o-mini');
 
-      await statusBar.update('p1');
+      statusBar.setConfigured('anannas', 'anannas/claude-sonnet-4');
 
-      assert.strictEqual(item().text, NOT_CONFIGURED_TEXT);
-      assert.strictEqual(item().tooltip, NOT_CONFIGURED_TOOLTIP);
+      assert.strictEqual(statusBar.getProviderInfo(), 'anannas: anannas/claude-sonnet-4');
+      assert.strictEqual(item().text, '$(robot) anannas: anannas/claude-sonnet-4');
+    });
+
+    test('starts over as unknown when the active project changes', () => {
+      const statusBar = createStatusBar();
+      statusBar.update('p1');
+      statusBar.setConfigured('openrouter', 'gpt-4o-mini');
+
+      // The same project again changes nothing
+      statusBar.update('p1');
+      assert.strictEqual(statusBar.isAIConfigured(), true);
+
+      statusBar.update('p2');
+      assert.strictEqual(item().text, UNKNOWN_TEXT);
+      assert.strictEqual(item().tooltip, UNKNOWN_TOOLTIP);
       assert.strictEqual(item().color, undefined);
-      assert.strictEqual(statusBar.isAIConfigured(), false);
-    });
-
-    test('is not configured when the tool cannot be called', async () => {
-      const statusBar = createStatusBar();
-      executeCommand.rejects(new Error("command 'gorev.mcp.call' not found"));
-
-      await statusBar.update('p1');
-
-      assert.strictEqual(item().text, NOT_CONFIGURED_TEXT);
       assert.strictEqual(statusBar.isAIConfigured(), false);
       assert.strictEqual(statusBar.getProviderInfo(), '');
     });
 
-    test('is not configured when the tool answers nothing', async () => {
+    test('keeps what it knows when the same project is given again, or none', () => {
       const statusBar = createStatusBar();
+      statusBar.update('p1');
+      statusBar.setConfigured('openrouter', 'gpt-4o-mini');
 
-      await statusBar.update('p1');
+      statusBar.update('p1');
+      statusBar.update();
 
-      assert.strictEqual(statusBar.isAIConfigured(), false);
-      assert.strictEqual(item().text, NOT_CONFIGURED_TEXT);
-    });
-
-    test('asks about the project it was last given when update has no id', async () => {
-      const statusBar = createStatusBar();
-      executeCommand.resolves({ success: true, provider: 'openrouter', model: 'm' });
-      await statusBar.update('p1');
-
-      await statusBar.update();
-
-      assert.strictEqual(executeCommand.callCount, 2);
-      assert(executeCommand.alwaysCalledWith(...MCP_CONFIGURE_CALL));
-    });
-
-    test('asks nothing when update has no id and no project was given before', async () => {
-      const statusBar = createStatusBar();
-
-      await statusBar.update();
-
-      assert(executeCommand.notCalled);
-      assert.strictEqual(item().text, NOT_CONFIGURED_TEXT);
+      assert.strictEqual(statusBar.isAIConfigured(), true);
+      assert.strictEqual(item().text, '$(robot) openrouter: gpt-4o-mini');
     });
   });
 });

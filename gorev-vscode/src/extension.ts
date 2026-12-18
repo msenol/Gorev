@@ -22,7 +22,7 @@ import { measureAsync } from './utils/performance';
 import { debounceConfig } from './utils/debounce';
 import { DatabaseFileWatcher } from './managers/databaseFileWatcher';
 import { WebSocketClient } from './managers/websocketClient';
-import { AIPanelProvider } from './panels/aiPanel';
+import { AIPanelProvider, AIAction, AIRequest } from './panels/aiPanel';
 import { AIStatusBar } from './statusbar/aiStatusBar';
 
 let serverManager: UnifiedServerManager;
@@ -215,13 +215,13 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
   filterToolbar.show();
   context.subscriptions.push(filterToolbar);
 
-  // Initialize AI components (Rule 15 compliance - gracefully degrades if AI not configured)
-  aiPanelProvider = AIPanelProvider.getInstance(context.extensionUri, context);
-  aiStatusBar = AIStatusBar.getInstance(apiClient);
+  // Initialize AI components
+  aiStatusBar = AIStatusBar.getInstance();
+  aiPanelProvider = AIPanelProvider.getInstance(context.extensionUri, aiStatusBar);
 
-  // The one way to a tool of the server: the AI panel and the AI status bar
-  // call the AI tool through it. It answers the result of the tool, whose
-  // isError says that the tool refused; a call that fails rejects.
+  // The one way to a tool of the server: the AI panel calls the AI tool
+  // through it. It answers the result of the tool, whose isError says that
+  // the tool refused; a call that fails rejects.
   context.subscriptions.push(
     vscode.commands.registerCommand(
       COMMANDS.MCP_CALL,
@@ -234,109 +234,65 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
     )
   );
 
-  // Register AI commands
+  // The AI commands: each one opens the panel on a tab, and the ones with a
+  // request of their own run it there. Every action of the AI tool needs an
+  // active project, so the panel checks for one before it opens.
   context.subscriptions.push(
-    vscode.commands.registerCommand('gorev.ai.showPanel', async () => {
-      try {
-        // Check if AI is configured
-        const activeProjectResponse = await apiClient.getActiveProject();
-        const projectId = activeProjectResponse.data?.id;
-
-        if (!projectId) {
-          vscode.window.showWarningMessage(t('ai.requiresActiveProject'));
-          return;
+    vscode.commands.registerCommand(
+      'gorev.ai.showPanel',
+      async (tab: AIAction = 'chat', request?: AIRequest) => {
+        try {
+          const activeProjectResponse = await apiClient.getActiveProject();
+          if (!activeProjectResponse.data?.id) {
+            vscode.window.showWarningMessage(t('ai.requiresActiveProject'));
+            return;
+          }
+          aiPanelProvider.show(tab, request);
+        } catch (error) {
+          Logger.error('[Extension] Failed to show AI panel:', error);
+          vscode.window.showErrorMessage(t('ai.panelOpenFailed', String(error)));
         }
-
-        // Show AI panel
-        await aiPanelProvider.show(true);
-      } catch (error) {
-        Logger.error('[Extension] Failed to show AI panel:', error);
-        vscode.window.showErrorMessage(t('ai.panelOpenFailed', String(error)));
       }
-    }),
-
-    vscode.commands.registerCommand('gorev.ai.togglePanel', () =>
-      vscode.commands.executeCommand('gorev.ai.showPanel')
     ),
 
-    vscode.commands.registerCommand('gorev.ai.configure', async () => {
-      try {
-        await vscode.commands.executeCommand('gorev.ai.showPanel');
-        // Panel will open on Configure tab
-      } catch (error) {
-        Logger.error('[Extension] Failed to open AI configuration:', error);
-        vscode.window.showErrorMessage(t('ai.configurationOpenFailed', String(error)));
+    vscode.commands.registerCommand('gorev.ai.togglePanel', () => {
+      if (aiPanelProvider.isVisible()) {
+        aiPanelProvider.hide();
+      } else {
+        return vscode.commands.executeCommand('gorev.ai.showPanel');
       }
     }),
+
+    vscode.commands.registerCommand('gorev.ai.configure', () =>
+      vscode.commands.executeCommand('gorev.ai.showPanel', 'configure')
+    ),
 
     vscode.commands.registerCommand('gorev.ai.chat', async (message?: string) => {
-      try {
-        if (!message) {
-          message = await vscode.window.showInputBox({
-            prompt: t('ai.chatPrompt'),
-            placeHolder: t('ai.chatPlaceholder'),
-          });
-
-          if (!message) {
-            return; // User cancelled
-          }
-        }
-
-        // Show AI panel on Chat tab
-        await vscode.commands.executeCommand('gorev.ai.showPanel');
-      } catch (error) {
-        Logger.error('[Extension] Failed to send AI chat:', error);
-        vscode.window.showErrorMessage(t('ai.chatSendFailed', String(error)));
+      message ??= await vscode.window.showInputBox({
+        prompt: t('ai.chatPrompt'),
+        placeHolder: t('ai.chatPlaceholder'),
+      });
+      if (!message) {
+        return; // User cancelled
       }
+      return vscode.commands.executeCommand<AIRequest>('gorev.ai.showPanel', 'chat', {
+        type: 'chat',
+        payload: { message },
+      });
     }),
 
-    vscode.commands.registerCommand('gorev.ai.analyzeProject', async () => {
-      try {
-        const activeProjectResponse = await apiClient.getActiveProject();
-        const project = activeProjectResponse.data;
-
-        if (!project) {
-          vscode.window.showWarningMessage(t('ai.requiresActiveProject'));
-          return;
-        }
-
-        // Get project statistics
-        const tasksResponse = await apiClient.getProjectTasks(project.id);
-        const tasks = tasksResponse.data || [];
-        const completedCount = tasks.filter((t) => t.durum === 'tamamlandi').length;
-        const pendingCount = tasks.length - completedCount;
-
-        // Call AI analyze via API
-        const result = await apiClient.aiAnalyze({
-          project_id: project.id,
-          project_name: project.name,
-          task_count: tasks.length,
-          completed_count: completedCount,
-          pending_count: pendingCount,
-        });
-
-        if (result.success && result.data) {
-          // Show results in AI panel
-          await aiPanelProvider.show(true);
-
-          // Send analyze results to panel
-          vscode.commands.executeCommand('gorev.ai.showPanel', {
-            action: 'analyze',
-            data: result.data,
-          });
-        } else {
-          vscode.window.showWarningMessage(t('ai.analysisNotConfigured'));
-        }
-      } catch (error) {
-        Logger.error('[Extension] Failed to analyze project with AI:', error);
-        vscode.window.showErrorMessage(t('ai.analyzeFailed', String(error)));
-      }
-    }),
+    vscode.commands.registerCommand('gorev.ai.analyzeProject', () =>
+      // The tool analyzes the active project when it is given none
+      vscode.commands.executeCommand<AIRequest>('gorev.ai.showPanel', 'analyze', {
+        type: 'analyze',
+        payload: {},
+      })
+    ),
 
     vscode.commands.registerCommand('gorev.ai.estimateTask', async (taskId?: string) => {
       try {
         if (!taskId) {
-          // Ask user to select a task
+          // Ask the user to select a task
           const tasksResponse = await apiClient.getTasks({ tum_projeler: true, limit: 50 });
           const tasks = tasksResponse.data || [];
 
@@ -362,39 +318,23 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
           taskId = selected.taskId;
         }
 
-        // Get task details
-        const taskResponse = await apiClient.getTask(taskId);
-        const task = taskResponse.data;
-
+        // The tool estimates from the title, the description and the tags
+        const task = (await apiClient.getTask(taskId)).data;
         if (!task) {
           vscode.window.showErrorMessage(t('error.taskNotFound'));
           return;
         }
 
-        // Call AI estimate via API
-        const result = await apiClient.aiEstimate({
-          task_id: task.id,
-          title: task.baslik,
-          description: task.aciklama || '',
-          tags: task.etiketler?.map((t) => t.isim),
+        return vscode.commands.executeCommand<AIRequest>('gorev.ai.showPanel', 'estimate', {
+          type: 'estimate',
+          payload: {
+            title: task.baslik,
+            description: task.aciklama || '',
+            tags: task.etiketler?.map((etiket) => etiket.isim),
+          },
         });
-
-        if (result.success && result.data) {
-          const estimation = result.data;
-          vscode.window.showInformationMessage(
-            t(
-              'ai.timeEstimate',
-              task.baslik,
-              estimation.estimated_hours,
-              Math.round(estimation.confidence * 100),
-              estimation.reasoning
-            )
-          );
-        } else {
-          vscode.window.showWarningMessage(t('ai.estimationNotConfigured'));
-        }
       } catch (error) {
-        Logger.error('[Extension] Failed to estimate task time with AI:', error);
+        Logger.error('[Extension] Failed to estimate the time of a task with AI:', error);
         vscode.window.showErrorMessage(t('ai.estimateFailed', String(error)));
       }
     })
@@ -404,15 +344,16 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
   aiStatusBar.show();
   context.subscriptions.push(aiStatusBar);
 
-  // Update AI status when active project changes
+  // The AI configuration is kept per project: the status bar starts over
+  // when the active project changes
   apiClient.on('connected', async () => {
     try {
       const activeProjectResponse = await apiClient.getActiveProject();
       if (activeProjectResponse.data?.id) {
-        await aiStatusBar.update(activeProjectResponse.data.id);
+        aiStatusBar.update(activeProjectResponse.data.id);
       }
     } catch (error) {
-      Logger.warn('[Extension] Failed to update AI status:', error);
+      Logger.warn('[Extension] Failed to read the active project for the AI status:', error);
     }
   });
 
