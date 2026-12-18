@@ -1165,7 +1165,7 @@ Reasoning: The form has three endpoints to adapt and a test suite to update.
 - [VS Code Extension Guide](../guides/user/vscode-extension.md)
 - [MCP Tools, the user guide](../guides/user/mcp-tools.md) (Turkish)
 - [MCP Araçları, the reference in Turkish](../../gorev-mcpserver/docs/mcp-araclari.md)
-- [CHANGELOG](../../gorev-mcpserver/CHANGELOG.md)
+- [CHANGELOG](../../CHANGELOG.md)
 
 ---
 

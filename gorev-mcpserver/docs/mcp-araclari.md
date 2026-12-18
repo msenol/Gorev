@@ -1266,6 +1266,6 @@ endpoint'i `ws://localhost:5082/ws` deneyseldir: görev güncellemelerini canlı
 - [İngilizce MCP Araçları Referansı](../../docs/api/MCP_TOOLS_REFERENCE.md)
 - [MCP Araçları Kullanım Kılavuzu](../../docs/guides/user/mcp-tools.md)
 - [Daemon Mimarisi Dokümantasyonu](../../docs/architecture/daemon-architecture.md)
-- [CHANGELOG](../CHANGELOG.md)
+- [CHANGELOG](../../CHANGELOG.md)
 - [NPM Package](https://www.npmjs.com/package/@mehmetsenol/gorev-mcp-server)
 - [GitHub Repository](https://github.com/msenol/Gorev)

@@ -5,6 +5,65 @@ All notable changes to Gorev will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `gorev_ai` has an eighth action, `status`: it says whether the project has an AI configuration and
+  names its provider and its model. The key is never shown and no provider is called, so the action
+  works offline
+- The AI status bar of the VS Code extension asks the server for the configuration of the active
+  project when the extension activates and whenever the active project changes, and shows the provider
+  and the model the server stores. It showed only what its own panel had configured in the session
+- Two tests keep the message bundles honest: no object of a locale file may list a key twice, and
+  every command of the `gorev` binary describes itself in both languages
+- A test reads the three tool documents, the reference, the user guide and the Turkish reference, and
+  compares their tools, parameter names and allowed values with the registry of the MCP tools
+
+### Changed
+
+- A link between two tasks can be made with seven types only: the four the schema of
+  `gorev_bagimlilik_ekle` offers (`depends_on`, `related`, `iliskili`, `blocker`) and the three written
+  before this rule (`onceki`, `bagimli`, `blocks`). Any other type is the mistake of the caller: the
+  tool answers an error, the REST route answers 400, an import leaves the link out and its warning
+  names all three reasons a link is left out. A link written before with another type stays as it is
+- "Blocks" in the drag and drop of the VS Code extension makes a `depends_on` link. It sent `blocks`,
+  a type of an earlier version
+- The commands `init`, `serve`, `daemon`, `daemon-stop`, `daemon-status`, `mcp-proxy`,
+  `seed-test-data` and `mcp` of the `gorev` binary answer through the message bundles in Turkish and
+  English, as the IDE commands do since v0.18.0
+- The three tool documents name the parameters the tools take. The reference gave eleven tools the
+  parameter names of an older schema (`durum`, `oncelik`, `baslik`, `onay`); the tools take the English
+  names of their schema (`status`, `priority`, `title`, `confirm`). The user guide claimed 48 tools
+  and described four that are not registered, and the Turkish reference described 24, six of them
+  under names that no longer exist
+- The readmes count the 27 tools of the server and sort them as the reference does, and six of their
+  links lead to files that exist
+- Three methods of the task detail panel of the VS Code extension that nothing called are gone
+
+### Fixed
+
+- `gorev ide config set` was described in the help by the message of its result in both languages
+  (`✅ <no value> set to: <no value>`): the message is stored under a key of its own
+- `gorev seed-test-data` wrote its three links the other way around since the links got one model:
+  the completed "Redis cache entegrasyonu" waited for two tasks that had not started, and "Raporlama
+  modülü", which waits for a task in progress, could start. The seeder makes its links the way the
+  link tool does
+- The task detail panel of the VS Code extension says "1 task" for one dependent task and escapes
+  its HTML through the one function of the codebase
+- The `search` action of `gorev_ai` is a full-text search in every case. Its description, the header
+  of its answer and a function of the extension called it a semantic search
+- `gorev mcp call` refused a `values` parameter that was no JSON object as "the degerler parameter"
+- An answer of the AI provider wrapped in a markdown code block is parsed: one function extracts the
+  JSON for the decomposition, the analysis and the estimation (`internal/ai/response_cleaner.go`)
+
+### Tests
+
+- `TestMCPHandlers_TaskDependencies` accepted a refusal to start a task that waits and the absence
+  of one alike. It makes a task wait for two tasks now and checks every step
+- The docker, local and automatic modes of `gorev mcp-proxy` are tested with scripts in place of
+  `docker-compose` and of the server binary, so that nothing is started
+
 ## [v0.18.0] - 2026-12-18
 
 ### Added
