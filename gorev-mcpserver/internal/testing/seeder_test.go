@@ -5,7 +5,9 @@ import (
 	"testing"
 
 	"github.com/msenol/gorev/internal/constants"
+	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
+	"github.com/msenol/gorev/internal/testing/fixtures"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -215,13 +217,53 @@ func TestSeederSeedDependencies(t *testing.T) {
 		// Then create dependencies
 		deps, err := seeder.SeedDependencies(tasks)
 		require.NoError(t, err)
-		assert.Len(t, deps, 3)
+		require.Len(t, deps, len(fixtures.SampleDependencies))
 
-		// Verify dependencies have correct structure
-		for _, dep := range deps {
-			assert.NotEmpty(t, dep.SourceID)
-			assert.NotEmpty(t, dep.TargetID)
-			assert.NotEmpty(t, dep.Type)
+		// Every sample link is stored the way it names its tasks: the task of its
+		// source index is done first and the task of its target index waits for it.
+		// An earlier seeder wrote the link the other way around
+		ctx := context.Background()
+		heldBack := 0
+		for i, sample := range fixtures.SampleDependencies {
+			doneFirst, waiting := tasks[sample.SourceIndex], tasks[sample.TargetIndex]
+
+			links, err := isYonetici.VeriYonetici().BaglantilariGetir(ctx, waiting.ID)
+			require.NoError(t, err)
+			var holding []gorev.Baglanti
+			for _, link := range links {
+				if link.TargetID == waiting.ID {
+					holding = append(holding, *link)
+				}
+			}
+			require.Len(t, holding, 1, "sample link %d: the task that waits has one link that holds it back", i)
+			assert.Equal(t, doneFirst.ID, holding[0].SourceID, "sample link %d: the task done first", i)
+			assert.Equal(t, sample.Type, holding[0].ConnectionType, "sample link %d: the type", i)
+
+			// The task waits for the tasks done first that are not completed
+			var incomplete []string
+			for _, other := range fixtures.SampleDependencies {
+				if other.TargetIndex == sample.TargetIndex && fixtures.SampleTasks[other.SourceIndex].Status != constants.TaskStatusCompleted {
+					incomplete = append(incomplete, tasks[other.SourceIndex].Title)
+				}
+			}
+			canStart, waitingFor, err := isYonetici.GorevBagimliMi(ctx, waiting.ID)
+			require.NoError(t, err)
+			assert.Equal(t, incomplete, waitingFor, "sample link %d: what the task waits for", i)
+			assert.Equal(t, len(incomplete) == 0, canStart, "sample link %d: whether the task can start", i)
+			if !canStart {
+				heldBack++
+			}
+		}
+		assert.Positive(t, heldBack, "the sample data holds at least one task back")
+
+		// The result names the links the way they are stored
+		for i, dep := range deps {
+			sample := fixtures.SampleDependencies[i]
+			assert.Equal(t, DependencyResult{
+				SourceID: tasks[sample.SourceIndex].ID,
+				TargetID: tasks[sample.TargetIndex].ID,
+				Type:     sample.Type,
+			}, dep)
 		}
 	})
 }

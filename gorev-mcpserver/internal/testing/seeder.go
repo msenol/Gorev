@@ -43,7 +43,8 @@ type SeedResult struct {
 	Tags         []*gorev.Etiket
 }
 
-// DependencyResult represents a created dependency
+// DependencyResult is a link the seeder made: the source task is done first, the
+// target task waits for it
 type DependencyResult struct {
 	SourceID string
 	TargetID string
@@ -268,35 +269,28 @@ func (s *TestDataSeeder) createSubtaskHierarchy(parentID, projeID string, ss fix
 	return result, nil
 }
 
-// SeedDependencies creates task dependencies
+// SeedDependencies links the tasks of the sample data the way the link tool does:
+// the task a sample dependency names as its source is done first, the one it names
+// as its target waits for it
 func (s *TestDataSeeder) SeedDependencies(tasks []*gorev.Gorev) ([]DependencyResult, error) {
 	dependencies := make([]DependencyResult, 0)
 
 	for _, sd := range fixtures.SampleDependencies {
-		// Validate indices
-		if sd.SourceIndex >= len(tasks) || sd.TargetIndex >= len(tasks) {
+		if sd.SourceIndex < 0 || sd.SourceIndex >= len(tasks) || sd.TargetIndex < 0 || sd.TargetIndex >= len(tasks) {
 			return nil, fmt.Errorf("invalid dependency indices: source=%d, target=%d", sd.SourceIndex, sd.TargetIndex)
 		}
 
-		sourceTask := tasks[sd.SourceIndex]
-		targetTask := tasks[sd.TargetIndex]
+		sourceTask, targetTask := tasks[sd.SourceIndex], tasks[sd.TargetIndex]
 
-		// Create dependency using VeriYonetici
-		baglanti := &gorev.Baglanti{
-			ID:             uuid.New().String(),
-			SourceID:       sourceTask.ID,
-			TargetID:       targetTask.ID,
-			ConnectionType: sd.Type,
-		}
-		err := s.isYonetici.VeriYonetici().BaglantiEkle(s.ctx, baglanti)
+		baglanti, err := s.isYonetici.GorevBagimlilikEkle(s.ctx, sourceTask.ID, targetTask.ID, sd.Type)
 		if err != nil {
 			return nil, fmt.Errorf("failed to create dependency %s -> %s: %w", sourceTask.ID, targetTask.ID, err)
 		}
 
 		dependencies = append(dependencies, DependencyResult{
-			SourceID: sourceTask.ID,
-			TargetID: targetTask.ID,
-			Type:     sd.Type,
+			SourceID: baglanti.SourceID,
+			TargetID: baglanti.TargetID,
+			Type:     baglanti.ConnectionType,
 		})
 	}
 

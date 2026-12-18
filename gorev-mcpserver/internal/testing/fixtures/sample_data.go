@@ -32,11 +32,12 @@ type SampleSubtask struct {
 	Children      []SampleSubtask // Recursive children for deep hierarchies
 }
 
-// SampleDependency represents a task dependency
+// SampleDependency is a link between two tasks of the sample data, named the way
+// the server names a link: the source task is done first, the target task waits for it
 type SampleDependency struct {
-	SourceIndex int    // Index of task that depends on target
-	TargetIndex int    // Index of task that must be completed first
-	Type        string // onceki, blocker: a type the server knows
+	SourceIndex int    // Index of the task that is done first
+	TargetIndex int    // Index of the task that waits for it
+	Type        string // a type the server knows: onceki, blocker
 }
 
 // SampleTag represents a tag/label
@@ -358,18 +359,18 @@ var SampleSubtasks = []SampleSubtask{
 // SampleDependencies contains task dependencies
 var SampleDependencies = []SampleDependency{
 	{
-		SourceIndex: 6, // "API rate limiting" depends on
-		TargetIndex: 5, // "Redis cache entegrasyonu"
+		SourceIndex: 5, // "Redis cache entegrasyonu" is done first
+		TargetIndex: 6, // "API rate limiting" waits for it
 		Type:        "onceki",
 	},
 	{
-		SourceIndex: 10, // "Dashboard ana sayfa" depends on
-		TargetIndex: 5,  // "Redis cache entegrasyonu" (backend ready)
+		SourceIndex: 5,  // "Redis cache entegrasyonu" (backend ready) is done first
+		TargetIndex: 10, // "Dashboard ana sayfa" waits for it
 		Type:        "blocker",
 	},
 	{
-		SourceIndex: 13, // "Raporlama modülü" depends on
-		TargetIndex: 10, // "Dashboard ana sayfa"
+		SourceIndex: 10, // "Dashboard ana sayfa" is done first
+		TargetIndex: 13, // "Raporlama modülü" waits for it
 		Type:        "onceki",
 	},
 }
