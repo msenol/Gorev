@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -42,25 +43,6 @@ func useTempHome(t testing.TB) string {
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	return home
-}
-
-func TestGetMigrationsPath(t *testing.T) {
-	tests := []struct {
-		name string
-		want string
-	}{
-		{
-			name: "should return embedded migrations path",
-			want: "embedded://migrations",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := getMigrationsPath()
-			assert.Equal(t, tt.want, got)
-		})
-	}
 }
 
 func TestGetDatabasePath(t *testing.T) {
@@ -198,6 +180,29 @@ func TestCommandShortsAreDescriptions(t *testing.T) {
 		}
 		check(newRootCommand())
 	}
+}
+
+func TestOpenVeriYonetici(t *testing.T) {
+	t.Run("hands the migrations of the binary back", func(t *testing.T) {
+		dbPath := filepath.Join(t.TempDir(), "gorev.db")
+
+		vy, migrationsFS, err := openVeriYonetici(dbPath)
+		require.NoError(t, err)
+		assert.NotNil(t, vy)
+		t.Cleanup(func() { _ = vy.Kapat() })
+
+		// The workspace manager of the server opens other databases with them
+		embedded, err := fs.ReadDir(migrationsFS, ".")
+		require.NoError(t, err)
+		assert.NotEmpty(t, embedded)
+	})
+
+	t.Run("invalid database path", func(t *testing.T) {
+		vy, migrationsFS, err := openVeriYonetici("/invalid/path/database.db")
+		require.Error(t, err)
+		assert.Nil(t, vy)
+		assert.Nil(t, migrationsFS)
+	})
 }
 
 func TestCreateVeriYonetici(t *testing.T) {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"maps"
 	"os"
@@ -36,13 +37,6 @@ var (
 	serverModeFlag string
 	dbPathFlag     string
 )
-
-// getMigrationsPath returns the correct path to migrations folder
-// It first tries to use embedded migrations, then falls back to filesystem
-func getMigrationsPath() string {
-	// Priority 1: Use embedded migrations (always available in NPX package)
-	return "embedded://migrations"
-}
 
 // getDatabasePath returns the correct path to database file
 func getDatabasePath() string {
@@ -205,22 +199,7 @@ func initWorkspaceDatabase(global bool) error {
 	}
 
 	// Initialize database by creating a VeriYonetici instance
-	migrationsPath := getMigrationsPath()
-	var veriYonetici *gorev.VeriYonetici
-	var err error
-
-	if migrationsPath == "embedded://migrations" {
-		// Use embedded migrations
-		migrationsFS, fsErr := getEmbeddedMigrationsFS()
-		if fsErr != nil {
-			return fmt.Errorf("failed to get embedded migrations: %w", fsErr)
-		}
-		veriYonetici, err = gorev.YeniVeriYoneticiWithEmbeddedMigrations(dbPath, migrationsFS)
-	} else {
-		// Fallback to filesystem migrations
-		veriYonetici, err = gorev.YeniVeriYonetici(dbPath, migrationsPath)
-	}
-
+	veriYonetici, _, err := openVeriYonetici(dbPath)
 	if err != nil {
 		return fmt.Errorf("failed to initialize database: %w", err)
 	}
@@ -407,23 +386,7 @@ func runServer() error {
 	dbPath := getDatabasePath()
 	log.Printf("Using database: %s", dbPath)
 
-	// Use embedded migrations if available, fallback to filesystem
-	migrationsPath := getMigrationsPath()
-	var veriYonetici *gorev.VeriYonetici
-	var err error
-
-	if migrationsPath == "embedded://migrations" {
-		// Use embedded migrations
-		migrationsFS, fsErr := getEmbeddedMigrationsFS()
-		if fsErr != nil {
-			return errors.New(i18n.T("error.dataManagerInit", map[string]interface{}{"Error": fsErr}))
-		}
-		veriYonetici, err = gorev.YeniVeriYoneticiWithEmbeddedMigrations(dbPath, migrationsFS)
-	} else {
-		// Fallback to filesystem migrations
-		veriYonetici, err = gorev.YeniVeriYonetici(dbPath, migrationsPath)
-	}
-
+	veriYonetici, migrationsFS, err := openVeriYonetici(dbPath)
 	if err != nil {
 		return errors.New(i18n.T("error.dataManagerInit", map[string]interface{}{"Error": err}))
 	}
@@ -458,14 +421,8 @@ func runServer() error {
 	if !noAPIFlag {
 		apiServer = api.NewAPIServer(apiPortFlag, isYonetici)
 
-		// Set migrations FS for workspace manager
-		if migrationsPath == "embedded://migrations" {
-			migrationsFS, fsErr := getEmbeddedMigrationsFS()
-			if fsErr != nil {
-				log.Fatalf("Failed to get embedded migrations for workspace manager: %v", fsErr)
-			}
-			apiServer.SetMigrationsFS(migrationsFS)
-		}
+		// The workspace manager opens the database of each workspace the same way
+		apiServer.SetMigrationsFS(migrationsFS)
 
 		// Serve embedded web UI static files
 		if err := api.ServeStaticFiles(apiServer.App(), WebDistFS); err != nil {
@@ -524,22 +481,26 @@ func runServer() error {
 	return nil
 }
 
-// createVeriYonetici creates a VeriYonetici instance using embedded migrations
-func createVeriYonetici() (*gorev.VeriYonetici, error) {
-	dbPath := getDatabasePath()
-	migrationsPath := getMigrationsPath()
-
-	if migrationsPath == "embedded://migrations" {
-		// Use embedded migrations
-		migrationsFS, err := getEmbeddedMigrationsFS()
-		if err != nil {
-			return nil, fmt.Errorf("failed to get embedded migrations: %w", err)
-		}
-		return gorev.YeniVeriYoneticiWithEmbeddedMigrations(dbPath, migrationsFS)
-	} else {
-		// Fallback to filesystem migrations
-		return gorev.YeniVeriYonetici(dbPath, migrationsPath)
+// openVeriYonetici opens the database at dbPath with the migrations the binary
+// carries, and hands those migrations back: the workspace manager of the server
+// opens the database of every workspace the same way
+func openVeriYonetici(dbPath string) (*gorev.VeriYonetici, fs.FS, error) {
+	migrationsFS, err := getEmbeddedMigrationsFS()
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to get embedded migrations: %w", err)
 	}
+	veriYonetici, err := gorev.YeniVeriYoneticiWithEmbeddedMigrations(dbPath, migrationsFS)
+	if err != nil {
+		return nil, nil, err
+	}
+	return veriYonetici, migrationsFS, nil
+}
+
+// createVeriYonetici opens the database of the workspace for the commands that
+// read or write it directly
+func createVeriYonetici() (*gorev.VeriYonetici, error) {
+	veriYonetici, _, err := openVeriYonetici(getDatabasePath())
+	return veriYonetici, err
 }
 
 // ideTools are the detector and the installer the IDE commands work with

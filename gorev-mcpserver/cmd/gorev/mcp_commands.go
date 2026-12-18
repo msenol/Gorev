@@ -136,29 +136,15 @@ func createMCPCallCommand() *cobra.Command {
 				}
 			}
 
-			// Get database and migrations paths
+			// Get database path
 			dbPath := getDatabasePath()
-			migrationsPath := getMigrationsPath()
 
 			if debugMode {
 				fmt.Fprintf(os.Stderr, "Debug: Using database: %s\n", dbPath)
-				fmt.Fprintf(os.Stderr, "Debug: Using migrations: %s\n", migrationsPath)
 			}
 
 			// Initialize managers
-			var veriYonetici *gorev.VeriYonetici
-			var err error
-			if migrationsPath == "embedded://migrations" {
-				// Use embedded migrations
-				migrationsFS, fsErr := getEmbeddedMigrationsFS()
-				if fsErr != nil {
-					return fmt.Errorf("failed to get embedded migrations: %w", fsErr)
-				}
-				veriYonetici, err = gorev.YeniVeriYoneticiWithEmbeddedMigrations(dbPath, migrationsFS)
-			} else {
-				// Fallback to filesystem migrations
-				veriYonetici, err = gorev.YeniVeriYonetici(dbPath, migrationsPath)
-			}
+			veriYonetici, _, err := openVeriYonetici(dbPath)
 			if err != nil {
 				return errors.New(i18n.T("error.dataManagerCreate", map[string]interface{}{"Error": err}))
 			}
@@ -318,24 +304,11 @@ func callMCPTool(toolName string, params map[string]interface{}) error {
 	if debugMode {
 		fmt.Fprintf(os.Stderr, "Debug: Calling tool %s with params: %v\n", toolName, params)
 	}
-	// Get database and migrations paths
+	// Get database path
 	dbPath := getDatabasePath()
-	migrationsPath := getMigrationsPath()
 
 	// Initialize managers
-	var veriYonetici *gorev.VeriYonetici
-	var err error
-	if migrationsPath == "embedded://migrations" {
-		// Use embedded migrations
-		migrationsFS, fsErr := getEmbeddedMigrationsFS()
-		if fsErr != nil {
-			return fmt.Errorf("failed to get embedded migrations: %w", fsErr)
-		}
-		veriYonetici, err = gorev.YeniVeriYoneticiWithEmbeddedMigrations(dbPath, migrationsFS)
-	} else {
-		// Fallback to filesystem migrations
-		veriYonetici, err = gorev.YeniVeriYonetici(dbPath, migrationsPath)
-	}
+	veriYonetici, _, err := openVeriYonetici(dbPath)
 	if err != nil {
 		return fmt.Errorf("veri yönetici oluşturulamadı: %w", err)
 	}
