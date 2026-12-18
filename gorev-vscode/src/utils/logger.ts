@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { redactSecrets } from './redact';
 
 enum LogLevel {
   Debug = 0,
@@ -56,7 +57,8 @@ export class Logger {
         }
         if (typeof arg === 'object') {
           try {
-            return JSON.stringify(arg, null, 2);
+            // A secret that is logged by mistake is shown masked
+            return JSON.stringify(redactSecrets(arg), null, 2);
           } catch {
             return String(arg);
           }

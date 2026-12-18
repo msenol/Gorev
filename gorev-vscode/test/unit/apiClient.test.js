@@ -413,6 +413,49 @@ suite('ApiClient Test Suite', () => {
       );
     });
 
+    test('logs a call by the tool and the names of its parameters, never their values', async () => {
+      // The logger makes its channel when it is loaded: load it, and the
+      // client with it, over a channel the test can read; the modules every
+      // other test shares go back into the cache afterwards
+      const loggerPath = require.resolve('../../dist/utils/logger');
+      const clientPath = require.resolve('../../dist/api/client');
+      const shared = {
+        [loggerPath]: require.cache[loggerPath],
+        [clientPath]: require.cache[clientPath],
+      };
+      delete require.cache[loggerPath];
+      const channels = helper.fakeOutputChannels();
+      delete require.cache[clientPath];
+      try {
+        const { Logger } = require(loggerPath);
+        const { ApiClient: LoggedClient } = require(clientPath);
+        Logger.setLogLevel(0);
+        const logged = new LoggedClient('http://localhost:5082');
+        helper.mockApi(logged).onPost('/mcp/gorev_ai').reply(200, ANSWER);
+
+        await logged.callTool('gorev_ai', {
+          action: 'configure',
+          provider: 'openrouter',
+          api_key: 'sk-or-1',
+        });
+
+        const lines = channels[0].appendLine.args.map(([line]) => line).join('\n');
+        assert(
+          lines.includes(
+            '[INFO] [ApiClient] Calling tool: gorev_ai [\n  "action",\n  "provider",\n  "api_key"\n]'
+          ),
+          lines
+        );
+        assert(lines.includes('[DEBUG] [ApiClient] Request: POST /mcp/gorev_ai'));
+        assert(lines.includes('"api_key": "***"'), 'the key is masked, not the rest of the body');
+        assert(!lines.includes('sk-or-1'), 'the key reached the log');
+      } finally {
+        delete require.cache[loggerPath];
+        delete require.cache[clientPath];
+        Object.assign(require.cache, shared);
+      }
+    });
+
     test('carries the headers of the workspace the bridge needs', async () => {
       mockAxios.onPost('/mcp/gorev_ai').reply(200, ANSWER);
       client.setWorkspaceHeaders({

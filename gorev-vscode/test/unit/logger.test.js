@@ -60,6 +60,27 @@ suite('Logger Test Suite', () => {
     assert(line.endsWith(`[WARN] {\n  "id": "abc"\n} [object Object]`), line);
   });
 
+  test('masks what a name that says secret holds, at any depth, and keeps the rest', () => {
+    Logger.info('[ApiClient] Request:', {
+      action: 'configure',
+      api_key: 'sk-or-1',
+      model: 'openai/gpt-4o-mini',
+      nested: [{ token: 'abc', keep: 1 }],
+      when: new Date('2026-01-02T03:04:05Z'),
+      nothing: null,
+    });
+
+    const [line] = channel.appendLine.firstCall.args;
+    assert(line.includes('"api_key": "***"'));
+    assert(line.includes('"token": "***"'));
+    assert(line.includes('"model": "openai/gpt-4o-mini"'));
+    assert(line.includes('"keep": 1'));
+    assert(line.includes('"when": "2026-01-02T03:04:05.000Z"'));
+    assert(line.includes('"nothing": null'));
+    assert(!line.includes('sk-or-1'));
+    assert(!line.includes('abc'));
+  });
+
   test('writes an error with its stack instead of an empty object', () => {
     const failure = new TypeError('thing is undefined');
 

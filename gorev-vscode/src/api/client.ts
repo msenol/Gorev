@@ -734,7 +734,8 @@ export class ApiClient extends EventEmitter {
    * make at all rejects with an ApiError.
    */
   async callTool(name: string, params: Record<string, unknown> = {}): Promise<MCPToolResult> {
-    Logger.info(`[ApiClient] Calling tool: ${name}`, params);
+    // The names of the parameters, never their values: one can carry a key
+    Logger.info(`[ApiClient] Calling tool: ${name}`, Object.keys(params));
 
     const response = await this.axiosInstance.post(`/mcp/${name}`, params);
     return response.data as MCPToolResult;
