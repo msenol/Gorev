@@ -44,7 +44,6 @@ type VeriYoneticiInterface interface {
 	UstGorevleriGetir(ctx context.Context, gorevID string) ([]*Gorev, error)
 	GorevHiyerarsiGetir(ctx context.Context, gorevID string) (*GorevHiyerarsi, error)
 	ParentIDGuncelle(ctx context.Context, gorevID, yeniParentID string) error
-	DaireBagimliligiKontrolEt(ctx context.Context, gorevID, hedefParentID string) (bool, error)
 	AltGorevOlustur(ctx context.Context, parentID, baslik, aciklama, oncelik, sonTarihStr string, etiketIsimleri []string) (*Gorev, error)
 
 	// AI Context Management methods

@@ -611,21 +611,13 @@ func (iy *IsYonetici) GorevUstDegistir(ctx context.Context, gorevID, yeniParentI
 			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.parentTaskNotFound"))
 		}
 
-		// Circular dependency kontrolü
-		circular, err := iy.veriYonetici.DaireBagimliligiKontrolEt(ctx, gorevID, yeniParentID)
-		if err != nil {
-			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.circularDependencyCheckFailed", map[string]interface{}{"Error": err}))
-		}
-		if circular {
-			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.circularDependency"))
-		}
-
 		// Alt görev ve üst görev aynı projede olmalı
 		if gorev.ProjeID != parent.ProjeID {
 			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.subtaskProjectMismatch"))
 		}
 	}
 
+	// ParentIDGuncelle refuses a parent under which the task would close a circle
 	return iy.veriYonetici.ParentIDGuncelle(ctx, gorevID, yeniParentID)
 }
 

@@ -379,7 +379,6 @@
     "projectListFailed": "failed to list projects: {{.Error}}",
     "sourceTaskNotFound": "source task not found: {{.Error}}",
     "targetTaskNotFound": "target task not found: {{.Error}}",
-    "circularDependencyCheckFailed": "failed to check circular dependency: {{.Error}}",
     "taskSaveFromTemplateFailed": "failed to save task from template: {{.Error}}",
     "tagsCreateFromTemplateFailed": "failed to create tags from template: {{.Error}}",
     "taskTagsSetFromTemplateFailed": "failed to set task tags from template: {{.Error}}",

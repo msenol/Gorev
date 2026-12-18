@@ -923,11 +923,6 @@ func (m *MockVeriYonetici) ParentIDGuncelle(ctx context.Context, gorevID, yeniPa
 	return nil
 }
 
-func (m *MockVeriYonetici) DaireBagimliligiKontrolEt(ctx context.Context, gorevID, hedefParentID string) (bool, error) {
-	// Simple check for testing - just check if they're the same
-	return gorevID == hedefParentID, nil
-}
-
 // AI Context Management methods
 func (m *MockVeriYonetici) AIContextGetir(ctx context.Context) (*AIContext, error) {
 	if m.shouldReturnError {

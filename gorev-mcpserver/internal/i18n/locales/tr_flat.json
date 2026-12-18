@@ -373,7 +373,6 @@
   "error.projectListFailed": "projeler listelenemedi: {{.Error}}",
   "error.sourceTaskNotFound": "kaynak görev bulunamadı: {{.Error}}",
   "error.targetTaskNotFound": "hedef görev bulunamadı: {{.Error}}",
-  "error.circularDependencyCheckFailed": "dairesel bağımlılık kontrol edilemedi: {{.Error}}",
   "error.taskSaveFromTemplateFailed": "template'den görev kaydedilemedi: {{.Error}}",
   "error.tagsCreateFromTemplateFailed": "template'den etiketler oluşturulamadı: {{.Error}}",
   "error.taskTagsSetFromTemplateFailed": "template'den görev etiketleri ayarlanamadı: {{.Error}}",

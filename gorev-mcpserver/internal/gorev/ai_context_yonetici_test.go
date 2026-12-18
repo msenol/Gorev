@@ -236,11 +236,6 @@ func (m *MockVeriYoneticiAI) ParentIDGuncelle(ctx context.Context, gorevID, yeni
 	return args.Error(0)
 }
 
-func (m *MockVeriYoneticiAI) DaireBagimliligiKontrolEt(ctx context.Context, gorevID, hedefParentID string) (bool, error) {
-	args := m.Called(gorevID, hedefParentID)
-	return args.Bool(0), args.Error(1)
-}
-
 func (m *MockVeriYoneticiAI) TemplateOlustur(ctx context.Context, template *GorevTemplate) error {
 	args := m.Called(template)
 	return args.Error(0)
