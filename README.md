@@ -7,7 +7,7 @@
 > This project is currently under **active development**. Breaking changes, API modifications, and feature updates may
 > occur frequently. Use with caution in production environments.
 >
-> **Last Updated:** November 28, 2025 | **Version:** v0.17.0
+> **Last Updated:** December 17, 2026 | **Version:** v0.18.0
 
 [🇺🇸 English](README.md) | [🇹🇷 Türkçe](README.tr.md)
 
@@ -86,7 +86,7 @@ graph TB
 
         subgraph "Protocol Layers"
             MCP[MCP Proxy<br/>stdio]
-            REST[REST API<br/>Fiber - 23 endpoints]
+            REST[REST API<br/>Fiber - 37 endpoints]
             WS[WebSocket<br/>Real-time events]
         end
 
@@ -126,7 +126,7 @@ graph TB
 **Architecture Components:**
 
 - **Lock File**: `~/.gorev-daemon/.lock` contains PID, port, version, and daemon URL
-- **REST API Server**: 23 endpoints for VS Code extension (Fiber framework)
+- **REST API Server**: 37 endpoints for the VS Code extension and the Web UI (Fiber framework)
 - **MCP Proxy**: Forwards stdio MCP protocol requests to internal handlers
 - **WebSocket Server**: Real-time event broadcasting for task updates
 - **Workspace Manager**: Multi-workspace support with SHA256-based IDs
@@ -520,8 +520,8 @@ For detailed documentation, see the [docs/](docs/) folder:
 
 ### Reference
 
-- 🛠️ [MCP Tools Reference](docs/api/MCP_TOOLS_REFERENCE.md) - Complete reference for 24 optimized MCP tools (unified
-  from 45)
+- 🛠️ [MCP Tools Reference](docs/api/MCP_TOOLS_REFERENCE.md) - Complete reference for the 27 MCP tools
+  (11 core, 7 unified, 4 file watcher and 5 special)
 - 🔧 [MCP Configuration Examples](docs/guides/mcp-config-examples.md) - IDE setup guides
 - 📖 [Usage Guide](docs/guides/user/usage.md) - Detailed usage examples
 - 🎨 [VS Code Extension](docs/guides/user/vscode-extension.md) - Extension documentation
@@ -593,7 +593,7 @@ make docker-build
 
 ## 📊 Project Status
 
-- **Version**: v0.17.0 🚀
+- **Version**: v0.18.0 🚀
 - **Test Coverage**: 75%+ (Comprehensive test coverage with ongoing improvements)
 - **Go Version**: 1.23+
 - **MCP SDK**: mark3labs/mcp-go v0.6.0

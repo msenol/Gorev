@@ -3,7 +3,7 @@
 This file provides essential guidance to AI assistants using MCP (Model Context Protocol) when working with code in this
 repository. Compatible with Claude Code, VS Code with MCP extension, Windsurf, Cursor, and other MCP-enabled editors.
 
-**Last Updated:** Auto-condensed on $(date '+%d %B %Y') | **Version:** v0.15.24
+**Last Updated:** Auto-condensed on $(date '+%d %B %Y') | **Version:** v0.18.0
 
 ---
 
@@ -37,7 +37,9 @@ repository. Compatible with Claude Code, VS Code with MCP extension, Windsurf, C
 - **Template Enforcement**: All tasks MUST use templates (v0.10.0+)
 - **Domain Terms**: Turkish domain terminology must be preserved
 - **i18n Compliance**: Use `i18n.T()` for all user-facing strings
-- **Test Coverage**: Maintain ~71% server (goal: 80%+), 100% extension
+- **Test Coverage**: All new code comes with tests. The server is at 61.6% of its statements
+  (`make test-coverage`; goal 80%+). The extension has no coverage report: its suite runs
+  inside the extension host, where no collector is attached
 - **Atomic Tasks**: Even atomic tasks must be comprehensive
 
 ### Quality Checklist
@@ -86,9 +88,14 @@ git commit -m "feat: your message"
 1. **Template Usage**: Mandatory since v0.10.0, use `templateden_gorev_olustur` tool
 2. **Turkish Domain**: Keep domain concepts in Turkish (gorev, proje, durum), technical terms in English
 3. **Error Context**: Always wrap errors with context: `fmt.Errorf("context: %w", err)`
-4. **i18n Strings**: Use `i18n.T("key", templateData)` for all user-facing messages
+4. **i18n Strings**: A message built for a request uses
+   `i18n.TWithLang(i18n.FromContext(ctx), "key", data)` (in an MCP handler: `lang`);
+   `i18n.T("key", data)` is for a message outside a request (command line, start-up, tool
+   descriptions). A new key goes into all four files in `internal/i18n/locales/` (Turkish
+   and English, nested and flat)
 5. **Rule 15 Compliance**: NO workarounds, NO technical debt, NO quick fixes
-6. **Test Coverage**: All new code must have tests (maintain ~71% server, 100% extension)
+6. **Test Coverage**: All new code must have tests (the server is at 61.6% of its statements,
+   goal 80%+; the extension has no coverage report)
 
 **Commit Message Format:**
 
@@ -128,7 +135,7 @@ Gorev runs as a **background daemon process** with multi-client support:
 
 - **Lock File Mechanism**: `~/.gorev-daemon/.lock` ensures single instance, provides service discovery
 - **Multi-Client MCP Proxy**: Multiple AI assistants (Claude, Windsurf, Cursor) can connect simultaneously
-- **REST API Server**: 24 endpoints for VS Code extension (Fiber framework, port 5082)
+- **REST API Server**: 37 endpoints for the VS Code extension and the Web UI (Fiber framework, port 5082)
 - **WebSocket Server**: Real-time task update broadcasts (experimental)
 - **VS Code Auto-Start**: Extension automatically detects and starts daemon
 - **Workspace Isolation**: SHA256-based workspace IDs for multi-project support
@@ -165,20 +172,19 @@ make build-all                         # Cross-platform builds (Linux/macOS/Wind
 ```bash
 # Run all tests
 make test                              # Root: runs both server and extension tests
-cd gorev-mcpserver && make test        # Server tests only (~71% coverage)
-cd gorev-vscode && npm test            # Extension tests (100% coverage)
+cd gorev-mcpserver && make test        # Server tests only (61.6% of the statements)
+cd gorev-vscode && npm test            # Extension tests (no coverage report)
 
 # Specific test commands
 cd gorev-mcpserver
 go test -v ./internal/mcp/             # Test specific package
 go test -v -run TestGorevOlustur ./... # Run single test by name
-go test -v -race ./...                 # Race condition detection
+go test -v -race -timeout 30m ./...     # Race condition detection (30 minutes, as in CI: the detector needs them)
 make test-coverage                     # Generate coverage report (coverage.html)
 
 # VS Code Extension Testing
 cd gorev-vscode
 npm test                               # Run extension tests
-npm run test:coverage                  # Extension test coverage
 
 # E2E Testing (Playwright)
 cd gorev-vscode
@@ -279,7 +285,8 @@ cd gorev-vscode && rm -rf out/         # Extension only
 - **MCP Tools Reference**: @docs/api/MCP_TOOLS_REFERENCE.md
 - **Architecture Details**: Project structure above + clean architecture pattern
 - **Database Migrations**: @internal/veri/migrations/ (including FTS5 migration 000010)
-- **Testing Guide**: DRY patterns, table-driven tests, 90%+ server coverage, 100% extension coverage
+- **Testing Guide**: DRY patterns, table-driven tests, the coverage of the server and why the
+  extension has none
 - **Version Management**: Build-time injection via Makefile `LDFLAGS`
 - **Advanced Search Documentation**: SearchEngine, FilterProfileManager, NLP integration
 

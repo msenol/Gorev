@@ -7,7 +7,7 @@
 > Bu proje şu anda **aktif geliştirme** altındadır. Sık sık breaking changes, API değişiklikleri ve özellik
 > güncellemeleri olabilir. Üretim ortamlarında dikkatli kullanın.
 >
-> **Last Updated:** November 27, 2025 | **Version:** v0.17.0
+> **Last Updated:** December 17, 2026 | **Version:** v0.18.0
 
 [🇺🇸 English](README.md) | [🇹🇷 Türkçe](README.tr.md)
 
@@ -37,8 +37,8 @@
  tagging system, and templates for structured task creation.
 
 **Key Features**: Natural language task creation, project organization, due date tracking, AI context management,
- enhanced NLP processing, advanced search & filtering with FTS5, 24 optimized MCP tools (unified from 45), and optional
- VS Code extension with rich visual interface.
+ enhanced NLP processing, advanced search & filtering with FTS5, 27 MCP tools (11 core, 7 unified,
+ 4 file watcher and 5 special), and optional VS Code extension with rich visual interface.
 
 **Quick Start**: [Installation Guide](README.md#-installation) | [VS Code Extension](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode)
 

@@ -27,7 +27,7 @@ import (
 )
 
 var (
-	version        = "v0.17.0"
+	version        = "v0.18.0"
 	buildTime      = "unknown"
 	gitCommit      = "unknown"
 	debugFlag      bool
