@@ -1,12 +1,18 @@
 package main
 
 import (
+	"bytes"
+	"errors"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -314,9 +320,38 @@ func TestIDECommands(t *testing.T) {
 		require.NoError(t, err)
 	})
 
-	t.Run("run IDE status", func(t *testing.T) {
-		err := runIDEStatus()
+	t.Run("IDE status", func(t *testing.T) {
+		// The latest release is asked of a server of the test, not of GitHub
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(`{"tag_name": "v1.2.3", "assets": [{"name": "gorev-vscode-1.2.3.vsix", "browser_download_url": "https://example.com/gorev-vscode-1.2.3.vsix"}]}`))
+		}))
+		defer server.Close()
+
+		tools, err := detectIDEs()
 		require.NoError(t, err)
+		tools.installer.GitHubAPIURL = server.URL
+
+		var report bytes.Buffer
+		require.NoError(t, ideStatus(&report, tools))
+
+		// Whatever IDEs the machine has, the report names the latest release
+		assert.True(t, strings.HasPrefix(report.String(), "📊 Extension Status Report\nLatest Available Version: v1.2.3\n\n"), report.String())
+		for ideType := range tools.detector.GetAllDetectedIDEs() {
+			assert.Contains(t, report.String(), getIDEIconForCLI(ideType))
+			assert.Regexp(t, `(?m)^   Status: (✅ Installed v\S+|⚠️ Installed v\S+ \(Update available: v1\.2\.3\)|❌ .+)$`, report.String())
+		}
+	})
+
+	t.Run("IDE status without GitHub", func(t *testing.T) {
+		tools, err := detectIDEs()
+		require.NoError(t, err)
+		tools.installer.GitHubAPIURL = "not a url"
+
+		var report bytes.Buffer
+		require.NoError(t, ideStatus(&report, tools))
+
+		assert.True(t, strings.HasPrefix(report.String(), "📊 Extension Status Report\n\n"), report.String())
+		assert.NotContains(t, report.String(), "Latest Available Version")
 	})
 
 	t.Run("run IDE config", func(t *testing.T) {
@@ -339,19 +374,24 @@ func TestCreateIDECommand(t *testing.T) {
 	})
 }
 
-func TestCheckAndPromptIDEExtensions(t *testing.T) {
-	t.Run("check IDE extensions", func(t *testing.T) {
-		// Set up environment for IDE commands
-		tempDir := t.TempDir()
-		dbPath := filepath.Join(tempDir, "gorev.db")
+func TestIDEExtensionPrompt(t *testing.T) {
+	// A detector that found nothing has nothing to prompt
+	assert.Empty(t, ideExtensionPrompt(gorev.NewIDEDetector(), &gorev.ExtensionInfo{Version: "1.2.3"}))
+}
 
-		t.Setenv("GOREV_DB_PATH", dbPath)
+// failingWriter fails every write, as a closed output does
+type failingWriter struct{}
 
-		// This should not panic
-		assert.NotPanics(t, func() {
-			checkAndPromptIDEExtensions()
-		})
-	})
+func (failingWriter) Write([]byte) (int, error) {
+	return 0, errors.New("closed")
+}
+
+func TestIDEStatusReportsAFailingOutput(t *testing.T) {
+	tools, err := detectIDEs()
+	require.NoError(t, err)
+	tools.installer.GitHubAPIURL = "not a url"
+
+	require.EqualError(t, ideStatus(failingWriter{}, tools), "closed")
 }
 
 func BenchmarkGetDatabasePath(b *testing.B) {

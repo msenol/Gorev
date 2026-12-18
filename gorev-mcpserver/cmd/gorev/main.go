@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"os/signal"
@@ -538,74 +539,87 @@ func createVeriYonetici() (*gorev.VeriYonetici, error) {
 	}
 }
 
+// ideTools are the detector and the installer the IDE commands work with
+type ideTools struct {
+	detector  *gorev.IDEDetector
+	installer *gorev.ExtensionInstaller
+}
+
+// detectIDEs detects the IDEs of this machine and answers with the tools to work
+// on them
+func detectIDEs() (*ideTools, error) {
+	detector := gorev.NewIDEDetector()
+	if _, err := detector.DetectAllIDEs(context.Background()); err != nil {
+		return nil, err
+	}
+	return &ideTools{detector: detector, installer: gorev.NewExtensionInstaller(detector)}, nil
+}
+
+// cleanup removes what the installer downloaded
+func (tools *ideTools) cleanup() {
+	if err := tools.installer.Cleanup(); err != nil {
+		fmt.Fprintf(os.Stderr, "Cleanup error: %v\n", err)
+	}
+}
+
 // checkAndPromptIDEExtensions checks for IDEs and prompts for extension installation
 func checkAndPromptIDEExtensions() {
 	// 3 saniye bekle (server'ın tam olarak başlaması için)
 	time.Sleep(3 * time.Second)
 
-	detector := gorev.NewIDEDetector()
-	detectedIDEs, err := detector.DetectAllIDEs(context.Background())
-	if err != nil {
+	tools, err := detectIDEs()
+	if err != nil || len(tools.detector.GetAllDetectedIDEs()) == 0 {
 		return // Sessizce çık, hata vermek server başlangıcını etkilemesin
 	}
-
-	if len(detectedIDEs) == 0 {
-		return // Hiç IDE yok, çık
-	}
-
-	installer := gorev.NewExtensionInstaller(detector)
-	defer func() {
-		if err := installer.Cleanup(); err != nil {
-			fmt.Fprintf(os.Stderr, "Cleanup error: %v\n", err)
-		}
-	}()
-
-	// Kurulu olmayan IDE'leri bul
-	var uninstalledIDEs []gorev.IDEType
-	var outdatedIDEs []gorev.IDEType
+	defer tools.cleanup()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
 	// GitHub'dan en son versiyon bilgisini al
-	latestExtension, err := installer.LatestExtensionInfo(ctx)
+	latest, err := tools.installer.LatestExtensionInfo(ctx)
 	if err != nil {
 		return // Network hatası varsa sessizce çık
 	}
 
-	for ideType, ide := range detectedIDEs {
-		isInstalled, err := detector.IsExtensionInstalled(context.Background(), ideType, gorev.ExtensionID)
-		if err != nil || !isInstalled {
+	fmt.Fprint(os.Stderr, ideExtensionPrompt(tools.detector, latest))
+}
+
+// ideExtensionPrompt writes the prompt about the extension: the IDEs without it,
+// then those whose extension is not of the latest version
+func ideExtensionPrompt(detector *gorev.IDEDetector, latest *gorev.ExtensionInfo) string {
+	detected := detector.GetAllDetectedIDEs()
+	var uninstalledIDEs, outdatedIDEs []gorev.IDEType
+	for ideType := range detected {
+		installed, err := detector.GetExtensionVersion(context.Background(), ideType, gorev.ExtensionID)
+		switch {
+		case err != nil:
 			uninstalledIDEs = append(uninstalledIDEs, ideType)
-		} else {
-			// Version kontrolü
-			installedVersion, err := detector.GetExtensionVersion(context.Background(), ideType, gorev.ExtensionID)
-			if err == nil && installedVersion != latestExtension.Version {
-				outdatedIDEs = append(outdatedIDEs, ideType)
-			}
+		case installed != latest.Version:
+			outdatedIDEs = append(outdatedIDEs, ideType)
 		}
-		_ = ide // unused variable fix
 	}
 
+	var prompt strings.Builder
 	// Kurulu olmayan IDE'ler için prompt
 	if len(uninstalledIDEs) > 0 {
-		fmt.Fprintf(os.Stderr, "\n🔍 %d IDE detected without Gorev extension:\n", len(uninstalledIDEs))
+		fmt.Fprintf(&prompt, "\n🔍 %d IDE detected without Gorev extension:\n", len(uninstalledIDEs))
 		for _, ideType := range uninstalledIDEs {
-			ide := detectedIDEs[ideType]
-			fmt.Fprintf(os.Stderr, "   %s %s\n", getIDEIconForCLI(ideType), ide.Name)
+			fmt.Fprintf(&prompt, "   %s %s\n", getIDEIconForCLI(ideType), detected[ideType].Name)
 		}
-		fmt.Fprintf(os.Stderr, "\n💡 Install with: gorev ide install\n\n")
+		fmt.Fprintf(&prompt, "\n💡 Install with: gorev ide install\n\n")
 	}
 
 	// Güncellenebilir IDE'ler için prompt
 	if len(outdatedIDEs) > 0 {
-		fmt.Fprintf(os.Stderr, "\n🔄 %d IDE has outdated Gorev extension:\n", len(outdatedIDEs))
+		fmt.Fprintf(&prompt, "\n🔄 %d IDE has outdated Gorev extension:\n", len(outdatedIDEs))
 		for _, ideType := range outdatedIDEs {
-			ide := detectedIDEs[ideType]
-			fmt.Fprintf(os.Stderr, "   %s %s\n", getIDEIconForCLI(ideType), ide.Name)
+			fmt.Fprintf(&prompt, "   %s %s\n", getIDEIconForCLI(ideType), detected[ideType].Name)
 		}
-		fmt.Fprintf(os.Stderr, "\n💡 Update with: gorev ide update\n\n")
+		fmt.Fprintf(&prompt, "\n💡 Update with: gorev ide update\n\n")
 	}
+
+	return prompt.String()
 }
 
 func listTemplates(kategori string) error {
@@ -859,12 +873,12 @@ func createIDECommand() *cobra.Command {
 
 // runIDEDetect runs IDE detection
 func runIDEDetect() error {
-	detector := gorev.NewIDEDetector()
-	detectedIDEs, err := detector.DetectAllIDEs(context.Background())
+	tools, err := detectIDEs()
 	if err != nil {
 		return err
 	}
 
+	detectedIDEs := tools.detector.GetAllDetectedIDEs()
 	if len(detectedIDEs) == 0 {
 		fmt.Println(i18n.T("display.noIDEsDetected"))
 		return nil
@@ -872,8 +886,7 @@ func runIDEDetect() error {
 
 	fmt.Println("🔍 Detected IDEs:")
 	for ideType, ide := range detectedIDEs {
-		icon := getIDEIconForCLI(ideType)
-		fmt.Printf("\n%s %s\n", icon, ide.Name)
+		fmt.Printf("\n%s %s\n", getIDEIconForCLI(ideType), ide.Name)
 		fmt.Printf("   Path: %s\n", ide.ExecutablePath)
 	}
 	return nil
@@ -881,21 +894,15 @@ func runIDEDetect() error {
 
 // runIDEInstall installs extension to IDE(s)
 func runIDEInstall(ideType string) error {
-	detector := gorev.NewIDEDetector()
-	if _, err := detector.DetectAllIDEs(context.Background()); err != nil {
+	tools, err := detectIDEs()
+	if err != nil {
 		return err
 	}
-
-	installer := gorev.NewExtensionInstaller(detector)
-	defer func() {
-		if err := installer.Cleanup(); err != nil {
-			fmt.Fprintf(os.Stderr, "Cleanup error: %v\n", err)
-		}
-	}()
+	defer tools.cleanup()
 
 	// Get latest extension info
 	ctx := context.Background()
-	extensionInfo, err := installer.LatestExtensionInfo(ctx)
+	extensionInfo, err := tools.installer.LatestExtensionInfo(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to get extension info: %w", err)
 	}
@@ -904,12 +911,10 @@ func runIDEInstall(ideType string) error {
 
 	var results []gorev.InstallResult
 	if ideType == "all" {
-		results, err = installer.InstallToAllIDEs(ctx, extensionInfo)
+		results, err = tools.installer.InstallToAllIDEs(ctx, extensionInfo)
 	} else {
-		result, installErr := installer.InstallExtension(ctx, gorev.IDEType(ideType), extensionInfo)
-		if installErr != nil {
-			err = installErr
-		}
+		var result *gorev.InstallResult
+		result, err = tools.installer.InstallExtension(ctx, gorev.IDEType(ideType), extensionInfo)
 		if result != nil {
 			results = append(results, *result)
 		}
@@ -936,14 +941,12 @@ func runIDEInstall(ideType string) error {
 
 // runIDEUninstall uninstalls extension from IDE
 func runIDEUninstall(ideType string) error {
-	detector := gorev.NewIDEDetector()
-	if _, err := detector.DetectAllIDEs(context.Background()); err != nil {
+	tools, err := detectIDEs()
+	if err != nil {
 		return err
 	}
 
-	installer := gorev.NewExtensionInstaller(detector)
-
-	result, err := installer.UninstallExtension(context.Background(), gorev.IDEType(ideType), gorev.ExtensionID)
+	result, err := tools.installer.UninstallExtension(context.Background(), gorev.IDEType(ideType), gorev.ExtensionID)
 	if err != nil {
 		return err
 	}
@@ -958,78 +961,61 @@ func runIDEUninstall(ideType string) error {
 
 // runIDEStatus shows extension status
 func runIDEStatus() error {
-	ctx := context.Background()
-	detector := gorev.NewIDEDetector()
-	detectedIDEs, err := detector.DetectAllIDEs(context.Background())
+	tools, err := detectIDEs()
 	if err != nil {
 		return err
 	}
+	return ideStatus(os.Stdout, tools)
+}
 
-	installer := gorev.NewExtensionInstaller(detector)
-
-	// Get latest version from GitHub
-	extensionInfo, err := installer.LatestExtensionInfo(ctx)
-	var latestVersion string
-	if err == nil {
-		latestVersion = extensionInfo.Version
+// ideStatus writes the status of the extension in every detected IDE: whether it is
+// installed, at which version, and whether the latest release is newer. The latest
+// version comes from GitHub; without the network the report leaves it out.
+func ideStatus(w io.Writer, tools *ideTools) error {
+	latest, err := tools.installer.LatestExtensionInfo(context.Background())
+	if err != nil {
+		latest = nil
 	}
 
-	fmt.Println("📊 Extension Status Report")
-	if latestVersion != "" {
-		fmt.Printf("Latest Available Version: v%s\n", latestVersion)
+	var report strings.Builder
+	fmt.Fprintln(&report, "📊 Extension Status Report")
+	if latest != nil {
+		fmt.Fprintf(&report, "Latest Available Version: v%s\n", latest.Version)
 	}
-	fmt.Println()
+	fmt.Fprintln(&report)
 
-	for ideType, ide := range detectedIDEs {
-		icon := getIDEIconForCLI(ideType)
-		fmt.Printf("%s %s\n", icon, ide.Name)
+	for ideType, ide := range tools.detector.GetAllDetectedIDEs() {
+		fmt.Fprintf(&report, "%s %s\n", getIDEIconForCLI(ideType), ide.Name)
 
-		// Check if extension is installed
-		isInstalled, err := detector.IsExtensionInstalled(context.Background(), ideType, gorev.ExtensionID)
-		if err != nil {
-			fmt.Printf("   Status: ❌ Error checking installation: %s\n", err)
-		} else if !isInstalled {
-			fmt.Printf("   Status: ❌ Not installed\n")
-		} else {
-			// Get installed version
-			installedVersion, err := detector.GetExtensionVersion(context.Background(), ideType, gorev.ExtensionID)
-			if err != nil {
-				fmt.Printf("   Status: ✅ Installed (version unknown)\n")
-			} else {
-				statusIcon := "✅"
-				updateStatus := ""
-
-				if latestVersion != "" && installedVersion != latestVersion {
-					statusIcon = "⚠️"
-					updateStatus = fmt.Sprintf(" (Update available: v%s)", latestVersion)
-				}
-
-				fmt.Printf("   Status: %s Installed v%s%s\n", statusIcon, installedVersion, updateStatus)
-			}
+		// The version the IDE has says whether the extension is there; the error of
+		// the lookup says why it is not
+		installedVersion, err := tools.detector.GetExtensionVersion(context.Background(), ideType, gorev.ExtensionID)
+		switch {
+		case err != nil:
+			fmt.Fprintf(&report, "   Status: ❌ %s\n", err)
+		case latest != nil && installedVersion != latest.Version:
+			fmt.Fprintf(&report, "   Status: ⚠️ Installed v%s (Update available: v%s)\n", installedVersion, latest.Version)
+		default:
+			fmt.Fprintf(&report, "   Status: ✅ Installed v%s\n", installedVersion)
 		}
-		fmt.Println()
+		fmt.Fprintln(&report)
 	}
 
-	return nil
+	_, err = io.WriteString(w, report.String())
+	return err
 }
 
 // runIDEUpdate updates extension to latest version
 func runIDEUpdate(ideType string) error {
-	detector := gorev.NewIDEDetector()
-	if _, err := detector.DetectAllIDEs(context.Background()); err != nil {
+	tools, err := detectIDEs()
+	if err != nil {
 		return err
 	}
-
-	installer := gorev.NewExtensionInstaller(detector)
-	defer func() {
-		if err := installer.Cleanup(); err != nil {
-			fmt.Fprintf(os.Stderr, "Cleanup error: %v\n", err)
-		}
-	}()
+	defer tools.cleanup()
 
 	// Get latest extension info
 	ctx := context.Background()
-	extensionInfo, err := installer.LatestExtensionInfo(ctx)
+	extensionInfo, err := tools.installer.LatestExtensionInfo(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to get extension info: %w", err)
 	}
@@ -1038,19 +1024,13 @@ func runIDEUpdate(ideType string) error {
 
 	var results []gorev.InstallResult
 	if ideType == "all" {
-		// Update all detected IDEs
-		allIDEs := detector.GetAllDetectedIDEs()
-		for ideTypeKey := range allIDEs {
-			result, err := installer.InstallExtension(ctx, ideTypeKey, extensionInfo)
-			if result != nil {
-				results = append(results, *result)
-			}
-			if err != nil {
-				fmt.Printf("❌ Error updating %s: %s\n", ideTypeKey, err)
-			}
+		results, err = tools.installer.InstallToAllIDEs(ctx, extensionInfo)
+		if err != nil {
+			return err
 		}
 	} else {
-		result, err := installer.InstallExtension(ctx, gorev.IDEType(ideType), extensionInfo)
+		var result *gorev.InstallResult
+		result, err = tools.installer.InstallExtension(ctx, gorev.IDEType(ideType), extensionInfo)
 		if result != nil {
 			results = append(results, *result)
 		}
