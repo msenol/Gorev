@@ -452,6 +452,12 @@ func TestCommandHelpsFollowTheLanguage(t *testing.T) {
 		},
 		{args: []string{"daemon-stop"}, short: "cli.daemonStop", texts: []string{"cli.daemonStopLong"}},
 		{args: []string{"daemon-status"}, short: "cli.daemonStatus", texts: []string{"cli.daemonStatusLong"}},
+		{
+			args:  []string{"mcp-proxy"},
+			short: "cli.mcpProxy",
+			texts: []string{"cli.mcpProxyLong", "cli.mcpProxyExamples"},
+			flags: [][2]string{{"debug", "flags.debugLogging"}},
+		},
 	}
 
 	for _, lang := range []string{"en", "tr"} {

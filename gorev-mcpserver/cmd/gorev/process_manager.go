@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	"github.com/msenol/gorev/internal/daemon"
+	"github.com/msenol/gorev/internal/i18n"
 )
 
 // getOrStartDaemon detects existing daemon or starts a new one based on connection mode
@@ -61,7 +63,7 @@ func handleRemoteMode() (string, error) {
 		return daemonURL, nil
 	}
 
-	return "", fmt.Errorf("remote daemon at %s is not accessible", daemonURL)
+	return "", errors.New(i18n.T("error.remoteDaemonInaccessible", map[string]interface{}{"URL": daemonURL}))
 }
 
 // handleDockerMode starts docker container
@@ -73,12 +75,13 @@ func handleDockerMode() (string, error) {
 	cmd := exec.Command("docker-compose", "-f", composeFile, "up", "-d")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		return "", fmt.Errorf("docker-compose failed: %w\nOutput: %s", err, string(output))
+		return "", fmt.Errorf("%s: %w\n%s", i18n.T("error.dockerComposeFailed"), err,
+			i18n.T("messages.commandOutput", map[string]interface{}{"Output": string(output)}))
 	}
 
 	daemonURL := "http://localhost:5082"
 	if err := daemon.WaitForDaemon(daemonURL, 30*time.Second); err != nil {
-		return "", fmt.Errorf("docker daemon failed to start: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("error.dockerDaemonStartFailed"), err)
 	}
 
 	log.Printf("✅ Docker daemon started: %s", daemonURL)
@@ -97,12 +100,12 @@ func handleLocalMode() (string, error) {
 
 	cmd := exec.Command(serverPath, "daemon", "--detach", "--port", "5082")
 	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("failed to start local daemon: %w. Make sure gorev is installed: npm install -g gorev", err)
+		return "", fmt.Errorf("%s: %w. %s", i18n.T("error.localDaemonStartFailed"), err, i18n.T("messages.installGorevHint"))
 	}
 
 	daemonURL := "http://localhost:5082"
 	if err := daemon.WaitForDaemon(daemonURL, 15*time.Second); err != nil {
-		return "", fmt.Errorf("local daemon failed to start: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("error.localDaemonStartFailed"), err)
 	}
 
 	log.Printf("✅ Local daemon started: %s", daemonURL)

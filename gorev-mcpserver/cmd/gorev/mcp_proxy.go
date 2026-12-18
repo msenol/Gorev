@@ -3,12 +3,14 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
 	"path/filepath"
 
+	"github.com/msenol/gorev/internal/i18n"
 	"github.com/msenol/gorev/internal/mcp"
 	"github.com/spf13/cobra"
 )
@@ -17,39 +19,16 @@ func createMCPProxyCommand() *cobra.Command {
 	var debugMode bool
 
 	cmd := &cobra.Command{
-		Use:   "mcp-proxy",
-		Short: "MCP proxy to daemon server (for AI assistants)",
-		Long: `Lightweight MCP proxy that forwards stdio MCP messages to daemon HTTP API.
-
-This command is used by MCP clients (VS Code, Claude Code, Cursor, etc.) to connect
-to the Gorev daemon. It automatically:
-- Detects or starts the daemon
-- Auto-detects the current workspace
-- Registers workspace with daemon
-- Forwards MCP tool calls to daemon HTTP API
-
-The proxy runs in stdio mode, making it compatible with all MCP-compatible editors.`,
-		Example: `  # Start MCP proxy (auto-detect workspace)
-  gorev mcp-proxy
-
-  # Start MCP proxy with debug logging
-  gorev mcp-proxy --debug
-
-  # Usage in MCP config (.kilocode/mcp.json):
-  {
-    "mcpServers": {
-      "gorev": {
-        "command": "npx",
-        "args": ["-y", "@mehmetsenol/gorev-mcp-server", "mcp-proxy"]
-      }
-    }
-  }`,
+		Use:     "mcp-proxy",
+		Short:   i18n.T("cli.mcpProxy"),
+		Long:    i18n.T("cli.mcpProxyLong"),
+		Example: i18n.T("cli.mcpProxyExamples"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runMCPProxy(debugMode)
 		},
 	}
 
-	cmd.Flags().BoolVar(&debugMode, "debug", false, "Enable debug logging (logs to stderr)")
+	cmd.Flags().BoolVar(&debugMode, "debug", false, i18n.T("flags.debugLogging"))
 
 	return cmd
 }
@@ -63,7 +42,7 @@ func runMCPProxy(debug bool) error {
 
 	daemonURL, err := getOrStartDaemon()
 	if err != nil {
-		return fmt.Errorf("failed to get daemon: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("error.daemonAccessFailed"), err)
 	}
 
 	if debug {
@@ -73,7 +52,7 @@ func runMCPProxy(debug bool) error {
 	// 2. Auto-detect workspace
 	cwd, err := os.Getwd()
 	if err != nil {
-		return fmt.Errorf("failed to get current directory: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("error.workingDirFailed"), err)
 	}
 
 	workspacePath := findWorkspaceRoot(cwd)
@@ -84,7 +63,7 @@ func runMCPProxy(debug bool) error {
 	// 3. Register workspace with daemon
 	workspaceCtx, err := registerWorkspaceWithDaemon(daemonURL, workspacePath, debug)
 	if err != nil {
-		return fmt.Errorf("failed to register workspace: %w", err)
+		return err
 	}
 
 	if debug {
@@ -133,7 +112,7 @@ func registerWorkspaceWithDaemon(daemonURL, workspacePath string, debug bool) (*
 
 	data, err := json.Marshal(body)
 	if err != nil {
-		return nil, fmt.Errorf("failed to marshal request: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("error.requestMarshalFailed"), err)
 	}
 
 	if debug {
@@ -145,16 +124,15 @@ func registerWorkspaceWithDaemon(daemonURL, workspacePath string, debug bool) (*
 		"application/json",
 		bytes.NewReader(data),
 	)
-
 	if err != nil {
-		return nil, fmt.Errorf("failed to register workspace: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("error.workspaceRegisterFailed"), err)
 	}
 	defer func() {
 		_ = resp.Body.Close()
 	}()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("workspace registration failed with status %d", resp.StatusCode)
+		return nil, errors.New(i18n.T("error.workspaceRegisterStatus", map[string]interface{}{"Status": resp.StatusCode}))
 	}
 
 	var result struct {
@@ -166,7 +144,7 @@ func registerWorkspaceWithDaemon(daemonURL, workspacePath string, debug bool) (*
 	}
 
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to parse response: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("error.responseParseFailed"), err)
 	}
 
 	return &mcp.WorkspaceContext{
