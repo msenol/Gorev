@@ -154,6 +154,7 @@
   "grouping.overdueDescription": "{0} görev • Gecikmiş!",
   "grouping.todayDescription": "{0} görev • Bugün",
   "grouping.thisWeekDescription": "{0} görev • Bu hafta",
+  "grouping.completedOfTotal": "{0}/{1}",
   "sorting.byTitle": "Başlığa Göre",
   "sorting.byPriority": "Önceliğe Göre",
   "sorting.byDueDate": "Son Tarihe Göre",

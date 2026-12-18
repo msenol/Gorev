@@ -13,6 +13,7 @@ const {
 const { GorevTreeItem } = require('../../dist/providers/gorevTreeProvider');
 const { DragDataType } = require('../../dist/utils/dragDropTypes');
 const { RefreshTarget } = require('../../dist/managers/refreshManager');
+const { GroupingStrategy } = require('../../dist/models/treeModels');
 
 const ENGLISH = TestHelper.ENGLISH;
 
@@ -269,9 +270,43 @@ suite('TreeProviders Test Suite', () => {
         assert(/^group:/.test(item.contextValue), `${item.label} is a group`);
         assert.strictEqual(item.collapsibleState, vscode.TreeItemCollapsibleState.Expanded);
       });
-      assert.strictEqual(items[0].description, '2 2 tasks');
+      assert.strictEqual(items[0].description, '2 tasks');
       assert.strictEqual(items[0].contextValue, 'group:status:devam_ediyor');
       assert.strictEqual(provider.getTreeItem(items[0]), items[0]);
+    });
+
+    test('a group says how many of its tasks are done once part of them is', async () => {
+      mockAxios.onGet(/\/tasks\?/).reply(200, {
+        success: true,
+        data: [
+          ...TASKS,
+          TestHelper.apiTask('done-high', { status: 'tamamlandi', priority: 'yuksek' }),
+          TestHelper.apiTask('done-late', {
+            status: 'tamamlandi',
+            due_date: TestHelper.isoDate(-1),
+          }),
+          TestHelper.apiTask('pending-late', { due_date: TestHelper.isoDate(-2) }),
+        ],
+        total: 6,
+      });
+      const descriptions = async (grouping) => {
+        provider.setGrouping(grouping);
+        return Object.fromEntries(
+          (await provider.getChildren()).map((group) => [group.groupKey, group.description])
+        );
+      };
+
+      assert.deepStrictEqual(await descriptions(GroupingStrategy.ByPriority), {
+        yuksek: '1/2 tasks',
+        orta: '1/3 tasks',
+        dusuk: '1 tasks',
+      });
+      assert.deepStrictEqual(await descriptions(GroupingStrategy.ByDueDate), {
+        overdue: '1/2 tasks • Overdue!',
+        'no-due-date': '1/4 tasks',
+      });
+      // A group where everything is done, or nothing, counts its tasks only
+      assert.strictEqual((await descriptions(GroupingStrategy.ByStatus)).tamamlandi, '2 tasks');
     });
 
     test('pages through the tasks until the total is reached', async () => {

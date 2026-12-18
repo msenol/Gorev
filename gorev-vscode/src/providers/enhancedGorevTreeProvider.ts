@@ -974,13 +974,11 @@ class GroupTreeViewItem extends vscode.TreeItem {
 
     // Icon ve açıklama
     this.iconPath = GroupingStrategyProvider.getGroupIcon(groupKey, groupType);
-    this.description = GroupingStrategyProvider.getGroupDescription(groupKey, tasks.length);
-
-    // Badge ekle
-    if (tasks.length > 0) {
-      const badge = GroupingStrategyProvider.createGroupBadge(tasks.length, completedCount);
-      this.description = `${badge} ${this.description || ''}`.trim();
-    }
+    this.description = GroupingStrategyProvider.getGroupDescription(
+      groupKey,
+      tasks.length,
+      completedCount
+    );
 
     // Context value
     this.contextValue = GroupingStrategyProvider.getGroupContextValue(groupKey, groupType);

@@ -49,18 +49,25 @@ export class GroupingStrategyProvider {
   }
 
   /**
-   * Grup için açıklama döndürür
+   * The description of a group: how many tasks it has, and the due date
+   * bucket it stands for. Once part of the tasks is done the count says
+   * how many, out of the total
    */
-  static getGroupDescription(groupKey: string, taskCount: number): string {
+  static getGroupDescription(groupKey: string, taskCount: number, completedCount: number): string {
+    const partlyDone = completedCount > 0 && completedCount < taskCount;
+    const count = partlyDone
+      ? t('grouping.completedOfTotal', completedCount, taskCount)
+      : taskCount.toString();
+
     switch (groupKey) {
       case 'overdue':
-        return t('grouping.overdueDescription', taskCount);
+        return t('grouping.overdueDescription', count);
       case 'today':
-        return t('grouping.todayDescription', taskCount);
+        return t('grouping.todayDescription', count);
       case 'this-week':
-        return t('grouping.thisWeekDescription', taskCount);
+        return t('grouping.thisWeekDescription', count);
       default:
-        return t('grouping.taskCount', taskCount);
+        return t('grouping.taskCount', count);
     }
   }
 
@@ -224,15 +231,5 @@ export class GroupingStrategyProvider {
    */
   static getGroupContextValue(groupKey: string, strategy: GroupingStrategy): string {
     return `group:${strategy}:${groupKey}`;
-  }
-
-  /**
-   * Grup için badge (görev sayısı göstergesi) oluşturur
-   */
-  static createGroupBadge(taskCount: number, completedCount?: number): string {
-    if (completedCount !== undefined && completedCount > 0) {
-      return `${completedCount}/${taskCount}`;
-    }
-    return taskCount.toString();
   }
 }

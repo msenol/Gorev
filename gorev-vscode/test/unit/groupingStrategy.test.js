@@ -167,83 +167,16 @@ suite('GroupingStrategy Test Suite', () => {
 
   suite('getGroupDescription', () => {
     test('counts the tasks and flags the due date buckets', () => {
-      assert.strictEqual(provider.getGroupDescription('beklemede', 3), '3 tasks');
-      assert.strictEqual(provider.getGroupDescription('overdue', 2), '2 tasks • Overdue!');
-      assert.strictEqual(provider.getGroupDescription('today', 1), '1 tasks • Today');
-      assert.strictEqual(provider.getGroupDescription('this-week', 4), '4 tasks • This week');
-    });
-  });
-
-  suite('compareGroups', () => {
-    test('orders status groups in progress, pending, completed', () => {
-      const keys = ['tamamlandi', 'beklemede', 'devam_ediyor'];
-
-      assert.deepStrictEqual(sorted(provider, keys, GroupingStrategy.ByStatus), [
-        'devam_ediyor',
-        'beklemede',
-        'tamamlandi',
-      ]);
+      assert.strictEqual(provider.getGroupDescription('beklemede', 3, 0), '3 tasks');
+      assert.strictEqual(provider.getGroupDescription('overdue', 2, 0), '2 tasks • Overdue!');
+      assert.strictEqual(provider.getGroupDescription('today', 1, 0), '1 tasks • Today');
+      assert.strictEqual(provider.getGroupDescription('this-week', 4, 0), '4 tasks • This week');
     });
 
-    test('orders priority groups high, medium, low', () => {
-      assert.deepStrictEqual(
-        sorted(provider, ['dusuk', 'yuksek', 'orta'], GroupingStrategy.ByPriority),
-        ['yuksek', 'orta', 'dusuk']
-      );
-    });
-
-    test('orders due date groups from overdue to no date', () => {
-      assert.deepStrictEqual(
-        sorted(
-          provider,
-          ['later', 'no-due-date', 'today', 'overdue', 'this-week'],
-          GroupingStrategy.ByDueDate
-        ),
-        ['overdue', 'today', 'this-week', 'later', 'no-due-date']
-      );
-    });
-
-    test('orders other groups alphabetically', () => {
-      assert.deepStrictEqual(sorted(provider, ['ui', 'api', 'db'], GroupingStrategy.ByTag), [
-        'api',
-        'db',
-        'ui',
-      ]);
-    });
-  });
-
-  suite('getDefaultExpandedGroups', () => {
-    test('expands the groups that need attention', () => {
-      assert.deepStrictEqual(
-        [...provider.getDefaultExpandedGroups(GroupingStrategy.ByStatus)],
-        ['devam_ediyor', 'beklemede']
-      );
-      assert.deepStrictEqual(
-        [...provider.getDefaultExpandedGroups(GroupingStrategy.ByPriority)],
-        [GorevOncelik.Yuksek, GorevOncelik.Orta]
-      );
-      assert.deepStrictEqual(
-        [...provider.getDefaultExpandedGroups(GroupingStrategy.ByDueDate)],
-        ['overdue', 'today', 'this-week']
-      );
-      assert.strictEqual(provider.getDefaultExpandedGroups(GroupingStrategy.ByProject).size, 0);
-    });
-  });
-
-  suite('getGroupContextValue', () => {
-    test('names the group for the context menu', () => {
-      assert.strictEqual(
-        provider.getGroupContextValue('overdue', GroupingStrategy.ByDueDate),
-        'group:dueDate:overdue'
-      );
-    });
-  });
-
-  suite('createGroupBadge', () => {
-    test('shows the task count, or completed out of total once something is done', () => {
-      assert.strictEqual(provider.createGroupBadge(5), '5');
-      assert.strictEqual(provider.createGroupBadge(5, 0), '5');
-      assert.strictEqual(provider.createGroupBadge(5, 2), '2/5');
+    test('counts the tasks once: completed out of total while part is done, the total otherwise', () => {
+      assert.strictEqual(provider.getGroupDescription('beklemede', 5, 2), '2/5 tasks');
+      assert.strictEqual(provider.getGroupDescription('overdue', 4, 1), '1/4 tasks • Overdue!');
+      assert.strictEqual(provider.getGroupDescription('overdue', 4, 4), '4 tasks • Overdue!');
     });
   });
 

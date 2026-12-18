@@ -154,6 +154,7 @@
   "grouping.overdueDescription": "{0} tasks • Overdue!",
   "grouping.todayDescription": "{0} tasks • Today",
   "grouping.thisWeekDescription": "{0} tasks • This week",
+  "grouping.completedOfTotal": "{0}/{1}",
   "sorting.byTitle": "By Title",
   "sorting.byPriority": "By Priority",
   "sorting.byDueDate": "By Due Date",
