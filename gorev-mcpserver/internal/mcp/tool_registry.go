@@ -67,17 +67,17 @@ func (tr *ToolRegistry) registerTaskManagementTools(lang string) {
 				"status": map[string]interface{}{
 					"type":        "string",
 					"description": i18n.TParam(lang, "durum_filter"),
-					"enum":        []string{constants.TaskStatusPending, constants.TaskStatusInProgress, constants.TaskStatusCompleted},
+					"enum":        constants.GetValidTaskStatuses(),
 				},
 				"sort": map[string]interface{}{
 					"type":        "string",
 					"description": i18n.TParam(lang, "sirala"),
-					"enum":        []string{"due_date_asc", "due_date_desc"},
+					"enum":        constants.TaskListSortOrders(),
 				},
 				"filter": map[string]interface{}{
 					"type":        "string",
 					"description": i18n.TParam(lang, "filtre"),
-					"enum":        []string{"urgent", "overdue"},
+					"enum":        constants.TaskListFilters(),
 				},
 				"tag": map[string]interface{}{
 					"type":        "string",

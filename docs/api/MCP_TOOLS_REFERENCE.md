@@ -90,19 +90,18 @@ Advanced features for summaries, data management, and AI-powered operations.
 
 **Parameters**:
 
-- `status` (optional): Filter by status (beklemede|devam_ediyor|tamamlandi)
-- `sort` (optional): Sort order (due_date_asc|due_date_desc)
-- `filter` (optional): Quick filter (urgent|overdue): due in 7 days, or overdue
+- `status` (optional): Filter by status (beklemede|devam_ediyor|tamamlandi|iptal)
+- `sort` (optional): Sort order by due date (due_date_asc|due_date_desc), the earliest or the latest due date
+  first. A task without a due date comes first with `due_date_asc` and last with `due_date_desc`. Without it the
+  tasks come in the order of their creation, the newest first
+- `filter` (optional): Quick filter (urgent|overdue): due within 7 days, or past its due date
 - `tag` (optional): Filter by tag name
 - `all_projects` (optional): boolean - if true, shows the tasks of every project; if false or omitted, shows only
   the tasks of the active project, when there is one
 - `limit` (optional): Maximum root tasks to return (default: 50, at most 200)
 - `offset` (optional): Number of root tasks to skip for pagination (default: 0)
 
-**What the handler applies today**: `status`, `tag`, `all_projects`, `limit` and `offset` work. `sort` and
-`filter` are declared by the schema but have no effect: the handler reads the sort order under another name and
-hands the quick filter on under a name the query does not read. The tasks come in the order of their creation,
-the newest first. For a due date filter, use `gorev_search` with `mode=advanced` and `son_tarih` in `filters`.
+A `sort` or a `filter` outside its values is refused and nothing is listed.
 
 **Output**: A tree per root task with its subtasks. Each task shows a status symbol, its title and its priority
 (`yuksek`, `orta` or `dusuk`, shortened), then its description, its due date, its tags, how many tasks it waits

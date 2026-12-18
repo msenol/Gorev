@@ -258,7 +258,7 @@ func TestMCPHandlers_Integration(t *testing.T) {
 
 		// 7. List tasks with filters
 		result = callTool(t, handlers, "gorev_listele", map[string]interface{}{
-			"filter": "acil",
+			"filter": "urgent",
 		})
 		assert.False(t, result.IsError)
 

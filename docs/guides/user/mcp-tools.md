@@ -72,18 +72,17 @@ Görevleri filtreleyerek, hiyerarşik bir ağaç olarak listeler.
 
 | Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
 |-----------|-----|---------|----------|------------|
-| `status` | string | ❌ | Durum filtresi (beklemede\|devam_ediyor\|tamamlandi) | - |
-| `sort` | string | ❌ | Sıralama (due_date_asc\|due_date_desc) | - |
-| `filter` | string | ❌ | Hızlı filtre (urgent\|overdue): 7 gün içinde teslim, ya da gecikmiş | - |
+| `status` | string | ❌ | Durum filtresi (beklemede\|devam_ediyor\|tamamlandi\|iptal) | - |
+| `sort` | string | ❌ | Son tarihe göre sıralama (due_date_asc\|due_date_desc): en erken ya da en geç son tarih önce; son tarihi olmayan görev `due_date_asc` ile başta, `due_date_desc` ile sonda | - |
+| `filter` | string | ❌ | Hızlı filtre (urgent\|overdue): 7 gün içinde teslim, ya da vadesi geçmiş | - |
 | `tag` | string | ❌ | Etiket adına göre filtreleme | - |
 | `all_projects` | boolean | ❌ | `true` ise tüm projelerdeki görevler; `false` ya da verilmezse yalnızca aktif projenin görevleri | `false` |
 | `limit` | number | ❌ | Döndürülecek en fazla kök görev (en çok 200) | 50 |
 | `offset` | number | ❌ | Sayfalama için atlanan kök görev sayısı | 0 |
 
-**Bugün işleyicinin uyguladığı:** `status`, `tag`, `all_projects`, `limit` ve `offset` çalışır. `sort` ve `filter`
-şemada var ama etkisi yok: işleyici sıralamayı başka bir adla okuyor, hızlı filtreyi de sorgunun okumadığı bir adla
-devrediyor. Görevler oluşturulma sırasına göre, en yeni önce gelir. Son tarih filtresi için `gorev_search` aracı
-`mode=advanced` ile çağrılır ve `filters` içinde `son_tarih` verilir.
+Değerleri dışında bir `sort` ya da `filter` reddedilir. Verilmezse görevler oluşturulma sırasına göre, en yeni önce
+gelir. Son tarih filtresi için `gorev_search` aracı `mode=advanced` ile çağrılır ve `filters` içinde `son_tarih`
+verilir.
 
 ### Örnek Kullanım
 

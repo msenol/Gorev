@@ -1,0 +1,194 @@
+package mcp
+
+import (
+	"context"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mark3labs/mcp-go/mcp"
+	"github.com/msenol/gorev/internal/constants"
+	"github.com/msenol/gorev/internal/i18n"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// The schema of a tool is a promise to the assistant that calls it. These tests pin
+// that the handlers keep it: a parameter the schema declares reaches the data layer
+// under the value the schema offers, a value outside an enum is refused, and a name
+// the schema declares is the one the handler reads.
+
+// schemaEnvironment sets up a workspace with the default templates and an active
+// project, and answers in English
+func schemaEnvironment(t *testing.T) *TestEnvironment {
+	t.Helper()
+
+	t.Setenv(i18n.LanguageEnv, "en")
+	env := SetupTestEnvironment(t)
+	t.Cleanup(func() { _ = env.DataManager.Kapat() })
+
+	require.NoError(t, env.Handlers.isYonetici.VeriYonetici().VarsayilanTemplateleriOlustur(context.Background()))
+	project := answersText(t, env.Handlers.ProjeOlustur, map[string]interface{}{"name": "Schema tests", "definition": "The tools keep their schema"})
+	answersText(t, env.Handlers.AktifProjeAyarla, map[string]interface{}{"project_id": extractProjectIDFromText(project)})
+	return env
+}
+
+// answersText runs a handler and returns the text of its answer, which is not an error
+func answersText(t *testing.T, handler func(map[string]interface{}) (*mcp.CallToolResult, error), params map[string]interface{}) string {
+	t.Helper()
+
+	result, err := handler(params)
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	text := getResultText(result)
+	require.False(t, result.IsError, "the tool answered with an error: %s", text)
+	return text
+}
+
+// answersError runs a handler that answers with an error and returns the text of it
+func answersError(t *testing.T, handler func(map[string]interface{}) (*mcp.CallToolResult, error), params map[string]interface{}) string {
+	t.Helper()
+
+	result, err := handler(params)
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.True(t, result.IsError, "the tool answered: %s", getResultText(result))
+	return getResultText(result)
+}
+
+// featureTaskSpec is a task to create from the feature template
+type featureTaskSpec struct {
+	title    string
+	priority string // empty for medium
+	dueDate  string // YYYY-MM-DD, empty for none
+}
+
+// featureTask creates a task from the feature template in the active project and
+// returns its ID. The template prefixes the title with a sparkle
+func featureTask(t *testing.T, h *Handlers, spec featureTaskSpec) string {
+	t.Helper()
+
+	priority := spec.priority
+	if priority == "" {
+		priority = constants.PriorityMedium
+	}
+	values := map[string]interface{}{
+		"title":       spec.title,
+		"description": "A task of the schema tests",
+		"purpose":     "to pin what the schema promises",
+		"users":       "the assistant",
+		"criteria":    "the handler reads what the schema declares",
+		"priority":    priority,
+	}
+	if spec.dueDate != "" {
+		values["due_date"] = spec.dueDate
+	}
+	created := answersText(t, h.TemplatedenGorevOlustur, map[string]interface{}{
+		constants.ParamTemplateID: "feature",
+		constants.ParamValues:     values,
+	})
+	id := extractTaskIDFromText(created)
+	require.NotEmpty(t, id, created)
+	return id
+}
+
+// sparkled gives the title of a task of the feature template
+func sparkled(title string) string {
+	return "✨ " + title
+}
+
+// inDays gives the date in so many days, as the due date of a task is written
+func inDays(days int) string {
+	return time.Now().AddDate(0, 0, days).Format(constants.DateFormatISO)
+}
+
+// comesInOrder says whether the texts come in this order in the list
+func comesInOrder(list string, texts ...string) bool {
+	from := 0
+	for _, text := range texts {
+		next := strings.Index(list[from:], text)
+		if next < 0 {
+			return false
+		}
+		from += next + len(text)
+	}
+	return true
+}
+
+// parentTitle gives the title of the parent of the task, "" at the root
+func parentTitle(t *testing.T, h *Handlers, task string) string {
+	t.Helper()
+
+	detail := answersText(t, h.GorevDetay, map[string]interface{}{"id": task})
+	match := regexp.MustCompile(`\*\*Parent Task:\*\* (.+)`).FindStringSubmatch(detail)
+	if match == nil {
+		return ""
+	}
+	return match[1]
+}
+
+// TestGorevListeleReadsSortAndFilter pins that the sort order and the quick filter of
+// the schema reach the query. The handler passed them on under the names of the data
+// layer, which reads other ones, so neither had an effect
+func TestGorevListeleReadsSortAndFilter(t *testing.T) {
+	h := schemaEnvironment(t).Handlers
+
+	const none, past, soon, later = "Without a due date", "Past its due date", "Due in three days", "Due in a month"
+	featureTask(t, h, featureTaskSpec{title: none})
+	featureTask(t, h, featureTaskSpec{title: past, dueDate: inDays(-3)})
+	featureTask(t, h, featureTaskSpec{title: soon, dueDate: inDays(3)})
+	featureTask(t, h, featureTaskSpec{title: later, dueDate: inDays(30)})
+
+	listed := func(params map[string]interface{}) string { return answersText(t, h.GorevListele, params) }
+	for _, title := range []string{none, past, soon, later} {
+		require.Contains(t, listed(map[string]interface{}{}), title)
+	}
+
+	t.Run("the sort orders by due date", func(t *testing.T) {
+		// A task without a due date comes before the others in ascending order
+		ascending := listed(map[string]interface{}{"sort": "due_date_asc"})
+		assert.True(t, comesInOrder(ascending, none, past, soon, later), ascending)
+		descending := listed(map[string]interface{}{"sort": "due_date_desc"})
+		assert.True(t, comesInOrder(descending, later, soon, past, none), descending)
+	})
+
+	t.Run("without a sort the newest comes first", func(t *testing.T) {
+		// order_by is not a parameter of the schema and is not read
+		created := listed(map[string]interface{}{"order_by": "due_date_asc"})
+		assert.True(t, comesInOrder(created, later, none), created)
+	})
+
+	t.Run("the quick filters", func(t *testing.T) {
+		urgent := listed(map[string]interface{}{"filter": "urgent"})
+		assert.Contains(t, urgent, soon)
+		for _, title := range []string{none, past, later} {
+			assert.NotContains(t, urgent, title)
+		}
+		overdue := listed(map[string]interface{}{"filter": "overdue"})
+		assert.Contains(t, overdue, past)
+		for _, title := range []string{none, soon, later} {
+			assert.NotContains(t, overdue, title)
+		}
+	})
+
+	t.Run("a sort or a filter the schema does not offer is refused", func(t *testing.T) {
+		assert.Equal(t, "invalid value for field 'sort': 'son_tarih_asc'. Valid values: due_date_asc, due_date_desc",
+			answersError(t, h.GorevListele, map[string]interface{}{"sort": "son_tarih_asc"}))
+		assert.Equal(t, "invalid value for field 'filter': 'acil'. Valid values: urgent, overdue",
+			answersError(t, h.GorevListele, map[string]interface{}{"filter": "acil"}))
+	})
+}
+
+// TestGorevListeleListsCancelledTasks pins that the fourth status of the schema filters
+// like the other three
+func TestGorevListeleListsCancelledTasks(t *testing.T) {
+	h := schemaEnvironment(t).Handlers
+	featureTask(t, h, featureTaskSpec{title: "Still pending"})
+	cancelled := featureTask(t, h, featureTaskSpec{title: "Cancelled"})
+	answersText(t, h.GorevGuncelle, map[string]interface{}{"id": cancelled, "status": constants.TaskStatusCancelled})
+
+	listed := answersText(t, h.GorevListele, map[string]interface{}{"status": constants.TaskStatusCancelled})
+	assert.Contains(t, listed, "Cancelled")
+	assert.NotContains(t, listed, "Still pending")
+}

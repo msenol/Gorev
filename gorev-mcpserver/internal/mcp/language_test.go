@@ -57,8 +57,8 @@ func TestRegistryDescribesTheToolsInTheProcessLanguage(t *testing.T) {
 
 	assert.Equal(t, "Görevleri durum, proje, son teslim tarihi gibi kriterlere göre filtreleyerek ve sıralayarak listeler.", turkish["gorev_listele"].Description)
 	assert.Equal(t, "Lists tasks by filtering and sorting according to criteria such as status, project, due date.", english["gorev_listele"].Description)
-	assert.Equal(t, "Filtrelenecek görev durumu (beklemede, devam_ediyor, tamamlandi)", property(t, turkish["gorev_listele"], "status"))
-	assert.Equal(t, "Task status to filter (beklemede, devam_ediyor, tamamlandi)", property(t, english["gorev_listele"], "status"))
+	assert.Equal(t, "Filtrelenecek görev durumu (beklemede, devam_ediyor, tamamlandi, iptal)", property(t, turkish["gorev_listele"], "status"))
+	assert.Equal(t, "Task status to filter (beklemede, devam_ediyor, tamamlandi, iptal)", property(t, english["gorev_listele"], "status"))
 	// A unified tool: its description was a raw key until the bundles were complete
 	assert.Equal(t, "Birden fazla görevde toplu işlem. İşlemler: transition (durum değiştir), tag (etiket ekle, kaldır veya değiştir), update (alanları güncelle).", turkish["gorev_bulk"].Description)
 	assert.Equal(t, "Bulk operations on multiple tasks. Operations: transition (change status), tag (add, remove or replace tags), update (update fields).", english["gorev_bulk"].Description)

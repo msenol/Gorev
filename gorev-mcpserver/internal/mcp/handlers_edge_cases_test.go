@@ -972,9 +972,9 @@ func TestPerformance_EdgeCases(t *testing.T) {
 		}{
 			{"All tasks", map[string]interface{}{}},
 			{"By status", map[string]interface{}{"status": constants.TaskStatusPending}},
-			{"By priority", map[string]interface{}{"filter": "acil"}},
+			{"Due within a week", map[string]interface{}{"filter": "urgent"}},
 			{"By tag", map[string]interface{}{"tag": "performance"}},
-			{"Sorted by date", map[string]interface{}{"order_by": "due_date_asc"}},
+			{"Sorted by date", map[string]interface{}{"sort": "due_date_asc"}},
 		}
 
 		for _, ft := range filterTests {

@@ -3,6 +3,8 @@ package constants
 import (
 	"slices"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestIsValidTaskStatus(t *testing.T) {
@@ -189,5 +191,33 @@ func TestKnownDependencyTypes(t *testing.T) {
 				t.Errorf("IsKnownDependencyType(%q) = %v, want %v", tt.depType, result, tt.expected)
 			}
 		})
+	}
+}
+
+// TestTaskListSortOrdersAndFilters pins the mapping of gorev_listele: every sort order
+// and quick filter the schema offers reaches the data layer under the value it reads,
+// which the REST route GET /api/v1/tasks takes as it is
+func TestTaskListSortOrdersAndFilters(t *testing.T) {
+	sortOrders := map[string]string{SortDueDateAsc: "son_tarih_asc", SortDueDateDesc: "son_tarih_desc"}
+	quickFilters := map[string]string{FilterUrgent: "acil", FilterOverdue: "gecmis"}
+
+	var offeredSort, offeredFilter []string
+	for offered, read := range sortOrders {
+		assert.Equal(t, read, TaskListSortOrder(offered), "the sort order %s", offered)
+		offeredSort = append(offeredSort, offered)
+	}
+	for offered, read := range quickFilters {
+		assert.Equal(t, read, TaskListFilter(offered), "the quick filter %s", offered)
+		offeredFilter = append(offeredFilter, offered)
+	}
+	slices.Sort(offeredSort)
+	slices.Sort(offeredFilter)
+	assert.Equal(t, offeredSort, slices.Sorted(slices.Values(TaskListSortOrders())), "the schema offers the mapped sort orders")
+	assert.Equal(t, offeredFilter, slices.Sorted(slices.Values(TaskListFilters())), "the schema offers the mapped quick filters")
+
+	// A value the schema does not offer maps onto nothing
+	for _, value := range []string{"", "son_tarih_asc", "acil", SortDueDateAsc + " "} {
+		assert.Empty(t, TaskListSortOrder(value), "%q", value)
+		assert.Empty(t, TaskListFilter(value), "%q", value)
 	}
 }

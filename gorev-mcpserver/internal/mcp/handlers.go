@@ -416,11 +416,21 @@ func (h *Handlers) templateOrnekDegerler(template *gorev.GorevTemplate) string {
 // GorevListele görevleri listeler
 func (h *Handlers) GorevListele(params map[string]interface{}) (*mcp.CallToolResult, error) {
 	lang := h.extractLanguage()
+	h.toolHelpers.SetLanguage(lang)
 	ctx := i18n.WithLanguage(context.Background(), lang)
 
 	status, _ := params[constants.ParamStatus].(string)
-	orderBy, _ := params[constants.ParamOrderBy].(string)
-	filter, _ := params[constants.ParamFilter].(string)
+	// The schema offers sort orders and quick filters of its own; the data layer reads
+	// them under the names of the REST route, so each is mapped, and one the schema
+	// does not offer is refused
+	sort, result := h.toolHelpers.Validator.ValidateEnum(params, constants.ParamSort, constants.TaskListSortOrders(), false)
+	if result != nil {
+		return result, nil
+	}
+	filter, result := h.toolHelpers.Validator.ValidateEnum(params, constants.ParamFilter, constants.TaskListFilters(), false)
+	if result != nil {
+		return result, nil
+	}
 	tag, _ := params[constants.ParamTag].(string)
 	allProjects, _ := params[constants.ParamAllProjects].(bool)
 
@@ -432,11 +442,11 @@ func (h *Handlers) GorevListele(params map[string]interface{}) (*mcp.CallToolRes
 	if status != "" {
 		filters[constants.ParamStatus] = status
 	}
-	if orderBy != "" {
-		filters[constants.ParamOrderBy] = orderBy
+	if sirala := constants.TaskListSortOrder(sort); sirala != "" {
+		filters["sirala"] = sirala
 	}
-	if filter != "" {
-		filters[constants.ParamFilter] = filter
+	if filtre := constants.TaskListFilter(filter); filtre != "" {
+		filters["filtre"] = filtre
 	}
 
 	gorevler, err := h.isYonetici.GorevListele(ctx, filters)
