@@ -1024,9 +1024,6 @@
       "descriptions": {
         "id_field": "Görevin benzersiz ID'si",
         "task_id": "Aktif yapılacak görevin ID'si",
-        "parent_id": "Üst görevin ID'si",
-        "gorev_id": "Taşınacak görevin ID'si",
-        "yeni_parent_id": "Yeni üst görevin ID'si. Boş bırakılırsa kök seviyeye taşınır",
         "kaynak_id": "Bağımlı olan görevin ID'si (bekleyecek olan)",
         "hedef_id": "Bağımlılık hedefinin ID'si (önce tamamlanması gereken)",
         "proje_id": "Projenin benzersiz ID'si",
@@ -1119,10 +1116,6 @@
         "preserve_ids": "Orijinal ID'leri koru (varsayılan: false)",
         "dry_run": "Sadece analiz et, değişiklik yapma (varsayılan: false)",
         "project_mapping": "Proje ID eşleştirmesi (eski_id: yeni_id)"
-      },
-      "ide": {
-        "ide_type": "IDE türü (vscode, cursor, windsurf veya all - tümü için)",
-        "extension_id": "Extension ID (varsayılan: mehmetsenol.gorev-vscode)"
       }
     }
   },

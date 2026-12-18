@@ -429,18 +429,18 @@ func TestEmbeddedLocaleData(t *testing.T) {
 	assert.NoError(t, SetLanguage("tr"))
 
 	// Test Turkish embedded keys - using keys that exist in mock
-	trResult := T("tools.params.descriptions.gorev_id", nil)
+	trResult := T("tools.params.descriptions.task_id", nil)
 	assert.NotEmpty(t, trResult)
-	assert.NotEqual(t, "tools.params.descriptions.gorev_id", trResult) // Should be translated
-	assert.Contains(t, trResult, "ID")                                 // Translation contains ID
+	assert.NotEqual(t, "tools.params.descriptions.task_id", trResult) // Should be translated
+	assert.Contains(t, trResult, "ID")                                // Translation contains ID
 
 	// Switch to English and test
 	assert.NoError(t, SetLanguage("en"))
 
-	enResult := T("tools.params.descriptions.gorev_id", nil)
+	enResult := T("tools.params.descriptions.task_id", nil)
 	assert.NotEmpty(t, enResult)
-	assert.NotEqual(t, "tools.params.descriptions.gorev_id", enResult) // Should be translated
-	assert.Contains(t, enResult, "ID")                                 // English translation contains ID
+	assert.NotEqual(t, "tools.params.descriptions.task_id", enResult) // Should be translated
+	assert.Contains(t, enResult, "ID")                                // English translation contains ID
 }
 
 func TestHasKey(t *testing.T) {
@@ -455,7 +455,7 @@ func TestHasKey(t *testing.T) {
 	}{
 		{
 			name:     "Known parameter key",
-			key:      "tools.params.descriptions.gorev_id",
+			key:      "tools.params.descriptions.task_id",
 			expected: true,
 		},
 		{

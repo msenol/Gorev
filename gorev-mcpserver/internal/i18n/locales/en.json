@@ -1018,9 +1018,6 @@
       "descriptions": {
         "id_field": "Task's unique ID",
         "task_id": "Task ID to set as active",
-        "parent_id": "Parent task ID",
-        "gorev_id": "Task ID to move",
-        "yeni_parent_id": "New parent task ID. Leave empty to move to root level",
         "kaynak_id": "Dependent task ID (the one that will wait)",
         "hedef_id": "Dependency target ID (must be completed first)",
         "proje_id": "Project's unique ID",
@@ -1113,10 +1110,6 @@
         "preserve_ids": "Preserve original IDs (default: false)",
         "dry_run": "Only analyze, don't make changes (default: false)",
         "project_mapping": "Project ID mapping (old_id: new_id)"
-      },
-      "ide": {
-        "ide_type": "IDE type (vscode, cursor, windsurf or all for all)",
-        "extension_id": "Extension ID (default: mehmetsenol.gorev-vscode)"
       }
     }
   },

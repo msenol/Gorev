@@ -58,8 +58,8 @@ func TestTParam(t *testing.T) {
 	}{
 		{
 			name:      "Known parameter",
-			paramName: "gorev_id",
-			expected:  "Taşınacak görevin ID'si", // Actual translation from system
+			paramName: "task_id",
+			expected:  "Aktif yapılacak görevin ID'si", // The translation of the bundles
 		},
 		{
 			name:      "Unknown parameter fallback",
