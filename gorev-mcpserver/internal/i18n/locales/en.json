@@ -425,7 +425,24 @@
     "staleLockFileRemoveFailed": "the stale lock file (PID {{.PID}} not running) could not be removed",
     "staleLockFileFound": "stale lock file found (PID {{.PID}} not running)",
     "unhealthyDaemonLockRemoveFailed": "the lock file of the unhealthy daemon at {{.URL}} could not be removed",
-    "daemonUnhealthy": "the daemon at {{.URL}} is unhealthy"
+    "daemonUnhealthy": "the daemon at {{.URL}} is unhealthy",
+    "seedProjectsFailed": "failed to seed the projects",
+    "seedTasksFailed": "failed to seed the tasks",
+    "seedSubtasksFailed": "failed to seed the subtasks",
+    "seedDependenciesFailed": "failed to seed the dependencies",
+    "seedProjectCreateFailed": "failed to create the project '{{.Name}}'",
+    "seedInvalidProjectIndex": "invalid project index {{.Index}} for the task '{{.Title}}'",
+    "seedTemplateNotFound": "the template '{{.Alias}}' was not found",
+    "seedTaskCreateFailed": "failed to create the task '{{.Title}}'",
+    "seedInvalidParentIndex": "invalid parent index {{.Index}}",
+    "seedSubtaskHierarchyFailed": "failed to create the subtask hierarchy",
+    "seedSubtaskCreateFailed": "failed to create the subtask",
+    "seedInvalidDependencyIndices": "invalid dependency indices: source={{.Source}}, target={{.Target}}",
+    "seedDependencyCreateFailed": "failed to create the dependency {{.Source}} -> {{.Target}}",
+    "seedTaskSaveFailed": "failed to save the task from the template",
+    "seedTagsCreateFailed": "failed to create the tags of the task",
+    "seedTaskTagsSetFailed": "failed to set the tags of the task",
+    "seedStatusUpdateFailed": "failed to update the status"
   },
   "success": {
     "activeProjectSet": "✓ Active project set: {{.Project}}",
@@ -689,6 +706,7 @@
     "commandOutput": "Output: {{.Output}}",
     "installGorevHint": "Make sure gorev is installed: npm install -g gorev",
     "seedTemplatesFailed": "Warning: failed to create default templates: {{.Error}}",
+    "seedActiveProjectFailed": "Warning: failed to set the active project: {{.Error}}",
     "ide": {
       "detectedHeader": "# 🔍 Detected IDEs",
       "installHeader": "# 📦 Extension Installation Results",

@@ -425,7 +425,24 @@
     "staleLockFileRemoveFailed": "eski kilit dosyası (PID {{.PID}} çalışmıyor) silinemedi",
     "staleLockFileFound": "eski kilit dosyası bulundu (PID {{.PID}} çalışmıyor)",
     "unhealthyDaemonLockRemoveFailed": "{{.URL}} adresindeki sağlık kontrolünden geçemeyen daemon'ın kilit dosyası silinemedi",
-    "daemonUnhealthy": "{{.URL}} adresindeki daemon sağlık kontrolünden geçemedi"
+    "daemonUnhealthy": "{{.URL}} adresindeki daemon sağlık kontrolünden geçemedi",
+    "seedProjectsFailed": "projeler eklenemedi",
+    "seedTasksFailed": "görevler eklenemedi",
+    "seedSubtasksFailed": "alt görevler eklenemedi",
+    "seedDependenciesFailed": "bağımlılıklar eklenemedi",
+    "seedProjectCreateFailed": "'{{.Name}}' projesi oluşturulamadı",
+    "seedInvalidProjectIndex": "'{{.Title}}' görevi için geçersiz proje indeksi: {{.Index}}",
+    "seedTemplateNotFound": "'{{.Alias}}' template'i bulunamadı",
+    "seedTaskCreateFailed": "'{{.Title}}' görevi oluşturulamadı",
+    "seedInvalidParentIndex": "geçersiz üst görev indeksi: {{.Index}}",
+    "seedSubtaskHierarchyFailed": "alt görev hiyerarşisi oluşturulamadı",
+    "seedSubtaskCreateFailed": "alt görev oluşturulamadı",
+    "seedInvalidDependencyIndices": "geçersiz bağımlılık indeksleri: kaynak={{.Source}}, hedef={{.Target}}",
+    "seedDependencyCreateFailed": "{{.Source}} -> {{.Target}} bağımlılığı oluşturulamadı",
+    "seedTaskSaveFailed": "template'den görev kaydedilemedi",
+    "seedTagsCreateFailed": "görevin etiketleri oluşturulamadı",
+    "seedTaskTagsSetFailed": "görevin etiketleri ayarlanamadı",
+    "seedStatusUpdateFailed": "durum güncellenemedi"
   },
   "success": {
     "activeProjectSet": "✓ Aktif proje ayarlandı: {{.Project}}",
@@ -688,6 +705,7 @@
     "commandOutput": "Çıktı: {{.Output}}",
     "installGorevHint": "Gorev'in kurulu olduğundan emin olun: npm install -g gorev",
     "seedTemplatesFailed": "Uyarı: varsayılan template'ler oluşturulamadı: {{.Error}}",
+    "seedActiveProjectFailed": "Uyarı: aktif proje ayarlanamadı: {{.Error}}",
     "ide": {
       "detectedHeader": "# 🔍 Algılanan IDE'ler",
       "installHeader": "# 📦 Extension Kurulum Sonuçları",

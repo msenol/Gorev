@@ -3,6 +3,7 @@ package testing
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -81,14 +82,14 @@ func (s *TestDataSeeder) SeedAll() (*SeedResult, error) {
 	// 1. Seed projects
 	projects, err := s.SeedProjects()
 	if err != nil {
-		return nil, fmt.Errorf("failed to seed projects: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("error.seedProjectsFailed"), err)
 	}
 	result.Projects = projects
 
 	// 2. Seed tasks
 	tasks, err := s.SeedTasks(projects)
 	if err != nil {
-		return nil, fmt.Errorf("failed to seed tasks: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("error.seedTasksFailed"), err)
 	}
 	result.Tasks = tasks
 
@@ -96,7 +97,7 @@ func (s *TestDataSeeder) SeedAll() (*SeedResult, error) {
 	if s.config.IncludeSubtasks && !s.config.Minimal {
 		subtasks, err := s.SeedSubtasks(tasks)
 		if err != nil {
-			return nil, fmt.Errorf("failed to seed subtasks: %w", err)
+			return nil, fmt.Errorf("%s: %w", i18n.T("error.seedSubtasksFailed"), err)
 		}
 		result.Subtasks = subtasks
 	}
@@ -105,7 +106,7 @@ func (s *TestDataSeeder) SeedAll() (*SeedResult, error) {
 	if s.config.IncludeDeps && !s.config.Minimal {
 		deps, err := s.SeedDependencies(tasks)
 		if err != nil {
-			return nil, fmt.Errorf("failed to seed dependencies: %w", err)
+			return nil, fmt.Errorf("%s: %w", i18n.T("error.seedDependenciesFailed"), err)
 		}
 		result.Dependencies = deps
 	}
@@ -113,8 +114,8 @@ func (s *TestDataSeeder) SeedAll() (*SeedResult, error) {
 	// 5. Set first project as active
 	if len(projects) > 0 {
 		if err := s.isYonetici.AktifProjeAyarla(s.ctx, projects[0].ID); err != nil {
-			// Non-fatal error, just log it
-			fmt.Printf("Warning: failed to set active project: %v\n", err)
+			// Not fatal: the data is in, only the active project is not set
+			fmt.Println(i18n.T("messages.seedActiveProjectFailed", map[string]interface{}{"Error": err}))
 		}
 	}
 
@@ -142,7 +143,7 @@ func (s *TestDataSeeder) SeedProjects() ([]*gorev.Proje, error) {
 
 		proje, err := s.isYonetici.ProjeOlustur(s.ctx, name, definition)
 		if err != nil {
-			return nil, fmt.Errorf("failed to create project '%s': %w", name, err)
+			return nil, fmt.Errorf("%s: %w", i18n.T("error.seedProjectCreateFailed", map[string]interface{}{"Name": name}), err)
 		}
 		projects = append(projects, proje)
 	}
@@ -164,7 +165,10 @@ func (s *TestDataSeeder) SeedTasks(projects []*gorev.Proje) ([]*gorev.Gorev, err
 	for _, st := range sampleTasks {
 		// Validate project index
 		if st.ProjectIndex >= len(projects) {
-			return nil, fmt.Errorf("invalid project index %d for task '%s'", st.ProjectIndex, st.Values["title"])
+			return nil, errors.New(i18n.T("error.seedInvalidProjectIndex", map[string]interface{}{
+				"Index": st.ProjectIndex,
+				"Title": st.Values["title"],
+			}))
 		}
 
 		projeID := projects[st.ProjectIndex].ID
@@ -172,7 +176,7 @@ func (s *TestDataSeeder) SeedTasks(projects []*gorev.Proje) ([]*gorev.Gorev, err
 		// Get template
 		template, err := s.isYonetici.VeriYonetici().TemplateAliasIleGetir(s.ctx, st.TemplateAlias)
 		if err != nil {
-			return nil, fmt.Errorf("template '%s' not found: %w", st.TemplateAlias, err)
+			return nil, fmt.Errorf("%s: %w", i18n.T("error.seedTemplateNotFound", map[string]interface{}{"Alias": st.TemplateAlias}), err)
 		}
 
 		// Calculate due date
@@ -185,7 +189,7 @@ func (s *TestDataSeeder) SeedTasks(projects []*gorev.Proje) ([]*gorev.Gorev, err
 		// Create task using template
 		task, err := s.createTaskFromTemplate(template, st.Values, projeID, st.Priority, sonTarih, st.Tags)
 		if err != nil {
-			return nil, fmt.Errorf("failed to create task '%s': %w", st.Values["title"], err)
+			return nil, fmt.Errorf("%s: %w", i18n.T("error.seedTaskCreateFailed", map[string]interface{}{"Title": st.Values["title"]}), err)
 		}
 
 		// Update status if not default
@@ -194,7 +198,7 @@ func (s *TestDataSeeder) SeedTasks(projects []*gorev.Proje) ([]*gorev.Gorev, err
 				"status":     st.Status,
 				"updated_at": time.Now(),
 			}); err != nil {
-				return nil, fmt.Errorf("failed to update task status: %w", err)
+				return nil, fmt.Errorf("%s: %w", i18n.T("error.seedStatusUpdateFailed"), err)
 			}
 			task.Status = st.Status
 		}
@@ -212,7 +216,7 @@ func (s *TestDataSeeder) SeedSubtasks(parentTasks []*gorev.Gorev) ([]*gorev.Gore
 	for _, ss := range fixtures.SampleSubtasks {
 		// Validate parent index
 		if ss.ParentIndex >= len(parentTasks) {
-			return nil, fmt.Errorf("invalid parent index %d", ss.ParentIndex)
+			return nil, errors.New(i18n.T("error.seedInvalidParentIndex", map[string]interface{}{"Index": ss.ParentIndex}))
 		}
 
 		parentTask := parentTasks[ss.ParentIndex]
@@ -220,7 +224,7 @@ func (s *TestDataSeeder) SeedSubtasks(parentTasks []*gorev.Gorev) ([]*gorev.Gore
 		// Create subtask and its children recursively
 		createdSubtasks, err := s.createSubtaskHierarchy(parentTask.ID, parentTask.ProjeID, ss)
 		if err != nil {
-			return nil, fmt.Errorf("failed to create subtask hierarchy: %w", err)
+			return nil, fmt.Errorf("%s: %w", i18n.T("error.seedSubtaskHierarchyFailed"), err)
 		}
 		subtasks = append(subtasks, createdSubtasks...)
 	}
@@ -235,13 +239,13 @@ func (s *TestDataSeeder) createSubtaskHierarchy(parentID, projeID string, ss fix
 	// Get template
 	template, err := s.isYonetici.VeriYonetici().TemplateAliasIleGetir(s.ctx, ss.TemplateAlias)
 	if err != nil {
-		return nil, fmt.Errorf("template '%s' not found: %w", ss.TemplateAlias, err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("error.seedTemplateNotFound", map[string]interface{}{"Alias": ss.TemplateAlias}), err)
 	}
 
 	// Create subtask
 	subtask, err := s.createSubtaskFromTemplate(template, ss.Values, projeID, parentID, ss.Priority)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create subtask: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("error.seedSubtaskCreateFailed"), err)
 	}
 
 	// Update status if not default
@@ -250,7 +254,7 @@ func (s *TestDataSeeder) createSubtaskHierarchy(parentID, projeID string, ss fix
 			"status":     ss.Status,
 			"updated_at": time.Now(),
 		}); err != nil {
-			return nil, fmt.Errorf("failed to update subtask status: %w", err)
+			return nil, fmt.Errorf("%s: %w", i18n.T("error.seedStatusUpdateFailed"), err)
 		}
 		subtask.Status = ss.Status
 	}
@@ -277,14 +281,20 @@ func (s *TestDataSeeder) SeedDependencies(tasks []*gorev.Gorev) ([]DependencyRes
 
 	for _, sd := range fixtures.SampleDependencies {
 		if sd.SourceIndex < 0 || sd.SourceIndex >= len(tasks) || sd.TargetIndex < 0 || sd.TargetIndex >= len(tasks) {
-			return nil, fmt.Errorf("invalid dependency indices: source=%d, target=%d", sd.SourceIndex, sd.TargetIndex)
+			return nil, errors.New(i18n.T("error.seedInvalidDependencyIndices", map[string]interface{}{
+				"Source": sd.SourceIndex,
+				"Target": sd.TargetIndex,
+			}))
 		}
 
 		sourceTask, targetTask := tasks[sd.SourceIndex], tasks[sd.TargetIndex]
 
 		baglanti, err := s.isYonetici.GorevBagimlilikEkle(s.ctx, sourceTask.ID, targetTask.ID, sd.Type)
 		if err != nil {
-			return nil, fmt.Errorf("failed to create dependency %s -> %s: %w", sourceTask.ID, targetTask.ID, err)
+			return nil, fmt.Errorf("%s: %w", i18n.T("error.seedDependencyCreateFailed", map[string]interface{}{
+				"Source": sourceTask.ID,
+				"Target": targetTask.ID,
+			}), err)
 		}
 
 		dependencies = append(dependencies, DependencyResult{
@@ -334,17 +344,17 @@ func (s *TestDataSeeder) createTaskFromTemplate(
 
 	// Save task
 	if err := s.isYonetici.VeriYonetici().GorevKaydet(s.ctx, gorevObj); err != nil {
-		return nil, fmt.Errorf("failed to save task: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("error.seedTaskSaveFailed"), err)
 	}
 
 	// Add tags
 	if len(tags) > 0 {
 		etiketler, err := s.isYonetici.VeriYonetici().EtiketleriGetirVeyaOlustur(s.ctx, tags)
 		if err != nil {
-			return nil, fmt.Errorf("failed to create tags: %w", err)
+			return nil, fmt.Errorf("%s: %w", i18n.T("error.seedTagsCreateFailed"), err)
 		}
 		if err := s.isYonetici.VeriYonetici().GorevEtiketleriniAyarla(s.ctx, gorevObj.ID, etiketler); err != nil {
-			return nil, fmt.Errorf("failed to set task tags: %w", err)
+			return nil, fmt.Errorf("%s: %w", i18n.T("error.seedTaskTagsSetFailed"), err)
 		}
 		gorevObj.Tags = etiketler
 	}
@@ -376,7 +386,7 @@ func (s *TestDataSeeder) createSubtaskFromTemplate(
 	// AltGorevOlustur(ctx, parentID, baslik, aciklama, oncelik, sonTarihStr string, etiketIsimleri []string)
 	subtask, err := s.isYonetici.AltGorevOlustur(s.ctx, parentID, title, description, priority, "", nil)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create subtask: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("error.seedSubtaskCreateFailed"), err)
 	}
 
 	return subtask, nil
