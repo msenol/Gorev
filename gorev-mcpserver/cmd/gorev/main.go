@@ -596,7 +596,7 @@ func listTemplates(kategori string) error {
 	// Veritabanını başlat
 	veriYonetici, err := createVeriYonetici()
 	if err != nil {
-		return fmt.Errorf("veri yönetici başlatılamadı: %w", err)
+		return err
 	}
 	defer func() { _ = veriYonetici.Kapat() }()
 
@@ -642,7 +642,7 @@ func showTemplate(templateID string) error {
 	// Veritabanını başlat
 	veriYonetici, err := createVeriYonetici()
 	if err != nil {
-		return fmt.Errorf("veri yönetici başlatılamadı: %w", err)
+		return err
 	}
 	defer func() { _ = veriYonetici.Kapat() }()
 
@@ -689,7 +689,7 @@ func initTemplates() error {
 	// Veritabanını başlat
 	veriYonetici, err := createVeriYonetici()
 	if err != nil {
-		return fmt.Errorf("veri yönetici başlatılamadı: %w", err)
+		return err
 	}
 	defer func() { _ = veriYonetici.Kapat() }()
 
@@ -707,7 +707,7 @@ func listTemplateAliases() error {
 	// Veritabanını başlat
 	veriYonetici, err := createVeriYonetici()
 	if err != nil {
-		return fmt.Errorf("veri yönetici başlatılamadı: %w", err)
+		return err
 	}
 	defer func() { _ = veriYonetici.Kapat() }()
 

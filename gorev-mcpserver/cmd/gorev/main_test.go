@@ -211,26 +211,30 @@ func TestOpenVeriYonetici(t *testing.T) {
 }
 
 func TestCreateVeriYonetici(t *testing.T) {
-	t.Run("successful creation", func(t *testing.T) {
-		// Set up environment for database creation
-		tempDir := t.TempDir()
-		dbPath := filepath.Join(tempDir, "gorev.db")
+	require.NoError(t, i18n.Initialize())
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
 
-		t.Setenv("GOREV_DB_PATH", dbPath)
+	// Set up environment for database creation
+	tempDir := t.TempDir()
+	dbPath := filepath.Join(tempDir, "gorev.db")
 
-		vy, err := createVeriYonetici()
-		require.NoError(t, err)
-		assert.NotNil(t, vy)
-	})
+	t.Setenv("GOREV_DB_PATH", dbPath)
 
-	t.Run("invalid database path", func(t *testing.T) {
-		// Set up invalid path
-		t.Setenv("GOREV_DB_PATH", "/invalid/path/database.db")
+	vy, err := createVeriYonetici()
+	require.NoError(t, err)
+	assert.NotNil(t, vy)
+	t.Cleanup(func() { _ = vy.Kapat() })
 
-		vy, err := createVeriYonetici()
+	// A database that cannot be opened is named by the data layer, in the language
+	// of the process: the commands that read the database add nothing to it
+	t.Setenv("GOREV_DB_PATH", "/invalid/path/database.db")
+	for _, lang := range []string{"en", "tr"} {
+		require.NoError(t, i18n.SetLanguage(lang))
+		_, err := createVeriYonetici()
 		require.Error(t, err)
-		assert.Nil(t, vy)
-	})
+		assert.True(t, strings.HasPrefix(err.Error(),
+			i18n.T("error.dbConfigureFailed", map[string]interface{}{"Error": ""})), err.Error())
+	}
 }
 
 // TestRunServer starts the server as `gorev serve` does, on a port of its own so
