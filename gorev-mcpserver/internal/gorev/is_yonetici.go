@@ -2,6 +2,7 @@ package gorev
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"strconv"
 	"strings"
@@ -162,9 +163,9 @@ func (iy *IsYonetici) GorevDurumGuncelle(ctx context.Context, id, durum string) 
 		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.invalidStatus", map[string]interface{}{"Status": durum, "ValidStatuses": validStatuses}))
 	}
 
-	gorev, err := iy.veriYonetici.GorevGetir(ctx, id)
+	gorev, err := gorevGetir(iy.veriYonetici, ctx, id)
 	if err != nil {
-		return errors.New(i18n.TEntityNotFound(i18n.FromContext(ctx), "task", err))
+		return gorevBulunamadi(ctx, err)
 	}
 
 	// Eğer görev "devam_ediyor" durumuna geçiyorsa, bağımlılıkları kontrol et
@@ -181,7 +182,7 @@ func (iy *IsYonetici) GorevDurumGuncelle(ctx context.Context, id, durum string) 
 
 	// Eğer görev "tamamlandi" durumuna geçiyorsa, tüm alt görevlerin tamamlandığını kontrol et
 	if durum == constants.TaskStatusCompleted && gorev.Status != constants.TaskStatusCompleted {
-		altGorevler, err := iy.veriYonetici.AltGorevleriGetir(ctx, id)
+		altGorevler, err := iy.veriYonetici.AltGorevleriGetir(ctx, gorev.ID)
 		if err != nil {
 			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.subtasksCheckFailed", map[string]interface{}{"Error": err}))
 		}
@@ -219,12 +220,65 @@ func (iy *IsYonetici) ProjeOlustur(ctx context.Context, isim, tanim string) (*Pr
 	return proje, nil
 }
 
-func (iy *IsYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, error) {
-	gorev, err := iy.veriYonetici.GorevGetir(ctx, id)
+// gorevGetir returns the task that id names through the data manager: by its full ID,
+// or by a short one, the first constants.ShortIDLength or more characters of its ID
+// when exactly one task has them (see VeriYonetici.GorevTamIDGetir). A task that is not
+// there is sql.ErrNoRows and a short ID that names more than one task is a
+// *InvalidInputError: the caller words it
+func gorevGetir(vy VeriYoneticiInterface, ctx context.Context, id string) (*Gorev, error) {
+	tamID, err := vy.GorevTamIDGetir(ctx, id)
 	if err != nil {
-		return nil, errors.New(i18n.TEntityNotFound(i18n.FromContext(ctx), "task", err))
+		return nil, err
+	}
+	return vy.GorevGetir(ctx, tamID)
+}
+
+// gorevBulunamadi words the error of a task lookup for the caller: a short ID that
+// names more than one task is the mistake of the caller and is answered as it is, so
+// that the REST API gives it a 400 and a tool its message; anything else is a task
+// that is not there
+func gorevBulunamadi(ctx context.Context, err error) error {
+	if IsInvalidInput(err) {
+		return err
+	}
+	return &NotFoundError{Message: i18n.TEntityNotFound(i18n.FromContext(ctx), "task", err)}
+}
+
+// cagiranHatasiVeya answers err when it is the mistake of the caller, which is already
+// its message, and yok otherwise: a method words the lookup of a task that failed for
+// any other reason as it always did
+func cagiranHatasiVeya(err, yok error) error {
+	if IsInvalidInput(err) {
+		return err
+	}
+	return yok
+}
+
+// aramaHatasi is the message of a task lookup that failed, as gorevBulunamadi words it
+func aramaHatasi(ctx context.Context, err error) string {
+	return gorevBulunamadi(ctx, err).Error()
+}
+
+// GorevGetir returns the task that id names: by its full ID, or by a short one, the
+// first constants.ShortIDLength or more characters of its ID when exactly one task has
+// them. A short ID that names more than one task is the mistake of the caller
+func (iy *IsYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, error) {
+	gorev, err := gorevGetir(iy.veriYonetici, ctx, id)
+	if err != nil {
+		return nil, gorevBulunamadi(ctx, err)
 	}
 	return gorev, nil
+}
+
+// GorevTamID answers the full ID of the task that id names, as GorevGetir names one. A
+// task that is not there answers id as it was given: the callers word that case
+// themselves. A short ID that names more than one task is the mistake of the caller
+func (iy *IsYonetici) GorevTamID(ctx context.Context, id string) (string, error) {
+	tamID, err := iy.veriYonetici.GorevTamIDGetir(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return id, nil
+	}
+	return tamID, err
 }
 
 func (iy *IsYonetici) ProjeGetir(ctx context.Context, id string) (*Proje, error) {
@@ -239,8 +293,9 @@ func (iy *IsYonetici) ProjeGetir(ctx context.Context, id string) (*Proje, error)
 // tasks below this one move to that project with it (see VeriYonetici.GorevGuncelle).
 func (iy *IsYonetici) GorevDuzenle(ctx context.Context, id, baslik, aciklama, oncelik, projeID, sonTarihStr string, baslikVar, aciklamaVar, oncelikVar, projeVar, sonTarihVar bool) error {
 	// Önce görevin var olduğunu kontrol et
-	if _, err := iy.veriYonetici.GorevGetir(ctx, id); err != nil {
-		return errors.New(i18n.TEntityNotFound(i18n.FromContext(ctx), "task", err))
+	gorev, err := gorevGetir(iy.veriYonetici, ctx, id)
+	if err != nil {
+		return gorevBulunamadi(ctx, err)
 	}
 
 	// Sadece belirtilen alanları güncelle
@@ -272,18 +327,18 @@ func (iy *IsYonetici) GorevDuzenle(ctx context.Context, id, baslik, aciklama, on
 		}
 	}
 
-	return iy.veriYonetici.GorevGuncelle(ctx, id, updateParams)
+	return iy.veriYonetici.GorevGuncelle(ctx, gorev.ID, updateParams)
 }
 
 func (iy *IsYonetici) GorevSil(ctx context.Context, id string) error {
 	// Önce görevin var olduğunu kontrol et
-	_, err := iy.veriYonetici.GorevGetir(ctx, id)
+	gorev, err := gorevGetir(iy.veriYonetici, ctx, id)
 	if err != nil {
-		return errors.New(i18n.TEntityNotFound(i18n.FromContext(ctx), "task", err))
+		return gorevBulunamadi(ctx, err)
 	}
 
 	// Alt görevleri kontrol et
-	altGorevler, err := iy.veriYonetici.AltGorevleriGetir(ctx, id)
+	altGorevler, err := iy.veriYonetici.AltGorevleriGetir(ctx, gorev.ID)
 	if err != nil {
 		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.subtasksCheckFailed", map[string]interface{}{"Error": err}))
 	}
@@ -292,7 +347,7 @@ func (iy *IsYonetici) GorevSil(ctx context.Context, id string) error {
 		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.taskHasSubtasksCannotDelete", map[string]interface{}{"Count": len(altGorevler)}))
 	}
 
-	return iy.veriYonetici.GorevSil(ctx, id)
+	return iy.veriYonetici.GorevSil(ctx, gorev.ID)
 }
 
 func (iy *IsYonetici) ProjeListele(ctx context.Context) ([]*Proje, error) {
@@ -384,13 +439,13 @@ func (iy *IsYonetici) OzetAl(ctx context.Context) (*Ozet, error) {
 // link would close a circle in which no task could be started. A link refused for one
 // of these reasons is the mistake of the caller, and nothing is stored.
 func (iy *IsYonetici) GorevBagimlilikEkle(ctx context.Context, kaynakID, hedefID, baglantiTipi string) (*Baglanti, error) {
-	kaynakGorev, err := iy.veriYonetici.GorevGetir(ctx, kaynakID)
+	kaynakGorev, err := gorevGetir(iy.veriYonetici, ctx, kaynakID)
 	if err != nil {
-		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.sourceTaskNotFound", map[string]interface{}{"Error": err}))
+		return nil, cagiranHatasiVeya(err, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.sourceTaskNotFound", map[string]interface{}{"Error": err})))
 	}
-	hedefGorev, err := iy.veriYonetici.GorevGetir(ctx, hedefID)
+	hedefGorev, err := gorevGetir(iy.veriYonetici, ctx, hedefID)
 	if err != nil {
-		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.targetTaskNotFound", map[string]interface{}{"Error": err}))
+		return nil, cagiranHatasiVeya(err, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.targetTaskNotFound", map[string]interface{}{"Error": err})))
 	}
 
 	baglanti := &Baglanti{
@@ -546,9 +601,9 @@ func (iy *IsYonetici) TemplatedenGorevOlustur(ctx context.Context, templateID st
 // AltGorevOlustur mevcut bir görevin altına yeni görev oluşturur
 func (iy *IsYonetici) AltGorevOlustur(ctx context.Context, parentID, baslik, aciklama, oncelik, sonTarihStr string, etiketIsimleri []string) (*Gorev, error) {
 	// Parent görevi kontrol et
-	parent, err := iy.veriYonetici.GorevGetir(ctx, parentID)
+	parent, err := gorevGetir(iy.veriYonetici, ctx, parentID)
 	if err != nil {
-		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.parentTaskNotFound"))
+		return nil, cagiranHatasiVeya(err, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.parentTaskNotFound")))
 	}
 
 	var sonTarih *time.Time
@@ -567,7 +622,7 @@ func (iy *IsYonetici) AltGorevOlustur(ctx context.Context, parentID, baslik, aci
 		Priority:    oncelik,
 		Status:      constants.TaskStatusPending,
 		ProjeID:     parent.ProjeID, // Alt görev aynı projede olmalı
-		ParentID:    parentID,
+		ParentID:    parent.ID,
 		WorkspaceID: iy.workspaceID, // Set workspace ID for centralized mode
 		CreatedAt:   time.Now(),
 		UpdatedAt:   time.Now(),
@@ -595,31 +650,38 @@ func (iy *IsYonetici) AltGorevOlustur(ctx context.Context, parentID, baslik, aci
 // GorevUstDegistir bir görevin üst görevini değiştirir
 func (iy *IsYonetici) GorevUstDegistir(ctx context.Context, gorevID, yeniParentID string) error {
 	// Görevi kontrol et
-	gorev, err := iy.veriYonetici.GorevGetir(ctx, gorevID)
+	gorev, err := gorevGetir(iy.veriYonetici, ctx, gorevID)
 	if err != nil {
-		return errors.New(i18n.TEntityNotFound(i18n.FromContext(ctx), "task", err))
+		return gorevBulunamadi(ctx, err)
 	}
 
 	// Yeni parent varsa kontrol et
 	if yeniParentID != "" {
-		parent, err := iy.veriYonetici.GorevGetir(ctx, yeniParentID)
+		parent, err := gorevGetir(iy.veriYonetici, ctx, yeniParentID)
 		if err != nil {
-			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.parentTaskNotFound"))
+			return cagiranHatasiVeya(err, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.parentTaskNotFound")))
 		}
 
 		// Alt görev ve üst görev aynı projede olmalı
 		if gorev.ProjeID != parent.ProjeID {
 			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.subtaskProjectMismatch"))
 		}
+		yeniParentID = parent.ID
 	}
 
 	// ParentIDGuncelle refuses a parent under which the task would close a circle
-	return iy.veriYonetici.ParentIDGuncelle(ctx, gorevID, yeniParentID)
+	return iy.veriYonetici.ParentIDGuncelle(ctx, gorev.ID, yeniParentID)
 }
 
-// GorevHiyerarsiGetir bir görevin tam hiyerarşi bilgilerini getirir
+// GorevHiyerarsiGetir bir görevin tam hiyerarşi bilgilerini getirir. The task is named
+// as every method names one, by a full or a short ID; an error of the lookup is the
+// error of the data manager, which the caller words
 func (iy *IsYonetici) GorevHiyerarsiGetir(ctx context.Context, gorevID string) (*GorevHiyerarsi, error) {
-	return iy.veriYonetici.GorevHiyerarsiGetir(ctx, gorevID)
+	gorev, err := gorevGetir(iy.veriYonetici, ctx, gorevID)
+	if err != nil {
+		return nil, err
+	}
+	return iy.veriYonetici.GorevHiyerarsiGetir(ctx, gorev.ID)
 }
 
 // AltGorevleriGetir bir görevin doğrudan alt görevlerini getirir

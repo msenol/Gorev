@@ -546,9 +546,45 @@ func (m *MockVeriYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, e
 	}
 	gorev, ok := m.gorevler[id]
 	if !ok {
-		return nil, &NotFoundError{Message: i18n.TEntityNotFound("tr", "task", errors.New("not found"))}
+		return nil, m.gorevYok()
 	}
 	return gorev, nil
+}
+
+// GorevTamIDGetir names a task by its ID or, from constants.ShortIDLength characters on,
+// by the start of the only ID that has them, as VeriYonetici.GorevTamIDGetir does
+func (m *MockVeriYonetici) GorevTamIDGetir(ctx context.Context, id string) (string, error) {
+	if m.shouldFailGorevGetir {
+		return "", errors.New("mock error: gorev getir failed")
+	}
+	if _, ok := m.gorevler[id]; ok {
+		return id, nil
+	}
+
+	var eslesenler []string
+	if len(id) >= constants.ShortIDLength {
+		for gorevID := range m.gorevler {
+			if strings.HasPrefix(gorevID, id) {
+				eslesenler = append(eslesenler, gorevID)
+			}
+		}
+	}
+	switch len(eslesenler) {
+	case 0:
+		return "", m.gorevYok()
+	case 1:
+		return eslesenler[0], nil
+	}
+	slices.Sort(eslesenler)
+	return "", &InvalidInputError{Message: i18n.TWithLang(i18n.FromContext(ctx), "error.ambiguousTaskId", map[string]interface{}{
+		"Id":      id,
+		"Matches": strings.Join(eslesenler, ", "),
+	})}
+}
+
+// gorevYok is the error of the mock for a task it does not hold
+func (m *MockVeriYonetici) gorevYok() error {
+	return &NotFoundError{Message: i18n.TEntityNotFound("tr", "task", errors.New("not found"))}
 }
 
 func (m *MockVeriYonetici) GorevleriGetir(ctx context.Context, durum, sirala, filtre string) ([]*Gorev, error) {

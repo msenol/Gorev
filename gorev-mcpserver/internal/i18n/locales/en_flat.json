@@ -155,6 +155,7 @@
   "error.tagsGetCreateFailed": "failed to get/create tags: {{.Error}}",
   "error.bulkDeleteConfirmRequired": "confirmation required: '{{.Confirmation}}'",
   "error.taskNotFound": "Task not found: {{.Error}}",
+  "error.ambiguousTaskId": "{{.Id}} is the start of more than one task ID ({{.Matches}}): give the whole ID or more of it",
   "error.parentTaskNotFound": "parent task not found",
   "error.invalidDateFormatBatch": "invalid date format (expected YYYY-MM-DD): {{.Date}}",
   "error.taskUpdateError": "update error: {{.Error}}",

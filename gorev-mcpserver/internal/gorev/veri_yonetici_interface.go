@@ -10,6 +10,7 @@ import (
 type VeriYoneticiInterface interface {
 	GorevKaydet(ctx context.Context, gorev *Gorev) error
 	GorevGetir(ctx context.Context, id string) (*Gorev, error)
+	GorevTamIDGetir(ctx context.Context, id string) (string, error)
 	GorevleriGetir(ctx context.Context, durum, sirala, filtre string) ([]*Gorev, error)
 	GorevGuncelle(ctx context.Context, taskID string, params interface{}) error
 	GorevSil(ctx context.Context, id string) error

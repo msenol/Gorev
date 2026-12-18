@@ -116,12 +116,13 @@ func (bp *BatchProcessor) ProcessBatchUpdate(ctx context.Context, requests []Bat
 			continue
 		}
 
-		// Validate task exists
-		task, err := bp.veriYonetici.GorevDetay(ctx, request.TaskID)
+		// Validate task exists, named as every method names one, by a full or a short
+		// ID; what is written and answered names it by its full ID
+		task, err := gorevGetir(bp.veriYonetici, ctx, request.TaskID)
 		if err != nil {
 			result.Failed = append(result.Failed, BatchUpdateError{
 				TaskID: request.TaskID,
-				Error:  i18n.TWithLang(i18n.FromContext(ctx), "error.taskNotFound", map[string]interface{}{"Error": err}),
+				Error:  aramaHatasi(ctx, err),
 			})
 			continue
 		}
@@ -186,7 +187,7 @@ func (bp *BatchProcessor) ProcessBatchUpdate(ctx context.Context, requests []Bat
 				if err != nil {
 					warnings = append(warnings, fmt.Sprintf("tag processing failed: %v", err))
 				} else {
-					if err := bp.veriYonetici.GorevEtiketleriniAyarla(ctx, request.TaskID, tags); err != nil {
+					if err := bp.veriYonetici.GorevEtiketleriniAyarla(ctx, task.ID, tags); err != nil {
 						warnings = append(warnings, fmt.Sprintf("tag assignment failed: %v", err))
 					} else {
 						updated = true
@@ -205,7 +206,7 @@ func (bp *BatchProcessor) ProcessBatchUpdate(ctx context.Context, requests []Bat
 				updateParams["priority"] = newPriority
 			}
 
-			if err := bp.veriYonetici.GorevGuncelle(ctx, request.TaskID, updateParams); err != nil {
+			if err := bp.veriYonetici.GorevGuncelle(ctx, task.ID, updateParams); err != nil {
 				result.Failed = append(result.Failed, BatchUpdateError{
 					TaskID: request.TaskID,
 					Error:  fmt.Sprintf("update failed: %v", err),
@@ -213,12 +214,12 @@ func (bp *BatchProcessor) ProcessBatchUpdate(ctx context.Context, requests []Bat
 				continue
 			}
 
-			result.Successful = append(result.Successful, request.TaskID)
+			result.Successful = append(result.Successful, task.ID)
 
 			// Record interaction
 			if bp.aiContextManager != nil {
-				if recErr := bp.aiContextManager.RecordInteraction(ctx, request.TaskID, "batch_update", request.Updates); recErr != nil {
-					log.Printf("Failed to record AI interaction (batch_update): taskID=%s, error=%v", request.TaskID, recErr)
+				if recErr := bp.aiContextManager.RecordInteraction(ctx, task.ID, "batch_update", request.Updates); recErr != nil {
+					log.Printf("Failed to record AI interaction (batch_update): taskID=%s, error=%v", task.ID, recErr)
 				}
 			}
 		}
@@ -261,11 +262,11 @@ func (bp *BatchProcessor) BulkStatusTransition(ctx context.Context, request Bulk
 
 	for _, taskID := range request.TaskIDs {
 		if request.DryRun {
-			task, err := bp.veriYonetici.GorevDetay(ctx, taskID)
+			task, err := gorevGetir(bp.veriYonetici, ctx, taskID)
 			if err != nil {
 				result.Failed = append(result.Failed, BatchUpdateError{
 					TaskID: taskID,
-					Error:  i18n.TWithLang(i18n.FromContext(ctx), "error.taskNotFound", map[string]interface{}{"Error": err}),
+					Error:  aramaHatasi(ctx, err),
 				})
 			} else if !bp.validateStatusTransition(task.Status, request.NewStatus) {
 				result.Warnings = append(result.Warnings, BatchUpdateWarning{
@@ -281,12 +282,13 @@ func (bp *BatchProcessor) BulkStatusTransition(ctx context.Context, request Bulk
 			continue
 		}
 
-		// Get task
-		task, err := bp.veriYonetici.GorevDetay(ctx, taskID)
+		// Get task, named as every method names one, by a full or a short ID; what is
+		// written and answered names it by its full ID
+		task, err := gorevGetir(bp.veriYonetici, ctx, taskID)
 		if err != nil {
 			result.Failed = append(result.Failed, BatchUpdateError{
 				TaskID: taskID,
-				Error:  i18n.TWithLang(i18n.FromContext(ctx), "error.taskNotFound", map[string]interface{}{"Error": err}),
+				Error:  aramaHatasi(ctx, err),
 			})
 			continue
 		}
@@ -312,7 +314,7 @@ func (bp *BatchProcessor) BulkStatusTransition(ctx context.Context, request Bulk
 
 		// Check dependencies if required
 		if request.CheckDependencies && request.NewStatus == constants.TaskStatusInProgress {
-			canStart, err := bp.checkDependenciesCompleted(ctx, taskID)
+			canStart, err := bp.checkDependenciesCompleted(ctx, task.ID)
 			if err != nil {
 				result.Failed = append(result.Failed, BatchUpdateError{
 					TaskID: taskID,
@@ -331,7 +333,7 @@ func (bp *BatchProcessor) BulkStatusTransition(ctx context.Context, request Bulk
 		}
 
 		// Update status
-		if err := bp.veriYonetici.GorevGuncelle(ctx, taskID, map[string]interface{}{"status": request.NewStatus}); err != nil {
+		if err := bp.veriYonetici.GorevGuncelle(ctx, task.ID, map[string]interface{}{"status": request.NewStatus}); err != nil {
 			result.Failed = append(result.Failed, BatchUpdateError{
 				TaskID: taskID,
 				Error:  fmt.Sprintf("update failed: %v", err),
@@ -339,15 +341,15 @@ func (bp *BatchProcessor) BulkStatusTransition(ctx context.Context, request Bulk
 			continue
 		}
 
-		result.Successful = append(result.Successful, taskID)
+		result.Successful = append(result.Successful, task.ID)
 
 		// Record interaction
 		if bp.aiContextManager != nil {
-			if recErr := bp.aiContextManager.RecordInteraction(ctx, taskID, "bulk_status_change", map[string]interface{}{
+			if recErr := bp.aiContextManager.RecordInteraction(ctx, task.ID, "bulk_status_change", map[string]interface{}{
 				"old_status": task.Status,
 				"new_status": request.NewStatus,
 			}); recErr != nil {
-				log.Printf("Failed to record AI interaction (bulk_status_change): taskID=%s, error=%v", taskID, recErr)
+				log.Printf("Failed to record AI interaction (bulk_status_change): taskID=%s, error=%v", task.ID, recErr)
 			}
 		}
 	}
@@ -391,10 +393,10 @@ func (bp *BatchProcessor) BulkTagOperation(ctx context.Context, request BulkTagO
 
 	for _, taskID := range request.TaskIDs {
 		if request.DryRun {
-			if _, err := bp.veriYonetici.GorevDetay(ctx, taskID); err != nil {
+			if _, err := gorevGetir(bp.veriYonetici, ctx, taskID); err != nil {
 				result.Failed = append(result.Failed, BatchUpdateError{
 					TaskID: taskID,
-					Error:  i18n.TWithLang(i18n.FromContext(ctx), "error.taskNotFound", map[string]interface{}{"Error": err}),
+					Error:  aramaHatasi(ctx, err),
 				})
 			} else {
 				result.Warnings = append(result.Warnings, BatchUpdateWarning{
@@ -405,12 +407,13 @@ func (bp *BatchProcessor) BulkTagOperation(ctx context.Context, request BulkTagO
 			continue
 		}
 
-		// Get current task
-		task, err := bp.veriYonetici.GorevDetay(ctx, taskID)
+		// Get current task, named as every method names one, by a full or a short ID;
+		// what is written and answered names it by its full ID
+		task, err := gorevGetir(bp.veriYonetici, ctx, taskID)
 		if err != nil {
 			result.Failed = append(result.Failed, BatchUpdateError{
 				TaskID: taskID,
-				Error:  i18n.TWithLang(i18n.FromContext(ctx), "error.taskNotFound", map[string]interface{}{"Error": err}),
+				Error:  aramaHatasi(ctx, err),
 			})
 			continue
 		}
@@ -469,7 +472,7 @@ func (bp *BatchProcessor) BulkTagOperation(ctx context.Context, request BulkTagO
 		}
 
 		if updated {
-			if err := bp.veriYonetici.GorevEtiketleriniAyarla(ctx, taskID, newTags); err != nil {
+			if err := bp.veriYonetici.GorevEtiketleriniAyarla(ctx, task.ID, newTags); err != nil {
 				result.Failed = append(result.Failed, BatchUpdateError{
 					TaskID: taskID,
 					Error:  fmt.Sprintf("tag operation failed: %v", err),
@@ -477,15 +480,15 @@ func (bp *BatchProcessor) BulkTagOperation(ctx context.Context, request BulkTagO
 				continue
 			}
 
-			result.Successful = append(result.Successful, taskID)
+			result.Successful = append(result.Successful, task.ID)
 
 			// Record interaction
 			if bp.aiContextManager != nil {
-				if recErr := bp.aiContextManager.RecordInteraction(ctx, taskID, "bulk_tag_operation", map[string]interface{}{
+				if recErr := bp.aiContextManager.RecordInteraction(ctx, task.ID, "bulk_tag_operation", map[string]interface{}{
 					"operation": request.Operation,
 					"tags":      request.Tags,
 				}); recErr != nil {
-					log.Printf("Failed to record AI interaction (bulk_tag_operation): taskID=%s, error=%v", taskID, recErr)
+					log.Printf("Failed to record AI interaction (bulk_tag_operation): taskID=%s, error=%v", task.ID, recErr)
 				}
 			}
 		} else {
@@ -526,10 +529,10 @@ func (bp *BatchProcessor) BulkDelete(ctx context.Context, request BulkDeleteRequ
 
 	for _, taskID := range request.TaskIDs {
 		if request.DryRun {
-			if _, err := bp.veriYonetici.GorevDetay(ctx, taskID); err != nil {
+			if _, err := gorevGetir(bp.veriYonetici, ctx, taskID); err != nil {
 				result.Failed = append(result.Failed, BatchUpdateError{
 					TaskID: taskID,
-					Error:  i18n.TWithLang(i18n.FromContext(ctx), "error.taskNotFound", map[string]interface{}{"Error": err}),
+					Error:  aramaHatasi(ctx, err),
 				})
 			} else {
 				result.Warnings = append(result.Warnings, BatchUpdateWarning{
@@ -540,19 +543,20 @@ func (bp *BatchProcessor) BulkDelete(ctx context.Context, request BulkDeleteRequ
 			continue
 		}
 
-		// Check if task exists
-		_, err := bp.veriYonetici.GorevDetay(ctx, taskID)
+		// Check if task exists, named as every method names one, by a full or a short
+		// ID; what is written and answered below names it by its full ID
+		task, err := gorevGetir(bp.veriYonetici, ctx, taskID)
 		if err != nil {
 			result.Failed = append(result.Failed, BatchUpdateError{
 				TaskID: taskID,
-				Error:  i18n.TWithLang(i18n.FromContext(ctx), "error.taskNotFound", map[string]interface{}{"Error": err}),
+				Error:  aramaHatasi(ctx, err),
 			})
 			continue
 		}
 
 		// Check for subtasks
 		if !request.DeleteSubtasks {
-			subtasks, err := bp.veriYonetici.AltGorevleriGetir(ctx, taskID)
+			subtasks, err := bp.veriYonetici.AltGorevleriGetir(ctx, task.ID)
 			if err == nil && len(subtasks) > 0 {
 				result.Failed = append(result.Failed, BatchUpdateError{
 					TaskID: taskID,
@@ -566,7 +570,7 @@ func (bp *BatchProcessor) BulkDelete(ctx context.Context, request BulkDeleteRequ
 		// This would require a reverse dependency lookup - for now, we'll skip this check
 
 		// Delete the task
-		if err := bp.veriYonetici.GorevSil(ctx, taskID); err != nil {
+		if err := bp.veriYonetici.GorevSil(ctx, task.ID); err != nil {
 			result.Failed = append(result.Failed, BatchUpdateError{
 				TaskID: taskID,
 				Error:  fmt.Sprintf("deletion failed: %v", err),
@@ -574,16 +578,16 @@ func (bp *BatchProcessor) BulkDelete(ctx context.Context, request BulkDeleteRequ
 			continue
 		}
 
-		result.Successful = append(result.Successful, taskID)
+		result.Successful = append(result.Successful, task.ID)
 
 		// Record interaction
 		if bp.aiContextManager != nil {
-			if err := bp.aiContextManager.RecordInteraction(ctx, taskID, "bulk_delete", map[string]interface{}{
+			if err := bp.aiContextManager.RecordInteraction(ctx, task.ID, "bulk_delete", map[string]interface{}{
 				"batch_operation": true,
 				"deleted":         true,
 			}); err != nil {
 				// Log error but continue processing
-				log.Printf("Failed to record AI interaction for bulk delete: taskID=%s, error=%v", taskID, err)
+				log.Printf("Failed to record AI interaction for bulk delete: taskID=%s, error=%v", task.ID, err)
 			}
 		}
 	}
@@ -602,8 +606,8 @@ func (bp *BatchProcessor) BulkDelete(ctx context.Context, request BulkDeleteRequ
 
 func (bp *BatchProcessor) validateUpdateRequest(ctx context.Context, request BatchUpdateRequest) error {
 	// Check if task exists
-	if _, err := bp.veriYonetici.GorevDetay(ctx, request.TaskID); err != nil {
-		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.taskNotFound", map[string]interface{}{"Error": err}))
+	if _, err := gorevGetir(bp.veriYonetici, ctx, request.TaskID); err != nil {
+		return errors.New(aramaHatasi(ctx, err))
 	}
 
 	// Validate individual fields

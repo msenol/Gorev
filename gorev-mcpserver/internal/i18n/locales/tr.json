@@ -210,6 +210,7 @@
     "tagsGetCreateFailed": "etiketler alınamadı/oluşturulamadı: {{.Error}}",
     "bulkDeleteConfirmRequired": "onay gerekli: '{{.Confirmation}}'",
     "taskNotFound": "Görev bulunamadı: {{.Error}}",
+    "ambiguousTaskId": "{{.Id}} birden fazla görev kimliğinin başı ({{.Matches}}): kimliğin tamamını ya da daha fazlasını verin",
     "parentTaskNotFound": "üst görev bulunamadı",
     "invalidDateFormatBatch": "geçersiz tarih formatı (YYYY-MM-DD bekleniyor): {{.Date}}",
     "taskUpdateError": "güncelleme hatası: {{.Error}}",

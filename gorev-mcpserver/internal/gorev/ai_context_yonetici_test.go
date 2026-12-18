@@ -44,6 +44,17 @@ func setupBasicAIContextMocks(mockVY *MockVeriYoneticiAI) {
 	mockVY.On("AILastInteractionGuncelle", mock.AnythingOfType("string"), mock.AnythingOfType("time.Time")).Return(nil).Maybe()
 }
 
+// beklenenGorev makes the mock name the task by its ID, as a full ID does, and read it
+func beklenenGorev(mockVY *MockVeriYoneticiAI, task *Gorev) {
+	mockVY.On("GorevTamIDGetir", task.ID).Return(task.ID, nil)
+	mockVY.On("GorevGetir", task.ID).Return(task, nil)
+}
+
+// beklenenYokGorev makes the mock answer that no task has the ID
+func beklenenYokGorev(mockVY *MockVeriYoneticiAI, taskID string) {
+	mockVY.On("GorevTamIDGetir", taskID).Return("", sql.ErrNoRows)
+}
+
 func (m *MockVeriYoneticiAI) GorevKaydet(ctx context.Context, gorev *Gorev) error {
 	args := m.Called(gorev)
 	return args.Error(0)
@@ -55,6 +66,11 @@ func (m *MockVeriYoneticiAI) GorevGetir(ctx context.Context, id string) (*Gorev,
 		return nil, args.Error(1)
 	}
 	return args.Get(0).(*Gorev), args.Error(1)
+}
+
+func (m *MockVeriYoneticiAI) GorevTamIDGetir(ctx context.Context, id string) (string, error) {
+	args := m.Called(id)
+	return args.String(0), args.Error(1)
 }
 
 func (m *MockVeriYoneticiAI) GorevGuncelle(ctx context.Context, taskID string, params interface{}) error {
@@ -543,7 +559,6 @@ func TestSetActiveTask(t *testing.T) {
 		name          string
 		taskID        string
 		mockTask      *Gorev
-		mockError     error
 		expectError   bool
 		expectedState string
 	}{
@@ -573,7 +588,6 @@ func TestSetActiveTask(t *testing.T) {
 			name:        "Set active task - task not found",
 			taskID:      "task-3",
 			mockTask:    nil,
-			mockError:   assert.AnError,
 			expectError: true,
 		},
 	}
@@ -586,8 +600,12 @@ func TestSetActiveTask(t *testing.T) {
 			// Setup basic AI context mock expectations
 			setupBasicAIContextMocks(mockVeriYonetici)
 
-			// Setup mock expectations
-			mockVeriYonetici.On("GorevGetir", tt.taskID).Return(tt.mockTask, tt.mockError)
+			// Setup mock expectations: the task is read, or no task has the ID
+			if tt.mockTask != nil {
+				beklenenGorev(mockVeriYonetici, tt.mockTask)
+			} else {
+				beklenenYokGorev(mockVeriYonetici, tt.taskID)
+			}
 
 			if tt.mockTask != nil && tt.mockTask.Status == "beklemede" {
 				// The task will be updated with new status
@@ -643,7 +661,6 @@ func TestRecordTaskView(t *testing.T) {
 		name         string
 		taskID       string
 		mockTask     *Gorev
-		mockError    error
 		expectError  bool
 		shouldUpdate bool
 	}{
@@ -673,7 +690,6 @@ func TestRecordTaskView(t *testing.T) {
 			name:        "Record view - task not found",
 			taskID:      "task-3",
 			mockTask:    nil,
-			mockError:   assert.AnError,
 			expectError: true,
 		},
 	}
@@ -686,8 +702,12 @@ func TestRecordTaskView(t *testing.T) {
 			// Setup basic AI context mock expectations
 			setupBasicAIContextMocks(mockVeriYonetici)
 
-			// Setup mock expectations
-			mockVeriYonetici.On("GorevGetir", tt.taskID).Return(tt.mockTask, tt.mockError)
+			// Setup mock expectations: the task is read, or no task has the ID
+			if tt.mockTask != nil {
+				beklenenGorev(mockVeriYonetici, tt.mockTask)
+			} else {
+				beklenenYokGorev(mockVeriYonetici, tt.taskID)
+			}
 
 			if tt.shouldUpdate && tt.mockTask != nil {
 				mockVeriYonetici.On("GorevGuncelle", tt.taskID, map[string]interface{}{"status": "devam_ediyor"}).Return(nil)
@@ -738,13 +758,13 @@ func TestBatchUpdate(t *testing.T) {
 	}
 
 	// Setup mock expectations
-	mockVeriYonetici.On("GorevGetir", "task-1").Return(&Gorev{ID: "task-1", Status: "beklemede"}, nil)
+	beklenenGorev(mockVeriYonetici, &Gorev{ID: "task-1", Status: "beklemede"})
 	mockVeriYonetici.On("GorevGuncelle", "task-1", map[string]interface{}{"status": "devam_ediyor"}).Return(nil)
 
-	mockVeriYonetici.On("GorevGetir", "task-2").Return(&Gorev{ID: "task-2", Status: "beklemede"}, nil)
+	beklenenGorev(mockVeriYonetici, &Gorev{ID: "task-2", Status: "beklemede"})
 	mockVeriYonetici.On("GorevGuncelle", "task-2", map[string]interface{}{"status": "tamamlandi"}).Return(nil)
 
-	mockVeriYonetici.On("GorevGetir", "task-not-found").Return(nil, assert.AnError)
+	beklenenYokGorev(mockVeriYonetici, "task-not-found")
 
 	// Execute
 	result, err := acy.BatchUpdate(context.Background(), updates)
@@ -1022,10 +1042,10 @@ func TestBatchUpdateEnhanced(t *testing.T) {
 			// Setup task existence mocks
 			for _, update := range tt.updates {
 				if update.ID == "nonexistent" {
-					mockVeriYonetici.On("GorevGetir", update.ID).Return(nil, fmt.Errorf("task not found"))
+					beklenenYokGorev(mockVeriYonetici, update.ID)
 				} else {
 					testTask := &Gorev{ID: update.ID, Title: "Test Task"}
-					mockVeriYonetici.On("GorevGetir", update.ID).Return(testTask, nil)
+					beklenenGorev(mockVeriYonetici, testTask)
 
 					// Only expect GorevGuncelle if we expect success
 					if tt.expectedSuccess > 0 {
@@ -1096,7 +1116,7 @@ func TestAIContextRaceCondition(t *testing.T) {
 		Status:  "beklemede",
 		ProjeID: "test-project-id",
 	}
-	mockVeriYonetici.On("GorevGetir", "test-task-id").Return(mockGorev, nil)
+	beklenenGorev(mockVeriYonetici, mockGorev)
 	mockVeriYonetici.On("GorevGuncelle", "test-task-id", mock.AnythingOfType("map[string]interface {}")).Return(nil)
 
 	// Create AI context manager

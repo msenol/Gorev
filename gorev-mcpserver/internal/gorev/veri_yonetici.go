@@ -691,6 +691,54 @@ func (vy *VeriYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, erro
 	return gorev, nil
 }
 
+// GorevTamIDGetir answers the full ID of the task that id names: the task whose ID is
+// exactly id, or, when id has at least constants.ShortIDLength characters, the only task
+// whose ID starts with them. The listings of tasks show the first characters of an ID,
+// and so few name a task only when exactly one task has them: a shorter text that is no
+// ID names none. No task is sql.ErrNoRows; more than one is the mistake of the caller
+func (vy *VeriYonetici) GorevTamIDGetir(ctx context.Context, id string) (string, error) {
+	var tamID string
+	err := vy.db.QueryRow(`SELECT id FROM gorevler WHERE id = ?`, id).Scan(&tamID)
+	if err == nil {
+		return tamID, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return "", fmt.Errorf("the full ID of task %s: %w", id, err)
+	}
+	if len(id) < constants.ShortIDLength {
+		return "", sql.ErrNoRows
+	}
+
+	rows, err := vy.db.Query(`SELECT id FROM gorevler WHERE substr(id, 1, ?) = ? ORDER BY id`, len(id), id)
+	if err != nil {
+		return "", fmt.Errorf("the tasks whose ID starts with %s: %w", id, err)
+	}
+	defer releaseCursor(rows)
+
+	var eslesenler []string
+	for rows.Next() {
+		var eslesen string
+		if err := rows.Scan(&eslesen); err != nil {
+			return "", err
+		}
+		eslesenler = append(eslesenler, eslesen)
+	}
+	if err := rows.Err(); err != nil {
+		return "", err
+	}
+
+	switch len(eslesenler) {
+	case 0:
+		return "", sql.ErrNoRows
+	case 1:
+		return eslesenler[0], nil
+	}
+	return "", invalidInput(ctx, "error.ambiguousTaskId", map[string]interface{}{
+		"Id":      id,
+		"Matches": strings.Join(eslesenler, ", "),
+	})
+}
+
 func (vy *VeriYonetici) GorevleriGetir(ctx context.Context, status, sirala, filtre string) ([]*Gorev, error) {
 	return vy.GorevleriGetirWithWorkspace(ctx, status, sirala, filtre, "")
 }

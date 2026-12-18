@@ -64,15 +64,16 @@ func (acy *AIContextYonetici) SetAutoStateManager(asm *AutoStateManager) {
 	acy.autoStateManager = asm
 }
 
-// SetActiveTask sets the active task for the AI session
+// SetActiveTask sets the active task for the AI session. The task is named as every
+// method names one, by a full or a short ID; the context holds its full ID
 func (acy *AIContextYonetici) SetActiveTask(ctx context.Context, taskID string) error {
 	acy.mu.Lock()
 	defer acy.mu.Unlock()
 
 	// Validate task exists
-	gorev, err := acy.veriYonetici.GorevGetir(ctx, taskID)
+	gorev, err := gorevGetir(acy.veriYonetici, ctx, taskID)
 	if err != nil {
-		return errors.New(i18n.TEntityNotFound(i18n.FromContext(ctx), "task", err))
+		return gorevBulunamadi(ctx, err)
 	}
 
 	// Get current context
@@ -86,12 +87,12 @@ func (acy *AIContextYonetici) SetActiveTask(ctx context.Context, taskID string) 
 	}
 
 	// Update context
-	context.ActiveTaskID = taskID
+	context.ActiveTaskID = gorev.ID
 	context.LastUpdated = time.Now()
 
 	// Add to recent tasks if not already there
-	if !contains(context.RecentTasks, taskID) {
-		context.RecentTasks = append([]string{taskID}, context.RecentTasks...)
+	if !contains(context.RecentTasks, gorev.ID) {
+		context.RecentTasks = append([]string{gorev.ID}, context.RecentTasks...)
 		if len(context.RecentTasks) > constants.MaxRecentTasks {
 			context.RecentTasks = context.RecentTasks[:constants.MaxRecentTasks]
 		}
@@ -103,7 +104,7 @@ func (acy *AIContextYonetici) SetActiveTask(ctx context.Context, taskID string) 
 	}
 
 	// Record interaction
-	if err := acy.recordInteraction(ctx, taskID, "set_active", nil); err != nil {
+	if err := acy.recordInteraction(ctx, gorev.ID, "set_active", nil); err != nil {
 		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.interactionSaveFailed", map[string]interface{}{"Error": err}))
 	}
 
@@ -218,16 +219,17 @@ func (acy *AIContextYonetici) GetContextSummary(ctx context.Context) (*AIContext
 	return summary, nil
 }
 
-// RecordTaskView records when a task is viewed and auto-transitions state
+// RecordTaskView records when a task is viewed and auto-transitions state. The task is
+// named as every method names one, by a full or a short ID; the record holds its full ID
 func (acy *AIContextYonetici) RecordTaskView(ctx context.Context, taskID string) error {
-	// Record interaction
-	if err := acy.recordInteraction(ctx, taskID, "viewed", nil); err != nil {
+	// Get task, so that the record names the task by its full ID
+	gorev, err := gorevGetir(acy.veriYonetici, ctx, taskID)
+	if err != nil {
 		return err
 	}
 
-	// Get task
-	gorev, err := acy.veriYonetici.GorevGetir(ctx, taskID)
-	if err != nil {
+	// Record interaction
+	if err := acy.recordInteraction(ctx, gorev.ID, "viewed", nil); err != nil {
 		return err
 	}
 
@@ -238,7 +240,7 @@ func (acy *AIContextYonetici) RecordTaskView(ctx context.Context, taskID string)
 			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.autoStatusUpdateFailed", map[string]interface{}{"Error": err}))
 		}
 		// Record the state change
-		if err := acy.recordInteraction(ctx, taskID, "updated", map[string]interface{}{
+		if err := acy.recordInteraction(ctx, gorev.ID, "updated", map[string]interface{}{
 			"auto_state_change": true,
 			"from":              constants.TaskStatusPending,
 			"to":                constants.TaskStatusInProgress,
@@ -248,12 +250,12 @@ func (acy *AIContextYonetici) RecordTaskView(ctx context.Context, taskID string)
 	}
 
 	// Update last AI interaction time
-	if err := acy.updateLastInteraction(ctx, taskID); err != nil {
+	if err := acy.updateLastInteraction(ctx, gorev.ID); err != nil {
 		return err
 	}
 
 	// Add task to recent tasks
-	return acy.addToRecentTasks(ctx, taskID)
+	return acy.addToRecentTasks(ctx, gorev.ID)
 }
 
 // Helper functions
@@ -357,12 +359,13 @@ func (acy *AIContextYonetici) BatchUpdate(ctx context.Context, updates []BatchUp
 	}
 
 	for _, update := range updates {
-		// Validate task exists
-		_, err := acy.veriYonetici.GorevGetir(ctx, update.ID)
+		// The task is named as every method names one, by a full or a short ID; what is
+		// written and answered names it by its full ID
+		gorev, err := gorevGetir(acy.veriYonetici, ctx, update.ID)
 		if err != nil {
 			result.Failed = append(result.Failed, BatchUpdateError{
 				TaskID: update.ID,
-				Error:  i18n.TEntityNotFound(i18n.FromContext(ctx), "task", err),
+				Error:  aramaHatasi(ctx, err),
 			})
 			continue
 		}
@@ -442,7 +445,7 @@ func (acy *AIContextYonetici) BatchUpdate(ctx context.Context, updates []BatchUp
 
 		// Apply all validated updates at once
 		if len(updateFields) > 0 {
-			if err := acy.veriYonetici.GorevGuncelle(ctx, update.ID, updateFields); err != nil {
+			if err := acy.veriYonetici.GorevGuncelle(ctx, gorev.ID, updateFields); err != nil {
 				result.Failed = append(result.Failed, BatchUpdateError{
 					TaskID: update.ID,
 					Error:  i18n.TWithLang(i18n.FromContext(ctx), "error.taskUpdateError", map[string]interface{}{"Error": err}),
@@ -451,11 +454,11 @@ func (acy *AIContextYonetici) BatchUpdate(ctx context.Context, updates []BatchUp
 			}
 		}
 
-		result.Successful = append(result.Successful, update.ID)
+		result.Successful = append(result.Successful, gorev.ID)
 
 		// Record batch operation. Best effort: the update itself succeeded.
-		if err := acy.recordInteraction(ctx, update.ID, "bulk_operation", update.Updates); err != nil {
-			log.Printf("Warning: failed to record the bulk operation on task %s: %v", update.ID, err)
+		if err := acy.recordInteraction(ctx, gorev.ID, "bulk_operation", update.Updates); err != nil {
+			log.Printf("Warning: failed to record the bulk operation on task %s: %v", gorev.ID, err)
 		}
 	}
 
