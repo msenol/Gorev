@@ -444,6 +444,14 @@ func TestCommandHelpsFollowTheLanguage(t *testing.T) {
 		},
 		{args: []string{"mcp", "task-detail"}, short: "cli.showTask", flags: [][2]string{{"debug", "cli.debug"}}},
 		{args: []string{"mcp", "projects"}, short: "cli.listProjects", flags: [][2]string{{"debug", "cli.debug"}}},
+		{
+			args:  []string{"daemon"},
+			short: "cli.daemon",
+			texts: []string{"cli.daemonLongDescription", "cli.daemonExamples"},
+			flags: [][2]string{{"port", "flags.daemonPort"}, {"detach", "flags.detach"}, {"mode", "flags.serverMode"}, {"db-path", "flags.dbPath"}},
+		},
+		{args: []string{"daemon-stop"}, short: "cli.daemonStop", texts: []string{"cli.daemonStopLong"}},
+		{args: []string{"daemon-status"}, short: "cli.daemonStatus", texts: []string{"cli.daemonStatusLong"}},
 	}
 
 	for _, lang := range []string{"en", "tr"} {
