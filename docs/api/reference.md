@@ -1,943 +1,590 @@
 # Gorev API Reference
 
-> **Version**: This documentation is valid for v0.16.0+
-> **Last Updated**: October 4, 2025
+**Last Updated**: December 18, 2026
+**Applies to**: v0.18.0
 
-Complete API reference for Gorev MCP server, data models, and programmatic interfaces.
+The data models of the Gorev server, its command line, its configuration, its internationalization and
+its database. The two interfaces that hand out the data models are documented apart, and this page does
+not repeat them:
+
+- the 27 MCP tools, with the parameters of every tool, in the [MCP Tools Reference](MCP_TOOLS_REFERENCE.md)
+- the 37 REST routes, with the JSON of every answer, in the [REST API Reference](rest-api-reference.md)
 
 ## Table of Contents
 
 - [Data Models](#data-models)
 - [MCP Protocol](#mcp-protocol)
-- [CLI Commands](#cli-commands)
-- [Database Schema](#database-schema)
-- [Error Handling](#error-handling)
+- [Command Line](#command-line)
 - [Configuration](#configuration)
+- [Internationalization](#internationalization)
+- [Database Schema](#database-schema)
+- [WebSocket Events](#websocket-events)
+- [Error Handling](#error-handling)
 
 ## Data Models
 
-### Task (Gorev)
+The structs of package `gorev` (`gorev-mcpserver/internal/gorev/modeller.go` and
+`ai_context_yonetici.go`) with the names their JSON uses. The REST API answers with these names;
+the MCP tools render the same data as text.
 
-Core task model with full feature support.
+- Values of a status are `beklemede`, `devam_ediyor`, `tamamlandi` and `iptal`.
+- Values of a priority are `dusuk`, `orta` and `yuksek`.
+- Timestamps are RFC 3339, dates `YYYY-MM-DD`.
+- IDs are UUID strings. A task is named by its full ID, or by its first eight characters when no other
+  task shares them.
+- Three parts of the JSON keep Turkish names because the VS Code extension reads them: `proje_id` and
+  `proje_name` of a task, the `bagimliliklar` list of a task and the `gorev` key of a hierarchy.
+
+### Task (Gorev)
 
 ```go
 type Gorev struct {
-    ID              int               `json:"id"`
-    Baslik          string            `json:"baslik"`          // Title
-    Aciklama        string            `json:"aciklama"`        // Description (Markdown)
-    Durum           string            `json:"durum"`           // Status
-    Oncelik         string            `json:"oncelik"`         // Priority
-    ProjeID         *int              `json:"proje_id,omitempty"`
-    UstGorevID      *int              `json:"ust_gorev_id,omitempty"` // Parent task
-    OlusturmaTarih  time.Time         `json:"olusturma_tarih"`
-    GuncellemeTarih time.Time         `json:"guncelleme_tarih"`
-    SonTarih        *time.Time        `json:"son_tarih,omitempty"`
-    Etiketler       []string          `json:"etiketler,omitempty"`
-    AltGorevler     []Gorev           `json:"alt_gorevler,omitempty"`
-    TamamlanmaYuzdesi int             `json:"tamamlanma_yuzdesi,omitempty"`
+    ID          string     `json:"id"`
+    Title       string     `json:"title"`
+    Description string     `json:"description"`
+    Status      string     `json:"status"`
+    Priority    string     `json:"priority"`
+    ProjeID     string     `json:"proje_id,omitempty"`
+    ProjeName   string     `json:"proje_name,omitempty"`
+    ParentID    string     `json:"parent_id,omitempty"`
+    WorkspaceID string     `json:"workspace_id,omitempty"`
+    CreatedAt   time.Time  `json:"created_at"`
+    UpdatedAt   time.Time  `json:"updated_at"`
+    DueDate     *time.Time `json:"due_date,omitempty"`
+    Tags        []*Etiket  `json:"tags,omitempty"`
+    Subtasks    []*Gorev   `json:"subtasks,omitempty"`
+    Level       int        `json:"level,omitempty"`
+    DependencyCount            int            `json:"dependency_count"`
+    UncompletedDependencyCount int            `json:"uncompleted_dependency_count"`
+    DependentOnThisCount       int            `json:"dependent_on_this_count"`
+    Bagimliliklar              []Bagimlilik   `json:"bagimliliklar,omitempty"`
 }
 ```
 
-**Field Descriptions:**
+| JSON field                     | Type   | Description                                                       |
+|--------------------------------|--------|-------------------------------------------------------------------|
+| `id`                           | string | UUID of the task                                                 |
+| `title`                        | string | Title of the task                                                 |
+| `description`                  | string | Markdown                                                          |
+| `status`                       | string | One of the four statuses                                         |
+| `priority`                     | string | `dusuk`, `orta` or `yuksek`                                      |
+| `proje_id`                     | string | Project; left out without a project                              |
+| `proje_name`                   | string | Name of the project, on reads that load it                       |
+| `parent_id`                    | string | Parent task; left out for a task at the root                     |
+| `workspace_id`                 | string | Workspace, in list responses                                     |
+| `created_at`, `updated_at`     | string | RFC 3339                                                          |
+| `due_date`                     | string | Left out without a due date                                      |
+| `tags`                         | list   | Tags as `{ "id", "name" }`; left out without tags                |
+| `subtasks`                     | list   | Direct subtasks, on reads that load them                         |
+| `level`                        | number | Depth in a tree, on reads that build one                         |
+| `dependency_count`             | number | Tasks this task waits for                                        |
+| `uncompleted_dependency_count` | number | Of those, the ones that are not completed                        |
+| `dependent_on_this_count`      | number | Tasks that wait for this task                                    |
+| `bagimliliklar`                | list   | The tasks that wait for this one, as `Bagimlilik`                |
 
-| Field | Type | Description | Values |
-|-------|------|-------------|--------|
-| `ID` | `int` | Auto-increment primary key | |
-| `Baslik` | `string` | Task title (required, max 200 chars) | |
-| `Aciklama` | `string` | Detailed description (Markdown supported) | |
-| `Durum` | `string` | Task status | `beklemede`, `devam_ediyor`, `tamamlandi` |
-| `Oncelik` | `string` | Task priority | `dusuk`, `orta`, `yuksek` |
-| `ProjeID` | `*int` | Associated project ID (optional) | |
-| `UstGorevID` | `*int` | Parent task ID for subtasks | |
-| `SonTarih` | `*time.Time` | Due date (optional) | |
-| `Etiketler` | `[]string` | Task tags/labels | |
-| `AltGorevler` | `[]Gorev` | Child tasks (subtasks) | |
-| `TamamlanmaYuzdesi` | `int` | Completion percentage (calculated) | 0-100 |
+### Bagimlilik
+
+One entry of `bagimliliklar`.
+
+```go
+type Bagimlilik struct {
+    KaynakID    string `json:"kaynak_id"`
+    HedefID     string `json:"hedef_id"`
+    BaglantiTip string `json:"baglanti_tip"`
+    HedefBaslik string `json:"hedef_baslik,omitempty"`
+    HedefDurum  string `json:"hedef_durum,omitempty"`
+}
+```
+
+`hedef_id` is the task that waits for the task whose detail holds the entry; `kaynak_id` is that task.
+
+### Link (Baglanti)
+
+A link between two tasks: the source task is done first and the target task waits for it, unless the
+type is a relation (`related`, `iliskili`), which only says that the two tasks have to do with each other.
+
+```go
+type Baglanti struct {
+    ID             string `json:"id"`
+    SourceID       string `json:"source_id"`
+    TargetID       string `json:"target_id"`
+    ConnectionType string `json:"connection_type"`
+}
+```
+
+The REST route `GET /api/v1/tasks/:id/dependencies` answers with the same link under other names:
+`source_id`, `target_id`, `connection_type`, `source_title`, `source_status`, `target_title` and
+`target_status`.
+
+### Tag (Etiket)
+
+```go
+type Etiket struct {
+    ID   string `json:"id"`
+    Name string `json:"name"`
+}
+```
 
 ### Project (Proje)
 
-Project organization model.
-
 ```go
 type Proje struct {
-    ID              int       `json:"id"`
-    Isim            string    `json:"isim"`            // Name
-    Tanim           string    `json:"tanim"`           // Description
-    OlusturmaTarih  time.Time `json:"olusturma_tarih"`
-    GuncellemeTarih time.Time `json:"guncelleme_tarih"`
-    GorevSayisi     int       `json:"gorev_sayisi,omitempty"`
-    AktifMi         bool      `json:"aktif_mi"`
+    ID          string    `json:"id"`
+    Name        string    `json:"name"`
+    Definition  string    `json:"definition"`
+    WorkspaceID string    `json:"workspace_id,omitempty"`
+    CreatedAt   time.Time `json:"created_at"`
+    UpdatedAt   time.Time `json:"updated_at"`
+    TaskCount   int       `json:"task_count"`
+}
+```
+
+`task_count` is only filled in the list of projects.
+
+### Summary (Ozet)
+
+The counts of `ozet_goster` and of `GET /api/v1/summary`.
+
+```go
+type Ozet struct {
+    TotalProjects       int `json:"total_projects"`
+    TotalTasks          int `json:"total_tasks"`
+    PendingTasks        int `json:"pending_tasks"`
+    InProgressTasks     int `json:"in_progress_tasks"`
+    CompletedTasks      int `json:"completed_tasks"`
+    HighPriorityTasks   int `json:"high_priority_tasks"`
+    MediumPriorityTasks int `json:"medium_priority_tasks"`
+    LowPriorityTasks    int `json:"low_priority_tasks"`
 }
 ```
 
 ### Task Template (GorevTemplate)
 
-Template system for structured task creation.
-
 ```go
 type GorevTemplate struct {
-    ID                int                     `json:"id"`
-    Isim              string                  `json:"isim"`              // Template name
-    Tanim             string                  `json:"tanim"`             // Description
-    VarsayilanBaslik  string                  `json:"varsayilan_baslik"` // Default title
-    AciklamaTemplate  string                  `json:"aciklama_template"` // Description template
-    Alanlar          []TemplateAlan          `json:"alanlar"`           // Custom fields
-    OrnekDegerler    map[string]interface{}  `json:"ornek_degerler"`    // Example values
-    Kategori         string                  `json:"kategori"`          // Category
-    Aktif            bool                    `json:"aktif"`             // Active status
+    ID                  string            `json:"id"`
+    Name                string            `json:"name"`
+    Definition          string            `json:"definition"`
+    Alias               string            `json:"alias"`
+    DefaultTitle        string            `json:"default_title"`
+    DescriptionTemplate string            `json:"description_template"`
+    Fields              []TemplateAlan    `json:"fields"`
+    SampleValues        map[string]string `json:"sample_values"`
+    Category            string            `json:"category"`
+    Active              bool              `json:"active"`
+    LanguageCode        string            `json:"language_code"`
+    BaseTemplateID      *string           `json:"base_template_id"`
 }
 ```
 
-**Available Templates:**
-
-- `bug-report` - Bug reports and fixes
-- `feature` - New features and enhancements
-- `task` - General tasks and activities
-- `meeting` - Meeting planning and notes
-- `research` - Research and investigation tasks
+`fields` and `sample_values` are never `null`: a template without them has `[]` and `{}`. Each built-in
+template exists once per language (`language_code` `tr` or `en`); `base_template_id` groups the versions.
+The title and the description of a task created from the template are built from `default_title` and
+`description_template` by replacing `{{field}}` with its value. The built-in templates answer to the
+aliases `bug`, `feature`, `debt`, `research`, `bug2`, `spike`, `performance`, `security` and `refactor`.
 
 ### Template Field (TemplateAlan)
 
-Custom fields for templates.
-
 ```go
 type TemplateAlan struct {
-    Isim       string   `json:"isim"`                        // Field name
-    Tip        string   `json:"tip"`                         // Field type
-    Zorunlu    bool     `json:"zorunlu"`                     // Required field
-    Varsayilan string   `json:"varsayilan,omitempty"`        // Default value
-    Secenekler []string `json:"secenekler,omitempty"`        // Options for select
+    Name     string   `json:"name"`
+    Type     string   `json:"type"`
+    Required bool     `json:"required"`
+    Default  string   `json:"default"`
+    Options  []string `json:"options,omitempty"`
 }
 ```
 
-**Field Types:**
+The field names are the same in every language, so `templateden_gorev_olustur` takes the values under
+them. A `select` field takes one of `options`; a field with a `default` may be left out.
 
-- `text` - Text input
-- `number` - Numeric input
-- `select` - Dropdown selection
-- `date` - Date picker
-- `textarea` - Multi-line text
+### Hierarchy (GorevHiyerarsi)
+
+```go
+type GorevHiyerarsi struct {
+    Gorev              *Gorev   `json:"gorev"`
+    ParentTasks        []*Gorev `json:"parent_tasks,omitempty"`
+    TotalSubtasks      int      `json:"total_subtasks"`
+    CompletedSubtasks  int      `json:"completed_subtasks"`
+    InProgressSubtasks int      `json:"in_progress_subtasks"`
+    PendingSubtasks    int      `json:"pending_subtasks"`
+    ProgressPercentage float64  `json:"progress_percentage"`
+}
+```
+
+`GET /api/v1/tasks/:id/hierarchy` answers with the counters and the percentage; `parent_tasks` is left
+out there.
+
+### File Watch (FileWatch) and File Change (FileChange)
+
+```go
+type FileWatch struct {
+    ID        string    `json:"id"`
+    FilePath  string    `json:"file_path"`
+    TaskID    string    `json:"task_id"`
+    Active    bool      `json:"active"`
+    CreatedAt time.Time `json:"created_at"`
+    UpdatedAt time.Time `json:"updated_at"`
+}
+
+type FileChange struct {
+    ID         string    `json:"id"`
+    WatchID    string    `json:"watch_id"`
+    ChangeType string    `json:"change_type"`
+    Timestamp  time.Time `json:"timestamp"`
+}
+```
+
+`change_type` is `created`, `modified` or `deleted`.
+
+### AI Context
+
+What `gorev_context` reads and writes. The [AI Context Management guide](../guides/features/ai-context-management.md)
+shows how to use it.
+
+```go
+type AIInteraction struct {
+    ID         string    `json:"id"`
+    GorevID    string    `json:"gorev_id"`
+    ActionType string    `json:"action_type"`
+    Context    string    `json:"context,omitempty"`
+    Timestamp  time.Time `json:"timestamp"`
+}
+
+type AIContext struct {
+    ActiveTaskID string                 `json:"active_task_id,omitempty"`
+    RecentTasks  []string               `json:"recent_tasks"`
+    SessionData  map[string]interface{} `json:"session_data"`
+    LastUpdated  time.Time              `json:"last_updated"`
+}
+```
+
+- `AIInteraction` is one thing an assistant did to a task: `viewed`, `created`, `updated`, `completed`,
+  `set_active` or `bulk_operation`, with the context as JSON text.
+- `AIContext` holds the active task and the ten most recent task IDs of a workspace. The workspace holds
+  one row.
+
+The summary of the `summary` action is built from them:
+
+```go
+type AIContextSummary struct {
+    ActiveTask     *Gorev   `json:"active_task,omitempty"`
+    RecentTasks    []*Gorev `json:"recent_tasks"`
+    WorkingProject *Proje   `json:"working_project,omitempty"`
+    SessionSummary struct {
+        Created   int `json:"created"`
+        Updated   int `json:"updated"`
+        Completed int `json:"completed"`
+    } `json:"session_summary"`
+    NextPriorities []*Gorev `json:"next_priorities"`
+    Blockers       []*Gorev `json:"blockers"`
+}
+```
+
+`session_summary` counts the interactions of the last 50; `next_priorities` holds at most five
+`beklemede` tasks of `yuksek` priority and `blockers` at most five `beklemede` tasks that wait for a task
+that is not completed.
 
 ## MCP Protocol
 
-### Available Tools
+### Transport
 
-Gorev provides 25+ MCP tools for comprehensive task management:
-
-#### Core Task Management
-
-- `gorev_template_olustur` - Create task from template
-- `gorev_listele` - List tasks with filtering
-- `gorev_detay` - Get task details
-- `gorev_guncelle` - Update task properties
-- `gorev_sil` - Delete task
-- `gorev_durum_degistir` - Change task status
-
-#### Project Management
-
-- `proje_olustur` - Create new project
-- `proje_listele` - List projects
-- `aktif_proje` - Manage the active project (set, get, clear)
-- `proje_detay` - Get project details
-
-#### Advanced Features
-
-- `gorev_etiket_ekle` - Add tags to task
-- `gorev_etiket_kaldir` - Remove tags from task
-- `gorev_son_tarih` - Set due date
-- `gorev_bagimliligi_ekle` - Add task dependency
-- `gorev_alt_olustur` - Create subtask
-- `gorev_ust_degistir` - Change parent task
-
-#### Search and Filtering
-
-- `gorev_ara` - Search tasks
-- `etiket_listele` - List all tags
-- `gorev_oncelik_filtrele` - Filter by priority
-- `gorev_durum_filtrele` - Filter by status
-
-#### Templates and AI
-
-- `template_listele` - List available templates
-- `template_detay` - Get template details
-- `ai_context_yonetici` - AI context management (v0.9.0+)
-
-### Tool Schema Example
-
-```json
-{
-  "name": "gorev_template_olustur",
-  "description": "Create a new task using a template",
-  "inputSchema": {
-    "type": "object",
-    "properties": {
-      "template": {
-        "type": "string",
-        "description": "Template name (bug-report, feature, task, meeting, research)"
-      },
-      "title": {
-        "type": "string",
-        "description": "task title"
-      },
-      "priority": {
-        "type": "string",
-        "description": "Priority level (low, medium, high)",
-        "enum": ["low", "medium", "high"]
-      },
-      "due_date": {
-        "type": "string",
-        "description": "Due date in YYYY-MM-DD format"
-      },
-      "tags": {
-        "type": "string",
-        "description": "Comma-separated tags"
-      }
-    },
-    "required": ["template", "title"]
-  }
-}
-```
+The MCP server speaks on stdio. `gorev serve` starts it together with the REST API and the Web UI. With
+the daemon, a client starts `gorev mcp-proxy` instead: the proxy finds the daemon or starts it, registers
+the workspace of the current directory, and forwards the MCP messages to the daemon over HTTP
+(`POST /api/v1/mcp/:tool`). Several clients can connect to one daemon this way. The
+[Daemon Architecture](../architecture/daemon-architecture.md) describes the mechanism.
 
 ### Response Format
 
-All MCP tools return responses in this format:
+Every tool answers with text in the `content` of the result:
 
 ```json
 {
   "content": [
     {
       "type": "text",
-      "text": "✅ Task created successfully: Fix login bug (#42)"
+      "text": "✓ gorev updated: 550e8400-e29b-41d4-a716-446655440000"
     }
   ]
 }
 ```
 
-## CLI Commands
+No tool returns structured content. An assistant reads the text.
 
-### Server Management
+### The 27 Tools
+
+The registry (`gorev-mcpserver/internal/mcp/tool_registry.go`) defines these tools, and only these:
+
+- Core: `gorev_listele`, `gorev_detay`, `gorev_guncelle`, `gorev_duzenle`, `gorev_sil`, `template_listele`,
+  `templateden_gorev_olustur`, `proje_listele`, `proje_olustur`, `proje_gorevleri`,
+  `gorev_bagimlilik_ekle`
+- Unified, one tool per group of actions: `aktif_proje`, `gorev_bulk`, `gorev_hierarchy`,
+  `gorev_filter_profile`, `gorev_ide`, `gorev_context`, `gorev_search`
+- File watcher: `gorev_file_watch_add`, `gorev_file_watch_remove`, `gorev_file_watch_list`,
+  `gorev_file_watch_stats`
+- Special: `ozet_goster`, `gorev_suggestions`, `gorev_export`, `gorev_import`, `gorev_ai`
+
+The parameters, the values, the answers and the errors of each tool are in the
+[MCP Tools Reference](MCP_TOOLS_REFERENCE.md). A client whose configuration names the tools it may call
+without asking, as Kilo Code does with `alwaysAllow`, has to name them the way this list does: a name
+the registry does not have lets the client call nothing. The
+[MCP Configuration Examples](../guides/mcp-config-examples.md) show such a list.
+
+## Command Line
+
+`gorev` is a Cobra command line; `npx @mehmetsenol/gorev-mcp-server` runs the same binary. Every command
+takes `--lang tr|en`, see [Internationalization](#internationalization).
+
+### Server and Daemon
 
 ```bash
-# Start MCP server
-gorev serve [--port PORT] [--debug] [--config PATH]
+# The MCP server on stdio, with the REST API and the Web UI on port 5082
+gorev serve [--debug] [--api-port 5082] [--no-api] [--mode local|centralized] [--db-path PATH]
 
-# Server with custom configuration
-gorev serve --port 8080 --debug --config ./custom-config.json
+# The daemon alone: the REST API and the Web UI, no stdio
+gorev daemon [--port 5082] [--detach] [--mode local|centralized] [--db-path PATH]
+gorev daemon-status
+gorev daemon-stop
+
+# The MCP proxy: stdio for a client, forwarded to the daemon
+gorev mcp-proxy [--debug]
 ```
 
-### Task Operations
+- `--debug` of `serve` logs what the server does; the daemon writes its log to the terminal it runs in,
+  or nowhere when it is detached with `--detach`.
+- `--mode local` keeps a database per workspace (`.gorev/gorev.db`); `--mode centralized` keeps one
+  database for every workspace, at `--db-path` or `/data/gorev.db`. The environment variables
+  `GOREV_MODE` and `GOREV_DB_PATH` say the same.
+- `daemon` takes the same `--port` as `serve` does with `--api-port`.
+
+### Database and Templates
 
 ```bash
-# List tasks
-gorev task list [--status STATUS] [--priority PRIORITY] [--project PROJECT]
-
-# Create task
-gorev task create --title "Task title" [--description "Description"]
-
-# Show task details
-gorev task show <ID>
-
-# Update task
-gorev task update <ID> --status completed
+gorev init [--global]          # Create .gorev/gorev.db in the current directory, or ~/.gorev/gorev.db
+gorev template list [kategori]
+gorev template show <template-id-or-alias>
+gorev template init            # Create the default templates that are missing
+gorev template aliases
+gorev seed-test-data [--lang tr|en] [--minimal] [--force]
 ```
 
-### Project Operations
+### Calling Tools from the Command Line
 
 ```bash
-# List projects
-gorev project list
+# The tools the registry defines, with their parameters
+gorev mcp list
 
-# Create project
-gorev project create --name "Project name" [--description "Description"]
+# Call a tool: key=value pairs, a JSON value is taken as JSON; a single JSON object is taken as a whole
+gorev mcp call <tool> [param=value...] [--json] [--debug]
+gorev mcp call gorev_search mode=advanced 'filters={"durum":"beklemede","oncelik":"yuksek"}'
+gorev mcp call templateden_gorev_olustur template_id=bug 'values={"title":"Login button","module":"auth"}'
 
-# Set active project
-gorev project active <ID>
+# Shortcuts
+gorev mcp list-tasks [--all-projects] [--status STATUS] [--limit 50] [--offset 0]
+gorev mcp create-task --template=<template-id-or-alias> [--title T] [--description D] [--priority P] [--project ID]
+gorev mcp task-detail <task-id>
+gorev mcp projects
 ```
 
-### Utility Commands
+The shortcuts `list-tasks` and `create-task` were written before the parameter names moved to English:
+`list-tasks` hands its status and project flags to `gorev_listele` under the names `durum` and
+`tum_projeler`, which the tool does not read, so the flags have no effect; `create-task` hands the
+values to `templateden_gorev_olustur` under the names `baslik`, `aciklama`, `oncelik` and `proje_id`,
+which no template field carries, so the tool answers that the required fields are missing. The `call`
+form above works for both.
+
+### IDE Extensions
 
 ```bash
-# Show version
+gorev ide detect
+gorev ide install [vscode|cursor|windsurf|all]
+gorev ide uninstall <vscode|cursor|windsurf>
+gorev ide status
+gorev ide update [vscode|cursor|windsurf|all]
+gorev ide config
+gorev ide config set <key> <value>
+```
+
+`config set` takes `auto_install`, `auto_update` and `disable_prompts` with `true` or `false`, and
+`check_interval` with a duration such as `24h`. The commands do what the actions of `gorev_ide` do; the
+latest release is asked of GitHub.
+
+### Version
+
+```bash
 gorev version
-
-# Show help
-gorev help
-
-# Health check
-gorev serve --test
-```
-
-## Database Schema
-
-### Tables
-
-**gorevler** (tasks)
-
-```sql
-CREATE TABLE gorevler (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    baslik TEXT NOT NULL,
-    aciklama TEXT DEFAULT '',
-    durum TEXT DEFAULT 'beklemede',
-    oncelik TEXT DEFAULT 'orta',
-    proje_id INTEGER REFERENCES projeler(id),
-    ust_gorev_id INTEGER REFERENCES gorevler(id),
-    olusturma_tarih DATETIME DEFAULT CURRENT_TIMESTAMP,
-    guncelleme_tarih DATETIME DEFAULT CURRENT_TIMESTAMP,
-    son_tarih DATETIME,
-    tamamlanma_yuzdesi INTEGER DEFAULT 0
-);
-```
-
-**projeler** (projects)
-
-```sql
-CREATE TABLE projeler (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    isim TEXT NOT NULL UNIQUE,
-    tanim TEXT DEFAULT '',
-    olusturma_tarih DATETIME DEFAULT CURRENT_TIMESTAMP,
-    guncelleme_tarih DATETIME DEFAULT CURRENT_TIMESTAMP,
-    aktif_mi BOOLEAN DEFAULT 0
-);
-```
-
-**gorev_etiketler** (task tags)
-
-```sql
-CREATE TABLE gorev_etiketler (
-    gorev_id INTEGER REFERENCES gorevler(id),
-    etiket TEXT NOT NULL,
-    PRIMARY KEY (gorev_id, etiket)
-);
-```
-
-**gorev_templates** (task templates)
-
-```sql
-CREATE TABLE gorev_templates (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    isim TEXT NOT NULL UNIQUE,
-    tanim TEXT DEFAULT '',
-    varsayilan_baslik TEXT DEFAULT '',
-    aciklama_template TEXT DEFAULT '',
-    kategori TEXT DEFAULT 'general',
-    aktif BOOLEAN DEFAULT 1,
-    olusturma_tarih DATETIME DEFAULT CURRENT_TIMESTAMP
-);
-```
-
-### Indexes
-
-```sql
--- Task indexes for performance
-CREATE INDEX idx_gorevler_durum ON gorevler(durum);
-CREATE INDEX idx_gorevler_oncelik ON gorevler(oncelik);
-CREATE INDEX idx_gorevler_proje_id ON gorevler(proje_id);
-CREATE INDEX idx_gorevler_son_tarih ON gorevler(son_tarih);
-
--- Tag indexes
-CREATE INDEX idx_gorev_etiketler_etiket ON gorev_etiketler(etiket);
-```
-
-## Error Handling
-
-### Error Types
-
-```go
-type APIError struct {
-    Code    int    `json:"code"`
-    Message string `json:"message"`
-    Details string `json:"details,omitempty"`
-}
-```
-
-### Common Error Codes
-
-| Code | Description |
-|------|-------------|
-| 400 | Bad Request - Invalid parameters |
-| 404 | Not Found - Resource doesn't exist |
-| 409 | Conflict - Duplicate resource |
-| 422 | Validation Error - Data validation failed |
-| 500 | Internal Server Error - Unexpected error |
-
-### Example Error Response
-
-```json
-{
-  "content": [
-    {
-      "type": "text", 
-      "text": "❌ Error: Task not found (ID: 999)"
-    }
-  ]
-}
 ```
 
 ## Configuration
 
 ### Environment Variables
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `GOREV_DATA_DIR` | Data directory path | `~/.gorev` |
-| `GOREV_PORT` | Server port | `8080` |
-| `GOREV_LOG_LEVEL` | Log level (debug, info, warn, error) | `info` |
-| `GOREV_LANG` | Language (tr, en) | `tr` |
-| `GOREV_DB_PATH` | Database file path | `${GOREV_DATA_DIR}/gorev.db` |
+| Variable                   | Read by                                 | Default   | Values                            |
+|----------------------------|-----------------------------------------|-----------|-----------------------------------|
+| `GOREV_LANG`               | the server, every command               | `tr`      | `en`, `tr`                        |
+| `GOREV_DB_PATH`            | `serve`, `daemon`, the commands that open the database |     | a path to a database file         |
+| `GOREV_ROOT`               | the database lookup                     |           | a directory holding `gorev.db`    |
+| `GOREV_MODE`               | `serve`, `daemon`                       | `local`   | `local`, `centralized`            |
+| `GOREV_WORKSPACE_ID`       | `serve` in centralized mode             | `default` | a workspace ID                    |
+| `GOREV_MCP_CONNECTION_MODE`| `mcp-proxy`                             | `auto`    | `auto`, `local`, `docker`, `remote` |
+| `GOREV_API_HOST`           | `mcp-proxy` in remote mode              | `localhost` | a host                          |
+| `GOREV_API_PORT`           | `mcp-proxy` in remote mode              | `5082`    | a port                            |
+| `GOREV_DOCKER_COMPOSE_FILE`| `mcp-proxy` in docker mode              | `./docker-compose.yml` | a path to a compose file |
+| `GOREV_SERVER_PATH`         | `mcp-proxy` in local mode               | `gorev`   | the path to the `gorev` binary    |
 
-### Configuration File
+The database is looked for in this order, and the first one found is used: the file `GOREV_DB_PATH`
+names; `.gorev/gorev.db` in the current directory and in its parents up to three levels up;
+`~/.gorev/gorev.db`; `gorev.db` under `GOREV_ROOT` when it is set, then next to the binary and in a few
+directories above it. When none exists, a new database is created under `GOREV_ROOT`, in the project
+root the binary sits in, or in the current directory.
 
-Example `gorev.json`:
+`mcp-proxy` finds the daemon through its lock file (`~/.gorev-daemon/.lock`). Without a daemon it
+starts one the way `GOREV_MCP_CONNECTION_MODE` says: `remote` connects to `GOREV_API_HOST` and
+`GOREV_API_PORT`, `docker` runs `docker-compose` on `GOREV_DOCKER_COMPOSE_FILE`, `local` starts
+`GOREV_SERVER_PATH daemon --detach`, and `auto` tries remote when a host other than `localhost` is
+named, then docker when `docker-compose` and a compose file are there, then local.
 
-```json
-{
-  "server": {
-    "port": 8080,
-    "host": "localhost",
-    "debug": false
-  },
-  "database": {
-    "path": "./gorev.db",
-    "migrations_path": "./migrations"
-  },
-  "i18n": {
-    "default_language": "tr",
-    "supported_languages": ["tr", "en"]
-  },
-  "logging": {
-    "level": "info",
-    "format": "json",
-    "output": "stdout"
-  }
-}
-```
+### Flags and Environment
+
+A flag wins over the environment: `--mode` over `GOREV_MODE`, `--db-path` over `GOREV_DB_PATH` in
+centralized mode, `--lang` over `GOREV_LANG`. The port comes from `--api-port` and `--port` only.
 
 ## Internationalization
 
-### Supported Languages
+Every message of the tools, the command line and the templates comes in Turkish and in English. The
+language of the process is resolved once, at start, in this order:
 
-- **Turkish (tr)** - Primary language, full support
-- **English (en)** - Full translation support (v0.11.0+)
+1. the `--lang` flag of the command
+2. the `GOREV_LANG` environment variable
+3. the first two characters of the `LANG` environment variable, when they name a supported language
+4. Turkish
 
-### Language Detection Priority
-
-1. `--lang` CLI flag
-2. `GOREV_LANG` environment variable  
-3. `LANG` environment variable
-4. Turkish (default)
-
-### Usage
+The REST API can change the language of the MCP answers at run time with `POST /api/v1/language`; the
+Web UI does so. A restart sets it back to what the environment says. The templates follow the
+`Accept-Language` header of a REST request and the language of the process for the MCP tools.
 
 ```bash
-# Use English interface
 GOREV_LANG=en gorev serve
-
-# Use Turkish interface (default)
-GOREV_LANG=tr gorev serve
+gorev --lang en serve
 ```
 
-## Webhooks and Events
+## Database Schema
 
-### Event Types
+SQLite. The migrations in `gorev-mcpserver/internal/veri/migrations/` create the tables and are embedded
+in the binary; `gorev init` and the first start of the server run them. The names of the tables stay
+Turkish; the names of the columns are English since v0.17.0.
+
+### Tasks, Projects and Tags
+
+| Table               | Columns                                                                                                    |
+|---------------------|------------------------------------------------------------------------------------------------------------|
+| `gorevler`          | `id`, `title`, `description`, `status`, `priority`, `project_id`, `parent_id`, `created_at`, `updated_at`, `due_date`, `last_ai_interaction`, `estimated_hours`, `actual_hours`, `workspace_id` |
+| `projeler`          | `id`, `name`, `definition`, `created_at`, `updated_at`, `workspace_id`                                    |
+| `etiketler`         | `id`, `name`, `workspace_id`                                                                              |
+| `gorev_etiketleri`  | `task_id`, `tag_id` (primary key together)                                                                 |
+| `aktif_proje`       | `id` (always 1), `project_id`, `workspace_id`                                                              |
+| `baglantilar`       | `id`, `source_id`, `target_id`, `connection_type`, `workspace_id`                                         |
+
+The view `gorev_hiyerarsi` lists every task with its `level` below its root, through a recursive query.
+
+### Templates
+
+| Table               | Columns                                                                                                    |
+|---------------------|------------------------------------------------------------------------------------------------------------|
+| `gorev_templateleri`| `id`, `name`, `definition`, `default_title`, `description_template`, `fields` (JSON), `sample_values` (JSON), `category`, `active`, `created_at`, `updated_at`, `alias`, `language_code`, `base_template_id`, `workspace_id` |
+
+### Search
+
+| Table             | Columns                                                                                                      |
+|-------------------|--------------------------------------------------------------------------------------------------------------|
+| `gorevler_fts`    | FTS5 virtual table: `task_id`, `title`, `description`, `tags`; triggers keep it in step with `gorevler` and `gorev_etiketleri` |
+| `gorevler_search` | `id`, `title`, `description`, `tags`, `project_name`, `search_text`, `created_at`; created by the same migration and read by nothing |
+| `filter_profiles` | `id` (integer), `name`, `description`, `filters` (JSON), `search_query`, `is_default`, `use_count`, `last_used_at`, `created_at`, `updated_at`, `workspace_id` |
+| `search_history`  | `id` (integer), `query`, `filters` (JSON), `result_count`, `execution_time_ms`, `created_at`, `workspace_id` |
+
+`gorev_search` in the advanced mode and the nlp mode query `gorevler_fts`. `gorev_filter_profile` stores
+its profiles in `filter_profiles` and `gorev_search` in the history mode reads `search_history`.
+
+### AI Context and AI Providers
+
+| Table                 | Columns                                                                                                      |
+|-----------------------|--------------------------------------------------------------------------------------------------------------|
+| `ai_interactions`     | `id` (integer), `task_id`, `action_type`, `context`, `timestamp`, `workspace_id`                             |
+| `ai_context`          | `id` (always 1), `active_task_id`, `recent_tasks` (JSON), `session_data` (JSON), `last_updated`, `workspace_id` |
+| `ai_providers`        | `id`, `project_id`, `provider`, `api_key_encrypted`, `model`, `temperature`, `max_tokens`, `created_at`, `updated_at`, `workspace_id` |
+| `ai_models`           | `id`, `provider`, `model_id`, `model_name`, `context_window`, `input_price`, `output_price`, `cached_at` |
+| `ai_operations`       | `id`, `project_id`, `operation`, `provider`, `model`, `input_tokens`, `output_tokens`, `total_cost`, `duration_ms`, `success`, `error_message`, `created_at`, `workspace_id` |
+| `ai_prompt_templates` | `id`, `operation`, `language_code`, `template_name`, `system_prompt`, `user_prompt_template`, `variables`, `active`, `created_at`, `updated_at` |
+
+`ai_context` holds one row per workspace; `action_type` is one of `viewed`, `created`, `updated`,
+`completed`, `set_active` and `bulk_operation`. `ai_providers` is what `gorev_ai` configures.
+
+### File Watcher
+
+| Table                | Columns                                                                                                      |
+|----------------------|--------------------------------------------------------------------------------------------------------------|
+| `task_file_paths`    | `id` (integer), `task_id`, `file_path`, `created_at`, `updated_at`; `task_id` and `file_path` are unique together |
+| `file_watcher_config`| `id` (always 1), `enabled`, `watched_extensions` (JSON), `ignore_patterns` (JSON), `auto_update_status`, `debounce_duration_ms`, `max_file_size_bytes`, `created_at`, `updated_at` |
+
+## WebSocket Events
+
+The daemon and `gorev serve` accept WebSocket connections on `/ws`. Every change to a task, a project
+or a template is broadcast to the clients of its workspace as one JSON object:
 
 ```go
-type Event struct {
-    Type      string      `json:"type"`
-    Timestamp time.Time   `json:"timestamp"`
-    Data      interface{} `json:"data"`
+type ChangeEvent struct {
+    Type        string                 `json:"type"`
+    WorkspaceID string                 `json:"workspace_id"`
+    EntityID    string                 `json:"entity_id,omitempty"`
+    EntityType  string                 `json:"entity_type,omitempty"`
+    Action      string                 `json:"action,omitempty"`
+    Data        map[string]interface{} `json:"data,omitempty"`
+    Timestamp   int64                  `json:"timestamp"`
 }
 ```
 
-**Available Events:**
+The types are `task_created`, `task_updated`, `task_deleted`, `project_created`, `project_updated`,
+`project_deleted`, `template_changed` and `workspace_sync`. `timestamp` is Unix seconds. The feature is
+experimental; `GET /api/v1/ws/stats` says how many clients are connected.
 
-- `task.created`
-- `task.updated`
-- `task.deleted`
-- `task.status_changed`
-- `project.created`
-- `project.updated`
+## Error Handling
 
-### Webhook Configuration
+### MCP Tools
 
-```json
-{
-  "webhooks": {
-    "enabled": true,
-    "endpoints": [
-      {
-        "url": "https://example.com/webhook",
-        "events": ["task.created", "task.completed"],
-        "secret": "webhook-secret"
-      }
-    ]
-  }
-}
-```
-
-## Performance Considerations
-
-### Database Optimization
-
-- SQLite with WAL mode for better concurrency
-- Proper indexing on frequently queried fields
-- Connection pooling for multiple requests
-- Regular VACUUM operations for maintenance
-
-### Memory Usage
-
-- Lazy loading of subtasks and relations
-- Pagination for large result sets
-- Configurable cache sizes
-- Efficient JSON serialization
-
-### Scaling
-
-- Single binary deployment
-- Horizontal scaling via load balancer
-- Database replication support
-- Stateless server design
-
-## Practical Examples
-
-### Example 1: Creating a Bug Report Task
-
-**Using MCP Tool:**
+A tool that cannot do what was asked answers with a result whose `isError` is `true` and whose text says
+what went wrong, in the language of the process. Nothing is stored for a refused call.
 
 ```json
 {
-  "name": "templateden_gorev_olustur",
-  "arguments": {
-    "template_id": "bug-report-template-id",
-    "degerler": {
-      "baslik": "Login button not responding",
-      "aciklama": "Users report that clicking the login button does nothing",
-      "modul": "authentication",
-      "ortam": "production",
-      "adimlar": "1. Navigate to login page\n2. Enter credentials\n3. Click login button",
-      "beklenen": "User should be redirected to dashboard",
-      "mevcut": "Nothing happens, button doesn't respond",
-      "oncelik": "yuksek",
-      "etiketler": "bug,urgent,auth"
+  "content": [
+    {
+      "type": "text",
+      "text": "❌ Error: task with ID no-such-task not found"
     }
-  }
+  ],
+  "isError": true
 }
 ```
 
-**Response:**
-
-```json
-{
-  "content": [{
-    "type": "text",
-    "text": "✓ Template kullanılarak görev oluşturuldu: 🐛 [authentication] Login button not responding (ID: abc-123)"
-  }]
-}
-```
-
-### Example 2: Listing High Priority Tasks
-
-**Using MCP Tool:**
-
-```json
-{
-  "name": "gorev_listele",
-  "arguments": {
-    "durum": "devam_ediyor",
-    "sirala": "son_tarih_asc"
-  }
-}
-```
-
-**Using Advanced Search:**
-
-```json
-{
-  "name": "gorev_search_advanced",
-  "arguments": {
-    "filters": {
-      "oncelik": "yuksek",
-      "durum": ["beklemede", "devam_ediyor"]
-    },
-    "sort_by": "due_date",
-    "max_results": 10
-  }
-}
-```
-
-### Example 3: Project Workflow
-
-**Step 1: Create Project**
-
-```json
-{
-  "name": "proje_olustur",
-  "arguments": {
-    "isim": "Mobile App v2.0",
-    "tanim": "React Native cross-platform mobile application with offline support"
-  }
-}
-```
-
-**Step 2: Set as Active Project**
-
-```json
-{
-  "name": "aktif_proje_ayarla",
-  "arguments": {
-    "proje_id": "project-id-from-step-1"
-  }
-}
-```
-
-**Step 3: Create Tasks in Project**
-
-```json
-{
-  "name": "templateden_gorev_olustur",
-  "arguments": {
-    "template_id": "feature-template-id",
-    "degerler": {
-      "baslik": "Implement offline mode",
-      "aciklama": "Add offline data synchronization",
-      "oncelik": "yuksek"
-    }
-  }
-}
-```
-
-### Example 4: Task Hierarchy with Subtasks
-
-**Create Parent Task:**
-
-```json
-{
-  "name": "templateden_gorev_olustur",
-  "arguments": {
-    "template_id": "feature-template-id",
-    "degerler": {
-      "baslik": "User Authentication System",
-      "aciklama": "Complete authentication implementation"
-    }
-  }
-}
-```
-
-**Create Subtasks:**
-
-```json
-{
-  "name": "gorev_altgorev_olustur",
-  "arguments": {
-    "parent_id": "parent-task-id",
-    "baslik": "Implement JWT token generation",
-    "oncelik": "yuksek"
-  }
-}
-```
-
-```json
-{
-  "name": "gorev_altgorev_olustur",
-  "arguments": {
-    "parent_id": "parent-task-id",
-    "baslik": "Add refresh token mechanism",
-    "oncelik": "orta"
-  }
-}
-```
-
-**View Hierarchy:**
-
-```json
-{
-  "name": "gorev_hiyerarsi_goster",
-  "arguments": {
-    "gorev_id": "parent-task-id"
-  }
-}
-```
-
-### Example 5: Export and Backup
-
-**Export All Data:**
-
-```json
-{
-  "name": "gorev_export",
-  "arguments": {
-    "output_path": "/backup/gorev-backup-2025-10-04.json",
-    "format": "json",
-    "include_completed": true,
-    "include_dependencies": true
-  }
-}
-```
-
-**Export Specific Project:**
-
-```json
-{
-  "name": "gorev_export",
-  "arguments": {
-    "output_path": "/backup/mobile-app-project.json",
-    "format": "json",
-    "project_filter": ["mobile-app-project-id"]
-  }
-}
-```
-
-### Example 6: AI Context Management
-
-**Set Active Task for AI Session:**
-
-```json
-{
-  "name": "gorev_set_active",
-  "arguments": {
-    "task_id": "current-working-task-id"
-  }
-}
-```
-
-**Get AI Context Summary:**
-
-```json
-{
-  "name": "gorev_context_summary",
-  "arguments": {}
-}
-```
-
-**Natural Language Query:**
-
-```json
-{
-  "name": "gorev_nlp_query",
-  "arguments": {
-    "query": "show me all high priority bugs due this week"
-  }
-}
-```
-
-### Example 7: Batch Operations
-
-**Update Multiple Tasks:**
-
-```json
-{
-  "name": "gorev_batch_update",
-  "arguments": {
-    "updates": [
-      {
-        "id": "task-1",
-        "durum": "tamamlandi"
-      },
-      {
-        "id": "task-2",
-        "durum": "devam_ediyor",
-        "oncelik": "yuksek"
-      },
-      {
-        "id": "task-3",
-        "son_tarih": "2025-10-15"
-      }
-    ]
-  }
-}
-```
-
-### Example 8: Filter Profiles
-
-**Save Search Profile:**
-
-```json
-{
-  "name": "gorev_filter_profile_save",
-  "arguments": {
-    "name": "High Priority Active",
-    "description": "All high priority tasks in progress",
-    "filters": {
-      "oncelik": "yuksek",
-      "durum": "devam_ediyor"
-    }
-  }
-}
-```
-
-**Load and Use Profile:**
-
-```json
-{
-  "name": "gorev_filter_profile_load",
-  "arguments": {
-    "profile_name": "High Priority Active"
-  }
-}
-```
-
-### Example 9: File Watching
-
-**Add File to Task:**
-
-```json
-{
-  "name": "gorev_file_watch_add",
-  "arguments": {
-    "task_id": "feature-task-id",
-    "file_path": "/src/components/Authentication.tsx"
-  }
-}
-```
-
-**List Watched Files:**
-
-```json
-{
-  "name": "gorev_file_watch_list",
-  "arguments": {
-    "task_id": "feature-task-id"
-  }
-}
-```
-
-### Example 10: REST API Integration
-
-**Using REST API (v0.16.0+):**
-
-```bash
-# Get all tasks
-curl http://localhost:5082/api/tasks
-
-# Get specific task
-curl http://localhost:5082/api/tasks/123
-
-# Create new task
-curl -X POST http://localhost:5082/api/tasks \
-  -H "Content-Type: application/json" \
-  -d '{
-    "baslik": "New task",
-    "aciklama": "Task description",
-    "oncelik": "yuksek"
-  }'
-
-# Update task
-curl -X PUT http://localhost:5082/api/tasks/123 \
-  -H "Content-Type: application/json" \
-  -d '{
-    "durum": "tamamlandi"
-  }'
-
-# Delete task
-curl -X DELETE http://localhost:5082/api/tasks/123
-```
-
-## Best Practices
-
-### 1. Task Organization
-
-- Use **projects** to group related tasks
-- Set **active project** when working on specific initiatives
-- Use **subtasks** for breaking down complex tasks
-- Apply consistent **tagging** for easy filtering
-
-### 2. Template Usage
-
-- Always use templates for structured task creation (mandatory v0.10.0+)
-- Create custom templates for recurring workflows
-- Use template fields to enforce data consistency
-
-### 3. Performance Optimization
-
-- Use **pagination** (limit/offset) for large task lists
-- Apply **filters** to reduce result sets
-- Save **filter profiles** for frequently used searches
-- Use **batch operations** for multiple updates
-
-### 4. Data Management
-
-- Regular **exports** for backup
-- Use **dry_run** mode before imports
-- Map projects carefully during import
-- Keep **file watches** for automatic status updates
-
-### 5. AI Integration
-
-- Set **active task** for focused AI assistance
-- Use **NLP queries** for natural language searches
-- Leverage **context summary** for session overview
-- Track **recent tasks** for quick access
-
-## Common Patterns
-
-### Pattern 1: Sprint Planning
-
-```javascript
-// 1. Create sprint project
-const sprint = await createProject("Sprint 42", "Oct 2025 Sprint");
-
-// 2. Set as active
-await setActiveProject(sprint.id);
-
-// 3. Import tasks from backlog
-await importTasks("backlog-export.json");
-
-// 4. Create sprint goals
-await createTaskFromTemplate("feature", {
-  baslik: "Implement user dashboard",
-  oncelik: "yuksek"
-});
-```
-
-### Pattern 2: Bug Triage
-
-```javascript
-// 1. Search for new bugs
-const bugs = await searchAdvanced({
-  filters: { etiket: "bug", durum: "beklemede" }
-});
-
-// 2. Batch prioritize
-await batchUpdate(bugs.map(bug => ({
-  id: bug.id,
-  oncelik: calculatePriority(bug)
-})));
-
-// 3. Assign to projects
-for (const bug of bugs) {
-  await updateTask(bug.id, {
-    proje_id: determineProject(bug)
-  });
-}
-```
-
-### Pattern 3: Daily Standup
-
-```javascript
-// 1. Get context summary
-const summary = await getContextSummary();
-
-// 2. List active tasks
-const active = await listTasks({
-  durum: "devam_ediyor",
-  limit: 5
-});
-
-// 3. Check blockers
-const blocked = await searchAdvanced({
-  filters: { etiket: "blocked" }
-});
-```
+The mistakes a caller makes are the same everywhere: a parameter that is missing or empty, a value that
+is not one of the allowed ones, a task, a project, a template or a profile the workspace does not have,
+a link that would make a task wait for itself or close a circle. The reference of each tool names its
+errors.
+
+### REST API
+
+The handlers answer `400` for a request that cannot be served, `404` when there is no resource with
+that ID or no such route, `405` when the route exists but not for that method, `500` when the server
+failed and `501` for `POST /api/v1/tasks`, which is not implemented. The body is
+`{ "error": true, "message": "..." }`. The [REST API Reference](rest-api-reference.md) lists the error of
+every route.
 
 ---
 
 **See Also:**
 
-- [MCP Tools Reference](MCP_TOOLS_REFERENCE.md) - Complete tool documentation
-- [REST API Reference](rest-api-reference.md) - HTTP API endpoints
-- [Usage Guide](../guides/user/usage.md) - User guide and tutorials
-
----
-
-*This API reference was created with assistance from Claude (Anthropic)*
+- [MCP Tools Reference](MCP_TOOLS_REFERENCE.md): the 27 tools with their parameters
+- [REST API Reference](rest-api-reference.md): the 37 routes with their JSON
+- [MCP Configuration Examples](../guides/mcp-config-examples.md): connecting an assistant
+- [Daemon Architecture](../architecture/daemon-architecture.md): lock file, proxy, clients

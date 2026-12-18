@@ -1,497 +1,605 @@
-# API Referans Dokümantasyonu
+# API Referansı
 
-**Version:** v0.15.24
-**Last Updated:** 28 September 2025
-**Status:** Production Ready
+**Son Güncelleme:** 18 Aralık 2026
+**Geçerli Olduğu Sürüm:** v0.18.0
 
----
+Gorev sunucusunun veri modelleri, komut satırı, yapılandırması, çok dilli desteği ve veritabanı. Veri
+modellerini kullanan iki arayüz ayrı belgelenmiştir; bu sayfa onları tekrarlamaz:
 
-## 📋 İçindekiler
+- 27 MCP aracı, her aracın parametreleriyle, [İngilizce MCP araçları referansında](MCP_TOOLS_REFERENCE.md)
+- 37 REST rotası, her yanıtın JSON'uyla, [REST API referansında](rest-api-reference.md) (İngilizce)
 
-- [Genel Bakış](#-genel-bakış)
-- [Authentication & Setup](#-authentication--setup)
-- [MCP Tools Reference](#%EF%B8%8F-mcp-tools-reference)
-- [Error Handling](#-error-handling)
-- [Response Formats](#-response-formats)
-- [Rate Limiting](#-rate-limiting)
-- [Best Practices](#best-practices)
+## İçindekiler
 
-## 🔍 Genel Bakış
+- [Genel Bakış](#genel-bakış)
+- [Veri Modelleri](#veri-modelleri)
+- [MCP Protokolü](#mcp-protokolü)
+- [Komut Satırı](#komut-satırı)
+- [Yapılandırma](#yapılandırma)
+- [Çok Dillilik](#çok-dillilik)
+- [Veritabanı Şeması](#veritabanı-şeması)
+- [WebSocket Olayları](#websocket-olayları)
+- [Hata Yönetimi](#hata-yönetimi)
 
-Gorev MCP Server, Model Context Protocol (MCP) standardını kullanarak AI asistanlarına kapsamlı görev yönetimi
-yetenekleri sağlar. Server 41+ aktif MCP tool ile zengin bir API sunar.
+## Genel Bakış
 
-### Desteklenen Protokoller
+Gorev, Model Context Protocol (MCP) standardını kullanarak AI asistanlarına görev yönetimi sunan bir
+sunucudur. İki arayüzü vardır:
 
-- **MCP Version:** 2024-11-05
-- **Transport:** stdio, HTTP
-- **Authentication:** Environment-based
-- **Data Format:** JSON
+- **MCP (stdio):** AI asistanları araçları stdio üzerinden çağırır. `gorev serve` sunucuyu başlatır;
+  arka plan süreci (daemon) ile çalışan istemciler `gorev mcp-proxy` üzerinden bağlanır.
+- **REST (HTTP):** Web arayüzü ve VS Code uzantısı `http://localhost:5082/api/v1` altındaki 37 rotayı
+  kullanır; başka bir uygulama da kullanabilir. Kimlik doğrulaması yoktur, sunucu yerel kullanım içindir.
 
-### Server Endpoint
+Sunucu, kayıt defterinin tanımladığı 27 aracı sunar (bkz. [MCP Protokolü](#mcp-protokolü)). Eski
+belgelerde anılan 41 araç, v0.16.0 ile gelen araç birleştirmesinde 27 araca indi; parametre adları
+v0.17.0'da İngilizceye çevrildi. Bu belge bugünkü adları anlatır.
+
+## Veri Modelleri
+
+`gorev` paketindeki (`gorev-mcpserver/internal/gorev/modeller.go` ve `ai_context_yonetici.go`)
+yapıların (struct) JSON'daki adlarıyla listesi. REST API yanıtları bu adları kullanır; MCP araçları aynı
+veriyi metin olarak biçimlendirir.
+
+- Durum değerleri `beklemede`, `devam_ediyor`, `tamamlandi` ve `iptal`.
+- Öncelik değerleri `dusuk`, `orta` ve `yuksek`.
+- Zaman damgaları RFC 3339, tarihler `YYYY-MM-DD`.
+- ID'ler UUID dizeleridir. Bir görev tam ID'siyle ya da, başka hiçbir görevle paylaşmıyorsa, ilk sekiz
+  karakteriyle adlandırılır.
+- JSON'un üç yeri VS Code uzantısı okuduğu için Türkçe adını korur: görevin `proje_id` ve `proje_name`
+  alanları, görevin `bagimliliklar` listesi ve hiyerarşinin `gorev` anahtarı.
+
+### Görev (Gorev)
+
+```go
+type Gorev struct {
+    ID          string     `json:"id"`
+    Title       string     `json:"title"`
+    Description string     `json:"description"`
+    Status      string     `json:"status"`
+    Priority    string     `json:"priority"`
+    ProjeID     string     `json:"proje_id,omitempty"`
+    ProjeName   string     `json:"proje_name,omitempty"`
+    ParentID    string     `json:"parent_id,omitempty"`
+    WorkspaceID string     `json:"workspace_id,omitempty"`
+    CreatedAt   time.Time  `json:"created_at"`
+    UpdatedAt   time.Time  `json:"updated_at"`
+    DueDate     *time.Time `json:"due_date,omitempty"`
+    Tags        []*Etiket  `json:"tags,omitempty"`
+    Subtasks    []*Gorev   `json:"subtasks,omitempty"`
+    Level       int        `json:"level,omitempty"`
+    DependencyCount            int            `json:"dependency_count"`
+    UncompletedDependencyCount int            `json:"uncompleted_dependency_count"`
+    DependentOnThisCount       int            `json:"dependent_on_this_count"`
+    Bagimliliklar              []Bagimlilik   `json:"bagimliliklar,omitempty"`
+}
+```
+
+| JSON alanı                     | Tip    | Açıklama                                                         |
+|--------------------------------|--------|------------------------------------------------------------------|
+| `id`                           | string | Görevin UUID'si                                                 |
+| `title`                        | string | Başlık                                                           |
+| `description`                  | string | Markdown                                                          |
+| `status`                       | string | Dört durumdan biri                                                |
+| `priority`                     | string | `dusuk`, `orta` ya da `yuksek`                                   |
+| `proje_id`                     | string | Proje; projesi yoksa verilmez                                     |
+| `proje_name`                   | string | Projenin adı; onu yükleyen okumalarda                             |
+| `parent_id`                    | string | Üst görev; kökteki görev için verilmez                            |
+| `workspace_id`                 | string | Çalışma alanı; listeleme yanıtlarında                             |
+| `created_at`, `updated_at`     | string | RFC 3339                                                          |
+| `due_date`                     | string | Son tarih yoksa verilmez                                          |
+| `tags`                         | list   | Etiketler `{ "id", "name" } olarak; etiket yoksa verilmez         |
+| `subtasks`                     | list   | Doğrudan alt görevler; onları yükleyen okumalarda                 |
+| `level`                        | number | Ağaç kuran okumalarda derinlik                                    |
+| `dependency_count`             | number | Bu görevin beklediği görevler                                     |
+| `uncompleted_dependency_count` | number | Bunlardan tamamlanmamış olanlar                                   |
+| `dependent_on_this_count`      | number | Bu görevi bekleyen görevler                                       |
+| `bagimliliklar`                | list   | Bu görevi bekleyen görevler, `Bagimlilik` olarak                  |
+
+### Bağımlılık (Bagimlilik)
+
+`bagimliliklar` listesinin bir girdisi.
+
+```go
+type Bagimlilik struct {
+    KaynakID    string `json:"kaynak_id"`
+    HedefID     string `json:"hedef_id"`
+    BaglantiTip string `json:"baglanti_tip"`
+    HedefBaslik string `json:"hedef_baslik,omitempty"`
+    HedefDurum  string `json:"hedef_durum,omitempty"`
+}
+```
+
+`hedef_id`, ayrıntısı tutulan görevi bekleyen görevdir; `kaynak_id` ise o görevdir.
+
+### Bağlantı (Baglanti)
+
+İki görev arasındaki bağlantı: kaynak görev önce yapılır, hedef görev onu bekler; tür bir ilişki
+(`related`, `iliskili`) ise yalnızca iki görevin birbiriyle ilgisi olduğunu söyler.
+
+```go
+type Baglanti struct {
+    ID             string `json:"id"`
+    SourceID       string `json:"source_id"`
+    TargetID       string `json:"target_id"`
+    ConnectionType string `json:"connection_type"`
+}
+```
+
+`GET /api/v1/tasks/:id/dependencies` rotası aynı bağlantıyı başka adlarla verir: `source_id`, `target_id`,
+`connection_type`, `source_title`, `source_status`, `target_title` ve `target_status`.
+
+### Etiket (Etiket)
+
+```go
+type Etiket struct {
+    ID   string `json:"id"`
+    Name string `json:"name"`
+}
+```
+
+### Proje (Proje)
+
+```go
+type Proje struct {
+    ID          string    `json:"id"`
+    Name        string    `json:"name"`
+    Definition  string    `json:"definition"`
+    WorkspaceID string    `json:"workspace_id,omitempty"`
+    CreatedAt   time.Time `json:"created_at"`
+    UpdatedAt   time.Time `json:"updated_at"`
+    TaskCount   int       `json:"task_count"`
+}
+```
+
+`task_count` yalnızca projelerin listesinde doldurulur.
+
+### Özet (Ozet)
+
+`ozet_goster` aracının ve `GET /api/v1/summary` rotasının sayıları.
+
+```go
+type Ozet struct {
+    TotalProjects       int `json:"total_projects"`
+    TotalTasks          int `json:"total_tasks"`
+    PendingTasks        int `json:"pending_tasks"`
+    InProgressTasks     int `json:"in_progress_tasks"`
+    CompletedTasks      int `json:"completed_tasks"`
+    HighPriorityTasks   int `json:"high_priority_tasks"`
+    MediumPriorityTasks int `json:"medium_priority_tasks"`
+    LowPriorityTasks    int `json:"low_priority_tasks"`
+}
+```
+
+### Görev Şablonu (GorevTemplate)
+
+```go
+type GorevTemplate struct {
+    ID                  string            `json:"id"`
+    Name                string            `json:"name"`
+    Definition          string            `json:"definition"`
+    Alias               string            `json:"alias"`
+    DefaultTitle        string            `json:"default_title"`
+    DescriptionTemplate string            `json:"description_template"`
+    Fields              []TemplateAlan    `json:"fields"`
+    SampleValues        map[string]string `json:"sample_values"`
+    Category            string            `json:"category"`
+    Active              bool              `json:"active"`
+    LanguageCode        string            `json:"language_code"`
+    BaseTemplateID      *string           `json:"base_template_id"`
+}
+```
+
+`fields` ve `sample_values` hiçbir zaman `null` değildir: alanları olmayan şablonda `[]` ve `{}` bulunur.
+Yerleşik şablonların her biri dil başına bir kez vardır (`language_code` `tr` ya da `en`);
+`base_template_id` sürümleri gruplar. Şablondan oluşturulan görevin başlığı ve açıklaması,
+`default_title` ve `description_template` içindeki `{{alan}}` yerine değeri konularak kurulur. Yerleşik
+şablonlar `bug`, `feature`, `debt`, `research`, `bug2`, `spike`, `performance`, `security` ve `refactor`
+takma adlarıyla çağrılır.
+
+### Şablon Alanı (TemplateAlan)
+
+```go
+type TemplateAlan struct {
+    Name     string   `json:"name"`
+    Type     string   `json:"type"`
+    Required bool     `json:"required"`
+    Default  string   `json:"default"`
+    Options  []string `json:"options,omitempty"`
+}
+```
+
+Alan adları her dilde aynıdır; `templateden_gorev_olustur` değerleri bu adlarla alır. Bir `select` alanı
+`options` içinden birini alır; `default` değeri olan alan verilmeyebilir.
+
+### Hiyerarşi (GorevHiyerarsi)
+
+```go
+type GorevHiyerarsi struct {
+    Gorev              *Gorev   `json:"gorev"`
+    ParentTasks        []*Gorev `json:"parent_tasks,omitempty"`
+    TotalSubtasks      int      `json:"total_subtasks"`
+    CompletedSubtasks  int      `json:"completed_subtasks"`
+    InProgressSubtasks int      `json:"in_progress_subtasks"`
+    PendingSubtasks    int      `json:"pending_subtasks"`
+    ProgressPercentage float64  `json:"progress_percentage"`
+}
+```
+
+`GET /api/v1/tasks/:id/hierarchy` sayaçlarla ve yüzdeyle yanıtlar; `parent_tasks` orada verilmez.
+
+### Dosya İzleme (FileWatch) ve Dosya Değişikliği (FileChange)
+
+```go
+type FileWatch struct {
+    ID        string    `json:"id"`
+    FilePath  string    `json:"file_path"`
+    TaskID    string    `json:"task_id"`
+    Active    bool      `json:"active"`
+    CreatedAt time.Time `json:"created_at"`
+    UpdatedAt time.Time `json:"updated_at"`
+}
+
+type FileChange struct {
+    ID         string    `json:"id"`
+    WatchID    string    `json:"watch_id"`
+    ChangeType string    `json:"change_type"`
+    Timestamp  time.Time `json:"timestamp"`
+}
+```
+
+`change_type` `created`, `modified` ya da `deleted` olur.
+
+### AI Bağlamı
+
+`gorev_context` aracının okuyup yazdığı veri. Nasıl kullanılacağı
+[AI bağlamı kılavuzunda](../guides/features/ai-context-management.md) (İngilizce) var.
+
+```go
+type AIInteraction struct {
+    ID         string    `json:"id"`
+    GorevID    string    `json:"gorev_id"`
+    ActionType string    `json:"action_type"`
+    Context    string    `json:"context,omitempty"`
+    Timestamp  time.Time `json:"timestamp"`
+}
+
+type AIContext struct {
+    ActiveTaskID string                 `json:"active_task_id,omitempty"`
+    RecentTasks  []string               `json:"recent_tasks"`
+    SessionData  map[string]interface{} `json:"session_data"`
+    LastUpdated  time.Time              `json:"last_updated"`
+}
+```
+
+- `AIInteraction`, bir asistanın bir göreve yaptığı tek işlemdir: `viewed`, `created`, `updated`,
+  `completed`, `set_active` ya da `bulk_operation`; `context` JSON metnidir.
+- `AIContext`, çalışma alanının aktif görevini ve en son uğraşılan on görevin ID'sini tutar. Her çalışma
+  alanının bir satırı vardır.
+
+`summary` işleminin özeti bunlardan kurulur:
+
+```go
+type AIContextSummary struct {
+    ActiveTask     *Gorev   `json:"active_task,omitempty"`
+    RecentTasks    []*Gorev `json:"recent_tasks"`
+    WorkingProject *Proje   `json:"working_project,omitempty"`
+    SessionSummary struct {
+        Created   int `json:"created"`
+        Updated   int `json:"updated"`
+        Completed int `json:"completed"`
+    } `json:"session_summary"`
+    NextPriorities []*Gorev `json:"next_priorities"`
+    Blockers       []*Gorev `json:"blockers"`
+}
+```
+
+`session_summary` son 50 etkileşimi sayar; `next_priorities` en çok beş `yuksek` öncelikli `beklemede`
+görev, `blockers` en çok beş, tamamlanmamış bir görevi bekleyen `beklemede` görev tutar.
+
+## MCP Protokolü
+
+### Taşıma (Transport)
+
+MCP sunucusu stdio üzerinden konuşur. `gorev serve` onu REST API ve Web arayüzüyle birlikte başlatır.
+Arka plan süreci (daemon) ile çalışan istemci `gorev mcp-proxy` komutunu başlatır: proxy daemon'ı bulur
+ya da başlatır, geçerli dizinin çalışma alanını kaydeder ve MCP mesajlarını HTTP üzerinden daemon'a
+aktarır (`POST /api/v1/mcp/:tool`). Böylece birden çok istemci tek daemon'a bağlanabilir. Ayrıntılar
+[Daemon Mimarisi](../architecture/daemon-architecture.md) belgesinde.
+
+### Yanıt Biçimi
+
+Her araç sonucun `content` alanında metinle yanıtlar:
+
+```json
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "✓ Gorev güncellendi: 550e8400-e29b-41d4-a716-446655440000"
+    }
+  ]
+}
+```
+
+Hiçbir araç yapılandırılmış (structured) içerik döndürmez; asistan metni okur.
+
+### 27 Araç
+
+Kayıt defteri (`gorev-mcpserver/internal/mcp/tool_registry.go`) şu araçları, yalnızca bunları tanımlar:
+
+- Temel: `gorev_listele`, `gorev_detay`, `gorev_guncelle`, `gorev_duzenle`, `gorev_sil`, `template_listele`,
+  `templateden_gorev_olustur`, `proje_listele`, `proje_olustur`, `proje_gorevleri`,
+  `gorev_bagimlilik_ekle`
+- Birleşik, her işlem grubu için tek araç: `aktif_proje`, `gorev_bulk`, `gorev_hierarchy`,
+  `gorev_filter_profile`, `gorev_ide`, `gorev_context`, `gorev_search`
+- Dosya izleme: `gorev_file_watch_add`, `gorev_file_watch_remove`, `gorev_file_watch_list`,
+  `gorev_file_watch_stats`
+- Özel: `ozet_goster`, `gorev_suggestions`, `gorev_export`, `gorev_import`, `gorev_ai`
+
+Her aracın parametreleri, değerleri, yanıtları ve hataları [MCP araçları referansındadır](MCP_TOOLS_REFERENCE.md).
+Çağırabileceği araçları yapılandırmasında listeleyen bir istemci (Kilo Code'un `alwaysAllow` listesi
+gibi) onları bu listedeki adlarıyla anmalıdır: kayıt defterinde olmayan bir ad istemcinin hiçbir şeyi
+çağıramamasına yol açar. [MCP Yapılandırma Örnekleri](../guides/mcp-config-examples.md) böyle bir liste
+gösterir.
+
+## Komut Satırı
+
+`gorev` bir Cobra komut satırıdır; `npx @mehmetsenol/gorev-mcp-server` aynı ikiliyi çalıştırır. Her komut
+`--lang tr|en` alır, bkz. [Çok Dillilik](#çok-dillilik).
+
+### Sunucu ve Daemon
 
 ```bash
-npx @mehmetsenol/gorev-mcp-server@latest
+# stdio üzerinde MCP sunucusu, 5082 portunda REST API ve Web arayüzü
+gorev serve [--debug] [--api-port 5082] [--no-api] [--mode local|centralized] [--db-path YOL]
+
+# Yalnızca daemon: REST API ve Web arayüzü, stdio yok
+gorev daemon [--port 5082] [--detach] [--mode local|centralized] [--db-path YOL]
+gorev daemon-status
+gorev daemon-stop
+
+# MCP proxy'si: istemci için stdio, daemon'a aktarılır
+gorev mcp-proxy [--debug]
 ```
 
-## 🔐 Authentication & Setup
+- `serve` komutunun `--debug` bayrağı sunucunun yaptığı her şeyi loglar; daemon logunu çalıştığı terminalde
+  tutar, `--detach` ile başlatıldıysa hiçbir yere yazmaz.
+- `--mode local` her çalışma alanı için bir veritabanı tutar (`.gorev/gorev.db`); `--mode centralized`
+  tüm çalışma alanları için tek veritabanı tutar, `--db-path` ile verilen ya da `/data/gorev.db`
+  dosyasında. `GOREV_MODE` ve `GOREV_DB_PATH` ortam değişkenleri de aynısını söyler.
+- `daemon`, `serve` komutunun `--api-port` bayrağının yerine `--port` alır.
 
-### Environment Variables
+### Veritabanı ve Şablonlar
 
-| Variable | Required | Default | Description |
-|----------|----------|---------|-------------|
-| `GOREV_LANG` | ❌ | `tr` | Interface language (tr/en) |
-| `GOREV_DB_PATH` | ❌ | `.gorev/gorev.db` | Database file path |
-| `GOREV_ROOT` | ❌ | current dir | Project root directory |
-| `GOREV_DEBUG` | ❌ | `false` | Enable debug logging |
+```bash
+gorev init [--global]          # Geçerli dizine .gorev/gorev.db, ya da ~/.gorev/gorev.db oluştur
+gorev template list [kategori]
+gorev template show <şablon-id-ya-da-takma-ad>
+gorev template init            # Eksik varsayılan şablonları oluştur
+gorev template aliases
+gorev seed-test-data [--lang tr|en] [--minimal] [--force]
+```
 
-### MCP Client Configuration
+### Araçları Komut Satırından Çağırmak
 
-#### Claude Desktop
+```bash
+# Kayıt defterinin tanımladığı araçlar, parametreleriyle
+gorev mcp list
+
+# Araç çağır: anahtar=değer çiftleri, JSON olan değer JSON olarak alınır; tek bir JSON nesnesi bütünüyle alınır
+gorev mcp call <araç> [param=değer...] [--json] [--debug]
+gorev mcp call gorev_search mode=advanced 'filters={"durum":"beklemede","oncelik":"yuksek"}'
+gorev mcp call templateden_gorev_olustur template_id=bug 'values={"title":"Login butonu","module":"auth"}'
+
+# Kısayollar
+gorev mcp list-tasks [--all-projects] [--status DURUM] [--limit 50] [--offset 0]
+gorev mcp create-task --template=<şablon-id-ya-da-takma-ad> [--title B] [--description A] [--priority Ö] [--project ID]
+gorev mcp task-detail <görev-id>
+gorev mcp projects
+```
+
+`list-tasks` ve `create-task` kısayolları parametre adları İngilizceye çevrilmeden yazılmıştır:
+`list-tasks`, durum ve proje bayraklarını `gorev_listele` aracına `durum` ve `tum_projeler` adlarıyla
+verir; araç bu adları okumaz, bayrakların etkisi yoktur. `create-task` ise değerleri
+`templateden_gorev_olustur` aracına `baslik`, `aciklama`, `oncelik` ve `proje_id` adlarıyla verir; hiçbir
+şablon alanı bu adları taşımaz, araç zorunlu alanların eksik olduğu yanıtlar. Her ikisi için de yukarıdaki
+`call` biçimi çalışır.
+
+### IDE Uzantıları
+
+```bash
+gorev ide detect
+gorev ide install [vscode|cursor|windsurf|all]
+gorev ide uninstall <vscode|cursor|windsurf>
+gorev ide status
+gorev ide update [vscode|cursor|windsurf|all]
+gorev ide config
+gorev ide config set <anahtar> <değer>
+```
+
+`config set`, `auto_install`, `auto_update` ve `disable_prompts` anahtarlarıyla `true` ya da `false`,
+`check_interval` anahtarıyla `24h` gibi bir süre alır. Komutlar `gorev_ide` aracının işlemlerinin
+yaptığını yapar; en son sürüm GitHub'dan sorulur.
+
+### Sürüm
+
+```bash
+gorev version
+```
+
+## Yapılandırma
+
+### Ortam Değişkenleri
+
+| Değişken                    | Okuyan                                  | Varsayılan | Değerler                          |
+|-----------------------------|-----------------------------------------|------------|-----------------------------------|
+| `GOREV_LANG`                | sunucu, her komut                       | `tr`       | `en`, `tr`                        |
+| `GOREV_DB_PATH`             | `serve`, `daemon`, veritabanını açan komutlar |      | veritabanı dosyasının yolu        |
+| `GOREV_ROOT`                | veritabanı araması                      |            | `gorev.db` içeren dizin          |
+| `GOREV_MODE`                | `serve`, `daemon`                       | `local`    | `local`, `centralized`            |
+| `GOREV_WORKSPACE_ID`        | `serve`, merkezî kipte                  | `default`  | çalışma alanı ID'si               |
+| `GOREV_MCP_CONNECTION_MODE` | `mcp-proxy`                             | `auto`     | `auto`, `local`, `docker`, `remote` |
+| `GOREV_API_HOST`            | `mcp-proxy`, uzak kipte                 | `localhost` | makine adı                       |
+| `GOREV_API_PORT`            | `mcp-proxy`, uzak kipte                 | `5082`     | port                              |
+| `GOREV_DOCKER_COMPOSE_FILE` | `mcp-proxy`, docker kipinde             | `./docker-compose.yml` | compose dosyasının yolu |
+| `GOREV_SERVER_PATH`         | `mcp-proxy`, yerel kipte                | `gorev`    | `gorev` ikilisinin yolu            |
+
+Veritabanı şu sırayla aranır, bulunan ilk dosya kullanılır: `GOREV_DB_PATH` ile adlandırılan dosya;
+geçerli dizindeki ve üç düzey yukarıya kadar olan üst dizinlerdeki `.gorev/gorev.db`; `~/.gorev/gorev.db`;
+`GOREV_ROOT` verilmişse onun altındaki `gorev.db`, sonra ikilinin yanındaki ve birkaç üst dizinindeki
+`gorev.db`. Hiçbiri yoksa `GOREV_ROOT` altında, ikilinin içinde bulunduğu proje kökünde ya da geçerli
+dizinde yeni bir veritabanı kurulur.
+
+`mcp-proxy` daemon'ı kilit dosyasıyla (`~/.gorev-daemon/.lock`) bulur. Daemon yoksa
+`GOREV_MCP_CONNECTION_MODE`'un dediği gibi bir tane başlatır: `remote`, `GOREV_API_HOST` ve
+`GOREV_API_PORT` ile bağlanır; `docker`, `GOREV_DOCKER_COMPOSE_FILE` üzerinde `docker-compose` çalıştırır;
+`local`, `GOREV_SERVER_PATH daemon --detach` başlatır; `auto`, `localhost` dışında bir makine adı
+verilmişse uzakla, sonra `docker-compose` ve bir compose dosyası varsa docker'la, yoksa yerel ile dener.
+
+### Bayraklar ve Ortam
+
+Bir bayrak ortamdan önce gelir: `--mode`, `GOREV_MODE`'dan; `--db-path`, merkezî kipte `GOREV_DB_PATH`'ten;
+`--lang`, `GOREV_LANG`'dan. Port yalnızca `--api-port` ve `--port` bayraklarından gelir.
+
+## Çok Dillilik
+
+Araçların, komut satırının ve şablonların her mesajı Türkçe ve İngilizce vardır. Sürecin dili başlangıçta
+bir kez, şu sırayla belirlenir:
+
+1. komutun `--lang` bayrağı
+2. `GOREV_LANG` ortam değişkeni
+3. `LANG` ortam değişkeninin ilk iki karakteri, desteklenen bir dil adlandırıyorsa
+4. Türkçe
+
+REST API, `POST /api/v1/language` rotasıyla MCP yanıtlarının dilini çalışma sırasında değiştirebilir; Web
+arayüzü bunu yapar. Yeniden başlatma dili ortamın dediğine döndürür. Şablonlar REST isteğinde
+`Accept-Language` başlığını, MCP araçlarında sürecin dilini izler.
+
+```bash
+GOREV_LANG=en gorev serve
+gorev --lang en serve
+```
+
+## Veritabanı Şeması
+
+SQLite. `gorev-mcpserver/internal/veri/migrations/` altındaki göçler (migration) tabloları kurar ve ikiliye
+gömülüdür; `gorev init` ve sunucunun ilk başlatılması onları çalıştırır. Tabloların adları Türkçe kalır;
+sütunların adları v0.17.0'dan beri İngilizce.
+
+### Görevler, Projeler ve Etiketler
+
+| Tablo               | Sütunlar                                                                                                    |
+|---------------------|-------------------------------------------------------------------------------------------------------------|
+| `gorevler`          | `id`, `title`, `description`, `status`, `priority`, `project_id`, `parent_id`, `created_at`, `updated_at`, `due_date`, `last_ai_interaction`, `estimated_hours`, `actual_hours`, `workspace_id` |
+| `projeler`          | `id`, `name`, `definition`, `created_at`, `updated_at`, `workspace_id`                                     |
+| `etiketler`         | `id`, `name`, `workspace_id`                                                                                |
+| `gorev_etiketleri`  | `task_id`, `tag_id` (birlikte birincil anahtar)                                                              |
+| `aktif_proje`       | `id` (her zaman 1), `project_id`, `workspace_id`                                                             |
+| `baglantilar`       | `id`, `source_id`, `target_id`, `connection_type`, `workspace_id`                                           |
+
+`gorev_hiyerarsi` görünümü (view) özyinelemeli bir sorguyla her görevi kökünün altındaki `level` değeriyle
+listeler.
+
+### Şablonlar
+
+| Tablo                | Sütunlar                                                                                                    |
+|----------------------|-------------------------------------------------------------------------------------------------------------|
+| `gorev_templateleri` | `id`, `name`, `definition`, `default_title`, `description_template`, `fields` (JSON), `sample_values` (JSON), `category`, `active`, `created_at`, `updated_at`, `alias`, `language_code`, `base_template_id`, `workspace_id` |
+
+### Arama
+
+| Tablo             | Sütunlar                                                                                                      |
+|-------------------|---------------------------------------------------------------------------------------------------------------|
+| `gorevler_fts`    | FTS5 sanal tablosu: `task_id`, `title`, `description`, `tags`; tetikleyiciler onu `gorevler` ve `gorev_etiketleri` ile eş tutar |
+| `gorevler_search` | `id`, `title`, `description`, `tags`, `project_name`, `search_text`, `created_at`; aynı göçün kurduğu, hiçbir şeyin okumadığı tablo |
+| `filter_profiles` | `id` (tamsayı), `name`, `description`, `filters` (JSON), `search_query`, `is_default`, `use_count`, `last_used_at`, `created_at`, `updated_at`, `workspace_id` |
+| `search_history`  | `id` (tamsayı), `query`, `filters` (JSON), `result_count`, `execution_time_ms`, `created_at`, `workspace_id` |
+
+`gorev_search` aracı `advanced` ve `nlp` kiplerinde `gorevler_fts` tablosunu sorgular. `gorev_filter_profile`
+profillerini `filter_profiles` tablosunda saklar; `gorev_search` aracının `history` kipi `search_history`
+tablosunu okur.
+
+### AI Bağlamı ve AI Sağlayıcıları
+
+| Tablo                 | Sütunlar                                                                                                      |
+|-----------------------|---------------------------------------------------------------------------------------------------------------|
+| `ai_interactions`     | `id` (tamsayı), `task_id`, `action_type`, `context`, `timestamp`, `workspace_id`                              |
+| `ai_context`          | `id` (her zaman 1), `active_task_id`, `recent_tasks` (JSON), `session_data` (JSON), `last_updated`, `workspace_id` |
+| `ai_providers`        | `id`, `project_id`, `provider`, `api_key_encrypted`, `model`, `temperature`, `max_tokens`, `created_at`, `updated_at`, `workspace_id` |
+| `ai_models`           | `id`, `provider`, `model_id`, `model_name`, `context_window`, `input_price`, `output_price`, `cached_at` |
+| `ai_operations`       | `id`, `project_id`, `operation`, `provider`, `model`, `input_tokens`, `output_tokens`, `total_cost`, `duration_ms`, `success`, `error_message`, `created_at`, `workspace_id` |
+| `ai_prompt_templates` | `id`, `operation`, `language_code`, `template_name`, `system_prompt`, `user_prompt_template`, `variables`, `active`, `created_at`, `updated_at` |
+
+`ai_context`, çalışma alanı başına bir satır tutar; `action_type` `viewed`, `created`, `updated`,
+`completed`, `set_active` ve `bulk_operation` değerlerinden biridir. `ai_providers` tablosunu `gorev_ai`
+aracı yapılandırır.
+
+### Dosya İzleyici
+
+| Tablo                 | Sütunlar                                                                                                      |
+|-----------------------|---------------------------------------------------------------------------------------------------------------|
+| `task_file_paths`     | `id` (tamsayı), `task_id`, `file_path`, `created_at`, `updated_at`; `task_id` ve `file_path` birlikte tekil |
+| `file_watcher_config` | `id` (her zaman 1), `enabled`, `watched_extensions` (JSON), `ignore_patterns` (JSON), `auto_update_status`, `debounce_duration_ms`, `max_file_size_bytes`, `created_at`, `updated_at` |
+
+## WebSocket Olayları
+
+Daemon ve `gorev serve`, `/ws` adresinde WebSocket bağlantısı kabul eder. Görevlerde, projelerde ve
+şablonlarda yapılan her değişiklik, çalışma alanının istemcilerine tek bir JSON nesnesi olarak yayınlanır:
+
+```go
+type ChangeEvent struct {
+    Type        string                 `json:"type"`
+    WorkspaceID string                 `json:"workspace_id"`
+    EntityID    string                 `json:"entity_id,omitempty"`
+    EntityType  string                 `json:"entity_type,omitempty"`
+    Action      string                 `json:"action,omitempty"`
+    Data        map[string]interface{} `json:"data,omitempty"`
+    Timestamp   int64                  `json:"timestamp"`
+}
+```
+
+Türler `task_created`, `task_updated`, `task_deleted`, `project_created`, `project_updated`,
+`project_deleted`, `template_changed` ve `workspace_sync` olur. `timestamp` Unix saniyeleridir. Özellik
+deneyseldir; `GET /api/v1/ws/stats` kaç istemcinin bağlı olduğunu söyler.
+
+## Hata Yönetimi
+
+### MCP Araçları
+
+İsteneni yapamayan bir araç, `isError` değeri `true` olan ve metninde neyin yanlış gittiğini sürecin
+dilinde söyleyen bir sonuçla yanıtlar. Reddedilen bir çağrı için hiçbir şey saklanmaz.
 
 ```json
 {
-  "mcpServers": {
-    "gorev": {
-      "command": "npx",
-      "args": ["@mehmetsenol/gorev-mcp-server@latest"],
-      "env": {
-        "GOREV_LANG": "tr"
-      }
+  "content": [
+    {
+      "type": "text",
+      "text": "❌ Hata: no-such-task ID'li görev bulunamadı"
     }
-  }
+  ],
+  "isError": true
 }
 ```
 
-#### VS Code MCP Extension
-
-```json
-{
-  "servers": {
-    "gorev": {
-      "command": "npx",
-      "args": ["@mehmetsenol/gorev-mcp-server@latest"],
-      "env": {
-        "GOREV_LANG": "en"
-      }
-    }
-  }
-}
-```
-
-## 🛠️ MCP Tools Reference
-
-### 1. Görev Yönetimi
-
-#### `gorev_listele`
-
-Lists tasks with filtering and pagination support.
-
-**Parameters:**
-
-```typescript
-interface GorevListeleParams {
-  durum?: "beklemede" | "devam_ediyor" | "tamamlandi";
-  tum_projeler?: boolean;
-  sirala?: "son_tarih_asc" | "son_tarih_desc";
-  filtre?: "acil" | "gecmis";
-  etiket?: string;
-  limit?: number;
-  offset?: number;
-}
-```
-
-**Response:**
-
-```json
-{
-  "content": [{
-    "type": "text",
-    "text": "## Görev Listesi\n\n- [devam_ediyor] API authentication implementasyonu..."
-  }]
-}
-```
-
-**Example:**
-
-```json
-{
-  "name": "gorev_listele",
-  "arguments": {
-    "durum": "devam_ediyor",
-    "limit": 10,
-    "sirala": "son_tarih_asc"
-  }
-}
-```
-
-#### `gorev_detay`
-
-Get detailed task information in markdown format.
-
-**Parameters:**
-
-```typescript
-interface GorevDetayParams {
-  id: string;  // UUID format
-}
-```
-
-**Response:**
-
-```json
-{
-  "content": [{
-    "type": "text",
-    "text": "# Task Title\n\n## 📋 Genel Bilgiler\n- **ID:** uuid\n- **Durum:** status..."
-  }]
-}
-```
-
-**Error Cases:**
-
-- `task_not_found`: Task with given ID doesn't exist
-- `invalid_uuid`: Malformed task ID
-
-#### `templateden_gorev_olustur`
-
-Create tasks from predefined templates.
-
-**Parameters:**
-
-```typescript
-interface TemplatedenGorevOlusturParams {
-  template_id: string;
-  degerler: Record<string, any>;
-}
-```
-
-**Template Values Schema:**
-
-```typescript
-interface BugReportTemplate {
-  baslik: string;        // Required
-  aciklama: string;      // Required
-  modul: string;         // Required
-  ortam: "development" | "staging" | "production"; // Required
-  adimlar: string;       // Required
-  beklenen: string;      // Required
-  mevcut: string;        // Required
-  ekler?: string;        // Optional
-  cozum?: string;        // Optional
-  oncelik: "dusuk" | "orta" | "yuksek"; // Default: orta
-  etiketler?: string;    // Default: bug
-}
-```
-
-**Example:**
-
-```json
-{
-  "name": "templateden_gorev_olustur",
-  "arguments": {
-    "template_id": "bug-report",
-    "degerler": {
-      "baslik": "Login butonu çalışmıyor",
-      "aciklama": "Kullanıcı giriş sayfasında login butonu tepki vermiyor",
-      "modul": "authentication",
-      "ortam": "production",
-      "adimlar": "1. Login sayfası\n2. Email/şifre gir\n3. Login buton tıkla",
-      "beklenen": "Ana sayfaya yönlendirme",
-      "mevcut": "Hiçbir şey olmuyor",
-      "oncelik": "yuksek"
-    }
-  }
-}
-```
-
-### 2. Proje Yönetimi
-
-#### `proje_olustur`
-
-Create and manage projects.
-
-**Parameters:**
-
-```typescript
-interface ProjeOlusturParams {
-  isim: string;      // Required, 1-255 chars
-  tanim?: string;    // Optional description
-}
-```
-
-#### `aktif_proje_ayarla`
-
-Set active project for context.
-
-**Parameters:**
-
-```typescript
-interface AktifProjeAyarlaParams {
-  proje_id: string;  // UUID of existing project
-}
-```
-
-### 3. Gelişmiş Arama & Filtreleme
-
-#### `gorev_search_advanced`
-
-Advanced search with FTS5 and fuzzy matching.
-
-**Parameters:**
-
-```typescript
-interface GorevSearchAdvancedParams {
-  query?: string;
-  filters?: {
-    durum?: string[];
-    oncelik?: string[];
-    proje_id?: string;
-    etiket?: string[];
-    tarih_baslangic?: string;  // YYYY-MM-DD
-    tarih_bitis?: string;      // YYYY-MM-DD
-  };
-  use_fuzzy_search?: boolean;  // Default: true
-  fuzzy_threshold?: number;    // 0.0-1.0, Default: 0.6
-  max_results?: number;        // Default: 50, Max: 100
-}
-```
-
-**Response:**
-
-```json
-{
-  "content": [{
-    "type": "text",
-    "text": "## Arama Sonuçları\n\n**Sorgu:** authentication\n**Bulunan:** 5 görev\n\n..."
-  }]
-}
-```
-
-### 4. Veri İşlemleri
-
-#### `gorev_export`
-
-Export tasks and projects to JSON/CSV.
-
-**Parameters:**
-
-```typescript
-interface GorevExportParams {
-  output_path: string;
-  format?: "json" | "csv";          // Default: json
-  include_completed?: boolean;       // Default: true
-  include_dependencies?: boolean;    // Default: true
-  include_templates?: boolean;       // Default: false
-  proje_id?: string;                // Export specific project
-}
-```
-
-#### `gorev_import`
-
-Import tasks with conflict resolution.
-
-**Parameters:**
-
-```typescript
-interface GorevImportParams {
-  file_path: string;
-  import_mode?: "merge" | "replace";           // Default: merge
-  conflict_resolution?: "skip" | "overwrite"; // Default: skip
-  dry_run?: boolean;                           // Default: false
-}
-```
-
-### 5. AI Context Management
-
-#### `gorev_set_active`
-
-Set active task for AI context.
-
-**Parameters:**
-
-```typescript
-interface GorevSetActiveParams {
-  task_id: string;
-}
-```
-
-#### `gorev_nlp_query`
-
-Natural language task search.
-
-**Parameters:**
-
-```typescript
-interface GorevNlpQueryParams {
-  query: string;  // Natural language query
-}
-```
-
-**Example:**
-
-```json
-{
-  "name": "gorev_nlp_query",
-  "arguments": {
-    "query": "bu hafta tamamlanması gereken acil görevler"
-  }
-}
-```
-
-## ❌ Error Handling
-
-### Standard Error Format
-
-```json
-{
-  "error": {
-    "code": "error_code",
-    "message": "Human readable error message",
-    "details": {
-      "field": "Additional context"
-    }
-  }
-}
-```
-
-### Common Error Codes
-
-| Code | Description | Resolution |
-|------|-------------|------------|
-| `invalid_parameters` | Missing or invalid parameters | Check parameter types and requirements |
-| `task_not_found` | Task ID doesn't exist | Verify task ID with `gorev_listele` |
-| `project_not_found` | Project ID doesn't exist | Check project with `proje_listele` |
-| `template_not_found` | Template ID doesn't exist | List templates with `template_listele` |
-| `database_error` | SQLite database error | Check database permissions and disk space |
-| `file_not_found` | Import/export file not found | Verify file path exists |
-| `permission_denied` | File system permission error | Check file/directory permissions |
-| `validation_error` | Data validation failed | Check required fields and formats |
-
-### Error Handling Best Practices
-
-1. **Always handle errors gracefully**
-
-   ```typescript
-   try {
-     const result = await mcp.call("gorev_listele", params);
-   } catch (error) {
-     if (error.code === "task_not_found") {
-       // Handle missing task
-     } else {
-       // Handle other errors
-     }
-   }
-   ```
-
-2. **Check parameter validity before calling**
-
-   ```typescript
-   if (!isValidUUID(taskId)) {
-     throw new Error("Invalid task ID format");
-   }
-   ```
-
-3. **Use dry_run for destructive operations**
-
-   ```typescript
-   // Test import first
-   await mcp.call("gorev_import", { ...params, dry_run: true });
-   // Then do actual import
-   await mcp.call("gorev_import", params);
-   ```
-
-## 📊 Response Formats
-
-### Text Response
-
-Most tools return markdown-formatted text content:
-
-```json
-{
-  "content": [{
-    "type": "text",
-    "text": "## Markdown Content\n\nFormatted response..."
-  }]
-}
-```
-
-### Structured Data Response
-
-Some tools return structured data for programmatic use:
-
-```json
-{
-  "content": [{
-    "type": "text",
-    "text": "✅ Operation successful",
-    "metadata": {
-      "task_id": "uuid",
-      "created_at": "2025-09-28T10:30:00Z"
-    }
-  }]
-}
-```
-
-## ⚡ Rate Limiting
-
-### Default Limits
-
-- **Requests per minute:** 60
-- **Concurrent requests:** 5
-- **Database operations:** No specific limit
-
-### Best Practices
-
-1. **Batch operations when possible**
-2. **Use pagination for large datasets**
-3. **Cache frequently accessed data**
-4. **Implement exponential backoff for retries**
-
-## 🎯 Best Practices
-
-### 1. Task Management
-
-- Always use templates for task creation
-- Include meaningful descriptions
-- Set appropriate priorities and due dates
-- Use consistent tagging conventions
-
-### 2. Project Organization
-
-- Create projects for logical groupings
-- Use descriptive project names
-- Set active project for context
-- Regularly archive completed projects
-
-### 3. Search & Filtering
-
-- Use fuzzy search for better matching
-- Apply multiple filters for precision
-- Save filter profiles for repeated use
-- Use natural language queries when appropriate
-
-### 4. Data Management
-
-- Regular exports for backup
-- Test imports with dry_run first
-- Maintain consistent data formats
-- Monitor database size and performance
-
-### 5. Error Handling
-
-- Always check for errors in responses
-- Implement proper retry logic
-- Log errors for debugging
-- Provide user-friendly error messages
-
-## 📚 Related Documentation
-
-- **[MCP Tools Reference](MCP_TOOLS_REFERENCE.md)** - Detailed tool documentation
-- **[Usage Guide](../guides/user/usage.md)** - Basic usage patterns
-- **[Architecture Guide](../architecture/technical-specification-v2.md)** - System architecture
-- **[Development Guide](../development/contributing.md)** - Contributing guidelines
+Çağıranın yaptığı hatalar her yerde aynıdır: eksik ya da boş bir parametre, izin verilenlerden olmayan bir
+değer, çalışma alanında olmayan bir görev, proje, şablon ya da profil; bir görevin kendisini beklemesine
+ya da bir dairesel bağlantıya yol açacak bir bağlantı. Her aracın hataları kendi referansında yazılıdır.
+
+### REST API
+
+İşleyiciler sunulamayan bir istek için `400`, o ID'li kaynak ya da rota yoksa `404`, rota o yöntem için
+yoksa `405`, sunucu başarısız olduysa `500` ve uygulanmamış olan `POST /api/v1/tasks` için `501` ile
+yanıtlar. Gövde `{ "error": true, "message": "..." }` olur. [REST API referansı](rest-api-reference.md)
+her rotanın hatasını listeler.
 
 ---
 
-> 💡 **Note**: This API reference is for v0.15.24+. For older versions, check the relevant release documentation.
+## 📚 İlgili Belgeler
+
+- [MCP Tools Reference](MCP_TOOLS_REFERENCE.md): 27 aracın parametreleriyle referansı (İngilizce)
+- [MCP Araçları Referansı](../../gorev-mcpserver/docs/mcp-araclari.md): Türkçe araç referansı
+- [REST API Reference](rest-api-reference.md): 37 rota ve JSON'ları (İngilizce)
+- [MCP Yapılandırma Örnekleri](../guides/mcp-config-examples.md): bir asistanı bağlamak
+- [Daemon Architecture](../architecture/daemon-architecture.md): kilit dosyası, proxy, istemciler
+- [Geliştirici Kılavuzu](../development/gelistirme.md): katkıda bulunmak
