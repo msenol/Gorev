@@ -22,6 +22,7 @@ import (
 
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
+	testinghelpers "github.com/msenol/gorev/internal/testing"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -42,18 +43,10 @@ func chdir(t testing.TB, dir string) {
 // useTempHome points HOME and USERPROFILE at a new temporary directory for the
 // rest of the test, so that the code under test reads and writes nothing under
 // the real home directory. The previous values are restored when the test ends.
-func useTempHome(t testing.TB) string {
-	t.Helper()
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
-	return home
-}
-
 func TestGetDatabasePath(t *testing.T) {
 	// A global database under the real home directory is found before the
 	// locations under test, so the test runs with an empty home directory.
-	useTempHome(t)
+	testinghelpers.UseTempHome(t)
 	// Every reader of these variables treats an empty value as not set: a subtest that
 	// sets one of them finds it empty again once the subtest before it ended
 	t.Setenv("GOREV_DB_PATH", "")
@@ -307,7 +300,7 @@ func TestInitWorkspaceDatabase(t *testing.T) {
 
 			t.Run("successful global initialization", func(t *testing.T) {
 				// Set up a fake home directory
-				tempHome := useTempHome(t)
+				tempHome := testinghelpers.UseTempHome(t)
 
 				captureStdout(t, func() { require.NoError(t, initWorkspaceDatabase(true)) })
 
@@ -365,7 +358,7 @@ func TestInitWorkspaceDatabase(t *testing.T) {
 			})
 
 			t.Run("no home directory", func(t *testing.T) {
-				useTempHome(t)
+				testinghelpers.UseTempHome(t)
 				t.Setenv("HOME", "")
 				t.Setenv("USERPROFILE", "")
 
@@ -555,7 +548,7 @@ func TestTemplateCommands(t *testing.T) {
 // the IDEs of this machine and a server that stands in for GitHub, in both languages
 func TestIDECommands(t *testing.T) {
 	// The config commands write ~/.gorev/ide-config.json: they must not touch the real one
-	useTempHome(t)
+	testinghelpers.UseTempHome(t)
 	require.NoError(t, i18n.Initialize())
 
 	for _, lang := range []string{"en", "tr"} {

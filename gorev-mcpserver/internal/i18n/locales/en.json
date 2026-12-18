@@ -412,7 +412,20 @@
     "ideConfigLoadFailed": "failed to load the IDE configuration",
     "ideConfigInvalidDuration": "invalid duration format: {{.Value}} (example: 24h, 30m)",
     "ideConfigUnknownKey": "unknown config key: {{.Key}}. Available: auto_install, auto_update, disable_prompts, check_interval",
-    "unsupported_language": "Unsupported language: {{.Language}}. Supported languages: {{.Supported}}"
+    "unsupported_language": "Unsupported language: {{.Language}}. Supported languages: {{.Supported}}",
+    "lockDirCreateFailed": "failed to create the lock directory",
+    "lockFileMarshalFailed": "failed to marshal the lock file",
+    "lockFileWriteFailed": "failed to write the lock file",
+    "lockFileNotFound": "lock file not found",
+    "lockFileReadFailed": "failed to read the lock file",
+    "lockFileParseFailed": "failed to parse the lock file",
+    "lockFileRemoveFailed": "failed to remove the lock file",
+    "lockFileUpdateFailed": "failed to update the lock file",
+    "daemonReadyTimeout": "timeout waiting for the daemon to be ready after {{.Timeout}}",
+    "staleLockFileRemoveFailed": "the stale lock file (PID {{.PID}} not running) could not be removed",
+    "staleLockFileFound": "stale lock file found (PID {{.PID}} not running)",
+    "unhealthyDaemonLockRemoveFailed": "the lock file of the unhealthy daemon at {{.URL}} could not be removed",
+    "daemonUnhealthy": "the daemon at {{.URL}} is unhealthy"
   },
   "success": {
     "activeProjectSet": "✓ Active project set: {{.Project}}",

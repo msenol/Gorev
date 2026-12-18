@@ -1,0 +1,210 @@
+package daemon
+
+import (
+	"encoding/json"
+	"errors"
+	"math"
+	"os"
+	"path/filepath"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/msenol/gorev/internal/i18n"
+	testinghelpers "github.com/msenol/gorev/internal/testing"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// noPID is the PID of a process that does not exist: a lock file that names it
+// is stale
+const noPID = math.MaxInt32
+
+// writeLockFile writes the lock file of a daemon whose process is pid and
+// answers on port
+func writeLockFile(t *testing.T, pid int, port string) *LockFile {
+	t.Helper()
+	require.NoError(t, CreateLockFile(pid, port, "v0.18.0"))
+	lock, err := ReadLockFile()
+	require.NoError(t, err)
+	return lock
+}
+
+// refuseLockDirectory makes the directory of the lock file refuse writes and
+// removals, and puts its mode back when the test ends, so that the temporary
+// directory can go
+func refuseLockDirectory(t *testing.T) {
+	t.Helper()
+	dir := filepath.Dir(GetLockFilePath())
+	require.NoError(t, os.Chmod(dir, 0555))
+	t.Cleanup(func() { _ = os.Chmod(dir, 0755) })
+}
+
+// asOwner runs a check that needs the owner of a file to be refused a write or
+// a removal: root is refused nothing, so the check is skipped where the test
+// runs as root
+func asOwner(check func(t *testing.T)) func(t *testing.T) {
+	return func(t *testing.T) {
+		if os.Geteuid() == 0 {
+			t.Skip("root writes and removes whatever the mode of a file says")
+		}
+		check(t)
+	}
+}
+
+// TestLockFileRoundTrip pins the lock file written, read back, updated and
+// removed
+func TestLockFileRoundTrip(t *testing.T) {
+	home := testinghelpers.UseTempHome(t)
+
+	// The lock file lives under the home directory
+	lockPath := filepath.Join(home, ".gorev-daemon", ".lock")
+	assert.Equal(t, lockPath, GetLockFilePath())
+
+	before := time.Now()
+	require.NoError(t, CreateLockFile(4242, "5082", "v0.18.0"))
+
+	lock, err := ReadLockFile()
+	require.NoError(t, err)
+	assert.Equal(t, 4242, lock.PID)
+	assert.Equal(t, "5082", lock.Port)
+	assert.Equal(t, "v0.18.0", lock.Version)
+	assert.Equal(t, "http://localhost:5082", lock.DaemonURL)
+	assert.False(t, lock.StartTime.Before(before))
+	assert.False(t, lock.StartTime.After(time.Now()))
+
+	// The file holds what was read back
+	data, err := os.ReadFile(lockPath)
+	require.NoError(t, err)
+	var onDisk LockFile
+	require.NoError(t, json.Unmarshal(data, &onDisk))
+	assert.Equal(t, *lock, onDisk)
+
+	// Updated: the start time moves to now, the rest stays
+	time.Sleep(10 * time.Millisecond)
+	require.NoError(t, UpdateLastAccess())
+	updated, err := ReadLockFile()
+	require.NoError(t, err)
+	assert.True(t, updated.StartTime.After(lock.StartTime))
+	updated.StartTime = lock.StartTime
+	assert.Equal(t, *lock, *updated)
+
+	// Removed, and removing again is no error
+	require.NoError(t, RemoveLockFile())
+	_, err = os.Stat(lockPath)
+	assert.True(t, errors.Is(err, os.ErrNotExist), "%v", err)
+	require.NoError(t, RemoveLockFile())
+}
+
+// TestGetLockFilePathWithoutHome pins where the lock file goes when the home
+// directory is not known: under /tmp
+func TestGetLockFilePathWithoutHome(t *testing.T) {
+	// Every reader of the home directory treats an empty value as not set
+	t.Setenv("HOME", "")
+	t.Setenv("USERPROFILE", "")
+
+	assert.Equal(t, filepath.Join("/tmp", ".gorev-daemon", ".lock"), GetLockFilePath())
+}
+
+// TestCreateLockFileFailures pins how a lock file that cannot be made is named:
+// the step that failed, in the language of the process, then its cause
+func TestCreateLockFileFailures(t *testing.T) {
+	testinghelpers.InTheLanguages(t, func(t *testing.T) {
+		t.Run("lock directory is a file", func(t *testing.T) {
+			home := testinghelpers.UseTempHome(t)
+			require.NoError(t, os.WriteFile(filepath.Join(home, ".gorev-daemon"), []byte("not a directory"), 0644))
+
+			err := CreateLockFile(4242, "5082", "v0.18.0")
+
+			assert.True(t, errors.Is(testinghelpers.CauseOf(t, err, i18n.T("error.lockDirCreateFailed")), syscall.ENOTDIR), "%v", err)
+		})
+
+		t.Run("lock file is a directory", func(t *testing.T) {
+			testinghelpers.UseTempHome(t)
+			require.NoError(t, os.MkdirAll(GetLockFilePath(), 0755))
+
+			err := CreateLockFile(4242, "5082", "v0.18.0")
+
+			assert.True(t, errors.Is(testinghelpers.CauseOf(t, err, i18n.T("error.lockFileWriteFailed")), syscall.EISDIR), "%v", err)
+		})
+	})
+}
+
+// TestReadLockFileFailures pins how a lock file that cannot be read is named,
+// in the language of the process: one that is not there, one that cannot be
+// read and one that is not JSON, the latter two with their cause
+func TestReadLockFileFailures(t *testing.T) {
+	testinghelpers.InTheLanguages(t, func(t *testing.T) {
+		t.Run("not there", func(t *testing.T) {
+			testinghelpers.UseTempHome(t)
+			lock, err := ReadLockFile()
+
+			assert.Nil(t, lock)
+			assert.EqualError(t, err, i18n.T("error.lockFileNotFound"))
+			_, statErr := os.Stat(GetLockFilePath())
+			assert.True(t, errors.Is(statErr, os.ErrNotExist), "nothing is written where nothing was read: %v", statErr)
+		})
+
+		t.Run("a directory", func(t *testing.T) {
+			testinghelpers.UseTempHome(t)
+			require.NoError(t, os.MkdirAll(GetLockFilePath(), 0755))
+
+			_, err := ReadLockFile()
+
+			assert.True(t, errors.Is(testinghelpers.CauseOf(t, err, i18n.T("error.lockFileReadFailed")), syscall.EISDIR), "%v", err)
+		})
+
+		t.Run("not JSON", func(t *testing.T) {
+			// A lock file written by hand: the directory of the lock file is made first
+			testinghelpers.UseTempHome(t)
+			require.NoError(t, os.MkdirAll(filepath.Dir(GetLockFilePath()), 0755))
+			require.NoError(t, os.WriteFile(GetLockFilePath(), []byte("not a lock file"), 0644))
+
+			_, err := ReadLockFile()
+
+			var syntax *json.SyntaxError
+			assert.True(t, errors.As(testinghelpers.CauseOf(t, err, i18n.T("error.lockFileParseFailed")), &syntax), "%v", err)
+		})
+	})
+}
+
+// TestRemoveLockFileFails pins that a lock file that cannot be removed is named
+// in the language of the process, with its cause
+func TestRemoveLockFileFails(t *testing.T) {
+	testinghelpers.InTheLanguages(t, func(t *testing.T) {
+		testinghelpers.UseTempHome(t)
+
+		// A directory that is not empty cannot be removed
+		require.NoError(t, os.MkdirAll(filepath.Join(GetLockFilePath(), "held"), 0755))
+
+		err := RemoveLockFile()
+
+		assert.True(t, errors.Is(testinghelpers.CauseOf(t, err, i18n.T("error.lockFileRemoveFailed")), syscall.ENOTEMPTY), "%v", err)
+	})
+}
+
+// TestUpdateLastAccessFails pins that a lock file that cannot be updated is
+// named in the language of the process, with its cause: one that is not there
+// as it is read, one that cannot be written again
+func TestUpdateLastAccessFails(t *testing.T) {
+	testinghelpers.InTheLanguages(t, func(t *testing.T) {
+		t.Run("not there", func(t *testing.T) {
+			testinghelpers.UseTempHome(t)
+
+			err := UpdateLastAccess()
+
+			assert.EqualError(t, err, i18n.T("error.lockFileNotFound"))
+		})
+
+		t.Run("not writable", asOwner(func(t *testing.T) {
+			testinghelpers.UseTempHome(t)
+			writeLockFile(t, 4242, "5082")
+			// Readable, not writable by its owner
+			require.NoError(t, os.Chmod(GetLockFilePath(), 0444))
+
+			err := UpdateLastAccess()
+
+			assert.True(t, errors.Is(testinghelpers.CauseOf(t, err, i18n.T("error.lockFileUpdateFailed")), os.ErrPermission), "%v", err)
+		}))
+	})
+}

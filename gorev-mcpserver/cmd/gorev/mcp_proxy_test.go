@@ -14,6 +14,7 @@ import (
 	"github.com/msenol/gorev/internal/daemon"
 	"github.com/msenol/gorev/internal/i18n"
 	"github.com/msenol/gorev/internal/mcp"
+	testinghelpers "github.com/msenol/gorev/internal/testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -21,7 +22,7 @@ import (
 // TestFindWorkspaceRoot pins where the proxy takes the workspace from: the nearest
 // directory with a .gorev folder, else the home directory
 func TestFindWorkspaceRoot(t *testing.T) {
-	home := useTempHome(t)
+	home := testinghelpers.UseTempHome(t)
 	assert.Equal(t, home, findWorkspaceRoot(t.TempDir()), "nothing holds a workspace: the home directory")
 
 	workspace := filepath.Join(t.TempDir(), "workspace")
@@ -95,7 +96,7 @@ func TestRegisterWorkspaceWithDaemon(t *testing.T) {
 // runs and answers, instead of starting one
 func TestGetOrStartDaemonUsesTheRunningOne(t *testing.T) {
 	// The lock file of the daemon lives under the home directory: not under the real one
-	useTempHome(t)
+	testinghelpers.UseTempHome(t)
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)

@@ -1019,5 +1019,18 @@
   "messages.ide.updateSummary": "**Summary**: {{.Success}}/{{.Total}} updates successful",
   "messages.ide.installed": "✅ Installed v{{.Version}}",
   "messages.ide.outdated": "⚠️ Installed v{{.Installed}}, update available: v{{.Latest}}",
-  "error.unsupported_language": "Unsupported language: {{.Language}}. Supported languages: {{.Supported}}"
+  "error.unsupported_language": "Unsupported language: {{.Language}}. Supported languages: {{.Supported}}",
+  "error.lockDirCreateFailed": "failed to create the lock directory",
+  "error.lockFileMarshalFailed": "failed to marshal the lock file",
+  "error.lockFileWriteFailed": "failed to write the lock file",
+  "error.lockFileNotFound": "lock file not found",
+  "error.lockFileReadFailed": "failed to read the lock file",
+  "error.lockFileParseFailed": "failed to parse the lock file",
+  "error.lockFileRemoveFailed": "failed to remove the lock file",
+  "error.lockFileUpdateFailed": "failed to update the lock file",
+  "error.daemonReadyTimeout": "timeout waiting for the daemon to be ready after {{.Timeout}}",
+  "error.staleLockFileRemoveFailed": "the stale lock file (PID {{.PID}} not running) could not be removed",
+  "error.staleLockFileFound": "stale lock file found (PID {{.PID}} not running)",
+  "error.unhealthyDaemonLockRemoveFailed": "the lock file of the unhealthy daemon at {{.URL}} could not be removed",
+  "error.daemonUnhealthy": "the daemon at {{.URL}} is unhealthy"
 }

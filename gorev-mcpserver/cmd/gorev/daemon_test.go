@@ -17,6 +17,7 @@ import (
 
 	"github.com/msenol/gorev/internal/daemon"
 	"github.com/msenol/gorev/internal/i18n"
+	testinghelpers "github.com/msenol/gorev/internal/testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -38,7 +39,7 @@ func TestDetachedDaemonArgsPassesTheLanguage(t *testing.T) {
 // and one that is stopped, by its signal or by a kill
 func TestDaemonCommandsAnswerInTheLanguage(t *testing.T) {
 	// The lock file of the daemon lives under the home directory: not under the real one
-	useTempHome(t)
+	testinghelpers.UseTempHome(t)
 	require.NoError(t, i18n.Initialize())
 	t.Cleanup(func() { _ = i18n.SetLanguage("") })
 
