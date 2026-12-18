@@ -382,17 +382,17 @@ gorev mcp call templateden_gorev_olustur template_id=bug 'values={"title":"Login
 
 # Shortcuts
 gorev mcp list-tasks [--all-projects] [--status STATUS] [--limit 50] [--offset 0]
-gorev mcp create-task --template=<template-id-or-alias> [--title T] [--description D] [--priority P] [--project ID]
+gorev mcp create-task --template=<template-id-or-alias> [--title T] [--description D] [--priority P] [--value NAME=VALUE...]
 gorev mcp task-detail <task-id>
 gorev mcp projects
 ```
 
-The shortcuts `list-tasks` and `create-task` were written before the parameter names moved to English:
-`list-tasks` hands its status and project flags to `gorev_listele` under the names `durum` and
-`tum_projeler`, which the tool does not read, so the flags have no effect; `create-task` hands the
-values to `templateden_gorev_olustur` under the names `baslik`, `aciklama`, `oncelik` and `proje_id`,
-which no template field carries, so the tool answers that the required fields are missing. The `call`
-form above works for both.
+The shortcuts call the same tools with the names of their schema. `list-tasks` passes its flags to
+`gorev_listele` as `status`, `all_projects`, `limit` and `offset`. `create-task` passes its flags to
+`templateden_gorev_olustur` as the values of the fields of the template: `--title`, `--description` and
+`--priority` for the fields of these names, and `--value name=value` for every other field. The task
+goes to the active project. When a field the template needs is missing, the tool names the fields; the
+`call` form above takes every field in one JSON object.
 
 ### IDE Extensions
 

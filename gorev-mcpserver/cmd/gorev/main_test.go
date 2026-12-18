@@ -437,7 +437,7 @@ func TestCommandHelpsFollowTheLanguage(t *testing.T) {
 			short: "cli.createTask",
 			texts: []string{"cli.createTaskLong"},
 			flags: [][2]string{{"template", "flags.templateIdOrAlias"}, {"title", "flags.title"},
-				{"description", "flags.taskDescription"}, {"priority", "flags.priority"}, {"project", "flags.projectId"}},
+				{"description", "flags.taskDescription"}, {"priority", "flags.priority"}, {"value", "flags.fieldValue"}},
 		},
 		{args: []string{"mcp", "task-detail"}, short: "cli.showTask", flags: [][2]string{{"debug", "cli.debug"}}},
 		{args: []string{"mcp", "projects"}, short: "cli.listProjects", flags: [][2]string{{"debug", "cli.debug"}}},

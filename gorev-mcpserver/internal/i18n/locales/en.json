@@ -96,8 +96,8 @@
     "list": "List available MCP tools",
     "call": "Call specific MCP tool",
     "listTasks": "List tasks (gorev_listele shortcut)",
-    "createTask": "Create new task (gorev_olustur shortcut)",
-    "createTaskLong": "Create task from template. Use 'gorev template aliases' to see available shortcuts.",
+    "createTask": "Create a task from a template (templateden_gorev_olustur shortcut)",
+    "createTaskLong": "Create a task from a template for the active project. --title, --description and --priority fill the fields of these names; --value fills any other field. When a field is missing, the tool names the fields the template needs. Use 'gorev template aliases' to see the available templates.",
     "showTask": "Show task details (gorev_detay shortcut)",
     "listProjects": "List projects (proje_listele shortcut)"
   },
@@ -122,7 +122,7 @@
     "title": "Task title (required)",
     "taskDescription": "Task description",
     "priority": "Priority (yuksek, orta, dusuk)",
-    "projectId": "Project ID",
+    "fieldValue": "A field of the template and its value, as name=value; repeat it for every field the other flags do not cover",
     "jsonOutput": "JSON format output"
   },
   "error": {
@@ -364,6 +364,7 @@
     "templateFetchFailed": "failed to get the template",
     "templatesCreateFailed": "failed to create the templates",
     "valuesNotJSON": "the values parameter must be a JSON object",
+    "fieldValueExpected": "the value of a field is name=value, not {{.Value}}",
     "templateRequired": "a template ID or alias is required. Usage: --template=bug or --template=feature\nFor the available aliases: gorev template aliases",
     "unsupportedExportFormat": "Unsupported export format: {{.Format}}",
     "dataManagerInit": "failed to initialize the data manager",

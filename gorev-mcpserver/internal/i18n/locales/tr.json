@@ -96,8 +96,8 @@
     "list": "Kullanılabilir MCP araçlarını listele",
     "call": "Belirli bir MCP aracını çağır",
     "listTasks": "Görevleri listele (gorev_listele kısayolu)",
-    "createTask": "Yeni görev oluştur (gorev_olustur kısayolu)",
-    "createTaskLong": "Template'den görev oluşturur. Kısayolları görmek için 'gorev template aliases' komutunu çalıştırın.",
+    "createTask": "Şablondan görev oluştur (templateden_gorev_olustur kısayolu)",
+    "createTaskLong": "Şablondan aktif proje için görev oluşturur. --title, --description ve --priority aynı adlı alanları doldurur; --value diğer alanları doldurur. Eksik alan olduğunda araç şablonun gerektirdiği alanları dizer. Kullanılabilecek şablonları görmek için 'gorev template aliases' komutunu çalıştırın.",
     "showTask": "Görev detayını göster (gorev_detay kısayolu)",
     "listProjects": "Projeleri listele (proje_listele kısayolu)"
   },
@@ -122,7 +122,7 @@
     "title": "Görev başlığı (zorunlu)",
     "taskDescription": "Görev açıklaması",
     "priority": "Öncelik (yuksek, orta, dusuk)",
-    "projectId": "Proje ID",
+    "fieldValue": "Şablonun bir alanı ve değeri, ad=değer biçiminde; diğer bayrakların kapsamadığı her alan için yineleyin",
     "jsonOutput": "JSON formatında çıktı"
   },
   "error": {
@@ -183,6 +183,7 @@
     "templateFetchFailed": "template getirilemedi",
     "templatesCreateFailed": "template'ler oluşturulamadı",
     "valuesNotJSON": "values parametresi geçerli bir JSON objesi olmalı",
+    "fieldValueExpected": "bir alanın değeri ad=değer biçiminde olmalı, {{.Value}} değil",
     "templateRequired": "template ID'si veya alias gerekli. Kullanım: --template=bug veya --template=feature\nMevcut alias'ler için: gorev template aliases",
     "templateNotFoundId": "template bulunamadı: {{.Id}}",
     "templateNotFoundAlias": "template bulunamadı (alias): {{.Alias}}",

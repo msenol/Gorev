@@ -394,17 +394,17 @@ gorev mcp call templateden_gorev_olustur template_id=bug 'values={"title":"Login
 
 # Kısayollar
 gorev mcp list-tasks [--all-projects] [--status DURUM] [--limit 50] [--offset 0]
-gorev mcp create-task --template=<şablon-id-ya-da-takma-ad> [--title B] [--description A] [--priority Ö] [--project ID]
+gorev mcp create-task --template=<şablon-id-ya-da-takma-ad> [--title B] [--description A] [--priority Ö] [--value AD=DEĞER...]
 gorev mcp task-detail <görev-id>
 gorev mcp projects
 ```
 
-`list-tasks` ve `create-task` kısayolları parametre adları İngilizceye çevrilmeden yazılmıştır:
-`list-tasks`, durum ve proje bayraklarını `gorev_listele` aracına `durum` ve `tum_projeler` adlarıyla
-verir; araç bu adları okumaz, bayrakların etkisi yoktur. `create-task` ise değerleri
-`templateden_gorev_olustur` aracına `baslik`, `aciklama`, `oncelik` ve `proje_id` adlarıyla verir; hiçbir
-şablon alanı bu adları taşımaz, araç zorunlu alanların eksik olduğu yanıtlar. Her ikisi için de yukarıdaki
-`call` biçimi çalışır.
+Kısayollar aynı araçları şemalarındaki adlarla çağırır. `list-tasks`, bayraklarını `gorev_listele` aracına
+`status`, `all_projects`, `limit` ve `offset` olarak geçirir. `create-task`, bayraklarını
+`templateden_gorev_olustur` aracına şablonun alanlarının değerleri olarak geçirir: `--title`,
+`--description` ve `--priority` aynı adlı alanlar için, `--value ad=değer` diğer her alan için. Görev
+aktif projeye gider. Şablonun gerektirdiği bir alan eksikse araç alanları dizer; yukarıdaki `call`
+biçimi bütün alanları tek bir JSON objesinde alır.
 
 ### IDE Uzantıları
 

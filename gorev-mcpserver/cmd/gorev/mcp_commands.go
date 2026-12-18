@@ -4,12 +4,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"os"
-	"reflect"
 	"slices"
 	"strings"
 
+	mcpgo "github.com/mark3labs/mcp-go/mcp"
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
@@ -136,55 +137,11 @@ func createMCPCallCommand() *cobra.Command {
 				}
 			}
 
-			// Get database path
-			dbPath := getDatabasePath()
-
-			if debugMode {
-				fmt.Fprintf(os.Stderr, "Debug: Using database: %s\n", dbPath)
-			}
-
-			// Initialize managers
-			veriYonetici, _, err := openVeriYonetici(dbPath)
+			result, err := callTool(toolName, params)
 			if err != nil {
-				return fmt.Errorf("%s: %w", i18n.T("error.dataManagerCreate"), err)
+				return err
 			}
-			defer func() { _ = veriYonetici.Kapat() }()
-
-			isYonetici := gorev.YeniIsYonetici(veriYonetici)
-			handlers := mcp.YeniHandlers(isYonetici)
-
-			// Call the tool
-			result, err := handlers.CallTool(toolName, params)
-			if err != nil {
-				return fmt.Errorf("%s: %w", i18n.T("error.toolCallFailed"), err)
-			}
-
-			// Display result
-			if jsonOutput {
-				jsonData, err := json.MarshalIndent(result, "", "  ")
-				if err != nil {
-					return fmt.Errorf("%s: %w", i18n.T("error.jsonOutputFailed"), err)
-				}
-				fmt.Println(string(jsonData))
-			} else {
-				// Pretty print for text content
-				if len(result.Content) > 0 {
-					for _, content := range result.Content {
-						// Just convert to JSON and extract text
-						jsonData, _ := json.Marshal(content)
-						var contentMap map[string]interface{}
-						if err := json.Unmarshal(jsonData, &contentMap); err == nil {
-							if contentMap["type"] == "text" {
-								if text, ok := contentMap["text"].(string); ok {
-									fmt.Println(text)
-								}
-							}
-						}
-					}
-				}
-			}
-
-			return nil
+			return printToolResult(os.Stdout, result, jsonOutput)
 		},
 	}
 
@@ -197,21 +154,21 @@ func createMCPCallCommand() *cobra.Command {
 func createMCPListTasksCommand() *cobra.Command {
 	var allProjects bool
 	var status string
-	var limit int
-	var offset int
+	var limit, offset int
 
 	cmd := &cobra.Command{
 		Use:   "list-tasks",
 		Short: i18n.T("cli.listTasks"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			params := make(map[string]interface{})
-			params["tum_projeler"] = allProjects
-			if status != "" {
-				params["durum"] = status
+			// The parameters of gorev_listele, by the names of its schema
+			params := map[string]interface{}{
+				constants.ParamAllProjects: allProjects,
+				constants.ParamLimit:       limit,
+				constants.ParamOffset:      offset,
 			}
-			params["limit"] = fmt.Sprintf("%d", limit)
-			params["offset"] = fmt.Sprintf("%d", offset)
-
+			if status != "" {
+				params[constants.ParamStatus] = status
+			}
 			return callMCPTool("gorev_listele", params)
 		},
 	}
@@ -224,12 +181,11 @@ func createMCPListTasksCommand() *cobra.Command {
 	return cmd
 }
 
+// createMCPCreateTaskCommand creates a task from a template: the flags fill the
+// fields of the template by their names, and the task goes to the active project
 func createMCPCreateTaskCommand() *cobra.Command {
-	var templateID string
-	var title string
-	var description string
-	var priority string
-	var projectID string
+	var templateID, title, description, priority string
+	var values []string
 
 	cmd := &cobra.Command{
 		Use:   "create-task --template=<template-id-or-alias>",
@@ -240,28 +196,28 @@ func createMCPCreateTaskCommand() *cobra.Command {
 				return errors.New(i18n.T("error.templateRequired"))
 			}
 
-			// Build template values
 			degerler := make(map[string]interface{})
+			for name, value := range map[string]string{
+				constants.ParamTitle:       title,
+				constants.ParamDescription: description,
+				constants.ParamPriority:    priority,
+			} {
+				if value != "" {
+					degerler[name] = value
+				}
+			}
+			for _, pair := range values {
+				name, value, found := strings.Cut(pair, "=")
+				if !found || name == "" {
+					return errors.New(i18n.T("error.fieldValueExpected", map[string]interface{}{"Value": pair}))
+				}
+				degerler[name] = value
+			}
 
-			if title != "" {
-				degerler["baslik"] = title
-			}
-			if description != "" {
-				degerler["aciklama"] = description
-			}
-			if priority != "" {
-				degerler["oncelik"] = priority
-			}
-			if projectID != "" {
-				degerler["proje_id"] = projectID
-			}
-
-			params := map[string]interface{}{
+			return callMCPTool("templateden_gorev_olustur", map[string]interface{}{
 				constants.ParamTemplateID: templateID,
 				constants.ParamValues:     degerler,
-			}
-
-			return callMCPTool("templateden_gorev_olustur", params)
+			})
 		},
 	}
 
@@ -269,7 +225,7 @@ func createMCPCreateTaskCommand() *cobra.Command {
 	cmd.Flags().StringVar(&title, "title", "", i18n.T("flags.title"))
 	cmd.Flags().StringVar(&description, "description", "", i18n.T("flags.taskDescription"))
 	cmd.Flags().StringVar(&priority, "priority", constants.PriorityMedium, i18n.T("flags.priority"))
-	cmd.Flags().StringVar(&projectID, "project", "", i18n.T("flags.projectId"))
+	cmd.Flags().StringArrayVar(&values, "value", nil, i18n.T("flags.fieldValue"))
 
 	return cmd
 }
@@ -298,56 +254,52 @@ func createMCPProjectsCommand() *cobra.Command {
 	}
 }
 
-// Helper function to call MCP tool
-func callMCPTool(toolName string, params map[string]interface{}) error {
+// callTool opens the database of the workspace, calls the tool in this process and
+// returns its answer
+func callTool(toolName string, params map[string]interface{}) (*mcpgo.CallToolResult, error) {
+	dbPath := getDatabasePath()
 	if debugMode {
+		fmt.Fprintf(os.Stderr, "Debug: Using database: %s\n", dbPath)
 		fmt.Fprintf(os.Stderr, "Debug: Calling tool %s with params: %v\n", toolName, params)
 	}
-	// Get database path
-	dbPath := getDatabasePath()
 
-	// Initialize managers
 	veriYonetici, _, err := openVeriYonetici(dbPath)
 	if err != nil {
-		return fmt.Errorf("%s: %w", i18n.T("error.dataManagerCreate"), err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("error.dataManagerCreate"), err)
 	}
 	defer func() { _ = veriYonetici.Kapat() }()
 
-	isYonetici := gorev.YeniIsYonetici(veriYonetici)
-	handlers := mcp.YeniHandlers(isYonetici)
-
-	// Call the tool
+	handlers := mcp.YeniHandlers(gorev.YeniIsYonetici(veriYonetici))
 	result, err := handlers.CallTool(toolName, params)
 	if err != nil {
-		return fmt.Errorf("%s: %w", i18n.T("error.toolCallFailed"), err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("error.toolCallFailed"), err)
 	}
+	return result, nil
+}
 
-	if debugMode {
-		fmt.Fprintf(os.Stderr, "Debug: Tool returned result with %d content items\n", len(result.Content))
-	}
-
-	// Display result
-	if len(result.Content) > 0 {
-		for _, content := range result.Content {
-			if debugMode {
-				fmt.Fprintf(os.Stderr, "Debug: Content type: %T\n", content)
-			}
-
-			// Use reflection to get the Text field
-			// This works with any struct that has a Text field
-			contentValue := reflect.ValueOf(content)
-			if contentValue.Kind() == reflect.Pointer {
-				contentValue = contentValue.Elem()
-			}
-
-			if contentValue.Kind() == reflect.Struct {
-				textField := contentValue.FieldByName("Text")
-				if textField.IsValid() && textField.Kind() == reflect.String {
-					fmt.Println(textField.String())
-				}
-			}
+// printToolResult prints what a tool answered: its text, or the whole answer as JSON
+func printToolResult(w io.Writer, result *mcpgo.CallToolResult, asJSON bool) error {
+	if !asJSON {
+		if text := mcp.TextOf(result); text != "" {
+			_, err := fmt.Fprintln(w, text)
+			return err
 		}
+		return nil
 	}
 
-	return nil
+	encoded, err := json.MarshalIndent(result, "", "  ")
+	if err != nil {
+		return fmt.Errorf("%s: %w", i18n.T("error.jsonOutputFailed"), err)
+	}
+	_, err = fmt.Fprintln(w, string(encoded))
+	return err
+}
+
+// callMCPTool calls the tool and prints the text of its answer
+func callMCPTool(toolName string, params map[string]interface{}) error {
+	result, err := callTool(toolName, params)
+	if err != nil {
+		return err
+	}
+	return printToolResult(os.Stdout, result, false)
 }
