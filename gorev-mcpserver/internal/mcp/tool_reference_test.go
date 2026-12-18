@@ -47,8 +47,9 @@ var identifierList = regexp.MustCompile(`^([a-z0-9_]+(?:\|[a-z0-9_]+)*)$`)
 
 // documentedParameter is a parameter as a document states it
 type documentedParameter struct {
-	name   string
-	values []string // the values the document lists for it, else nil
+	name     string
+	values   []string // the values the document lists for it, else nil
+	required bool     // whether the document marks it as required for the tool as a whole
 }
 
 // documentedTool is a tool as a document states it
@@ -58,9 +59,11 @@ type documentedTool struct {
 }
 
 // TestToolDocumentsAgreeWithTheRegistry pins that the documents describe the tools
-// the registry registers, with the parameters of their schemas and the values of
-// their enums: a document that names a parameter the schema does not have sends an
-// assistant into a refusal, one that leaves a property out hides it.
+// the registry registers, with the parameters of their schemas, the values of their
+// enums and the parameters they require: a document that names a parameter the schema
+// does not have sends an assistant into a refusal, one that leaves a property out
+// hides it, and one that marks a parameter as required that the schema does not list
+// under Required misleads the client that checks a call against the schema.
 func TestToolDocumentsAgreeWithTheRegistry(t *testing.T) {
 	s := server.NewMCPServer("test", "1.0.0")
 	NewToolRegistry(&Handlers{}).RegisterAllTools(s)
@@ -96,7 +99,8 @@ func TestToolDocumentsAgreeWithTheRegistry(t *testing.T) {
 }
 
 // compareParameters checks the parameters a document lists for a tool against the
-// properties of the schema the registry defines for it
+// properties of the schema the registry defines for it, and the parameters the
+// document marks as required against the ones the schema requires
 func compareParameters(t *testing.T, path, tool string, registered mcp.Tool, doc documentedTool) {
 	t.Helper()
 
@@ -114,6 +118,12 @@ func compareParameters(t *testing.T, path, tool string, registered mcp.Tool, doc
 		seen[param.name] = true
 		if _, ok := properties[param.name]; !ok {
 			unknown = append(unknown, param.name)
+		}
+		switch required := slices.Contains(registered.InputSchema.Required, param.name); {
+		case param.required && !required:
+			t.Errorf("%s: %s: %s is marked as required, the schema does not list it under Required", path, tool, param.name)
+		case !param.required && required:
+			t.Errorf("%s: %s: the schema requires %s, the document does not mark it as required", path, tool, param.name)
 		}
 	}
 	for name := range properties {
@@ -185,7 +195,7 @@ func parseToolDocument(t *testing.T, path string) map[string]documentedTool {
 
 	tools := make(map[string]documentedTool, len(sections))
 	for name, lines := range sections {
-		parameters, lists := documentedParameters(lines)
+		parameters, lists := documentedParameters(t, path, name, lines)
 		tools[name] = documentedTool{parameters: parameters, lists: lists}
 	}
 	return tools
@@ -211,7 +221,9 @@ func outsideFences(lines []string) []string {
 // documentedParameters reads the parameter lists of a tool section. The first list
 // is the parameters of the tool: bullets under a bold label, or the rows of a table
 // under a heading.
-func documentedParameters(lines []string) ([]documentedParameter, int) {
+func documentedParameters(t *testing.T, path, tool string, lines []string) ([]documentedParameter, int) {
+	t.Helper()
+
 	var opens []int
 	for i, line := range lines {
 		if parameterList.MatchString(line) {
@@ -230,7 +242,7 @@ func documentedParameters(lines []string) ([]documentedParameter, int) {
 		return nil, len(opens)
 	}
 	if strings.HasPrefix(body[0], "|") {
-		return tableParameters(body), len(opens)
+		return tableParameters(t, path, tool, body), len(opens)
 	}
 	return bulletParameters(body), len(opens)
 }
@@ -271,15 +283,36 @@ func bulletParameter(bullet string) []documentedParameter {
 		return nil
 	}
 	var parameters []documentedParameter
+	required := marksRequired(bullet)
 	for _, name := range backticked.FindAllStringSubmatch(names, -1) {
-		parameters = append(parameters, documentedParameter{name: name[1], values: valuesListed(bullet, true)})
+		parameters = append(parameters, documentedParameter{name: name[1], values: valuesListed(bullet, true), required: required})
 	}
 	return parameters
 }
 
+// marksRequired says whether the group that marks a parameter bullet, the one after
+// its names, marks it as required for the tool as a whole: it says required, or
+// zorunlu. A parameter one action needs is marked in another way, "required for
+// set", because the schema does not list it under Required
+func marksRequired(bullet string) bool {
+	group := parenthesized.FindStringSubmatch(bullet[len(leadingNames.FindString(bullet)):])
+	return group != nil && (group[1] == "required" || group[1] == "zorunlu")
+}
+
 // tableParameters reads the parameter rows of a table: the name in the first cell,
-// the values anywhere in the row. The header and the separator have no name.
-func tableParameters(lines []string) []documentedParameter {
+// the values anywhere in the row, and whether the row marks the parameter as required
+// in the column that says so. The header and the separator have no name.
+func tableParameters(t *testing.T, path, tool string, lines []string) []documentedParameter {
+	t.Helper()
+
+	mark := -1
+	for i, cell := range tableCells(lines[0]) {
+		if cell == "Zorunlu" || cell == "Required" {
+			mark = i
+		}
+	}
+	require.True(t, mark >= 0, "%s: %s: the parameter table has no column that says whether a parameter is required", path, tool)
+
 	var parameters []documentedParameter
 	for _, line := range lines {
 		if !strings.HasPrefix(line, "|") {
@@ -290,7 +323,12 @@ func tableParameters(lines []string) []documentedParameter {
 			continue
 		}
 		if name := backticked.FindStringSubmatch(cells[0]); name != nil {
-			parameters = append(parameters, documentedParameter{name: name[1], values: valuesListed(strings.Join(cells, " "), false)})
+			require.Less(t, mark, len(cells), "%s: %s: the row of %s has no cell that says whether it is required", path, tool, name[1])
+			parameters = append(parameters, documentedParameter{
+				name:     name[1],
+				values:   valuesListed(strings.Join(cells, " "), false),
+				required: cells[mark] == "✅",
+			})
 		}
 	}
 	return parameters
