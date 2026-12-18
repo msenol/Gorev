@@ -50,7 +50,7 @@
     "ideConfigLastCheck": "Last Check",
     "ideConfigHint": "💡 Configure with: gorev ide config set <key> <value>",
     "ideConfigKeys": "Available keys: auto_install, auto_update, disable_prompts, check_interval",
-    "ideConfigSet": "✅ {{.Key}} set to: {{.Value}}",
+    "ideSettingSet": "✅ {{.Key}} set to: {{.Value}}",
     "mcpTest": "Test MCP tools",
     "mcpDescription": "Test MCP (Model Context Protocol) tools directly from command line.",
     "debug": "Enable debug mode",

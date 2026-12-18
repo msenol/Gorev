@@ -47,7 +47,7 @@
   "cli.ideConfigLastCheck": "Son Kontrol",
   "cli.ideConfigHint": "💡 Yapılandırmak için: gorev ide config set <anahtar> <değer>",
   "cli.ideConfigKeys": "Kullanılabilir anahtarlar: auto_install, auto_update, disable_prompts, check_interval",
-  "cli.ideConfigSet": "✅ {{.Key}} şöyle ayarlandı: {{.Value}}",
+  "cli.ideSettingSet": "✅ {{.Key}} şöyle ayarlandı: {{.Value}}",
   "cli.mcpTest": "MCP araçlarını test et",
   "cli.mcpDescription": "MCP (Model Context Protocol) araçlarını doğrudan komut satırından test etmek için kullanılır.",
   "cli.debug": "Debug modunu etkinleştir",

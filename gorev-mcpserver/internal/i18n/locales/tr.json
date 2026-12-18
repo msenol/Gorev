@@ -50,7 +50,7 @@
     "ideConfigLastCheck": "Son Kontrol",
     "ideConfigHint": "💡 Yapılandırmak için: gorev ide config set <anahtar> <değer>",
     "ideConfigKeys": "Kullanılabilir anahtarlar: auto_install, auto_update, disable_prompts, check_interval",
-    "ideConfigSet": "✅ {{.Key}} şöyle ayarlandı: {{.Value}}",
+    "ideSettingSet": "✅ {{.Key}} şöyle ayarlandı: {{.Value}}",
     "mcpTest": "MCP araçlarını test et",
     "mcpDescription": "MCP (Model Context Protocol) araçlarını doğrudan komut satırından test etmek için kullanılır.",
     "debug": "Debug modunu etkinleştir",

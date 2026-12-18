@@ -1,6 +1,7 @@
 package i18n
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"go/ast"
@@ -128,6 +129,81 @@ func TestLocalesHaveTheSamePlaceholders(t *testing.T) {
 		}
 		assert.Equal(t, placeholders(turkish[key]), placeholders(english[key]), "%s", key)
 	}
+}
+
+func TestNoLocaleKeyIsRepeated(t *testing.T) {
+	for _, files := range localeFiles {
+		for _, name := range files {
+			t.Run(name, func(t *testing.T) {
+				raw, err := os.ReadFile(filepath.Join(moduleRoot, "internal", "i18n", "locales", name))
+				require.NoError(t, err)
+				repeated, err := repeatedKeys(raw)
+				require.NoError(t, err)
+				assert.Empty(t, repeated, "of a repeated key only the last message is read")
+			})
+		}
+	}
+}
+
+// repeatedKeys returns every key that an object of a JSON file lists twice, as the
+// dotted key of the nested locale. A parser that maps keys to messages keeps the
+// last message of a repeated key without a word about the one it drops
+func repeatedKeys(raw []byte) ([]string, error) {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	var repeated []string
+	var value, object, array func(path string) error
+
+	value = func(path string) error {
+		token, err := decoder.Token()
+		if err != nil {
+			return err
+		}
+		delim, isDelim := token.(json.Delim)
+		if !isDelim {
+			return nil
+		}
+		if delim == '[' {
+			return array(path)
+		}
+		return object(path)
+	}
+	object = func(path string) error {
+		seen := map[string]bool{}
+		for decoder.More() {
+			token, err := decoder.Token()
+			if err != nil {
+				return err
+			}
+			key := token.(string)
+			id := key
+			if path != "" {
+				id = path + "." + key
+			}
+			if seen[key] {
+				repeated = append(repeated, id)
+			}
+			seen[key] = true
+			if err := value(id); err != nil {
+				return err
+			}
+		}
+		_, err := decoder.Token()
+		return err
+	}
+	array = func(path string) error {
+		for decoder.More() {
+			if err := value(path); err != nil {
+				return err
+			}
+		}
+		_, err := decoder.Token()
+		return err
+	}
+
+	if err := value(""); err != nil {
+		return nil, err
+	}
+	return repeated, nil
 }
 
 func TestEveryKeyTheCodeUsesIsTranslated(t *testing.T) {

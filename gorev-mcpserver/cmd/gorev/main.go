@@ -1133,7 +1133,7 @@ func setIDEConfig(w io.Writer, key, value string) error {
 		return errors.New(i18n.T("error.ideConfigUnknownKey", map[string]interface{}{"Key": key}))
 	}
 
-	_, err = fmt.Fprintln(w, i18n.T("cli.ideConfigSet", map[string]interface{}{"Key": key, "Value": shown}))
+	_, err = fmt.Fprintln(w, i18n.T("cli.ideSettingSet", map[string]interface{}{"Key": key, "Value": shown}))
 	return err
 }
 

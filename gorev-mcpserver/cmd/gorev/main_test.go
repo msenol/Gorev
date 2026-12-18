@@ -16,6 +16,7 @@ import (
 
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
+	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -174,6 +175,29 @@ func TestRootCommandResolvesTheLanguage(t *testing.T) {
 	t.Setenv("GOREV_LANG", "en")
 	assert.EqualError(t, refused(), "Unsupported language: fr. Supported languages: tr, en")
 	assert.Equal(t, "tr", i18n.GetCurrentLanguage(), "the answer follows the environment, the process stays as it was")
+}
+
+// TestCommandShortsAreDescriptions pins that the help of every command describes
+// the command in both languages. The description is a message of the bundles like
+// any other: a message whose key is shared with another took its text, and the
+// help listed "ide config set" as "✅ <no value> set to: <no value>", which is
+// what a message with data renders as when it is asked for without
+func TestCommandShortsAreDescriptions(t *testing.T) {
+	require.NoError(t, i18n.Initialize())
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
+
+	for _, lang := range []string{"en", "tr"} {
+		require.NoError(t, i18n.SetLanguage(lang))
+		var check func(cmd *cobra.Command)
+		check = func(cmd *cobra.Command) {
+			assert.NotEmpty(t, cmd.Short, "%s describes itself (%s)", cmd.CommandPath(), lang)
+			assert.NotContains(t, cmd.Short, "<no value>", "%s describes itself with a message of the bundles (%s)", cmd.CommandPath(), lang)
+			for _, child := range cmd.Commands() {
+				check(child)
+			}
+		}
+		check(newRootCommand())
+	}
 }
 
 func TestCreateVeriYonetici(t *testing.T) {
@@ -398,8 +422,8 @@ func TestIDECommands(t *testing.T) {
 				require.NoError(t, setIDEConfig(&out, "auto_install", "true"))
 				require.NoError(t, setIDEConfig(&out, "check_interval", "30m"))
 				assert.Equal(t,
-					i18n.T("cli.ideConfigSet", map[string]interface{}{"Key": "auto_install", "Value": "true"})+"\n"+
-						i18n.T("cli.ideConfigSet", map[string]interface{}{"Key": "check_interval", "Value": "30m0s"})+"\n", out.String())
+					i18n.T("cli.ideSettingSet", map[string]interface{}{"Key": "auto_install", "Value": "true"})+"\n"+
+						i18n.T("cli.ideSettingSet", map[string]interface{}{"Key": "check_interval", "Value": "30m0s"})+"\n", out.String())
 
 				saved, err := loadIDEConfig()
 				require.NoError(t, err)
