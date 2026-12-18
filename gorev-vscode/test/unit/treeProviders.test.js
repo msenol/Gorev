@@ -145,6 +145,31 @@ suite('TreeProviders Test Suite', () => {
       assert.strictEqual((await provider.getChildren()).length, 1);
     });
 
+    test('tells when the active project changes, and stays silent while it does not', async () => {
+      mockAxios.onGet('/projects').reply(200, { success: true, data: [PROJECT] });
+      mockAxios.onGet('/active-project').reply(200, { success: true, data: null });
+      const provider = new ProjeTreeProvider(client);
+      const changed = sandbox.stub();
+      provider.onDidChangeActiveProject(changed);
+
+      // None active at first: nothing to tell
+      await provider.getChildren();
+      assert(changed.notCalled);
+
+      mockAxios.onGet('/active-project').reply(200, { success: true, data: PROJECT });
+      await provider.refresh();
+      // The same project again
+      await provider.refresh();
+      assert.deepStrictEqual(changed.args, [[PROJECT.id]]);
+
+      // A read that fails leaves no project active, as far as the tree can tell
+      mockAxios.onGet('/active-project').reply(500, { error: true, message: 'down' });
+      await provider.refresh();
+      mockAxios.onGet('/active-project').reply(200, { success: true, data: PROJECT });
+      await provider.refresh();
+      assert.deepStrictEqual(changed.args, [[PROJECT.id], [null], [PROJECT.id]]);
+    });
+
     test('shows nothing while not connected', async () => {
       client.isConnected.returns(false);
 

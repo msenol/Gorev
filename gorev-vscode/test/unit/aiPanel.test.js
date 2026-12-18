@@ -1,5 +1,6 @@
 const assert = require('assert');
 const vscode = require('vscode');
+const sinon = require('sinon');
 const TestHelper = require('../utils/testHelper');
 const { createFakeWebviewPanel } = require('../utils/fakeWebviewPanel');
 
@@ -330,35 +331,69 @@ suite('AIPanelProvider Test Suite', () => {
     });
 
     suite('the status bar', () => {
-      test('learns the provider and the model the configure action reports', async () => {
+      /** The answer of the status action for the project of the status bar */
+      const statusAnswer = (configured) => ({
+        content: [
+          {
+            type: 'text',
+            text: configured
+              ? 'Project: p1\nConfigured: yes\nProvider: anannas\nModel: anannas/claude'
+              : 'Project: p1\nConfigured: no',
+          },
+        ],
+      });
+      const STATUS_CALL = [...MCP_CALL, { action: 'status', project_id: 'p1' }];
+      const statusCalls = () =>
+        executeCommand.args.filter(([, , params]) => params?.action === 'status');
+
+      /** The status action answers the given results in turn, for the project of the status bar */
+      function statusAnswers(...results) {
+        const status = executeCommand.withArgs(
+          'gorev.mcp.call',
+          'gorev_ai',
+          sinon.match({ action: 'status' })
+        );
+        results.forEach((result, call) => status.onCall(call).resolves(result));
+      }
+
+      /** The status bar with the project of the panel, which has no AI configuration */
+      async function statusBarWithoutConfiguration() {
+        statusAnswers(statusAnswer(false), statusAnswer(true));
+        statusBar.update('p1');
+        await TestHelper.settle();
+        assert.strictEqual(statusBar.isAIConfigured(), false);
+      }
+
+      test('asks the server for the configuration once a provider was configured', async () => {
+        await statusBarWithoutConfiguration();
         executeCommand.resolves({
           content: [
             {
               type: 'text',
-              text: '✓ AI configured for project p1\nProvider: openrouter\nModel: openai/gpt-4o-mini',
+              text: '✓ AI configured for project p1\nProvider: openrouter\nModel: m',
             },
           ],
         });
 
-        await receive({ type: 'configure', payload: { provider: 'openrouter', apiKey: 'sk-1' } });
+        await receive({ type: 'configure', payload: { provider: 'anannas', apiKey: 'sk-1' } });
 
-        assert.strictEqual(statusBar.isAIConfigured(), true);
-        assert.strictEqual(statusBar.getProviderInfo(), 'openrouter: openai/gpt-4o-mini');
-      });
-
-      test('falls back on what was asked for when the answer names no provider or model', async () => {
-        executeCommand.resolves({ content: [{ type: 'text', text: '✓ AI configured' }] });
-
-        await receive({
-          type: 'configure',
-          payload: { provider: 'anannas', apiKey: 'sk-1', model: 'anannas/claude' },
-        });
-
+        // What the server stores now, not what the configure action answered
         assert.strictEqual(statusBar.isAIConfigured(), true);
         assert.strictEqual(statusBar.getProviderInfo(), 'anannas: anannas/claude');
+        assert.deepStrictEqual(statusCalls(), [STATUS_CALL, STATUS_CALL]);
       });
 
-      test('learns nothing when the configure action was refused', async () => {
+      test('shows what the status answers when the configure answer names no provider or model', async () => {
+        await statusBarWithoutConfiguration();
+        executeCommand.resolves({ content: [{ type: 'text', text: '✓ AI configured' }] });
+
+        await receive({ type: 'configure', payload: { provider: 'openrouter', apiKey: 'sk-1' } });
+
+        assert.strictEqual(statusBar.getProviderInfo(), 'anannas: anannas/claude');
+        assert.strictEqual(statusCalls().length, 2);
+      });
+
+      test('asks nothing of the status bar when the configure action was refused', async () => {
         executeCommand.resolves({
           content: [{ type: 'text', text: 'api_key is required' }],
           isError: true,
@@ -366,14 +401,16 @@ suite('AIPanelProvider Test Suite', () => {
 
         await receive({ type: 'configure', payload: { provider: 'anannas' } });
 
+        assert.deepStrictEqual(statusCalls(), []);
         assert.strictEqual(statusBar.isAIConfigured(), false);
       });
 
-      test('learns nothing from the other actions', async () => {
+      test('asks nothing of the status bar from the other actions', async () => {
         executeCommand.resolves(ANSWER);
 
         await receive({ type: 'chat', payload: { message: 'hi' } });
 
+        assert.deepStrictEqual(statusCalls(), []);
         assert.strictEqual(statusBar.isAIConfigured(), false);
       });
     });

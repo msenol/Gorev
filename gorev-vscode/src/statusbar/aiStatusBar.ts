@@ -1,25 +1,30 @@
 // AI Status Bar Indicator for the Gorev VS Code extension
-// Opens the AI panel and shows the provider once one was configured
+// Shows whether the active project has an AI configuration, and which provider and
+// model it names; opens the AI panel when clicked
 
 import * as vscode from 'vscode';
 import { t } from '../utils/l10n';
+import { Logger } from '../utils/logger';
+import { ProjectAIStatus, callAITool, statusOf, textOf } from '../api/aiTool';
 
 /**
- * What the item knows about the AI of the active project
+ * What the item shows about the AI of the active project: nothing yet, a
+ * configuration, or the lack of one
  */
-type AIStatus = 'unknown' | 'configured';
+type AIStatus = 'unknown' | 'configured' | 'not configured';
 
 /**
  * AI Status Bar Indicator
  * - Opens the AI panel when clicked
- * - Shows the provider and the model once a provider was configured from
- *   the panel: the server answers a provider only through the configure
- *   call that saves one, so there is nothing to ask it for
+ * - Asks the server whether the active project has an AI configuration, through the
+ *   status action of the AI tool, and shows the provider and the model when it has
  */
 export class AIStatusBar {
   private static instance: AIStatusBar;
   private statusBarItem: vscode.StatusBarItem;
-  private currentProjectId: string | null = null;
+  /** The project whose AI the item shows: null when no project is active, undefined
+   * until the extension said which one is */
+  private currentProjectId?: string | null;
   private status: AIStatus = 'unknown';
   private providerInfo = '';
 
@@ -32,8 +37,7 @@ export class AIStatusBar {
     this.statusBarItem.name = 'Gorev AI Status';
     this.statusBarItem.command = 'gorev.ai.togglePanel';
 
-    // Initial update
-    this.setUnknown();
+    this.setUnknown(t('ai.statusUnknown'));
   }
 
   /**
@@ -61,20 +65,57 @@ export class AIStatusBar {
   }
 
   /**
-   * The active project changed: the configuration of a provider is kept per
-   * project, so another project starts over as unknown
+   * The active project is the one given, or none when null. The AI configuration
+   * is kept per project, so the item asks the server for the one of a project it
+   * shows nothing about yet: a project it did not ask for, or one whose answer
+   * never came
    */
-  public update(projectId?: string): void {
-    if (projectId && projectId !== this.currentProjectId) {
+  public update(projectId: string | null): void {
+    const changed = projectId !== this.currentProjectId;
+    if (changed) {
       this.currentProjectId = projectId;
-      this.setUnknown();
+      this.setUnknown(projectId === null ? t('ai.statusNoProject') : t('ai.statusUnknown'));
+    }
+    if (projectId !== null && (changed || this.status === 'unknown')) {
+      void this.refresh();
     }
   }
 
   /**
-   * A provider was configured for the active project from the AI panel
+   * Ask the server whether the project of the item has an AI configuration and
+   * show what it answers. A call that fails leaves the item as it was and is
+   * logged; an answer that arrives after the project changed shows nothing
    */
-  public setConfigured(provider: string, model?: string): void {
+  public async refresh(): Promise<void> {
+    const projectId = this.currentProjectId;
+    if (!projectId) {
+      return;
+    }
+    try {
+      const result = await callAITool({ action: 'status', project_id: projectId });
+      const text = textOf(result);
+      const report = result.isError ? undefined : statusOf(text);
+      if (!report) {
+        throw new Error(`The AI tool reported no status: ${text}`);
+      }
+      if (projectId !== this.currentProjectId) {
+        return;
+      }
+      this.showReport(report);
+    } catch (error) {
+      Logger.warn('[Extension] Failed to read the AI status:', error);
+    }
+  }
+
+  private showReport(report: ProjectAIStatus): void {
+    if (report.configured) {
+      this.setConfigured(report.provider, report.model);
+    } else {
+      this.setNotConfigured();
+    }
+  }
+
+  private setConfigured(provider: string, model: string): void {
     this.providerInfo = model ? `${provider}: ${model}` : provider;
     this.statusBarItem.text = `$(robot) ${this.providerInfo}`;
     this.statusBarItem.tooltip = t('ai.statusConfigured', this.providerInfo);
@@ -82,26 +123,31 @@ export class AIStatusBar {
     this.status = 'configured';
   }
 
-  /**
-   * The item says nothing about a provider until one was configured
-   */
-  private setUnknown(): void {
+  private setNotConfigured(): void {
+    this.statusBarItem.text = `$(robot) ${t('ai.statusNotConfigured')}`;
+    this.statusBarItem.tooltip = t('ai.statusNotConfiguredTooltip');
+    this.statusBarItem.color = undefined;
+    this.status = 'not configured';
+    this.providerInfo = '';
+  }
+
+  private setUnknown(tooltip: string): void {
     this.statusBarItem.text = '$(robot) Gorev AI';
-    this.statusBarItem.tooltip = t('ai.statusUnknown');
+    this.statusBarItem.tooltip = tooltip;
     this.statusBarItem.color = undefined;
     this.status = 'unknown';
     this.providerInfo = '';
   }
 
   /**
-   * Whether a provider was configured for the active project in this session
+   * Whether the active project has an AI configuration, as far as the item knows
    */
   public isAIConfigured(): boolean {
     return this.status === 'configured';
   }
 
   /**
-   * The provider and the model shown, empty while nothing is known
+   * The provider and the model shown, empty while none is configured
    */
   public getProviderInfo(): string {
     return this.providerInfo;

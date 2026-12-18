@@ -9,6 +9,13 @@ import { RefreshProvider, RefreshTarget } from '../managers/refreshManager';
 export class ProjeTreeProvider implements vscode.TreeDataProvider<ProjeTreeItem>, RefreshProvider {
   private _onDidChangeTreeData = new vscode.EventEmitter<ProjeTreeItem | undefined | null | void>();
   readonly onDidChangeTreeData = this._onDidChangeTreeData.event;
+  /**
+   * Fires with the id of the project that became active, or null when none is
+   * active any more. The active project is read on every refresh, so this is
+   * how the extension learns of a change made anywhere
+   */
+  private _onDidChangeActiveProject = new vscode.EventEmitter<string | null>();
+  readonly onDidChangeActiveProject = this._onDidChangeActiveProject.event;
 
   private projects: Proje[] = [];
   private activeProjectId: string | null = null;
@@ -92,27 +99,26 @@ export class ProjeTreeProvider implements vscode.TreeDataProvider<ProjeTreeItem>
   }
 
   private async loadActiveProject(): Promise<void> {
+    let activeProjectId: string | null = null;
     try {
       // Use REST API to get active project
       const response = await this.apiClient.getActiveProject();
 
-      if (!response.success || !response.data) {
-        // No active project
-        this.activeProjectId = null;
-        return;
+      if (response.success && response.data) {
+        // Extract project ID from response
+        activeProjectId = response.data.id;
+        Logger.info(`[ProjeTreeProvider] Active project: ${activeProjectId}`);
       }
-
-      // Extract project ID from response
-      this.activeProjectId = response.data.id;
-      Logger.info(`[ProjeTreeProvider] Active project: ${this.activeProjectId}`);
     } catch (error) {
-      if (error instanceof ApiError && error.isNotFound()) {
-        // 404 means no active project - this is ok
-        this.activeProjectId = null;
-      } else {
+      if (!(error instanceof ApiError && error.isNotFound())) {
+        // A 404 means no active project - this is ok
         Logger.warn('[ProjeTreeProvider] Failed to load active project:', error);
-        this.activeProjectId = null;
       }
+    }
+
+    if (activeProjectId !== this.activeProjectId) {
+      this.activeProjectId = activeProjectId;
+      this._onDidChangeActiveProject.fire(activeProjectId);
     }
   }
 

@@ -97,6 +97,22 @@ suite('Extension Test Suite', () => {
   const provider = (id) => views.find((view) => view.id === id).options.treeDataProvider;
   const subscription = (predicate) => context.subscriptions.find(predicate);
 
+  /** The answer of the status action for the project of the AI status bar */
+  const statusAnswer = (configured) => ({
+    content: [
+      {
+        type: 'text',
+        text: configured
+          ? 'Project: p1\nConfigured: yes\nProvider: anannas\nModel: m'
+          : 'Project: p1\nConfigured: no',
+      },
+    ],
+  });
+  const STATUS_CALL = ['gorev.mcp.call', 'gorev_ai', { action: 'status', project_id: 'p1' }];
+  const statusCalls = () =>
+    helper.stubs.executeCommand.args.filter(([, , params]) => params?.action === 'status');
+  const aiStatusBar = () => AIStatusBar.instance;
+
   /** The provider of every view refreshes nothing while the test fires configuration changes */
   function silenceProviders() {
     for (const view of views) {
@@ -181,8 +197,11 @@ suite('Extension Test Suite', () => {
 
       // The commands, the three views, the decoration provider, the
       // configuration listener, the database watcher, the status bar, the
-      // filter toolbar and the AI status bar
-      assert.strictEqual(context.subscriptions.length, commands.size + 3 + 1 + 1 + 1 + 1 + 1 + 1);
+      // filter toolbar, the AI status bar and its two listeners
+      assert.strictEqual(
+        context.subscriptions.length,
+        commands.size + 3 + 1 + 1 + 1 + 1 + 1 + 1 + 2
+      );
       assert.strictEqual(vscode.commands.registerCommand.callCount, commands.size);
     });
 
@@ -239,6 +258,11 @@ suite('Extension Test Suite', () => {
       assert(helper.stubs.showWarningMessage.notCalled);
       assert(!channels.some((channel) => channel.name === 'Gorev WebSocket'));
       assert.strictEqual(client.isConnected(), false);
+      // Nothing is asked for the AI status bar either
+      assert(mockAxios.history.get.every((request) => request.url !== '/active-project'));
+      assert(
+        helper.stubs.executeCommand.neverCalledWith('gorev.mcp.call', 'gorev_ai', sinon.match.any)
+      );
     });
 
     test('shows the status bar, the filter toolbar and the AI status bar for the context to dispose', async () => {
@@ -379,7 +403,6 @@ suite('Extension Test Suite', () => {
     const ANSWER = { content: [{ type: 'text', text: 'Hello' }] };
     let panel;
     let posted;
-    const aiStatusBar = () => AIStatusBar.instance;
 
     /** The panel of the extension, with the project active and the webview listening */
     async function openPanel(request, tab = 'chat', answer = ANSWER) {
@@ -469,21 +492,69 @@ suite('Extension Test Suite', () => {
       ]);
     });
 
-    test('a provider configured on the panel reaches the AI status bar', async () => {
+    test('the AI status bar asks for the project the projects tree sees, and again after a configure', async () => {
       await start();
-
-      await openPanel(
-        { type: 'configure', payload: { provider: 'anannas', apiKey: 'sk-1' } },
-        'configure',
-        {
+      // Of two fakes that match a call, the one defined last answers: the status
+      // calls are matched last
+      helper.stubs.executeCommand
+        .withArgs('gorev.mcp.call', 'gorev_ai', sinon.match({ action: 'configure' }))
+        .resolves({
           content: [
             { type: 'text', text: '✓ AI configured for project p1\nProvider: anannas\nModel: m' },
           ],
-        }
+        });
+      const status = helper.stubs.executeCommand.withArgs(
+        'gorev.mcp.call',
+        'gorev_ai',
+        sinon.match({ action: 'status' })
+      );
+      status.onCall(0).resolves(statusAnswer(false));
+      status.onCall(1).resolves(statusAnswer(true));
+      mockAxios.onGet('/projects').reply(200, { success: true, data: [] });
+      mockAxios.onGet('/active-project').reply(200, PROJECT);
+
+      // The tree reads the active project on every refresh and tells the AI status bar
+      await provider('gorevProjects').refresh();
+      await TestHelper.settle();
+      assert.strictEqual(aiStatusBar().isAIConfigured(), false);
+      assert.strictEqual(
+        items.at(-1).text,
+        `$(robot) ${TestHelper.ENGLISH['ai.statusNotConfigured']}`
       );
 
+      // The panel on its configure tab, without the catch-all fake of openPanel():
+      // it would answer the status calls as well
+      panel = createFakeWebviewPanel(sandbox);
+      await commands.get('gorev.ai.showPanel')('configure');
+      await panel.onMessage({ type: 'ready' });
+      await panel.onMessage({
+        type: 'configure',
+        payload: { provider: 'anannas', apiKey: 'sk-1' },
+      });
+
+      assert.deepStrictEqual(statusCalls(), [STATUS_CALL, STATUS_CALL]);
       assert.strictEqual(aiStatusBar().isAIConfigured(), true);
       assert.strictEqual(items.at(-1).text, '$(robot) anannas: m');
+    });
+
+    test('the AI status bar says that no project is active once the tree sees none', async () => {
+      await start();
+      helper.stubs.executeCommand
+        .withArgs('gorev.mcp.call', 'gorev_ai', sinon.match({ action: 'status' }))
+        .resolves(statusAnswer(true));
+      mockAxios.onGet('/projects').reply(200, { success: true, data: [] });
+      mockAxios.onGet('/active-project').reply(200, PROJECT);
+      await provider('gorevProjects').refresh();
+      await TestHelper.settle();
+      assert.strictEqual(aiStatusBar().isAIConfigured(), true);
+
+      mockAxios.onGet('/active-project').reply(200, { success: true, data: null });
+      await provider('gorevProjects').refresh();
+
+      assert.strictEqual(aiStatusBar().isAIConfigured(), false);
+      assert.strictEqual(items.at(-1).text, '$(robot) Gorev AI');
+      assert.strictEqual(items.at(-1).tooltip, TestHelper.ENGLISH['ai.statusNoProject']);
+      assert.strictEqual(statusCalls().length, 1, 'nothing is asked for a project that is gone');
     });
 
     test('toggle hides the open panel and shows a closed one', async () => {
@@ -674,6 +745,57 @@ suite('Extension Test Suite', () => {
   });
 
   suite('outside the test host', () => {
+    test('asks the AI status of the active project at activation, and again when the client reconnects', async () => {
+      config.values.apiPort = await unusedPort();
+      mockAxios.onGet('/health').reply(200, HEALTHY);
+      mockAxios
+        .onGet('/active-project')
+        .reply(200, { success: true, data: TestHelper.apiProject() });
+      const status = helper.stubs.executeCommand.withArgs(
+        'gorev.mcp.call',
+        'gorev_ai',
+        sinon.match({ action: 'status' })
+      );
+      // The first call fails: the item stays as it was and the user hears nothing
+      status.onCall(0).rejects(new Error("command 'gorev.mcp.call' not found"));
+      status.onCall(1).resolves(statusAnswer(true));
+
+      await start(PRODUCTION);
+      await TestHelper.waitFor(() => statusCalls().length === 1, 'the AI status was not asked');
+      await TestHelper.settle();
+
+      assert.deepStrictEqual(statusCalls(), [STATUS_CALL]);
+      assert.strictEqual(aiStatusBar().isAIConfigured(), false);
+      assert.strictEqual(items.at(-1).text, '$(robot) Gorev AI');
+      assert(helper.stubs.showWarningMessage.notCalled);
+      assert(helper.stubs.showErrorMessage.notCalled);
+
+      // The next connection of the client asks again
+      await client.connect();
+      await TestHelper.waitFor(() => aiStatusBar().isAIConfigured(), 'the AI status was not read');
+
+      assert.deepStrictEqual(statusCalls(), [STATUS_CALL, STATUS_CALL]);
+      assert.strictEqual(items.at(-1).text, '$(robot) anannas: m');
+    });
+
+    test('asks nothing for the AI status bar when the active project cannot be read', async () => {
+      config.values.apiPort = await unusedPort();
+      mockAxios.onGet('/health').reply(200, HEALTHY);
+      mockAxios.onGet('/active-project').reply(500, { error: true, message: 'down' });
+
+      await start(PRODUCTION);
+      await TestHelper.waitFor(
+        () => mockAxios.history.get.some((request) => request.url === '/active-project'),
+        'the active project was not read'
+      );
+      await TestHelper.settle();
+
+      assert.deepStrictEqual(statusCalls(), []);
+      assert.strictEqual(items.at(-1).text, '$(robot) Gorev AI');
+      assert(helper.stubs.showWarningMessage.notCalled);
+      assert(helper.stubs.showErrorMessage.notCalled);
+    });
+
     test('connects to the server the manager starts and names the workspace it registered', async () => {
       config.values.apiPort = await unusedPort();
       server.getWorkspaceContext.returns({

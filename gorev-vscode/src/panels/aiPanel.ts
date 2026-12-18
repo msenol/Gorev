@@ -2,8 +2,7 @@ import * as vscode from 'vscode';
 import { Logger } from '../utils/logger';
 import { t } from '../utils/l10n';
 import { escapeHtml } from '../utils/html';
-import { MCPToolResult } from '../api/client';
-import { COMMANDS } from '../utils/constants';
+import { callAITool, textOf } from '../api/aiTool';
 import { AIStatusBar } from '../statusbar/aiStatusBar';
 
 /**
@@ -123,24 +122,6 @@ function compact(params: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(params).filter(([, value]) => value !== undefined && value !== '')
   );
-}
-
-/** The text a tool answered */
-function textOf(result: MCPToolResult): string {
-  return result.content
-    .filter((item) => item.type === 'text')
-    .map((item) => item.text)
-    .join('\n');
-}
-
-/**
- * The provider and the model the configure action reports, read from the
- * text it answered
- */
-function configuredProvider(text: string): { provider: string; model?: string } {
-  const provider = /^Provider: (.+)$/m.exec(text)?.[1];
-  const model = /^Model: (.+)$/m.exec(text)?.[1];
-  return { provider: provider ?? '', model };
 }
 
 /**
@@ -274,24 +255,19 @@ export class AIPanelProvider {
   }
 
   /**
-   * Run an action on the AI tool of the server and post its answer back
+   * Run an action on the AI tool of the server and post its answer back. A
+   * provider that was configured is what the server stores now, so the AI
+   * status bar asks it for the configuration of the project again
    */
   private async run(request: AIRequest): Promise<void> {
     const type = ANSWER_TYPE[request.type];
     try {
-      const result = await vscode.commands.executeCommand<MCPToolResult>(
-        COMMANDS.MCP_CALL,
-        'gorev_ai',
-        parameters(request)
-      );
+      const result = await callAITool(parameters(request));
       const text = textOf(result);
-      if (request.type === 'configure' && !result.isError) {
-        const { provider: reported, model: reportedModel } = configuredProvider(text);
-        // What the server reports, else what was asked for
-        const { provider, model } = request.payload as ConfigurePayload;
-        this.statusBar.setConfigured(reported || provider, reportedModel || model);
-      }
       await this.panel?.webview.postMessage({ type, success: !result.isError, text });
+      if (request.type === 'configure' && !result.isError) {
+        await this.statusBar.refresh();
+      }
     } catch (error) {
       const text = error instanceof Error ? error.message : t('ai.unknownError');
       await this.panel?.webview.postMessage({ type, success: false, text });
