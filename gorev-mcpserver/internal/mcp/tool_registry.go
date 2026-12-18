@@ -344,7 +344,7 @@ func (tr *ToolRegistry) registerFileWatcherTools(lang string) {
 		},
 	}, tr.handlers.GorevFileWatchRemove)
 
-	// Dosya izleme listesi
+	// Dosya izleme listesi: görev verilmezse tüm izlenen yollar listelenir
 	tr.add(mcp.Tool{
 		Name:        "gorev_file_watch_list",
 		Description: i18n.T("tools.descriptions.gorev_file_watch_list", nil),
@@ -356,7 +356,6 @@ func (tr *ToolRegistry) registerFileWatcherTools(lang string) {
 					"description": i18n.TFieldID(lang, "task", "simple"),
 				},
 			},
-			Required: []string{"task_id"},
 		},
 	}, tr.handlers.GorevFileWatchList)
 
@@ -424,8 +423,21 @@ func (tr *ToolRegistry) registerAdvancedTools(lang string) {
 		Name:        "gorev_suggestions",
 		Description: i18n.T("tools.descriptions.gorev_suggestions", nil),
 		InputSchema: mcp.ToolInputSchema{
-			Type:       "object",
-			Properties: map[string]interface{}{},
+			Type: "object",
+			Properties: map[string]interface{}{
+				"limit": map[string]interface{}{
+					"type":        "number",
+					"description": i18n.TParam(lang, "suggestion_limit"),
+				},
+				"types": map[string]interface{}{
+					"type":        "array",
+					"description": i18n.TParam(lang, "suggestion_types"),
+					"items": map[string]interface{}{
+						"type": "string",
+						"enum": constants.ValidSuggestionTypes,
+					},
+				},
+			},
 		},
 	}, tr.handlers.GorevSuggestions)
 
@@ -604,7 +616,7 @@ func (tr *ToolRegistry) registerUnifiedTools(lang string) {
 					"description": i18n.TParam(lang, "bulk_data"),
 				},
 			},
-			Required: []string{"operation", "ids"},
+			Required: []string{"operation", "ids", "data"},
 		},
 	}, tr.handlers.GorevBulk)
 
@@ -717,6 +729,10 @@ func (tr *ToolRegistry) registerUnifiedTools(lang string) {
 					"type":        "string",
 					"description": i18n.TParam(lang, "ide_type"),
 					"enum":        constants.IDETypesWithAll,
+				},
+				"extension_id": map[string]interface{}{
+					"type":        "string",
+					"description": i18n.TParam(lang, "extension_id"),
 				},
 			},
 			Required: []string{"action"},

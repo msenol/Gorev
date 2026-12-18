@@ -1090,7 +1090,10 @@
         "search_sort_by": "What the results are sorted by (default: relevance)",
         "search_sort_direction": "Direction of the sort (default: desc)",
         "search_use_fuzzy_search": "Whether the fuzzy search runs when the full-text search finds little (default: true)",
-        "search_fuzzy_threshold": "Similarity a fuzzy match needs, from 0.0 to 1.0 (default: 0.6)"
+        "search_fuzzy_threshold": "Similarity a fuzzy match needs, from 0.0 to 1.0 (default: 0.6)",
+        "suggestion_limit": "Maximum number of suggestions to return (default: 10)",
+        "suggestion_types": "Types of suggestions to return, an array of deadline_risk, next_action, similar_task and template; every type when omitted",
+        "extension_id": "The extension to remove, for uninstall; the extension of Gorev when omitted"
       },
       "export": {
         "output_path": "Path where the exported file will be saved",

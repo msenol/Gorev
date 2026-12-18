@@ -670,7 +670,7 @@ işlemlerinin yerini tek araçta, `operation` parametresiyle alır.
 |-----------|-----|---------|----------|------------|
 | `operation` | string | ✅ | (transition\|tag\|update) | - |
 | `ids` | array | ✅ | Görevlerin tam ID'leri | - |
-| `data` | object | ❌ | İşleme ait alanlar. Şema zorunlu saymaz ama her işlemin ona ihtiyacı var | - |
+| `data` | object | ✅ | İşleme ait alanlar. Her işlemin ona ihtiyacı var; olmadan işlem reddedilir | - |
 
 `data`'nın alanları işleme göre değişir.
 
@@ -800,10 +800,8 @@ Sunucunun çalıştığı makinedeki IDE'lere Gorev uzantısını kurar, kaldır
 | Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
 |-----------|-----|---------|----------|------------|
 | `action` | string | ✅ | (detect\|install\|uninstall\|status\|update) | - |
-| `ide_type` | string | şemada ❌ | (vscode\|cursor\|windsurf\|all). `install` ve `update` için gerekli, `all` tespit edilen tüm IDE'ler demek; `uninstall` için `vscode`, `cursor` ya da `windsurf`'dan biri gerekli ve `all` reddedilir; `detect` ve `status` yok sayar | - |
-
-**Şemanın bildirmediği parametreler:** `uninstall` ayrıca kaldırılacak uzantıyı `extension_id` ile okur;
-verilmezse Gorev uzantısı kaldırılır.
+| `ide_type` | string | ❌ | (vscode\|cursor\|windsurf\|all). `install` ve `update` için gerekli, `all` tespit edilen tüm IDE'ler demek; `uninstall` için `vscode`, `cursor` ya da `windsurf`'dan biri gerekli ve `all` reddedilir; `detect` ve `status` yok sayar | - |
+| `extension_id` | string | ❌ | `uninstall` için kaldırılacak uzantı; verilmezse Gorev uzantısı | - |
 
 **İşlemler:**
 
@@ -1026,10 +1024,10 @@ Bir görev için izlenen dosya yollarını listeler.
 
 | Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
 |-----------|-----|---------|----------|------------|
-| `task_id` | string | ✅ | Yolları listelenecek görevin tam ID'si | - |
+| `task_id` | string | ❌ | Yolları listelenecek görevin tam ID'si; verilmezse tüm izlenen yollar görevleriyle listelenir | - |
 
-**Yanıt:** Görevin tam adıyla birlikte izlenen yolları, ya da yol olmadığı; işleyici `task_id` verilmediğinde de
-tüm izlenen yolları görevleriyle listeler; şema bunu kabul etmez.
+**Yanıt:** Görevin tam adıyla birlikte izlenen yolları, ya da yol olmadığı. `task_id` verilmezse her izlenen yol,
+bağlı olduğu görevlerle, ya da hiçbir yol izlenmediği.
 
 ### Örnek Kullanım
 
@@ -1115,10 +1113,10 @@ göre dağılım (`yuksek`, `orta`, `dusuk`):
 
 ### Parametreler
 
-Şema parametre bildirmez.
-
-**Şemanın bildirmediği parametreler:** işleyici `limit` (sayı, varsayılan 10) ve `types` (bir dizi; `deadline_risk`,
-`next_action`, `similar_task` ve `template`'den herhangi biri; verilmezse her türden öneri verilir) okur.
+| Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
+|-----------|-----|---------|----------|------------|
+| `limit` | number | ❌ | Döndürülecek en fazla öneri sayısı | 10 |
+| `types` | array | ❌ | Döndürülecek öneri türleri: `deadline_risk`, `next_action`, `similar_task` ve `template`'den oluşan bir dizi; verilmezse her tür | - |
 
 **Yanıt:** Kaç öneri olduğu ve ne kadar sürdükleri; türlerine göre gruplu olarak: son tarihini kaçırma riski
 taşıyan bir görev, atılacak sonraki adım, aktif göreve benzer bir görev ve uyan bir şablon. Her öneri önceliğini,

@@ -366,3 +366,32 @@ func TestGorevSearchAdvancedReadsItsOptions(t *testing.T) {
 			answersError(t, h.GorevSearch, map[string]interface{}{"mode": "advanced", "query": "login", "sort_direction": "down"}))
 	})
 }
+
+// TestGorevSuggestionsReadsLimitAndTypes pins that limit and types, which the schema
+// declares, narrow the suggestions
+func TestGorevSuggestionsReadsLimitAndTypes(t *testing.T) {
+	h := schemaEnvironment(t).Handlers
+	// A task of high priority gives a next action, one due soon a deadline warning
+	featureTask(t, h, featureTaskSpec{title: "Urgent one", priority: constants.PriorityHigh, dueDate: inDays(3)})
+	featureTask(t, h, featureTaskSpec{title: "Urgent two", priority: constants.PriorityHigh, dueDate: inDays(3)})
+
+	suggestions := func(params map[string]interface{}) (entries int, groups []string) {
+		answer := answersText(t, h.GorevSuggestions, params)
+		entries = len(regexp.MustCompile(`(?m)^### \d+\. `).FindAllString(answer, -1))
+		for _, group := range regexp.MustCompile(`(?m)^## (.+)$`).FindAllStringSubmatch(answer, -1) {
+			groups = append(groups, group[1])
+		}
+		return entries, groups
+	}
+
+	entries, _ := suggestions(map[string]interface{}{})
+	require.Greater(t, entries, 1, "the tasks give several suggestions")
+
+	limited, _ := suggestions(map[string]interface{}{"limit": float64(1)})
+	assert.Equal(t, 1, limited)
+
+	_, groups := suggestions(map[string]interface{}{"types": []interface{}{"deadline_risk"}})
+	assert.Equal(t, []string{"⚠️ Deadline Warnings"}, groups)
+	_, groups = suggestions(map[string]interface{}{"types": []interface{}{"next_action"}})
+	assert.Equal(t, []string{"🚀 Next Actions"}, groups)
+}

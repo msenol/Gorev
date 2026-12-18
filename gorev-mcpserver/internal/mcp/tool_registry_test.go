@@ -51,6 +51,28 @@ func TestToolSchemasDeclareWhatTheHandlersRead(t *testing.T) {
 		assert.Equal(t, "string", propertySchema(t, tools["gorev_duzenle"], "project_id")["type"])
 	})
 
+	t.Run("gorev_suggestions declares the limit and the types", func(t *testing.T) {
+		tool := tools["gorev_suggestions"]
+		assert.Equal(t, "number", propertySchema(t, tool, "limit")["type"])
+		types := propertySchema(t, tool, "types")
+		assert.Equal(t, "array", types["type"])
+		items, ok := types["items"].(map[string]interface{})
+		require.True(t, ok, "%v", types["items"])
+		assert.Equal(t, constants.ValidSuggestionTypes, items["enum"])
+		assert.Empty(t, tool.InputSchema.Required)
+	})
+
+	t.Run("gorev_bulk needs data for every operation", func(t *testing.T) {
+		assert.Equal(t, []string{"operation", "ids", "data"}, tools["gorev_bulk"].InputSchema.Required)
+	})
+
+	t.Run("gorev_file_watch_list takes its task optionally", func(t *testing.T) {
+		assert.Empty(t, tools["gorev_file_watch_list"].InputSchema.Required)
+	})
+
+	t.Run("gorev_ide declares the extension to remove", func(t *testing.T) {
+		assert.Equal(t, "string", propertySchema(t, tools["gorev_ide"], "extension_id")["type"])
+	})
 }
 
 // propertySchema returns the schema of an input property of the tool

@@ -516,7 +516,7 @@ already is left as it is and answers like the first time.
 
 - `operation` (required): (transition|tag|update)
 - `ids` (required): Array of the full IDs of the tasks
-- `data` (optional): The fields of the operation. Every operation needs it, an operation without it is refused
+- `data` (required): The fields of the operation. Every operation needs it, an operation without it is refused
 
 The fields of `data` depend on the operation.
 
@@ -660,9 +660,7 @@ The answer follows the language of the process (`GOREV_LANG`, `--lang`).
 - `ide_type` (optional in the schema): (vscode|cursor|windsurf|all). `install` and `update` need it, `all` stands
   for every detected IDE; `uninstall` needs one of `vscode`, `cursor` or `windsurf` and refuses `all`; `detect`
   and `status` ignore it
-
-**Beyond the schema**: `uninstall` also reads `extension_id`, the extension to remove; without it the Gorev
-extension is removed.
+- `extension_id` (optional for uninstall): The extension to remove; the Gorev extension when omitted
 
 **Actions**:
 
@@ -853,10 +851,11 @@ The four tools answer that the file watcher is unavailable when it could not be 
 
 **Parameters**:
 
-- `task_id` (required): The full ID of the task whose paths to list
+- `task_id` (optional): The full ID of the task whose paths to list; without it every watched path is listed with
+  its tasks
 
-**Output**: The paths watched for the task, with the title of the task, or that it has none. The handler also
-lists every watched path with its tasks when `task_id` is missing, which the schema does not allow.
+**Output**: The paths watched for the task, with the title of the task, or that it has none. Without `task_id`,
+every watched path with the tasks it belongs to, or that none is watched.
 
 **Example**:
 
@@ -909,10 +908,11 @@ patterns.
 
 **Purpose**: Get suggestions for what to do next, from the tasks of the workspace
 
-**Parameters**: None required
+**Parameters**:
 
-**Beyond the schema**: the handler also reads `limit` (number, 10 by default) and `types` (an array with any of
-`deadline_risk`, `next_action`, `similar_task` and `template`; without it every type is suggested).
+- `limit` (optional): How many suggestions to return at most (default: 10)
+- `types` (optional): The types of suggestions to return, an array of `deadline_risk`, `next_action`,
+  `similar_task` and `template`; every type when omitted
 
 **Output**: How many suggestions there are and how long they took, grouped by type: a task at risk of missing its
 due date, the next action to take, a task similar to the active one and a template that fits. Each shows its

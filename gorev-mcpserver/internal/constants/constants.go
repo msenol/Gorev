@@ -475,6 +475,10 @@ var (
 	// sorts its results in
 	ValidSearchSortDirections = []string{SearchSortAscending, SearchSortDescending}
 
+	// ValidSuggestionTypes lists the types gorev_suggestions can be asked for; the
+	// suggestion engine has one group of suggestions per type
+	ValidSuggestionTypes = []string{"deadline_risk", "next_action", "similar_task", "template"}
+
 	// ValidAIActions for gorev_ai tool
 	ValidAIActions = []string{ActionConfigure, ActionChat, ActionSuggest, ActionAnalyze, ActionDecompose, ActionSearchAI, ActionEstimate, ActionStatus}
 )

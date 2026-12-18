@@ -1096,7 +1096,10 @@
         "search_sort_by": "Sonuçların neye göre sıralandığı (varsayılan: relevance)",
         "search_sort_direction": "Sıralamanın yönü (varsayılan: desc)",
         "search_use_fuzzy_search": "Tam metin araması az sonuç bulduğunda bulanık aramanın çalışıp çalışmayacağı (varsayılan: true)",
-        "search_fuzzy_threshold": "Bulanık bir eşleşmenin gereken benzerliği, 0.0 ile 1.0 arasında (varsayılan: 0.6)"
+        "search_fuzzy_threshold": "Bulanık bir eşleşmenin gereken benzerliği, 0.0 ile 1.0 arasında (varsayılan: 0.6)",
+        "suggestion_limit": "Döndürülecek en fazla öneri sayısı (varsayılan: 10)",
+        "suggestion_types": "Döndürülecek öneri türleri: deadline_risk, next_action, similar_task ve template'den oluşan bir dizi; verilmezse her tür",
+        "extension_id": "uninstall için kaldırılacak uzantı; verilmezse Gorev uzantısı"
       },
       "export": {
         "output_path": "Dışa aktarılan dosyanın kaydedileceği yol",
