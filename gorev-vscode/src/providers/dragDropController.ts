@@ -24,6 +24,19 @@ interface ExtendedTreeItem extends vscode.TreeItem {
 }
 
 /**
+ * A sentence offered for a link between the dragged task and the task it is
+ * dropped on: the type the server stores and the task that waits for the other
+ */
+interface DependencyChoice extends vscode.QuickPickItem {
+  /** The sentence shown once the link is made */
+  description: string;
+  /** The type of the link the server stores */
+  type: string;
+  /** Whether the dragged task or the task it is dropped on waits for the other */
+  waits: 'dragged' | 'dropped';
+}
+
+/**
  * VS Code TreeView için Drag & Drop Controller
  * Uses vscode.TreeItem for compatibility with all tree providers
  */
@@ -433,58 +446,50 @@ export class DragDropController implements vscode.TreeDragAndDropController<vsco
   }
 
   /**
-   * İki görev arasında bağımlılık oluşturur. Seçilen cümle hangi görevin
-   * diğerini beklediğini söyler; sunucu, yolundaki görevin `kaynak_id`'deki
-   * görevi beklemesini sağlar
+   * İki görev arasında bağlantı kurar. Seçilen cümle hangi görevin diğerini
+   * beklediğini söyler; sunucu, yolundaki görevin `kaynak_id`'deki görevi
+   * beklemesini sağlar. "Blocks" ile "Depends on" aynı türü gönderir: hangi
+   * görevin beklediğini bağlantının yönü söyler
    */
   private async createDependency(sourceTask: Gorev, targetTask: Gorev): Promise<void> {
-    const result = await vscode.window.showQuickPick(
-      [
-        {
-          label: t('dragDrop.dependencyType.blocks'),
-          value: 'blocks',
-          description: t(
-            'dragDrop.dependencyType.blocksDesc',
-            sourceTask.baslik,
-            targetTask.baslik
-          ),
-        },
-        {
-          label: t('dragDrop.dependencyType.dependsOn'),
-          value: 'depends_on',
-          description: t(
-            'dragDrop.dependencyType.dependsOnDesc',
-            sourceTask.baslik,
-            targetTask.baslik
-          ),
-        },
-        {
-          label: t('dragDrop.dependencyType.relatedTo'),
-          value: 'related',
-          description: t(
-            'dragDrop.dependencyType.relatedDesc',
-            sourceTask.baslik,
-            targetTask.baslik
-          ),
-        },
-      ],
+    const choices: DependencyChoice[] = [
       {
-        placeHolder: t('dragDrop.selectDependencyType'),
-      }
-    );
+        label: t('dragDrop.dependencyType.blocks'),
+        type: 'depends_on',
+        waits: 'dropped',
+        description: t('dragDrop.dependencyType.blocksDesc', sourceTask.baslik, targetTask.baslik),
+      },
+      {
+        label: t('dragDrop.dependencyType.dependsOn'),
+        type: 'depends_on',
+        waits: 'dragged',
+        description: t(
+          'dragDrop.dependencyType.dependsOnDesc',
+          sourceTask.baslik,
+          targetTask.baslik
+        ),
+      },
+      {
+        label: t('dragDrop.dependencyType.relatedTo'),
+        type: 'related',
+        // A relation holds nothing back, so either way stores it
+        waits: 'dropped',
+        description: t('dragDrop.dependencyType.relatedDesc', sourceTask.baslik, targetTask.baslik),
+      },
+    ];
+    const result = await vscode.window.showQuickPick(choices, {
+      placeHolder: t('dragDrop.selectDependencyType'),
+    });
 
     if (!result) {
       return;
     }
 
-    // Only "depends on" makes the dragged task the one that waits; the
-    // other two leave the task it is dropped on waiting (a relation has
-    // no direction, so either way stores it)
     const [waiting, doneFirst] =
-      result.value === 'depends_on' ? [sourceTask, targetTask] : [targetTask, sourceTask];
+      result.waits === 'dragged' ? [sourceTask, targetTask] : [targetTask, sourceTask];
     await this.apiClient.addDependency(waiting.id, {
       kaynak_id: doneFirst.id,
-      baglanti_tipi: result.value,
+      baglanti_tipi: result.type,
     });
 
     vscode.window.showInformationMessage(result.description);
