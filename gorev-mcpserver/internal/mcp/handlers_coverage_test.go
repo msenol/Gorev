@@ -1584,6 +1584,7 @@ func TestGorevDetay_EdgeCases(t *testing.T) {
 			"actual":      "actual behavior",
 			"attachments": "screenshot.png",
 			"solution":    "potential fix",
+			"tags":        "urgent,critical,production",
 		},
 	})
 	require.NoError(t, err)
@@ -1598,12 +1599,6 @@ func TestGorevDetay_EdgeCases(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, detailCheck.IsError, "Task should exist immediately after creation: %s", getResultText(detailCheck))
 
-	// Add tags
-	_, _ = handlers.GorevDuzenle(map[string]interface{}{
-		"id":   taskID,
-		"tags": "urgent,critical,production",
-	})
-
 	// Add due date
 	_, _ = handlers.GorevDuzenle(map[string]interface{}{
 		"id":       taskID,
@@ -1611,23 +1606,29 @@ func TestGorevDetay_EdgeCases(t *testing.T) {
 	})
 
 	// Create dependency
-	depResult, _ := handlers.TemplatedenGorevOlustur(map[string]interface{}{
-		constants.ParamTemplateID: constants.TestTemplateFeatureRequest,
+	depResult, err := handlers.TemplatedenGorevOlustur(map[string]interface{}{
+		constants.ParamTemplateID: "feature",
 		constants.ParamValues: map[string]interface{}{
 			"title":       "Dependency Task",
 			"description": "Must complete first",
+			"purpose":     "to be waited for",
+			"users":       "the assistant",
+			"criteria":    "it is done",
 			"priority":    constants.PriorityMedium,
-			"module":      "test",
-			"users":       "user",
 		},
 	})
+	require.NoError(t, err)
+	require.False(t, depResult.IsError, getResultText(depResult))
 	depID := extractTaskIDFromText(getResultText(depResult))
+	require.NotEmpty(t, depID, getResultText(depResult))
 
-	_, _ = handlers.GorevBagimlilikEkle(map[string]interface{}{
+	link, err := handlers.GorevBagimlilikEkle(map[string]interface{}{
 		"source_id":       taskID,
 		"target_id":       depID,
-		"connection_type": "bekliyor",
+		"connection_type": constants.DependencyTypeDependsOn,
 	})
+	require.NoError(t, err)
+	require.False(t, link.IsError, getResultText(link))
 
 	// Test detail view with all features
 	result, err := handlers.GorevDetay(map[string]interface{}{"id": taskID})
@@ -1639,11 +1640,11 @@ func TestGorevDetay_EdgeCases(t *testing.T) {
 	assert.Contains(t, text, "**Öncelik:** yuksek")     // Bold format
 	assert.Contains(t, text, "**Durum:** devam_ediyor") // Initial status from template (Turkish label)
 	assert.Contains(t, text, "**Son Tarih:** 2025-12-31")
-	// Check tags are present (order may vary)
-	assert.Contains(t, text, "bug")
-	assert.Contains(t, text, "production")
+	// The tags the task was created with
+	assert.Contains(t, text, "critical")
+	// The task that waits for this one
 	assert.Contains(t, text, "🔗 Bağımlılıklar")
-	assert.Contains(t, text, "Bu görevin herhangi bir bağımlılığı bulunmuyor")
+	assert.Contains(t, text, "Dependency Task")
 
 	// Test with extra parameters
 	result, err = handlers.GorevDetay(map[string]interface{}{

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/stretchr/testify/assert"
@@ -405,105 +406,53 @@ func TestHierarchyWithPagination(t *testing.T) {
 	}
 }
 
-// Test circular dependency prevention in hierarchy
+// TestCircularDependencyPrevention pins that change_parent refuses to move a task
+// under itself or under one of its own subtasks and leaves it where it was, while a
+// move that closes no circle goes through
 func TestCircularDependencyPrevention(t *testing.T) {
-	_, handlers, cleanup := setupTestEnvironment(t)
-	defer cleanup()
+	h := schemaEnvironment(t).Handlers
 
-	// Initialize templates
-	err := handlers.isYonetici.VeriYonetici().VarsayilanTemplateleriOlustur(context.Background())
-	require.NoError(t, err)
-
-	// Create a chain of tasks
-	task1Result, _ := handlers.TemplatedenGorevOlustur(map[string]interface{}{
-		constants.ParamTemplateID: constants.TestTemplateFeatureRequest,
-		constants.ParamValues: map[string]interface{}{
-			"baslik":    "Task 1",
-			"aciklama":  "First",
-			"oncelik":   constants.PriorityMedium,
-			"module":    "test",
-			"kullanici": "user",
-		},
-	})
-	task1ID := extractTaskIDFromText(getResultText(task1Result))
-
-	task2Result, _ := handlers.GorevAltGorevOlustur(map[string]interface{}{
-		"parent_id": task1ID,
-		"baslik":    "Task 2",
-	})
-	task2ID := extractTaskIDFromText(getResultText(task2Result))
-
-	task3Result, _ := handlers.GorevAltGorevOlustur(map[string]interface{}{
-		"parent_id": task2ID,
-		"baslik":    "Task 3",
-	})
-	task3ID := extractTaskIDFromText(getResultText(task3Result))
-
-	task4Result, _ := handlers.GorevAltGorevOlustur(map[string]interface{}{
-		"parent_id": task3ID,
-		"baslik":    "Task 4",
-	})
-	task4ID := extractTaskIDFromText(getResultText(task4Result))
-
-	// Test various circular dependency scenarios
-	tests := []struct {
-		name        string
-		gorevID     string
-		newParentID string
-		shouldFail  bool
-		errorMsg    string
-	}{
-		{
-			name:        "direct circular - parent to child",
-			gorevID:     task1ID,
-			newParentID: task2ID,
-			shouldFail:  true,
-			errorMsg:    "dairesel bağımlılık",
-		},
-		{
-			name:        "indirect circular - grandparent to grandchild",
-			gorevID:     task1ID,
-			newParentID: task3ID,
-			shouldFail:  true,
-			errorMsg:    "dairesel bağımlılık",
-		},
-		{
-			name:        "deep circular - root to deep descendant",
-			gorevID:     task1ID,
-			newParentID: task4ID,
-			shouldFail:  true,
-			errorMsg:    "dairesel bağımlılık",
-		},
-		{
-			name:        "valid move - sibling reparenting",
-			gorevID:     task3ID,
-			newParentID: task1ID,
-			shouldFail:  false,
-		},
-		{
-			name:        "valid move - to unrelated task",
-			gorevID:     task4ID,
-			newParentID: "",
-			shouldFail:  false,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result, err := handlers.GorevUstDegistir(map[string]interface{}{
-				"gorev_id":       tt.gorevID,
-				"yeni_parent_id": tt.newParentID,
-			})
-			require.NoError(t, err)
-
-			text := getResultText(result)
-			if tt.shouldFail {
-				// May contain different error messages, just check it's not success
-				assert.NotContains(t, text, "✓")
-			} else {
-				// If it doesn't fail, it should succeed or be prevented
-				t.Logf("Operation result: %s", text)
-			}
+	// A chain of four tasks, each the subtask of the one before it
+	chain := []string{featureTask(t, h, featureTaskSpec{title: "Task 1"})}
+	for _, title := range []string{"Task 2", "Task 3", "Task 4"} {
+		created := answersText(t, h.GorevHierarchy, map[string]interface{}{
+			"action": "create_subtask", "parent_id": chain[len(chain)-1], "title": title,
 		})
+		id := extractTaskIDFromText(created)
+		require.NotEmpty(t, id, created)
+		chain = append(chain, id)
 	}
+	task1, task2, task3, task4 := chain[0], chain[1], chain[2], chain[3]
+
+	change := func(params map[string]interface{}) (*mcp.CallToolResult, error) {
+		params["action"] = "change_parent"
+		return h.GorevHierarchy(params)
+	}
+
+	t.Run("a task cannot move under itself", func(t *testing.T) {
+		assert.Equal(t, "failed to update task: circular dependency detected",
+			answersError(t, change, map[string]interface{}{"task_id": task1, "parent_id": task1}))
+		assert.Empty(t, parentTitle(t, h, task1))
+	})
+
+	t.Run("nor under one of its own subtasks", func(t *testing.T) {
+		for _, descendant := range []string{task2, task3, task4} {
+			assert.Equal(t, "failed to update task: circular dependency detected",
+				answersError(t, change, map[string]interface{}{"task_id": task1, "parent_id": descendant}), descendant)
+			assert.Empty(t, parentTitle(t, h, task1))
+		}
+	})
+
+	t.Run("the aliases of the first handler are checked the same way", func(t *testing.T) {
+		assert.Equal(t, "failed to update task: circular dependency detected",
+			answersError(t, change, map[string]interface{}{"gorev_id": task1, "new_parent_id": task3}))
+		assert.Empty(t, parentTitle(t, h, task1))
+	})
+
+	t.Run("a move that closes no circle goes through", func(t *testing.T) {
+		answersText(t, change, map[string]interface{}{"task_id": task3, "parent_id": task1})
+		assert.Equal(t, sparkled("Task 1"), parentTitle(t, h, task3))
+		answersText(t, change, map[string]interface{}{"task_id": task4, "parent_id": ""})
+		assert.Empty(t, parentTitle(t, h, task4))
+	})
 }
