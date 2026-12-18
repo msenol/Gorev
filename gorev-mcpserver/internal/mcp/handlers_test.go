@@ -614,76 +614,64 @@ func TestMCPHandlers_TaskDependencies(t *testing.T) {
 			taskIDs = append(taskIDs, taskID)
 		}
 
-		// Create dependencies: Task 3 depends on Task 1 and Task 2
-		dependencies := []map[string]interface{}{
-			{
-				"source_id":       taskIDs[2], // Task 3
-				"target_id":       taskIDs[0], // depends on Task 1
-				"connection_type": constants.DependencyTypeDependsOn,
-			},
-			{
-				"source_id":       taskIDs[2], // Task 3
-				"target_id":       taskIDs[1], // depends on Task 2
-				"connection_type": constants.DependencyTypeDependsOn,
-			},
+		// Task 3 waits for Task 1 and Task 2: the source of a link is done first, the
+		// target waits for it
+		links := []map[string]interface{}{
+			{constants.ParamSourceID: taskIDs[0], constants.ParamTargetID: taskIDs[2], constants.ParamConnectionType: constants.DependencyTypeDependsOn},
+			{constants.ParamSourceID: taskIDs[1], constants.ParamTargetID: taskIDs[2], constants.ParamConnectionType: constants.DependencyTypeDependsOn},
 		}
-
-		for _, dep := range dependencies {
-			result := callTool(t, handlers, "gorev_bagimlilik_ekle", dep)
+		for _, link := range links {
+			result := callTool(t, handlers, "gorev_bagimlilik_ekle", link)
 			assert.False(t, result.IsError)
 		}
 
-		// Try to start Task 3 (should fail due to dependencies)
-		result := callTool(t, handlers, "gorev_guncelle", map[string]interface{}{
-			"id":     taskIDs[2],
-			"status": constants.TaskStatusInProgress,
-		})
-		// Note: Dependencies might not be enforced in this version, so this test might pass
-		if result.IsError {
-			assert.Contains(t, getResultText(result), "bağımlılık")
-		} else {
-			t.Log("Dependencies not enforced - this is acceptable for current implementation")
+		start := func(i int) *mcp.CallToolResult {
+			return callTool(t, handlers, "gorev_guncelle", map[string]interface{}{
+				constants.ParamID:     taskIDs[i],
+				constants.ParamStatus: constants.TaskStatusInProgress,
+			})
+		}
+		complete := func(i int) {
+			result := callTool(t, handlers, "gorev_guncelle", map[string]interface{}{
+				constants.ParamID:     taskIDs[i],
+				constants.ParamStatus: constants.TaskStatusCompleted,
+			})
+			require.False(t, result.IsError, getResultText(result))
+		}
+		detail := func(i int) string {
+			result := callTool(t, handlers, "gorev_detay", map[string]interface{}{constants.ParamID: taskIDs[i]})
+			require.False(t, result.IsError)
+			return getResultText(result)
 		}
 
-		// Complete Task 1
-		result = callTool(t, handlers, "gorev_guncelle", map[string]interface{}{
-			"id":     taskIDs[0],
-			"status": constants.TaskStatusCompleted,
-		})
-		assert.False(t, result.IsError)
+		// Task 3 cannot start while Task 1 and Task 2 are not completed, and the
+		// refusal names them
+		result := start(2)
+		require.True(t, result.IsError, "a task that waits for two tasks cannot start")
+		refusal := getResultText(result)
+		assert.Contains(t, refusal, "Task 1 Research")
+		assert.Contains(t, refusal, "Task 2 Research")
 
-		// Still can't start Task 3 (Task 2 not complete) - but this might not be enforced
-		result = callTool(t, handlers, "gorev_guncelle", map[string]interface{}{
-			"id":     taskIDs[2],
-			"status": constants.TaskStatusInProgress,
-		})
-		// Dependencies might not be enforced in this version
-		if result.IsError {
-			t.Log("Dependencies enforced as expected")
-		} else {
-			t.Log("Dependencies not enforced - this is acceptable for current implementation")
-		}
+		// Task 1 is the source of its link: nothing holds it back
+		complete(0)
 
-		// Complete Task 2
-		result = callTool(t, handlers, "gorev_guncelle", map[string]interface{}{
-			"id":     taskIDs[1],
-			"status": constants.TaskStatusCompleted,
-		})
-		assert.False(t, result.IsError)
+		result = start(2)
+		require.True(t, result.IsError, "a task that waits for one task cannot start")
+		refusal = getResultText(result)
+		assert.Contains(t, refusal, "Task 2 Research")
+		assert.NotContains(t, refusal, "Task 1 Research")
 
-		// Now Task 3 can start
-		result = callTool(t, handlers, "gorev_guncelle", map[string]interface{}{
-			"id":     taskIDs[2],
-			"status": constants.TaskStatusInProgress,
-		})
-		assert.False(t, result.IsError)
+		complete(1)
+		assert.False(t, start(2).IsError, "nothing waits any more: the task starts")
 
-		// Verify task details show dependencies
-		result = callTool(t, handlers, "gorev_detay", map[string]interface{}{
-			"id": taskIDs[2],
-		})
-		assert.False(t, result.IsError)
-		assert.Contains(t, getResultText(result), "Bağımlılıklar")
+		// The details of a task name the tasks it waits for and the tasks waiting for it
+		third := detail(2)
+		assert.Contains(t, third, i18n.T("headers.waitingTasks"))
+		assert.Contains(t, third, "Task 1 Research")
+		assert.Contains(t, third, "Task 2 Research")
+		first := detail(0)
+		assert.Contains(t, first, i18n.T("headers.dependentTasks"))
+		assert.Contains(t, first, "Task 3 Research")
 	})
 }
 
