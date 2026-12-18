@@ -14,7 +14,7 @@ not repeat them:
 
 - [Data Models](#data-models)
 - [MCP Protocol](#mcp-protocol)
-- [Command Line](#command-line)
+- [CLI Commands](#cli-commands)
 - [Configuration](#configuration)
 - [Internationalization](#internationalization)
 - [Database Schema](#database-schema)
@@ -331,7 +331,7 @@ without asking, as Kilo Code does with `alwaysAllow`, has to name them the way t
 the registry does not have lets the client call nothing. The
 [MCP Configuration Examples](../guides/mcp-config-examples.md) show such a list.
 
-## Command Line
+## CLI Commands
 
 `gorev` is a Cobra command line; `npx @mehmetsenol/gorev-mcp-server` runs the same binary. Every command
 takes `--lang tr|en`, see [Internationalization](#internationalization).
