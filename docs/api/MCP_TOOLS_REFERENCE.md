@@ -284,8 +284,9 @@ task is left as it is.
 - `template_id` (required): The ID of a template or its alias. The built-in templates answer to `bug`, `feature`,
   `debt`, `research`, `bug2`, `spike`, `performance`, `security` and `refactor`
 - `values` (required): Object with a value for every required field of the template. The names are the field
-  names `template_listele` shows, which are the same in every language; a `select` field takes one of its options,
-  and a field with a default may be left out
+  names `template_listele` shows, which are the same in every language; a `select` field takes one of its options.
+  A required field is given even when it has a default, as `priority` has in every built-in template; a field
+  that is not required takes its default when it is left out
 
 The task goes to the active project. Without an active project the call fails.
 

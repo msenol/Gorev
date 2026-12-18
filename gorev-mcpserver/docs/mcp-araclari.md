@@ -271,8 +271,9 @@ Kullanılabilir görev şablonlarını listeler.
 - `template_id` (zorunlu): Şablonun ID'si ya da takma adı. Yerleşik şablonlar `bug`, `feature`, `debt`, `research`,
   `bug2`, `spike`, `performance`, `security` ve `refactor` takma adlarıyla çağrılır
 - `values` (zorunlu): Şablonun zorunlu her alanı için bir değer tutan nesne. Alan adları `template_listele`'in
-  gösterdiği adlardır ve her dilde aynıdır; `select` alanı seçeneklerinden birini alır, varsayılanı olan alan
-  verilmeyebilir
+  gösterdiği adlardır ve her dilde aynıdır; `select` alanı seçeneklerinden birini alır. Zorunlu bir alan,
+  yerleşik her şablonda `priority` olduğu gibi varsayılanı olsa da verilir; zorunlu olmayan bir alan
+  verilmezse varsayılanı kullanılır
 
 Görev aktif projeye gider. Aktif proje yoksa çağrı başarısız olur.
 

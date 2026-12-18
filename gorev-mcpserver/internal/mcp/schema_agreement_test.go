@@ -298,6 +298,40 @@ func TestGorevHierarchyCreateSubtaskRefusesAPriorityOutsideTheEnum(t *testing.T)
 		"**Priority:** yuksek")
 }
 
+// TestTemplatedenGorevOlusturGivesAnOptionalFieldItsDefault pins the rule the reference
+// states about the fields of a template: a field that is not required takes its default
+// when it is left out, and a required one is refused when it is left out even though
+// it has a default, as priority has in every built-in template
+func TestTemplatedenGorevOlusturGivesAnOptionalFieldItsDefault(t *testing.T) {
+	h := schemaEnvironment(t).Handlers
+
+	// The bug template gives its tags the default "bug"
+	values := map[string]interface{}{
+		"title":       "Login fails",
+		"description": "The login button does nothing",
+		"module":      "auth",
+		"environment": "production",
+		"steps":       "Open the login page and press the button",
+		"expected":    "The home page",
+		"actual":      "Nothing happens",
+		"priority":    constants.PriorityHigh,
+	}
+	create := func(map[string]interface{}) (*mcp.CallToolResult, error) {
+		return h.TemplatedenGorevOlustur(map[string]interface{}{
+			constants.ParamTemplateID: "bug",
+			constants.ParamValues:     values,
+		})
+	}
+
+	created := answersText(t, create, nil)
+	id := extractTaskIDFromText(created)
+	require.NotEmpty(t, id, created)
+	assert.Contains(t, answersText(t, h.GorevDetay, map[string]interface{}{"id": id}), "**Tags:** bug")
+
+	delete(values, "priority")
+	assert.Contains(t, answersError(t, create, nil), "priority")
+}
+
 // TestGorevDuzenleRefusesAPriorityOutsideTheEnum pins that gorev_duzenle refuses a
 // priority the schema does not offer, the way gorev_guncelle does, and changes nothing
 func TestGorevDuzenleRefusesAPriorityOutsideTheEnum(t *testing.T) {
