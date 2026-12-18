@@ -59,7 +59,7 @@ func TestAIToolAnswersInTheProcessLanguage(t *testing.T) {
 
 	search := callAI(t, h, map[string]interface{}{"action": "search", "project_id": proje.ID, "query": "login"})
 	assert.True(t, len(search) > 0)
-	assert.Contains(t, search, "Full-text Search Results (AI not configured): 1 results\n\n1. Fix the login button\n   Status: Pending | Priority: Medium\n   ID: ", search)
+	assert.Contains(t, search, "Full-text search results (no AI configuration for the project): 1 results\n\n1. Fix the login button\n   Status: Pending | Priority: Medium\n   ID: ", search)
 	assert.NotContains(t, search, "Description:", "the fallback search leaves the description out")
 
 	t.Setenv(i18n.LanguageEnv, "tr")
@@ -77,7 +77,7 @@ func TestAIToolAnswersInTheProcessLanguage(t *testing.T) {
 	assert.Equal(t, "query parametresi gerekli", callAI(t, h, map[string]interface{}{"action": "search", "project_id": proje.ID}))
 
 	search = callAI(t, h, map[string]interface{}{"action": "search", "project_id": proje.ID, "query": "login"})
-	assert.Contains(t, search, "Tam metin arama sonuçları (AI yapılandırılmamış): 1 sonuç\n\n1. Fix the login button\n   Durum: Beklemede | Öncelik: Orta\n   ID: ", search)
+	assert.Contains(t, search, "Tam metin arama sonuçları (proje için AI yapılandırması yok): 1 sonuç\n\n1. Fix the login button\n   Durum: Beklemede | Öncelik: Orta\n   ID: ", search)
 }
 
 // TestAIConfigureStoresNothingTheProcessCannotUse checks that configure registers the

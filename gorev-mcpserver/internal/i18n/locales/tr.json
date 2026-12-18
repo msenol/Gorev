@@ -518,8 +518,8 @@
     "aiSubtaskDescription": "   Açıklama: {{.Description}}\n",
     "aiEstimatedHours": "Tahmini süre: {{.Hours}} saat\n",
     "aiSubtaskDependencies": "   Bağımlılıklar: {{.Dependencies}}\n",
-    "aiSearchHeader": "Anlamsal arama sonuçları: {{.Count}} sonuç\n\n",
-    "aiSearchFallbackHeader": "Tam metin arama sonuçları (AI yapılandırılmamış): {{.Count}} sonuç\n\n",
+    "aiSearchHeader": "Tam metin arama sonuçları: {{.Count}} sonuç\n\n",
+    "aiSearchFallbackHeader": "Tam metin arama sonuçları (proje için AI yapılandırması yok): {{.Count}} sonuç\n\n",
     "aiSearchEntry": "{{.Index}}. {{.Title}}\n",
     "aiSearchEntryStatus": "   Durum: {{.Status}} | Öncelik: {{.Priority}}\n",
     "aiSearchEntryDue": "   Son tarih: {{.Date}}\n",
@@ -934,7 +934,7 @@
         "ide_action": "IDE işlemi: detect (IDE'leri algılar), install (uzantıyı kurar), uninstall (uzantıyı kaldırır), status (uzantıların durumunu gösterir), update (uzantıyı günceller)",
         "context_action": "AI bağlam işlemi: set_active (aktif görevi ayarlar), get_active (aktif görevi gösterir), recent (son görevleri listeler), summary (oturum özetini gösterir)",
         "search_mode": "Arama modu: nlp (doğal dil sorgusu), advanced (tam metin arama ve filtreler), history (yapılan aramalar)",
-        "ai_action": "AI işlemi: configure (sağlayıcıyı ayarlar), chat (sohbet eder), suggest (öneri verir), analyze (projeyi analiz eder), decompose (alt görevlere böler), search (anlamsal arama yapar), estimate (süreyi tahmin eder), status (bir sağlayıcı yapılandırılmış mı, hangisi, gösterir)",
+        "ai_action": "AI işlemi: configure (sağlayıcıyı ayarlar), chat (sohbet eder), suggest (öneri verir), analyze (projeyi analiz eder), decompose (alt görevlere böler), search (tam metin araması yapar), estimate (süreyi tahmin eder), status (bir sağlayıcı yapılandırılmış mı, hangisi, gösterir)",
         "ai_project_id": "Projenin ID'si (varsayılan: aktif proje)",
         "ai_provider": "AI sağlayıcısı (openrouter veya anannas)",
         "ai_api_key": "Sağlayıcının API anahtarı",
@@ -949,7 +949,7 @@
         "ai_title": "Görev başlığı",
         "ai_description": "Görev açıklaması",
         "ai_tags": "Görevin etiketleri",
-        "ai_query": "Anlamsal aramanın sorgusu",
+        "ai_query": "Tam metin aramasının sorgusu",
         "ai_limit": "Döndürülecek maksimum sonuç sayısı"
       },
       "export": {

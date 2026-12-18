@@ -519,8 +519,8 @@
     "aiSubtaskDescription": "   Description: {{.Description}}\n",
     "aiEstimatedHours": "Estimated: {{.Hours}} hours\n",
     "aiSubtaskDependencies": "   Dependencies: {{.Dependencies}}\n",
-    "aiSearchHeader": "Semantic Search Results: {{.Count}} results\n\n",
-    "aiSearchFallbackHeader": "Full-text Search Results (AI not configured): {{.Count}} results\n\n",
+    "aiSearchHeader": "Full-text search results: {{.Count}} results\n\n",
+    "aiSearchFallbackHeader": "Full-text search results (no AI configuration for the project): {{.Count}} results\n\n",
     "aiSearchEntry": "{{.Index}}. {{.Title}}\n",
     "aiSearchEntryStatus": "   Status: {{.Status}} | Priority: {{.Priority}}\n",
     "aiSearchEntryDue": "   Due: {{.Date}}\n",
@@ -928,7 +928,7 @@
         "ide_action": "IDE operation: detect (detects the IDEs), install (installs the extension), uninstall (uninstalls the extension), status (shows the state of the extensions), update (updates the extension)",
         "context_action": "AI context operation: set_active (sets the active task), get_active (shows the active task), recent (lists the recent tasks), summary (shows the session summary)",
         "search_mode": "Search mode: nlp (natural language query), advanced (full-text search and filters), history (the searches made)",
-        "ai_action": "AI operation: configure (sets the provider), chat (chats), suggest (suggests), analyze (analyzes the project), decompose (splits into subtasks), search (semantic search), estimate (estimates the time), status (shows whether a provider is configured, and which)",
+        "ai_action": "AI operation: configure (sets the provider), chat (chats), suggest (suggests), analyze (analyzes the project), decompose (splits into subtasks), search (full-text search), estimate (estimates the time), status (shows whether a provider is configured, and which)",
         "ai_project_id": "ID of the project (default: the active project)",
         "ai_provider": "AI provider (openrouter or anannas)",
         "ai_api_key": "API key of the provider",
@@ -943,7 +943,7 @@
         "ai_title": "Title of the task",
         "ai_description": "Description of the task",
         "ai_tags": "Tags of the task",
-        "ai_query": "Query of the semantic search",
+        "ai_query": "Query of the full-text search",
         "ai_limit": "Maximum number of results to return"
       },
       "export": {

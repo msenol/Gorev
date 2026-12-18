@@ -3950,9 +3950,9 @@ func (h *Handlers) aiSearchTasks(ctx context.Context, lang, query string, limit 
 	return mcp.NewToolResultText(text.String()), nil
 }
 
-// GorevAISearch - Semantic search across tasks
-// Falls back to the full-text search, saying so, when the project has no AI
-// configuration or the one of the database cannot be loaded
+// GorevAISearch runs the full-text search of gorev_search on the query. A project with an AI
+// configuration gets every result with its description; without one the answer says so in its
+// header. The model is not called
 func (h *Handlers) GorevAISearch(params map[string]interface{}) (*mcp.CallToolResult, error) {
 	lang := h.extractLanguage()
 	ctx := aiContext(lang)
@@ -3970,7 +3970,7 @@ func (h *Handlers) GorevAISearch(params map[string]interface{}) (*mcp.CallToolRe
 	// Get limit
 	limit := int(aiNumber(params, "limit", 10))
 
-	// Check if AI is configured - if not, fall back to FTS search (graceful degradation)
+	// A project with an AI configuration gets the results with their descriptions
 	header := "aiSearchFallbackHeader"
 	configured, err := h.aiConfiguration(ctx, projectID)
 	if err != nil {

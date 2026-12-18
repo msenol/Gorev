@@ -672,7 +672,7 @@ export class AIPanelProvider {
       });
     }
 
-    function semanticSearch() {
+    function searchTasks() {
       showStatus('searchResult', TEXTS.searching);
       ask('search', { query: value('searchQuery'), limit: number('searchLimit') });
     }
@@ -693,7 +693,7 @@ export class AIPanelProvider {
     element('analyzeButton').addEventListener('click', analyzeProject);
     element('decomposeButton').addEventListener('click', decomposeTask);
     element('estimateButton').addEventListener('click', estimateTime);
-    element('searchButton').addEventListener('click', semanticSearch);
+    element('searchButton').addEventListener('click', searchTasks);
     element('configureButton').addEventListener('click', configureAI);
     element('chatInput').addEventListener('keydown', (event) => {
       if (event.key === 'Enter') {
