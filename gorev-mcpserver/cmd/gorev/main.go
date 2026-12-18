@@ -6,12 +6,15 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
+	"unicode/utf8"
 
 	"github.com/msenol/gorev/internal/api"
 	"github.com/msenol/gorev/internal/config"
@@ -223,7 +226,7 @@ func initWorkspaceDatabase(global bool) error {
 	}
 	defer func() { _ = veriYonetici.Kapat() }()
 
-	fmt.Printf("Database initialized successfully: %s\n", dbPath)
+	fmt.Println(i18n.T("cli.dbInitialized", map[string]interface{}{"Path": dbPath}))
 	return nil
 }
 
@@ -305,8 +308,8 @@ func newRootCommand() *cobra.Command {
 		Short: i18n.T("cli.version"),
 		Run: func(cmd *cobra.Command, args []string) {
 			fmt.Printf("Gorev %s\n", version)
-			fmt.Printf("Build Time: %s\n", buildTime)
-			fmt.Printf("Git Commit: %s\n", gitCommit)
+			fmt.Printf("%s: %s\n", i18n.T("cli.buildTime"), buildTime)
+			fmt.Printf("%s: %s\n", i18n.T("cli.gitCommit"), gitCommit)
 		},
 	}
 
@@ -877,37 +880,58 @@ func runIDEDetect() error {
 	if err != nil {
 		return err
 	}
-
-	detectedIDEs := tools.detector.GetAllDetectedIDEs()
-	if len(detectedIDEs) == 0 {
-		fmt.Println(i18n.T("display.noIDEsDetected"))
-		return nil
-	}
-
-	fmt.Println("🔍 Detected IDEs:")
-	for ideType, ide := range detectedIDEs {
-		fmt.Printf("\n%s %s\n", getIDEIconForCLI(ideType), ide.Name)
-		fmt.Printf("   Path: %s\n", ide.ExecutablePath)
-	}
-	return nil
+	return writeDetectedIDEs(os.Stdout, tools.detector.GetAllDetectedIDEs())
 }
 
-// runIDEInstall installs extension to IDE(s)
+// writeDetectedIDEs lists the detected IDEs by type with where the command line of
+// each is, or says that there is none
+func writeDetectedIDEs(w io.Writer, detectedIDEs map[gorev.IDEType]*gorev.IDEInfo) error {
+	if len(detectedIDEs) == 0 {
+		_, err := fmt.Fprintln(w, i18n.T("display.noIDEsDetected"))
+		return err
+	}
+
+	var list strings.Builder
+	fmt.Fprintln(&list, i18n.T("cli.ideDetected"))
+	for _, ideType := range slices.Sorted(maps.Keys(detectedIDEs)) {
+		fmt.Fprintf(&list, "\n%s %s\n", getIDEIconForCLI(ideType), detectedIDEs[ideType].Name)
+		fmt.Fprintf(&list, "   %s\n", i18n.T("cli.idePath", map[string]interface{}{"Path": detectedIDEs[ideType].ExecutablePath}))
+	}
+	_, err := io.WriteString(w, list.String())
+	return err
+}
+
+// runIDEInstall installs the latest release of the extension in an IDE, or in every
+// detected one for "all"
 func runIDEInstall(ideType string) error {
+	return installLatestExtension(ideType, "cli.ideInstalling", "cli.ideInstallSummary")
+}
+
+// runIDEUpdate updates the extension to its latest release in an IDE, or in every
+// detected one for "all": the installer replaces the version the IDE holds
+func runIDEUpdate(ideType string) error {
+	return installLatestExtension(ideType, "cli.ideUpdating", "cli.ideUpdateSummary")
+}
+
+// installLatestExtension asks GitHub for the latest release of the extension and has it
+// installed. One IDE that fails does not stop the others when every one is asked: the
+// result of each is written. The installer says why the one IDE that was asked failed,
+// and no IDE detected is an error
+func installLatestExtension(ideType, header, summary string) error {
 	tools, err := detectIDEs()
 	if err != nil {
 		return err
 	}
 	defer tools.cleanup()
 
-	// Get latest extension info
 	ctx := context.Background()
 	extensionInfo, err := tools.installer.LatestExtensionInfo(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to get extension info: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("error.ide.latestInfoFailed"), err)
 	}
 
-	fmt.Printf("📦 Installing Gorev Extension v%s...\n\n", extensionInfo.Version)
+	fmt.Println(i18n.T(header, map[string]interface{}{"Version": extensionInfo.Version}))
+	fmt.Println()
 
 	var results []gorev.InstallResult
 	if ideType == "all" {
@@ -919,27 +943,40 @@ func runIDEInstall(ideType string) error {
 			results = append(results, *result)
 		}
 	}
-
-	if err != nil && len(results) == 0 {
+	if err != nil {
 		return err
 	}
 
-	// Print results
-	successCount := 0
-	for _, result := range results {
-		icon := "❌"
-		if result.Success {
-			icon = "✅"
-			successCount++
-		}
-		fmt.Printf("%s %s: %s\n", icon, result.IDE, result.Message)
-	}
-
-	fmt.Printf("\nSummary: %d/%d installations successful\n", successCount, len(results))
-	return nil
+	return printInstallResults(os.Stdout, results, summary)
 }
 
-// runIDEUninstall uninstalls extension from IDE
+// printInstallResults writes one line per IDE that was tried and how many of them
+// succeeded
+func printInstallResults(w io.Writer, results []gorev.InstallResult, summary string) error {
+	var out strings.Builder
+	successes := 0
+	for _, result := range results {
+		if result.Success {
+			successes++
+		}
+		fmt.Fprintln(&out, installResultLine(result))
+	}
+	fmt.Fprintf(&out, "\n%s\n", i18n.T(summary, map[string]interface{}{"Success": successes, "Total": len(results)}))
+
+	_, err := io.WriteString(w, out.String())
+	return err
+}
+
+// installResultLine says whether the installer succeeded in an IDE, and what it says
+func installResultLine(result gorev.InstallResult) string {
+	icon := "❌"
+	if result.Success {
+		icon = "✅"
+	}
+	return icon + " " + result.IDE + ": " + result.Message
+}
+
+// runIDEUninstall uninstalls the extension from an IDE
 func runIDEUninstall(ideType string) error {
 	tools, err := detectIDEs()
 	if err != nil {
@@ -951,11 +988,7 @@ func runIDEUninstall(ideType string) error {
 		return err
 	}
 
-	icon := "❌"
-	if result.Success {
-		icon = "✅"
-	}
-	fmt.Printf("%s %s: %s\n", icon, result.IDE, result.Message)
+	fmt.Println(installResultLine(*result))
 	return nil
 }
 
@@ -978,9 +1011,9 @@ func ideStatus(w io.Writer, tools *ideTools) error {
 	}
 
 	var report strings.Builder
-	fmt.Fprintln(&report, "📊 Extension Status Report")
+	fmt.Fprintln(&report, i18n.T("cli.ideStatusReport"))
 	if latest != nil {
-		fmt.Fprintf(&report, "Latest Available Version: v%s\n", latest.Version)
+		fmt.Fprintln(&report, i18n.T("cli.ideLatestVersion", map[string]interface{}{"Version": latest.Version}))
 	}
 	fmt.Fprintln(&report)
 
@@ -990,14 +1023,16 @@ func ideStatus(w io.Writer, tools *ideTools) error {
 		// The version the IDE has says whether the extension is there; the error of
 		// the lookup says why it is not
 		installedVersion, err := tools.detector.GetExtensionVersion(context.Background(), ideType, gorev.ExtensionID)
+		var durum string
 		switch {
 		case err != nil:
-			fmt.Fprintf(&report, "   Status: ❌ %s\n", err)
+			durum = i18n.T("cli.ideStatusMissing", map[string]interface{}{"Error": err})
 		case latest != nil && installedVersion != latest.Version:
-			fmt.Fprintf(&report, "   Status: ⚠️ Installed v%s (Update available: v%s)\n", installedVersion, latest.Version)
+			durum = i18n.T("cli.ideStatusOutdated", map[string]interface{}{"Installed": installedVersion, "Latest": latest.Version})
 		default:
-			fmt.Fprintf(&report, "   Status: ✅ Installed v%s\n", installedVersion)
+			durum = i18n.T("cli.ideStatusInstalled", map[string]interface{}{"Version": installedVersion})
 		}
+		fmt.Fprintln(&report, "   "+durum)
 		fmt.Fprintln(&report)
 	}
 
@@ -1005,114 +1040,110 @@ func ideStatus(w io.Writer, tools *ideTools) error {
 	return err
 }
 
-// runIDEUpdate updates extension to latest version
-func runIDEUpdate(ideType string) error {
-	tools, err := detectIDEs()
+// ideBooleanConfigSetters are the settings of the IDE management that a command sets
+// with a boolean
+var ideBooleanConfigSetters = map[string]func(*gorev.IDEConfigManager, bool) error{
+	"auto_install":    (*gorev.IDEConfigManager).SetAutoInstall,
+	"auto_update":     (*gorev.IDEConfigManager).SetAutoUpdate,
+	"disable_prompts": (*gorev.IDEConfigManager).SetDisablePrompts,
+}
+
+// runIDEConfig shows the settings of the IDE management
+func runIDEConfig() error {
+	configManager, err := loadIDEConfig()
 	if err != nil {
 		return err
 	}
-	defer tools.cleanup()
-
-	// Get latest extension info
-	ctx := context.Background()
-	extensionInfo, err := tools.installer.LatestExtensionInfo(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to get extension info: %w", err)
-	}
-
-	fmt.Printf("🔄 Updating Gorev Extension to v%s...\n\n", extensionInfo.Version)
-
-	var results []gorev.InstallResult
-	if ideType == "all" {
-		results, err = tools.installer.InstallToAllIDEs(ctx, extensionInfo)
-		if err != nil {
-			return err
-		}
-	} else {
-		var result *gorev.InstallResult
-		result, err = tools.installer.InstallExtension(ctx, gorev.IDEType(ideType), extensionInfo)
-		if result != nil {
-			results = append(results, *result)
-		}
-		if err != nil {
-			return err
-		}
-	}
-
-	// Print results
-	successCount := 0
-	for _, result := range results {
-		icon := "❌"
-		if result.Success {
-			icon = "✅"
-			successCount++
-		}
-		fmt.Printf("%s %s: %s\n", icon, result.IDE, result.Message)
-	}
-
-	fmt.Printf("\nSummary: %d/%d updates successful\n", successCount, len(results))
-	return nil
+	return writeIDEConfig(os.Stdout, configManager.GetConfigPath(), configManager.GetConfig())
 }
 
-// runIDEConfig shows current IDE configuration
-func runIDEConfig() error {
-	configManager := gorev.NewIDEConfigManager()
-	if err := configManager.LoadConfig(); err != nil {
-		return fmt.Errorf("failed to load config: %w", err)
+// writeIDEConfig writes where the settings are stored and each setting with its label
+func writeIDEConfig(w io.Writer, path string, config *gorev.IDEConfig) error {
+	lines := []struct{ label, value string }{
+		{i18n.T("cli.ideConfigAutoInstall"), fmt.Sprintf("%t", config.AutoInstall)},
+		{i18n.T("cli.ideConfigAutoUpdate"), fmt.Sprintf("%t", config.AutoUpdate)},
+		{i18n.T("cli.ideConfigCheckInterval"), config.CheckInterval.String()},
+		{i18n.T("cli.ideConfigDisablePrompts"), fmt.Sprintf("%t", config.DisablePrompts)},
+		{i18n.T("cli.ideConfigExtensionID"), config.ExtensionID},
+		{i18n.T("cli.ideConfigSupportedIDEs"), fmt.Sprintf("%v", config.SupportedIDEs)},
+		{i18n.T("cli.ideConfigLastCheck"), config.LastUpdateCheck.Format("2006-01-02 15:04:05")},
 	}
 
-	config := configManager.GetConfig()
+	// The values start at the same column in every language
+	width := 0
+	for _, line := range lines {
+		width = max(width, utf8.RuneCountInString(line.label))
+	}
 
-	fmt.Println("🔧 IDE Configuration")
-	fmt.Printf("Config file: %s\n\n", configManager.GetConfigPath())
+	var out strings.Builder
+	fmt.Fprintln(&out, i18n.T("cli.ideConfigTitle"))
+	fmt.Fprintf(&out, "%s\n\n", i18n.T("cli.ideConfigFile", map[string]interface{}{"Path": path}))
+	for _, line := range lines {
+		fmt.Fprintf(&out, "%s: %s\n", padRight(line.label, width), line.value)
+	}
+	fmt.Fprintf(&out, "\n%s\n", i18n.T("cli.ideConfigHint"))
+	fmt.Fprintln(&out, i18n.T("cli.ideConfigKeys"))
 
-	fmt.Printf("Auto Install:    %t\n", config.AutoInstall)
-	fmt.Printf("Auto Update:     %t\n", config.AutoUpdate)
-	fmt.Printf("Check Interval:  %v\n", config.CheckInterval)
-	fmt.Printf("Disable Prompts: %t\n", config.DisablePrompts)
-	fmt.Printf("Extension ID:    %s\n", config.ExtensionID)
-	fmt.Printf("Supported IDEs:  %v\n", config.SupportedIDEs)
-	fmt.Printf("Last Check:      %v\n", config.LastUpdateCheck.Format("2006-01-02 15:04:05"))
-
-	fmt.Println("\n💡 Configure with: gorev ide config set <key> <value>")
-	fmt.Println("Available keys: auto_install, auto_update, disable_prompts")
-
-	return nil
+	_, err := io.WriteString(w, out.String())
+	return err
 }
 
-// runIDEConfigSet sets a configuration value
+// padRight fills a text with spaces up to a width counted in characters
+func padRight(text string, width int) string {
+	if missing := width - utf8.RuneCountInString(text); missing > 0 {
+		return text + strings.Repeat(" ", missing)
+	}
+	return text
+}
+
+// runIDEConfigSet sets a setting of the IDE management
 func runIDEConfigSet(key, value string) error {
-	configManager := gorev.NewIDEConfigManager()
-	if err := configManager.LoadConfig(); err != nil {
-		return fmt.Errorf("failed to load config: %w", err)
+	return setIDEConfig(os.Stdout, key, value)
+}
+
+// setIDEConfig sets a setting of the IDE management and writes what was set. A value
+// that is no duration, or a key that is not a setting, is the mistake of the caller
+func setIDEConfig(w io.Writer, key, value string) error {
+	configManager, err := loadIDEConfig()
+	if err != nil {
+		return err
 	}
 
-	var err error
-	switch key {
-	case "auto_install":
-		boolValue := value == "true" || value == "1" || value == "yes"
-		err = configManager.SetAutoInstall(boolValue)
-		fmt.Printf("✅ Auto install set to: %t\n", boolValue)
-	case "auto_update":
-		boolValue := value == "true" || value == "1" || value == "yes"
-		err = configManager.SetAutoUpdate(boolValue)
-		fmt.Printf("✅ Auto update set to: %t\n", boolValue)
-	case "disable_prompts":
-		boolValue := value == "true" || value == "1" || value == "yes"
-		err = configManager.SetDisablePrompts(boolValue)
-		fmt.Printf("✅ Disable prompts set to: %t\n", boolValue)
-	case "check_interval":
+	// The settings a boolean sets, by the key of the command
+	setBoolean, isBoolean := ideBooleanConfigSetters[key]
+
+	var shown string
+	switch {
+	case isBoolean:
+		enabled := value == "true" || value == "1" || value == "yes"
+		if err := setBoolean(configManager, enabled); err != nil {
+			return err
+		}
+		shown = fmt.Sprintf("%t", enabled)
+	case key == "check_interval":
 		duration, parseErr := time.ParseDuration(value)
 		if parseErr != nil {
-			return fmt.Errorf("invalid duration format: %s (example: 24h, 30m)", value)
+			return errors.New(i18n.T("error.ideConfigInvalidDuration", map[string]interface{}{"Value": value}))
 		}
-		err = configManager.SetCheckInterval(duration)
-		fmt.Printf("✅ Check interval set to: %v\n", duration)
+		if err := configManager.SetCheckInterval(duration); err != nil {
+			return err
+		}
+		shown = duration.String()
 	default:
-		return fmt.Errorf("unknown config key: %s. Available: auto_install, auto_update, disable_prompts, check_interval", key)
+		return errors.New(i18n.T("error.ideConfigUnknownKey", map[string]interface{}{"Key": key}))
 	}
 
+	_, err = fmt.Fprintln(w, i18n.T("cli.ideConfigSet", map[string]interface{}{"Key": key, "Value": shown}))
 	return err
+}
+
+// loadIDEConfig reads the settings of the IDE management
+func loadIDEConfig() (*gorev.IDEConfigManager, error) {
+	configManager := gorev.NewIDEConfigManager()
+	if err := configManager.LoadConfig(); err != nil {
+		return nil, fmt.Errorf("%s: %w", i18n.T("error.ideConfigLoadFailed"), err)
+	}
+	return configManager, nil
 }
 
 // getIDEIconForCLI returns CLI-friendly icons for IDE types

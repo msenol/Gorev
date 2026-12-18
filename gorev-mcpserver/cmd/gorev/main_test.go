@@ -8,9 +8,11 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
@@ -311,58 +313,179 @@ func TestTemplateCommands(t *testing.T) {
 	})
 }
 
+// TestIDECommands writes what the IDE commands of the command line answer, against
+// the IDEs of this machine and a server that stands in for GitHub, in both languages
 func TestIDECommands(t *testing.T) {
-	// The config command writes ~/.gorev/ide-config.json: it must not touch the real one
+	// The config commands write ~/.gorev/ide-config.json: they must not touch the real one
 	useTempHome(t)
+	require.NoError(t, i18n.Initialize())
 
-	t.Run("run IDE detect", func(t *testing.T) {
-		err := runIDEDetect()
-		require.NoError(t, err)
-	})
+	for _, lang := range []string{"en", "tr"} {
+		t.Run(lang, func(t *testing.T) {
+			require.NoError(t, i18n.SetLanguage(lang))
+			t.Cleanup(func() { _ = i18n.SetLanguage("") })
 
-	t.Run("IDE status", func(t *testing.T) {
-		// The latest release is asked of a server of the test, not of GitHub
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			_, _ = w.Write([]byte(`{"tag_name": "v1.2.3", "assets": [{"name": "gorev-vscode-1.2.3.vsix", "browser_download_url": "https://example.com/gorev-vscode-1.2.3.vsix"}]}`))
-		}))
-		defer server.Close()
+			tools, err := detectIDEs()
+			require.NoError(t, err)
+			detected := tools.detector.GetAllDetectedIDEs()
 
-		tools, err := detectIDEs()
-		require.NoError(t, err)
-		tools.installer.GitHubAPIURL = server.URL
+			// The three lines a status can be written as: with the version of the IDE,
+			// or with the message of the failure, left open
+			installed := statusLinePattern("cli.ideStatusInstalled", map[string]interface{}{"Version": "X"}, `\S+`)
+			outdated := statusLinePattern("cli.ideStatusOutdated", map[string]interface{}{"Installed": "X", "Latest": "1.2.3"}, `\S+`)
+			missing := statusLinePattern("cli.ideStatusMissing", map[string]interface{}{"Error": "X"}, `.+`)
 
-		var report bytes.Buffer
-		require.NoError(t, ideStatus(&report, tools))
+			t.Run("detect", func(t *testing.T) {
+				var list bytes.Buffer
+				require.NoError(t, writeDetectedIDEs(&list, detected))
+				if len(detected) == 0 {
+					assert.Equal(t, i18n.T("display.noIDEsDetected")+"\n", list.String())
+					return
+				}
+				assert.True(t, strings.HasPrefix(list.String(), i18n.T("cli.ideDetected")+"\n"), list.String())
+				for ideType, ide := range detected {
+					assert.Contains(t, list.String(), "\n"+getIDEIconForCLI(ideType)+" "+ide.Name+"\n   "+
+						i18n.T("cli.idePath", map[string]interface{}{"Path": ide.ExecutablePath})+"\n")
+				}
+			})
 
-		// Whatever IDEs the machine has, the report names the latest release
-		assert.True(t, strings.HasPrefix(report.String(), "📊 Extension Status Report\nLatest Available Version: v1.2.3\n\n"), report.String())
-		for ideType := range tools.detector.GetAllDetectedIDEs() {
-			assert.Contains(t, report.String(), getIDEIconForCLI(ideType))
-			assert.Regexp(t, `(?m)^   Status: (✅ Installed v\S+|⚠️ Installed v\S+ \(Update available: v1\.2\.3\)|❌ .+)$`, report.String())
+			t.Run("status", func(t *testing.T) {
+				// The latest release is asked of a server of the test, not of GitHub
+				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					_, _ = w.Write([]byte(`{"tag_name": "v1.2.3", "assets": [{"name": "gorev-vscode-1.2.3.vsix", "browser_download_url": "https://example.com/gorev-vscode-1.2.3.vsix"}]}`))
+				}))
+				defer server.Close()
+
+				tools.installer.GitHubAPIURL = server.URL
+				var report bytes.Buffer
+				require.NoError(t, ideStatus(&report, tools))
+
+				// Whatever IDEs the machine has, the report names the latest release
+				latest := i18n.T("cli.ideLatestVersion", map[string]interface{}{"Version": "1.2.3"})
+				assert.True(t, strings.HasPrefix(report.String(), i18n.T("cli.ideStatusReport")+"\n"+latest+"\n\n"), report.String())
+				lines := statusLines(t, report.String(), detected)
+				for ideType, line := range lines {
+					assert.True(t, installed.MatchString(line) || outdated.MatchString(line) || missing.MatchString(line), "%s: %s", ideType, line)
+				}
+			})
+
+			t.Run("status without GitHub", func(t *testing.T) {
+				tools.installer.GitHubAPIURL = "not a url"
+				var report bytes.Buffer
+				require.NoError(t, ideStatus(&report, tools))
+
+				// The report leaves the latest version out, so nothing says an update is available
+				assert.True(t, strings.HasPrefix(report.String(), i18n.T("cli.ideStatusReport")+"\n\n"), report.String())
+				for ideType, line := range statusLines(t, report.String(), detected) {
+					assert.False(t, outdated.MatchString(line), "%s: %s", ideType, line)
+				}
+			})
+
+			t.Run("config", func(t *testing.T) {
+				var out bytes.Buffer
+				require.NoError(t, writeIDEConfig(&out, "/home/user/.gorev/ide-config.json", &gorev.IDEConfig{
+					AutoInstall:     true,
+					CheckInterval:   24 * time.Hour,
+					SupportedIDEs:   []string{"vscode", "cursor"},
+					ExtensionID:     gorev.ExtensionID,
+					LastUpdateCheck: time.Date(2026, time.December, 18, 8, 30, 0, 0, time.UTC),
+				}))
+				assertConfigWritten(t, out.String(), "/home/user/.gorev/ide-config.json")
+			})
+
+			t.Run("config set", func(t *testing.T) {
+				var out bytes.Buffer
+				require.NoError(t, setIDEConfig(&out, "auto_install", "true"))
+				require.NoError(t, setIDEConfig(&out, "check_interval", "30m"))
+				assert.Equal(t,
+					i18n.T("cli.ideConfigSet", map[string]interface{}{"Key": "auto_install", "Value": "true"})+"\n"+
+						i18n.T("cli.ideConfigSet", map[string]interface{}{"Key": "check_interval", "Value": "30m0s"})+"\n", out.String())
+
+				saved, err := loadIDEConfig()
+				require.NoError(t, err)
+				assert.True(t, saved.GetConfig().AutoInstall)
+				assert.Equal(t, 30*time.Minute, saved.GetConfig().CheckInterval)
+
+				written := out.String()
+
+				// A value that is no duration and a key that is not a setting are refused, and
+				// nothing says they were set
+				require.EqualError(t, setIDEConfig(&out, "check_interval", "soon"),
+					i18n.T("error.ideConfigInvalidDuration", map[string]interface{}{"Value": "soon"}))
+				require.EqualError(t, setIDEConfig(&out, "colour", "blue"),
+					i18n.T("error.ideConfigUnknownKey", map[string]interface{}{"Key": "colour"}))
+				assert.Equal(t, written, out.String())
+			})
+
+			t.Run("results of an installation", func(t *testing.T) {
+				var out bytes.Buffer
+				require.NoError(t, printInstallResults(&out, []gorev.InstallResult{
+					{IDE: "vscode", Success: true, Message: "done"},
+					{IDE: "cursor", Success: false, Message: "refused"},
+				}, "cli.ideInstallSummary"))
+				assert.Equal(t, "✅ vscode: done\n❌ cursor: refused\n\n"+
+					i18n.T("cli.ideInstallSummary", map[string]interface{}{"Success": 1, "Total": 2})+"\n", out.String())
+			})
+		})
+	}
+}
+
+// statusLinePattern matches the line of a status report for a text of the bundles,
+// with X standing for what is left open
+func statusLinePattern(key string, fields map[string]interface{}, open string) *regexp.Regexp {
+	text := regexp.QuoteMeta(i18n.T(key, fields))
+	return regexp.MustCompile(`^   ` + strings.ReplaceAll(text, "X", open) + `$`)
+}
+
+// statusLines returns the status line of every detected IDE in a status report
+func statusLines(t *testing.T, report string, detected map[gorev.IDEType]*gorev.IDEInfo) map[gorev.IDEType]string {
+	t.Helper()
+
+	lines := map[gorev.IDEType]string{}
+	rows := strings.Split(report, "\n")
+	for i, row := range rows {
+		for ideType, ide := range detected {
+			if row == getIDEIconForCLI(ideType)+" "+ide.Name {
+				require.Less(t, i+1, len(rows), "the status of %s follows its name", ideType)
+				lines[ideType] = rows[i+1]
+			}
 		}
-	})
+	}
+	return lines
+}
 
-	t.Run("IDE status without GitHub", func(t *testing.T) {
-		tools, err := detectIDEs()
-		require.NoError(t, err)
-		tools.installer.GitHubAPIURL = "not a url"
+// assertConfigWritten checks a written configuration: where it is stored, each setting
+// with its label and its value, and the values at the same column
+func assertConfigWritten(t *testing.T, out, path string) {
+	t.Helper()
 
-		var report bytes.Buffer
-		require.NoError(t, ideStatus(&report, tools))
+	lines := strings.Split(out, "\n")
+	require.Len(t, lines, 14, out)
+	assert.Equal(t, i18n.T("cli.ideConfigTitle"), lines[0])
+	assert.Equal(t, i18n.T("cli.ideConfigFile", map[string]interface{}{"Path": path}), lines[1])
+	assert.Equal(t, i18n.T("cli.ideConfigHint"), lines[11])
+	assert.Equal(t, i18n.T("cli.ideConfigKeys"), lines[12])
 
-		assert.True(t, strings.HasPrefix(report.String(), "📊 Extension Status Report\n\n"), report.String())
-		assert.NotContains(t, report.String(), "Latest Available Version")
-	})
-
-	t.Run("run IDE config", func(t *testing.T) {
-		err := runIDEConfig()
-		require.NoError(t, err)
-	})
-
-	t.Run("run IDE config set", func(t *testing.T) {
-		err := runIDEConfigSet("auto_install", "true")
-		require.NoError(t, err)
-	})
+	settings := []struct{ key, value string }{
+		{"cli.ideConfigAutoInstall", "true"},
+		{"cli.ideConfigAutoUpdate", "false"},
+		{"cli.ideConfigCheckInterval", "24h0m0s"},
+		{"cli.ideConfigDisablePrompts", "false"},
+		{"cli.ideConfigExtensionID", gorev.ExtensionID},
+		{"cli.ideConfigSupportedIDEs", "[vscode cursor]"},
+		{"cli.ideConfigLastCheck", "2026-12-18 08:30:00"},
+	}
+	column := -1
+	for i, setting := range settings {
+		label, value, found := strings.Cut(lines[3+i], ": ")
+		require.True(t, found, lines[3+i])
+		assert.Equal(t, i18n.T(setting.key), strings.TrimRight(label, " "), setting.key)
+		assert.Equal(t, setting.value, value, setting.key)
+		if column < 0 {
+			column = utf8.RuneCountInString(label)
+		}
+		assert.Equal(t, column, utf8.RuneCountInString(label), "the values start at the same column: %q", lines[3+i])
+	}
 }
 
 func TestCreateIDECommand(t *testing.T) {
