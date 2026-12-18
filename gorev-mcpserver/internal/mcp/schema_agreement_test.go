@@ -192,3 +192,72 @@ func TestGorevListeleListsCancelledTasks(t *testing.T) {
 	assert.Contains(t, listed, "Cancelled")
 	assert.NotContains(t, listed, "Still pending")
 }
+
+// TestGorevHierarchyChangeParentReadsParentID pins that change_parent moves the task
+// under the parent the schema names. The handler read the new parent under another
+// name, so a call that followed the schema moved the task to the root
+func TestGorevHierarchyChangeParentReadsParentID(t *testing.T) {
+	h := schemaEnvironment(t).Handlers
+	parent := featureTask(t, h, featureTaskSpec{title: "Parent"})
+	child := featureTask(t, h, featureTaskSpec{title: "Child"})
+	other := featureTask(t, h, featureTaskSpec{title: "Other parent"})
+
+	change := func(params map[string]interface{}) {
+		params["action"] = "change_parent"
+		answersText(t, h.GorevHierarchy, params)
+	}
+
+	t.Run("the parent the schema names", func(t *testing.T) {
+		change(map[string]interface{}{"task_id": child, "parent_id": parent})
+		assert.Equal(t, sparkled("Parent"), parentTitle(t, h, child))
+	})
+
+	t.Run("no parent moves the task to the root", func(t *testing.T) {
+		change(map[string]interface{}{"task_id": child})
+		assert.Empty(t, parentTitle(t, h, child))
+		change(map[string]interface{}{"task_id": child, "parent_id": other})
+		assert.Equal(t, sparkled("Other parent"), parentTitle(t, h, child))
+		change(map[string]interface{}{"task_id": child, "parent_id": ""})
+		assert.Empty(t, parentTitle(t, h, child))
+	})
+
+	t.Run("the names of the first handler stay as aliases", func(t *testing.T) {
+		change(map[string]interface{}{"gorev_id": child, "new_parent_id": parent})
+		assert.Equal(t, sparkled("Parent"), parentTitle(t, h, child))
+		change(map[string]interface{}{"task_id": child, "new_parent_id": other})
+		assert.Equal(t, sparkled("Other parent"), parentTitle(t, h, child))
+		change(map[string]interface{}{"gorev_id": child, "parent_id": parent})
+		assert.Equal(t, sparkled("Parent"), parentTitle(t, h, child))
+	})
+
+	t.Run("a task the call does not name is refused", func(t *testing.T) {
+		assert.Equal(t, "task_id parameter is required", answersError(t, h.GorevHierarchy,
+			map[string]interface{}{"action": "change_parent", "parent_id": parent}))
+	})
+}
+
+// TestGorevHierarchyCreateSubtaskReadsItsFields pins that the fields the schema
+// declares for create_subtask reach the subtask
+func TestGorevHierarchyCreateSubtaskReadsItsFields(t *testing.T) {
+	h := schemaEnvironment(t).Handlers
+	parent := featureTask(t, h, featureTaskSpec{title: "Parent"})
+
+	created := answersText(t, h.GorevHierarchy, map[string]interface{}{
+		"action":      "create_subtask",
+		"parent_id":   parent,
+		"title":       "Subtask",
+		"description": "Under its parent",
+		"priority":    constants.PriorityHigh,
+		"due_date":    "2030-01-02",
+		"tags":        "backend, auth",
+	})
+	id := extractTaskIDFromText(created)
+	require.NotEmpty(t, id, created)
+
+	detail := answersText(t, h.GorevDetay, map[string]interface{}{"id": id})
+	assert.Contains(t, detail, "**Priority:** yuksek")
+	assert.Contains(t, detail, "**Due Date:** 2030-01-02")
+	tags := regexp.MustCompile(`(?m)^- \*\*Tags:\*\* (.+)$`).FindStringSubmatch(detail)
+	require.NotNil(t, tags, detail)
+	assert.ElementsMatch(t, []string{"backend", "auth"}, strings.Split(tags[1], ", "))
+}

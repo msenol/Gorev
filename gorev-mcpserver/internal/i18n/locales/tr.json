@@ -1088,7 +1088,10 @@
         "ai_description": "Görev açıklaması",
         "ai_tags": "Görevin etiketleri",
         "ai_query": "Tam metin aramasının sorgusu",
-        "ai_limit": "Döndürülecek maksimum sonuç sayısı"
+        "ai_limit": "Döndürülecek maksimum sonuç sayısı",
+        "hierarchy_task_id": "change_parent için taşınacak görev; show için gösterilecek görev",
+        "hierarchy_parent_id": "create_subtask için oluşturulacak alt görevin üst görevi; change_parent için yeni üst görev, boşsa görev kök seviyeye taşınır; show için gösterilecek görev",
+        "hierarchy_tags": "Alt görevin etiketleri, etiketlerin virgülle ayrıldığı tek bir metin"
       },
       "export": {
         "output_path": "Dışa aktarılan dosyanın kaydedileceği yol",

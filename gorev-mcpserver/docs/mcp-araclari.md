@@ -449,20 +449,21 @@ Görev hiyerarşisini yönetir (3 işlemli birleşik işleyici).
 
 - `action` (zorunlu): (create_subtask|change_parent|show)
 - `task_id` (`change_parent` için zorunlu): Taşınacak görevin tam ID'si. `show` da görevi burada alır
-- `parent_id` (`create_subtask` için zorunlu): Üst görevin tam ID'si. `show` da gösterilecek görevi burada alır
+- `parent_id` (`create_subtask` için zorunlu): Üst görevin tam ID'si. `change_parent` yeni üst görevi burada alır;
+  boş ya da verilmezse kök seviye. `show` da gösterilecek görevi burada alır
 - `title` (`create_subtask` için zorunlu): Alt görevin başlığı
 - `description` (`create_subtask` için opsiyonel): Alt görevin açıklaması
-
-**Şemanın bildirmediği parametreler:** `create_subtask` ayrıca `priority` (dusuk, orta, yuksek; varsayılan `orta`),
-`due_date` (YYYY-MM-DD) ve `tags` (tek bir metin, etiketler virgülle ayrılır) okur. `change_parent` yeni üst görevi
-`new_parent_id` adıyla okur: `parent_id`'yi okumaz; yalnızca `parent_id` verilen bir çağrı görevi kök seviyeye
-taşır.
+- `priority` (`create_subtask` için opsiyonel): Alt görevin önceliği (dusuk|orta|yuksek); verilmezse `orta`
+- `due_date` (`create_subtask` için opsiyonel): Alt görevin son tarihi (YYYY-MM-DD)
+- `tags` (`create_subtask` için opsiyonel): Alt görevin etiketleri, etiketlerin virgülle ayrıldığı tek bir metin
 
 **İşlemler:**
 
 - **create_subtask**: Üst görevin altına, onun projesinde, `beklemede` durumunda bir alt görev oluşturur
-- **change_parent**: Görevi `new_parent_id` altına, boşsa kök seviyeye taşır. Yeni üst görev var olmalı; görevin
-  kendisi ya da alt görevlerinden biri olamaz ve görevle aynı projede olmalıdır
+- **change_parent**: Görevi `parent_id` altına, boş ya da verilmezse kök seviyeye taşır. Yeni üst görev var olmalı;
+  görevin kendisi ya da alt görevlerinden biri olamaz ve görevle aynı projede olmalıdır. Aracın önceki sürümündeki
+  adlar olan `gorev_id` (görev için) ve `new_parent_id` (yeni üst görev için) takma ad olarak okunur: bildirilen ad
+  değer içerdiğinde o, yoksa takma adı okunur
 - **show**: Görevin hiyerarşisini gösterir: üstündeki görevler, kaç alt görevi olduğu ve kaçının tamamlanmış,
   devam ediyor ya da beklemede olduğu, tamamlanma yüzdesi ve doğrudan alt görevleri
 
@@ -481,7 +482,7 @@ taşır.
 {
   "action": "change_parent",
   "task_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-  "new_parent_id": "550e8400-e29b-41d4-a716-446655440000"
+  "parent_id": "550e8400-e29b-41d4-a716-446655440000"
 }
 
 // Hiyerarşiyi göster

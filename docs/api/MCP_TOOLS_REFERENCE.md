@@ -463,20 +463,21 @@ already is left as it is and answers like the first time.
 
 - `action` (required): (create_subtask|change_parent|show)
 - `task_id` (required for change_parent): The full ID of the task to move. `show` takes the task here too
-- `parent_id` (required for create_subtask): The full ID of the parent task. `show` takes the task to show here
+- `parent_id` (required for create_subtask): The full ID of the parent task. `change_parent` takes the new parent
+  here, empty or omitted for the root level. `show` takes the task to show here
 - `title` (required for create_subtask): Title of the subtask
 - `description` (optional for create_subtask): Description of the subtask
-
-**Beyond the schema**: `create_subtask` also reads `priority` (dusuk|orta|yuksek, `orta` by default), `due_date`
-(YYYY-MM-DD) and `tags` (one text, the tags separated by commas). `change_parent` reads the new parent under the
-name `new_parent_id`: it does not read `parent_id`, and a call that gives `parent_id` alone moves the task to the
-root level.
+- `priority` (optional for create_subtask): Priority of the subtask (dusuk|orta|yuksek), `orta` when omitted
+- `due_date` (optional for create_subtask): Due date of the subtask (YYYY-MM-DD)
+- `tags` (optional for create_subtask): Tags of the subtask, one text with the tags separated by commas
 
 **Actions**:
 
 - **create_subtask**: Create a subtask under the parent, in the project of the parent, with the status `beklemede`
-- **change_parent**: Move the task under `new_parent_id`, or to the root level when it is empty. The new parent
-  has to exist, it cannot be the task itself or one of its subtasks, and it has to be in the project of the task
+- **change_parent**: Move the task under `parent_id`, or to the root level when it is empty or omitted. The new
+  parent has to exist, it cannot be the task itself or one of its subtasks, and it has to be in the project of the
+  task. `gorev_id` for the task and `new_parent_id` for the new parent, the names of an earlier version of the
+  tool, are read as aliases: a declared name is read when it has a value, else its alias
 - **show**: Show the hierarchy of the task: the tasks above it, how many subtasks it has and how many of them are
   completed, in progress or pending, the percentage completed, and its direct subtasks
 
@@ -495,7 +496,7 @@ root level.
 {
   "action": "change_parent",
   "task_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-  "new_parent_id": "550e8400-e29b-41d4-a716-446655440000"
+  "parent_id": "550e8400-e29b-41d4-a716-446655440000"
 }
 
 // Show hierarchy

@@ -3391,7 +3391,13 @@ func (h *Handlers) GorevHierarchy(params map[string]interface{}) (*mcp.CallToolR
 	case constants.ActionCreateSubtask:
 		return h.GorevAltGorevOlustur(params)
 	case constants.ActionChangeParent:
-		return h.GorevUstDegistir(params)
+		// The schema names the task to move task_id and the new parent parent_id, empty
+		// for the root level. The handler read gorev_id and new_parent_id, which stay as
+		// aliases: a declared name is read when it has a value, else its alias
+		return h.GorevUstDegistir(map[string]interface{}{
+			constants.ParamTaskID:      FirstStringParam(params, constants.ParamTaskID, constants.ParamGorevID),
+			constants.ParamNewParentID: FirstStringParam(params, constants.ParamParentID, constants.ParamNewParentID),
+		})
 	case constants.ActionShow:
 		// Transform parameter: parent_id → task_id (unified schema uses parent_id for task ID)
 		if parentID, ok := params["parent_id"].(string); ok && parentID != "" {

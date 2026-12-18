@@ -28,6 +28,15 @@ func TestToolSchemasDeclareWhatTheHandlersRead(t *testing.T) {
 		assert.Equal(t, constants.TaskListFilters(), enumOfProperty(t, tool, "filter"))
 	})
 
+	t.Run("gorev_hierarchy declares the fields of the subtask", func(t *testing.T) {
+		tool := tools["gorev_hierarchy"]
+		assert.Equal(t, "string", propertySchema(t, tool, "priority")["type"])
+		assert.Equal(t, constants.GetValidPriorities(), enumOfProperty(t, tool, "priority"))
+		assert.Equal(t, "string", propertySchema(t, tool, "due_date")["type"])
+		assert.Equal(t, "string", propertySchema(t, tool, "tags")["type"])
+		assert.Equal(t, []string{"action"}, tool.InputSchema.Required)
+	})
+
 }
 
 // propertySchema returns the schema of an input property of the tool

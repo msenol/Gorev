@@ -621,11 +621,11 @@ func (tr *ToolRegistry) registerUnifiedTools(lang string) {
 				},
 				"task_id": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam(lang, "task_id"),
+					"description": i18n.TParam(lang, "hierarchy_task_id"),
 				},
 				"parent_id": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam(lang, "parent_id"),
+					"description": i18n.TParam(lang, "hierarchy_parent_id"),
 				},
 				"title": map[string]interface{}{
 					"type":        "string",
@@ -634,6 +634,20 @@ func (tr *ToolRegistry) registerUnifiedTools(lang string) {
 				"description": map[string]interface{}{
 					"type":        "string",
 					"description": i18n.TParam(lang, "description"),
+				},
+				// The fields of the subtask create_subtask makes
+				"priority": map[string]interface{}{
+					"type":        "string",
+					"description": i18n.TSubtaskField(lang, "priority"),
+					"enum":        constants.GetValidPriorities(),
+				},
+				"due_date": map[string]interface{}{
+					"type":        "string",
+					"description": i18n.TWithFormat(lang, i18n.TSubtaskField(lang, "due_date"), constants.DateFormatISO),
+				},
+				"tags": map[string]interface{}{
+					"type":        "string",
+					"description": i18n.TParam(lang, "hierarchy_tags"),
 				},
 			},
 			Required: []string{"action"},

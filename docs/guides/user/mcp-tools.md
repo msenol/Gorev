@@ -606,19 +606,20 @@ yerini tek araçta, `action` parametresiyle alır.
 |-----------|-----|---------|----------|------------|
 | `action` | string | ✅ | (create_subtask\|change_parent\|show) | - |
 | `task_id` | string | `change_parent` için | Taşınacak görevin tam ID'si. `show` da görevi burada alır | - |
-| `parent_id` | string | `create_subtask` için | Üst görevin tam ID'si. `show` da gösterilecek görevi burada alır | - |
+| `parent_id` | string | `create_subtask` için | Üst görevin tam ID'si. `change_parent` yeni üst görevi burada alır; boş ya da verilmezse kök seviye. `show` da gösterilecek görevi burada alır | - |
 | `title` | string | `create_subtask` için | Alt görevin başlığı | - |
 | `description` | string | ❌ | Alt görevin açıklaması (`create_subtask`) | - |
-
-**Şemanın bildirmediği parametreler:** `create_subtask` ayrıca `priority` (dusuk, orta, yuksek; varsayılan
-`orta`), `due_date` (YYYY-MM-DD) ve `tags` (virgülle ayrılmış tek bir metin) okur. `change_parent` yeni üst görevi
-`new_parent_id` adıyla okur: `parent_id`'yi okumaz; yalnızca `parent_id` verilen bir çağrı görevi kök seviyeye taşır.
+| `priority` | string | ❌ | Alt görevin önceliği (dusuk\|orta\|yuksek); verilmezse `orta` | `orta` |
+| `due_date` | string | ❌ | Alt görevin son tarihi (YYYY-MM-DD) | - |
+| `tags` | string | ❌ | Alt görevin etiketleri, etiketlerin virgülle ayrıldığı tek bir metin | - |
 
 **İşlemler:**
 
 - **create_subtask**: Üst görevin altına, onun projesinde, `beklemede` durumunda bir alt görev oluşturur
-- **change_parent**: Görevi `new_parent_id` altına, boşsa kök seviyeye taşır. Yeni üst görev var olmalı; görevin
-  kendisi ya da alt görevlerinden biri olamaz ve görevle aynı projede olmalıdır
+- **change_parent**: Görevi `parent_id` altına, boş ya da verilmezse kök seviyeye taşır. Yeni üst görev var olmalı;
+  görevin kendisi ya da alt görevlerinden biri olamaz ve görevle aynı projede olmalıdır. Aracın önceki sürümündeki
+  adlar olan `gorev_id` (görev için) ve `new_parent_id` (yeni üst görev için) takma ad olarak okunur: bildirilen ad
+  değer içerdiğinde o, yoksa takma adı okunur
 - **show**: Görevin hiyerarşisini gösterir: üstündeki görevler, alt görevlerinin sayısı ve kaçarı tamamlanmış,
   devam ediyor ya da beklemede; tamamlanma yüzdesi ve doğrudan alt görevleri
 
@@ -642,7 +643,7 @@ yerini tek araçta, `action` parametresiyle alır.
   "arguments": {
     "action": "change_parent",
     "task_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-    "new_parent_id": "550e8400-e29b-41d4-a716-446655440000"
+    "parent_id": "550e8400-e29b-41d4-a716-446655440000"
   }
 }
 ```

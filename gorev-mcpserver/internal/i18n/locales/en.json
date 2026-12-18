@@ -1082,7 +1082,10 @@
         "ai_description": "Description of the task",
         "ai_tags": "Tags of the task",
         "ai_query": "Query of the full-text search",
-        "ai_limit": "Maximum number of results to return"
+        "ai_limit": "Maximum number of results to return",
+        "hierarchy_task_id": "The task to move, for change_parent; the task to show, for show",
+        "hierarchy_parent_id": "The parent of the subtask to create, for create_subtask; the new parent for change_parent, empty to move the task to the root level; the task to show, for show",
+        "hierarchy_tags": "Tags of the subtask, one text with the tags separated by commas"
       },
       "export": {
         "output_path": "Path where the exported file will be saved",
