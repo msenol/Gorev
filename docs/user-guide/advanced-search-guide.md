@@ -1,310 +1,495 @@
-# 🔍 Gelişmiş Arama ve Filtreleme Kullanım Kılavuzu
+# Arama ve Filtreleme Kılavuzu
 
-**Gorev v0.15.0** ile birlikte gelen yeni gelişmiş arama ve filtreleme sistemi kullanım kılavuzu.
+**Geçerli Olduğu Sürüm:** v0.18.0
+**Son Güncelleme:** 18 Aralık 2026
 
-## 📋 İçindekiler
+Bir görevi bulmanın, sık kullandığınız filtreleri saklamanın ve sıradaki işi seçmenin yolu. Hepsi üç
+araçta toplanır: `gorev_search`, `gorev_filter_profile` ve `gorev_suggestions`; `gorev_listele` de
+hızlı filtreleriyle işin basit yanını görür.
 
-1. [Hızlı Başlangıç](#-hızlı-başlangıç)
-2. [Gelişmiş Arama](#-gelişmiş-arama)
-3. [Filtre Profilleri](#-filtre-profilleri)
-4. [Arama Geçmişi](#-arama-geçmişi)
-5. [Akıllı Öneriler](#-akıllı-öneriler)
-6. [Pratik Örnekler](#-pratik-örnekler)
-7. [İpuçları ve Püf Noktaları](#-i%CC%87puçları-ve-püf-noktaları)
+## İçindekiler
 
-## 🚀 Hızlı Başlangıç
+1. [Hızlı Başlangıç](#hızlı-başlangıç)
+2. [gorev_search ile Arama](#gorev_search-ile-arama)
+3. [Filtre Profilleri](#filtre-profilleri)
+4. [Listeleme ve Hızlı Filtreler](#listeleme-ve-hızlı-filtreler)
+5. [Öneriler](#öneriler)
+6. [Pratik Örnekler](#pratik-örnekler)
+7. [İpuçları ve Püf Noktaları](#ipuçları-ve-püf-noktaları)
+8. [Komut Satırından](#komut-satırından)
+9. [Teknik Detaylar](#teknik-detaylar)
 
-### Temel Arama
+## Hızlı Başlangıç
 
-En basit haliyle metin arama yapmak için:
+Bir görevi bulmanın üç yolu var; soruya en yakın olanı seçin:
 
-```bash
-# Tüm görevlerde "database" kelimesini ara
-gorev mcp gorev_search_advanced query="database"
-```
+**1. Duruma, etikete ya da teslim tarihine göre listele** (`gorev_listele`): aktif projenin
+`devam_ediyor` görevleri, `bug` etiketli görevler, gelecek hafta teslim olanlar.
 
-### Çoklu Filtre ile Arama
+**2. Bir cümleyle sor** (`gorev_search`, `mode=nlp`): "yüksek öncelikli beklemede görevler".
 
-Daha spesifik sonuçlar için birden fazla filtre kombinasyonu:
+**3. Metin ve filtrelerle ara** (`gorev_search`, `mode=advanced`): başlıkta ya da açıklamada "login"
+geçen, `yuksek` öncelikli görevler.
 
-```bash
-# Yüksek öncelikli, beklemede olan görevlerde "bug" ara
-gorev mcp gorev_search_advanced query="bug" priority='["yuksek"]' status='["beklemede"]'
-```
+Her araçtan dönen yanıt metindir; asistan onu okur. Parametrelerin tam listesi
+[MCP Araçları Referansı](../../gorev-mcpserver/docs/mcp-araclari.md) içinde; bu kılavuz bir amaca nasıl
+ulaşıldığını gösterir.
 
-## 🔍 Gelişmiş Arama
+## gorev_search ile Arama
 
-### 1. Full-Text Search (FTS5)
+`gorev_search` üç kipli (mode) tek araçtır: `nlp`, `advanced` ve `history`. v0.15 sürümünün
+`gorev_search_advanced`, `gorev_nlp_query` ve `gorev_search_history` araçlarının yerini alır.
 
-SQLite FTS5 teknolojisi ile ultra hızlı metin arama:
+### Mod: nlp
 
-- **Başlık ve açıklamada arama**: Tüm görev içeriği indekslenir
-- **Kelime parçası eşleştirme**: "data" kelimesi "database" içinde bulunur
-- **Performans**: Binlerce görev içinde milisaniye yanıt
-
-### 2. Bulanık Arama (Fuzzy Search)
-
-Yazım hatalarına toleranslı arama:
-
-```bash
-# "databse" yazım hatası ile "database" bulur
-gorev mcp gorev_search_advanced query="databse" enable_fuzzy=true
-```
-
-**Eşik Ayarları:**
-
-- `fuzzy_threshold=1`: Çok hassas (1 karakter fark)
-- `fuzzy_threshold=2`: Dengelenmiş (varsayılan)
-- `fuzzy_threshold=3`: Toleranslı (3 karakter fark)
-
-### 3. Çoklu Filtre Kombinasyonları
-
-#### Durum Filtreleri
-
-```bash
-# Beklemede ve devam eden görevler
-status='["beklemede", "devam_ediyor"]'
-```
-
-#### Öncelik Filtreleri
-
-```bash
-# Yüksek ve orta öncelikli görevler
-priority='["yuksek", "orta"]'
-```
-
-#### Tarih Filtreleri
-
-```bash
-# Bu aydan sonra oluşturulan görevler
-created_after="2024-09-01"
-
-# Gelecek hafta teslimi olan görevler
-due_after="2024-09-20" due_before="2024-09-27"
-```
-
-#### Proje ve Etiket Filtreleri
-
-```bash
-# Belirli projelerde ara
-project_ids='["proje-uuid-1", "proje-uuid-2"]'
-
-# Belirli etiketlerde ara
-tags='["bug", "critical"]'
-```
-
-## 📂 Filtre Profilleri
-
-Sık kullanılan filtre kombinasyonlarını kaydetmek ve yeniden kullanmak.
-
-### Profil Oluşturma
-
-```bash
-gorev mcp gorev_filter_profile_create \
-  name="Acil Buglar" \
-  description="Yüksek öncelikli bug görevleri" \
-  filters='{
-    "status": ["beklemede", "devam_ediyor"],
-    "priority": ["yuksek"],
-    "tags": ["bug"],
-    "enable_fuzzy": false
-  }'
-```
-
-### Profil Kullanımı
-
-```bash
-# Profilleri listele
-gorev mcp gorev_filter_profile_list
-
-# Belirli profili getir
-gorev mcp gorev_filter_profile_get id="profil-uuid"
-
-# Profili güncelle
-gorev mcp gorev_filter_profile_update id="profil-uuid" name="Yeni İsim"
-
-# Profili sil
-gorev mcp gorev_filter_profile_delete id="profil-uuid"
-```
-
-### Örnek Kullanışlı Profiller
-
-#### 1. Acil Görevler
+Doğal dildeki bir soruyu anlar. Sorgudan sunucunun okuyabildiği filtreler çıkarılır, geri kalan metin
+başlık ve açıklamada aranır.
 
 ```json
 {
-  "name": "Acil Görevler",
-  "filters": {
-    "priority": ["yuksek"],
-    "status": ["beklemede", "devam_ediyor"],
-    "due_before": "2024-09-30"
+  "name": "gorev_search",
+  "arguments": {
+    "mode": "nlp",
+    "query": "yüksek öncelikli beklemede görevler"
   }
 }
 ```
 
-#### 2. Bu Hafta Tamamlanacaklar
+**Sorgudan okunanlar:**
+
+- `anahtar:değer` biçimi: `durum:`, `status:`, `oncelik:`, `öncelik:`, `priority:`, `etiket:` ve `tag:`.
+  Değer, aramanın bildiği bir durum ya da öncelik olmalıdır; örneğin `durum:devam_ediyor`.
+- Durum ve öncelik adlandıran kalıplar, Türkçe ve İngilizce: "yüksek öncelik", "high priority", "bekleyen",
+  "pending", "devam eden", "in progress", "tamamlanan", "completed", "iptal edilen", "cancelled".
+
+Bir filtrenin ilk biçimi uygulanır; sayılmayan bir biçim metin içinde kalır ve aranır. Örneğin
+"login görevlerini göster"de filtre yoktur; "login" başlık ve açıklamada aranır.
+
+**Yanıt**, bulunan görevleri durumu, önceliği, projesi, etiketleri ve son tarihiyle listeler; sonuç yoksa
+bunu söyler.
+
+### Mod: advanced
+
+Tam metin arama (FTS5) ve filtreler. Parametreler:
+
+| Parametre          | Varsayılan | Anlamı                                                              |
+|--------------------|------------|---------------------------------------------------------------------|
+| `query`            |            | Başlık, açıklama ve etiketlerde aranacak metin                       |
+| `filters`          |            | Aşağıdaki filtrelerden herhangi biri, her biri bir metin             |
+| `max_results`      | 50         | En çok kaç sonuç                                                     |
+| `sort_by`          | relevance  | `relevance`, `created`, `updated`, `due_date` ya da `priority`       |
+| `sort_direction`   | desc       | `asc` ya da `desc`                                                   |
+| `use_fuzzy_search` | true       | Metin az sonuç bulduğunda bulanık aramaya geçilsin mi                |
+| `fuzzy_threshold`  | 0.6        | 0.0 ile 1.0 arasında benzerlik eşiği                                 |
+
+**Filtreler**, her biri tek bir metindir; bir profil de tam olarak bunları saklar:
+
+| Filtre     | Değerler                                                                  |
+|------------|---------------------------------------------------------------------------|
+| `durum`    | `beklemede`, `devam_ediyor`, `tamamlandi`, `iptal`                        |
+| `oncelik`  | `dusuk`, `orta`, `yuksek`                                                 |
+| `proje_id` | Bir projenin ID'si                                                        |
+| `etiket`   | Bir etiket adı                                                            |
+| `son_tarih`| `today`, `tomorrow`, `this_week`, `overdue`, `upcoming`, `no_date`        |
+
+Yalnızca filtre verilmiş bir arama metin aramaz, filtrelerin uydurduğu her görevi getirir; `query` da
+verilirse sonuçlar hem metni hem filtreleri karşılar. Tamamlanan görevler de sonuçlarda olur.
+
+**Sorgudan filtre:** `filters` verilmediğinde sorgudaki `anahtar:değer` çiftleri filtreye çevrilir:
 
 ```json
 {
-  "name": "Bu Hafta Teslim",
-  "filters": {
-    "status": ["beklemede", "devam_ediyor"],
-    "due_after": "2024-09-16",
-    "due_before": "2024-09-22"
+  "name": "gorev_search",
+  "arguments": {
+    "mode": "advanced",
+    "query": "durum:devam_ediyor oncelik:yuksek etiket:frontend"
   }
 }
 ```
 
-#### 3. Kod Review Görevleri
+Bu, `filters` olarak `{"durum": "devam_ediyor", "oncelik": "yuksek", "etiket": "frontend"}` vermekle
+aynıdır. Metin ve filtre birlikte gerekiyorsa `query`'ye yalnızca metni, filtrelere ayrıntıyı verin:
 
 ```json
 {
-  "name": "Code Review",
-  "filters": {
-    "tags": ["review", "code"],
-    "status": ["beklemede"]
+  "name": "gorev_search",
+  "arguments": {
+    "mode": "advanced",
+    "query": "login",
+    "filters": {
+      "oncelik": "yuksek",
+      "son_tarih": "overdue"
+    },
+    "sort_by": "due_date",
+    "sort_direction": "asc",
+    "max_results": 20
   }
 }
 ```
 
-## 📜 Arama Geçmişi
+**Yanıt**, sorguyu, kaç sonuç bulunduğunu, ne kadar sürdüğünü, bulanık aramanın kullanılıp
+kullanılmadığını ve en iyi beş sonucu puanlarıyla gösterir:
 
-Önceki aramalarınızı takip edin ve tekrarlayın.
+```text
+Advanced Search Results:
+Query: 'login'
+Found 3 results in 4 ms
+Fuzzy search: false
 
-```bash
-# Son 10 aramayı görüntüle
-gorev mcp gorev_search_history limit=10
-
-# Son 50 aramayı görüntüle
-gorev mcp gorev_search_history limit=50
+Top results:
+- Login button not working (Score: 0.87)
+- Session expires early (Score: 0.74)
+- Implement login validation (Score: 0.61)
 ```
 
-**Otomatik Kayıt:**
+`max_results` sonucun tamamını sınırlar; yanıt yalnızca ilk beşini gösterir.
 
-- Her `gorev_search_advanced` çağrısı otomatik kaydedilir
-- Tarih ve saat bilgisi ile saklanır
-- En son aramalar en üstte görüntülenir
+### Mod: history
 
-## 🤖 Akıllı Öneriler
+Bu araçla, hangi kipte olursa olsun, çalışma alanında yapılan aramaları en yeniden eskiye listeler:
+arama metni, kaç sonucu olduğu, ne kadar sürdüğü, ne zaman yapıldığı ve filtreleri varsa filtreleri.
 
-NLP tabanlı akıllı arama önerileri.
-
-```bash
-# "veritaban" için öneriler al
-gorev mcp gorev_search_suggestions query="veritaban"
+```json
+{
+  "name": "gorev_search",
+  "arguments": {
+    "mode": "history",
+    "limit": 10
+  }
+}
 ```
 
-**Öneriler şunları içerir:**
+**Yanıt**:
 
-- **NLP Önerileri**: `veritaban` → `database`, `veri tabanı`, `db`
-- **Geçmiş Aramalar**: Daha önce yapılan benzer aramalar
-- **Yaygın Kalıplar**: Sık kullanılan arama kombinasyonları
-- **Zaman Tabanlı**: "bugün", "bu hafta", "bu ay" gibi öneriler
+```text
+## Arama Geçmişi (2)
 
-## 💡 Pratik Örnekler
+1. 'login' — 3 results, 4 ms, 2026-12-18 09:41, filters: {"oncelik":"yuksek"}
+2. 'yüksek öncelikli beklemede görevler' — 5 results, 12 ms, 2026-12-18 09:40
+```
+
+`limit` varsayılan olarak 20, en çok 100 arama gösterir. Aramalar, görevler gibi çalışma alanına bağlı
+olarak `search_history` tablosunda saklanır: bir çalışma alanında yapılan arama başka çalışma alanının
+geçmişinde görünmez. Hiç arama yapılmadıysa yanıt bunu söyler. Geçmişteki bir aramayı yinelemek için
+metnini ve filtrelerini `mode=advanced` ile yeniden gönderin.
+
+## Filtre Profilleri
+
+Sık kullandığınız filtreleri bir ad altında saklar, sonra yükler, listeler ya da silersiniz. Hepsi
+`gorev_filter_profile` aracıdır; `action` parametresi işlemi seçer: `save`, `load`, `list`, `delete`.
+
+### Profil Kaydetme
+
+```json
+{
+  "name": "gorev_filter_profile",
+  "arguments": {
+    "action": "save",
+    "name": "acil-gorevlerim",
+    "description": "Önce yapılması gerekenler",
+    "filters": {
+      "durum": "beklemede",
+      "oncelik": "yuksek"
+    }
+  }
+}
+```
+
+`filters`, `gorev_search`'ün uyguladığı filtrelerden en az birini, her birini bir metin olarak alır.
+Aynı adla bir profil varsa yerinde güncellenir, yoksa yeni bir profil kurulur. Bilinmeyen bir anahtar
+ya da var olmayan bir değer çağıranın hatasıdır; hiçbir şey saklanmaz.
+
+### Profil Yükleme
+
+```json
+{
+  "name": "gorev_filter_profile",
+  "arguments": {
+    "action": "load",
+    "profile_name": "acil-gorevlerim"
+  }
+}
+```
+
+**Yanıt**, profilin ID'sini, adını, açıklamasını, kaç kez yüklendiğini ve filtrelerini `gorev_search`'ün
+alacağı JSON biçiminde verir:
+
+```text
+✅ Filter profile loaded: acil-gorevlerim (ID: 5)
+
+- **ID:** 5
+- **Name:** acil-gorevlerim
+- **Description:** Önce yapılması gerekenler
+- **Filters:** {"durum":"beklemede","oncelik":"yuksek"}
+- **Use Count:** 1
+💡 **Usage:** `gorev_search` with `mode=advanced` and `filters={"durum":"beklemede","oncelik":"yuksek"}`
+```
+
+Profil yüklemek aramayı yapmaz; yanıtın son satırı aramayı vermeyi gösterir. Asistan ikisini art arda
+çağırır: önce `load`, sonra `gorev_search`. Profil, `profile_id` ile de adlandırılabilir.
+
+### Profilleri Listeleme ve Silme
+
+```json
+{
+  "name": "gorev_filter_profile",
+  "arguments": {
+    "action": "list"
+  }
+}
+```
+
+```json
+{
+  "name": "gorev_filter_profile",
+  "arguments": {
+    "action": "delete",
+    "profile_name": "acil-gorevlerim"
+  }
+}
+```
+
+Profiller, görevler gibi çalışma alanına bağlıdır: bir çalışma alanında kaydedilen profil başka çalışma
+alanında listelenmez.
+
+### Kullanışlı Profiller
+
+| Ad                  | Filtreler                                                           | Ne işe yarar                          |
+|---------------------|---------------------------------------------------------------------|---------------------------------------|
+| Acil Görevler       | `{"durum": "beklemede", "oncelik": "yuksek"}`                       | Önce yapılması gerekenler             |
+| Gecikmişler         | `{"son_tarih": "overdue"}`                                          | Son tarihi geçen görevler             |
+| Bu Hafta            | `{"son_tarih": "this_week"}`                                        | Bu hafta teslim olanlar               |
+| Tarihi Olmayanlar   | `{"son_tarih": "no_date"}`                                          | Son tarih verilmemiş görevler         |
+| Bir Projenin Açıkları| `{"proje_id": "<proje ID'si>", "durum": "beklemede"}`             | Bir projenin beklemede görevleri      |
+| Bir Etiketin Devam Edenleri | `{"etiket": "frontend", "durum": "devam_ediyor"}`           | Bir etiketin sürmekte olan işleri     |
+
+Aynı profil, bir `son_tarih` filtresiyle birlikte `durum` vermediğinde tamamlanan görevleri de getirir;
+yalnızca açık görevleri istiyorsanız `durum` ekleyin.
+
+## Listeleme ve Hızlı Filtreler
+
+Arama kadar esnek olmayan, ama hiyerarşik ağaç olarak ve aktif projeyle çalışan araç `gorev_listele`:
+
+```json
+{
+  "name": "gorev_listele",
+  "arguments": {
+    "status": "devam_ediyor",
+    "filter": "urgent",
+    "sort": "due_date_asc",
+    "all_projects": false,
+    "limit": 20
+  }
+}
+```
+
+- `status`: dört durumdan biri.
+- `tag`: bir etiket adı.
+- `filter`: `urgent` (7 gün içinde teslim) ya da `overdue` (son tarihi geçmiş).
+- `sort`: `due_date_asc` ya da `due_date_desc`.
+- `all_projects`: `false` ya da verilmezse yalnızca aktif projenin görevleri; `true` ise tüm projeler.
+- `limit` ve `offset`: kök görevleri sayfalara böler (varsayılan 50, en çok 200); alt görevler üstleriyle
+  birlikte gösterilir.
+
+`gorev_listele`'yi seçin, görevleri alt görevleriyle birlikte görmek istiyorsunuz; `gorev_search`'ü
+birden çok filtre ya da metin gerektiğinde. Listeleme hiçbir şey kaydetmez; arama geçmişe yazılır.
+
+## Öneriler
+
+Ne arayacağınızı bilmiyorsanız `gorev_suggestions` çalışma alanından öneri üretir; bu bir arama değil,
+"sıra neye gelir" sorusunun yanıtıdır:
+
+```json
+{
+  "name": "gorev_suggestions",
+  "arguments": {
+    "limit": 10,
+    "types": ["deadline_risk", "next_action"]
+  }
+}
+```
+
+Öneri türleri:
+
+- **Deadline Warnings**: son tarihini kaçırma riski taşıyan görevler
+- **Next Actions**: aktif görevden sonra yapılacaklar
+- **Similar Tasks**: aktif göreve benzeyen görevler
+- **Template Suggestions**: duruma uyan bir şablon
+
+`limit` öneri sayısını (varsayılan 10), `types` hangi türlerin istendiğini sınırlar; `types` verilmezse
+her türden öneri gelir. Her öneri bir öncelik, bir açıklama, yapılacak işlem, bir güven yüzdesi ve ilgili
+görevle gösterilir. Aktif görev `gorev_context` ile ayarlanmışsa öneriler ona göre biçimlenir.
+
+## Pratik Örnekler
 
 ### 1. Günlük Görev Kontrolü
 
-```bash
-# Bugün yapılacak yüksek öncelikli görevler
-gorev mcp gorev_search_advanced \
-  priority='["yuksek"]' \
-  status='["beklemede", "devam_ediyor"]' \
-  due_before="2024-09-17"
+Bugün teslimi gelen ve gecikmiş görevler:
+
+```json
+{
+  "name": "gorev_search",
+  "arguments": {
+    "mode": "advanced",
+    "filters": { "son_tarih": "overdue" },
+    "sort_by": "due_date",
+    "sort_direction": "asc"
+  }
+}
 ```
+
+Aynı arama `son_tarih` filtresini `today` yaparak bugüne, `this_week` yaparak haftaya çevrilir.
 
 ### 2. Proje Temizliği
 
-```bash
-# Belirli bir projede tamamlanmış görevler
-gorev mcp gorev_search_advanced \
-  project_ids='["proje-uuid"]' \
-  status='["tamamlandi"]' \
-  created_before="2024-08-01"
+Bir projedeki tamamlanmış görevler:
+
+```json
+{
+  "name": "gorev_search",
+  "arguments": {
+    "mode": "advanced",
+    "filters": {
+      "proje_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "durum": "tamamlandi"
+    },
+    "sort_by": "updated",
+    "sort_direction": "desc"
+  }
+}
 ```
 
 ### 3. Bug Avı
 
-```bash
-# Tüm bug raporları (bulanık arama ile)
-gorev mcp gorev_search_advanced \
-  query="bug" \
-  tags='["bug", "hata", "sorun"]' \
-  enable_fuzzy=true \
-  fuzzy_threshold=2
+Başlığında ya da açıklamasında "bug" geçen, `bug` etiketli açık görevler; yazım hatası da olsa bulunur:
+
+```json
+{
+  "name": "gorev_search",
+  "arguments": {
+    "mode": "advanced",
+    "query": "bug",
+    "filters": {
+      "etiket": "bug",
+      "durum": "beklemede"
+    },
+    "use_fuzzy_search": true
+  }
+}
 ```
+
+Yalnızca bir durumu arayabildiğiniz için `devam_ediyor` görevler için aynı aramayı `durum` filtresini
+değiştirerek yineleyin.
 
 ### 4. Sprint Planlama
 
-```bash
-# Gelecek sprint için orta öncelikli görevler
-gorev mcp gorev_search_advanced \
-  priority='["orta"]' \
-  status='["beklemede"]' \
-  created_after="2024-09-01"
+Beklemede olan yüksek öncelikli görevler, önce en yakın teslimli:
+
+```json
+{
+  "name": "gorev_search",
+  "arguments": {
+    "mode": "advanced",
+    "filters": {
+      "durum": "beklemede",
+      "oncelik": "yuksek"
+    },
+    "sort_by": "due_date",
+    "sort_direction": "asc",
+    "max_results": 30
+  }
+}
 ```
 
-## 🎯 İpuçları ve Püf Noktaları
+## İpuçları ve Püf Noktaları
 
-### 1. Performans Optimizasyonu
+### 1. Doğru Aracı Seçin
 
-- **FTS5 kullanın**: Metin araması için en hızlı yöntem
-- **Filtre kombinasyonları**: Önce dar filtreler, sonra geniş aramalar
-- **Limit kullanın**: Büyük sonuç setleri için sayfa sayfa görüntüleme
+- **`gorev_listele`**: durum, etiket, hızlı filtre; hiyerarşik ağaç; aktif proje.
+- **`gorev_search` nlp**: bir cümle; hızlı, kalıplarla sınırlı.
+- **`gorev_search` advanced**: metin, birden çok filtre, sıralama, en çok sonuç.
+- **`gorev_filter_profile`**: aynı filtreyi her gün.
 
 ### 2. Etkili Arama Stratejileri
 
-- **Anahtar kelimeler**: Spesifik terimler kullanın
-- **Etiket sistemi**: Görevleri kategorize etmek için etiketleri kullanın
-- **Tarih aralıkları**: Zaman bazlı filtreleme ile sonuçları daraltın
+- **Anahtar kelimeler**: kısa ve belirgin terimler; "login" gibi.
+- **Etiket sistemi**: görevleri kategorize etmek için etiketleri kullanın; `etiket` filtresi tam adı arar.
+- **Son tarih filtreleri**: `overdue`, `today`, `this_week`, `upcoming`, `no_date`; bir tarih aralığı
+  gerekiyorsa `sort_by=due_date` ile sıralayıp `max_results` ile sınırlayın.
+- **Tamamlananlar**: arama onları da getirir; açık görevleri istiyorsanız `durum` filtresini verin.
 
 ### 3. Filtre Profili İpuçları
 
-- **Anlamlı isimler**: Profillere açıklayıcı isimler verin
-- **Dokümantasyon**: Description alanını kullanarak açıklama ekleyin
-- **Periyodik güncelleme**: Kullanım alışkanlıklarınıza göre profilleri güncelleyin
+- **Anlamlı isimler**: profile açıklayıcı bir ad verin.
+- **Açıklama**: `description` alanı ile neye yaradığını yazın.
+- **Güncelleme**: aynı adla `save` etmek profili yerinde günceller; yeni bir profil açmaz.
 
 ### 4. Bulanık Arama İpuçları
 
-- **Kısa kelimeler**: 3-4 harfli kelimeler için eşiği düşürün
-- **Uzun kelimeler**: 10+ harfli kelimeler için eşiği artırın
-- **Test edin**: Farklı eşik değerlerini deneyerek optimal sonuçları bulun
+- Bulanık arama, tam metin arama `max_results`'ın yarısından az sonuç bulduğunda devreye girer.
+- Benzerlik, sorgunun başlığın, açıklamanın ya da etiketlerin tamamıyla Levenshtein benzerliğidir; uzun
+  bir başlığın içindeki bir yazım hatası için düşük puan verir, kısa ve başlığa benzeyen sorgular için
+  iyidir.
+- Eşiği (`fuzzy_threshold`) düşürmek daha çok, yükseltmek daha az sonuç getirir; varsayılan 0.6.
 
 ### 5. Hata Ayıklama
 
-- **Sonuç bulunamadı**: Filtreleri gevşetin veya bulanık aramayı aktifleştirin
-- **Çok fazla sonuç**: Daha spesifik filtreler ekleyin
-- **Yavaş yanıt**: Arama terimini kısaltın veya filtre sayısını azaltın
+- **Sonuç bulunamadı**: filtreleri gevşetin; `durum`'u çıkarın; `use_fuzzy_search=true` bırakın; yazımı
+  `gorev_search` `mode=history` ile önceki aramalarla karşılaştırın.
+- **Çok fazla sonuç**: `max_results`'ı düşürün, bir filtre ekleyin, `sort_by` ile sıralayın.
+- **Filtre çalışmıyor**: her filtre tek bir metindir; bir liste (`["beklemede", "devam_ediyor"]`)
+  verilirse uygulanmaz. Bilinmeyen bir anahtar da yok sayılır.
 
-## 🔧 Teknik Detaylar
+## Komut Satırından
 
-### FTS5 Konfigürasyonu
+Aynı araçlar `gorev mcp call` ile çağrılır; değer JSON ise JSON olarak alınır:
 
-- **İndekslenmiş alanlar**: başlık, açıklama, etiketler, proje adı
-- **Tokenizer**: unicode61 (Türkçe karakter desteği)
-- **Trigger sistemi**: Otomatik FTS indeks güncellemesi
+```bash
+# Doğal dil
+gorev mcp call gorev_search mode=nlp 'query=yüksek öncelikli beklemede görevler'
 
-### Bulanık Arama Algoritması
+# Filtrelerle
+gorev mcp call gorev_search mode=advanced \
+  'filters={"durum":"beklemede","oncelik":"yuksek"}' sort_by=due_date sort_direction=asc
 
-- **Levenshtein Distance**: Karakter düzeyinde benzerlik hesaplaması
-- **Case insensitive**: Büyük/küçük harf duyarsız
-- **Unicode desteği**: Türkçe karakterler desteklenir
+# Geçmiş
+gorev mcp call gorev_search mode=history limit=5
 
-### Performans Metrikleri
+# Profil
+gorev mcp call gorev_filter_profile action=save name=acil-gorevlerim \
+  'filters={"durum":"beklemede","oncelik":"yuksek"}'
+```
 
-- **FTS5 arama**: ~1-5ms (10K görev)
-- **Bulanık arama**: ~10-50ms (eşiğe bağlı)
-- **Kombineli filtreler**: ~5-20ms
-- **Profil yükleme**: ~1-2ms
+## Teknik Detaylar
 
-## 🚀 Gelecek Özellikler
+### FTS5 Dizini
 
-- **VS Code Extension**: Görsel arama arayüzü
-- **Regex desteği**: Gelişmiş pattern matching
-- **Saved search shortcuts**: Hızlı arama kısayolları
-- **Export search results**: Arama sonuçlarını dışa aktarma
-- **Search analytics**: Arama istatistikleri ve analizler
+- **İndekslenmiş alanlar**: başlık (`title`), açıklama (`description`) ve etiketler (`tags`).
+- **Tablo**: `gorevler_fts`, SQLite FTS5; tetikleyiciler onu `gorevler` ve `gorev_etiketleri`
+  değişiklikleriyle eş tutar.
+- **Arama**: sorgudaki her kelime önek olarak eşleşir ve kelimeler VEYA'ya bağlanır; "data" kelimesi
+  "database" içinde bulunur; "login button" ise "login" ya da "button" geçen görevleri getirir.
+
+### Bulanık Arama
+
+- **Levenshtein benzerliği**: sorgu ile başlık, açıklama ve etiket metinlerinin her birinin tamamı
+  karşılaştırılır; en yüksek puan alandan gelir.
+- **Büyük/küçük harf**: duyarsız.
+- **Unicode**: Türkçe karakterler desteklenir.
+
+### Çalışma Alanı
+
+Arama geçmişi ve filtre profilleri, görevler gibi çalışma alanına bağlıdır; `search_history` ve
+`filter_profiles` tabloları her çalışma alanı için ayrı satır tutar. Veri modelleri
+[API Referansı](../api/api-referans.md) içinde.
 
 ---
 
-> 💡 **Not**: Bu kılavuz v0.15.0 sürümü için hazırlanmıştır. Güncellemeler için CHANGELOG.md dosyasını takip edin.
+## İlgili Belgeler
+
+- [MCP Araçları Referansı](../../gorev-mcpserver/docs/mcp-araclari.md): `gorev_search`, `gorev_filter_profile`
+  ve `gorev_suggestions` parametreleri
+- [MCP Araçları Kullanım Kılavuzu](../guides/user/mcp-tools.md): örnek çağrılar
+- [AI Context Management Guide](../guides/features/ai-context-management.md): aktif görev ve öneriler
+  (İngilizce)
+- [API Referansı](../api/api-referans.md): veri modelleri ve veritabanı şeması
