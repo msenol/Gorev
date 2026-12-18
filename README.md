@@ -90,7 +90,7 @@ graph TB
             WS[WebSocket<br/>Real-time events]
         end
 
-        Handler[MCP Handlers<br/>24 Unified Tools]
+        Handler[MCP Handlers<br/>27 Tools]
 
         subgraph "Storage"
             DB[(SQLite DB<br/>.gorev/gorev.db)]
