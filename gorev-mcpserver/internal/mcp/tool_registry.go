@@ -398,7 +398,7 @@ func (tr *ToolRegistry) registerAdvancedTools(lang string) {
 				"connection_type": map[string]interface{}{
 					"type":        "string",
 					"description": i18n.TBatch(lang, "dependency_type"),
-					"enum":        constants.GetValidDependencyTypes(),
+					"enum":        constants.OfferedDependencyTypes(),
 				},
 			},
 			Required: []string{"source_id", "target_id"},

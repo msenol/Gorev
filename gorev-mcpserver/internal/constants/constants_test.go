@@ -128,13 +128,13 @@ func TestGetValidPriorities(t *testing.T) {
 	}
 }
 
-func TestGetValidDependencyTypes(t *testing.T) {
-	depTypes := GetValidDependencyTypes()
+func TestOfferedDependencyTypes(t *testing.T) {
+	depTypes := OfferedDependencyTypes()
 
 	// Check that it contains expected dependency types
 	expectedTypes := []string{DependencyTypeDependsOn, DependencyTypeRelated, DependencyTypeIliskili, DependencyTypeBlocker}
 	if len(depTypes) != len(expectedTypes) {
-		t.Errorf("GetValidDependencyTypes() returned %d types, expected %d", len(depTypes), len(expectedTypes))
+		t.Errorf("OfferedDependencyTypes() returned %d types, expected %d", len(depTypes), len(expectedTypes))
 	}
 
 	// Check each expected type is present
@@ -147,7 +147,7 @@ func TestGetValidDependencyTypes(t *testing.T) {
 			}
 		}
 		if !found {
-			t.Errorf("GetValidDependencyTypes() missing expected type: %s", expected)
+			t.Errorf("OfferedDependencyTypes() missing expected type: %s", expected)
 		}
 	}
 }
@@ -166,7 +166,7 @@ func TestKnownDependencyTypes(t *testing.T) {
 			t.Errorf("KnownDependencyTypes() missing expected type: %s", want)
 		}
 	}
-	for _, offered := range GetValidDependencyTypes() {
+	for _, offered := range OfferedDependencyTypes() {
 		if !slices.Contains(known, offered) {
 			t.Errorf("KnownDependencyTypes() does not know a type the schema offers: %s", offered)
 		}

@@ -264,9 +264,9 @@ func IsRelationDependency(dependencyType string) bool {
 	return false
 }
 
-// GetValidDependencyTypes lists the four types the schema of gorev_bagimlilik_ekle
+// OfferedDependencyTypes lists the four types the schema of gorev_bagimlilik_ekle
 // offers. A new link can be made with three more, see KnownDependencyTypes
-func GetValidDependencyTypes() []string {
+func OfferedDependencyTypes() []string {
 	return []string{
 		DependencyTypeDependsOn,
 		DependencyTypeRelated,
@@ -279,7 +279,7 @@ func GetValidDependencyTypes() []string {
 // schema of gorev_bagimlilik_ekle offers and the three written before this model. A
 // link of any other type is refused, nothing is stored
 func KnownDependencyTypes() []string {
-	return append(GetValidDependencyTypes(),
+	return append(OfferedDependencyTypes(),
 		DependencyTypeOnceki,
 		DependencyTypeBagimli,
 		DependencyTypeBlocks,
