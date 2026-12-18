@@ -68,6 +68,21 @@ func TestLocalModeNamesAFailingBinary(t *testing.T) {
 	assert.Equal(t, "daemon --detach --port 5082", calledWith(t, server))
 }
 
+// TestLocalModeStartsTheDaemonOnThePortOfTheEnvironment pins that the local mode
+// starts the daemon on GOREV_API_PORT. It started it on the default port whatever
+// the variable said, although the remote mode already looked for it on the other one
+func TestLocalModeStartsTheDaemonOnThePortOfTheEnvironment(t *testing.T) {
+	require.NoError(t, i18n.Initialize())
+	server := fakeCommandPath(t, "gorev")
+	fakeCommand(t, server, 1)
+	t.Setenv("GOREV_SERVER_PATH", server)
+	t.Setenv("GOREV_API_PORT", "8099")
+
+	_, err := handleLocalMode()
+	require.Error(t, err)
+	assert.Equal(t, "daemon --detach --port 8099", calledWith(t, server))
+}
+
 // TestAutoModeFallsBackToTheLocalBinary pins the order of the automatic mode: a
 // compose file in the directory is tried first, and when the compose fails the
 // local binary follows. Its failure is the one reported. Scripts stand in for both

@@ -20,6 +20,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
 	testinghelpers "github.com/msenol/gorev/internal/testing"
@@ -822,4 +823,34 @@ func BenchmarkGetDatabasePath(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		getDatabasePath()
 	}
+}
+
+// TestThePortFlagsFollowTheEnvironment pins that --api-port of serve and --port of
+// daemon take GOREV_API_PORT as their default. Both started the server on 5082
+// whatever the variable said, although the guide of the Web UI sets it
+func TestThePortFlagsFollowTheEnvironment(t *testing.T) {
+	// portFlags gives the defaults of the two port flags of a fresh command line
+	portFlags := func() (serve, daemon string) {
+		for _, cmd := range newRootCommand().Commands() {
+			switch cmd.Name() {
+			case "serve":
+				serve = cmd.PersistentFlags().Lookup("api-port").DefValue
+			case "daemon":
+				daemon = cmd.Flags().Lookup("port").DefValue
+			}
+		}
+		return serve, daemon
+	}
+
+	t.Run("the variable names the port", func(t *testing.T) {
+		t.Setenv("GOREV_API_PORT", "8099")
+		serve, daemon := portFlags()
+		assert.Equal(t, "8099", serve)
+		assert.Equal(t, "8099", daemon)
+	})
+
+	// Built last, so that the variable of the flag holds the default again
+	serve, daemon := portFlags()
+	assert.Equal(t, constants.DefaultAPIPort, serve)
+	assert.Equal(t, constants.DefaultAPIPort, daemon)
 }

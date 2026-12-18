@@ -441,7 +441,7 @@ gorev version
 | `GOREV_WORKSPACE_ID`        | `serve`, merkezî kipte                  | `default`  | çalışma alanı ID'si               |
 | `GOREV_MCP_CONNECTION_MODE` | `mcp-proxy`                             | `auto`     | `auto`, `local`, `docker`, `remote` |
 | `GOREV_API_HOST`            | `mcp-proxy`, uzak kipte                 | `localhost` | makine adı                       |
-| `GOREV_API_PORT`            | `mcp-proxy`, uzak kipte                 | `5082`     | port                              |
+| `GOREV_API_PORT`            | `serve`, `daemon`, `mcp-proxy`          | `5082`     | port                              |
 | `GOREV_DOCKER_COMPOSE_FILE` | `mcp-proxy`, docker kipinde             | `./docker-compose.yml` | compose dosyasının yolu |
 | `GOREV_SERVER_PATH`         | `mcp-proxy`, yerel kipte                | `gorev`    | `gorev` ikilisinin yolu            |
 
@@ -454,8 +454,9 @@ dizinde yeni bir veritabanı kurulur.
 `mcp-proxy` daemon'ı kilit dosyasıyla (`~/.gorev-daemon/.lock`) bulur. Daemon yoksa
 `GOREV_MCP_CONNECTION_MODE`'un dediği gibi bir tane başlatır: `remote`, `GOREV_API_HOST` ve
 `GOREV_API_PORT` ile bağlanır; `docker`, `GOREV_DOCKER_COMPOSE_FILE` üzerinde `docker-compose` çalıştırır;
-`local`, `GOREV_SERVER_PATH daemon --detach` başlatır; `auto`, `localhost` dışında bir makine adı
-verilmişse uzakla, sonra `docker-compose` ve bir compose dosyası varsa docker'la, yoksa yerel ile dener.
+`local`, `GOREV_SERVER_PATH daemon --detach` komutunu `GOREV_API_PORT` üzerinde başlatır; `auto`,
+`localhost` dışında bir makine adı verilmişse uzakla, sonra `docker-compose` ve bir compose dosyası varsa
+docker'la, yoksa yerel ile dener.
 
 ### Bayraklar ve Ortam
 

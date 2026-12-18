@@ -50,7 +50,7 @@ func createDaemonCommand() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringVar(&daemonPort, "port", "5082", i18n.T("flags.daemonPort"))
+	cmd.Flags().StringVar(&daemonPort, "port", apiPort(), i18n.T("flags.daemonPort"))
 	cmd.Flags().BoolVar(&detach, "detach", false, i18n.T("flags.detach"))
 	cmd.Flags().StringVar(&serverMode, "mode", "", i18n.T("flags.serverMode"))
 	cmd.Flags().StringVar(&dbPath, "db-path", "", i18n.T("flags.dbPath"))

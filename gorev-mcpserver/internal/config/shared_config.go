@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/msenol/gorev/internal/constants"
 )
 
 // ConnectionMode defines how clients connect to the daemon
@@ -90,7 +92,7 @@ func loadSharedConfig() *SharedConfig {
 func defaultSharedConfig() *SharedConfig {
 	return &SharedConfig{
 		ConnectionMode: ModeAuto,
-		ServerPort:     "5082",
+		ServerPort:     constants.DefaultAPIPort,
 	}
 }
 

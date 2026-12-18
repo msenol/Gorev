@@ -2,6 +2,10 @@ package constants
 
 import "slices"
 
+// DefaultAPIPort is the port the server listens on unless GOREV_API_PORT or the
+// command that starts it names one
+const DefaultAPIPort = "5082"
+
 // Task status constants to eliminate hardcoded strings throughout the codebase
 const (
 	// TaskStatusPending represents a task that is waiting to be started

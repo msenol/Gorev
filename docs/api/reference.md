@@ -429,7 +429,7 @@ gorev version
 | `GOREV_WORKSPACE_ID`       | `serve` in centralized mode             | `default` | a workspace ID                    |
 | `GOREV_MCP_CONNECTION_MODE`| `mcp-proxy`                             | `auto`    | `auto`, `local`, `docker`, `remote` |
 | `GOREV_API_HOST`           | `mcp-proxy` in remote mode              | `localhost` | a host                          |
-| `GOREV_API_PORT`           | `mcp-proxy` in remote mode              | `5082`    | a port                            |
+| `GOREV_API_PORT`           | `serve`, `daemon`, `mcp-proxy`          | `5082`    | a port                            |
 | `GOREV_DOCKER_COMPOSE_FILE`| `mcp-proxy` in docker mode              | `./docker-compose.yml` | a path to a compose file |
 | `GOREV_SERVER_PATH`         | `mcp-proxy` in local mode               | `gorev`   | the path to the `gorev` binary    |
 
@@ -442,7 +442,7 @@ root the binary sits in, or in the current directory.
 `mcp-proxy` finds the daemon through its lock file (`~/.gorev-daemon/.lock`). Without a daemon it
 starts one the way `GOREV_MCP_CONNECTION_MODE` says: `remote` connects to `GOREV_API_HOST` and
 `GOREV_API_PORT`, `docker` runs `docker-compose` on `GOREV_DOCKER_COMPOSE_FILE`, `local` starts
-`GOREV_SERVER_PATH daemon --detach`, and `auto` tries remote when a host other than `localhost` is
+`GOREV_SERVER_PATH daemon --detach` on `GOREV_API_PORT`, and `auto` tries remote when a host other than `localhost` is
 named, then docker when `docker-compose` and a compose file are there, then local.
 
 ### Flags and Environment

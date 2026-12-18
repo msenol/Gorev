@@ -54,7 +54,7 @@ func (s *APIServer) SetMigrationsFS(migrationsFS fs.FS) {
 // NewAPIServer creates a new API server instance
 func NewAPIServer(port string, isYonetici *gorev.IsYonetici) *APIServer {
 	if port == "" {
-		port = "5082"
+		port = constants.DefaultAPIPort
 	}
 
 	app := fiber.New(fiber.Config{

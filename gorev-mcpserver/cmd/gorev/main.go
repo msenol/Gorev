@@ -284,7 +284,7 @@ func newRootCommand() *cobra.Command {
 		},
 	}
 	serveCmd.PersistentFlags().BoolVar(&debugFlag, "debug", false, i18n.T("cli.debug"))
-	serveCmd.PersistentFlags().StringVar(&apiPortFlag, "api-port", "5082", i18n.T("flags.apiPort"))
+	serveCmd.PersistentFlags().StringVar(&apiPortFlag, "api-port", apiPort(), i18n.T("flags.apiPort"))
 	serveCmd.PersistentFlags().BoolVar(&noAPIFlag, "no-api", false, i18n.T("flags.noApi"))
 	serveCmd.PersistentFlags().StringVar(&serverModeFlag, "mode", "", i18n.T("flags.serverMode"))
 	serveCmd.PersistentFlags().StringVar(&dbPathFlag, "db-path", "", i18n.T("flags.dbPath"))

@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"time"
 
+	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/daemon"
 	"github.com/msenol/gorev/internal/i18n"
 )
@@ -52,9 +53,7 @@ func getConnectionMode() string {
 
 // handleRemoteMode tries to connect to a remote daemon
 func handleRemoteMode() (string, error) {
-	host := getEnvDefault("GOREV_API_HOST", "localhost")
-	port := getEnvDefault("GOREV_API_PORT", "5082")
-	daemonURL := fmt.Sprintf("http://%s:%s", host, port)
+	daemonURL := fmt.Sprintf("http://%s:%s", getEnvDefault("GOREV_API_HOST", "localhost"), apiPort())
 
 	log.Printf("🔍 Trying remote daemon: %s", daemonURL)
 
@@ -79,7 +78,7 @@ func handleDockerMode() (string, error) {
 			i18n.T("messages.commandOutput", map[string]interface{}{"Output": string(output)}))
 	}
 
-	daemonURL := "http://localhost:5082"
+	daemonURL := localDaemonURL()
 	if err := daemon.WaitForDaemon(daemonURL, 30*time.Second); err != nil {
 		return "", fmt.Errorf("%s: %w", i18n.T("error.dockerDaemonStartFailed"), err)
 	}
@@ -98,12 +97,12 @@ func handleLocalMode() (string, error) {
 
 	log.Printf("📦 Starting local daemon from: %s", serverPath)
 
-	cmd := exec.Command(serverPath, "daemon", "--detach", "--port", "5082")
+	cmd := exec.Command(serverPath, "daemon", "--detach", "--port", apiPort())
 	if err := cmd.Run(); err != nil {
 		return "", fmt.Errorf("%s: %w. %s", i18n.T("error.localDaemonStartFailed"), err, i18n.T("messages.installGorevHint"))
 	}
 
-	daemonURL := "http://localhost:5082"
+	daemonURL := localDaemonURL()
 	if err := daemon.WaitForDaemon(daemonURL, 15*time.Second); err != nil {
 		return "", fmt.Errorf("%s: %w", i18n.T("error.localDaemonStartFailed"), err)
 	}
@@ -140,4 +139,16 @@ func getEnvDefault(key, defaultValue string) string {
 		return val
 	}
 	return defaultValue
+}
+
+// apiPort gives the port of the daemon: GOREV_API_PORT, else the default of the
+// server. The commands that start the server take it as the default of their port
+// flag
+func apiPort() string {
+	return getEnvDefault("GOREV_API_PORT", constants.DefaultAPIPort)
+}
+
+// localDaemonURL gives the URL of a daemon that runs on this machine
+func localDaemonURL() string {
+	return "http://localhost:" + apiPort()
 }
