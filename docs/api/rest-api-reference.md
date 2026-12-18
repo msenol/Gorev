@@ -830,26 +830,33 @@ Get a task with the progress of its subtasks.
 
 ### Dependency Management
 
-A dependency says that one task has to be done before another.
+A link between two tasks says that the source task has to be done before the target task.
+On these endpoints the task of the path is the target: it waits for the task of `kaynak_id`.
+
+A link of type `related` or `iliskili` only says that the two tasks have to do with each
+other, it holds nothing back. A link of any other type holds the target back: it cannot move
+to `devam_ediyor` until the source is `tamamlandi`. `dependency_count`,
+`uncompleted_dependency_count`, `dependent_on_this_count` and `bagimliliklar` are about these
+links only.
 
 #### POST `/api/v1/tasks/:id/dependencies`
 
-Make the task `:id` depend on the task `kaynak_id`.
+Make the task `:id` wait for the task `kaynak_id`.
 
 **Path Parameters:**
 
-- `id` (string, required): UUID of the dependent task
+- `id` (string, required): UUID of the task that waits
 
 **Request Body:**
 
 ```json
 {
   "kaynak_id": "550e8400-e29b-41d4-a716-446655440000",
-  "baglanti_tipi": "onceki"
+  "baglanti_tipi": "depends_on"
 }
 ```
 
-`baglanti_tipi` is `onceki` when left out.
+`baglanti_tipi` is `depends_on` when left out.
 
 **Example Response:** `201 Created`
 
@@ -857,7 +864,9 @@ Make the task `:id` depend on the task `kaynak_id`.
 { "success": true, "message": "Dependency added successfully" }
 ```
 
-**Errors:** `400` when `kaynak_id` is missing, `404` when one of the tasks does not exist.
+**Errors:** `400` when `kaynak_id` is missing, when the task would wait for itself or when
+the link would close a circle, in which no task could be started; `404` when one of the tasks
+does not exist. A link the workspace holds already is left as it is.
 
 #### GET `/api/v1/tasks/:id/dependencies`
 
@@ -1165,6 +1174,10 @@ templates can be imported into a workspace that has them: they are not added twi
 
 The AI interactions of the file are added for the tasks the import creates, with their
 timestamps. A task that exists already keeps its own, so that a file can be imported again.
+
+The links of the file go through the checks of `POST /api/v1/tasks/:id/dependencies`: one
+that would make a task wait for itself, or for a task that waits for it, is not imported
+while the others are, and `warnings` names the ones that were not.
 
 A dry run answers with the message `Dry run completed: nothing was imported`: the
 `imported_*` counts are 0 and `conflicts` names what an import with the same options

@@ -114,7 +114,8 @@ Advanced features for summaries, data management, and AI-powered operations.
 - Due date with countdown/overdue indicators
 - Tags and project association
 - Subtasks and hierarchy information
-- Dependencies (blocked by, blocking)
+- Links: the tasks this task waits for (with their status), the tasks waiting for it, the
+  tasks related to it (see `gorev_bagimlilik_ekle`)
 - Creation and update timestamps
 
 **Example**:
@@ -330,18 +331,32 @@ Advanced features for summaries, data management, and AI-powered operations.
 
 #### 11. gorev_bagimlilik_ekle
 
-**Purpose**: Create a dependency relationship between tasks
+**Purpose**: Link two tasks: the task `bagli_gorev_id` is done first, the task `gorev_id`
+waits for it
 
 **Parameters**:
 
-- `gorev_id` (required): Task that depends on another
-- `bagli_gorev_id` (required): Task that must be completed first
-- `baglanti_tipi` (optional): Dependency type (blocker|depends_on) - default: depends_on
+- `gorev_id` (required): the task that waits for another. The schema of the tool names it
+  `target_id`
+- `bagli_gorev_id` (required): the task that has to be completed first. The schema names it
+  `source_id`
+- `baglanti_tipi` (optional): the type of the link, named `connection_type` in the schema:
+  `depends_on` (the default), `related`, `iliskili` or `blocker`
 
-**Validation**:
+**What a link means**: the source task (`bagli_gorev_id`) is done first and the target task
+(`gorev_id`) waits for it. A link of type `related` or `iliskili` only says that the two tasks
+have to do with each other: it holds nothing back. A link of any other type holds the target
+back, it cannot move to `devam_ediyor` until the source is `tamamlandi`. The rule is the same
+for the types written before this version (`onceki`, `bagimli`, `blocks`): only an `onceki`
+link held its target back then, now every link but a relation does.
 
-- Prevents circular dependencies
-- Checks both tasks exist
+**Answers**: `✓ <target> now waits for <source> (<type>)`, or `✓ <source> and <target> are
+linked (<type>)` for a relation
+
+**Errors**: a task that would wait for itself; a link that would close a circle, in which no
+task could be started (a relation is not followed when a circle is looked for); a task the
+workspace does not have. Nothing is stored. A link the workspace holds already is left as it
+is and answers like the first time.
 
 **Example**:
 
@@ -886,6 +901,10 @@ give.
 The AI interactions of the file (see `include_ai_context` of `gorev_export`) are added for
 the tasks the import creates, with their timestamps. A task that exists already keeps its
 own, whatever the resolution of its conflict, so that a file can be imported again.
+
+The links of the file go through the checks of `gorev_bagimlilik_ekle`: one that would make
+a task wait for itself, or for a task that waits for it, is not imported while the others
+are, and `warnings` names the ones that were not.
 
 **Example**:
 
