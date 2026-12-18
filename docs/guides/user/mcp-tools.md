@@ -780,15 +780,20 @@ Seçilen şablonu kullanarak özelleştirilmiş bir görev oluşturur.
 
 ## gorev_bagimlilik_ekle
 
-Görevler arası bağımlılık oluşturur. Bir görevin başka bir göreve bağımlı olmasını sağlar.
+Görevler arası bağlantı kurar: `source_id` önce tamamlanması gereken görev, `target_id` onu bekleyen
+görevdir. `source_id` yerine `bagli_gorev_id`, `target_id` yerine `gorev_id`, `connection_type` yerine
+`baglanti_tipi` de kullanılabilir.
 
 ### Parametreler
 
 | Parametre | Tip | Zorunlu | Açıklama |
 |-----------|-----|---------|----------|
-| `kaynak_id` | string | ✅ | Önce tamamlanması gereken görevin ID'si |
-| `hedef_id` | string | ✅ | Bağımlı görevin ID'si |
-| `baglanti_tipi` | string | ✅ | Bağlantı tipi (genellikle "onceki") |
+| `source_id` | string | ✅ | Önce tamamlanması gereken görevin ID'si (`bagli_gorev_id`) |
+| `target_id` | string | ✅ | Bekleyen görevin ID'si (`gorev_id`) |
+| `connection_type` | string | - | Bağlantı türü: `depends_on` (varsayılan), `related`, `iliskili`, `blocker` (`baglanti_tipi`) |
+
+`related` ve `iliskili` yalnızca iki görevin ilgili olduğunu söyler, hiçbir şeyi bekletmez. Diğer her
+tür, `target_id` görevini `source_id` tamamlanana kadar bekletir.
 
 ### Örnek Kullanım
 
@@ -796,9 +801,9 @@ Görevler arası bağımlılık oluşturur. Bir görevin başka bir göreve bağ
 {
   "name": "gorev_bagimlilik_ekle",
   "arguments": {
-    "kaynak_id": "550e8400-e29b-41d4-a716-446655440000",
-    "hedef_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-    "baglanti_tipi": "onceki"
+    "source_id": "550e8400-e29b-41d4-a716-446655440000",
+    "target_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+    "connection_type": "depends_on"
   }
 }
 ```
@@ -809,13 +814,15 @@ Görevler arası bağımlılık oluşturur. Bir görevin başka bir göreve bağ
 {
   "content": [{
     "type": "text",
-    "text": "✓ Bağımlılık eklendi: 550e8400-e29b-41d4-a716-446655440000 -> 7c9e6679-7425-40de-944b-e07fc1f90ae7 (onceki)"
+    "text": "✓ 7c9e6679-7425-40de-944b-e07fc1f90ae7 artık 550e8400-e29b-41d4-a716-446655440000 için bekliyor (depends_on)"
   }]
 }
 ```
 
-**Not:** Bağımlılık eklendikten sonra, hedef görev "devam_ediyor" durumuna geçmek için kaynak görevin "tamamlandi"
-durumunda olması gerekir.
+**Not:** Bağımlılık eklendikten sonra, bekleyen görev "devam_ediyor" durumuna geçmek için önce
+tamamlanması gereken görevin "tamamlandi" durumunda olması gerekir. Bir görev kendisi için, ya da
+kendisini bekleyen bir görev için bekleyemez: böyle bir bağlantı bir daire kapatır ve reddedilir.
+Çalışma alanında bulunan bir bağlantı ikinci kez eklenmez.
 
 ---
 

@@ -1218,6 +1218,79 @@ not know, `500` when the tool fails.
 
 ---
 
+### Daemon Clients
+
+An MCP client that connects to the daemon through its proxy registers itself, so that the
+extension can tell whether the daemon may be stopped: with a client registered the daemon
+stays. A registration lasts `ttl_seconds` (300 when left out) and a heartbeat makes it last
+again. These four endpoints answer in English: they are what the proxy and the extension
+say to each other.
+
+#### GET `/api/v1/daemon/clients/count`
+
+Say how many clients are registered.
+
+```bash
+curl http://localhost:5082/api/v1/daemon/clients/count
+```
+
+**Example Response:** `200 OK`
+
+```json
+{ "success": true, "client_count": 1 }
+```
+
+#### POST `/api/v1/daemon/clients/register`
+
+Register a client.
+
+```bash
+curl -X POST http://localhost:5082/api/v1/daemon/clients/register \
+  -H "Content-Type: application/json" \
+  -d '{ "client_id": "claude-code-7f3a", "client_type": "claude-code",
+        "workspace_id": "a381c414cbdb1a75", "ttl_seconds": 300 }'
+```
+
+- `client_id` (string, required): what tells the clients apart
+- `client_type` (string, optional): `unknown` when left out
+- `workspace_id` (string, optional)
+- `ttl_seconds` (integer, optional): `300` when left out or not positive
+
+**Example Response:** `200 OK`
+
+```json
+{ "success": true, "client_id": "claude-code-7f3a", "expires_at": 1795024800 }
+```
+
+**Errors:** `400` without `client_id`.
+
+#### POST `/api/v1/daemon/clients/unregister`
+
+Remove the registration of a client. The body holds its `client_id`.
+
+**Example Response:** `200 OK`
+
+```json
+{ "success": true, "client_id": "claude-code-7f3a" }
+```
+
+**Errors:** `400` without `client_id`.
+
+#### POST `/api/v1/daemon/heartbeat`
+
+Make the registration of a client last `ttl_seconds` again, with the defaults of the
+registration. The body holds `client_id` and `ttl_seconds`.
+
+**Example Response:** `200 OK`
+
+```json
+{ "success": true, "client_id": "claude-code-7f3a" }
+```
+
+**Errors:** `400` without `client_id`.
+
+---
+
 ## 🚨 Error Codes
 
 | HTTP Status | Description                                                      |

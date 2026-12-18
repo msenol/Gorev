@@ -5,7 +5,163 @@ All notable changes to Gorev will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [v0.18.0] - 2026-12-18
+
+### Added
+
+- **AI Multi-Provider Integration**: Complete AI-powered task management with OpenRouter and Anannas support
+  - **Unified AI Tool**: Single `gorev_ai` tool with 7 actions (configure|chat|suggest|analyze|decompose|search|estimate)
+  - **Centralized Prompt Management**: `internal/ai/prompts.go` - Single source for all AI prompts with i18n support
+  - **Project Analytics**: AI-powered critical path analysis, risk assessment, bottleneck detection
+  - **Task Decomposition**: Break complex tasks into hierarchical subtasks with dependencies
+  - **Search over tasks**: the `search` action runs the full-text search of `gorev_search` and adds
+    the description of every result when a provider is configured; it is no embedding search
+  - **Time Estimation**: AI-powered duration prediction with confidence scoring
+  - **Natural Language Chat**: Interactive AI chat with full task context
+  - **Smart Suggestions**: AI-powered task suggestions based on context
+
+- **Database Schema: AI Configuration** (migration 000014): AI provider settings per project
+  - `ai_providers` table: Project-level AI configuration (provider, api_key, model, temperature, max_tokens)
+  - `ai_models` table: Cached model catalogs (provider, model_id, context_window, pricing)
+  - `ai_operations` table: Cost tracking and audit log (tokens, costs, duration, success/failure)
+  - `ai_prompt_templates` table: Prompt template system (operation, language_code, templates)
+
+- **AI Provider Abstraction**: DRY-compliant provider architecture
+  - `internal/ai/providers/provider.go`: Base provider interface and implementation
+  - `internal/ai/providers/registry.go`: Thread-safe provider registry
+  - `internal/ai/providers/openrouter.go`: OpenRouter provider implementation
+  - `internal/ai/providers/anannas.go`: Anannas provider implementation
+  - `internal/ai/http_client.go`: Shared OpenAI-compatible HTTP client
+
+- **Comprehensive AI Testing**: Full test coverage with graceful degradation scenarios
+  - `internal/ai/service_test.go`: 13 test functions covering enabled/disabled/failing AI scenarios
+  - Mock provider with configurable delays and failures
+  - Timeout and concurrent access testing
+  - i18n prompt management testing
+
+- **VS Code Extension: AI Integration** (Phase 4 Complete)
+  - **AI Panel Webview**: Full-featured AI chat and configuration UI (`gorev-vscode/src/panels/aiPanel.ts`)
+    - 6 tabs: Chat, Analyze, Decompose, Estimate, Search, Configure
+    - CSP-compliant HTML with VS Code theming
+    - Real-time AI responses and streaming support
+    - Type-safe TypeScript interfaces (zero `any` types)
+  - **AI Status Bar Indicator**: Shows AI configuration status (`gorev-vscode/src/statusbar/aiStatusBar.ts`)
+    - Displays "AI not configured" or provider info (e.g., "OR: gpt-4o-mini")
+    - Click to open AI panel or configure
+    - Automatic status updates on project changes
+  - **AI API Endpoints**: 10 new AI methods in `gorev-vscode/src/api/client.ts`
+    - `configureAI()`, `getAIConfig()`, `aiChat()`, `aiSuggest()`
+    - `aiAnalyze()`, `aiDecompose()`, `aiSearch()`, `aiEstimate()`
+    - `testAIConnection()`, `getAIModels()`
+  - **AI Commands**: 5 new VS Code commands registered in `extension.ts`
+    - `gorev.ai.showPanel` - Open AI panel
+    - `gorev.ai.configure` - Open AI configuration
+    - `gorev.ai.chat` - Send chat message
+    - `gorev.ai.analyzeProject` - Analyze active project
+    - `gorev.ai.estimateTask` - Estimate task time
+
+### Changed
+
+- **Enhanced Fallback Strategy**: All AI features gracefully degrade to existing functionality
+  - Search: the full-text search in both cases; the description of each result needs a provider
+  - Analytics: Unavailable when AI not configured (proper error message)
+  - Chat: Returns proper error when AI not configured
+  - **Rule 15 Compliance**: Zero degradation of existing functionality
+
+
+- **One model for the links between tasks**: the source task of a link is done first and the
+  target task waits for it. A link of type `related` or `iliskili` only says that two tasks
+  have to do with each other and holds nothing back; a link of any other type holds its
+  target back until its source is completed. Before, only a link of type `onceki` held a
+  task back, so the links the extension made (`bagimli`, `blocks`, `depends_on`) and the
+  links the MCP tool made never did. The counts of a task's dependencies, the tasks the REST
+  detail of a task says wait for it, and the links `gorev_detay` shows follow the same
+  rule, as do the dependency checks of `gorev_bulk` and of the automatic state changes.
+  A task cannot wait for itself, and a link that would close a circle, in which no task
+  could be started, is refused (`400` from the REST API). A link the workspace holds
+  already is not added a second time. An import writes the links of its file through
+  the same checks: one that would make a task wait for itself, or for a task that
+  waits for it, is left out while the others are written, and the warnings of the
+  import name it.
+- **`gorev_bagimlilik_ekle` stores what the reference says**: `bagli_gorev_id` is the task
+  that is done first and `gorev_id` the task that waits for it. The tool stored them the
+  other way round, gave a link the type `blocks` when none was given, a type its own
+  listing did not show, and described the waiting task as the source in its schema. The
+  type is `depends_on` when it is left out, on this tool and on
+  `POST /api/v1/tasks/:id/dependencies` (`onceki` there before; a link of that type keeps
+  holding its target back).
+- **Upgrade note**: a link made through `gorev_bagimlilik_ekle` before this version was
+  stored with the waiting task as its source and holds the other task back now. Such a
+  link cannot be told from a link the extension made with the same type, so nothing is
+  converted: remove a link that holds the wrong task back and make it again.
+- `gorev_ai` is described and answered in the language of the client, like the other
+  unified tools: about seventy of its texts were English or Turkish literals.
+- The REST bridge of the MCP tools routes only the tools the registry registers:
+  `gorev_file_watch` and `gorev_intelligent_create`, which `tools/list` has not offered
+  since v0.17.0 and v0.16.0, are gone with the task creator behind the second one. The
+  bridge logs through `slog` instead of printing to stderr.
+- `proje_aktif_yap` no longer answers: `aktif_proje` with `action: set` took its place in
+  v0.16.0. The two guides that still named the old tool name `aktif_proje` now.
+- `make lint` also lints the Web UI (`web-lint`), and `make deps` installs its dependencies
+  (`web-deps`).
+- The Playwright suites run against the real server (`gorev serve`, which serves the Web UI too) and
+  register a workspace of their own.
+- CI runs `go test` with `-timeout 30m`: `internal/mcp` alone needs up to 15 minutes
+  under the race detector, longer than the default timeout.
+- `docs/api/rest-api-reference.md` is rewritten from the answers of a running server:
+  English field names, both field name conventions, paging, the error shapes, and the
+  endpoints that were missing. `cspell.json` learns the Turkish field names of the API.
+- `make lint` reports nothing. It reported 673 findings; the output caps of `golangci-lint`
+  (50 per linter, 3 per message) showed about 100 of them, and `.golangci.yml` removes the
+  caps. Unchecked errors are handled, and code without a caller is gone: `ensureDaemonRunning`,
+  `stopDaemon`, `getDaemonStatus`, `Proxy.unregisterClient` and two methods of
+  `IntelligentTaskCreator`.
+- `make fmt` formats the extension: `gorev-vscode` has prettier and a `format` script, and
+  the Makefile no longer prints that the script is not available.
+- Code without a caller is gone from the extension: the `GorevTreeProvider` class,
+  `databaseCommands.ts`, `testDataSeederWithTemplates.ts`, and the commands `gorev.cancelEdit`
+  and `gorev.onTreeItemDoubleClick`, which were registered but declared nowhere.
+- The extension has no `test-watch` script any more: it ran the tests once.
+- The extension has no disabled lint rule and compiles against the types that axios ships.
+  `@types/axios`, the stub of version 0.x, was still a devDependency and shadowed them, and
+  ten comments switched `no-explicit-any` off to get through. The performance decorator that
+  nothing applied is gone, with its tests.
+- More code without a caller is gone from the extension: the connection manager
+  (`connectionManager.ts`), which was the last source of lint warnings, 25 types, the
+  reporting half of the performance monitor (it collects no metrics any more, it times the
+  operations and warns about a slow one), the constants, enum members and helpers nobody
+  read, and 22 `export` keywords on what only its own module uses.
+- Code without a caller is gone from the server: `filter_profile_manager.go`, which held
+  two overlapping families of functions for a table no product code reached, the response
+  builder that answered with placeholders, and the list of tools written by hand.
+- `docs/api/MCP_TOOLS_REFERENCE.md` describes `gorev_export` and `gorev_import` by the
+  schema they register. It listed a markdown format and an inline `data` object that neither
+  tool has.
+- The language of a context is decided in one place, `i18n.FromContext`: the context, then
+  `GOREV_LANG`, then Turkish. The package `internal/context` held a second copy of that
+  rule, under another key, and is gone.
+- `gorev_import` with `dry_run` lists what the file holds instead of four counts of zero.
+- The documentation checks pass in CI: the workflow runs on Node 22 with a lock file at the
+  root, the spell check knows Turkish and checks prose only, and the markdown findings and
+  the broken links are fixed. `validate-docs.sh` runs past its first check, and the version
+  check reads only the manifests.
+- The test download of the extension (`.vscode-test/`) is left out of the spell check.
+- **`gorev_ide` answers like the other tools**: a missing or unknown `ide_type` is a tool result
+  that names the valid values (it was a protocol error), `all` is refused for `uninstall`, a
+  failed install, uninstall or update is a tool result instead of an error of the protocol,
+  with no IDE on the machine nothing is asked from GitHub, and the status of an IDE without
+  the extension names the extension that is missing. Every text follows `GOREV_LANG` and
+  `--lang`. On the command line `gorev ide update` for every IDE goes on when one of them
+  fails, like `gorev ide install` does, and `gorev ide status` prints what the detector says.
+- Code without a caller is gone from the IDE management: `ListInstalledExtensions`,
+  `getIDEVersion` and a version field nothing set. The address of the GitHub API is a field of
+  the installer, so that its tests run against a local server, and the extension ID and the
+  repository are written once.
+
+- The setting `gorev.performance.maxMetricsPerOperation` is gone: nothing read it.
+  `gorev.performance.enableMonitoring` is described as what it does, it times the
+  operations and warns about a slow one. The extension imports its translations once
+  instead of four times in the same function.
 
 ### Fixed
 
@@ -18,6 +174,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `status: open`, `priority: high` or a category the task does not have, which the search
   does not know, and the `durum:`, `oncelik:` and `etiket:` forms were stripped from the
   text and lost. The filters are read in the shape `gorev_search` applies, and applied.
+- **An IDE's output reached the server's stdout**: the extension installer ran the IDE's command
+  line with the output of the server as its own, so that the IDE could corrupt the MCP stream
+  over stdio; it ignored the context of the request. The command line runs with its output
+  captured and ends when the request is cancelled, and a failed install, uninstall or update
+  says what the IDE printed.
+- **An installed extension was matched loosely**: `IsExtensionInstalled` and
+  `GetExtensionVersion` panicked on an ID without a dot and took any directory that contained
+  the bare name of the extension for it; a version like `1.2.3-beta` was cut at its first dash.
+  An extension is found by its full ID and the version is what follows it. The detected IDEs
+  are read under the lock of the detector (a data race).
+
+- **The AI panel and the AI status bar could not reach the AI tool**: they called
+  `gorev.mcp.call`, a command that was registered nowhere, so every message of the panel
+  failed. The command exists and calls a tool of the server through the bridge of the REST
+  API (`POST /api/v1/mcp/<tool>`). The panel sends `gorev_ai` with the parameter names of the
+  server and reads its answer, and the status bar shows the provider and the model. A tool
+  call is logged with the names of its parameters only, and the logger masks the value of a
+  key, token, secret or password in what it logs.
+- **The tree of the extension showed nothing of a task**: the decoration provider was
+  written and never registered. A task has a badge in the tree (overdue, due today, due
+  this week, held back by a task it waits for, the progress of its subtasks) and the color
+  of its due date or of its priority.
+- A group of the tree described itself as `2 2 tasks`: its badge counted the tasks a
+  second time.
+- The HTML summary of the workspace escaped after it cut, so that an HTML entity could be
+  cut in two, and it ended short texts with `...`. The definition of the active project is
+  cut before it is escaped, and the dots come only when something was cut.
+- **Drag and drop made the opposite link of what its sentence said**: `Depends on` stored
+  the dragged task as the one that is done first. It is the one that waits now; the message
+  after the link says the link that was made. The palette command sends `depends_on`
+  instead of `bagimli`, and the three types are named in Turkish in the Turkish bundle.
+- The IDE commands of the command line printed English literals while the rest of the
+  command line follows `--lang`: `gorev ide detect`, `install`, `update`, `status` and
+  `config`, with `gorev init` and `gorev version`, answer in both languages. Install and
+  update were two copies of one command and share their code. A setting the command fails
+  to write is no longer reported as set, the detected IDEs are listed by type, and the hint
+  of `gorev ide config` names every key the command takes.
+
+- **`gorev_ai configure` answered `configured` for a key or a provider that cannot be
+  used**: it stored the configuration first and only logged that the running process
+  could not register the provider, so every action after it failed to load it. The
+  provider is registered first, which checks it, the key and the network; a failure
+  answers with the cause of the provider and nothing is stored.
+- The REST bridge named a tool it does not dispatch three times
+  (`Unknown tool: unknown tool: unknown tool: gorev_file_watch`). It names it once.
+
 - **Task lists could block the whole server**: `GorevleriGetirWithWorkspace`, `AltGorevleriGetir` and
   `TumAltGorevleriGetir` looked tags and project names up while their result cursor was still open.
   With every pooled connection held by such a cursor the lookups never returned. The cursor is
@@ -213,85 +415,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its history, so that a file can be imported again. The messages of a failed import step
   are in the language of the request instead of English.
 
-### Changed
+### Performance
 
-- **One model for the links between tasks**: the source task of a link is done first and the
-  target task waits for it. A link of type `related` or `iliskili` only says that two tasks
-  have to do with each other and holds nothing back; a link of any other type holds its
-  target back until its source is completed. Before, only a link of type `onceki` held a
-  task back, so the links the extension made (`bagimli`, `blocks`, `depends_on`) and the
-  links the MCP tool made never did. The counts of a task's dependencies, the tasks the REST
-  detail of a task says wait for it, and the links `gorev_detay` shows follow the same
-  rule, as do the dependency checks of `gorev_bulk` and of the automatic state changes.
-  A task cannot wait for itself, and a link that would close a circle, in which no task
-  could be started, is refused (`400` from the REST API). A link the workspace holds
-  already is not added a second time. An import writes the links of its file through
-  the same checks: one that would make a task wait for itself, or for a task that
-  waits for it, is left out while the others are written, and the warnings of the
-  import name it.
-- **`gorev_bagimlilik_ekle` stores what the reference says**: `bagli_gorev_id` is the task
-  that is done first and `gorev_id` the task that waits for it. The tool stored them the
-  other way round, gave a link the type `blocks` when none was given, a type its own
-  listing did not show, and described the waiting task as the source in its schema. The
-  type is `depends_on` when it is left out, on this tool and on
-  `POST /api/v1/tasks/:id/dependencies` (`onceki` there before; a link of that type keeps
-  holding its target back).
-- **Upgrade note**: a link made through `gorev_bagimlilik_ekle` before this version was
-  stored with the waiting task as its source and holds the other task back now. Such a
-  link cannot be told from a link the extension made with the same type, so nothing is
-  converted: remove a link that holds the wrong task back and make it again.
-- `gorev_ai` is described and answered in the language of the client, like the other
-  unified tools: about seventy of its texts were English or Turkish literals.
-- The REST bridge of the MCP tools routes only the tools the registry registers:
-  `gorev_file_watch` and `gorev_intelligent_create`, which `tools/list` has not offered
-  since v0.17.0 and v0.16.0, are gone with the task creator behind the second one. The
-  bridge logs through `slog` instead of printing to stderr.
-- `proje_aktif_yap` no longer answers: `aktif_proje` with `action: set` took its place in
-  v0.16.0. The two guides that still named the old tool name `aktif_proje` now.
-- `make lint` also lints the Web UI (`web-lint`), and `make deps` installs its dependencies
-  (`web-deps`).
-- The Playwright suites run against the real server (`gorev serve`, which serves the Web UI too) and
-  register a workspace of their own.
-- CI runs `go test` with `-timeout 30m`: `internal/mcp` alone needs up to 15 minutes
-  under the race detector, longer than the default timeout.
-- `docs/api/rest-api-reference.md` is rewritten from the answers of a running server:
-  English field names, both field name conventions, paging, the error shapes, and the
-  endpoints that were missing. `cspell.json` learns the Turkish field names of the API.
-- `make lint` reports nothing. It reported 673 findings; the output caps of `golangci-lint`
-  (50 per linter, 3 per message) showed about 100 of them, and `.golangci.yml` removes the
-  caps. Unchecked errors are handled, and code without a caller is gone: `ensureDaemonRunning`,
-  `stopDaemon`, `getDaemonStatus`, `Proxy.unregisterClient` and two methods of
-  `IntelligentTaskCreator`.
-- `make fmt` formats the extension: `gorev-vscode` has prettier and a `format` script, and
-  the Makefile no longer prints that the script is not available.
-- Code without a caller is gone from the extension: the `GorevTreeProvider` class,
-  `databaseCommands.ts`, `testDataSeederWithTemplates.ts`, and the commands `gorev.cancelEdit`
-  and `gorev.onTreeItemDoubleClick`, which were registered but declared nowhere.
-- The extension has no `test-watch` script any more: it ran the tests once.
-- The extension has no disabled lint rule and compiles against the types that axios ships.
-  `@types/axios`, the stub of version 0.x, was still a devDependency and shadowed them, and
-  ten comments switched `no-explicit-any` off to get through. The performance decorator that
-  nothing applied is gone, with its tests.
-- More code without a caller is gone from the extension: the connection manager
-  (`connectionManager.ts`), which was the last source of lint warnings, 25 types, the
-  reporting half of the performance monitor (it collects no metrics any more, it times the
-  operations and warns about a slow one), the constants, enum members and helpers nobody
-  read, and 22 `export` keywords on what only its own module uses.
-- Code without a caller is gone from the server: `filter_profile_manager.go`, which held
-  two overlapping families of functions for a table no product code reached, the response
-  builder that answered with placeholders, and the list of tools written by hand.
-- `docs/api/MCP_TOOLS_REFERENCE.md` describes `gorev_export` and `gorev_import` by the
-  schema they register. It listed a markdown format and an inline `data` object that neither
-  tool has.
-- The language of a context is decided in one place, `i18n.FromContext`: the context, then
-  `GOREV_LANG`, then Turkish. The package `internal/context` held a second copy of that
-  rule, under another key, and is gone.
-- `gorev_import` with `dry_run` lists what the file holds instead of four counts of zero.
-- The documentation checks pass in CI: the workflow runs on Node 22 with a lock file at the
-  root, the spell check knows Turkish and checks prose only, and the markdown findings and
-  the broken links are fixed. `validate-docs.sh` runs past its first check, and the version
-  check reads only the manifests.
-- The test download of the extension (`.vscode-test/`) is left out of the spell check.
+- **Shared HTTP Client**: Single OpenAI-compatible client for all providers (DRY principle)
+- **Prompt Caching**: Centralized prompt manager reduces redundant prompt definitions
+- **Provider Registry**: Singleton pattern with thread-safe operations
 
 ### Tests
 
@@ -299,16 +427,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from `out/`, a directory that no build emits, inside `try { require } catch`, and returned
   from every test when the module was missing, so they passed without an assertion. Every
   test loads the compiled extension from `dist/` now, a module that cannot be loaded fails
-  its test, and the suite has 537 tests instead of 165. The test files that nothing ran are
+  its test, and the suite has 717 tests instead of 165. The test files that nothing ran are
   gone, with a coverage report that claimed 100 % of 43 files from them.
 - The test host of the extension starts no server: in `ExtensionMode.Test` the extension
   skips it, and the runner fails the run when the extension did not activate. One root, one
-  initialisation of the translations and helpers for what was sent through the mock replace
+  initialization of the translations and helpers for what was sent through the mock replace
   what every test file did for itself. An expected message comes from the English bundle and
   not from `t()`, which had made the three missing keys invisible.
 - The REST API and the MCP tools have tests that answer in English when asked in English
   and in Turkish otherwise. The bundles have tests for the keys both languages have, for
   their placeholders, and for every key the code uses.
+- The tests of the extension installer and of the `gorev_ide` tools run against a script that
+  stands in for an IDE and a local server that stands in for GitHub; three of them called the
+  real API and asserted nothing, and four tested the mock instead of the installer. One test
+  holds that the output of an IDE never reaches the stdout of the process.
+
+- The extension has tests for the badge and the color of a task in the tree, for the count
+  of a group, for the direction of a dragged link and its message, for the cut and escaped
+  summary and for the masked log. Each of them was shown to fail without its fix.
+
+- The coverage the project claims is the one `make test-coverage` measures: 61.6% of the
+  statements of the server, against the goal of 80%. The extension has no coverage report,
+  its suite runs inside the extension host; `CLAUDE.md` and the testing guide say so where
+  they claimed 100%.
+
 - The extension tests the modules that had no test: the AI panel, the AI status bar, the
   server manager, the WebSocket client, the watcher of the database file, the registration
   of the commands and `activate` and `deactivate`. A contract in both directions fails on
@@ -342,74 +484,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the three dependency counts of every task.
 - The test helpers of the MCP package live in a test file. They were compiled into the
   server, the `testing` package included.
-
-## [v0.18.0] - 2026-01-08
-
-### Added
-
-- **AI Multi-Provider Integration**: Complete AI-powered task management with OpenRouter and Anannas support
-  - **Unified AI Tool**: Single `gorev_ai` tool with 7 actions (configure|chat|suggest|analyze|decompose|search|estimate)
-  - **Centralized Prompt Management**: `internal/ai/prompts.go` - Single source for all AI prompts with i18n support
-  - **Project Analytics**: AI-powered critical path analysis, risk assessment, bottleneck detection
-  - **Task Decomposition**: Break complex tasks into hierarchical subtasks with dependencies
-  - **Semantic Search**: Vector/embedding-based search with FTS fallback (graceful degradation)
-  - **Time Estimation**: AI-powered duration prediction with confidence scoring
-  - **Natural Language Chat**: Interactive AI chat with full task context
-  - **Smart Suggestions**: AI-powered task suggestions based on context
-
-- **Database Schema: AI Configuration** (migration 000014): AI provider settings per project
-  - `ai_providers` table: Project-level AI configuration (provider, api_key, model, temperature, max_tokens)
-  - `ai_models` table: Cached model catalogs (provider, model_id, context_window, pricing)
-  - `ai_operations` table: Cost tracking and audit log (tokens, costs, duration, success/failure)
-  - `ai_prompt_templates` table: Prompt template system (operation, language_code, templates)
-
-- **AI Provider Abstraction**: DRY-compliant provider architecture
-  - `internal/ai/providers/provider.go`: Base provider interface and implementation
-  - `internal/ai/providers/registry.go`: Thread-safe provider registry
-  - `internal/ai/providers/openrouter.go`: OpenRouter provider implementation
-  - `internal/ai/providers/anannas.go`: Anannas provider implementation
-  - `internal/ai/http_client.go`: Shared OpenAI-compatible HTTP client
-
-- **Comprehensive AI Testing**: Full test coverage with graceful degradation scenarios
-  - `internal/ai/service_test.go`: 13 test functions covering enabled/disabled/failing AI scenarios
-  - Mock provider with configurable delays and failures
-  - Timeout and concurrent access testing
-  - i18n prompt management testing
-
-- **VS Code Extension: AI Integration** (Phase 4 Complete)
-  - **AI Panel Webview**: Full-featured AI chat and configuration UI (`gorev-vscode/src/panels/aiPanel.ts`)
-    - 6 tabs: Chat, Analyze, Decompose, Estimate, Search, Configure
-    - CSP-compliant HTML with VS Code theming
-    - Real-time AI responses and streaming support
-    - Type-safe TypeScript interfaces (zero `any` types)
-  - **AI Status Bar Indicator**: Shows AI configuration status (`gorev-vscode/src/statusbar/aiStatusBar.ts`)
-    - Displays "AI not configured" or provider info (e.g., "OR: gpt-4o-mini")
-    - Click to open AI panel or configure
-    - Automatic status updates on project changes
-  - **AI API Endpoints**: 10 new AI methods in `gorev-vscode/src/api/client.ts`
-    - `configureAI()`, `getAIConfig()`, `aiChat()`, `aiSuggest()`
-    - `aiAnalyze()`, `aiDecompose()`, `aiSearch()`, `aiEstimate()`
-    - `testAIConnection()`, `getAIModels()`
-  - **AI Commands**: 5 new VS Code commands registered in `extension.ts`
-    - `gorev.ai.showPanel` - Open AI panel
-    - `gorev.ai.configure` - Open AI configuration
-    - `gorev.ai.chat` - Send chat message
-    - `gorev.ai.analyzeProject` - Analyze active project
-    - `gorev.ai.estimateTask` - Estimate task time
-
-### Changed
-
-- **Enhanced Fallback Strategy**: All AI features gracefully degrade to existing functionality
-  - Search: Semantic → FTS (full-text search) when AI unavailable
-  - Analytics: Unavailable when AI not configured (proper error message)
-  - Chat: Returns proper error when AI not configured
-  - **Rule 15 Compliance**: Zero degradation of existing functionality
-
-### Performance
-
-- **Shared HTTP Client**: Single OpenAI-compatible client for all providers (DRY principle)
-- **Prompt Caching**: Centralized prompt manager reduces redundant prompt definitions
-- **Provider Registry**: Singleton pattern with thread-safe operations
 
 ## [v0.17.0] - 2025-12-04
 

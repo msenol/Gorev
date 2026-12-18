@@ -60,7 +60,7 @@ Every test file follows the same shape:
   resolve with an item and returns the items that were offered.
 - `TestHelper.ENGLISH` is the English message bundle: the expected message of
   a key is `ENGLISH['key']`, with its `{0}` placeholders replaced by hand. The
-  runner initialises l10n once, so no test loads it.
+  runner initializes l10n once, so no test loads it.
 - `TestHelper.settle()` lets the work a timer started finish, such as the
   refresh a debounced request of the refresh manager triggers.
 - `TestHelper.waitFor(condition, message)` waits, up to five seconds, for

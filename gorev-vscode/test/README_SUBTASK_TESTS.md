@@ -1,10 +1,10 @@
 # Subtask and hierarchy tests
 
-The subtask and hierarchy behaviour of the extension is covered by the unit
+The subtask and hierarchy behavior of the extension is covered by the unit
 tests below. Each one loads the compiled extension and drives it through the
 REST calls it makes; see [README.md](README.md) for how they are run.
 
-| Behaviour | Test file |
+| Behavior | Test file |
 | --------- | --------- |
 | Creating a subtask, changing and removing the parent, adding a dependency (`gorev.createSubtask`, `gorev.changeParent`, `gorev.removeParent`, `gorev.addDependency`) | `unit/gorevCommands.test.js` |
 | Subtask creation and parent change through the `ApiClient` (`POST /tasks/:id/subtasks`, `PUT /tasks/:id/parent`) | `unit/apiClient.test.js` |
