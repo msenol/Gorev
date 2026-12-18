@@ -80,8 +80,8 @@ Görevleri filtreleyerek, hiyerarşik bir ağaç olarak listeler.
 | `limit` | number | ❌ | Döndürülecek en fazla kök görev (en çok 200) | 50 |
 | `offset` | number | ❌ | Sayfalama için atlanan kök görev sayısı | 0 |
 
-Değerleri dışında bir `sort` ya da `filter` reddedilir. Verilmezse görevler oluşturulma sırasına göre, en yeni önce
-gelir. Son tarih filtresi için `gorev_search` aracı `mode=advanced` ile çağrılır ve `filters` içinde `son_tarih`
+Değerleri dışında bir `status`, `sort` ya da `filter` reddedilir. Verilmezse görevler oluşturulma sırasına göre,
+en yeni önce gelir. Son tarih filtresi için `gorev_search` aracı `mode=advanced` ile çağrılır ve `filters` içinde `son_tarih`
 verilir.
 
 ### Örnek Kullanım
@@ -614,7 +614,8 @@ yerini tek araçta, `action` parametresiyle alır.
 
 **İşlemler:**
 
-- **create_subtask**: Üst görevin altına, onun projesinde, `beklemede` durumunda bir alt görev oluşturur
+- **create_subtask**: Üst görevin altına, onun projesinde, `beklemede` durumunda bir alt görev oluşturur. Üç değerden
+  biri olmayan bir `priority` reddedilir ve alt görev oluşturulmaz
 - **change_parent**: Görevi `parent_id` altına, boş ya da verilmezse kök seviyeye taşır. Yeni üst görev var olmalı;
   görevin kendisi ya da alt görevlerinden biri olamaz ve görevle aynı projede olmalıdır. Aracın önceki sürümündeki
   adlar olan `gorev_id` (görev için) ve `new_parent_id` (yeni üst görev için) takma ad olarak okunur: bildirilen ad

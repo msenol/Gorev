@@ -194,6 +194,17 @@ func TestGorevListeleListsCancelledTasks(t *testing.T) {
 	assert.NotContains(t, listed, "Still pending")
 }
 
+// TestGorevListeleRefusesAStatusOutsideTheEnum pins that a status the schema does not
+// offer is refused, like a sort order or a quick filter. The handler passed it on, and
+// the answer was an empty list, "No tasks found", as if the workspace had none
+func TestGorevListeleRefusesAStatusOutsideTheEnum(t *testing.T) {
+	h := schemaEnvironment(t).Handlers
+	featureTask(t, h, featureTaskSpec{title: "Pending"})
+
+	assert.Equal(t, "invalid value for field 'status': 'active'. Valid values: beklemede, devam_ediyor, tamamlandi, iptal",
+		answersError(t, h.GorevListele, map[string]interface{}{"status": "active"}))
+}
+
 // TestGorevHierarchyChangeParentReadsParentID pins that change_parent moves the task
 // under the parent the schema names. The handler read the new parent under another
 // name, so a call that followed the schema moved the task to the root
@@ -261,6 +272,28 @@ func TestGorevHierarchyCreateSubtaskReadsItsFields(t *testing.T) {
 	tags := regexp.MustCompile(`(?m)^- \*\*Tags:\*\* (.+)$`).FindStringSubmatch(detail)
 	require.NotNil(t, tags, detail)
 	assert.ElementsMatch(t, []string{"backend", "auth"}, strings.Split(tags[1], ", "))
+}
+
+// TestGorevHierarchyCreateSubtaskRefusesAPriorityOutsideTheEnum pins that create_subtask
+// refuses a priority the schema does not offer, the way gorev_guncelle does, and creates
+// nothing. The handler stored the priority it was given
+func TestGorevHierarchyCreateSubtaskRefusesAPriorityOutsideTheEnum(t *testing.T) {
+	h := schemaEnvironment(t).Handlers
+	parent := featureTask(t, h, featureTaskSpec{title: "Parent"})
+
+	assert.Equal(t, "invalid value for field 'priority': 'urgent'. Valid values: dusuk, orta, yuksek",
+		answersError(t, h.GorevHierarchy, map[string]interface{}{
+			"action": "create_subtask", "parent_id": parent, "title": "Subtask", "priority": "urgent",
+		}))
+	subtasks, err := h.isYonetici.AltGorevleriGetir(context.Background(), parent)
+	require.NoError(t, err)
+	assert.Empty(t, subtasks)
+
+	created := answersText(t, h.GorevHierarchy, map[string]interface{}{
+		"action": "create_subtask", "parent_id": parent, "title": "Subtask", "priority": constants.PriorityHigh,
+	})
+	assert.Contains(t, answersText(t, h.GorevDetay, map[string]interface{}{"id": extractTaskIDFromText(created)}),
+		"**Priority:** yuksek")
 }
 
 // TestGorevDuzenleRefusesAPriorityOutsideTheEnum pins that gorev_duzenle refuses a

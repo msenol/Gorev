@@ -419,10 +419,13 @@ func (h *Handlers) GorevListele(params map[string]interface{}) (*mcp.CallToolRes
 	h.toolHelpers.SetLanguage(lang)
 	ctx := i18n.WithLanguage(context.Background(), lang)
 
-	status, _ := params[constants.ParamStatus].(string)
-	// The schema offers sort orders and quick filters of its own; the data layer reads
-	// them under the names of the REST route, so each is mapped, and one the schema
-	// does not offer is refused
+	// The schema offers a status, sort orders and quick filters of its own; the data
+	// layer reads the sort and the filter under the names of the REST route, so each is
+	// mapped, and a value the schema does not offer is refused
+	status, result := h.toolHelpers.Validator.ValidateEnum(params, constants.ParamStatus, constants.GetValidTaskStatuses(), false)
+	if result != nil {
+		return result, nil
+	}
 	sort, result := h.toolHelpers.Validator.ValidateEnum(params, constants.ParamSort, constants.TaskListSortOrders(), false)
 	if result != nil {
 		return result, nil
@@ -1829,7 +1832,12 @@ func (h *Handlers) GorevAltGorevOlustur(params map[string]interface{}) (*mcp.Cal
 	}
 
 	aciklama, _ := params[constants.ParamDescription].(string)
-	oncelik, _ := params[constants.ParamPriority].(string)
+	// The priority has to be one the schema offers, as with gorev_guncelle
+	h.toolHelpers.SetLanguage(lang)
+	oncelik, result := h.toolHelpers.Validator.ValidateEnum(params, constants.ParamPriority, constants.GetValidPriorities(), false)
+	if result != nil {
+		return result, nil
+	}
 	if oncelik == "" {
 		oncelik = constants.PriorityMedium
 	}

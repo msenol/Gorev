@@ -101,7 +101,7 @@ Advanced features for summaries, data management, and AI-powered operations.
 - `limit` (optional): Maximum root tasks to return (default: 50, at most 200)
 - `offset` (optional): Number of root tasks to skip for pagination (default: 0)
 
-A `sort` or a `filter` outside its values is refused and nothing is listed.
+A `status`, a `sort` or a `filter` outside its values is refused and nothing is listed.
 
 **Output**: A tree per root task with its subtasks. Each task shows a status symbol, its title and its priority
 (`yuksek`, `orta` or `dusuk`, shortened), then its description, its due date, its tags, how many tasks it waits
@@ -473,7 +473,8 @@ already is left as it is and answers like the first time.
 
 **Actions**:
 
-- **create_subtask**: Create a subtask under the parent, in the project of the parent, with the status `beklemede`
+- **create_subtask**: Create a subtask under the parent, in the project of the parent, with the status `beklemede`.
+  A `priority` outside the three values is refused and no subtask is created
 - **change_parent**: Move the task under `parent_id`, or to the root level when it is empty or omitted. The new
   parent has to exist, it cannot be the task itself or one of its subtasks, and it has to be in the project of the
   task. `gorev_id` for the task and `new_parent_id` for the new parent, the names of an earlier version of the

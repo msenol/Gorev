@@ -89,7 +89,7 @@ Görevleri filtreler ve hiyerarşik bir ağaç olarak listeler.
 - `limit` (opsiyonel): Döndürülecek en fazla kök görev (varsayılan: 50, en çok 200)
 - `offset` (opsiyonel): Sayfalama için atlanan kök görev sayısı (varsayılan: 0)
 
-Değerleri dışında bir `sort` ya da `filter` reddedilir.
+Değerleri dışında bir `status`, `sort` ya da `filter` reddedilir.
 
 **Çıktı:** Kök görev başına bir ağaç, alt görevleriyle. Her görev bir durum simgesi, başlığı ve önceliği (`yuksek`,
 `orta` ya da `dusuk`, kısaltılmış), sonra açıklaması, son tarihi, etiketleri, kaç görevi beklediği ve tam ID'si ile
@@ -458,7 +458,8 @@ Görev hiyerarşisini yönetir (3 işlemli birleşik işleyici).
 
 **İşlemler:**
 
-- **create_subtask**: Üst görevin altına, onun projesinde, `beklemede` durumunda bir alt görev oluşturur
+- **create_subtask**: Üst görevin altına, onun projesinde, `beklemede` durumunda bir alt görev oluşturur. Üç değerden
+  biri olmayan bir `priority` reddedilir ve alt görev oluşturulmaz
 - **change_parent**: Görevi `parent_id` altına, boş ya da verilmezse kök seviyeye taşır. Yeni üst görev var olmalı;
   görevin kendisi ya da alt görevlerinden biri olamaz ve görevle aynı projede olmalıdır. Aracın önceki sürümündeki
   adlar olan `gorev_id` (görev için) ve `new_parent_id` (yeni üst görev için) takma ad olarak okunur: bildirilen ad
