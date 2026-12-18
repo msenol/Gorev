@@ -35,7 +35,9 @@ type Handlers struct {
 	aiService         *ai.AIService
 	fileWatcher       *gorev.FileWatcher
 	toolHelpers       *ToolHelpers
-	debug             bool
+	// ideTools is what the IDE tools work with; nil means the IDEs of this machine
+	ideTools ideTools
+	debug    bool
 }
 
 // initializeHandlerComponents initializes common handler components
@@ -2635,280 +2637,253 @@ func writeImportFindings(summary *strings.Builder, result *gorev.ImportResult) {
 	}
 }
 
-// IDEDetect detects all installed IDEs on the system
-func (h *Handlers) IDEDetect(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	ctx := context.Background()
+// ================================
+// IDE Management Tools
+// ================================
+
+// ideTools is what the IDE tools need from the detector of the IDEs and from the
+// installer of the extension. The handlers work on the IDEs of this machine; a test
+// answers with its own.
+type ideTools interface {
+	DetectAllIDEs(ctx context.Context) (map[gorev.IDEType]*gorev.IDEInfo, error)
+	GetExtensionVersion(ctx context.Context, ideType gorev.IDEType, extensionID string) (string, error)
+	LatestExtensionInfo(ctx context.Context) (*gorev.ExtensionInfo, error)
+	InstallExtension(ctx context.Context, ideType gorev.IDEType, extensionInfo *gorev.ExtensionInfo) (*gorev.InstallResult, error)
+	InstallToAllIDEs(ctx context.Context, extensionInfo *gorev.ExtensionInfo) ([]gorev.InstallResult, error)
+	UninstallExtension(ctx context.Context, ideType gorev.IDEType, extensionID string) (*gorev.InstallResult, error)
+	Cleanup() error
+}
+
+// machineIDETools detects the IDEs of this machine and installs the extension into them
+type machineIDETools struct {
+	detector  *gorev.IDEDetector
+	installer *gorev.ExtensionInstaller
+}
+
+// newMachineIDETools creates the tools: the installer downloads to a directory of its own
+func newMachineIDETools() *machineIDETools {
 	detector := gorev.NewIDEDetector()
+	return &machineIDETools{detector: detector, installer: gorev.NewExtensionInstaller(detector)}
+}
 
-	detectedIDEs, err := detector.DetectAllIDEs(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("IDE detection failed: %w", err)
+func (t *machineIDETools) DetectAllIDEs(ctx context.Context) (map[gorev.IDEType]*gorev.IDEInfo, error) {
+	return t.detector.DetectAllIDEs(ctx)
+}
+
+func (t *machineIDETools) GetExtensionVersion(ctx context.Context, ideType gorev.IDEType, extensionID string) (string, error) {
+	return t.detector.GetExtensionVersion(ctx, ideType, extensionID)
+}
+
+func (t *machineIDETools) LatestExtensionInfo(ctx context.Context) (*gorev.ExtensionInfo, error) {
+	return t.installer.LatestExtensionInfo(ctx)
+}
+
+func (t *machineIDETools) InstallExtension(ctx context.Context, ideType gorev.IDEType, extensionInfo *gorev.ExtensionInfo) (*gorev.InstallResult, error) {
+	return t.installer.InstallExtension(ctx, ideType, extensionInfo)
+}
+
+func (t *machineIDETools) InstallToAllIDEs(ctx context.Context, extensionInfo *gorev.ExtensionInfo) ([]gorev.InstallResult, error) {
+	return t.installer.InstallToAllIDEs(ctx, extensionInfo)
+}
+
+func (t *machineIDETools) UninstallExtension(ctx context.Context, ideType gorev.IDEType, extensionID string) (*gorev.InstallResult, error) {
+	return t.installer.UninstallExtension(ctx, ideType, extensionID)
+}
+
+func (t *machineIDETools) Cleanup() error {
+	return t.installer.Cleanup()
+}
+
+// ideToolsOf answers with the IDE tools of the handlers: the ones a test gave, else
+// ones that work on the IDEs of this machine
+func (h *Handlers) ideToolsOf() ideTools {
+	if h.ideTools != nil {
+		return h.ideTools
 	}
+	return newMachineIDETools()
+}
 
-	if len(detectedIDEs) == 0 {
-		return mcp.NewToolResultText(i18n.T("display.noIDEsDetected")), nil
+// ideContext is the context of the IDE tools: the language of the request, the one
+// the detector and the installer answer in
+func ideContext(lang string) context.Context {
+	return i18n.WithLanguage(context.Background(), lang)
+}
+
+// ideDetectionFailed answers with the failure of the detection of the IDEs
+func ideDetectionFailed(lang string, err error) *mcp.CallToolResult {
+	return mcp.NewToolResultError(fmt.Errorf("%s: %w", i18n.TWithLang(lang, "error.ide.detectionFailed"), err).Error())
+}
+
+// IDEDetect answers with the IDEs installed on this machine
+func (h *Handlers) IDEDetect(params map[string]interface{}) (*mcp.CallToolResult, error) {
+	lang := h.extractLanguage()
+
+	detected, err := h.ideToolsOf().DetectAllIDEs(ideContext(lang))
+	if err != nil {
+		return ideDetectionFailed(lang, err), nil
+	}
+	if len(detected) == 0 {
+		return mcp.NewToolResultText(i18n.TWithLang(lang, "display.noIDEsDetected")), nil
 	}
 
 	var result strings.Builder
-	result.WriteString("# 🔍 Detected IDEs\n\n")
-
-	for ideType, ide := range detectedIDEs {
+	fmt.Fprintf(&result, "%s\n\n", i18n.TWithLang(lang, "messages.ide.detectedHeader"))
+	for ideType, ide := range detected {
 		fmt.Fprintf(&result, "## %s %s\n", getIDEIcon(ideType), ide.Name)
-		fmt.Fprintf(&result, "- **Type**: %s\n", ideType)
-		fmt.Fprintf(&result, "- **Executable**: %s\n", ide.ExecutablePath)
-		fmt.Fprintf(&result, "- **Config Path**: %s\n", ide.ConfigPath)
-		fmt.Fprintf(&result, "- **Extensions Path**: %s\n", ide.ExtensionsPath)
+		fmt.Fprintf(&result, "%s\n", i18n.TListItem(lang, "ide_type", ideType))
+		fmt.Fprintf(&result, "%s\n", i18n.TListItem(lang, "executable", ide.ExecutablePath))
+		if ide.ConfigPath != "" {
+			fmt.Fprintf(&result, "%s\n", i18n.TListItem(lang, "config_path", ide.ConfigPath))
+		}
+		if ide.ExtensionsPath != "" {
+			fmt.Fprintf(&result, "%s\n", i18n.TListItem(lang, "extensions_path", ide.ExtensionsPath))
+		}
 		result.WriteString("\n")
 	}
 
 	return mcp.NewToolResultText(result.String()), nil
 }
 
-// IDEInstallExtension installs the Gorev extension to specified IDE(s)
+// IDEInstallExtension installs the latest release of the extension into the IDE, or
+// into every detected IDE
 func (h *Handlers) IDEInstallExtension(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	ctx := context.Background()
+	return h.installLatestExtension(params, "messages.ide.installHeader", "messages.ide.installSummary")
+}
 
-	// Parse parameters
-	ideType, exists := params["ide_type"].(string)
-	if !exists {
-		paramRequiredMsg := i18n.T("error.parameterRequired", map[string]interface{}{"Param": "ide_type"})
-		if paramRequiredMsg == "error.parameterRequired" {
-			paramRequiredMsg = "Parameter ide_type is required"
-		}
-		return nil, errors.New(paramRequiredMsg)
+// IDEUpdateExtension updates the extension in the IDE, or in every detected IDE, to
+// the latest release: the installation of a release over the version the IDE has
+func (h *Handlers) IDEUpdateExtension(params map[string]interface{}) (*mcp.CallToolResult, error) {
+	return h.installLatestExtension(params, "messages.ide.updateHeader", "messages.ide.updateSummary")
+}
+
+// installLatestExtension asks GitHub for the latest release of the extension and
+// installs it into the IDE the ide_type names, "all" for every detected IDE. The
+// results are written under the header and followed by the summary.
+func (h *Handlers) installLatestExtension(params map[string]interface{}, header, summary string) (*mcp.CallToolResult, error) {
+	lang := h.extractLanguage()
+	ctx := ideContext(lang)
+	ideType, result := h.toolAction(params, "ide_type", constants.IDETypesWithAll)
+	if result != nil {
+		return result, nil
 	}
 
-	installToAll := ideType == "all"
-
-	// Create detector and installer
-	detector := gorev.NewIDEDetector()
-	if _, err := detector.DetectAllIDEs(ctx); err != nil {
-		return nil, fmt.Errorf("IDE detection failed: %w", err)
+	tools := h.ideToolsOf()
+	detected, err := tools.DetectAllIDEs(ctx)
+	if err != nil {
+		return ideDetectionFailed(lang, err), nil
 	}
-
-	installer := gorev.NewExtensionInstaller(detector)
+	if len(detected) == 0 {
+		return mcp.NewToolResultText(i18n.TWithLang(lang, "display.noIDEsDetected")), nil
+	}
 	defer func() {
-		if cerr := installer.Cleanup(); cerr != nil {
+		if cerr := tools.Cleanup(); cerr != nil {
 			slog.Warn("Installer cleanup failed", "error", cerr)
 		}
 	}()
 
-	// Get latest extension info from GitHub
-	extensionInfo, err := installer.LatestExtensionInfo(ctx)
+	extensionInfo, err := tools.LatestExtensionInfo(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get extension info: %w", err)
+		return mcp.NewToolResultError(fmt.Errorf("%s: %w", i18n.TWithLang(lang, "error.ide.latestInfoFailed"), err).Error()), nil
 	}
 
 	var results []gorev.InstallResult
-	var err2 error
-
-	if installToAll {
-		results, err2 = installer.InstallToAllIDEs(ctx, extensionInfo)
+	if ideType == "all" {
+		results, err = tools.InstallToAllIDEs(ctx, extensionInfo)
 	} else {
-		result, err := installer.InstallExtension(ctx, gorev.IDEType(ideType), extensionInfo)
-		if result != nil {
-			results = append(results, *result)
+		installed, installErr := tools.InstallExtension(ctx, gorev.IDEType(ideType), extensionInfo)
+		if installed != nil {
+			results = append(results, *installed)
 		}
-		err2 = err
+		err = installErr
+	}
+	if err != nil && len(results) == 0 {
+		return mcp.NewToolResultError(err.Error()), nil
 	}
 
-	// Format results
-	var output strings.Builder
-	output.WriteString("# 📦 Extension Installation Results\n\n")
-
-	successCount := 0
-	for _, result := range results {
-		icon := "❌"
-		if result.Success {
-			icon = "✅"
-			successCount++
-		}
-
-		fmt.Fprintf(&output, "## %s %s\n", icon, result.IDE)
-		fmt.Fprintf(&output, "- **Extension**: %s\n", result.Extension)
-		if result.Version != "" {
-			fmt.Fprintf(&output, "- **Version**: %s\n", result.Version)
-		}
-		fmt.Fprintf(&output, "- **Status**: %s\n\n", result.Message)
-	}
-
-	if len(results) > 0 {
-		fmt.Fprintf(&output, "**Summary**: %d/%d installations successful\n", successCount, len(results))
-	}
-
-	if err2 != nil && len(results) == 0 {
-		return nil, err2
-	}
-
-	return mcp.NewToolResultText(output.String()), nil
+	return mcp.NewToolResultText(ideResults(lang, header, extensionInfo.Version, results, summary)), nil
 }
 
-// IDEUninstallExtension removes the Gorev extension from specified IDE
+// IDEUninstallExtension removes the extension from the IDE: the one of Gorev, unless
+// the caller names another by its extension_id
 func (h *Handlers) IDEUninstallExtension(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	ctx := context.Background()
-	// Parse parameters
-	ideType, exists := params["ide_type"].(string)
-	if !exists {
-		paramRequiredMsg := i18n.T("error.parameterRequired", map[string]interface{}{"Param": "ide_type"})
-		if paramRequiredMsg == "error.parameterRequired" {
-			paramRequiredMsg = "Parameter ide_type is required"
-		}
-		return nil, errors.New(paramRequiredMsg)
+	lang := h.extractLanguage()
+	ctx := ideContext(lang)
+	ideType, result := h.toolAction(params, "ide_type", constants.IDETypes)
+	if result != nil {
+		return result, nil
+	}
+	extensionID, _ := params["extension_id"].(string)
+	if extensionID == "" {
+		extensionID = gorev.ExtensionID
 	}
 
-	extensionID, exists := params["extension_id"].(string)
-	if !exists {
-		extensionID = gorev.ExtensionID // default
+	tools := h.ideToolsOf()
+	if _, err := tools.DetectAllIDEs(ctx); err != nil {
+		return ideDetectionFailed(lang, err), nil
 	}
 
-	// Create detector and installer
-	detector := gorev.NewIDEDetector()
-	if _, err := detector.DetectAllIDEs(ctx); err != nil {
-		return nil, fmt.Errorf("IDE detection failed: %w", err)
-	}
-
-	installer := gorev.NewExtensionInstaller(detector)
-
-	result, err := installer.UninstallExtension(ctx, gorev.IDEType(ideType), extensionID)
+	uninstalled, err := tools.UninstallExtension(ctx, gorev.IDEType(ideType), extensionID)
 	if err != nil {
-		return nil, err
+		return mcp.NewToolResultError(err.Error()), nil
 	}
 
 	var output strings.Builder
-	output.WriteString("# 🗑️ Extension Uninstallation Result\n\n")
-
-	icon := "❌"
-	if result.Success {
-		icon = "✅"
-	}
-
-	fmt.Fprintf(&output, "## %s %s\n", icon, result.IDE)
-	fmt.Fprintf(&output, "- **Extension**: %s\n", result.Extension)
-	fmt.Fprintf(&output, "- **Status**: %s\n", result.Message)
+	fmt.Fprintf(&output, "%s\n\n", i18n.TWithLang(lang, "messages.ide.uninstallHeader"))
+	output.WriteString(ideResultEntry(lang, "✅", uninstalled))
 
 	return mcp.NewToolResultText(output.String()), nil
 }
 
-// IDEExtensionStatus checks the installation status of Gorev extension in IDEs
+// IDEExtensionStatus reports, for every detected IDE, whether it has the extension
+// and at which version, and whether the latest release is newer. The latest release
+// is asked of GitHub; without the network the report goes on without it.
 func (h *Handlers) IDEExtensionStatus(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	ctx := context.Background()
+	lang := h.extractLanguage()
+	ctx := ideContext(lang)
 
-	// Create detector and installer
-	detector := gorev.NewIDEDetector()
-	detectedIDEs, err := detector.DetectAllIDEs(ctx)
+	tools := h.ideToolsOf()
+	detected, err := tools.DetectAllIDEs(ctx)
 	if err != nil {
-		return nil, err
+		return ideDetectionFailed(lang, err), nil
+	}
+	if len(detected) == 0 {
+		return mcp.NewToolResultText(i18n.TWithLang(lang, "display.noIDEsDetected")), nil
 	}
 
-	installer := gorev.NewExtensionInstaller(detector)
-
-	// Get latest version from GitHub
-	extensionInfo, err := installer.LatestExtensionInfo(ctx)
-	var latestVersion string
-	if err == nil {
-		latestVersion = extensionInfo.Version
-	}
+	latest, _ := tools.LatestExtensionInfo(ctx)
 
 	var output strings.Builder
-	output.WriteString("# 📊 Extension Status Report\n\n")
-
-	if latestVersion != "" {
-		fmt.Fprintf(&output, "**Latest Available Version**: v%s\n\n", latestVersion)
+	fmt.Fprintf(&output, "%s\n\n", i18n.TWithLang(lang, "messages.ide.statusHeader"))
+	if latest != nil {
+		fmt.Fprintf(&output, "%s\n\n", i18n.TWithLang(lang, "messages.ide.latestVersion", map[string]interface{}{"Version": latest.Version}))
 	}
 
-	for ideType, ide := range detectedIDEs {
+	for ideType, ide := range detected {
 		fmt.Fprintf(&output, "## %s %s\n", getIDEIcon(ideType), ide.Name)
-
-		// Check if extension is installed
-		isInstalled, err := detector.IsExtensionInstalled(ctx, ideType, gorev.ExtensionID)
-		if err != nil {
-			fmt.Fprintf(&output, "- **Status**: ❌ Error checking installation: %s\n", err)
-		} else if !isInstalled {
-			output.WriteString("- **Status**: ❌ Not installed\n")
-		} else {
-			// Get installed version
-			installedVersion, err := detector.GetExtensionVersion(ctx, ideType, gorev.ExtensionID)
-			if err != nil {
-				output.WriteString("- **Status**: ✅ Installed (version unknown)\n")
-			} else {
-				statusIcon := "✅"
-				updateStatus := ""
-
-				if latestVersion != "" && installedVersion != latestVersion {
-					statusIcon = "⚠️"
-					updateStatus = fmt.Sprintf(" (Update available: v%s)", latestVersion)
-				}
-
-				fmt.Fprintf(&output, "- **Status**: %s Installed v%s%s\n", statusIcon, installedVersion, updateStatus)
-			}
+		// The version the IDE has says whether the extension is there; the error of
+		// the lookup says why it is not
+		installed, err := tools.GetExtensionVersion(ctx, ideType, gorev.ExtensionID)
+		var status string
+		switch {
+		case err != nil:
+			status = "❌ " + err.Error()
+		case latest != nil && installed != latest.Version:
+			status = i18n.TWithLang(lang, "messages.ide.outdated", map[string]interface{}{"Installed": installed, "Latest": latest.Version})
+		default:
+			status = i18n.TWithLang(lang, "messages.ide.installed", map[string]interface{}{"Version": installed})
 		}
+		fmt.Fprintf(&output, "%s\n", i18n.TListItem(lang, "durum", status))
 		output.WriteString("\n")
 	}
 
 	return mcp.NewToolResultText(output.String()), nil
 }
 
-// IDEUpdateExtension updates the Gorev extension to latest version
-func (h *Handlers) IDEUpdateExtension(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	ctx := context.Background()
-
-	// Parse parameters
-	ideType, exists := params["ide_type"].(string)
-	if !exists {
-		paramRequiredMsg := i18n.T("error.parameterRequired", map[string]interface{}{"Param": "ide_type"})
-		if paramRequiredMsg == "error.parameterRequired" {
-			paramRequiredMsg = "Parameter ide_type is required"
-		}
-		return nil, errors.New(paramRequiredMsg)
-	}
-
-	updateAll := ideType == "all"
-
-	// Create detector and installer
-	detector := gorev.NewIDEDetector()
-	if _, err := detector.DetectAllIDEs(ctx); err != nil {
-		return nil, fmt.Errorf("IDE detection failed: %w", err)
-	}
-
-	installer := gorev.NewExtensionInstaller(detector)
-	defer func() {
-		if cerr := installer.Cleanup(); cerr != nil {
-			slog.Warn("Installer cleanup failed", "error", cerr)
-		}
-	}()
-
-	// Get latest extension info
-	extensionInfo, err := installer.LatestExtensionInfo(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get extension info: %w", err)
-	}
-
-	var results []gorev.InstallResult
-	var err2 error
-
-	if updateAll {
-		// Update all detected IDEs
-		allIDEs := detector.GetAllDetectedIDEs()
-		for ideTypeKey := range allIDEs {
-			result, err := installer.InstallExtension(ctx, ideTypeKey, extensionInfo)
-			if result != nil {
-				results = append(results, *result)
-			}
-			if err != nil && err2 == nil {
-				err2 = err // Keep first error
-			}
-		}
-	} else {
-		result, err := installer.InstallExtension(ctx, gorev.IDEType(ideType), extensionInfo)
-		if result != nil {
-			results = append(results, *result)
-		}
-		err2 = err
-	}
-
-	// Format results
+// ideResults writes the results of an installation or of an update: the header, each
+// IDE with the extension, its version and what happened, then the summary
+func ideResults(lang, header, version string, results []gorev.InstallResult, summary string) string {
 	var output strings.Builder
-	fmt.Fprintf(&output, "# 🔄 Extension Update Results (v%s)\n\n", extensionInfo.Version)
+	fmt.Fprintf(&output, "%s\n\n", i18n.TWithLang(lang, header, map[string]interface{}{"Version": version}))
 
 	successCount := 0
 	for _, result := range results {
@@ -2917,22 +2892,30 @@ func (h *Handlers) IDEUpdateExtension(params map[string]interface{}) (*mcp.CallT
 			icon = "✅"
 			successCount++
 		}
-
-		fmt.Fprintf(&output, "## %s %s\n", icon, result.IDE)
-		fmt.Fprintf(&output, "- **Extension**: %s\n", result.Extension)
-		fmt.Fprintf(&output, "- **Version**: v%s\n", result.Version)
-		fmt.Fprintf(&output, "- **Status**: %s\n\n", result.Message)
+		output.WriteString(ideResultEntry(lang, icon, &result))
 	}
-
 	if len(results) > 0 {
-		fmt.Fprintf(&output, "**Summary**: %d/%d updates successful\n", successCount, len(results))
+		fmt.Fprintf(&output, "%s\n", i18n.TWithLang(lang, summary, map[string]interface{}{
+			"Success": successCount,
+			"Total":   len(results),
+		}))
 	}
 
-	if err2 != nil && len(results) == 0 {
-		return nil, err2
-	}
+	return output.String()
+}
 
-	return mcp.NewToolResultText(output.String()), nil
+// ideResultEntry writes one result: the IDE under an icon that says whether it
+// succeeded, the extension, its version and what happened
+func ideResultEntry(lang, icon string, result *gorev.InstallResult) string {
+	var entry strings.Builder
+	fmt.Fprintf(&entry, "## %s %s\n", icon, result.IDE)
+	fmt.Fprintf(&entry, "%s\n", i18n.TListItem(lang, "extension", result.Extension))
+	if result.Version != "" {
+		fmt.Fprintf(&entry, "%s\n", i18n.TListItem(lang, "version", "v"+result.Version))
+	}
+	fmt.Fprintf(&entry, "%s\n\n", i18n.TListItem(lang, "durum", result.Message))
+
+	return entry.String()
 }
 
 // getIDEIcon returns an appropriate emoji icon for the IDE type

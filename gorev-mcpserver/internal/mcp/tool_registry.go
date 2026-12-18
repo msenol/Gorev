@@ -698,7 +698,7 @@ func (tr *ToolRegistry) registerUnifiedTools(lang string) {
 				"ide_type": map[string]interface{}{
 					"type":        "string",
 					"description": i18n.TParam(lang, "ide_type"),
-					"enum":        []string{"vscode", "cursor", "windsurf", "all"},
+					"enum":        constants.IDETypesWithAll,
 				},
 			},
 			Required: []string{"action"},

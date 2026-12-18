@@ -188,7 +188,9 @@
       "executableNotFound": "IDE executable not found",
       "githubApiFailed": "GitHub API request failed with HTTP status code: {{.Status}}",
       "noVsixAsset": "no VSIX asset found in release",
-      "invalidAssetName": "invalid asset name format: {{.Name}}"
+      "invalidAssetName": "invalid asset name format: {{.Name}}",
+      "detectionFailed": "IDE detection failed",
+      "latestInfoFailed": "Failed to get the latest extension information"
     },
     "activeProjectFetchFailed": "failed to fetch active project: {{.Error}}",
     "activeProjectGetFailed": "failed to get active project: {{.Error}}",
@@ -534,7 +536,19 @@
     "fileWatchRelatedTasks": "   Related tasks: ",
     "fileWatchTaskEntry": "{{.Title}} (ID: {{.Id}})",
     "fileWatchStatsHeader": "## 📊 File Watch Statistics",
-    "fileWatchTip": "💡 **Tip:** The file watcher moves a task to the status 'devam_ediyor' automatically when a file linked to it changes."
+    "fileWatchTip": "💡 **Tip:** The file watcher moves a task to the status 'devam_ediyor' automatically when a file linked to it changes.",
+    "ide": {
+      "detectedHeader": "# 🔍 Detected IDEs",
+      "installHeader": "# 📦 Extension Installation Results",
+      "updateHeader": "# 🔄 Extension Update Results (v{{.Version}})",
+      "uninstallHeader": "# 🗑️ Extension Uninstallation Result",
+      "statusHeader": "# 📊 Extension Status Report",
+      "latestVersion": "**Latest Available Version**: v{{.Version}}",
+      "installSummary": "**Summary**: {{.Success}}/{{.Total}} installations successful",
+      "updateSummary": "**Summary**: {{.Success}}/{{.Total}} updates successful",
+      "installed": "✅ Installed v{{.Version}}",
+      "outdated": "⚠️ Installed v{{.Installed}}, update available: v{{.Latest}}"
+    }
   },
   "common": {
     "validation": {
@@ -759,7 +773,13 @@
       "debounce": "Debounce duration",
       "max_file_size": "Largest file size",
       "watched_extensions": "Watched file extensions",
-      "ignore_patterns": "Ignored patterns"
+      "ignore_patterns": "Ignored patterns",
+      "ide_type": "IDE type",
+      "executable": "Executable",
+      "config_path": "Config path",
+      "extensions_path": "Extensions path",
+      "extension": "Extension",
+      "version": "Version"
     },
     "status": {
       "pending": "Pending",

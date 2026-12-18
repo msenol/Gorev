@@ -417,6 +417,12 @@ var (
 	// ValidIDEActions for gorev_ide tool
 	ValidIDEActions = []string{ActionDetect, ActionInstall, ActionUninstall, ActionStatus, ActionUpdate}
 
+	// IDETypes are the IDEs the gorev_ide tool works with
+	IDETypes = []string{"vscode", "cursor", "windsurf"}
+
+	// IDETypesWithAll is IDETypes and "all", for every detected IDE
+	IDETypesWithAll = []string{"vscode", "cursor", "windsurf", "all"}
+
 	// ValidContextActions for gorev_context tool
 	ValidContextActions = []string{ActionSetActive, ActionGetActive, ActionRecent, ActionSummary}
 

@@ -208,7 +208,9 @@
       "executableNotFound": "IDE çalıştırılabilir dosyası bulunamadı",
       "githubApiFailed": "GitHub API isteği başarısız oldu, HTTP durum kodu: {{.Status}}",
       "noVsixAsset": "release'de VSIX dosyası bulunamadı",
-      "invalidAssetName": "geçersiz asset adı formatı: {{.Name}}"
+      "invalidAssetName": "geçersiz asset adı formatı: {{.Name}}",
+      "detectionFailed": "IDE algılaması başarısız",
+      "latestInfoFailed": "En son extension bilgisi alınamadı"
     },
     "exportFailed": "Dışa aktarma başarısız: {{.Error}}",
     "exportSaveFailed": "Dışa aktarma dosyası kaydedilemedi: {{.Error}}",
@@ -533,7 +535,19 @@
     "fileWatchRelatedTasks": "   İlişkili görevler: ",
     "fileWatchTaskEntry": "{{.Title}} (ID: {{.Id}})",
     "fileWatchStatsHeader": "## 📊 Dosya İzleme Sistemi İstatistikleri",
-    "fileWatchTip": "💡 **İpucu:** Dosya izleme sistemi, ilişkili dosyalarda değişiklik olduğunda görev durumunu otomatik olarak 'devam_ediyor' durumuna geçirir."
+    "fileWatchTip": "💡 **İpucu:** Dosya izleme sistemi, ilişkili dosyalarda değişiklik olduğunda görev durumunu otomatik olarak 'devam_ediyor' durumuna geçirir.",
+    "ide": {
+      "detectedHeader": "# 🔍 Algılanan IDE'ler",
+      "installHeader": "# 📦 Extension Kurulum Sonuçları",
+      "updateHeader": "# 🔄 Extension Güncelleme Sonuçları (v{{.Version}})",
+      "uninstallHeader": "# 🗑️ Extension Kaldırma Sonucu",
+      "statusHeader": "# 📊 Extension Durum Raporu",
+      "latestVersion": "**Son kullanılabilir sürüm**: v{{.Version}}",
+      "installSummary": "**Özet**: {{.Success}}/{{.Total}} kurulum başarılı",
+      "updateSummary": "**Özet**: {{.Success}}/{{.Total}} güncelleme başarılı",
+      "installed": "✅ Kurulu v{{.Version}}",
+      "outdated": "⚠️ Kurulu v{{.Installed}}, güncelleme var: v{{.Latest}}"
+    }
   },
   "headers.projectList": "## Proje Listesi",
   "messages.noProjects": "Henüz proje bulunmuyor.",
@@ -765,7 +779,13 @@
       "debounce": "Debounce süresi",
       "max_file_size": "En büyük dosya boyutu",
       "watched_extensions": "İzlenen dosya uzantıları",
-      "ignore_patterns": "Yoksayılan desenler"
+      "ignore_patterns": "Yoksayılan desenler",
+      "ide_type": "IDE türü",
+      "executable": "Çalıştırılabilir dosya",
+      "config_path": "Yapılandırma yolu",
+      "extensions_path": "Extension yolu",
+      "extension": "Extension",
+      "version": "Sürüm"
     },
     "status": {
       "pending": "Beklemede",
