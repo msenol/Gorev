@@ -263,6 +263,33 @@ func TestGorevHierarchyCreateSubtaskReadsItsFields(t *testing.T) {
 	assert.ElementsMatch(t, []string{"backend", "auth"}, strings.Split(tags[1], ", "))
 }
 
+// TestGorevDuzenleRefusesAPriorityOutsideTheEnum pins that gorev_duzenle refuses a
+// priority the schema does not offer, the way gorev_guncelle does, and changes nothing
+func TestGorevDuzenleRefusesAPriorityOutsideTheEnum(t *testing.T) {
+	h := schemaEnvironment(t).Handlers
+	task := featureTask(t, h, featureTaskSpec{title: "To edit"})
+
+	assert.Equal(t, "invalid value for field 'priority': 'urgent'. Valid values: dusuk, orta, yuksek",
+		answersError(t, h.GorevDuzenle, map[string]interface{}{"id": task, "priority": "urgent"}))
+	assert.Contains(t, answersText(t, h.GorevDetay, map[string]interface{}{"id": task}), "**Priority:** orta")
+
+	answersText(t, h.GorevDuzenle, map[string]interface{}{"id": task, "priority": constants.PriorityHigh})
+	assert.Contains(t, answersText(t, h.GorevDetay, map[string]interface{}{"id": task}), "**Priority:** yuksek")
+}
+
+// TestGorevDuzenleMovesTheTaskToTheProject pins that project_id, which the schema
+// declares, moves the task
+func TestGorevDuzenleMovesTheTaskToTheProject(t *testing.T) {
+	h := schemaEnvironment(t).Handlers
+	task := featureTask(t, h, featureTaskSpec{title: "To move"})
+	other := answersText(t, h.ProjeOlustur, map[string]interface{}{"name": "Other project", "definition": "Where the task goes"})
+	otherID := extractProjectIDFromText(other)
+	require.NotEmpty(t, otherID, other)
+
+	answersText(t, h.GorevDuzenle, map[string]interface{}{"id": task, "project_id": otherID})
+	assert.Contains(t, answersText(t, h.GorevDetay, map[string]interface{}{"id": task}), "**Project:** Other project")
+}
+
 // advancedSearch runs the advanced mode of gorev_search and returns how many results
 // it found, whether the fuzzy search ran, and the titles of the results it shows
 func advancedSearch(t *testing.T, h *Handlers, params map[string]interface{}) (found int, fuzzyRan bool, titles []string) {

@@ -944,10 +944,17 @@ func (h *Handlers) GorevDuzenle(params map[string]interface{}) (*mcp.CallToolRes
 		return result, nil
 	}
 
+	// The priority has to be one the schema offers, as with gorev_guncelle
+	h.toolHelpers.SetLanguage(lang)
+	oncelik, result := h.toolHelpers.Validator.ValidateEnum(params, constants.ParamPriority, constants.GetValidPriorities(), false)
+	if result != nil {
+		return result, nil
+	}
+	oncelikVar := oncelik != ""
+
 	// En az bir düzenleme alanı olmalı
 	baslik, baslikVar := params[constants.ParamTitle].(string)
 	aciklama, aciklamaVar := params[constants.ParamDescription].(string)
-	oncelik, oncelikVar := params[constants.ParamPriority].(string)
 	projeID, projeVar := params["project_id"].(string)
 	sonTarih, sonTarihVar := params["due_date"].(string)
 

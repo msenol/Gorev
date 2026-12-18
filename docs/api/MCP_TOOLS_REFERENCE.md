@@ -206,10 +206,10 @@ The call records that the task was viewed, for the AI context (see `gorev_contex
 - `description` (optional): New description (markdown supported). An empty text clears the description
 - `priority` (optional): New priority (dusuk|orta|yuksek)
 - `due_date` (optional): New due date (YYYY-MM-DD). An empty text clears the due date
+- `project_id` (optional): The project to move the task to
 
-**Note**: At least one of the fields must be provided.
-
-**Beyond the schema**: the handler also reads `project_id`, which moves the task to that project.
+**Note**: At least one of the fields must be provided. A `priority` outside the three values is refused and the
+task is left as it is.
 
 **Example**:
 

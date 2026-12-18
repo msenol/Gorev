@@ -250,10 +250,9 @@ Bir görevin başlığını, açıklamasını, önceliğini veya son tarihini d�
 | `description` | string | ❌ | Yeni açıklama (markdown destekler). Boş metin açıklamayı siler | - |
 | `priority` | string | ❌ | Yeni öncelik (dusuk\|orta\|yuksek) | - |
 | `due_date` | string | ❌ | Yeni son tarih (YYYY-MM-DD). Boş metin son tarihi siler | - |
+| `project_id` | string | ❌ | Görevin taşınacağı proje | - |
 
-**Not:** En az bir alan verilmelidir.
-
-**Şemanın bildirmediği parametreler:** işleyici `project_id`'yi de okur; görev o projeye taşınır.
+**Not:** En az bir alan verilmelidir. Üç değerden biri olmayan bir `priority` reddedilir ve görev olduğu gibi kalır.
 
 ### Örnek Kullanım
 

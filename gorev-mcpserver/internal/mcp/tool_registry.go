@@ -169,6 +169,10 @@ func (tr *ToolRegistry) registerTaskManagementTools(lang string) {
 					"type":        "string",
 					"description": i18n.TParam(lang, "son_tarih"),
 				},
+				"project_id": map[string]interface{}{
+					"type":        "string",
+					"description": i18n.TParam(lang, "project_id"),
+				},
 			},
 			Required: []string{"id"},
 		},

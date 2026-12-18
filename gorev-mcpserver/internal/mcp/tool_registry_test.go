@@ -47,6 +47,10 @@ func TestToolSchemasDeclareWhatTheHandlersRead(t *testing.T) {
 		assert.Equal(t, []string{"mode"}, tool.InputSchema.Required)
 	})
 
+	t.Run("gorev_duzenle declares the project", func(t *testing.T) {
+		assert.Equal(t, "string", propertySchema(t, tools["gorev_duzenle"], "project_id")["type"])
+	})
+
 }
 
 // propertySchema returns the schema of an input property of the tool

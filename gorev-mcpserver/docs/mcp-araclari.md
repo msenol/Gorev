@@ -194,10 +194,9 @@ Bir görevin içeriğini düzenler.
 - `description` (opsiyonel): Yeni açıklama (markdown desteklenir). Boş metin açıklamayı siler
 - `priority` (opsiyonel): Yeni öncelik (dusuk|orta|yuksek)
 - `due_date` (opsiyonel): Yeni son tarih (YYYY-MM-DD). Boş metin son tarihi siler
+- `project_id` (opsiyonel): Görevin taşınacağı proje
 
-**Not:** En az bir alan verilmelidir.
-
-**Şemanın bildirmediği parametreler:** işleyici `project_id`'yi de okur; görev o projeye taşınır.
+**Not:** En az bir alan verilmelidir. Üç değerden biri olmayan bir `priority` reddedilir ve görev olduğu gibi kalır.
 
 **Örnek:**
 
