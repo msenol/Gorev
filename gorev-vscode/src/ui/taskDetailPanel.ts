@@ -166,110 +166,6 @@ export class TaskDetailPanel {
     }
   }
 
-  private parseHierarchyInfo(content: string) {
-    // Parse hierarchy statistics from the response
-    const lines = content.split('\n');
-    const stats: {
-      toplamAltGorev?: number;
-      tamamlananAlt?: number;
-      devamEdenAlt?: number;
-      beklemedeAlt?: number;
-      ilerlemeYuzdesi?: number;
-    } = {};
-
-    // Add debug logging
-    Logger.debug('Parsing hierarchy info from content:', content);
-
-    for (const line of lines) {
-      if (line.includes('Toplam Alt Görev:')) {
-        const match = line.match(/\*?\*?Toplam Alt Görev:\*?\*?\s*(\d+)/);
-        if (match) stats.toplamAltGorev = parseInt(match[1]);
-      }
-      if (line.includes('Tamamlanan:')) {
-        const match = line.match(/\*?\*?Tamamlanan:\*?\*?\s*(\d+)/);
-        if (match) stats.tamamlananAlt = parseInt(match[1]);
-      }
-      if (line.includes('Devam Eden:')) {
-        const match = line.match(/\*?\*?Devam Eden:\*?\*?\s*(\d+)/);
-        if (match) stats.devamEdenAlt = parseInt(match[1]);
-      }
-      if (line.includes('Beklemede:')) {
-        const match = line.match(/\*?\*?Beklemede:\*?\*?\s*(\d+)/);
-        if (match) stats.beklemedeAlt = parseInt(match[1]);
-      }
-      // More flexible parsing for İlerleme (Progress)
-      if (line.includes('İlerleme:') || line.includes('Progress:')) {
-        // Try multiple patterns for better compatibility
-        const patterns = [
-          /\*?\*?İlerleme:\*?\*?\s*([\d.]+)%/, // Handles **İlerleme:** format
-          /İlerleme:\s*([\d.]+)%/,
-          /İlerleme:\s*%([\d.]+)/,
-          /Progress:\s*([\d.]+)%/,
-          /İlerleme:\s*([\d.]+)/,
-        ];
-
-        for (const pattern of patterns) {
-          const match = line.match(pattern);
-          if (match) {
-            stats.ilerlemeYuzdesi = parseFloat(match[1]);
-            Logger.debug('Parsed progress percentage:', stats.ilerlemeYuzdesi);
-            break;
-          }
-        }
-      }
-    }
-
-    // Calculate progress if not provided but we have the data
-    if (
-      stats.ilerlemeYuzdesi === undefined &&
-      stats.toplamAltGorev !== undefined &&
-      stats.toplamAltGorev > 0 &&
-      stats.tamamlananAlt !== undefined
-    ) {
-      stats.ilerlemeYuzdesi = Math.round((stats.tamamlananAlt / stats.toplamAltGorev) * 100);
-      Logger.debug('Calculated progress percentage:', stats.ilerlemeYuzdesi);
-    }
-
-    // Ensure progress_percentage is always a valid number
-    const progressPercentage = stats.ilerlemeYuzdesi || 0;
-    const validPercentage = isNaN(progressPercentage)
-      ? 0
-      : Math.min(100, Math.max(0, progressPercentage));
-
-    this.hierarchyInfo = {
-      gorev: this.task,
-      parent_tasks: [],
-      total_subtasks: stats.toplamAltGorev || 0,
-      completed_subtasks: stats.tamamlananAlt || 0,
-      in_progress_subtasks: stats.devamEdenAlt || 0,
-      pending_subtasks: stats.beklemedeAlt || 0,
-      progress_percentage: validPercentage,
-    };
-
-    Logger.debug('Final hierarchy info:', this.hierarchyInfo);
-  }
-
-  private parseDependencies(content: string): { baslik: string; id: string; durum: string }[] {
-    const dependencies: { baslik: string; id: string; durum: string }[] = [];
-    const depSection = content.split('## Bağımlılıklar')[1];
-
-    if (depSection) {
-      const lines = depSection.split('\n');
-      for (const line of lines) {
-        const match = line.match(/- (.+) \(ID: ([^)]+)\) - (.+)/);
-        if (match) {
-          dependencies.push({
-            baslik: match[1],
-            id: match[2],
-            durum: match[3],
-          });
-        }
-      }
-    }
-
-    return dependencies;
-  }
-
   private getHtmlContent(): string {
     // Add timestamp for cache-busting
     const timestamp = new Date().getTime();
@@ -1278,11 +1174,6 @@ export class TaskDetailPanel {
       default:
         return 'pending';
     }
-  }
-
-  private renderHierarchySection(): string {
-    // Keep old method for backward compatibility
-    return this.renderEnhancedHierarchySection();
   }
 
   private renderDependenciesSection(): string {
