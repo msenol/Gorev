@@ -1085,7 +1085,12 @@
         "ai_limit": "Maximum number of results to return",
         "hierarchy_task_id": "The task to move, for change_parent; the task to show, for show",
         "hierarchy_parent_id": "The parent of the subtask to create, for create_subtask; the new parent for change_parent, empty to move the task to the root level; the task to show, for show",
-        "hierarchy_tags": "Tags of the subtask, one text with the tags separated by commas"
+        "hierarchy_tags": "Tags of the subtask, one text with the tags separated by commas",
+        "search_max_results": "Maximum number of results (default: 50)",
+        "search_sort_by": "What the results are sorted by (default: relevance)",
+        "search_sort_direction": "Direction of the sort (default: desc)",
+        "search_use_fuzzy_search": "Whether the fuzzy search runs when the full-text search finds little (default: true)",
+        "search_fuzzy_threshold": "Similarity a fuzzy match needs, from 0.0 to 1.0 (default: 0.6)"
       },
       "export": {
         "output_path": "Path where the exported file will be saved",

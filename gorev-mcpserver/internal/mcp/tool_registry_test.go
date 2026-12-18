@@ -37,6 +37,16 @@ func TestToolSchemasDeclareWhatTheHandlersRead(t *testing.T) {
 		assert.Equal(t, []string{"action"}, tool.InputSchema.Required)
 	})
 
+	t.Run("gorev_search declares the options of the advanced mode", func(t *testing.T) {
+		tool := tools["gorev_search"]
+		assert.Equal(t, "number", propertySchema(t, tool, "max_results")["type"])
+		assert.Equal(t, constants.ValidSearchSortBy, enumOfProperty(t, tool, "sort_by"))
+		assert.Equal(t, constants.ValidSearchSortDirections, enumOfProperty(t, tool, "sort_direction"))
+		assert.Equal(t, "boolean", propertySchema(t, tool, "use_fuzzy_search")["type"])
+		assert.Equal(t, "number", propertySchema(t, tool, "fuzzy_threshold")["type"])
+		assert.Equal(t, []string{"mode"}, tool.InputSchema.Required)
+	})
+
 }
 
 // propertySchema returns the schema of an input property of the tool

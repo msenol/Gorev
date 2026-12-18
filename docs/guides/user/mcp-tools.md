@@ -888,12 +888,15 @@ ve `gorev_search_history` araçlarının yerini tek araçta, `mode` parametresiy
 | `query` | string | `nlp` için | Arama metni; gelişmiş modda isteğe bağlı | - |
 | `filters` | object | ❌ | Gelişmiş modda uygulanan filtreler, her biri bir metin: `durum`, `oncelik`, `proje_id`, `etiket`, `son_tarih` (`gorev_filter_profile`'ın değerleri tam olarak bunlardır) | - |
 | `limit` | number | ❌ | Geçmiş modunda kaç arama gösterileceği (en çok 100) | 20 |
+| `max_results` | number | ❌ | Gelişmiş modda aramanın en fazla kaç sonuç döndürdüğü | 50 |
+| `sort_by` | string | ❌ | Gelişmiş modda sonuçların neye göre sıralandığı (relevance\|created\|updated\|due_date\|priority) | `relevance` |
+| `sort_direction` | string | ❌ | Gelişmiş modda sıralamanın yönü (asc\|desc) | `desc` |
+| `use_fuzzy_search` | boolean | ❌ | Gelişmiş modda tam metin araması `max_results`'ın yarısından az sonuç bulduğunda bulanık aramanın çalışıp çalışmayacağı | `true` |
+| `fuzzy_threshold` | number | ❌ | Gelişmiş modda bulanık bir eşleşmenin gereken benzerliği, 0.0 ile 1.0 arasında | 0.6 |
 
-**Şemanın bildirmediği parametreler:** işleyici arama metnini `arama_metni` adıyla da okur. Gelişmiş mod ayrıca
-şunları okur: `use_fuzzy_search` (boolean, varsayılan `true`), `fuzzy_threshold` (0.0 ile 1.0 arasında sayı,
-varsayılan 0.6), `max_results` (sayı, varsayılan 50), `sort_by` (varsayılan `relevance`; `created`, `updated`,
-`due_date` ya da `priority`) ve `sort_direction` (varsayılan `desc`, ya da `asc`). Okuduğu ama bugün hiçbir şeyi
-değiştirmeyen `include_completed` ve `search_fields` da vardır: tamamlanan görevler de sonuçlara girer.
+Değerleri dışında bir `sort_by` ya da `sort_direction` reddedilir. Tamamlanan görevler de sonuçlara girer.
+
+**Şemanın bildirmediği parametreler:** işleyici arama metnini `arama_metni` adıyla da okur.
 
 ### Mod: nlp
 

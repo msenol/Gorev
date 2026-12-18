@@ -712,12 +712,18 @@ Görevleri doğal dil, gelişmiş filtreler ya da arama geçmişiyle arar.
 - `filters` (opsiyonel): gelişmiş modda uygulanan filtreler, her biri bir metin: `durum`, `oncelik`, `proje_id`,
   `etiket`, `son_tarih` (`gorev_filter_profile`'ın değerleri tam olarak bunlardır)
 - `limit` (opsiyonel): geçmiş modunda kaç arama gösterileceği (varsayılan: 20, en çok 100)
+- `max_results` (gelişmiş modda opsiyonel): Aramanın en fazla kaç sonuç döndürdüğü (varsayılan: 50)
+- `sort_by` (gelişmiş modda opsiyonel): Sonuçların neye göre sıralandığı (relevance|created|updated|due_date|priority);
+  verilmezse `relevance`
+- `sort_direction` (gelişmiş modda opsiyonel): Sıralamanın yönü (asc|desc); verilmezse `desc`
+- `use_fuzzy_search` (gelişmiş modda opsiyonel): Tam metin araması `max_results`'ın yarısından az sonuç bulduğunda
+  bulanık aramanın çalışıp çalışmayacağı (varsayılan: `true`)
+- `fuzzy_threshold` (gelişmiş modda opsiyonel): Bulanık bir eşleşmenin gereken benzerliği, 0.0 ile 1.0 arasında bir
+  sayı (varsayılan: 0.6)
 
-**Şemanın bildirmediği parametreler:** işleyici arama metnini `arama_metni` adıyla da okur. Gelişmiş mod ayrıca
-şunları okur: `use_fuzzy_search` (boolean, varsayılan `true`), `fuzzy_threshold` (0.0 ile 1.0 arasında sayı,
-varsayılan 0.6), `max_results` (sayı, varsayılan 50), `sort_by` (varsayılan `relevance`; `created`, `updated`,
-`due_date` ya da `priority`) ve `sort_direction` (varsayılan `desc`, ya da `asc`). Okuduğu ama bugün hiçbir şeyi
-değiştirmeyen `include_completed` ve `search_fields` da vardır: tamamlanan görevler de sonuçlara girer.
+Değerleri dışında bir `sort_by` ya da `sort_direction` reddedilir. Tamamlanan görevler de sonuçlara girer.
+
+**Şemanın bildirmediği parametreler:** işleyici arama metnini `arama_metni` adıyla da okur.
 
 **Mod: nlp** (Doğal Dil İşleme)
 

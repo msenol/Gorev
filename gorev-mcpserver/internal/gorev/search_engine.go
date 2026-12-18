@@ -32,15 +32,13 @@ type SearchEngine struct {
 
 // SearchOptions contains options for advanced search
 type SearchOptions struct {
-	Query            string                 `json:"query"`
-	Filters          map[string]interface{} `json:"filters"`
-	UseFuzzySearch   bool                   `json:"use_fuzzy_search"`
-	FuzzyThreshold   float64                `json:"fuzzy_threshold"`
-	MaxResults       int                    `json:"max_results"`
-	SortBy           string                 `json:"sort_by"`
-	SortDirection    string                 `json:"sort_direction"`
-	IncludeCompleted bool                   `json:"include_completed"`
-	SearchFields     []string               `json:"search_fields"`
+	Query          string                 `json:"query"`
+	Filters        map[string]interface{} `json:"filters"`
+	UseFuzzySearch bool                   `json:"use_fuzzy_search"`
+	FuzzyThreshold float64                `json:"fuzzy_threshold"`
+	MaxResults     int                    `json:"max_results"`
+	SortBy         string                 `json:"sort_by"`
+	SortDirection  string                 `json:"sort_direction"`
 }
 
 // SearchResult contains search result with relevance scoring
@@ -79,9 +77,6 @@ func (se *SearchEngine) Search(ctx context.Context, options SearchOptions) (*Sea
 	}
 	if options.FuzzyThreshold <= 0 {
 		options.FuzzyThreshold = 0.6
-	}
-	if len(options.SearchFields) == 0 {
-		options.SearchFields = []string{"baslik", "aciklama", "etiketler", "proje_adi"}
 	}
 
 	var results []SearchResult

@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -260,4 +261,81 @@ func TestGorevHierarchyCreateSubtaskReadsItsFields(t *testing.T) {
 	tags := regexp.MustCompile(`(?m)^- \*\*Tags:\*\* (.+)$`).FindStringSubmatch(detail)
 	require.NotNil(t, tags, detail)
 	assert.ElementsMatch(t, []string{"backend", "auth"}, strings.Split(tags[1], ", "))
+}
+
+// advancedSearch runs the advanced mode of gorev_search and returns how many results
+// it found, whether the fuzzy search ran, and the titles of the results it shows
+func advancedSearch(t *testing.T, h *Handlers, params map[string]interface{}) (found int, fuzzyRan bool, titles []string) {
+	t.Helper()
+
+	answer := answersText(t, h.GorevSearch, params)
+	count := regexp.MustCompile(`Found (\d+) results`).FindStringSubmatch(answer)
+	require.NotNil(t, count, answer)
+	found, err := strconv.Atoi(count[1])
+	require.NoError(t, err)
+	fuzzyRan = strings.Contains(answer, "Fuzzy search: true")
+	for _, entry := range regexp.MustCompile(`(?m)^- (.+) \(Score: .+\)$`).FindAllStringSubmatch(answer, -1) {
+		titles = append(titles, entry[1])
+	}
+	return found, fuzzyRan, titles
+}
+
+// TestGorevSearchAdvancedReadsItsOptions pins that the options the schema declares for
+// the advanced mode reach the search: what it sorts by and in which direction, how
+// many results it returns and when it matches fuzzily
+func TestGorevSearchAdvancedReadsItsOptions(t *testing.T) {
+	h := schemaEnvironment(t).Handlers
+	featureTask(t, h, featureTaskSpec{title: "Login form", priority: constants.PriorityLow})
+	featureTask(t, h, featureTaskSpec{title: "Login check", priority: constants.PriorityMedium})
+	featureTask(t, h, featureTaskSpec{title: "Login page", priority: constants.PriorityHigh})
+
+	search := func(params map[string]interface{}) (int, bool, []string) {
+		params["mode"] = "advanced"
+		return advancedSearch(t, h, params)
+	}
+
+	t.Run("sorted by priority", func(t *testing.T) {
+		_, _, titles := search(map[string]interface{}{"query": "login", "sort_by": "priority", "sort_direction": "desc"})
+		assert.Equal(t, []string{sparkled("Login page"), sparkled("Login check"), sparkled("Login form")}, titles)
+		_, _, titles = search(map[string]interface{}{"query": "login", "sort_by": "priority", "sort_direction": "asc"})
+		assert.Equal(t, []string{sparkled("Login form"), sparkled("Login check"), sparkled("Login page")}, titles)
+	})
+
+	t.Run("sorted by relevance, the task of high priority comes first", func(t *testing.T) {
+		// The score of the full-text search lifts it
+		_, _, titles := search(map[string]interface{}{"query": "login"})
+		require.NotEmpty(t, titles)
+		assert.Equal(t, sparkled("Login page"), titles[0])
+	})
+
+	t.Run("how many results", func(t *testing.T) {
+		for _, limit := range []int{1, 2} {
+			found, _, titles := search(map[string]interface{}{"query": "login", "max_results": float64(limit)})
+			assert.Equal(t, limit, found)
+			assert.Len(t, titles, limit)
+		}
+	})
+
+	t.Run("the fuzzy search", func(t *testing.T) {
+		// The full-text search finds nothing on a misspelled word; the fuzzy search
+		// then matches the login tasks from a similarity of about 0.3 on
+		found, fuzzyRan, _ := search(map[string]interface{}{"query": "logn"})
+		assert.Zero(t, found, "the default threshold of 0.6 is above the similarity")
+		assert.True(t, fuzzyRan, "the fuzzy search runs by default")
+
+		_, fuzzyRan, _ = search(map[string]interface{}{"query": "logn", "use_fuzzy_search": false})
+		assert.False(t, fuzzyRan)
+
+		found, _, _ = search(map[string]interface{}{"query": "logn", "fuzzy_threshold": 0.1})
+		assert.Equal(t, 3, found, "a threshold under the similarity matches every login task")
+		found, _, _ = search(map[string]interface{}{"query": "logn", "fuzzy_threshold": 0.99})
+		assert.Zero(t, found, "a threshold next to one matches nothing")
+	})
+
+	t.Run("a sort the schema does not offer is refused", func(t *testing.T) {
+		assert.Equal(t, "invalid value for field 'sort_by': 'title'. Valid values: relevance, created, updated, due_date, priority",
+			answersError(t, h.GorevSearch, map[string]interface{}{"mode": "advanced", "query": "login", "sort_by": "title"}))
+		assert.Equal(t, "invalid value for field 'sort_direction': 'down'. Valid values: asc, desc",
+			answersError(t, h.GorevSearch, map[string]interface{}{"mode": "advanced", "query": "login", "sort_direction": "down"}))
+	})
 }

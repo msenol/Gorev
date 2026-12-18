@@ -1091,7 +1091,12 @@
         "ai_limit": "Döndürülecek maksimum sonuç sayısı",
         "hierarchy_task_id": "change_parent için taşınacak görev; show için gösterilecek görev",
         "hierarchy_parent_id": "create_subtask için oluşturulacak alt görevin üst görevi; change_parent için yeni üst görev, boşsa görev kök seviyeye taşınır; show için gösterilecek görev",
-        "hierarchy_tags": "Alt görevin etiketleri, etiketlerin virgülle ayrıldığı tek bir metin"
+        "hierarchy_tags": "Alt görevin etiketleri, etiketlerin virgülle ayrıldığı tek bir metin",
+        "search_max_results": "En fazla sonuç sayısı (varsayılan: 50)",
+        "search_sort_by": "Sonuçların neye göre sıralandığı (varsayılan: relevance)",
+        "search_sort_direction": "Sıralamanın yönü (varsayılan: desc)",
+        "search_use_fuzzy_search": "Tam metin araması az sonuç bulduğunda bulanık aramanın çalışıp çalışmayacağı (varsayılan: true)",
+        "search_fuzzy_threshold": "Bulanık bir eşleşmenin gereken benzerliği, 0.0 ile 1.0 arasında (varsayılan: 0.6)"
       },
       "export": {
         "output_path": "Dışa aktarılan dosyanın kaydedileceği yol",

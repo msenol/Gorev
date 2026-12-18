@@ -2952,9 +2952,26 @@ func getIDEIcon(ideType gorev.IDEType) string {
 // GorevSearchAdvanced performs advanced search with FTS5 and fuzzy matching
 func (h *Handlers) GorevSearchAdvanced(params map[string]interface{}) (*mcp.CallToolResult, error) {
 	lang := h.extractLanguage()
+	h.toolHelpers.SetLanguage(lang)
 	ctx := i18n.WithLanguage(context.Background(), lang)
 	// Extract parameters
 	query := h.toolHelpers.Validator.ValidateOptionalString(params, "query")
+
+	// The sort is one the schema offers; anything else is refused
+	sortBy, result := h.toolHelpers.Validator.ValidateEnum(params, "sort_by", constants.ValidSearchSortBy, false)
+	if result != nil {
+		return result, nil
+	}
+	if sortBy == "" {
+		sortBy = constants.SearchSortRelevance
+	}
+	sortDirection, result := h.toolHelpers.Validator.ValidateEnum(params, "sort_direction", constants.ValidSearchSortDirections, false)
+	if result != nil {
+		return result, nil
+	}
+	if sortDirection == "" {
+		sortDirection = constants.SearchSortDescending
+	}
 
 	// Extract search options with defaults
 	useFuzzySearch := true
@@ -2969,31 +2986,15 @@ func (h *Handlers) GorevSearchAdvanced(params map[string]interface{}) (*mcp.Call
 
 	maxResults := h.toolHelpers.Validator.ValidateNumber(params, "max_results", 50)
 
-	sortBy := "relevance"
-	if val, ok := params["sort_by"].(string); ok && val != "" {
-		sortBy = val
-	}
-
-	sortDirection := "desc"
-	if val, ok := params["sort_direction"].(string); ok && val != "" {
-		sortDirection = val
-	}
-
-	includeCompleted := false
-	if val, ok := params["include_completed"].(bool); ok {
-		includeCompleted = val
-	}
-
 	// Parse search options
 	options := gorev.SearchOptions{
-		Query:            query,
-		Filters:          make(map[string]interface{}),
-		UseFuzzySearch:   useFuzzySearch,
-		FuzzyThreshold:   fuzzyThreshold,
-		MaxResults:       maxResults,
-		SortBy:           sortBy,
-		SortDirection:    sortDirection,
-		IncludeCompleted: includeCompleted,
+		Query:          query,
+		Filters:        make(map[string]interface{}),
+		UseFuzzySearch: useFuzzySearch,
+		FuzzyThreshold: fuzzyThreshold,
+		MaxResults:     maxResults,
+		SortBy:         sortBy,
+		SortDirection:  sortDirection,
 	}
 
 	// Extract filters if provided
@@ -3011,17 +3012,6 @@ func (h *Handlers) GorevSearchAdvanced(params map[string]interface{}) (*mcp.Call
 			options.Filters = parsedFilters
 			// Clear query if it was fully parsed into filters
 			options.Query = ""
-		}
-	}
-
-	// Extract search fields if provided
-	if fieldsParam, ok := params["search_fields"]; ok {
-		if fields, ok := fieldsParam.([]interface{}); ok {
-			for _, field := range fields {
-				if fieldStr, ok := field.(string); ok {
-					options.SearchFields = append(options.SearchFields, fieldStr)
-				}
-			}
 		}
 	}
 

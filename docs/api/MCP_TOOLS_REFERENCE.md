@@ -727,12 +727,18 @@ extension is removed.
 - `filters` (optional): The filters of the advanced mode, each a text: `durum`, `oncelik`, `proje_id`, `etiket`,
   `son_tarih` (the values of `gorev_filter_profile` hold exactly these)
 - `limit` (optional): How many searches the history mode shows (default: 20, at most 100)
+- `max_results` (optional in the advanced mode): How many results the search returns at most (default: 50)
+- `sort_by` (optional in the advanced mode): What the results are sorted by
+  (relevance|created|updated|due_date|priority), `relevance` when omitted
+- `sort_direction` (optional in the advanced mode): The direction of the sort (asc|desc), `desc` when omitted
+- `use_fuzzy_search` (optional in the advanced mode): Whether the fuzzy search runs when the full-text search finds
+  fewer than half of `max_results` (default: `true`)
+- `fuzzy_threshold` (optional in the advanced mode): The similarity a fuzzy match needs, a number from 0.0 to 1.0
+  (default: 0.6)
 
-**Beyond the schema**: the handler reads the query under the name `arama_metni` too. The advanced mode also reads
-`use_fuzzy_search` (boolean, `true` by default), `fuzzy_threshold` (number from 0.0 to 1.0, 0.6 by default),
-`max_results` (number, 50 by default), `sort_by` (`relevance` by default, or `created`, `updated`, `due_date` or
-`priority`) and `sort_direction` (`desc` by default, or `asc`). It also reads `include_completed` and
-`search_fields`, which change nothing today: completed tasks are in the results.
+A `sort_by` or a `sort_direction` outside its values is refused. Completed tasks are in the results.
+
+**Beyond the schema**: the handler reads the query under the name `arama_metni` too.
 
 **Mode: nlp** (Natural Language Processing)
 

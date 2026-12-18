@@ -774,6 +774,29 @@ func (tr *ToolRegistry) registerUnifiedTools(lang string) {
 					"type":        "number",
 					"description": i18n.TParam(lang, "history_limit"),
 				},
+				// The options of the advanced mode
+				"max_results": map[string]interface{}{
+					"type":        "number",
+					"description": i18n.TParam(lang, "search_max_results"),
+				},
+				"sort_by": map[string]interface{}{
+					"type":        "string",
+					"description": i18n.TParam(lang, "search_sort_by"),
+					"enum":        constants.ValidSearchSortBy,
+				},
+				"sort_direction": map[string]interface{}{
+					"type":        "string",
+					"description": i18n.TParam(lang, "search_sort_direction"),
+					"enum":        constants.ValidSearchSortDirections,
+				},
+				"use_fuzzy_search": map[string]interface{}{
+					"type":        "boolean",
+					"description": i18n.TParam(lang, "search_use_fuzzy_search"),
+				},
+				"fuzzy_threshold": map[string]interface{}{
+					"type":        "number",
+					"description": i18n.TParam(lang, "search_fuzzy_threshold"),
+				},
 			},
 			Required: []string{"mode"},
 		},

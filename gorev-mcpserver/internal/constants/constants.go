@@ -417,6 +417,17 @@ const (
 	ModeAdvanced = "advanced"
 	ModeHistory  = "history"
 
+	// The sorts of the advanced mode of gorev_search: what the results are sorted by,
+	// and in which direction. SearchEngine.sortResults reads the same values
+	SearchSortRelevance = "relevance"
+	SearchSortCreated   = "created"
+	SearchSortUpdated   = "updated"
+	SearchSortDueDate   = "due_date"
+	SearchSortPriority  = "priority"
+
+	SearchSortAscending  = "asc"
+	SearchSortDescending = "desc"
+
 	// AI actions
 	ActionConfigure = "configure"
 	ActionChat      = "chat"
@@ -455,6 +466,14 @@ var (
 
 	// ValidSearchModes for gorev_search tool
 	ValidSearchModes = []string{ModeNLP, ModeAdvanced, ModeHistory}
+
+	// ValidSearchSortBy lists what the advanced mode of gorev_search sorts its results
+	// by: the relevance score, the creation or the update time, the due date or the priority
+	ValidSearchSortBy = []string{SearchSortRelevance, SearchSortCreated, SearchSortUpdated, SearchSortDueDate, SearchSortPriority}
+
+	// ValidSearchSortDirections lists the directions the advanced mode of gorev_search
+	// sorts its results in
+	ValidSearchSortDirections = []string{SearchSortAscending, SearchSortDescending}
 
 	// ValidAIActions for gorev_ai tool
 	ValidAIActions = []string{ActionConfigure, ActionChat, ActionSuggest, ActionAnalyze, ActionDecompose, ActionSearchAI, ActionEstimate, ActionStatus}
