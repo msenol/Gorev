@@ -423,6 +423,7 @@ func runServer() error {
 	var apiServer *api.APIServer
 	if !noAPIFlag {
 		apiServer = api.NewAPIServer(apiPortFlag, isYonetici)
+		apiServer.SetVersion(version)
 
 		// The workspace manager opens the database of each workspace the same way
 		apiServer.SetMigrationsFS(migrationsFS)

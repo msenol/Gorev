@@ -29,6 +29,21 @@ type APIServer struct {
 	workspaceManager *WorkspaceManager     // Multi-workspace manager
 	wsHub            *ws.Hub               // WebSocket hub for real-time updates
 	clientTracker    *daemon.ClientTracker // Active client tracking for smart shutdown
+	version          string                // The version of the build, as gorev version prints it
+}
+
+// SetVersion names the version of the build in the answers of the server. A server
+// that was told none answers "dev" where it names its version
+func (s *APIServer) SetVersion(version string) {
+	s.version = version
+}
+
+// buildVersion is the version of the build, "dev" when the server was told none
+func (s *APIServer) buildVersion() string {
+	if s.version == "" {
+		return "dev"
+	}
+	return s.version
 }
 
 // SetMigrationsFS sets the embedded migrations filesystem for workspace manager
@@ -124,7 +139,7 @@ func (s *APIServer) setupRoutes() {
 		uptime := time.Since(serverStartTime)
 		return c.JSON(fiber.Map{
 			"status":  "healthy",
-			"version": "v0.16.1", // TODO: get from build variable
+			"version": s.buildVersion(),
 			"uptime":  uptime.Seconds(),
 			"time":    time.Now().Unix(),
 		})

@@ -84,6 +84,7 @@ func runDaemon(port string) error {
 
 	// Create API server (pure multi-workspace, no legacy single workspace)
 	apiServer := api.NewAPIServer(port, nil) // nil for legacy isYonetici
+	apiServer.SetVersion(version)
 
 	// Serve static files (Web UI)
 	if err := api.ServeStaticFiles(apiServer.App(), WebDistFS); err != nil {
