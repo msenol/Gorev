@@ -433,11 +433,11 @@ export class DragDropController implements vscode.TreeDragAndDropController<vsco
   }
 
   /**
-   * İki görev arasında bağımlılık oluşturur
+   * İki görev arasında bağımlılık oluşturur. Seçilen cümle hangi görevin
+   * diğerini beklediğini söyler; sunucu, yolundaki görevin `kaynak_id`'deki
+   * görevi beklemesini sağlar
    */
   private async createDependency(sourceTask: Gorev, targetTask: Gorev): Promise<void> {
-    // Circular dependency kontrolü yapılabilir
-
     const result = await vscode.window.showQuickPick(
       [
         {
@@ -473,16 +473,21 @@ export class DragDropController implements vscode.TreeDragAndDropController<vsco
       }
     );
 
-    if (result) {
-      await this.apiClient.addDependency(targetTask.id, {
-        kaynak_id: sourceTask.id,
-        baglanti_tipi: result.value,
-      });
-
-      vscode.window.showInformationMessage(
-        t('dragDrop.dependencyCreated', sourceTask.baslik, result.value, targetTask.baslik)
-      );
+    if (!result) {
+      return;
     }
+
+    // Only "depends on" makes the dragged task the one that waits; the
+    // other two leave the task it is dropped on waiting (a relation has
+    // no direction, so either way stores it)
+    const [waiting, doneFirst] =
+      result.value === 'depends_on' ? [sourceTask, targetTask] : [targetTask, sourceTask];
+    await this.apiClient.addDependency(waiting.id, {
+      kaynak_id: doneFirst.id,
+      baglanti_tipi: result.value,
+    });
+
+    vscode.window.showInformationMessage(result.description);
   }
 
   /**

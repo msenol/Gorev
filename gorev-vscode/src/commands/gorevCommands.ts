@@ -301,10 +301,11 @@ export function registerGorevCommands(
 
           if (!selectedTask) return;
 
-          // Use REST API to add dependency
+          // The task waits for the chosen one: the server makes the task of the
+          // route wait for `kaynak_id`
           await apiClient.addDependency(task.id, {
             kaynak_id: selectedTask.value,
-            baglanti_tipi: 'bagimli', // depends on
+            baglanti_tipi: 'depends_on',
           });
 
           vscode.window.showInformationMessage(t('success.dependencyAdded'));

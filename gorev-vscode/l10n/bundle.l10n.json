@@ -632,7 +632,6 @@
   "dragDrop.dependencyType.dependsOnDesc": "\"{0}\" depends on \"{1}\"",
   "dragDrop.dependencyType.relatedDesc": "\"{0}\" is related to \"{1}\"",
   "dragDrop.selectDependencyType": "Select dependency type",
-  "dragDrop.dependencyCreated": "✅ Dependency created: {0} {1} {2}",
   "testData.confirmSeed": "Test data will be created. Existing data will be preserved. Continue?",
   "testData.yesCreate": "Yes, Create",
   "testData.no": "No",

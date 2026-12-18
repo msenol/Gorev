@@ -389,7 +389,7 @@ suite('GorevCommands Test Suite', () => {
   });
 
   suite('adding a dependency', () => {
-    test('offers every other task and adds the chosen one as a dependency', async () => {
+    test('offers every other task and makes the task depend on the chosen one', async () => {
       mockAxios.onGet(/^\/tasks\?/).reply(200, {
         success: true,
         data: [TASK, OTHER_PROJECT_TASK, COMPLETED_TASK],
@@ -408,10 +408,10 @@ suite('GorevCommands Test Suite', () => {
         ['○ Other project', '✓ Done already']
       );
       assert.strictEqual(options.items[1].description, ENGLISH['status.completed']);
-      assert.deepStrictEqual(
-        TestHelper.sent(mockAxios, 'post', '/tasks/t1/dependencies').map(([, body]) => body),
-        [{ kaynak_id: 't4', baglanti_tipi: 'bagimli' }]
-      );
+      // The task is the route and the chosen task is the one it waits for
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'post'), [
+        ['/tasks/t1/dependencies', { kaynak_id: 't4', baglanti_tipi: 'depends_on' }],
+      ]);
       assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
         [ENGLISH['success.dependencyAdded']],
       ]);
