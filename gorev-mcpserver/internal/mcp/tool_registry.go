@@ -389,11 +389,11 @@ func (tr *ToolRegistry) registerAdvancedTools(lang string) {
 			Properties: map[string]interface{}{
 				"source_id": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TFieldID(lang, "task", "dependent"),
+					"description": i18n.TFieldID(lang, "task", "prerequisite"),
 				},
 				"target_id": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.T("common.fields.target_id", nil),
+					"description": i18n.TFieldID(lang, "task", "dependent"),
 				},
 				"connection_type": map[string]interface{}{
 					"type":        "string",
@@ -401,7 +401,7 @@ func (tr *ToolRegistry) registerAdvancedTools(lang string) {
 					"enum":        constants.GetValidDependencyTypes(),
 				},
 			},
-			Required: []string{"source_id", "target_id", "connection_type"},
+			Required: []string{"source_id", "target_id"},
 		},
 	}, tr.handlers.GorevBagimlilikEkle)
 

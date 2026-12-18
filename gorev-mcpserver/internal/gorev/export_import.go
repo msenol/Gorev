@@ -591,9 +591,11 @@ func (iy *IsYonetici) ImportData(ctx context.Context, options ImportOptions) (*I
 	// A dependency names two tasks of the file and an AI interaction names one: both
 	// are written once all of the tasks are in the workspace
 	if gorevHatasi == nil {
-		if err := iy.importDependencies(ctx, importData.Dependencies, plan); err != nil {
+		uyarilar, err := iy.importDependencies(ctx, importData.Dependencies, plan)
+		if err != nil {
 			result.Warnings = append(result.Warnings, mesaj("import.dependenciesFailed", err))
 		}
+		result.Warnings = append(result.Warnings, uyarilar...)
 		if err := iy.importAIContext(ctx, importData.AIContext, plan, olusturulan); err != nil {
 			result.Warnings = append(result.Warnings, mesaj("import.aiContextFailed", err))
 		}
@@ -1140,20 +1142,34 @@ func (iy *IsYonetici) importAIContext(ctx context.Context, interactions []*AIInt
 	return iy.veriYonetici.AIInteraksiyonlariEkle(ctx, yeni)
 }
 
-// importDependencies adds the dependencies between the tasks of the file, under the
-// IDs the tasks got in the workspace. A dependency that exists already is left as it
-// is, so that a file can be imported again.
-func (iy *IsYonetici) importDependencies(ctx context.Context, dependencies []*Baglanti, plan *importPlan) error {
+// importDependencies adds the dependencies between the tasks of the file, under the IDs
+// the tasks got in the workspace, the way a link made one by one is added. A dependency
+// that exists already is left as it is, so that a file can be imported again. One a task
+// cannot wait for, because it would wait for itself or for a task that waits for it, is
+// refused while the others are written: the first value holds a warning that names them
+func (iy *IsYonetici) importDependencies(ctx context.Context, dependencies []*Baglanti, plan *importPlan) ([]string, error) {
+	baglantilar := make([]*Baglanti, 0, len(dependencies))
 	for _, dep := range dependencies {
-		if err := iy.veriYonetici.BaglantiEkleYoksa(ctx, &Baglanti{
+		baglantilar = append(baglantilar, &Baglanti{
 			ID:             uuid.New().String(),
 			SourceID:       plan.tasks[dep.SourceID].id,
 			TargetID:       plan.tasks[dep.TargetID].id,
 			ConnectionType: dep.ConnectionType,
-		}); err != nil {
-			return err
-		}
+		})
 	}
 
-	return nil
+	reddedilen, err := iy.baglantilariEkle(ctx, baglantilar)
+	if err != nil || len(reddedilen) == 0 {
+		return nil, err
+	}
+
+	adlar := make([]string, 0, len(reddedilen))
+	for _, redd := range reddedilen {
+		adlar = append(adlar, redd.baglanti.SourceID+" → "+redd.baglanti.TargetID)
+	}
+
+	return []string{i18n.TWithLang(i18n.FromContext(ctx), "import.dependenciesRefused", map[string]interface{}{
+		"Count": len(reddedilen),
+		"Links": strings.Join(adlar, ", "),
+	})}, nil
 }

@@ -54,6 +54,7 @@
     "directTaskCreateDeprecated": "gorev_olustur is deprecated. Please use templateden_gorev_olustur tool.",
     "invalidQueryFormat": "invalid query format",
     "circularDependency": "circular dependency detected",
+    "taskCannotDependOnItself": "A task cannot depend on itself",
     "projectNotFoundId": "project not found: {{.Id}}",
     "invalidDateFormat": "invalid due date format (must be YYYY-MM-DD): {{.Error}}",
     "invalidStatus": "invalid status: {{.Status}}. Valid statuses: {{.ValidStatuses}}",
@@ -262,7 +263,6 @@
     "projectListFailed": "failed to list projects: {{.Error}}",
     "sourceTaskNotFound": "source task not found: {{.Error}}",
     "targetTaskNotFound": "target task not found: {{.Error}}",
-    "dependentTaskNotFound": "dependent task not found: {{.Error}}",
     "circularDependencyCheckFailed": "failed to check circular dependency: {{.Error}}",
     "taskSaveFromTemplateFailed": "failed to save task from template: {{.Error}}",
     "tagsCreateFromTemplateFailed": "failed to create tags from template: {{.Error}}",
@@ -303,7 +303,8 @@
     "projectCreated": "✓ Project created: {{.Name}} (ID: {{.Id}})",
     "taskEdited": "✓ Task edited: {{.Title}}",
     "taskDeleted": "✓ Task deleted: {{.Title}} (ID: {{.Id}})",
-    "dependencyAdded": "✓ Dependency added: {{.Source}} -> {{.Target}} ({{.Type}})",
+    "dependencyAdded": "✓ {{.Target}} now waits for {{.Source}} ({{.Type}})",
+    "relationAdded": "✓ {{.Source}} and {{.Target}} are linked ({{.Type}})",
     "subtaskCreated": "✓ Subtask created: {{.Title}} (ID: {{.Id}})",
     "taskMovedToRoot": "✓ Task moved to root level",
     "taskMovedToParent": "✓ Task moved to new parent task",
@@ -354,7 +355,8 @@
     "generalInfo": "## 📋 General Information",
     "taskDescription": "## 📝 Description",
     "dependencies": "## 🔗 Dependencies",
-    "waitingTasks": "### 📋 Tasks waiting for this task:",
+    "waitingTasks": "### 📋 Tasks this task waits for:",
+    "relatedTasks": "### 🔗 Related tasks:",
     "dependentTasks": "### 🎯 Tasks dependent on this task:",
     "subtasks": "### 🏗️ Subtasks",
     "summaryReport": "## Summary Report",
@@ -590,7 +592,6 @@
       "parent_id": "parent task's ID",
       "template_id": "template's ID",
       "source_id": "source task's ID",
-      "target_id": "target task's ID",
       "id_descriptions": {
         "task_simple": "Task ID",
         "task_unique": "Task's unique ID",
@@ -599,7 +600,8 @@
         "task_move": "Task ID to move",
         "task_new_parent": "New parent task's ID",
         "task_hierarchy": "Task ID to show hierarchy for",
-        "task_dependent": "Dependent task ID",
+        "task_dependent": "ID of the task that waits for the source",
+        "task_prerequisite": "ID of the task that has to be completed first",
         "task_delete": "Task's unique ID to delete",
         "project_unique": "Project's unique ID",
         "project_active": "Project ID to set as active"
@@ -639,7 +641,7 @@
         "batch": {
           "updates": "Update list. Each item should be in {id: string, updates: object} format",
           "query": "Natural language query",
-          "dependency_type": "Dependency type"
+          "dependency_type": "Type of the link: related and iliskili only say that the tasks have to do with each other, any other type makes the target wait for the source (default: depends_on)"
         }
       }
     },
@@ -800,7 +802,7 @@
       "gorev_altgorev_olustur": "Creates a subtask under an existing task. Subtask inherits the parent's project.",
       "gorev_ust_degistir": "Changes a task's parent or moves to root level.",
       "gorev_hiyerarsi_goster": "Shows a task's complete hierarchy. Displays parent tasks, subtasks and siblings in full tree structure.",
-      "gorev_bagimlilik_ekle": "Creates a dependency relationship between two tasks.",
+      "gorev_bagimlilik_ekle": "Links two tasks: the source task has to be completed before the target task can be started. A link of type related or iliskili only says that the tasks have to do with each other.",
       "ozet_goster": "Summary report showing system status. Includes total task counts, project statistics, priority distributions and recent activities.",
       "gorev_export": "Export tasks, projects and related data to file in JSON or CSV format. Used for backup and data sharing.",
       "gorev_import": "Import previously exported data back into the system. Offers conflict resolution and selective import options.",
@@ -940,6 +942,7 @@
     "tasksFailed": "The tasks could not be imported: {{.Error}}",
     "taskTagsFailed": "The task tags could not be imported: {{.Error}}",
     "dependenciesFailed": "The dependencies could not be imported: {{.Error}}",
+    "dependenciesRefused": "{{.Count}} dependencies of the file were not imported, because a task cannot wait for itself or for a task that waits for it: {{.Links}}",
     "aiContextFailed": "The AI context could not be imported: {{.Error}}"
   }
 }

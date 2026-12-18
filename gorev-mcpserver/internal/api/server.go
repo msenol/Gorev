@@ -287,11 +287,16 @@ func (s *APIServer) getTask(c *fiber.Ctx) error {
 		task.Subtasks = subtasks
 	}
 
-	// Load dependencies for the task (for VS Code extension task detail panel)
-	baglantilari, err := iy.VeriYonetici().BaglantilariGetir(ctx, id)
-	if err == nil && len(baglantilari) > 0 {
+	// Load the tasks that wait for this one (for VS Code extension task detail panel)
+	baglantilari, err := iy.VeriYonetici().BaglantilariGetir(ctx, task.ID)
+	if err == nil {
 		bagimliliklar := make([]gorev.Bagimlilik, 0, len(baglantilari))
 		for _, b := range baglantilari {
+			// They are the targets of the links that have it as their source, when the
+			// link holds them back: a relation holds nothing back
+			if b.SourceID != task.ID || !b.BekletirMi() {
+				continue
+			}
 			dep := gorev.Bagimlilik{
 				KaynakID:    b.SourceID,
 				HedefID:     b.TargetID,
@@ -304,7 +309,9 @@ func (s *APIServer) getTask(c *fiber.Ctx) error {
 			}
 			bagimliliklar = append(bagimliliklar, dep)
 		}
-		task.Bagimliliklar = bagimliliklar
+		if len(bagimliliklar) > 0 {
+			task.Bagimliliklar = bagimliliklar
+		}
 	}
 
 	return c.JSON(fiber.Map{
@@ -1070,7 +1077,7 @@ func (s *APIServer) addDependency(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "kaynak_id is required")
 	}
 	if req.BaglantiTipi == "" {
-		req.BaglantiTipi = "onceki" // default
+		req.BaglantiTipi = constants.DependencyTypeDependsOn
 	}
 
 	// Add dependency using business logic with workspace context
@@ -1083,8 +1090,10 @@ func (s *APIServer) addDependency(c *fiber.Ctx) error {
 	if err := taskNotFound(ctx, iy.VeriYonetici(), req.KaynakID); err != nil {
 		return err
 	}
+	// A task that would wait for itself, or for a task that waits for it, is the mistake
+	// of the caller: the error handler answers it with 400 and its message
 	if _, err := iy.GorevBagimlilikEkle(ctx, req.KaynakID, hedefID, req.BaglantiTipi); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to add dependency from %s to %s: %v", req.KaynakID, hedefID, err))
+		return err
 	}
 
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{

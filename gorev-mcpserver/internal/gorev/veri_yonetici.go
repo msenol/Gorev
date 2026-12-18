@@ -423,26 +423,31 @@ func (vy *VeriYonetici) GorevDetay(ctx context.Context, taskID string) (*Gorev, 
 	return vy.GorevGetir(ctx, taskID)
 }
 
-// GorevBagimlilikGetir retrieves task dependencies
+// GorevBagimlilikGetir lists the tasks a task waits for: the sources of the links that
+// have it as their target and hold it back. A relation holds nothing back.
 func (vy *VeriYonetici) GorevBagimlilikGetir(ctx context.Context, taskID string) ([]*Gorev, error) {
-	// Get all dependencies for the task
-	baglantilari, err := vy.BaglantilariGetir(ctx, taskID)
+	kosul, kosulArgs := engelleyenBaglantiKosulu()
+	sorgu := `SELECT ` + onekliGorevSutunlari("g.") + `
+		FROM baglantilar b
+		INNER JOIN gorevler g ON g.id = b.source_id
+		WHERE b.target_id = ? AND ` + kosul
+
+	rows, err := vy.db.Query(sorgu, append([]interface{}{taskID}, kosulArgs...)...)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("the tasks task %s waits for: %w", taskID, err)
 	}
+	defer releaseCursor(rows)
 
 	var bagimliGorevler []*Gorev
-	for _, baglanti := range baglantilari {
-		if baglanti.TargetID == taskID {
-			// This task depends on the source task
-			gorev, err := vy.GorevGetir(ctx, baglanti.SourceID)
-			if err == nil {
-				bagimliGorevler = append(bagimliGorevler, gorev)
-			}
+	for rows.Next() {
+		gorev, err := gorevTara(rows)
+		if err != nil {
+			return nil, err
 		}
+		bagimliGorevler = append(bagimliGorevler, gorev)
 	}
 
-	return bagimliGorevler, nil
+	return bagimliGorevler, rows.Err()
 }
 
 // AltGorevOlustur creates a subtask under a parent task
@@ -583,14 +588,32 @@ func (vy *VeriYonetici) GorevKaydet(ctx context.Context, gorev *Gorev) error {
 	return err
 }
 
-func (vy *VeriYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, error) {
-	sorgu := `SELECT id, title, description, status, priority, project_id, parent_id, created_at, updated_at, due_date
-	          FROM gorevler WHERE id = ?`
+// gorevSutunlari are the columns of a task, in the order gorevTara reads them
+const gorevSutunlari = "id, title, description, status, priority, project_id, parent_id, created_at, updated_at, due_date"
 
+// onekliGorevSutunlari names the columns of a task with the table in front of each, for a
+// query that joins gorevler with another table
+func onekliGorevSutunlari(onek string) string {
+	sutunlar := strings.Split(gorevSutunlari, ", ")
+	for i, sutun := range sutunlar {
+		sutunlar[i] = onek + sutun
+	}
+	return strings.Join(sutunlar, ", ")
+}
+
+// satirTara is what the row of a query of one task and the rows of a query of many have
+// in common
+type satirTara interface {
+	Scan(dest ...interface{}) error
+}
+
+// gorevTara reads the task from a row that holds gorevSutunlari. The tags and the name of
+// the project are not read here
+func gorevTara(satir satirTara) (*Gorev, error) {
 	gorev := &Gorev{}
 	var projeID, parentID sql.NullString
 
-	err := vy.db.QueryRow(sorgu, id).Scan(
+	if err := satir.Scan(
 		&gorev.ID,
 		&gorev.Title,
 		&gorev.Description,
@@ -601,18 +624,24 @@ func (vy *VeriYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, erro
 		&gorev.CreatedAt,
 		&gorev.UpdatedAt,
 		&gorev.DueDate,
-	)
-
-	if err != nil {
+	); err != nil {
 		return nil, err
 	}
 
 	if projeID.Valid {
 		gorev.ProjeID = projeID.String
 	}
-
 	if parentID.Valid {
 		gorev.ParentID = parentID.String
+	}
+
+	return gorev, nil
+}
+
+func (vy *VeriYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, error) {
+	gorev, err := gorevTara(vy.db.QueryRow(`SELECT `+gorevSutunlari+` FROM gorevler WHERE id = ?`, id))
+	if err != nil {
+		return nil, err
 	}
 
 	// Etiketleri getir
@@ -1196,8 +1225,19 @@ func (vy *VeriYonetici) BaglantiSil(ctx context.Context, kaynakID, hedefID strin
 }
 
 func (vy *VeriYonetici) BaglantilariGetir(ctx context.Context, gorevID string) ([]*Baglanti, error) {
-	sorgu := `SELECT id, source_id, target_id, connection_type FROM baglantilar WHERE source_id = ? OR target_id = ?`
-	rows, err := vy.db.Query(sorgu, gorevID, gorevID)
+	return vy.baglantilarSorgusu(`SELECT id, source_id, target_id, connection_type FROM baglantilar WHERE source_id = ? OR target_id = ?`, gorevID, gorevID)
+}
+
+// EngelleyenBaglantilar lists every link of the workspace that holds its target back: a
+// walk that looks for a circle follows them
+func (vy *VeriYonetici) EngelleyenBaglantilar(ctx context.Context) ([]*Baglanti, error) {
+	kosul, args := engelleyenBaglantiKosulu()
+	return vy.baglantilarSorgusu(`SELECT id, source_id, target_id, connection_type FROM baglantilar WHERE `+kosul, args...)
+}
+
+// baglantilarSorgusu runs a query of the columns of a link and reads its rows
+func (vy *VeriYonetici) baglantilarSorgusu(sorgu string, args ...interface{}) ([]*Baglanti, error) {
+	rows, err := vy.db.Query(sorgu, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -1211,10 +1251,7 @@ func (vy *VeriYonetici) BaglantilariGetir(ctx context.Context, gorevID string) (
 		}
 		baglantilar = append(baglantilar, b)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return baglantilar, nil
+	return baglantilar, rows.Err()
 }
 
 // AltGorevleriGetir belirtilen görevin doğrudan alt görevlerini getirir
@@ -1457,14 +1494,14 @@ func (vy *VeriYonetici) BulkBagimlilikSayilariGetir(gorevIDs []string) (map[stri
 		return make(map[string]int), nil
 	}
 
-	isaretler, args := degerListesi(gorevIDs)
+	isaretler, engelKosulu, args := sayilacakBaglantilar(gorevIDs)
 
 	sorgu := fmt.Sprintf(`
 		SELECT target_id, COUNT(*) as bagli_sayi
 		FROM baglantilar 
-		WHERE target_id IN (%s)
+		WHERE target_id IN (%s) AND %s
 		GROUP BY target_id
-	`, isaretler)
+	`, isaretler, engelKosulu)
 
 	rows, err := vy.db.Query(sorgu, args...)
 	if err != nil {
@@ -1494,15 +1531,15 @@ func (vy *VeriYonetici) BulkTamamlanmamiaBagimlilikSayilariGetir(gorevIDs []stri
 		return make(map[string]int), nil
 	}
 
-	isaretler, args := degerListesi(gorevIDs)
+	isaretler, engelKosulu, args := sayilacakBaglantilar(gorevIDs)
 
 	sorgu := fmt.Sprintf(`
 		SELECT b.target_id, COUNT(*) as tamamlanmamis_sayi
 		FROM baglantilar b
 		INNER JOIN gorevler g ON b.source_id = g.id
-		WHERE b.target_id IN (%s) AND g.status != 'tamamlandi'
+		WHERE b.target_id IN (%s) AND %s AND g.status != 'tamamlandi'
 		GROUP BY b.target_id
-	`, isaretler)
+	`, isaretler, engelKosulu)
 
 	rows, err := vy.db.Query(sorgu, args...)
 	if err != nil {
@@ -1532,15 +1569,15 @@ func (vy *VeriYonetici) BulkBuGoreveBagimliSayilariGetir(gorevIDs []string) (map
 		return make(map[string]int), nil
 	}
 
-	isaretler, args := degerListesi(gorevIDs)
+	isaretler, engelKosulu, args := sayilacakBaglantilar(gorevIDs)
 
 	// Bu göreve bağımlı olan görevleri say (bu görev kaynak olduğu bağlantılar)
 	sorgu := fmt.Sprintf(`
 		SELECT b.source_id, COUNT(*) as bagimli_sayi
 		FROM baglantilar b
-		WHERE b.source_id IN (%s)
+		WHERE b.source_id IN (%s) AND %s
 		GROUP BY b.source_id
-	`, isaretler)
+	`, isaretler, engelKosulu)
 
 	rows, err := vy.db.Query(sorgu, args...)
 	if err != nil {
@@ -1764,6 +1801,23 @@ func degerListesi(degerler []string) (string, []interface{}) {
 	}
 
 	return strings.Join(isaretler, ","), args
+}
+
+// sayilacakBaglantilar prepares what the three counts of a task's links share: the
+// question marks of the tasks, a condition and the arguments of the query. Only the
+// links that hold their target back are counted: a relation holds nothing back, so it
+// is no dependency.
+func sayilacakBaglantilar(gorevIDs []string) (isaretler, kosul string, args []interface{}) {
+	isaretler, gorevArgs := degerListesi(gorevIDs)
+	kosul, kosulArgs := engelleyenBaglantiKosulu()
+	return isaretler, kosul, append(gorevArgs, kosulArgs...)
+}
+
+// engelleyenBaglantiKosulu is the condition and the arguments that pick the links that
+// hold their target back: every link but a relation
+func engelleyenBaglantiKosulu() (string, []interface{}) {
+	iliskiler, args := degerListesi(constants.RelationDependencyTypes())
+	return "connection_type NOT IN (" + iliskiler + ")", args
 }
 
 // AILastInteractionGuncelle updates the last AI interaction timestamp for a task

@@ -1,0 +1,302 @@
+package gorev_test
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/msenol/gorev/internal/constants"
+	"github.com/msenol/gorev/internal/gorev"
+	"github.com/msenol/gorev/internal/i18n"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// The types a link had before the rule was written down, and the two that say that two
+// tasks only have to do with each other
+var (
+	engelleyenTipler = []string{"depends_on", "blocker", "onceki", "bagimli", "blocks"}
+	iliskiTipler     = constants.RelationDependencyTypes()
+)
+
+// baglantiAlani is a workspace with three pending tasks
+type baglantiAlani struct {
+	iy                *gorev.IsYonetici
+	vy                *gorev.VeriYonetici
+	onceki, orta, son *gorev.Gorev
+}
+
+func yeniBaglantiAlani(t *testing.T) baglantiAlani {
+	t.Helper()
+
+	ctx := context.Background()
+	alan := baglantiAlani{vy: newImportTestVeriYonetici(t)}
+	alan.iy = gorev.YeniIsYonetici(alan.vy)
+	proje := &gorev.Proje{ID: "baglanti-proje", Name: "Bağlantı Projesi", CreatedAt: time.Now(), UpdatedAt: time.Now()}
+	require.NoError(t, alan.vy.ProjeKaydet(ctx, proje))
+
+	now := time.Now()
+	alan.onceki = &gorev.Gorev{ID: "onceki", Title: "Önceki görev"}
+	alan.orta = &gorev.Gorev{ID: "orta", Title: "Orta görev"}
+	alan.son = &gorev.Gorev{ID: "son", Title: "Son görev"}
+	for _, task := range []*gorev.Gorev{alan.onceki, alan.orta, alan.son} {
+		task.Status = constants.TaskStatusPending
+		task.Priority = constants.PriorityMedium
+		task.ProjeID = proje.ID
+		task.CreatedAt = now
+		task.UpdatedAt = now
+		require.NoError(t, alan.vy.GorevKaydet(ctx, task))
+	}
+
+	return alan
+}
+
+func TestALinkHoldsItsTargetBackUntilItsSourceIsCompleted(t *testing.T) {
+	for _, tip := range engelleyenTipler {
+		t.Run(tip, func(t *testing.T) {
+			ctx := context.Background()
+			alan := yeniBaglantiAlani(t)
+
+			baglanti, err := alan.iy.GorevBagimlilikEkle(ctx, alan.onceki.ID, alan.orta.ID, tip)
+			require.NoError(t, err)
+			assert.Equal(t, alan.onceki.ID, baglanti.SourceID, "the task done first is the source")
+			assert.Equal(t, alan.orta.ID, baglanti.TargetID, "the task that waits is the target")
+
+			// What a task waits for is read the same way by the bulk status change and
+			// by the automatic state changes
+			beklenenGorevler, err := alan.vy.GorevBagimlilikGetir(ctx, alan.orta.ID)
+			require.NoError(t, err)
+			require.Len(t, beklenenGorevler, 1)
+			assert.Equal(t, alan.onceki.ID, beklenenGorevler[0].ID)
+
+			// The target waits for its source, the source waits for nothing
+			require.Error(t, alan.iy.GorevDurumGuncelle(ctx, alan.orta.ID, constants.TaskStatusInProgress))
+			require.NoError(t, alan.iy.GorevDurumGuncelle(ctx, alan.onceki.ID, constants.TaskStatusInProgress))
+
+			baslayabilir, beklenenler, err := alan.iy.GorevBagimliMi(ctx, alan.orta.ID)
+			require.NoError(t, err)
+			assert.False(t, baslayabilir)
+			assert.Equal(t, []string{alan.onceki.Title}, beklenenler)
+
+			// Once the source is completed the target is free
+			require.NoError(t, alan.iy.GorevDurumGuncelle(ctx, alan.onceki.ID, constants.TaskStatusCompleted))
+			baslayabilir, beklenenler, err = alan.iy.GorevBagimliMi(ctx, alan.orta.ID)
+			require.NoError(t, err)
+			assert.True(t, baslayabilir)
+			assert.Empty(t, beklenenler)
+			require.NoError(t, alan.iy.GorevDurumGuncelle(ctx, alan.orta.ID, constants.TaskStatusInProgress))
+		})
+	}
+}
+
+func TestARelationHoldsNothingBack(t *testing.T) {
+	for _, tip := range iliskiTipler {
+		t.Run(tip, func(t *testing.T) {
+			ctx := context.Background()
+			alan := yeniBaglantiAlani(t)
+
+			_, err := alan.iy.GorevBagimlilikEkle(ctx, alan.onceki.ID, alan.orta.ID, tip)
+			require.NoError(t, err)
+
+			// The relation is not a task either of them waits for
+			beklenenGorevler, err := alan.vy.GorevBagimlilikGetir(ctx, alan.orta.ID)
+			require.NoError(t, err)
+			assert.Empty(t, beklenenGorevler)
+
+			// Whichever end of the link a task is, it starts while the other is pending
+			require.NoError(t, alan.iy.GorevDurumGuncelle(ctx, alan.orta.ID, constants.TaskStatusInProgress))
+			require.NoError(t, alan.iy.GorevDurumGuncelle(ctx, alan.onceki.ID, constants.TaskStatusInProgress))
+
+			// The counts of a task name its dependencies, and a relation is none
+			bagimli, err := alan.vy.BulkBagimlilikSayilariGetir([]string{alan.onceki.ID, alan.orta.ID})
+			require.NoError(t, err)
+			assert.Empty(t, bagimli)
+			buGoreveBagimli, err := alan.vy.BulkBuGoreveBagimliSayilariGetir([]string{alan.onceki.ID, alan.orta.ID})
+			require.NoError(t, err)
+			assert.Empty(t, buGoreveBagimli)
+		})
+	}
+}
+
+func TestTheCountsOfATaskAreTheLinksThatHoldItBack(t *testing.T) {
+	ctx := context.Background()
+	alan := yeniBaglantiAlani(t)
+
+	// The middle task waits for the first and is waited for by the last; the first and
+	// the last only have to do with each other
+	_, err := alan.iy.GorevBagimlilikEkle(ctx, alan.onceki.ID, alan.orta.ID, constants.DependencyTypeDependsOn)
+	require.NoError(t, err)
+	_, err = alan.iy.GorevBagimlilikEkle(ctx, alan.orta.ID, alan.son.ID, "onceki")
+	require.NoError(t, err)
+	_, err = alan.iy.GorevBagimlilikEkle(ctx, alan.onceki.ID, alan.son.ID, constants.DependencyTypeRelated)
+	require.NoError(t, err)
+
+	tumIDler := []string{alan.onceki.ID, alan.orta.ID, alan.son.ID}
+	bagimli, err := alan.vy.BulkBagimlilikSayilariGetir(tumIDler)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]int{alan.orta.ID: 1, alan.son.ID: 1}, bagimli, "a task's dependencies are the links that have it as their target")
+
+	tamamlanmamis, err := alan.vy.BulkTamamlanmamiaBagimlilikSayilariGetir(tumIDler)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]int{alan.orta.ID: 1, alan.son.ID: 1}, tamamlanmamis)
+
+	buGoreveBagimli, err := alan.vy.BulkBuGoreveBagimliSayilariGetir(tumIDler)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]int{alan.onceki.ID: 1, alan.orta.ID: 1}, buGoreveBagimli, "the tasks waiting for a task are the targets of its links")
+}
+
+func TestATaskCannotWaitForItself(t *testing.T) {
+	for _, tip := range append(append([]string{}, engelleyenTipler...), iliskiTipler...) {
+		t.Run(tip, func(t *testing.T) {
+			alan := yeniBaglantiAlani(t)
+
+			_, err := alan.iy.GorevBagimlilikEkle(context.Background(), alan.onceki.ID, alan.onceki.ID, tip)
+			var invalid *gorev.InvalidInputError
+			require.ErrorAs(t, err, &invalid)
+			require.NotEmpty(t, invalid.Message)
+
+			baglantilar, err := alan.vy.BaglantilariGetir(context.Background(), alan.onceki.ID)
+			require.NoError(t, err)
+			assert.Empty(t, baglantilar)
+		})
+	}
+}
+
+func TestALinkTheWorkspaceHoldsAlreadyIsLeftAsItIs(t *testing.T) {
+	ctx := context.Background()
+	alan := yeniBaglantiAlani(t)
+
+	for range 2 {
+		_, err := alan.iy.GorevBagimlilikEkle(ctx, alan.onceki.ID, alan.orta.ID, constants.DependencyTypeDependsOn)
+		require.NoError(t, err)
+	}
+	// The same two tasks with another type are another link
+	_, err := alan.iy.GorevBagimlilikEkle(ctx, alan.onceki.ID, alan.orta.ID, constants.DependencyTypeRelated)
+	require.NoError(t, err)
+
+	baglantilar, err := alan.vy.BaglantilariGetir(ctx, alan.orta.ID)
+	require.NoError(t, err)
+	assert.Len(t, baglantilar, 2, "a dependency is not doubled")
+
+	bagimli, err := alan.vy.BulkBagimlilikSayilariGetir([]string{alan.orta.ID})
+	require.NoError(t, err)
+	assert.Equal(t, map[string]int{alan.orta.ID: 1}, bagimli)
+}
+
+func TestALinkCannotCloseACircle(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("of two tasks", func(t *testing.T) {
+		for _, tip := range engelleyenTipler {
+			t.Run(tip, func(t *testing.T) {
+				alan := yeniBaglantiAlani(t)
+				_, err := alan.iy.GorevBagimlilikEkle(ctx, alan.onceki.ID, alan.orta.ID, tip)
+				require.NoError(t, err)
+
+				_, err = alan.iy.GorevBagimlilikEkle(ctx, alan.orta.ID, alan.onceki.ID, tip)
+				var invalid *gorev.InvalidInputError
+				require.ErrorAs(t, err, &invalid)
+			})
+		}
+	})
+
+	t.Run("of three tasks, whatever type each link has", func(t *testing.T) {
+		alan := yeniBaglantiAlani(t)
+		for _, baglanti := range [][3]string{{alan.onceki.ID, alan.orta.ID, "bagimli"}, {alan.orta.ID, alan.son.ID, "depends_on"}} {
+			_, err := alan.iy.GorevBagimlilikEkle(ctx, baglanti[0], baglanti[1], baglanti[2])
+			require.NoError(t, err)
+		}
+
+		_, err := alan.iy.GorevBagimlilikEkle(ctx, alan.son.ID, alan.onceki.ID, "onceki")
+		var invalid *gorev.InvalidInputError
+		require.ErrorAs(t, err, &invalid)
+	})
+
+	t.Run("a circle is not followed through a relation", func(t *testing.T) {
+		alan := yeniBaglantiAlani(t)
+		for _, baglanti := range [][3]string{{alan.onceki.ID, alan.orta.ID, constants.DependencyTypeRelated}, {alan.orta.ID, alan.son.ID, constants.DependencyTypeDependsOn}} {
+			_, err := alan.iy.GorevBagimlilikEkle(ctx, baglanti[0], baglanti[1], baglanti[2])
+			require.NoError(t, err)
+		}
+
+		// The last task does not wait for the first one through the relation, so the
+		// link back closes nothing
+		_, err := alan.iy.GorevBagimlilikEkle(ctx, alan.son.ID, alan.onceki.ID, constants.DependencyTypeDependsOn)
+		require.NoError(t, err)
+	})
+
+	t.Run("a relation closes nothing", func(t *testing.T) {
+		for _, tip := range iliskiTipler {
+			t.Run(tip, func(t *testing.T) {
+				alan := yeniBaglantiAlani(t)
+				_, err := alan.iy.GorevBagimlilikEkle(ctx, alan.onceki.ID, alan.orta.ID, tip)
+				require.NoError(t, err)
+
+				_, err = alan.iy.GorevBagimlilikEkle(ctx, alan.orta.ID, alan.onceki.ID, tip)
+				require.NoError(t, err)
+			})
+		}
+	})
+}
+
+// TestAnImportRefusesTheLinksATaskCannotWaitFor checks that the links of a file go
+// through the checks of a link made one by one: one that would make a task wait for itself
+// or for a task that waits for it is refused, the others are written and the result
+// names the refused ones
+func TestAnImportRefusesTheLinksATaskCannotWaitFor(t *testing.T) {
+	_ = i18n.Initialize()
+
+	ctx := context.Background()
+	alan := yeniBaglantiAlani(t)
+
+	// The workspace holds a link from its middle task to its last one, which the file
+	// holds too under its own ID
+	_, err := alan.iy.GorevBagimlilikEkle(ctx, alan.orta.ID, alan.son.ID, constants.DependencyTypeDependsOn)
+	require.NoError(t, err)
+
+	file := filepath.Join(t.TempDir(), "links.json")
+	writeExportFile(t, file, &gorev.ExportFormat{
+		Version: "v0.18.0",
+		Tasks: []*gorev.Gorev{
+			{ID: "a", Title: "Dosyadaki ilk görev", Status: constants.TaskStatusPending, Priority: constants.PriorityMedium},
+			{ID: alan.son.ID, Title: "Son görev", Status: constants.TaskStatusPending, Priority: constants.PriorityMedium},
+			{ID: "d", Title: "Dosyadaki son görev", Status: constants.TaskStatusPending, Priority: constants.PriorityMedium},
+		},
+		Dependencies: []*gorev.Baglanti{
+			{ID: "l1", SourceID: "a", TargetID: alan.son.ID, ConnectionType: constants.DependencyTypeDependsOn},
+			// The last task waits for the middle one, which would wait for it: a circle
+			{ID: "l2", SourceID: alan.son.ID, TargetID: "a", ConnectionType: "blocker"},
+			{ID: "l3", SourceID: "d", TargetID: "d", ConnectionType: "depends_on"},
+			{ID: "l4", SourceID: "d", TargetID: alan.son.ID, ConnectionType: "onceki"},
+			{ID: "l5", SourceID: "a", TargetID: "d", ConnectionType: constants.DependencyTypeRelated},
+			{ID: "l6", SourceID: "d", TargetID: "a", ConnectionType: constants.DependencyTypeRelated},
+		},
+	})
+
+	options := gorev.DefaultImportOptions(file)
+	options.PreserveIDs = true
+	result, err := alan.iy.ImportData(ctx, options)
+	require.NoError(t, err)
+	require.True(t, result.Success, result.Errors)
+
+	require.Len(t, result.Warnings, 1)
+	assert.Contains(t, result.Warnings[0], alan.son.ID+" → a")
+	assert.Contains(t, result.Warnings[0], "d → d")
+
+	baglantilar, err := alan.vy.BaglantilariGetir(ctx, alan.son.ID)
+	require.NoError(t, err)
+	require.Len(t, baglantilar, 3, "the two refused links are not in the workspace")
+
+	// The last task of the workspace waits for its middle task, for the first task of the
+	// file and for the last one, whose link comes after the refused ones and is written
+	// all the same. The first task of the file waits for nothing
+	baslayabilir, bekleyenler, err := alan.iy.GorevBagimliMi(ctx, alan.son.ID)
+	require.NoError(t, err)
+	assert.False(t, baslayabilir)
+	assert.ElementsMatch(t, []string{alan.orta.Title, "Dosyadaki ilk görev", "Dosyadaki son görev"}, bekleyenler)
+
+	baslayabilir, _, err = alan.iy.GorevBagimliMi(ctx, "a")
+	require.NoError(t, err)
+	assert.True(t, baslayabilir)
+}

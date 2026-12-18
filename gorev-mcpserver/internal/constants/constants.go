@@ -27,13 +27,20 @@ const (
 	PriorityHigh = "yuksek"
 )
 
-// Dependency type constants
+// Dependency type constants. The direction of a link is the same for every type: the
+// source task is done first and the target task waits for it. What a type says is
+// whether the link holds its target back (IsRelationDependency).
 const (
-	// DependencyTypeBlocker represents a blocking dependency
-	DependencyTypeBlocker = "blocker"
-
-	// DependencyTypeDependsOn represents a depends-on dependency
+	// DependencyTypeDependsOn is the type of a link that holds its target back
 	DependencyTypeDependsOn = "depends_on"
+
+	// DependencyTypeRelated is the type of a link between two tasks that only have to
+	// do with each other. DependencyTypeIliskili is the same type under its Turkish name
+	DependencyTypeRelated  = "related"
+	DependencyTypeIliskili = "iliskili"
+
+	// DependencyTypeBlocker is the type the MCP tool answered under its first name
+	DependencyTypeBlocker = "blocker"
 )
 
 // Common task limits and defaults
@@ -229,11 +236,31 @@ func GetValidPriorities() []string {
 	}
 }
 
-// GetValidDependencyTypes returns all valid dependency type values
+// RelationDependencyTypes lists the types of a link that holds nothing back
+func RelationDependencyTypes() []string {
+	return []string{DependencyTypeRelated, DependencyTypeIliskili}
+}
+
+// IsRelationDependency says whether a link of the type holds nothing back. A link of
+// any other type holds its target back until its source is completed: depends_on and
+// blocker, and onceki, bagimli and blocks, which were written before this rule
+func IsRelationDependency(dependencyType string) bool {
+	for _, relationType := range RelationDependencyTypes() {
+		if dependencyType == relationType {
+			return true
+		}
+	}
+	return false
+}
+
+// GetValidDependencyTypes lists the types a new link can be given: the one that holds
+// its target back, the ones that do not, and the one the MCP tool answered first
 func GetValidDependencyTypes() []string {
 	return []string{
-		DependencyTypeBlocker,
 		DependencyTypeDependsOn,
+		DependencyTypeRelated,
+		DependencyTypeIliskili,
+		DependencyTypeBlocker,
 	}
 }
 
@@ -251,16 +278,6 @@ func IsValidTaskStatus(status string) bool {
 func IsValidPriority(priority string) bool {
 	for _, validPriority := range GetValidPriorities() {
 		if priority == validPriority {
-			return true
-		}
-	}
-	return false
-}
-
-// IsValidDependencyType checks if a given dependency type is valid
-func IsValidDependencyType(depType string) bool {
-	for _, validType := range GetValidDependencyTypes() {
-		if depType == validType {
 			return true
 		}
 	}

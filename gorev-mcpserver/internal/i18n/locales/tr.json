@@ -59,6 +59,7 @@
     "tagQueryFailed": "etiket sorgulanamadı '{{.Tag}}': {{.Error}}",
     "taskTagAddFailed": "görev etiketi eklenemedi '{{.Tag}}': {{.Error}}",
     "circularDependency": "dairesel bağımlılık tespit edildi",
+    "taskCannotDependOnItself": "Bir görev kendine bağımlı olamaz",
     "projectNotFoundId": "proje bulunamadı: {{.Id}}",
     "activeProjectSetFailed": "aktif proje ayarlanamadı: {{.Error}}",
     "activeProjectRemoveFailed": "aktif proje kaldırılamadı: {{.Error}}",
@@ -262,7 +263,6 @@
     "projectListFailed": "projeler listelenemedi: {{.Error}}",
     "sourceTaskNotFound": "kaynak görev bulunamadı: {{.Error}}",
     "targetTaskNotFound": "hedef görev bulunamadı: {{.Error}}",
-    "dependentTaskNotFound": "bağımlı görev bulunamadı: {{.Error}}",
     "circularDependencyCheckFailed": "dairesel bağımlılık kontrol edilemedi: {{.Error}}",
     "taskSaveFromTemplateFailed": "template'den görev kaydedilemedi: {{.Error}}",
     "tagsCreateFromTemplateFailed": "template'den etiketler oluşturulamadı: {{.Error}}",
@@ -303,7 +303,8 @@
     "projectCreated": "✓ Proje oluşturuldu: {{.Name}} (ID: {{.Id}})",
     "taskEdited": "✓ Görev düzenlendi: {{.Title}}",
     "taskDeleted": "✓ Görev silindi: {{.Title}} (ID: {{.Id}})",
-    "dependencyAdded": "✓ Bağımlılık eklendi: {{.Source}} -> {{.Target}} ({{.Type}})",
+    "dependencyAdded": "✓ {{.Target}} artık {{.Source}} için bekliyor ({{.Type}})",
+    "relationAdded": "✓ {{.Source}} ile {{.Target}} bağlandı ({{.Type}})",
     "subtaskCreated": "✓ Alt görev oluşturuldu: {{.Title}} (ID: {{.Id}})",
     "taskMovedToRoot": "✓ Görev kök seviyeye taşındı",
     "taskMovedToParent": "✓ Görev yeni üst göreve taşındı",
@@ -354,6 +355,7 @@
     "taskDescription": "## 📝 Açıklama",
     "dependencies": "## 🔗 Bağımlılıklar",
     "waitingTasks": "### 📋 Bu görev için beklenen görevler:",
+    "relatedTasks": "### 🔗 İlişkili görevler:",
     "dependentTasks": "### 🎯 Bu göreve bağımlı görevler:",
     "subtasks": "### 🏗️ Alt Görevler",
     "summaryReport": "## Özet Rapor",
@@ -596,7 +598,6 @@
       "parent_id": "üst görevin ID'si",
       "template_id": "template'in ID'si",
       "source_id": "kaynak görevin ID'si",
-      "target_id": "hedef görevin ID'si",
       "id_descriptions": {
         "task_simple": "Görevin ID'si",
         "task_unique": "Görevin benzersiz ID'si",
@@ -605,7 +606,8 @@
         "task_move": "Taşınacak görevin ID'si",
         "task_new_parent": "Yeni üst görevin ID'si",
         "task_hierarchy": "Hiyerarşisi gösterilecek görevin ID'si",
-        "task_dependent": "Bağımlı olan görevin ID'si",
+        "task_dependent": "Kaynağı bekleyen görevin ID'si",
+        "task_prerequisite": "Önce tamamlanması gereken görevin ID'si",
         "task_delete": "Silinecek görevin benzersiz ID'si",
         "project_unique": "Projenin benzersiz ID'si",
         "project_active": "Aktif yapılacak projenin ID'si"
@@ -645,7 +647,7 @@
         "batch": {
           "updates": "Güncelleme listesi. Her öğe {id: string, updates: object} formatında olmalı",
           "query": "Doğal dil sorgusu",
-          "dependency_type": "Bağımlılık türü"
+          "dependency_type": "Bağlantının türü: related ve iliskili yalnız görevlerin ilgili olduğunu söyler, başka her tür hedefin kaynağı beklemesine yol açar (varsayılan: depends_on)"
         }
       }
     },
@@ -806,7 +808,7 @@
       "gorev_altgorev_olustur": "Mevcut bir görev altında alt görev oluşturur. Alt görev üst görevin projesini devralır.",
       "gorev_ust_degistir": "Bir görevin üst görevini değiştirir veya kök seviyeye taşır.",
       "gorev_hiyerarsi_goster": "Bir görevin tüm hiyerarşisini gösterir. Üst görevler, alt görevler ve komşu görevler dahil tam ağaç yapısını görüntüler.",
-      "gorev_bagimlilik_ekle": "İki görev arasında bağımlılık ilişkisi kurar.",
+      "gorev_bagimlilik_ekle": "İki görevi bağlar: kaynak görev, hedef görev başlatılmadan önce tamamlanmalıdır. related veya iliskili türünde bir bağlantı yalnız görevlerin ilgili olduğunu söyler.",
       "ozet_goster": "Sistemin genel durumunu gösteren özet rapor. Toplam görev sayıları, proje istatistikleri, öncelik dağılımları ve son aktiviteleri içerir.",
       "gorev_export": "Görevleri, projeleri ve ilişkili verileri JSON veya CSV formatında dosyaya dışa aktarır. Yedekleme ve veri paylaşımı için kullanılır.",
       "gorev_import": "Daha önce dışa aktarılmış verileri sisteme geri aktarır. Çakışma çözümü ve seçici içe aktarma seçenekleri sunar.",
@@ -946,6 +948,7 @@
     "tasksFailed": "Görevler içe aktarılamadı: {{.Error}}",
     "taskTagsFailed": "Görev etiketleri içe aktarılamadı: {{.Error}}",
     "dependenciesFailed": "Bağımlılıklar içe aktarılamadı: {{.Error}}",
+    "dependenciesRefused": "Dosyadaki {{.Count}} bağımlılık alınmadı, çünkü bir görev kendisi için ya da kendisini bekleyen bir görev için bekleyemez: {{.Links}}",
     "aiContextFailed": "AI bağlamı içe aktarılamadı: {{.Error}}"
   }
 }

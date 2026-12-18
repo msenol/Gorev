@@ -95,6 +95,30 @@ func (iy *IsYonetici) GorevOlustur(ctx context.Context, baslik, aciklama, onceli
 	return gorev, nil
 }
 
+// bagimlilikSayilariniIsaretle fills the three counts of links of every task with three
+// queries: the tasks it waits for, how many of them are not completed, and the tasks
+// waiting for it. Only the links that hold a task back are counted. A count that fails
+// leaves zeros.
+func bagimlilikSayilariniIsaretle(vy VeriYoneticiInterface, gorevler []*Gorev) {
+	if len(gorevler) == 0 {
+		return
+	}
+
+	gorevIDs := make([]string, len(gorevler))
+	for i, gorev := range gorevler {
+		gorevIDs[i] = gorev.ID
+	}
+	bagimliSayilari, _ := vy.BulkBagimlilikSayilariGetir(gorevIDs)
+	tamamlanmamisSayilari, _ := vy.BulkTamamlanmamiaBagimlilikSayilariGetir(gorevIDs)
+	buGoreveBagimliSayilari, _ := vy.BulkBuGoreveBagimliSayilariGetir(gorevIDs)
+
+	for _, gorev := range gorevler {
+		gorev.DependencyCount = bagimliSayilari[gorev.ID]
+		gorev.UncompletedDependencyCount = tamamlanmamisSayilari[gorev.ID]
+		gorev.DependentOnThisCount = buGoreveBagimliSayilari[gorev.ID]
+	}
+}
+
 func (iy *IsYonetici) GorevListele(ctx context.Context, filters map[string]interface{}) ([]*Gorev, error) {
 	// Add workspace filter for centralized mode
 	filters = iy.addWorkspaceFilter(filters)
@@ -104,51 +128,13 @@ func (iy *IsYonetici) GorevListele(ctx context.Context, filters map[string]inter
 		return nil, err
 	}
 
-	// Performans optimizasyonu: Tüm görevlerin ID'lerini topla
 	if len(gorevler) == 0 {
 		return gorevler, nil
 	}
 
-	gorevIDs := make([]string, len(gorevler))
-	for i, gorev := range gorevler {
-		gorevIDs[i] = gorev.ID
-	}
+	bagimlilikSayilariniIsaretle(iy.veriYonetici, gorevler)
 
-	// Tek sorguda tüm görevlerin bağımlılık sayılarını hesapla (N+1 sorgu problemi çözüldü)
-	bagimliSayilari, err := iy.veriYonetici.BulkBagimlilikSayilariGetir(gorevIDs)
-	if err != nil {
-		// Hata durumunda bile devam et, sadece bağımlılık sayıları 0 olarak kalır
-		bagimliSayilari = make(map[string]int)
-	}
-
-	// Tek sorguda tüm görevlerin tamamlanmamış bağımlılık sayılarını hesapla
-	tamamlanmamisSayilari, err := iy.veriYonetici.BulkTamamlanmamiaBagimlilikSayilariGetir(gorevIDs)
-	if err != nil {
-		// Hata durumunda bile devam et, sadece tamamlanmamış bağımlılık sayıları 0 olarak kalır
-		tamamlanmamisSayilari = make(map[string]int)
-	}
-
-	// Bu göreve bağımlı olanları hesaplamak için bulk query kullan
-	buGoreveBagimliSayilari, err := iy.veriYonetici.BulkBuGoreveBagimliSayilariGetir(gorevIDs)
-	if err != nil {
-		// Hata durumunda bile devam et, sadece bağımlı sayıları 0 olarak kalır
-		buGoreveBagimliSayilari = make(map[string]int)
-	}
-
-	// Her görev için hesaplanan değerleri ata
 	for _, gorev := range gorevler {
-		if count, exists := bagimliSayilari[gorev.ID]; exists {
-			gorev.DependencyCount = count
-		}
-
-		if count, exists := tamamlanmamisSayilari[gorev.ID]; exists {
-			gorev.UncompletedDependencyCount = count
-		}
-
-		if count, exists := buGoreveBagimliSayilari[gorev.ID]; exists {
-			gorev.DependentOnThisCount = count
-		}
-
 		// Alt görevleri getir (parent_id null olan görevler için)
 		if gorev.ParentID == "" {
 			altGorevler, err := iy.veriYonetici.AltGorevleriGetir(ctx, gorev.ID)
@@ -182,7 +168,7 @@ func (iy *IsYonetici) GorevDurumGuncelle(ctx context.Context, id, durum string) 
 
 	// Eğer görev "devam_ediyor" durumuna geçiyorsa, bağımlılıkları kontrol et
 	if durum == constants.TaskStatusInProgress && gorev.Status == constants.TaskStatusPending {
-		bagimli, tamamlanmamislar, err := iy.GorevBagimliMi(ctx, id)
+		bagimli, tamamlanmamislar, err := iy.GorevBagimliMi(ctx, gorev.ID)
 		if err != nil {
 			return errors.New(i18n.TCheckFailed(i18n.FromContext(ctx), "dependency", err))
 		}
@@ -318,40 +304,8 @@ func (iy *IsYonetici) ProjeGorevleri(ctx context.Context, projeID string) ([]*Go
 		return nil, err
 	}
 
-	// Her görev için bağımlılık sayılarını hesapla
-	for _, gorev := range gorevler {
-		// Bu görevin bağımlılıklarını al (bu görev başka görevlere bağımlı)
-		baglantilar, err := iy.veriYonetici.BaglantilariGetir(ctx, gorev.ID)
-		if err == nil && len(baglantilar) > 0 {
-			gorev.DependencyCount = len(baglantilar)
-
-			// Tamamlanmamış bağımlılıkları say
-			tamamlanmamisSayisi := 0
-			for _, baglanti := range baglantilar {
-				hedefGorev, err := iy.veriYonetici.GorevGetir(ctx, baglanti.TargetID)
-				if err == nil && hedefGorev.Status != constants.TaskStatusCompleted {
-					tamamlanmamisSayisi++
-				}
-			}
-			gorev.UncompletedDependencyCount = tamamlanmamisSayisi
-		}
-
-		// Bu göreve bağımlı olan görevleri bul
-		buGoreveBagimliSayisi := 0
-		tumGorevler, _ := iy.veriYonetici.GorevleriGetir(ctx, "", "", "")
-		for _, digerGorev := range tumGorevler {
-			digerBaglantilar, err := iy.veriYonetici.BaglantilariGetir(ctx, digerGorev.ID)
-			if err == nil {
-				for _, baglanti := range digerBaglantilar {
-					if baglanti.TargetID == gorev.ID {
-						buGoreveBagimliSayisi++
-						break
-					}
-				}
-			}
-		}
-		gorev.DependentOnThisCount = buGoreveBagimliSayisi
-	}
+	// The same three counts of links as in every other list of tasks
+	bagimlilikSayilariniIsaretle(iy.veriYonetici, gorevler)
 
 	return gorevler, nil
 }
@@ -422,57 +376,144 @@ func (iy *IsYonetici) OzetAl(ctx context.Context) (*Ozet, error) {
 	return ozet, nil
 }
 
+// GorevBagimlilikEkle links two tasks: the source task (kaynakID) is done first and the
+// target task (hedefID) waits for it when the type of the link holds it back. A link
+// the workspace holds already is left as it is. A task cannot wait for itself, nor for
+// a task that waits for it: such a link would close a circle in which no task could be
+// started.
 func (iy *IsYonetici) GorevBagimlilikEkle(ctx context.Context, kaynakID, hedefID, baglantiTipi string) (*Baglanti, error) {
-	// Görevlerin var olup olmadığını kontrol et
-	_, err := iy.veriYonetici.GorevGetir(ctx, kaynakID)
+	kaynakGorev, err := iy.veriYonetici.GorevGetir(ctx, kaynakID)
 	if err != nil {
 		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.sourceTaskNotFound", map[string]interface{}{"Error": err}))
 	}
-	_, err = iy.veriYonetici.GorevGetir(ctx, hedefID)
+	hedefGorev, err := iy.veriYonetici.GorevGetir(ctx, hedefID)
 	if err != nil {
 		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.targetTaskNotFound", map[string]interface{}{"Error": err}))
 	}
 
 	baglanti := &Baglanti{
 		ID:             uuid.New().String(),
-		SourceID:       kaynakID,
-		TargetID:       hedefID,
+		SourceID:       kaynakGorev.ID,
+		TargetID:       hedefGorev.ID,
 		ConnectionType: baglantiTipi,
 	}
 
-	if err := iy.veriYonetici.BaglantiEkle(ctx, baglanti); err != nil {
-		return nil, errors.New(i18n.TAddFailed(i18n.FromContext(ctx), "link", err))
+	reddedilen, err := iy.baglantilariEkle(ctx, []*Baglanti{baglanti})
+	if err != nil {
+		return nil, err
+	}
+	if len(reddedilen) > 0 {
+		return nil, reddedilen[0].hata
 	}
 
 	return baglanti, nil
+}
+
+// baglantiGrafigi holds every link of the workspace that holds its target back, by the
+// task that is done first: the values of a key are the tasks that wait for it
+type baglantiGrafigi map[string][]string
+
+// beklerMi says whether the target task waits for the source task, directly or through
+// other tasks
+func (grafik baglantiGrafigi) beklerMi(hedefID, kaynakID string) bool {
+	gorulen := map[string]bool{hedefID: true}
+	sira := []string{hedefID}
+	for len(sira) > 0 {
+		id := sira[0]
+		sira = sira[1:]
+		for _, bekleyen := range grafik[id] {
+			if gorulen[bekleyen] {
+				continue
+			}
+			if bekleyen == kaynakID {
+				return true
+			}
+			gorulen[bekleyen] = true
+			sira = append(sira, bekleyen)
+		}
+	}
+
+	return false
+}
+
+// baglantiReddi is a link that was not written, and the mistake of the caller it refuses
+type baglantiReddi struct {
+	baglanti *Baglanti
+	hata     error
+}
+
+// baglantilariEkle writes links in the order given, each with the checks a link has to
+// pass: a task cannot wait for itself, nor for a task that waits for it. A link the
+// workspace holds already is left as it is. The first value holds the links that were
+// refused, so that the others are written all the same. A link that fails to be written
+// ends the step with its error
+func (iy *IsYonetici) baglantilariEkle(ctx context.Context, baglantilar []*Baglanti) ([]baglantiReddi, error) {
+	// The links that hold their target back are read once, when the first such link needs them
+	var grafik baglantiGrafigi
+
+	var reddedilen []baglantiReddi
+	for _, baglanti := range baglantilar {
+		if baglanti.SourceID == baglanti.TargetID {
+			reddedilen = append(reddedilen, baglantiReddi{baglanti, invalidInput(ctx, "error.taskCannotDependOnItself", nil)})
+			continue
+		}
+
+		engelliyor := baglanti.BekletirMi()
+		if engelliyor {
+			if grafik == nil {
+				var err error
+				if grafik, err = iy.baglantiGrafigiYukle(ctx); err != nil {
+					return nil, err
+				}
+			}
+			if grafik.beklerMi(baglanti.TargetID, baglanti.SourceID) {
+				reddedilen = append(reddedilen, baglantiReddi{baglanti, invalidInput(ctx, "error.circularDependency", nil)})
+				continue
+			}
+		}
+
+		if err := iy.veriYonetici.BaglantiEkleYoksa(ctx, baglanti); err != nil {
+			return nil, err
+		}
+		if engelliyor {
+			grafik[baglanti.SourceID] = append(grafik[baglanti.SourceID], baglanti.TargetID)
+		}
+	}
+
+	return reddedilen, nil
+}
+
+func (iy *IsYonetici) baglantiGrafigiYukle(ctx context.Context) (baglantiGrafigi, error) {
+	baglantilar, err := iy.veriYonetici.EngelleyenBaglantilar(ctx)
+	if err != nil {
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.dependencyFetchFailed", map[string]interface{}{"Error": err}))
+	}
+
+	grafik := make(baglantiGrafigi, len(baglantilar))
+	for _, baglanti := range baglantilar {
+		grafik[baglanti.SourceID] = append(grafik[baglanti.SourceID], baglanti.TargetID)
+	}
+
+	return grafik, nil
 }
 
 func (iy *IsYonetici) GorevBaglantilariGetir(ctx context.Context, gorevID string) ([]*Baglanti, error) {
 	return iy.veriYonetici.BaglantilariGetir(ctx, gorevID)
 }
 
-// GorevBagimliMi görevi başlatmak için tüm bağımlılıkların tamamlanıp tamamlanmadığını kontrol eder
+// GorevBagimliMi says whether a task can be started: every task it waits for is completed.
+// The second value lists the ones that are not. A link whose source task is gone is not
+// waited for.
 func (iy *IsYonetici) GorevBagimliMi(ctx context.Context, gorevID string) (bool, []string, error) {
-	baglantilar, err := iy.veriYonetici.BaglantilariGetir(ctx, gorevID)
+	bagimlilar, err := iy.veriYonetici.GorevBagimlilikGetir(ctx, gorevID)
 	if err != nil {
 		return false, nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.dependencyFetchFailed", map[string]interface{}{"Error": err}))
 	}
 
 	var tamamlanmamisBagimliliklar []string
-
-	for _, baglanti := range baglantilar {
-		// Bu görev hedef konumundaysa ve bağlantı tipi "onceki" ise
-		if baglanti.TargetID == gorevID && baglanti.ConnectionType == "onceki" {
-			// Kaynak görevin durumunu kontrol et
-			kaynakGorev, err := iy.veriYonetici.GorevGetir(ctx, baglanti.SourceID)
-			if err != nil {
-				return false, nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.dependentTaskNotFound", map[string]interface{}{"Error": err}))
-			}
-
-			// Eğer bağımlı görev tamamlanmamışsa
-			if kaynakGorev.Status != constants.TaskStatusCompleted {
-				tamamlanmamisBagimliliklar = append(tamamlanmamisBagimliliklar, kaynakGorev.Title)
-			}
+	for _, bagimli := range bagimlilar {
+		if bagimli.Status != constants.TaskStatusCompleted {
+			tamamlanmamisBagimliliklar = append(tamamlanmamisBagimliliklar, bagimli.Title)
 		}
 	}
 

@@ -25,6 +25,18 @@ func (pv *ParameterValidator) SetLanguage(lang string) {
 	pv.lang = lang
 }
 
+// FirstStringParam gives the text of the first of the names the parameters hold. A
+// tool takes a parameter under the name of its schema and, for the callers of the
+// reference, under its Turkish name as well
+func FirstStringParam(params map[string]interface{}, names ...string) string {
+	for _, name := range names {
+		if value, ok := params[name].(string); ok && strings.TrimSpace(value) != "" {
+			return strings.TrimSpace(value)
+		}
+	}
+	return ""
+}
+
 // ValidateRequiredString validates a required string parameter
 func (pv *ParameterValidator) ValidateRequiredString(params map[string]interface{}, paramName string) (string, *mcp.CallToolResult) {
 	value, ok := params[paramName].(string)

@@ -794,6 +794,15 @@ func (m *MockVeriYonetici) BaglantiEkle(ctx context.Context, baglanti *Baglanti)
 }
 
 func (m *MockVeriYonetici) BaglantiEkleYoksa(ctx context.Context, baglanti *Baglanti) error {
+	if m.shouldFailBaglantiEkle {
+		return errors.New("mock error: baglanti ekle failed")
+	}
+	for _, varolan := range m.baglantilar {
+		if varolan.SourceID == baglanti.SourceID && varolan.TargetID == baglanti.TargetID && varolan.ConnectionType == baglanti.ConnectionType {
+			return nil
+		}
+	}
+	m.baglantilar = append(m.baglantilar, baglanti)
 	return nil
 }
 
@@ -811,6 +820,16 @@ func (m *MockVeriYonetici) BaglantilariGetir(ctx context.Context, gorevID string
 	var result []*Baglanti
 	for _, b := range m.baglantilar {
 		if b.SourceID == gorevID || b.TargetID == gorevID {
+			result = append(result, b)
+		}
+	}
+	return result, nil
+}
+
+func (m *MockVeriYonetici) EngelleyenBaglantilar(ctx context.Context) ([]*Baglanti, error) {
+	var result []*Baglanti
+	for _, b := range m.baglantilar {
+		if !constants.IsRelationDependency(b.ConnectionType) {
 			result = append(result, b)
 		}
 	}
@@ -1045,7 +1064,16 @@ func (m *MockVeriYonetici) GorevOlustur(ctx context.Context, params map[string]i
 }
 
 func (m *MockVeriYonetici) GorevBagimlilikGetir(ctx context.Context, gorevID string) ([]*Gorev, error) {
-	return nil, nil
+	var result []*Gorev
+	for _, b := range m.baglantilar {
+		if b.TargetID != gorevID || constants.IsRelationDependency(b.ConnectionType) {
+			continue
+		}
+		if gorev, ok := m.gorevler[b.SourceID]; ok {
+			result = append(result, gorev)
+		}
+	}
+	return result, nil
 }
 
 // AI Configuration methods (same contract as VeriYonetici)

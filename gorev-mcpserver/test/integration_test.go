@@ -529,7 +529,9 @@ func TestGorevBagimlilikEkle(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, result.IsError)
 	text := extractText(t, result)
-	assert.Contains(t, text, "✓ Bağımlılık eklendi")
+	assert.Contains(t, text, gorev2.ID, "the answer names the task that waits")
+	assert.Contains(t, text, gorev1.ID, "and the task that is done first")
+	assert.Contains(t, text, "engelliyor")
 
 	// Bağımlılığı doğrula
 	baglantilar, err := isYonetici.GorevBaglantilariGetir(context.Background(), gorev1.ID)

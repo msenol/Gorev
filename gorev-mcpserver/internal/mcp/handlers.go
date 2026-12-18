@@ -801,7 +801,7 @@ func (h *Handlers) GorevDetay(params map[string]interface{}) (*mcp.CallToolResul
 
 	// Markdown formatında detaylı görev bilgisi
 	metin := fmt.Sprintf("# %s\n\n", gorev.Title)
-	metin += i18n.T("headers.generalInfo") + "\n"
+	metin += i18n.TWithLang(lang, "headers.generalInfo") + "\n"
 	metin += i18n.TListItem(lang, "id_field", gorev.ID) + "\n"
 	metin += i18n.TListItem(lang, "durum", gorev.Status) + "\n"
 	metin += i18n.TListItem(lang, "oncelik", gorev.Priority) + "\n"
@@ -837,77 +837,85 @@ func (h *Handlers) GorevDetay(params map[string]interface{}) (*mcp.CallToolResul
 		metin += "\n" + bagimlilikBilgisi
 	}
 
-	metin += "\n\n" + i18n.T("headers.taskDescription") + "\n"
+	metin += "\n\n" + i18n.TWithLang(lang, "headers.taskDescription") + "\n"
 	if gorev.Description != "" {
 		// Açıklama zaten markdown formatında olabilir, direkt ekle
 		metin += gorev.Description
 	} else {
-		metin += i18n.T("messages.noDescription")
+		metin += i18n.TWithLang(lang, "messages.noDescription")
 	}
 
 	// Bağımlılıkları ekle - Her zaman göster
-	metin += "\n\n" + i18n.T("headers.dependencies") + "\n"
+	metin += "\n\n" + i18n.TWithLang(lang, "headers.dependencies") + "\n"
 
-	baglantilar, err := h.isYonetici.GorevBaglantilariGetir(ctx, id)
+	baglantilar, err := h.isYonetici.GorevBaglantilariGetir(ctx, gorev.ID)
 	if err != nil {
-		metin += i18n.T("messages.dependenciesNotAvailable") + "\n"
+		metin += i18n.TWithLang(lang, "messages.dependenciesNotAvailable") + "\n"
 	} else if len(baglantilar) == 0 {
-		metin += i18n.T("messages.noDependencies") + "\n"
+		metin += i18n.TWithLang(lang, "messages.noDependencies") + "\n"
 	} else {
-		var oncekiler []string
-		var sonrakiler []string
+		// A link has the task that is done first as its source and the task that waits
+		// for it as its target. A link of a relation type only names a task that has to
+		// do with this one. A task that is gone is not listed
+		var oncekiler, sonrakiler, iliskililer []string
 
 		for _, b := range baglantilar {
-			if b.ConnectionType == "onceki" || b.ConnectionType == "blocker" || b.ConnectionType == "depends_on" {
-				if b.TargetID == id {
-					// Bu görev hedefse, kaynak önceki görevdir
-					kaynakGorev, err := h.isYonetici.GorevGetir(ctx, b.SourceID)
-					if err == nil {
-						durum := constants.EmojiStatusCompleted
-						if kaynakGorev.Status != constants.TaskStatusCompleted {
-							durum = constants.EmojiStatusPending
-						}
-						oncekiler = append(oncekiler, fmt.Sprintf("%s %s (`%s`)", durum, kaynakGorev.Title, kaynakGorev.Status))
-					}
-				} else if b.SourceID == id {
-					// Bu görev kaynaksa, hedef sonraki görevdir
-					hedefGorev, err := h.isYonetici.GorevGetir(ctx, b.TargetID)
-					if err == nil {
-						sonrakiler = append(sonrakiler, fmt.Sprintf("- %s (`%s`)", hedefGorev.Title, hedefGorev.Status))
-					}
+			diger, err := h.isYonetici.GorevGetir(ctx, b.DigerTarafi(gorev.ID))
+			if err != nil {
+				continue
+			}
+			satir := fmt.Sprintf("- %s (`%s`)", diger.Title, diger.Status)
+			switch {
+			case !b.BekletirMi():
+				iliskililer = append(iliskililer, satir)
+			case b.TargetID == gorev.ID:
+				// A task waited for is shown with whether it is completed
+				durum := constants.EmojiStatusCompleted
+				if diger.Status != constants.TaskStatusCompleted {
+					durum = constants.EmojiStatusPending
 				}
+				oncekiler = append(oncekiler, durum+" "+satir)
+			default:
+				sonrakiler = append(sonrakiler, satir)
 			}
 		}
 
 		if len(oncekiler) > 0 {
-			metin += "\n" + i18n.T("headers.waitingTasks") + "\n"
+			metin += "\n" + i18n.TWithLang(lang, "headers.waitingTasks") + "\n"
 			for _, onceki := range oncekiler {
 				metin += fmt.Sprintf("- %s\n", onceki)
 			}
 		} else {
-			metin += "\n" + i18n.T("headers.waitingTasks") + "\n" + i18n.T("messages.notDependentOnAny") + "\n"
+			metin += "\n" + i18n.TWithLang(lang, "headers.waitingTasks") + "\n" + i18n.TWithLang(lang, "messages.notDependentOnAny") + "\n"
 		}
 
 		if len(sonrakiler) > 0 {
-			metin += "\n" + i18n.T("headers.dependentTasks") + "\n"
+			metin += "\n" + i18n.TWithLang(lang, "headers.dependentTasks") + "\n"
 			for _, sonraki := range sonrakiler {
 				metin += sonraki + "\n"
 			}
 		} else {
-			metin += "\n" + i18n.T("headers.dependentTasks") + "\n" + i18n.T("messages.noDependentTasks") + "\n"
+			metin += "\n" + i18n.TWithLang(lang, "headers.dependentTasks") + "\n" + i18n.TWithLang(lang, "messages.noDependentTasks") + "\n"
+		}
+
+		if len(iliskililer) > 0 {
+			metin += "\n" + i18n.TWithLang(lang, "headers.relatedTasks") + "\n"
+			for _, ilgili := range iliskililer {
+				metin += ilgili + "\n"
+			}
 		}
 
 		// Bağımlılık durumu kontrolü
-		bagimli, tamamlanmamislar, err := h.isYonetici.GorevBagimliMi(ctx, id)
+		bagimli, tamamlanmamislar, err := h.isYonetici.GorevBagimliMi(ctx, gorev.ID)
 		if err == nil && !bagimli && gorev.Status == constants.TaskStatusPending {
-			metin += "\n" + i18n.T("messages.dependencyWarning", map[string]interface{}{
+			metin += "\n" + i18n.TWithLang(lang, "messages.dependencyWarning", map[string]interface{}{
 				"Dependencies": tamamlanmamislar,
 			}) + "\n"
 		}
 	}
 
 	metin += "\n\n---\n"
-	metin += "\n*" + i18n.T("messages.lastUpdate", map[string]interface{}{
+	metin += "\n*" + i18n.TWithLang(lang, "messages.lastUpdate", map[string]interface{}{
 		"Date": gorev.UpdatedAt.Format(constants.DateFormatDisplay),
 	}) + "*"
 
@@ -1585,45 +1593,40 @@ func (h *Handlers) OzetGoster(params map[string]interface{}) (*mcp.CallToolResul
 	return mcp.NewToolResultText(metin.String()), nil
 }
 
+// GorevBagimlilikEkle links two tasks: the task of source_id, bagli_gorev_id in the
+// reference, is done first and the task of target_id, gorev_id there, waits for it
 func (h *Handlers) GorevBagimlilikEkle(params map[string]interface{}) (*mcp.CallToolResult, error) {
 	lang := h.extractLanguage()
 	ctx := i18n.WithLanguage(context.Background(), lang)
 
-	// Support both English and Turkish parameter names for backward compatibility
-	kaynakID, ok := params["source_id"].(string)
-	if !ok || kaynakID == "" {
-		// Fallback to Turkish parameter name
-		kaynakID, ok = params["gorev_id"].(string)
-		if !ok || kaynakID == "" {
-			return mcp.NewToolResultError(i18n.TRequiredParam(lang, "source_id")), nil
-		}
+	// The names of the schema and the ones of the reference
+	kaynakID := FirstStringParam(params, "source_id", "bagli_gorev_id")
+	if kaynakID == "" {
+		return mcp.NewToolResultError(i18n.TRequiredParam(lang, "source_id")), nil
 	}
-
-	hedefID, ok := params["target_id"].(string)
-	if !ok || hedefID == "" {
-		// Fallback to Turkish parameter name
-		hedefID, ok = params["bagli_gorev_id"].(string)
-		if !ok || hedefID == "" {
-			return mcp.NewToolResultError(i18n.TRequiredParam(lang, "target_id")), nil
-		}
+	hedefID := FirstStringParam(params, "target_id", "gorev_id")
+	if hedefID == "" {
+		return mcp.NewToolResultError(i18n.TRequiredParam(lang, "target_id")), nil
 	}
-
-	baglantiTipi, ok := params["connection_type"].(string)
-	if !ok || baglantiTipi == "" {
-		// Fallback to Turkish parameter name
-		baglantiTipi, ok = params["baglanti_tipi"].(string)
-		if !ok || baglantiTipi == "" {
-			// Default to "blocks" if not specified
-			baglantiTipi = "blocks"
-		}
+	baglantiTipi := FirstStringParam(params, "connection_type", "baglanti_tipi")
+	if baglantiTipi == "" {
+		baglantiTipi = constants.DependencyTypeDependsOn
 	}
 
 	baglanti, err := h.isYonetici.GorevBagimlilikEkle(ctx, kaynakID, hedefID, baglantiTipi)
 	if err != nil {
+		if callerHatasi(err) {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
 		return mcp.NewToolResultError(i18n.TAddFailed(lang, "dependency", err)), nil
 	}
 
-	return mcp.NewToolResultText(i18n.T("success.dependencyAdded", map[string]interface{}{
+	// What the link says: a relation makes nothing wait
+	cevap := "success.dependencyAdded"
+	if constants.IsRelationDependency(baglanti.ConnectionType) {
+		cevap = "success.relationAdded"
+	}
+	return mcp.NewToolResultText(i18n.TWithLang(lang, cevap, map[string]interface{}{
 		"Source": baglanti.SourceID,
 		"Target": baglanti.TargetID,
 		"Type":   baglanti.ConnectionType,
@@ -3164,12 +3167,19 @@ func filterProfileIDVeyaAdi(lang string, params map[string]interface{}) (string,
 	}))
 }
 
+// callerHatasi says whether an error is the mistake of the caller and already carries
+// its message: an invalid input, or a record the workspace does not have
+//
 // filterProfileHata answers the error of a filter profile operation: what the
 // caller got wrong, and a profile the workspace does not have, are already their
 // message; anything else is the failure of the operation
-func filterProfileHata(lang, operation string, err error) string {
+func callerHatasi(err error) bool {
 	var invalid *gorev.InvalidInputError
-	if errors.As(err, &invalid) || errors.Is(err, sql.ErrNoRows) {
+	return errors.As(err, &invalid) || errors.Is(err, sql.ErrNoRows)
+}
+
+func filterProfileHata(lang, operation string, err error) string {
+	if callerHatasi(err) {
 		return err.Error()
 	}
 	return i18n.TWithLang(lang, "common.operations."+operation+"_failed", map[string]interface{}{
