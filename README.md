@@ -484,7 +484,7 @@ gorev daemon-stop            # Stop running daemon
 # Development/testing (foreground mode)
 gorev serve                  # Normal mode
 gorev serve --debug          # Debug mode
-gorev serve --port 8080      # Different port
+gorev serve --api-port 8080  # Different port
 
 # Task operations
 gorev task list              # List tasks

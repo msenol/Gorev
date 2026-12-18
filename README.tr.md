@@ -588,7 +588,7 @@ gorev daemon-stop            # Çalışan daemon'u durdur
 # Geliştirme/test (foreground mod)
 gorev serve                  # Normal mod
 gorev serve --debug          # Debug modunda
-gorev serve --port 8080      # Farklı port
+gorev serve --api-port 8080  # Farklı port
 
 # Görev işlemleri
 gorev task list              # Görevleri listele

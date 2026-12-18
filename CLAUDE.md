@@ -163,7 +163,7 @@ make build-all                         # Cross-platform builds (Linux/macOS/Wind
 # Run server
 ./gorev serve                          # Normal mode
 ./gorev serve --debug                  # Debug mode with verbose logging
-./gorev serve --port 5082              # Custom port
+./gorev serve --api-port 5082          # Custom port
 ./gorev daemon --detach                # Start daemon in background (recommended for MCP)
 ```
 
