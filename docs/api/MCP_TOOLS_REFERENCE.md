@@ -1,8 +1,16 @@
-# MCP Tools Reference - v0.17.0
+# MCP Tools Reference - v0.18.0
 
 Complete reference for the **27 MCP tools** the registry registers: 11 core, 7 unified, 4 file watcher and 5 special.
 
-**Last Updated**: December 24, 2025
+**Last Updated**: December 18, 2026
+
+The registry (`gorev-mcpserver/internal/mcp/tool_registry.go`) defines the schema of every tool. This reference
+names the parameters the way the schemas do, with the values of their enums. A test,
+`TestToolDocumentsAgreeWithTheRegistry`, compares this document, the user guide `docs/guides/user/mcp-tools.md`
+and the Turkish reference `gorev-mcpserver/docs/mcp-araclari.md` with the registry, so the four stay in line.
+
+A parameter the handler reads but the schema does not declare is listed apart, under **Beyond the schema**: the
+server does not check a call against the schema, so the parameter works when a client sends it.
 
 ## 📋 Tool Categories
 
@@ -58,13 +66,17 @@ Individual tools for file watching operations.
 
 Advanced features for summaries, data management, and AI-powered operations.
 
-1. `ozet_goster` - Show workspace summary with HTML dashboard
-2. `gorev_suggestions` - Get AI-powered task suggestions
+1. `ozet_goster` - Show the summary of the workspace
+2. `gorev_suggestions` - Get task suggestions from the workspace
 3. `gorev_export` - Write the tasks of the workspace to a JSON or CSV file
 4. `gorev_import` - Read an export file into the workspace
 5. `gorev_ai` - AI operations (configure|chat|suggest|analyze|decompose|search|estimate|status)
 
-> **Template Aliases**: `bug`, `feature`, `research`, `refactor`, `test`, `doc`
+> **Template Aliases**: the built-in templates answer to `bug`, `feature`, `debt`, `research`, `bug2`, `spike`,
+> `performance`, `security` and `refactor` (see `templateden_gorev_olustur`)
+>
+> **Task IDs**: the tools take the full ID of a task, the UUID that `gorev_listele` and `gorev_detay` show. A short
+> ID is not resolved.
 
 ---
 
@@ -78,22 +90,32 @@ Advanced features for summaries, data management, and AI-powered operations.
 
 **Parameters**:
 
-- `durum` (optional): Filter by status (beklemede|devam_ediyor|tamamlandi|iptal)
-- `tum_projeler` (optional): boolean - if true, shows all projects; if false/omitted, shows only active project
-- `sirala` (optional): Sort order (son_tarih_asc|son_tarih_desc)
-- `filtre` (optional): Quick filters (acil - due in 7 days, gecmis - overdue)
-- `etiket` (optional): Filter by tag name
-- `limit` (optional): Maximum tasks to return (default: 50)
-- `offset` (optional): Number of tasks to skip for pagination (default: 0)
+- `status` (optional): Filter by status (beklemede|devam_ediyor|tamamlandi)
+- `sort` (optional): Sort order (due_date_asc|due_date_desc)
+- `filter` (optional): Quick filter (urgent|overdue): due in 7 days, or overdue
+- `tag` (optional): Filter by tag name
+- `all_projects` (optional): boolean - if true, shows the tasks of every project; if false or omitted, shows only
+  the tasks of the active project, when there is one
+- `limit` (optional): Maximum root tasks to return (default: 50, at most 200)
+- `offset` (optional): Number of root tasks to skip for pagination (default: 0)
 
-**Output**: Hierarchical tree structure showing tasks with status indicators, priorities, and dependencies
+**What the handler applies today**: `status`, `tag`, `all_projects`, `limit` and `offset` work. `sort` and
+`filter` are declared by the schema but have no effect: the handler reads the sort order under another name and
+hands the quick filter on under a name the query does not read. The tasks come in the order of their creation,
+the newest first. For a due date filter, use `gorev_search` with `mode=advanced` and `son_tarih` in `filters`.
+
+**Output**: A tree per root task with its subtasks. Each task shows a status symbol, its title and its priority
+(`yuksek`, `orta` or `dusuk`, shortened), then its description, its due date, its tags, how many tasks it waits
+for and its full ID. The first line says how many root tasks there are. Pagination applies to the root tasks; the
+subtasks are shown with their parent. A response stays under about 20,000 characters: when the next task would
+go beyond, the answer says how many it left out.
 
 **Example**:
 
 ```json
 {
-  "durum": "devam_ediyor",
-  "tum_projeler": false,
+  "status": "devam_ediyor",
+  "all_projects": false,
   "limit": 20
 }
 ```
@@ -106,71 +128,69 @@ Advanced features for summaries, data management, and AI-powered operations.
 
 **Parameters**:
 
-- `id` (required): Task ID (8-character short ID or full UUID)
+- `id` (required): The full ID of the task
 
-**Output**: Comprehensive task details including:
+**Output**:
 
-- Title, description, status, priority
-- Due date with countdown/overdue indicators
-- Tags and project association
-- Subtasks and hierarchy information
-- Links: the tasks this task waits for (with their status), the tasks waiting for it, the
-  tasks related to it (see `gorev_bagimlilik_ekle`)
-- Creation and update timestamps
+- The title of the task
+- ID, status, priority, creation and update time
+- The name of its project and the title of its parent task, when it has one
+- The due date and the tags
+- How many tasks it waits for, how many of them are not completed, and how many tasks wait for it
+- The description
+- The links of the task: the tasks it waits for, each with a mark that says whether it is completed; the tasks
+  that wait for it; the tasks related to it (see `gorev_bagimlilik_ekle`)
+- A warning when the task is `beklemede` and has links that are not completed
+
+The call records that the task was viewed, for the AI context (see `gorev_context`).
 
 **Example**:
 
 ```json
 {
-  "id": "abc12345"
+  "id": "550e8400-e29b-41d4-a716-446655440000"
 }
 ```
 
 ---
 
-#### 3. gorev_guncelle ⭐ **v0.16.3 UPDATED**
+#### 3. gorev_guncelle
 
-**Purpose**: Update task status and/or priority
-
-**What's New in v0.16.3**:
-
-- Now supports both `durum` and `oncelik` parameters (previously only status)
-- Can update status, priority, or both simultaneously
-- At least one parameter required
+**Purpose**: Update the status and/or the priority of a task
 
 **Parameters**:
 
-- `id` (required): Task ID
-- `durum` (optional): New status (beklemede|devam_ediyor|tamamlandi|iptal)
-- `oncelik` (optional): New priority (dusuk|orta|yuksek)
+- `id` (required): The full ID of the task
+- `status` (optional): New status (beklemede|devam_ediyor|tamamlandi|iptal)
+- `priority` (optional): New priority (dusuk|orta|yuksek)
 
-**Note**: At least one of `durum` or `oncelik` must be provided
+**Note**: At least one of `status` or `priority` must be provided. A status that is given but empty is refused.
 
 **Validation**:
 
-- Checks task dependencies before allowing status transitions
-- Prevents moving to "devam_ediyor" if dependencies are incomplete
+- A move to `devam_ediyor` from `beklemede` is refused while a task it waits for is not `tamamlandi`
+- A move to `tamamlandi` is refused while one of its subtasks is not `tamamlandi`
 
 **Examples**:
 
 ```json
 // Update status only
 {
-  "id": "abc12345",
-  "durum": "devam_ediyor"
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "status": "devam_ediyor"
 }
 
-// Update priority only (NEW in v0.16.3)
+// Update priority only
 {
-  "id": "abc12345",
-  "oncelik": "yuksek"
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "priority": "yuksek"
 }
 
-// Update both simultaneously (NEW in v0.16.3)
+// Update both simultaneously
 {
-  "id": "abc12345",
-  "durum": "devam_ediyor",
-  "oncelik": "yuksek"
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "status": "devam_ediyor",
+  "priority": "yuksek"
 }
 ```
 
@@ -178,25 +198,28 @@ Advanced features for summaries, data management, and AI-powered operations.
 
 #### 4. gorev_duzenle
 
-**Purpose**: Edit task content and properties
+**Purpose**: Edit the content of a task
 
 **Parameters**:
 
-- `id` (required): Task ID
-- `baslik` (optional): New title
-- `aciklama` (optional): New description (markdown supported)
-- `oncelik` (optional): New priority (dusuk|orta|yuksek)
-- `proje_id` (optional): Move to different project
-- `son_tarih` (optional): New due date (YYYY-MM-DD format)
+- `id` (required): The full ID of the task
+- `title` (optional): New title. An empty title is ignored
+- `description` (optional): New description (markdown supported). An empty text clears the description
+- `priority` (optional): New priority (dusuk|orta|yuksek)
+- `due_date` (optional): New due date (YYYY-MM-DD). An empty text clears the due date
+
+**Note**: At least one of the fields must be provided.
+
+**Beyond the schema**: the handler also reads `project_id`, which moves the task to that project.
 
 **Example**:
 
 ```json
 {
-  "id": "abc12345",
-  "baslik": "Updated task title",
-  "oncelik": "yuksek",
-  "son_tarih": "2025-12-31"
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "title": "Updated task title",
+  "priority": "yuksek",
+  "due_date": "2026-12-31"
 }
 ```
 
@@ -208,21 +231,21 @@ Advanced features for summaries, data management, and AI-powered operations.
 
 **Parameters**:
 
-- `id` (required): Task ID
-- `onay` (required): Confirmation (must be "evet" or "yes")
+- `id` (required): The full ID of the task
+- `confirm` (required): boolean - must be `true`; any other value is refused
 
 **Safety Features**:
 
-- Prevents deletion if task has subtasks (must delete subtasks first)
-- Removes all dependencies automatically
-- Confirmation required to prevent accidental deletion
+- Prevents deletion if the task has subtasks (delete the subtasks first)
+- Removes every link of the task
+- The confirmation prevents an accidental deletion
 
 **Example**:
 
 ```json
 {
-  "id": "abc12345",
-  "onay": "evet"
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "confirm": true
 }
 ```
 
@@ -230,21 +253,25 @@ Advanced features for summaries, data management, and AI-powered operations.
 
 #### 6. template_listele
 
-**Purpose**: List all available task templates
+**Purpose**: List the available task templates
 
-**Parameters**: None required
+**Parameters**:
 
-**Output**: List of templates with:
+- `category` (optional): Only the templates of this category, named in the language of the process (`GOREV_LANG`,
+  `--lang`), for example `Technical` or `Teknik`
 
-- Template name and alias (e.g., "bug", "feature", "research")
-- Description
-- Default priority
-- Variable placeholders
+**Output**: The templates grouped by category, each with:
+
+- Its name, its ID and its alias, when it has one
+- Its description and its title template
+- Its fields: the name, the type (text, select or date), whether it is required, its default and its options
 
 **Example**:
 
 ```json
-{}
+{
+  "category": "Technical"
+}
 ```
 
 ---
@@ -255,28 +282,34 @@ Advanced features for summaries, data management, and AI-powered operations.
 
 **Parameters**:
 
-- `template_id` (required): Template ID or alias (bug|feature|research|refactor|test|doc)
-- `degerler` (required): Object with variable values
-- `proje_id` (optional): Project ID (uses active project if omitted)
+- `template_id` (required): The ID of a template or its alias. The built-in templates answer to `bug`, `feature`,
+  `debt`, `research`, `bug2`, `spike`, `performance`, `security` and `refactor`
+- `values` (required): Object with a value for every required field of the template. The names are the field
+  names `template_listele` shows, which are the same in every language; a `select` field takes one of its options,
+  and a field with a default may be left out
 
-**Template Aliases**: Use human-readable aliases instead of UUIDs:
+The task goes to the active project. Without an active project the call fails.
 
-- `bug` - Bug fix template
-- `feature` - Feature implementation
-- `research` - Research task
-- `refactor` - Code refactoring
-- `test` - Testing task
-- `doc` - Documentation
+**Beyond the schema**: the handler also reads the values under the name `degerler`.
+
+**Errors**: a template the workspace does not have; a required field that is missing or empty, with the list of
+the required fields and an example; a `select` value that is not one of the options.
 
 **Example**:
 
 ```json
 {
   "template_id": "bug",
-  "degerler": {
-    "baslik": "Fix login button not responding",
-    "aciklama": "Users report clicking login button has no effect",
-    "oncelik": "yuksek"
+  "values": {
+    "title": "Login button not responding",
+    "description": "Users report that clicking the login button has no effect",
+    "module": "auth",
+    "environment": "production",
+    "steps": "1. Open the login page 2. Enter email and password 3. Click the login button",
+    "expected": "The user is taken to the home page",
+    "actual": "Nothing happens",
+    "priority": "yuksek",
+    "tags": "bug,auth"
   }
 }
 ```
@@ -289,11 +322,8 @@ Advanced features for summaries, data management, and AI-powered operations.
 
 **Parameters**: None required
 
-**Output**: List of projects with:
-
-- Project name and description
-- Task counts (total, completed, in progress)
-- Active project indicator
+**Output**: Per project: its name, its ID, its description when it has one, its creation date and how many tasks
+it holds.
 
 ---
 
@@ -303,15 +333,17 @@ Advanced features for summaries, data management, and AI-powered operations.
 
 **Parameters**:
 
-- `isim` (required): Project name
-- `tanim` (optional): Project description
+- `name` (required): Project name
+- `definition` (optional): Project description
+
+**Beyond the schema**: the handler also reads the two under the names `isim` and `tanim`.
 
 **Example**:
 
 ```json
 {
-  "isim": "Mobile App Redesign",
-  "tanim": "Complete redesign of mobile application UI/UX"
+  "name": "Mobile App Redesign",
+  "definition": "Complete redesign of the mobile application UI and UX"
 }
 ```
 
@@ -319,57 +351,67 @@ Advanced features for summaries, data management, and AI-powered operations.
 
 #### 10. proje_gorevleri
 
-**Purpose**: List all tasks in a specific project
+**Purpose**: List the tasks of a project, grouped by status
 
 **Parameters**:
 
-- `proje_id` (required): Project ID
+- `project_id` (required): The ID of the project
+- `limit` (optional): Maximum tasks to return (default: 50)
+- `offset` (optional): Number of tasks to skip for pagination (default: 0)
 
-**Output**: Hierarchical task list for the specified project
+**Beyond the schema**: the handler also reads the project ID under the name `proje_id`.
 
----
-
-#### 11. gorev_bagimlilik_ekle
-
-**Purpose**: Link two tasks: the task `bagli_gorev_id` is done first, the task `gorev_id`
-waits for it
-
-**Parameters**:
-
-- `gorev_id` (required): the task that waits for another. The schema of the tool names it
-  `target_id`
-- `bagli_gorev_id` (required): the task that has to be completed first. The schema names it
-  `source_id`
-- `baglanti_tipi` (optional): the type of the link, named `connection_type` in the schema.
-  The schema offers `depends_on` (the default), `related`, `iliskili` and `blocker`; a new
-  link can also be made with the three types written before this model, `onceki`, `bagimli`
-  and `blocks`. Any other type is refused
-
-**What a link means**: the source task (`bagli_gorev_id`) is done first and the target task
-(`gorev_id`) waits for it. A link of type `related` or `iliskili` only says that the two tasks
-have to do with each other: it holds nothing back. A link of any other type holds the target
-back, it cannot move to `devam_ediyor` until the source is `tamamlandi`. The rule is the same
-for the types written before this version (`onceki`, `bagimli`, `blocks`): only an `onceki`
-link held its target back then, now every link but a relation does. A link the workspace
-holds already keeps following this rule whatever its type, even one the server does not know.
-
-**Answers**: `✓ <target> now waits for <source> (<type>)`, or `✓ <source> and <target> are
-linked (<type>)` for a relation
-
-**Errors**: a type the server does not know, with the message of the server naming the type
-and the ones a link can be made with; a task that would wait for itself; a link that would
-close a circle, in which no task could be started (a relation is not followed when a circle is
-looked for); a task the workspace does not have. Each is the mistake of the caller, the tool
-answers it as a tool result and nothing is stored. A link the workspace holds already is left
-as it is and answers like the first time.
+**Output**: The tasks of the project in the order `devam_ediyor`, `beklemede`, `tamamlandi`, each on one line with
+its title, its priority, its description, its due date and the first 8 characters of its ID. The other tools take
+the full ID, which `gorev_listele` and `gorev_detay` show.
 
 **Example**:
 
 ```json
 {
-  "gorev_id": "abc12345",
-  "bagli_gorev_id": "def67890",
-  "baglanti_tipi": "blocker"
+  "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+  "limit": 30
+}
+```
+
+---
+
+#### 11. gorev_bagimlilik_ekle
+
+**Purpose**: Link two tasks: the task `source_id` is done first, the task `target_id` waits for it
+
+**Parameters**:
+
+- `source_id` (required): The task that has to be completed first. The handler also takes it as `bagli_gorev_id`,
+  the name of the reference
+- `target_id` (required): The task that waits for another. The handler also takes it as `gorev_id`
+- `connection_type` (optional): The type of the link (depends_on|related|iliskili|blocker), the handler also takes
+  it as `baglanti_tipi`. `depends_on` is the default. A new link can also be made with the three types written
+  before this model, `onceki`, `bagimli` and `blocks`. Any other type is refused
+
+**What a link means**: the source task is done first and the target task waits for it. A link of type `related`
+or `iliskili` only says that the two tasks have to do with each other: it holds nothing back. A link of any other
+type holds the target back, it cannot move to `devam_ediyor` until the source is `tamamlandi`. The rule is the
+same for the types written before this version (`onceki`, `bagimli`, `blocks`): only an `onceki` link held its
+target back then, now every link but a relation does. A link the workspace holds already keeps following this
+rule whatever its type, even one the server does not know.
+
+**Answers**: `✓ <target> now waits for <source> (<type>)`, or `✓ <source> and <target> are linked (<type>)` for
+a relation
+
+**Errors**: a type the server does not know, with the message of the server naming the type and the ones a link
+can be made with; a task that would wait for itself; a link that would close a circle, in which no task could be
+started (a relation is not followed when a circle is looked for); a task the workspace does not have. Each is
+the mistake of the caller, the tool answers it as a tool result and nothing is stored. A link the workspace holds
+already is left as it is and answers like the first time.
+
+**Example**:
+
+```json
+{
+  "source_id": "def67890",
+  "target_id": "abc12345",
+  "connection_type": "blocker"
 }
 ```
 
@@ -379,18 +421,18 @@ as it is and answers like the first time.
 
 #### 12. aktif_proje
 
-**Purpose**: Manage active project (unified handler for 3 operations)
+**Purpose**: Manage the active project (unified handler for 3 operations)
 
 **Parameters**:
 
-- `action` (required): "set" | "get" | "clear"
-- `proje_id` (required for set): Project ID to set as active
+- `action` (required): (set|get|clear)
+- `project_id` (required for set): The ID of the project to set as active. The handler also takes it as `proje_id`
 
 **Actions**:
 
-- **set**: Set active project
-- **get**: Show current active project
-- **clear**: Clear active project
+- **set**: Set the active project. The project has to exist
+- **get**: Show the active project with its ID, its description and how many tasks it holds, or that there is none
+- **clear**: Clear the active project
 
 **Examples**:
 
@@ -398,7 +440,7 @@ as it is and answers like the first time.
 // Set active project
 {
   "action": "set",
-  "proje_id": "proj123"
+  "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
 }
 
 // Get active project
@@ -416,22 +458,28 @@ as it is and answers like the first time.
 
 #### 13. gorev_hierarchy
 
-**Purpose**: Manage task hierarchy (unified handler for 3 operations)
+**Purpose**: Manage the hierarchy of tasks (unified handler for 3 operations)
 
 **Parameters**:
 
-- `action` (required): "create_subtask" | "change_parent" | "show"
-- `parent_id` (required for create_subtask/show): Parent task ID
-- `baslik` (required for create_subtask): Subtask title
-- `aciklama` (optional): Subtask description
-- `gorev_id` (required for change_parent): Task ID to move
-- `yeni_parent_id` (optional for change_parent): New parent (empty = root level)
+- `action` (required): (create_subtask|change_parent|show)
+- `task_id` (required for change_parent): The full ID of the task to move. `show` takes the task here too
+- `parent_id` (required for create_subtask): The full ID of the parent task. `show` takes the task to show here
+- `title` (required for create_subtask): Title of the subtask
+- `description` (optional for create_subtask): Description of the subtask
+
+**Beyond the schema**: `create_subtask` also reads `priority` (dusuk|orta|yuksek, `orta` by default), `due_date`
+(YYYY-MM-DD) and `tags` (one text, the tags separated by commas). `change_parent` reads the new parent under the
+name `new_parent_id`: it does not read `parent_id`, and a call that gives `parent_id` alone moves the task to the
+root level.
 
 **Actions**:
 
-- **create_subtask**: Create a new subtask under parent
-- **change_parent**: Move task to different parent
-- **show**: Show task hierarchy tree
+- **create_subtask**: Create a subtask under the parent, in the project of the parent, with the status `beklemede`
+- **change_parent**: Move the task under `new_parent_id`, or to the root level when it is empty. The new parent
+  has to exist, it cannot be the task itself or one of its subtasks, and it has to be in the project of the task
+- **show**: Show the hierarchy of the task: the tasks above it, how many subtasks it has and how many of them are
+  completed, in progress or pending, the percentage completed, and its direct subtasks
 
 **Examples**:
 
@@ -439,71 +487,64 @@ as it is and answers like the first time.
 // Create subtask
 {
   "action": "create_subtask",
-  "parent_id": "abc12345",
-  "baslik": "Implement login validation",
-  "aciklama": "Add client-side validation for login form"
+  "parent_id": "550e8400-e29b-41d4-a716-446655440000",
+  "title": "Implement login validation",
+  "description": "Add client-side validation for the login form"
 }
 
 // Change parent
 {
   "action": "change_parent",
-  "gorev_id": "def67890",
-  "yeni_parent_id": "abc12345"
+  "task_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+  "new_parent_id": "550e8400-e29b-41d4-a716-446655440000"
 }
 
 // Show hierarchy
 {
   "action": "show",
-  "parent_id": "abc12345"
+  "parent_id": "550e8400-e29b-41d4-a716-446655440000"
 }
 ```
 
 ---
 
-#### 14. gorev_bulk ⭐ **v0.16.3 FIXED**
+#### 14. gorev_bulk
 
-**Purpose**: Perform bulk operations on multiple tasks
-
-**What's New in v0.16.3**:
-
-- Complete rewrite with proper parameter transformation
-- All 3 operations now fully functional (update, transition, tag)
-- Flexible parameter naming for backward compatibility
-- 100% success rate confirmed by testing
+**Purpose**: Perform an operation on many tasks at once
 
 **Parameters**:
 
-- `operation` (required): "transition" | "tag" | "update"
-- `ids` (required): Array of task IDs
-- `data` (required): Operation-specific data object
+- `operation` (required): (transition|tag|update)
+- `ids` (required): Array of the full IDs of the tasks
+- `data` (optional): The fields of the operation. Every operation needs it, an operation without it is refused
 
-**Operation: update** ⭐ **FIXED in v0.16.3**
+The fields of `data` depend on the operation.
 
-Transforms `{ids, data}` → `{updates: [{id, ...fields}]}` automatically
+**Operation: update** changes every task with the same fields. `data` takes `status` (one of the four statuses),
+`priority` (dusuk|orta|yuksek), `title` (not empty), `description` and `due_date` (YYYY-MM-DD). A field of
+another name changes nothing; a value that is not valid fails for every task.
 
 ```json
 {
   "operation": "update",
-  "ids": ["abc123", "def456"],
+  "ids": ["550e8400-e29b-41d4-a716-446655440000", "7c9e6679-7425-40de-944b-e07fc1f90ae7"],
   "data": {
-    "oncelik": "yuksek",
-    "durum": "devam_ediyor"
+    "priority": "yuksek",
+    "status": "devam_ediyor"
   }
 }
 ```
 
-Internal transformation: Creates array of update objects, each with ID + data fields
-
-**Operation: transition**
-
-Accepts both `durum` and `yeni_durum` parameter names (flexible)
+**Operation: transition** moves every task to a new status. `data` takes `status` (required, one of the four
+statuses; the handler also takes it as `new_status`), and the booleans `force` (skip the dependency check),
+`check_dependencies` and `dry_run` (report, change nothing), all `false` when omitted.
 
 ```json
 {
   "operation": "transition",
-  "ids": ["abc123", "def456"],
+  "ids": ["550e8400-e29b-41d4-a716-446655440000", "7c9e6679-7425-40de-944b-e07fc1f90ae7"],
   "data": {
-    "durum": "devam_ediyor",  // or "yeni_durum"
+    "status": "devam_ediyor",
     "force": false,
     "check_dependencies": true,
     "dry_run": false
@@ -511,23 +552,24 @@ Accepts both `durum` and `yeni_durum` parameter names (flexible)
 }
 ```
 
-**Operation: tag**
-
-Accepts both `operation` and `tag_operation` parameter names (flexible)
+**Operation: tag** adds, removes or replaces tags. `data` takes `tags` (required, an array of tag names) and the
+tag operation under `operation` (add|remove|replace), which the handler also takes as `tag_operation` and which
+is `add` when omitted, plus the boolean `dry_run`.
 
 ```json
 {
   "operation": "tag",
-  "ids": ["abc123", "def456"],
+  "ids": ["550e8400-e29b-41d4-a716-446655440000", "7c9e6679-7425-40de-944b-e07fc1f90ae7"],
   "data": {
     "tags": ["frontend", "urgent"],
-    "operation": "add",  // or "tag_operation", values: add|remove|replace
+    "operation": "add",
     "dry_run": false
   }
 }
 ```
 
-**Performance**: 11-33ms processing time for bulk operations
+**Answers**: how many tasks were processed, how many succeeded, failed or got a warning, how long it took, and
+the tasks that succeeded and failed with the reason of each failure.
 
 ---
 
@@ -539,7 +581,7 @@ one workspace is not listed in another.
 
 **Parameters**:
 
-- `action` (required): "save" | "load" | "list" | "delete"
+- `action` (required): (save|load|list|delete)
 - `name` (required for save): the name of the profile. A profile of that name in the workspace is updated in
   place; otherwise a profile is created
 - `filters` (required for save): the filters the profile holds. These are the filters `gorev_search` applies, each
@@ -610,19 +652,35 @@ The answer follows the language of the process (`GOREV_LANG`, `--lang`).
 
 #### 16. gorev_ide
 
-**Purpose**: Manage IDE extensions (VS Code extension management)
+**Purpose**: Manage the Gorev extension in the IDEs installed on the machine the server runs on
 
 **Parameters**:
 
-- `action` (required): "detect" | "install" | "uninstall" | "status" | "update"
-- `ide` (optional): IDE name (vscode|cursor|windsurf)
+- `action` (required): (detect|install|uninstall|status|update)
+- `ide_type` (optional in the schema): (vscode|cursor|windsurf|all). `install` and `update` need it, `all` stands
+  for every detected IDE; `uninstall` needs one of `vscode`, `cursor` or `windsurf` and refuses `all`; `detect`
+  and `status` ignore it
+
+**Beyond the schema**: `uninstall` also reads `extension_id`, the extension to remove; without it the Gorev
+extension is removed.
+
+**Actions**:
+
+- **detect**: The IDEs detected on the machine, each with its type, its executable and the paths of its
+  configuration and its extensions, or that none was detected
+- **install**: The latest release of the extension, asked of GitHub, installed into the IDE or into every detected
+  IDE: the version and, per IDE, whether it succeeded
+- **uninstall**: The extension removed from the IDE
+- **status**: Per detected IDE, whether it has the extension and at which version, and whether the latest release
+  is newer. The latest release is asked of GitHub; without the network the report goes on without it
+- **update**: The latest release installed over the version the IDE has, the same answer as `install`
 
 **Example**:
 
 ```json
 {
-  "action": "status",
-  "ide": "vscode"
+  "action": "install",
+  "ide_type": "all"
 }
 ```
 
@@ -630,19 +688,29 @@ The answer follows the language of the process (`GOREV_LANG`, `--lang`).
 
 #### 17. gorev_context
 
-**Purpose**: AI context management for active task tracking
+**Purpose**: Manage the task the AI session works on
 
 **Parameters**:
 
-- `action` (required): "set_active" | "get_active" | "recent" | "summary"
-- `gorev_id` (required for set_active): Task ID to set as active
+- `action` (required): (set_active|get_active|recent|summary)
+- `task_id` (required for set_active): The full ID of the task to set as active
+- `limit` (optional for recent): How many tasks to show (default: 5)
+
+**Actions**:
+
+- **set_active**: Set the active task of the session and record that it was viewed
+- **get_active**: The active task with its status, its priority and its project, and its description, or that
+  there is none
+- **recent**: The tasks the session dealt with most recently
+- **summary**: The active task, the project worked in, what the session created, updated and completed, the
+  tasks to do next and the tasks that block
 
 **Example**:
 
 ```json
 {
   "action": "set_active",
-  "gorev_id": "abc12345"
+  "task_id": "550e8400-e29b-41d4-a716-446655440000"
 }
 ```
 
@@ -654,11 +722,17 @@ The answer follows the language of the process (`GOREV_LANG`, `--lang`).
 
 **Parameters**:
 
-- `mode` (required): "nlp" | "advanced" | "history"
-- `query`: the search query (nlp and advanced modes)
-- `filters`: the filters of the advanced mode, each a text: `durum`, `oncelik`, `proje_id`, `etiket`, `son_tarih`
-  (the values of `gorev_filter_profile` hold exactly these)
-- `limit`: how many searches the history mode shows (default: 20, max: 100)
+- `mode` (required): (nlp|advanced|history)
+- `query` (optional): The search query; required in the nlp mode, optional in the advanced mode
+- `filters` (optional): The filters of the advanced mode, each a text: `durum`, `oncelik`, `proje_id`, `etiket`,
+  `son_tarih` (the values of `gorev_filter_profile` hold exactly these)
+- `limit` (optional): How many searches the history mode shows (default: 20, at most 100)
+
+**Beyond the schema**: the handler reads the query under the name `arama_metni` too. The advanced mode also reads
+`use_fuzzy_search` (boolean, `true` by default), `fuzzy_threshold` (number from 0.0 to 1.0, 0.6 by default),
+`max_results` (number, 50 by default), `sort_by` (`relevance` by default, or `created`, `updated`, `due_date` or
+`priority`) and `sort_direction` (`desc` by default, or `asc`). It also reads `include_completed` and
+`search_fields`, which change nothing today: completed tasks are in the results.
 
 **Mode: nlp** (Natural Language Processing)
 
@@ -694,14 +768,8 @@ Automatically parsed to:
 }
 ```
 
-Additional parameters for advanced mode:
-
-- `filters` (optional): Filter object (if not using query parsing)
-- `use_fuzzy_search` (optional): boolean - enable fuzzy matching (default: true)
-- `fuzzy_threshold` (optional): number - 0.0 to 1.0 (default: 0.6)
-- `max_results` (optional): number - max results (default: 50)
-- `sort_by` (optional): "relevance" | "due_date" | "priority"
-- `include_completed` (optional): boolean (default: false)
+The query is parsed this way when `filters` is not given. The answer shows the query, how many results there were,
+how long it took, whether the fuzzy search was used, and the five best results.
 
 **Mode: history**
 
@@ -727,27 +795,27 @@ so.
 2. 'login' — 3 sonuç, 12 ms, 2026-12-17 18:28, filtreler: {"durum":"beklemede"}
 ```
 
-**Performance**: 6-67ms with FTS5 full-text search and relevance scoring
-
 ---
 
 ### FILE WATCHER TOOLS
 
+The four tools answer that the file watcher is unavailable when it could not be started.
+
 #### 19. gorev_file_watch_add
 
-**Purpose**: Add a file path to watch for automatic task creation
+**Purpose**: Add a file path to the paths watched for a task
 
 **Parameters**:
 
-- `file_path` (required): Path to file to watch
-- `gorev_id` (optional): Task ID to link to this file
+- `task_id` (required): The full ID of an existing task
+- `file_path` (required): Path of the file to watch
 
 **Example**:
 
 ```json
 {
-  "file_path": "/path/to/project/tasks.md",
-  "gorev_id": "abc12345"
+  "task_id": "550e8400-e29b-41d4-a716-446655440000",
+  "file_path": "/path/to/project/tasks.md"
 }
 ```
 
@@ -755,16 +823,18 @@ so.
 
 #### 20. gorev_file_watch_remove
 
-**Purpose**: Remove a file path from watching
+**Purpose**: Remove a file path from the paths watched for a task
 
 **Parameters**:
 
-- `file_path` (required): Path to file to remove from watch
+- `task_id` (required): The full ID of the task
+- `file_path` (required): Path of the file to remove from the watch
 
 **Example**:
 
 ```json
 {
+  "task_id": "550e8400-e29b-41d4-a716-446655440000",
   "file_path": "/path/to/project/tasks.md"
 }
 ```
@@ -773,23 +843,34 @@ so.
 
 #### 21. gorev_file_watch_list
 
-**Purpose**: List all active file watches
+**Purpose**: List the watched file paths
 
-**Parameters**: None required
+**Parameters**:
+
+- `task_id` (required): The full ID of the task whose paths to list
+
+**Output**: The paths watched for the task, with the title of the task, or that it has none. The handler also
+lists every watched path with its tasks when `task_id` is missing, which the schema does not allow.
 
 **Example**:
 
 ```json
-{}
+{
+  "task_id": "550e8400-e29b-41d4-a716-446655440000"
+}
 ```
 
 ---
 
 #### 22. gorev_file_watch_stats
 
-**Purpose**: Show file watch statistics and activity
+**Purpose**: Show the statistics and the configuration of the file watcher
 
 **Parameters**: None required
+
+**Output**: How many paths are watched and for how many tasks; then the configuration: whether a change updates
+the status of the task, the debounce duration, the maximum file size, the watched extensions and the ignored
+patterns.
 
 **Example**:
 
@@ -803,34 +884,39 @@ so.
 
 #### 23. ozet_goster
 
-**Purpose**: Show workspace summary with HTML dashboard
+**Purpose**: Show the summary of the workspace
 
 **Parameters**: None required
 
-**Output** (Enhanced in v0.17.0):
+**Output**: The number of projects and of tasks, the tasks per status (`beklemede`, `devam_ediyor`,
+`tamamlandi`) and the tasks per priority (`yuksek`, `orta`, `dusuk`).
 
-- Progress bars for task status
-- Due date summary (overdue, due today, due this week)
-- High priority tasks widget
-- Recent tasks
-- Active project display
+**Example**:
+
+```json
+{}
+```
 
 ---
 
 #### 24. gorev_suggestions
 
-**Purpose**: Get AI-powered task suggestions
+**Purpose**: Get suggestions for what to do next, from the tasks of the workspace
 
-**Parameters**:
+**Parameters**: None required
 
-- `context` (optional): Context string for suggestions
+**Beyond the schema**: the handler also reads `limit` (number, 10 by default) and `types` (an array with any of
+`deadline_risk`, `next_action`, `similar_task` and `template`; without it every type is suggested).
 
-**Output**: AI-generated task suggestions based on:
+**Output**: How many suggestions there are and how long they took, grouped by type: a task at risk of missing its
+due date, the next action to take, a task similar to the active one and a template that fits. Each shows its
+priority, its title, its description, the action to take, a confidence and the task it is about.
 
-- Current project context
-- Incomplete tasks
-- Dependencies
-- Project patterns
+**Example**:
+
+```json
+{}
+```
 
 ---
 
@@ -843,7 +929,7 @@ spreadsheet.
 **Parameters**:
 
 - `output_path` (required): Path of the file to write. A missing directory is created
-- `format` (optional): "json" (default) | "csv"
+- `format` (optional): (json|csv), `json` by default
 - `include_completed` (optional): boolean (default: `true`)
 - `include_dependencies` (optional): boolean (default: `true`). The links between the exported
   tasks
@@ -884,9 +970,9 @@ owner only.
 **Parameters**:
 
 - `file_path` (required): Path of a JSON export file on the machine the server runs on
-- `import_mode` (optional): "merge" (default), the only mode. An import never replaces the
+- `import_mode` (optional): (merge), the only mode. An import never replaces the
   data of the workspace
-- `conflict_resolution` (optional): "skip" (default) | "overwrite" | "prompt", see below
+- `conflict_resolution` (optional): (skip|overwrite|prompt), `skip` by default, see below
 - `preserve_ids` (optional): boolean (default: `false`). Keep the IDs of the file. Without it
   everything in the file gets new IDs, and the references between the records follow
 - `dry_run` (optional): boolean (default: `false`). Report what the file holds and what
@@ -930,9 +1016,9 @@ it, is not imported while the others are, and `warnings` names the ones that wer
 
 **Parameters**:
 
-- `action` (required): one of the eight actions
+- `action` (required): (configure|chat|suggest|analyze|decompose|search|estimate|status)
 - `project_id` (optional): the project the action works on; the active project when omitted
-- `provider` (configure): `openrouter` or `anannas`
+- `provider` (configure): (openrouter|anannas)
 - `api_key` (configure): the key of the provider
 - `model` (configure, optional): the model identifier, `openai/gpt-4o-mini` by default
 - `temperature` (configure, optional): 0.7 by default
@@ -940,10 +1026,11 @@ it, is not imported while the others are, and `warnings` names the ones that wer
 - `message` (chat): the message to send
 - `max_results` (suggest, optional): 10 by default
 - `context` (suggest, optional): text the suggestions take into account
-- `task_id` (decompose): the task to split
+- `task_id` (decompose): the full ID of the task to split
 - `max_depth` (decompose, optional): 3 by default
 - `title` (estimate): the title of the task to estimate
-- `description`, `tags` (estimate, optional): what the estimate is based on
+- `description` (estimate, optional): what the estimate is based on
+- `tags` (estimate, optional): what the estimate is based on, an array of tag names
 - `query` (search): the search text
 - `limit` (search, optional): 10 by default
 
@@ -1010,7 +1097,7 @@ Configured: no
 // Decompose a task
 {
   "action": "decompose",
-  "task_id": "abc12345",
+  "task_id": "550e8400-e29b-41d4-a716-446655440000",
   "max_depth": 2
 }
 
@@ -1040,6 +1127,14 @@ Reasoning: The form has three endpoints to adapt and a test suite to update.
 
 ## 📊 Version History
 
+### v0.18.0 (December 18, 2026) - The Documents Follow the Registry
+
+- **gorev_ai**: one tool with eight actions, the 27th tool
+- **Parameter names**: this reference, the user guide and the Turkish reference name the parameters and the values
+  the schemas do; a test in package `mcp` keeps the three documents in line with the registry
+- **Beyond the schema**: where a handler reads a parameter the schema does not declare, the documents say so
+  apart from the parameter list
+
 ### v0.17.0 (December 24, 2025) - Smart Shutdown & Client Tracking
 
 - **Smart Shutdown**: VS Code extension now checks active clients before stopping daemon
@@ -1068,9 +1163,10 @@ Reasoning: The form has three endpoints to adapt and a test suite to update.
 - [Daemon Architecture](../architecture/daemon-architecture.md)
 - [MCP Configuration Examples](../guides/mcp-config-examples.md)
 - [VS Code Extension Guide](../guides/user/vscode-extension.md)
+- [MCP Tools, the user guide](../guides/user/mcp-tools.md) (Turkish)
+- [MCP Araçları, the reference in Turkish](../../gorev-mcpserver/docs/mcp-araclari.md)
 - [CHANGELOG](../../gorev-mcpserver/CHANGELOG.md)
 
 ---
 
-**Note**: This documentation reflects the current v0.17.0 implementation. All tools are production-ready with 100% test
-success rate.
+**Note**: This documentation reflects the v0.18.0 implementation, checked against the registry and the handlers.
