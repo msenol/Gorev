@@ -458,6 +458,12 @@ func TestCommandHelpsFollowTheLanguage(t *testing.T) {
 			texts: []string{"cli.mcpProxyLong", "cli.mcpProxyExamples"},
 			flags: [][2]string{{"debug", "flags.debugLogging"}},
 		},
+		{
+			args:  []string{"seed-test-data"},
+			short: "cli.seedTestData",
+			texts: []string{"cli.seedTestDataLong", "cli.seedTestDataExamples"},
+			flags: [][2]string{{"lang", "flags.seedLanguage"}, {"minimal", "flags.seedMinimal"}, {"force", "flags.seedForce"}},
+		},
 	}
 
 	for _, lang := range []string{"en", "tr"} {
@@ -480,8 +486,13 @@ func TestCommandHelpsFollowTheLanguage(t *testing.T) {
 					cmd, _, err := root.Find(command.args)
 					require.NoError(t, err)
 					assert.Equal(t, i18n.T(command.short), cmd.Short)
-					// The language of the process is a flag of every command
-					for _, flag := range append(command.flags, [2]string{"lang", "flags.language"}) {
+					// The language of the process is a flag of every command, unless the
+					// command has a flag of that name of its own, as the seed has
+					flags := slices.Clone(command.flags)
+					if slices.IndexFunc(flags, func(flag [2]string) bool { return flag[0] == "lang" }) < 0 {
+						flags = append(flags, [2]string{"lang", "flags.language"})
+					}
+					for _, flag := range flags {
 						defined := cmd.Flags().Lookup(flag[0])
 						require.NotNil(t, defined, flag[0])
 						assert.Equal(t, i18n.T(flag[1]), defined.Usage, flag[0])

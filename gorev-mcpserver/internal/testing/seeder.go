@@ -390,14 +390,3 @@ func (s *TestDataSeeder) processTemplate(templateStr string, values map[string]s
 	}
 	return result
 }
-
-// Summary returns a summary of seeded data
-func (r *SeedResult) Summary() string {
-	var sb strings.Builder
-	sb.WriteString("=== Seed Result Summary ===\n")
-	fmt.Fprintf(&sb, "Projects:     %d\n", len(r.Projects))
-	fmt.Fprintf(&sb, "Tasks:        %d\n", len(r.Tasks))
-	fmt.Fprintf(&sb, "Subtasks:     %d\n", len(r.Subtasks))
-	fmt.Fprintf(&sb, "Dependencies: %d\n", len(r.Dependencies))
-	return sb.String()
-}

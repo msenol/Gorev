@@ -337,17 +337,3 @@ func TestSeederSeedAll(t *testing.T) {
 		assert.Equal(t, result.Projects[0].ID, activeProje.ID)
 	})
 }
-
-func TestSeedResultSummary(t *testing.T) {
-	// Test with empty result
-	emptyResult := &SeedResult{}
-	summary := emptyResult.Summary()
-	assert.Contains(t, summary, "Seed Result Summary")
-	assert.Contains(t, summary, "Projects:")
-	assert.Contains(t, summary, "Tasks:")
-	assert.Contains(t, summary, "Subtasks:")
-	assert.Contains(t, summary, "Dependencies:")
-
-	// Verify format includes counts
-	assert.Contains(t, summary, "0")
-}
