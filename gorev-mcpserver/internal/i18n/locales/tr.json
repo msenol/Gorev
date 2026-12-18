@@ -442,7 +442,10 @@
     "seedTaskSaveFailed": "template'den görev kaydedilemedi",
     "seedTagsCreateFailed": "görevin etiketleri oluşturulamadı",
     "seedTaskTagsSetFailed": "görevin etiketleri ayarlanamadı",
-    "seedStatusUpdateFailed": "durum güncellenemedi"
+    "seedStatusUpdateFailed": "durum güncellenemedi",
+    "proxyStdoutWriteFailed": "yanıt stdout'a yazılamadı",
+    "proxyStdoutFlushFailed": "stdout tamponu boşaltılamadı",
+    "proxyStdinReadFailed": "stdin okunamadı"
   },
   "success": {
     "activeProjectSet": "✓ Aktif proje ayarlandı: {{.Project}}",

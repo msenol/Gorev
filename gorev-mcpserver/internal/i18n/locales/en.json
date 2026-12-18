@@ -442,7 +442,10 @@
     "seedTaskSaveFailed": "failed to save the task from the template",
     "seedTagsCreateFailed": "failed to create the tags of the task",
     "seedTaskTagsSetFailed": "failed to set the tags of the task",
-    "seedStatusUpdateFailed": "failed to update the status"
+    "seedStatusUpdateFailed": "failed to update the status",
+    "proxyStdoutWriteFailed": "failed to write the response to stdout",
+    "proxyStdoutFlushFailed": "failed to flush stdout",
+    "proxyStdinReadFailed": "failed to read stdin"
   },
   "success": {
     "activeProjectSet": "✓ Active project set: {{.Project}}",

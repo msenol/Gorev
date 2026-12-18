@@ -1050,5 +1050,8 @@
   "error.seedTaskSaveFailed": "failed to save the task from the template",
   "error.seedTagsCreateFailed": "failed to create the tags of the task",
   "error.seedTaskTagsSetFailed": "failed to set the tags of the task",
-  "error.seedStatusUpdateFailed": "failed to update the status"
+  "error.seedStatusUpdateFailed": "failed to update the status",
+  "error.proxyStdoutWriteFailed": "failed to write the response to stdout",
+  "error.proxyStdoutFlushFailed": "failed to flush stdout",
+  "error.proxyStdinReadFailed": "failed to read stdin"
 }

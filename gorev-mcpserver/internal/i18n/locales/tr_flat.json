@@ -1050,5 +1050,8 @@
   "error.seedTaskSaveFailed": "template'den görev kaydedilemedi",
   "error.seedTagsCreateFailed": "görevin etiketleri oluşturulamadı",
   "error.seedTaskTagsSetFailed": "görevin etiketleri ayarlanamadı",
-  "error.seedStatusUpdateFailed": "durum güncellenemedi"
+  "error.seedStatusUpdateFailed": "durum güncellenemedi",
+  "error.proxyStdoutWriteFailed": "yanıt stdout'a yazılamadı",
+  "error.proxyStdoutFlushFailed": "stdout tamponu boşaltılamadı",
+  "error.proxyStdinReadFailed": "stdin okunamadı"
 }
