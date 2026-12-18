@@ -6,53 +6,40 @@ This guide covers testing procedures for both the Gorev VS Code extension and MC
 
 ### Unit Tests
 
-Located in `gorev-vscode/test/unit/`:
-
-- `markdownParser.test.js` - Tests for parsing MCP responses (207 LOC)
-- `mcpClient.test.js` - Tests for MCP client functionality (100 LOC)
-- `treeProviders.test.js` - Tests for tree view providers (149 LOC)
-- `enhancedGorevTreeProvider.test.js` - Enhanced TreeView functionality tests (389 LOC)
-- `taskDetailPanel.test.js` - WebView panel tests (396 LOC)
-- `logger.test.js` - Logging utility tests (237 LOC)
-- `models.test.js` - TypeScript model validation (273 LOC)
-- `utils.test.js` - Utility function tests (307 LOC)
+`gorev-vscode/test/unit/` holds one `*.test.js` per extension module. The tests load the
+compiled extension from `dist/` inside a headless VS Code, drive it through the real `vscode`
+API and check the REST calls it makes with an axios mock. `test/utils/testHelper.js` builds
+the client with that mock, the stubs and the fixtures; `test/utils/fakeWebviewPanel.js` is a
+webview panel that records what the extension posts to it. The layout, the rules for a new
+test and the way around the usual problems are in `gorev-vscode/test/README.md`.
 
 #### Running Unit Tests
 
 ```bash
 cd gorev-vscode
-npm test
-# Or specific tests
-npm test -- --grep "markdownParser"
+npm test               # compiles, lints and runs every unit test
+xvfb-run -a npm test   # on a machine without a display
 ```
 
-### Integration Tests
-
-Located in `gorev-vscode/test/integration/`:
-
-- `extension.test.js` - Tests extension activation and command registration
-
-#### Running Integration Tests
-
-```bash
-cd gorev-vscode
-npm test -- --grep "integration"
-```
+A module that cannot be loaded fails its test: no test falls back to a mock of it.
 
 ### End-to-End Tests
 
-Located in `gorev-vscode/test/e2e/`:
-
-- `workflow.test.js` - Complete user workflows including server connection
+The Playwright suites in `gorev-vscode/test/integration/playwright/` run against the real
+server, which `gorev serve` starts together with the Web UI: the API over HTTP and the Web
+UI in a browser. They are not part of `npm test`.
 
 #### Running E2E Tests
 
 ```bash
-cd gorev-vscode
-# Ensure MCP server is built first
-cd ../gorev-mcpserver && make build && cd ../gorev-vscode
-npm test -- --grep "E2E"
+cd gorev-mcpserver && make build && cd ../gorev-vscode
+npm run test:e2e       # the API and the Web UI
+npm run test:e2e:api   # the API
+npm run test:e2e:ui    # the Web UI
 ```
+
+The suites that need the mock server are described in the
+[Playwright README](../../gorev-vscode/test/integration/playwright/README.md).
 
 ### Manual Testing
 
@@ -105,23 +92,9 @@ npm test -- --grep "E2E"
 
 ### Test Coverage
 
-Generate coverage reports:
-
-```bash
-cd gorev-vscode
-npm run test-coverage  # or npm run coverage
-# Report shows file-by-file coverage analysis
-# Current coverage: 100% (full coverage achieved)
-```
-
-#### Custom Coverage Tool
-
-The project includes a custom coverage analysis tool (`test-coverage.js`) that:
-
-- Analyzes TypeScript source files and their test coverage
-- Provides detailed LOC (Lines of Code) metrics
-- Shows test/source ratio (optimized with DRY patterns)
-- Identifies any regression in test coverage
+The extension has no coverage report: its tests run inside the VS Code extension host,
+where no coverage collector is attached. The coverage of the server is reported by
+`make test-coverage` (see "MCP Server Testing").
 
 ## MCP Server Testing
 
@@ -202,12 +175,12 @@ make test
 go test ./internal/gorev/...
 go test ./internal/mcp/...
 
-# With race detection
-go test -race ./...
+# With race detection (30 minutes, as in CI: the detector needs them)
+go test -race -timeout 30m ./...
 
 # Generate coverage report
 make test-coverage
-# Current coverage: 81.3% (enhanced with DRY patterns)
+# Current coverage: 61.6% of the statements of the module (2026-12-18)
 ```
 
 ### Integration Tests
