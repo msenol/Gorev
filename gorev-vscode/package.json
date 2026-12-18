@@ -438,14 +438,7 @@
         "gorev.performance.enableMonitoring": {
           "type": "boolean",
           "default": true,
-          "description": "Enable performance monitoring and metrics collection"
-        },
-        "gorev.performance.maxMetricsPerOperation": {
-          "type": "number",
-          "default": 100,
-          "minimum": 10,
-          "maximum": 1000,
-          "description": "Maximum number of metrics to keep per operation type"
+          "description": "Time the operations of the extension in the log and warn about the ones that take longer than a second"
         }
       }
     },

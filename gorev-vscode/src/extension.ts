@@ -199,7 +199,6 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
           RefreshPriority.LOW
         );
       } catch (error) {
-        const { t } = await import('./utils/l10n');
         Logger.error(t('log.failedRefreshViews'), error);
       }
     }, refreshInterval * 1000);
@@ -406,12 +405,10 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
     Logger.warn('[Extension] WebSocket client not initialized - no workspace context');
   }
 
-  const { t } = await import('./utils/l10n');
   Logger.info(t('extension.activated'));
 }
 
 export async function deactivate() {
-  const { t } = await import('./utils/l10n');
   Logger.info(t('extension.deactivated'));
 
   // Clean up debounced handlers
@@ -503,7 +500,6 @@ function offerTestDataSeeding(apiClient: ApiClient): void {
       const hasNoTasks = response.total === 0;
 
       if (hasNoTasks) {
-        const { t } = await import('./utils/l10n');
         const answer = await vscode.window.showInformationMessage(
           t('debug.noTasksFound'),
           t('debug.yesCreate'),
