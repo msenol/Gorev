@@ -898,10 +898,13 @@ func (vy *VeriYonetici) GorevEtiketleriniAyarla(ctx context.Context, gorevID str
 	}, 10) // Retry up to 10 times with exponential backoff (capped at 1s)
 }
 
-// altGorevlerSorgusu lists the ids of the tasks below a task, at any depth.
+// altGorevlerSorgusu lists the ids of the tasks below a task, at any depth. The
+// recursive queries of the hierarchy join with UNION, not UNION ALL: a file imported
+// with its IDs kept can write a circle into the table, which UNION ALL would walk
+// forever
 const altGorevlerSorgusu = `WITH RECURSIVE alt_gorevler AS (
 		SELECT id FROM gorevler WHERE parent_id = ?
-		UNION ALL
+		UNION
 		SELECT g.id FROM gorevler g INNER JOIN alt_gorevler ag ON g.parent_id = ag.id
 	)`
 
@@ -1318,7 +1321,7 @@ func (vy *VeriYonetici) UstGorevleriGetir(ctx context.Context, gorevID string) (
 			JOIN gorevler g2 ON g1.parent_id = g2.id
 			WHERE g1.id = ?
 			
-			UNION ALL
+			UNION
 			
 			SELECT g.id, g.title, g.description, g.status, g.priority, g.project_id, g.parent_id,
 			       g.created_at, g.updated_at, g.due_date
@@ -1391,7 +1394,7 @@ func (vy *VeriYonetici) GorevHiyerarsiGetir(ctx context.Context, gorevID string)
 			FROM gorevler
 			WHERE parent_id = ?
 			
-			UNION ALL
+			UNION
 			
 			SELECT g.id, g.status
 			FROM gorevler g
@@ -1470,7 +1473,7 @@ func (vy *VeriYonetici) DaireBagimliligiKontrolEt(ctx context.Context, gorevID, 
 			FROM gorevler
 			WHERE id = ?
 			
-			UNION ALL
+			UNION
 			
 			SELECT g.id, g.parent_id
 			FROM gorevler g
