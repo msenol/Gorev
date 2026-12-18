@@ -437,15 +437,18 @@ func TestMCPCreateTaskCreatesTheTask(t *testing.T) {
 	assert.Contains(t, tasks[0].Description, "The login page answers 404")
 	assert.Equal(t, constants.PriorityHigh, tasks[0].Priority)
 
-	// A field the template needs and nothing gives is named by the tool
-	printed = runCommand(t, createMCPCreateTaskCommand(), "--template", "bug", "--title", "Only a title", "--description", "Short")
-	assert.Contains(t, printed, "module, environment, steps, expected, actual", printed)
-	assert.Len(t, tasksOf(t, dbPath), 1, "nothing is created without the required fields")
-
-	// A value that is no name=value is refused before anything is opened
+	// A field the template needs and nothing gives is named by the tool, and the
+	// command fails with that message
 	cmd := createMCPCreateTaskCommand()
 	cmd.SetOut(io.Discard)
 	cmd.SetErr(io.Discard)
+	cmd.SetArgs([]string{"--template", "bug", "--title", "Only a title", "--description", "Short"})
+	err := cmd.Execute()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "module, environment, steps, expected, actual")
+	assert.Len(t, tasksOf(t, dbPath), 1, "nothing is created without the required fields")
+
+	// A value that is no name=value is refused before anything is opened
 	cmd.SetArgs([]string{"--template", "bug", "--title", "Login fails", "--description", "Short", "--value", "module"})
 	assert.EqualError(t, cmd.Execute(), i18n.T("error.fieldValueExpected", map[string]interface{}{"Value": "module"}))
 }
@@ -543,6 +546,43 @@ func TestMCPListCommandListsTheRegisteredTools(t *testing.T) {
 			assert.Contains(t, printed, "    - id (string): "+id["description"].(string)+"\n")
 		})
 	}
+}
+
+// TestMCPCommandsFailWhenTheToolAnswersAnError pins that a command of `gorev mcp`
+// fails with the message of its tool when the tool answers an error, so that a script
+// sees the failure. The commands printed the message and exited with 0
+func TestMCPCommandsFailWhenTheToolAnswersAnError(t *testing.T) {
+	englishProcess(t)
+	workspaceWithTemplates(t)
+
+	// run runs the command and returns what it printed and its error
+	run := func(cmd *cobra.Command, args ...string) (printed string, err error) {
+		cmd.SetOut(io.Discard)
+		cmd.SetErr(io.Discard)
+		cmd.SetArgs(args)
+		printed = captureStdout(t, func() { err = cmd.Execute() })
+		return printed, err
+	}
+
+	t.Run("a status the tool does not offer", func(t *testing.T) {
+		printed, err := run(createMCPListTasksCommand(), "--status", "not-a-status")
+		require.EqualError(t, err,
+			"invalid value for field 'status': 'not-a-status'. Valid values: beklemede, devam_ediyor, tamamlandi, iptal")
+		assert.Empty(t, printed, "the message of the tool is the error, not the output")
+	})
+
+	t.Run("a task that is not there", func(t *testing.T) {
+		_, err := run(createMCPTaskDetailCommand(), "550e8400-e29b-41d4-a716-446655440000")
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "not found")
+	})
+
+	t.Run("with --json the answer is printed and the command fails all the same", func(t *testing.T) {
+		printed, err := run(createMCPCallCommand(), "gorev_listele", "status=not-a-status", "--json")
+		require.EqualError(t, err,
+			"invalid value for field 'status': 'not-a-status'. Valid values: beklemede, devam_ediyor, tamamlandi, iptal")
+		assert.Contains(t, printed, `"isError": true`)
+	})
 }
 
 // TestMCPCommandsRefuseBadInput pins that the mcp commands name what the caller

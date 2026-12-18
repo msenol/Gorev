@@ -277,8 +277,13 @@ func callTool(toolName string, params map[string]interface{}) (*mcpgo.CallToolRe
 	return result, nil
 }
 
-// printToolResult prints what a tool answered: its text, or the whole answer as JSON
+// printToolResult prints what a tool answered: its text, or the whole answer as JSON.
+// An answer that is an error fails the command with the message of the tool, so that
+// a script sees the failure; with --json the answer is printed all the same
 func printToolResult(w io.Writer, result *mcpgo.CallToolResult, asJSON bool) error {
+	if err := toolAnswerError(result); err != nil && !asJSON {
+		return err
+	}
 	if !asJSON {
 		if text := mcp.TextOf(result); text != "" {
 			_, err := fmt.Fprintln(w, text)
@@ -291,8 +296,22 @@ func printToolResult(w io.Writer, result *mcpgo.CallToolResult, asJSON bool) err
 	if err != nil {
 		return fmt.Errorf("%s: %w", i18n.T("error.jsonOutputFailed"), err)
 	}
-	_, err = fmt.Fprintln(w, string(encoded))
-	return err
+	if _, err = fmt.Fprintln(w, string(encoded)); err != nil {
+		return err
+	}
+	return toolAnswerError(result)
+}
+
+// toolAnswerError gives the error a command returns when its tool answered with an
+// error: the message of the tool
+func toolAnswerError(result *mcpgo.CallToolResult) error {
+	if result == nil || !result.IsError {
+		return nil
+	}
+	if text := mcp.TextOf(result); text != "" {
+		return errors.New(text)
+	}
+	return errors.New(i18n.T("error.toolCallFailed"))
 }
 
 // callMCPTool calls the tool and prints the text of its answer
