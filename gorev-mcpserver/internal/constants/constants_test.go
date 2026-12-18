@@ -1,6 +1,7 @@
 package constants
 
 import (
+	"slices"
 	"testing"
 )
 
@@ -148,5 +149,45 @@ func TestGetValidDependencyTypes(t *testing.T) {
 		if !found {
 			t.Errorf("GetValidDependencyTypes() missing expected type: %s", expected)
 		}
+	}
+}
+
+func TestKnownDependencyTypes(t *testing.T) {
+	known := KnownDependencyTypes()
+
+	// The four the schema offers and the three written before the model
+	expected := []string{DependencyTypeDependsOn, DependencyTypeRelated, DependencyTypeIliskili, DependencyTypeBlocker,
+		DependencyTypeOnceki, DependencyTypeBagimli, DependencyTypeBlocks}
+	if len(known) != len(expected) {
+		t.Errorf("KnownDependencyTypes() returned %d types, expected %d", len(known), len(expected))
+	}
+	for _, want := range expected {
+		if !slices.Contains(known, want) {
+			t.Errorf("KnownDependencyTypes() missing expected type: %s", want)
+		}
+	}
+	for _, offered := range GetValidDependencyTypes() {
+		if !slices.Contains(known, offered) {
+			t.Errorf("KnownDependencyTypes() does not know a type the schema offers: %s", offered)
+		}
+	}
+
+	tests := []struct {
+		name     string
+		depType  string
+		expected bool
+	}{
+		{"A type the schema offers", DependencyTypeBlocker, true},
+		{"A type written before the model", DependencyTypeBlocks, true},
+		{"A typo", "relted", false},
+		{"No type", "", false},
+		{"A type is read as it is written", "RELATED", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if result := IsKnownDependencyType(tt.depType); result != tt.expected {
+				t.Errorf("IsKnownDependencyType(%q) = %v, want %v", tt.depType, result, tt.expected)
+			}
+		})
 	}
 }

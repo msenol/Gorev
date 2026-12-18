@@ -81,6 +81,7 @@
     "invalidQueryFormat": "invalid query format",
     "circularDependency": "circular dependency detected",
     "taskCannotDependOnItself": "A task cannot depend on itself",
+    "invalidDependencyType": "invalid dependency type: {{.Type}}. Valid types: {{.ValidTypes}}",
     "projectNotFoundId": "project not found: {{.Id}}",
     "invalidDateFormat": "invalid due date format (must be YYYY-MM-DD): {{.Error}}",
     "invalidStatus": "invalid status: {{.Status}}. Valid statuses: {{.ValidStatuses}}",
@@ -690,7 +691,7 @@
         "batch": {
           "updates": "Update list. Each item should be in {id: string, updates: object} format",
           "query": "Natural language query",
-          "dependency_type": "Type of the link: related and iliskili only say that the tasks have to do with each other, any other type makes the target wait for the source (default: depends_on)"
+          "dependency_type": "Type of the link: depends_on, related, iliskili or blocker. related and iliskili only say that the tasks have to do with each other, the others make the target wait for the source (default: depends_on)"
         }
       }
     },
@@ -997,7 +998,7 @@
     "tasksFailed": "The tasks could not be imported: {{.Error}}",
     "taskTagsFailed": "The task tags could not be imported: {{.Error}}",
     "dependenciesFailed": "The dependencies could not be imported: {{.Error}}",
-    "dependenciesRefused": "{{.Count}} dependencies of the file were not imported, because a task cannot wait for itself or for a task that waits for it: {{.Links}}",
+    "dependenciesRefused": "{{.Count}} dependencies of the file were not imported, because a task cannot wait for itself or for a task that waits for it, or because the type of the link is invalid: {{.Links}}",
     "aiContextFailed": "The AI context could not be imported: {{.Error}}"
   }
 }

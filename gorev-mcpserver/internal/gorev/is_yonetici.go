@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -378,9 +379,10 @@ func (iy *IsYonetici) OzetAl(ctx context.Context) (*Ozet, error) {
 
 // GorevBagimlilikEkle links two tasks: the source task (kaynakID) is done first and the
 // target task (hedefID) waits for it when the type of the link holds it back. A link
-// the workspace holds already is left as it is. A task cannot wait for itself, nor for
-// a task that waits for it: such a link would close a circle in which no task could be
-// started.
+// the workspace holds already is left as it is. The type of the link has to be one the
+// server knows, a task cannot wait for itself, nor for a task that waits for it: such a
+// link would close a circle in which no task could be started. A link refused for one
+// of these reasons is the mistake of the caller, and nothing is stored.
 func (iy *IsYonetici) GorevBagimlilikEkle(ctx context.Context, kaynakID, hedefID, baglantiTipi string) (*Baglanti, error) {
 	kaynakGorev, err := iy.veriYonetici.GorevGetir(ctx, kaynakID)
 	if err != nil {
@@ -443,16 +445,24 @@ type baglantiReddi struct {
 }
 
 // baglantilariEkle writes links in the order given, each with the checks a link has to
-// pass: a task cannot wait for itself, nor for a task that waits for it. A link the
-// workspace holds already is left as it is. The first value holds the links that were
-// refused, so that the others are written all the same. A link that fails to be written
-// ends the step with its error
+// pass: its type is one the server knows (constants.KnownDependencyTypes), a task
+// cannot wait for itself, nor for a task that waits for it. A link the workspace holds
+// already is left as it is, whatever its type. The first value holds the links that
+// were refused, so that the others are written all the same. A link that fails to be
+// written ends the step with its error
 func (iy *IsYonetici) baglantilariEkle(ctx context.Context, baglantilar []*Baglanti) ([]baglantiReddi, error) {
 	// The links that hold their target back are read once, when the first such link needs them
 	var grafik baglantiGrafigi
 
 	var reddedilen []baglantiReddi
 	for _, baglanti := range baglantilar {
+		if !constants.IsKnownDependencyType(baglanti.ConnectionType) {
+			reddedilen = append(reddedilen, baglantiReddi{baglanti, invalidInput(ctx, "error.invalidDependencyType", map[string]interface{}{
+				"Type":       baglanti.ConnectionType,
+				"ValidTypes": strings.Join(constants.KnownDependencyTypes(), ", "),
+			})})
+			continue
+		}
 		if baglanti.SourceID == baglanti.TargetID {
 			reddedilen = append(reddedilen, baglantiReddi{baglanti, invalidInput(ctx, "error.taskCannotDependOnItself", nil)})
 			continue

@@ -1144,9 +1144,10 @@ func (iy *IsYonetici) importAIContext(ctx context.Context, interactions []*AIInt
 
 // importDependencies adds the dependencies between the tasks of the file, under the IDs
 // the tasks got in the workspace, the way a link made one by one is added. A dependency
-// that exists already is left as it is, so that a file can be imported again. One a task
-// cannot wait for, because it would wait for itself or for a task that waits for it, is
-// refused while the others are written: the first value holds a warning that names them
+// that exists already is left as it is, so that a file can be imported again. One that
+// would make a task wait for itself or for a task that waits for it, or that is of a
+// type the server does not know, is refused while the others are written: the first
+// value holds a warning that names them
 func (iy *IsYonetici) importDependencies(ctx context.Context, dependencies []*Baglanti, plan *importPlan) ([]string, error) {
 	baglantilar := make([]*Baglanti, 0, len(dependencies))
 	for _, dep := range dependencies {

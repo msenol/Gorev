@@ -1596,7 +1596,10 @@ func (h *Handlers) OzetGoster(params map[string]interface{}) (*mcp.CallToolResul
 }
 
 // GorevBagimlilikEkle links two tasks: the task of source_id, bagli_gorev_id in the
-// reference, is done first and the task of target_id, gorev_id there, waits for it
+// reference, is done first and the task of target_id, gorev_id there, waits for it. A
+// link that is refused, because its type is unknown to the server, because a task would
+// wait for itself or for a task that waits for it, is answered as a tool result that
+// carries the message of the server
 func (h *Handlers) GorevBagimlilikEkle(params map[string]interface{}) (*mcp.CallToolResult, error) {
 	lang := h.extractLanguage()
 	ctx := i18n.WithLanguage(context.Background(), lang)

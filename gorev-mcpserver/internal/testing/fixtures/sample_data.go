@@ -36,7 +36,7 @@ type SampleSubtask struct {
 type SampleDependency struct {
 	SourceIndex int    // Index of task that depends on target
 	TargetIndex int    // Index of task that must be completed first
-	Type        string // onceki, engelliyor
+	Type        string // onceki, blocker: a type the server knows
 }
 
 // SampleTag represents a tag/label
@@ -365,7 +365,7 @@ var SampleDependencies = []SampleDependency{
 	{
 		SourceIndex: 10, // "Dashboard ana sayfa" depends on
 		TargetIndex: 5,  // "Redis cache entegrasyonu" (backend ready)
-		Type:        "engelliyor",
+		Type:        "blocker",
 	},
 	{
 		SourceIndex: 13, // "Raporlama modülü" depends on

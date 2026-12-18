@@ -86,6 +86,7 @@
     "taskTagAddFailed": "görev etiketi eklenemedi '{{.Tag}}': {{.Error}}",
     "circularDependency": "dairesel bağımlılık tespit edildi",
     "taskCannotDependOnItself": "Bir görev kendine bağımlı olamaz",
+    "invalidDependencyType": "geçersiz bağımlılık türü: {{.Type}}. Geçerli türler: {{.ValidTypes}}",
     "projectNotFoundId": "proje bulunamadı: {{.Id}}",
     "activeProjectSetFailed": "aktif proje ayarlanamadı: {{.Error}}",
     "activeProjectRemoveFailed": "aktif proje kaldırılamadı: {{.Error}}",
@@ -696,7 +697,7 @@
         "batch": {
           "updates": "Güncelleme listesi. Her öğe {id: string, updates: object} formatında olmalı",
           "query": "Doğal dil sorgusu",
-          "dependency_type": "Bağlantının türü: related ve iliskili yalnız görevlerin ilgili olduğunu söyler, başka her tür hedefin kaynağı beklemesine yol açar (varsayılan: depends_on)"
+          "dependency_type": "Bağlantının türü: depends_on, related, iliskili ya da blocker. related ve iliskili yalnız görevlerin ilgili olduğunu söyler, diğerleri hedefin kaynağı beklemesine yol açar (varsayılan: depends_on)"
         }
       }
     },
@@ -1003,7 +1004,7 @@
     "tasksFailed": "Görevler içe aktarılamadı: {{.Error}}",
     "taskTagsFailed": "Görev etiketleri içe aktarılamadı: {{.Error}}",
     "dependenciesFailed": "Bağımlılıklar içe aktarılamadı: {{.Error}}",
-    "dependenciesRefused": "Dosyadaki {{.Count}} bağımlılık alınmadı, çünkü bir görev kendisi için ya da kendisini bekleyen bir görev için bekleyemez: {{.Links}}",
+    "dependenciesRefused": "Dosyadaki {{.Count}} bağımlılık alınmadı, çünkü bir görev kendisi için ya da kendisini bekleyen bir görev için bekleyemez ya da bağlantının türü geçersiz: {{.Links}}",
     "aiContextFailed": "AI bağlamı içe aktarılamadı: {{.Error}}"
   }
 }

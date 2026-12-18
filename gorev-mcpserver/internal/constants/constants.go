@@ -1,5 +1,7 @@
 package constants
 
+import "slices"
+
 // Task status constants to eliminate hardcoded strings throughout the codebase
 const (
 	// TaskStatusPending represents a task that is waiting to be started
@@ -41,6 +43,13 @@ const (
 
 	// DependencyTypeBlocker is the type the MCP tool answered under its first name
 	DependencyTypeBlocker = "blocker"
+
+	// DependencyTypeOnceki, DependencyTypeBagimli and DependencyTypeBlocks are the
+	// types a link was written with before this model. They hold their target back
+	// like depends_on, and a new link can still be made with them
+	DependencyTypeOnceki  = "onceki"
+	DependencyTypeBagimli = "bagimli"
+	DependencyTypeBlocks  = "blocks"
 )
 
 // Common task limits and defaults
@@ -243,7 +252,9 @@ func RelationDependencyTypes() []string {
 
 // IsRelationDependency says whether a link of the type holds nothing back. A link of
 // any other type holds its target back until its source is completed: depends_on and
-// blocker, and onceki, bagimli and blocks, which were written before this rule
+// blocker, onceki, bagimli and blocks, which were written before this rule, and a type
+// the server does not know, which only a link written before the check of the type can
+// have (see KnownDependencyTypes)
 func IsRelationDependency(dependencyType string) bool {
 	for _, relationType := range RelationDependencyTypes() {
 		if dependencyType == relationType {
@@ -253,8 +264,8 @@ func IsRelationDependency(dependencyType string) bool {
 	return false
 }
 
-// GetValidDependencyTypes lists the types a new link can be given: the one that holds
-// its target back, the ones that do not, and the one the MCP tool answered first
+// GetValidDependencyTypes lists the four types the schema of gorev_bagimlilik_ekle
+// offers. A new link can be made with three more, see KnownDependencyTypes
 func GetValidDependencyTypes() []string {
 	return []string{
 		DependencyTypeDependsOn,
@@ -262,6 +273,22 @@ func GetValidDependencyTypes() []string {
 		DependencyTypeIliskili,
 		DependencyTypeBlocker,
 	}
+}
+
+// KnownDependencyTypes lists the types a new link can be made with: the four the
+// schema of gorev_bagimlilik_ekle offers and the three written before this model. A
+// link of any other type is refused, nothing is stored
+func KnownDependencyTypes() []string {
+	return append(GetValidDependencyTypes(),
+		DependencyTypeOnceki,
+		DependencyTypeBagimli,
+		DependencyTypeBlocks,
+	)
+}
+
+// IsKnownDependencyType says whether a new link can be made with the type
+func IsKnownDependencyType(dependencyType string) bool {
+	return slices.Contains(KnownDependencyTypes(), dependencyType)
 }
 
 // IsValidTaskStatus checks if a given status is valid

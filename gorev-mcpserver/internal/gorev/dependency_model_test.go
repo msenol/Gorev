@@ -3,6 +3,7 @@ package gorev_test
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -299,4 +300,155 @@ func TestAnImportRefusesTheLinksATaskCannotWaitFor(t *testing.T) {
 	baslayabilir, _, err = alan.iy.GorevBagimliMi(ctx, "a")
 	require.NoError(t, err)
 	assert.True(t, baslayabilir)
+}
+
+// TestEveryTypeANewLinkCanBeMadeWithIsStored checks that a link made one by one is
+// stored with its type for each of the types the server knows: the four the schema
+// offers and the three written before the model
+func TestEveryTypeANewLinkCanBeMadeWithIsStored(t *testing.T) {
+	for _, tip := range constants.KnownDependencyTypes() {
+		t.Run(tip, func(t *testing.T) {
+			ctx := context.Background()
+			alan := yeniBaglantiAlani(t)
+
+			baglanti, err := alan.iy.GorevBagimlilikEkle(ctx, alan.onceki.ID, alan.orta.ID, tip)
+			require.NoError(t, err)
+			assert.Equal(t, alan.onceki.ID, baglanti.SourceID)
+			assert.Equal(t, alan.orta.ID, baglanti.TargetID)
+			assert.Equal(t, tip, baglanti.ConnectionType)
+
+			baglantilar, err := alan.vy.BaglantilariGetir(ctx, alan.orta.ID)
+			require.NoError(t, err)
+			require.Len(t, baglantilar, 1)
+			assert.Equal(t, alan.onceki.ID, baglantilar[0].SourceID)
+			assert.Equal(t, alan.orta.ID, baglantilar[0].TargetID)
+			assert.Equal(t, tip, baglantilar[0].ConnectionType)
+		})
+	}
+}
+
+// TestALinkOfATypeTheServerDoesNotKnowIsRefused checks that the type of a link has to
+// be one the server knows: a link of any other type is the mistake of the caller, its
+// message names the type and the ones a link can be made with, and nothing is stored
+func TestALinkOfATypeTheServerDoesNotKnowIsRefused(t *testing.T) {
+	_ = i18n.Initialize()
+	require.NoError(t, i18n.SetLanguage("en"))
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
+
+	validTypes := strings.Join(constants.KnownDependencyTypes(), ", ")
+	for _, tc := range []struct{ name, tip string }{
+		{"a typo", "relted"},
+		{"a type read as it is written", "Depends_on"},
+		{"a word that says the same", "depends"},
+		{"no type", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			alan := yeniBaglantiAlani(t)
+
+			_, err := alan.iy.GorevBagimlilikEkle(ctx, alan.onceki.ID, alan.orta.ID, tc.tip)
+			var invalid *gorev.InvalidInputError
+			require.ErrorAs(t, err, &invalid)
+			assert.Equal(t, "invalid dependency type: "+tc.tip+". Valid types: "+validTypes, invalid.Message)
+
+			for _, gorevID := range []string{alan.onceki.ID, alan.orta.ID} {
+				baglantilar, err := alan.vy.BaglantilariGetir(ctx, gorevID)
+				require.NoError(t, err)
+				assert.Empty(t, baglantilar, "nothing is stored")
+			}
+
+			// Neither task waits for the other
+			baslayabilir, bekleyenler, err := alan.iy.GorevBagimliMi(ctx, alan.orta.ID)
+			require.NoError(t, err)
+			assert.True(t, baslayabilir)
+			assert.Empty(t, bekleyenler)
+		})
+	}
+}
+
+// TestALinkWrittenBeforeTheTypeWasCheckedFollowsTheModel checks that a link the
+// workspace holds already is left as it is, whatever its type: one of a type the
+// server does not know holds its target back like any other link but a relation, and
+// a circle is still looked for through it
+func TestALinkWrittenBeforeTheTypeWasCheckedFollowsTheModel(t *testing.T) {
+	_ = i18n.Initialize()
+	require.NoError(t, i18n.SetLanguage("en"))
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
+
+	ctx := context.Background()
+	alan := yeniBaglantiAlani(t)
+
+	eski := &gorev.Baglanti{ID: "eski", SourceID: alan.onceki.ID, TargetID: alan.orta.ID, ConnectionType: "relted"}
+	require.NoError(t, alan.vy.BaglantiEkle(ctx, eski))
+
+	// The middle task waits for the first one as through a depends_on link
+	beklenenGorevler, err := alan.vy.GorevBagimlilikGetir(ctx, alan.orta.ID)
+	require.NoError(t, err)
+	require.Len(t, beklenenGorevler, 1)
+	assert.Equal(t, alan.onceki.ID, beklenenGorevler[0].ID)
+	baslayabilir, bekleyenler, err := alan.iy.GorevBagimliMi(ctx, alan.orta.ID)
+	require.NoError(t, err)
+	assert.False(t, baslayabilir)
+	assert.Equal(t, []string{alan.onceki.Title}, bekleyenler)
+
+	// A link that would close a circle through it is refused for the circle, not for
+	// its type
+	_, err = alan.iy.GorevBagimlilikEkle(ctx, alan.orta.ID, alan.onceki.ID, constants.DependencyTypeDependsOn)
+	var invalid *gorev.InvalidInputError
+	require.ErrorAs(t, err, &invalid)
+	assert.Equal(t, "circular dependency detected", invalid.Message)
+
+	// The same link asked for again with the same type is refused for its type, and
+	// the one the workspace holds stays as it is
+	_, err = alan.iy.GorevBagimlilikEkle(ctx, alan.onceki.ID, alan.orta.ID, "relted")
+	require.ErrorAs(t, err, &invalid)
+	assert.Equal(t, "invalid dependency type: relted. Valid types: "+strings.Join(constants.KnownDependencyTypes(), ", "), invalid.Message)
+
+	baglantilar, err := alan.vy.BaglantilariGetir(ctx, alan.orta.ID)
+	require.NoError(t, err)
+	require.Len(t, baglantilar, 1)
+	assert.Equal(t, eski.ID, baglantilar[0].ID)
+	assert.Equal(t, eski.ConnectionType, baglantilar[0].ConnectionType)
+}
+
+// TestAnImportLeavesOutALinkOfATypeTheServerDoesNotKnow checks that the links of a
+// file go through the check of the type as a link made one by one does: one of a
+// type the server does not know is not imported while the others are, and the
+// warning names it with the three reasons a link is left out
+func TestAnImportLeavesOutALinkOfATypeTheServerDoesNotKnow(t *testing.T) {
+	_ = i18n.Initialize()
+	require.NoError(t, i18n.SetLanguage("en"))
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
+
+	ctx := context.Background()
+	alan := yeniBaglantiAlani(t)
+
+	file := filepath.Join(t.TempDir(), "links.json")
+	writeExportFile(t, file, &gorev.ExportFormat{
+		Version: "v0.18.0",
+		Tasks: []*gorev.Gorev{
+			{ID: "a", Title: "Dosyadaki ilk görev", Status: constants.TaskStatusPending, Priority: constants.PriorityMedium},
+			{ID: "b", Title: "Dosyadaki ikinci görev", Status: constants.TaskStatusPending, Priority: constants.PriorityMedium},
+		},
+		Dependencies: []*gorev.Baglanti{
+			{ID: "l1", SourceID: "a", TargetID: "b", ConnectionType: "relted"},
+			// The other link between the two tasks is written all the same
+			{ID: "l2", SourceID: "a", TargetID: "b", ConnectionType: constants.DependencyTypeBlocks},
+		},
+	})
+
+	options := gorev.DefaultImportOptions(file)
+	options.PreserveIDs = true
+	result, err := alan.iy.ImportData(ctx, options)
+	require.NoError(t, err)
+	require.True(t, result.Success, result.Errors)
+
+	require.Len(t, result.Warnings, 1)
+	assert.Equal(t, "1 dependencies of the file were not imported, because a task cannot wait for itself or for a task that waits for it, "+
+		"or because the type of the link is invalid: a → b", result.Warnings[0])
+
+	baglantilar, err := alan.vy.BaglantilariGetir(ctx, "b")
+	require.NoError(t, err)
+	require.Len(t, baglantilar, 1, "only the link of a known type is in the workspace")
+	assert.Equal(t, constants.DependencyTypeBlocks, baglantilar[0].ConnectionType)
 }

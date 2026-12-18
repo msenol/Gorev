@@ -1434,6 +1434,69 @@ func TestGorevBagimlilikEkle_EdgeCases(t *testing.T) {
 	}, baglantiMetinleri, "the task that is done first is the source, the task that waits is the target")
 }
 
+// TestGorevBagimlilikEkle_RefusesATypeTheServerDoesNotKnow checks that a link of a
+// type the server does not know is the mistake of the caller: the tool answers with
+// the message of the server as a tool result, not with a protocol error, and nothing
+// is stored. The three types written before the model are taken as they are
+func TestGorevBagimlilikEkle_RefusesATypeTheServerDoesNotKnow(t *testing.T) {
+	_, handlers, cleanup := setupTestEnvironment(t)
+	defer cleanup()
+
+	require.NoError(t, i18n.SetLanguage("en"))
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
+
+	ctx := context.Background()
+	var taskIDs [3]string
+	for i, title := range []string{"Task 1", "Task 2", "Task 3"} {
+		created, err := handlers.isYonetici.GorevOlustur(ctx, title, "", constants.PriorityMedium, "", "", nil)
+		require.NoError(t, err)
+		taskIDs[i] = created.ID
+	}
+	task1ID, task2ID, task3ID := taskIDs[0], taskIDs[1], taskIDs[2]
+
+	// A typo is refused with the message that names the type and the valid ones
+	result, err := handlers.GorevBagimlilikEkle(map[string]interface{}{
+		"source_id":       task1ID,
+		"target_id":       task2ID,
+		"connection_type": "relted",
+	})
+	require.NoError(t, err, "a refused link is a tool result, not a protocol error")
+	assert.True(t, result.IsError)
+	assert.Equal(t, "invalid dependency type: relted. Valid types: "+strings.Join(constants.KnownDependencyTypes(), ", "), getResultText(result))
+
+	baglantilar, err := handlers.isYonetici.GorevBaglantilariGetir(ctx, task2ID)
+	require.NoError(t, err)
+	assert.Empty(t, baglantilar, "nothing is stored")
+
+	// The types written before the model are stored as they are given
+	for _, tip := range []string{constants.DependencyTypeOnceki, constants.DependencyTypeBagimli, constants.DependencyTypeBlocks} {
+		result, err = handlers.GorevBagimlilikEkle(map[string]interface{}{
+			"source_id":       task1ID,
+			"target_id":       task3ID,
+			"connection_type": tip,
+		})
+		require.NoError(t, err)
+		assert.False(t, result.IsError, tip)
+	}
+	baglantilar, err = handlers.isYonetici.GorevBaglantilariGetir(ctx, task3ID)
+	require.NoError(t, err)
+	var tipler []string
+	for _, baglanti := range baglantilar {
+		tipler = append(tipler, baglanti.ConnectionType)
+	}
+	assert.ElementsMatch(t, []string{constants.DependencyTypeOnceki, constants.DependencyTypeBagimli, constants.DependencyTypeBlocks}, tipler)
+
+	// A circle made with one of them is refused for the circle, not for its type
+	result, err = handlers.GorevBagimlilikEkle(map[string]interface{}{
+		"source_id":       task3ID,
+		"target_id":       task1ID,
+		"connection_type": constants.DependencyTypeOnceki,
+	})
+	require.NoError(t, err)
+	assert.True(t, result.IsError)
+	assert.Equal(t, "circular dependency detected", getResultText(result))
+}
+
 // Test edge cases for AktifProjeAyarla and AktifProjeKaldir
 func TestAktifProje_EdgeCases(t *testing.T) {
 	_, handlers, cleanup := setupTestEnvironment(t)

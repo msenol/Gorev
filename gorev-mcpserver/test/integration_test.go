@@ -522,7 +522,7 @@ func TestGorevBagimlilikEkle(t *testing.T) {
 	params := map[string]interface{}{
 		"source_id":       gorev1.ID,
 		"target_id":       gorev2.ID,
-		"connection_type": "engelliyor",
+		"connection_type": constants.DependencyTypeBlocker,
 	}
 
 	result, err := handlers.GorevBagimlilikEkle(params)
@@ -531,7 +531,7 @@ func TestGorevBagimlilikEkle(t *testing.T) {
 	text := extractText(t, result)
 	assert.Contains(t, text, gorev2.ID, "the answer names the task that waits")
 	assert.Contains(t, text, gorev1.ID, "and the task that is done first")
-	assert.Contains(t, text, "engelliyor")
+	assert.Contains(t, text, constants.DependencyTypeBlocker)
 
 	// Bağımlılığı doğrula
 	baglantilar, err := isYonetici.GorevBaglantilariGetir(context.Background(), gorev1.ID)
@@ -539,5 +539,5 @@ func TestGorevBagimlilikEkle(t *testing.T) {
 	assert.Len(t, baglantilar, 1)
 	assert.Equal(t, gorev1.ID, baglantilar[0].SourceID)
 	assert.Equal(t, gorev2.ID, baglantilar[0].TargetID)
-	assert.Equal(t, "engelliyor", baglantilar[0].ConnectionType)
+	assert.Equal(t, constants.DependencyTypeBlocker, baglantilar[0].ConnectionType)
 }

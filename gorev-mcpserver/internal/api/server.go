@@ -1090,8 +1090,9 @@ func (s *APIServer) addDependency(c *fiber.Ctx) error {
 	if err := taskNotFound(ctx, iy.VeriYonetici(), req.KaynakID); err != nil {
 		return err
 	}
-	// A task that would wait for itself, or for a task that waits for it, is the mistake
-	// of the caller: the error handler answers it with 400 and its message
+	// A task that would wait for itself, or for a task that waits for it, and a type of
+	// link the server does not know are the mistake of the caller: the error handler
+	// answers it with 400 and its message
 	if _, err := iy.GorevBagimlilikEkle(ctx, req.KaynakID, hedefID, req.BaglantiTipi); err != nil {
 		return err
 	}

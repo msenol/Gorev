@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/msenol/gorev/internal/constants"
@@ -60,6 +61,31 @@ func TestAddDependencyFollowsTheModel(t *testing.T) {
 	// What the detail of a task says about the tasks waiting for it follows the same rule
 	assert.Equal(t, []string{waiting}, tasksWaitingFor(t, server, doneFirst), "the related task does not wait")
 	assert.Equal(t, []string{last}, tasksWaitingFor(t, server, waiting))
+}
+
+// TestAddDependencyRefusesATypeTheServerDoesNotKnow checks that the route answers a
+// link of a type the server does not know with 400 and the message of the server, and
+// that nothing is stored. A type written before the model is stored as it is given
+func TestAddDependencyRefusesATypeTheServerDoesNotKnow(t *testing.T) {
+	server, _, _ := setupMissingCoverageTestServer(t)
+	ctx := context.Background()
+
+	doneFirst, err := server.isYonetici.GorevOlustur(ctx, "Önce yapılacak", "", "orta", "", "", nil)
+	require.NoError(t, err)
+	waiting, err := server.isYonetici.GorevOlustur(ctx, "Bekleyen", "", "orta", "", "", nil)
+	require.NoError(t, err)
+
+	status, reply := callAPIInLanguage(t, server, "en", http.MethodPost, "/api/v1/tasks/"+waiting.ID+"/dependencies",
+		map[string]string{"kaynak_id": doneFirst.ID, "baglanti_tipi": "relted"})
+	assert.Equal(t, http.StatusBadRequest, status)
+	assert.False(t, reply.Success)
+	assert.Equal(t, "invalid dependency type: relted. Valid types: "+strings.Join(constants.KnownDependencyTypes(), ", "), reply.Message)
+	assert.Empty(t, linksOf(t, server, waiting.ID), "nothing is stored")
+
+	status, _ = callAPI(t, server, http.MethodPost, "/api/v1/tasks/"+waiting.ID+"/dependencies",
+		map[string]string{"kaynak_id": doneFirst.ID, "baglanti_tipi": constants.DependencyTypeBagimli})
+	assert.Equal(t, http.StatusCreated, status)
+	assert.Equal(t, []string{fmt.Sprintf("%s>%s:%s", doneFirst.ID, waiting.ID, constants.DependencyTypeBagimli)}, linksOf(t, server, waiting.ID))
 }
 
 // linksOf names the links of a task as the REST API answers them: source, target, type

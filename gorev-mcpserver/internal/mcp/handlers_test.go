@@ -288,7 +288,7 @@ func TestMCPHandlers_Integration(t *testing.T) {
 		result = callTool(t, handlers, "gorev_bagimlilik_ekle", map[string]interface{}{
 			"source_id":       taskIDs[1],
 			"target_id":       taskIDs[0],
-			"connection_type": "tamamla_oncebi",
+			"connection_type": constants.DependencyTypeDependsOn,
 		})
 		if result.IsError {
 			t.Logf("Dependency creation failed: %v", getResultText(result))
@@ -619,12 +619,12 @@ func TestMCPHandlers_TaskDependencies(t *testing.T) {
 			{
 				"source_id":       taskIDs[2], // Task 3
 				"target_id":       taskIDs[0], // depends on Task 1
-				"connection_type": "tamamla_oncebi",
+				"connection_type": constants.DependencyTypeDependsOn,
 			},
 			{
 				"source_id":       taskIDs[2], // Task 3
 				"target_id":       taskIDs[1], // depends on Task 2
-				"connection_type": "tamamla_oncebi",
+				"connection_type": constants.DependencyTypeDependsOn,
 			},
 		}
 
