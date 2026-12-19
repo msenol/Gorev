@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Clock, Calendar, ChevronDown, ChevronRight, Link2, AlertCircle } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
-import { updateTask, deleteTask } from '@/api/client';
+import { updateTask, deleteTask, serverMessage } from '@/api/client';
 import type { Task, TaskStatus, TaskPriority, UpdateTaskRequest } from '@/types';
 
 interface TaskCardProps {
@@ -16,6 +16,12 @@ const TaskCard: React.FC<TaskCardProps> = ({ task, onUpdate }) => {
   const [draftTitle, setDraftTitle] = useState(task.title);
   const [showSubtasks, setShowSubtasks] = useState(false);
 
+  // The message of the server when it refuses a change: a task is not deleted under its
+  // subtasks, does not start while it waits for another and does not complete over a subtask
+  const reportRefusal = (error: unknown) => {
+    alert(serverMessage(error));
+  };
+
   const updateMutation = useMutation({
     mutationFn: ({ id, updates }: { id: string; updates: UpdateTaskRequest }) =>
       updateTask(id, updates),
@@ -23,6 +29,7 @@ const TaskCard: React.FC<TaskCardProps> = ({ task, onUpdate }) => {
       onUpdate();
       setIsEditing(false);
     },
+    onError: reportRefusal,
   });
 
   const saveTitleMutation = useMutation({
@@ -31,6 +38,7 @@ const TaskCard: React.FC<TaskCardProps> = ({ task, onUpdate }) => {
       onUpdate();
       setIsEditing(false);
     },
+    onError: reportRefusal,
   });
 
   const deleteMutation = useMutation({
@@ -38,6 +46,7 @@ const TaskCard: React.FC<TaskCardProps> = ({ task, onUpdate }) => {
     onSuccess: () => {
       onUpdate();
     },
+    onError: reportRefusal,
   });
 
   const handleStatusChange = (status: TaskStatus) => {

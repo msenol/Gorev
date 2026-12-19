@@ -195,6 +195,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `gorev_hierarchy` with `create_subtask`, `gorev_duzenle` and `gorev_guncelle` record it now,
   and the operations of `gorev_bulk` count too. `gorev_guncelle` writes a status and a
   priority in one update
+- A task card of the Web UI said nothing when the server refused to delete a task under its
+  subtasks or to change its status. It shows the message of the server now, and a test of the
+  Playwright suite pins it
 
 ### Tests
 
@@ -241,8 +244,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   template in the data layer, and fails on the code it was written for
 - `TestTheSummaryOfTheSessionCountsWhatTheToolsDid` and
   `TestAnInteractionCountsInTheSummaryOfTheSession` fail on the code they were written for
-- The fixtures of the Playwright suites give a select field one of its options, as the REST
-  API requires since the rules of the fields of a template hold in the data layer
 - The fixtures of the Playwright suites give a select field one of its options, as the REST
   API requires since the rules of the fields of a template hold in the data layer
 
