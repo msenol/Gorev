@@ -1157,8 +1157,8 @@ func TestGorevContextSummary_EdgeCases(t *testing.T) {
 	assert.Contains(t, summary, "### 📊 Session Statistics")
 	// The bug is in progress, so it is not a task to start
 	assert.NotContains(t, summary, "### 🔥 Next Priorities")
-	// The feature waits for the bug, but the summary lists no blocker: the query of
-	// the pending tasks leaves their dependency counts at zero, so none is a blocker
+	// The feature waits for the bug: the summary lists it as the blocker
+	assert.Contains(t, summary, "### 🚫 Blockers\n- **✨ Blocked Feature** (ID: "+featureID+") - waiting on 1 dependencies\n")
 
 	// Extra parameters are ignored
 	assert.Contains(t, answersText(t, h.GorevContextSummary, map[string]interface{}{"unused": "parameter"}), "🐛 [core] Critical Bug")

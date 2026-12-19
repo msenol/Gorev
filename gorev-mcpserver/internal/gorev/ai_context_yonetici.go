@@ -197,6 +197,9 @@ func (acy *AIContextYonetici) GetContextSummary(ctx context.Context) (*AIContext
 
 	// Get next priorities (high priority, not completed)
 	gorevler, _ := acy.veriYonetici.GorevleriGetir(ctx, constants.TaskStatusPending, "", "")
+	// A blocker is a task which a link that is not completed holds back: the counts
+	// of the links of the tasks are filled before they are read
+	bagimlilikSayilariniIsaretle(acy.veriYonetici, gorevler)
 	for _, g := range gorevler {
 		if g.Priority == constants.PriorityHigh {
 			summary.NextPriorities = append(summary.NextPriorities, g)
@@ -532,6 +535,7 @@ func (acy *AIContextYonetici) basicNLPQuery(ctx context.Context, query string) (
 		"blokaj": func() ([]*Gorev, error) {
 			// Blocked tasks
 			gorevler, _ := acy.veriYonetici.GorevleriGetir(ctx, "", "", "")
+			bagimlilikSayilariniIsaretle(acy.veriYonetici, gorevler)
 			var blocked []*Gorev
 			for _, g := range gorevler {
 				if g.UncompletedDependencyCount > 0 {

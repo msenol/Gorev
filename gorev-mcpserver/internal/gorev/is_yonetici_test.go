@@ -720,7 +720,8 @@ func (m *MockVeriYonetici) BulkBagimlilikSayilariGetir(gorevIDs []string) (map[s
 		// Count total dependencies - tasks that this task depends on
 		count := 0
 		for _, b := range m.baglantilar {
-			if b.TargetID == id && b.ConnectionType == "onceki" { // This task depends on the source task
+			// The task waits for the source task: every link but a relation holds it back
+			if b.TargetID == id && !constants.IsRelationDependency(b.ConnectionType) {
 				count++
 			}
 		}
@@ -736,7 +737,7 @@ func (m *MockVeriYonetici) BulkTamamlanmamiaBagimlilikSayilariGetir(gorevIDs []s
 		// Count uncompleted dependencies - tasks that this task depends on
 		count := 0
 		for _, b := range m.baglantilar {
-			if b.TargetID == id && b.ConnectionType == "onceki" { // This task depends on the source task
+			if b.TargetID == id && !constants.IsRelationDependency(b.ConnectionType) {
 				if kaynakGorev, exists := m.gorevler[b.SourceID]; exists {
 					if kaynakGorev.Status != "tamamlandi" {
 						count++
@@ -1169,7 +1170,7 @@ func (m *MockVeriYonetici) BulkBuGoreveBagimliSayilariGetir(gorevIDs []string) (
 		// Count how many tasks depend on this task (this task as source)
 		count := 0
 		for _, b := range m.baglantilar {
-			if b.SourceID == id && b.ConnectionType == "onceki" { // Other tasks depend on this task
+			if b.SourceID == id && !constants.IsRelationDependency(b.ConnectionType) {
 				count++
 			}
 		}

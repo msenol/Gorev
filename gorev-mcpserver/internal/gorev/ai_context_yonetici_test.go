@@ -884,11 +884,17 @@ func TestGetContextSummary(t *testing.T) {
 	// Setup mock data
 	allTasks := []*Gorev{
 		{ID: "1", Title: "High Priority", Priority: "yuksek", Status: "beklemede"},
-		{ID: "2", Title: "Blocked Task", Status: "beklemede", UncompletedDependencyCount: 2},
+		{ID: "2", Title: "Blocked Task", Status: "beklemede"},
 		{ID: "3", Title: "Normal Task", Priority: "orta", Status: "beklemede"},
 	}
 
 	mockVeriYonetici.On("GorevleriGetir", "beklemede", "", "").Return(allTasks, nil)
+	// The counts of the links of the three tasks: the second waits for two tasks that
+	// are not completed
+	ids := []string{"1", "2", "3"}
+	mockVeriYonetici.On("BulkBagimlilikSayilariGetir", ids).Return(map[string]int{"2": 2}, nil)
+	mockVeriYonetici.On("BulkTamamlanmamiaBagimlilikSayilariGetir", ids).Return(map[string]int{"2": 2}, nil)
+	mockVeriYonetici.On("BulkBuGoreveBagimliSayilariGetir", ids).Return(map[string]int{}, nil)
 
 	// Execute
 	summary, err := acy.GetContextSummary(context.Background())
