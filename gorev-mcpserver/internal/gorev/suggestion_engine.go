@@ -26,6 +26,24 @@ func NewSuggestionEngine(vy VeriYoneticiInterface) *SuggestionEngine {
 }
 
 // SetAIContextManager sets the AI context manager for better suggestions
+// aracCagrisi words the call of a tool as the action of a suggestion names it: the
+// tool, then its parameters, each with the value the assistant gives it
+func aracCagrisi(arac string, parametreler ...string) string {
+	cagri := arac
+	for i := 0; i+1 < len(parametreler); i += 2 {
+		cagri += fmt.Sprintf(" %s='%s'", parametreler[i], parametreler[i+1])
+	}
+	return cagri
+}
+
+// oneriOncelikSkoru ranks the priority a suggestion names, as the answer of the
+// suggestion engine words it
+var oneriOncelikSkoru = map[string]int{
+	"high":   constants.PriorityScoreHigh,
+	"medium": constants.PriorityScoreMedium,
+	"low":    constants.PriorityScoreLow,
+}
+
 func (se *SuggestionEngine) SetAIContextManager(acm *AIContextYonetici) {
 	se.aiContextManager = acm
 }
@@ -107,9 +125,8 @@ func (se *SuggestionEngine) GetSuggestions(ctx context.Context, request Suggesti
 	// Sort by priority and confidence
 	sort.Slice(allSuggestions, func(i, j int) bool {
 		// First by priority (high > medium > low)
-		priorityScore := map[string]int{"high": constants.PriorityScoreHigh, "medium": constants.PriorityScoreMedium, "low": constants.PriorityScoreLow}
-		if priorityScore[allSuggestions[i].Priority] != priorityScore[allSuggestions[j].Priority] {
-			return priorityScore[allSuggestions[i].Priority] > priorityScore[allSuggestions[j].Priority]
+		if oneriOncelikSkoru[allSuggestions[i].Priority] != oneriOncelikSkoru[allSuggestions[j].Priority] {
+			return oneriOncelikSkoru[allSuggestions[i].Priority] > oneriOncelikSkoru[allSuggestions[j].Priority]
 		}
 		// Then by confidence
 		return allSuggestions[i].Confidence > allSuggestions[j].Confidence
@@ -173,7 +190,7 @@ func (se *SuggestionEngine) generateNextActionSuggestions(ctx context.Context, r
 				Priority:    "high",
 				Title:       i18n.TWithLang(lang, "suggestions.startHighPriorityTitle"),
 				Description: i18n.TWithLang(lang, "suggestions.startHighPriorityDescription", map[string]interface{}{"Title": gorev.Title}),
-				Action:      fmt.Sprintf("gorev_guncelle %s='%s' %s='devam_ediyor'", constants.ParamID, gorev.ID, constants.ParamStatus),
+				Action:      aracCagrisi(constants.ToolGorevGuncelle, constants.ParamID, gorev.ID, constants.ParamStatus, constants.TaskStatusInProgress),
 				Context: map[string]interface{}{
 					"task_title":    gorev.Title,
 					"task_priority": gorev.Priority,
@@ -198,7 +215,7 @@ func (se *SuggestionEngine) generateNextActionSuggestions(ctx context.Context, r
 				Priority:    "medium",
 				Title:       i18n.TWithLang(lang, "suggestions.completeInProgressTitle"),
 				Description: i18n.TWithLang(lang, "suggestions.completeInProgressDescription", map[string]interface{}{"Title": gorev.Title}),
-				Action:      fmt.Sprintf("gorev_guncelle %s='%s' %s='tamamlandi'", constants.ParamID, gorev.ID, constants.ParamStatus),
+				Action:      aracCagrisi(constants.ToolGorevGuncelle, constants.ParamID, gorev.ID, constants.ParamStatus, constants.TaskStatusCompleted),
 				Context: map[string]interface{}{
 					"task_title": gorev.Title,
 					"task_id":    gorev.ID,
@@ -261,7 +278,7 @@ func (se *SuggestionEngine) generateSimilarTaskSuggestions(ctx context.Context, 
 				Priority:    "medium",
 				Title:       i18n.TWithLang(lang, "suggestions.similarCompletedTitle"),
 				Description: i18n.TWithLang(lang, "suggestions.similarCompletedDescription", map[string]interface{}{"Title": task.Title}),
-				Action:      fmt.Sprintf("gorev_detay %s='%s'", constants.ParamID, task.ID),
+				Action:      aracCagrisi(constants.ToolGorevDetay, constants.ParamID, task.ID),
 				Context: map[string]interface{}{
 					"similar_task_title": task.Title,
 					"similar_task_id":    task.ID,
@@ -316,7 +333,7 @@ func (se *SuggestionEngine) generateTemplateSuggestions(ctx context.Context, req
 				Priority:    "low",
 				Title:       i18n.TWithLang(lang, "suggestions.relevantTemplateTitle"),
 				Description: i18n.TWithLang(lang, "suggestions.relevantTemplateDescription", map[string]interface{}{"Name": template.Name}),
-				Action:      fmt.Sprintf("template_listele %s='%s'", constants.ParamCategory, template.Category),
+				Action:      aracCagrisi(constants.ToolTemplateListele, constants.ParamCategory, template.Category),
 				Context: map[string]interface{}{
 					constants.ParamTemplateID: template.ID,
 					"template_name":           template.Name,
@@ -376,7 +393,7 @@ func (se *SuggestionEngine) generateDeadlineRiskSuggestions(ctx context.Context,
 				Priority:    "high",
 				Title:       i18n.TWithLang(lang, "suggestions.overdueTitle"),
 				Description: i18n.TWithLang(lang, "suggestions.overdueDescription", map[string]interface{}{"Title": task.Title, "Days": -daysUntilDeadline}),
-				Action:      fmt.Sprintf("gorev_detay %s='%s'", constants.ParamID, task.ID),
+				Action:      aracCagrisi(constants.ToolGorevDetay, constants.ParamID, task.ID),
 				Context: map[string]interface{}{
 					"task_title":   task.Title,
 					"task_id":      task.ID,
@@ -406,7 +423,7 @@ func (se *SuggestionEngine) generateDeadlineRiskSuggestions(ctx context.Context,
 			Priority:    "high",
 			Title:       i18n.TWithLang(lang, "suggestions.deadlineSoonTitle"),
 			Description: i18n.TWithLang(lang, "suggestions.deadlineSoonDescription", map[string]interface{}{"Title": task.Title, "Days": daysUntil}),
-			Action:      fmt.Sprintf("gorev_guncelle %s='%s' %s='devam_ediyor'", constants.ParamID, task.ID, constants.ParamStatus),
+			Action:      aracCagrisi(constants.ToolGorevGuncelle, constants.ParamID, task.ID, constants.ParamStatus, constants.TaskStatusInProgress),
 			Context: map[string]interface{}{
 				"task_title": task.Title,
 				"task_id":    task.ID,

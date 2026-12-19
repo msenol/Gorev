@@ -471,49 +471,6 @@ func TestBatchProcessor_ValidationFunctions(t *testing.T) {
 	}
 	vy.gorevler["task-1"] = testTask
 
-	// Test validateStatus
-	t.Run("validateStatus", func(t *testing.T) {
-		validStatusTests := []struct {
-			status   string
-			expected bool
-		}{
-			{constants.TaskStatusPending, true},
-			{constants.TaskStatusInProgress, true},
-			{constants.TaskStatusCompleted, true},
-			{constants.TaskStatusCancelled, true},
-			{"invalid-status", false},
-			{"", false},
-		}
-
-		for _, test := range validStatusTests {
-			result := bp.validateStatus(test.status)
-			if result != test.expected {
-				t.Errorf("validateStatus(%q) = %v, expected %v", test.status, result, test.expected)
-			}
-		}
-	})
-
-	// Test validatePriority
-	t.Run("validatePriority", func(t *testing.T) {
-		validPriorityTests := []struct {
-			priority string
-			expected bool
-		}{
-			{constants.PriorityLow, true},
-			{constants.PriorityMedium, true},
-			{constants.PriorityHigh, true},
-			{"invalid-priority", false},
-			{"", false},
-		}
-
-		for _, test := range validPriorityTests {
-			result := bp.validatePriority(test.priority)
-			if result != test.expected {
-				t.Errorf("validatePriority(%q) = %v, expected %v", test.priority, result, test.expected)
-			}
-		}
-	})
-
 	// Test validateStatusTransition
 	t.Run("validateStatusTransition", func(t *testing.T) {
 		validTransitionTests := []struct {

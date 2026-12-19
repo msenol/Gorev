@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -319,13 +318,13 @@ func (s *TestDataSeeder) createTaskFromTemplate(
 	// Build title from template
 	title := values["title"]
 	if title == "" && template.DefaultTitle != "" {
-		title = s.processTemplate(template.DefaultTitle, values)
+		title = gorev.YerTutuculariYerineKoy(template.DefaultTitle, values)
 	}
 
 	// Build description from template
 	description := values["description"]
 	if template.DescriptionTemplate != "" {
-		description = s.processTemplate(template.DescriptionTemplate, values)
+		description = gorev.YerTutuculariYerineKoy(template.DescriptionTemplate, values)
 	}
 
 	// Create task
@@ -373,13 +372,13 @@ func (s *TestDataSeeder) createSubtaskFromTemplate(
 	// Build title from template
 	title := values["title"]
 	if title == "" && template.DefaultTitle != "" {
-		title = s.processTemplate(template.DefaultTitle, values)
+		title = gorev.YerTutuculariYerineKoy(template.DefaultTitle, values)
 	}
 
 	// Build description from template
 	description := values["description"]
 	if template.DescriptionTemplate != "" {
-		description = s.processTemplate(template.DescriptionTemplate, values)
+		description = gorev.YerTutuculariYerineKoy(template.DescriptionTemplate, values)
 	}
 
 	// Create subtask using IsYonetici
@@ -390,13 +389,4 @@ func (s *TestDataSeeder) createSubtaskFromTemplate(
 	}
 
 	return subtask, nil
-}
-
-// processTemplate replaces placeholders in template strings
-func (s *TestDataSeeder) processTemplate(templateStr string, values map[string]string) string {
-	result := templateStr
-	for key, value := range values {
-		result = strings.ReplaceAll(result, "{{"+key+"}}", value)
-	}
-	return result
 }

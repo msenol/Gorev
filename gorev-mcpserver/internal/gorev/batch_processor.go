@@ -143,7 +143,7 @@ func (bp *BatchProcessor) ProcessBatchUpdate(ctx context.Context, requests []Bat
 
 		// Update priority
 		if newPriority, ok := request.Updates["priority"].(string); ok {
-			if bp.validatePriority(newPriority) {
+			if constants.IsValidPriority(newPriority) {
 				task.Priority = newPriority
 				updated = true
 			} else {
@@ -256,7 +256,7 @@ func (bp *BatchProcessor) BulkStatusTransition(ctx context.Context, request Bulk
 	log.Printf("Starting bulk status transition: count=%d, newStatus=%s", len(request.TaskIDs), request.NewStatus)
 
 	// Validate new status
-	if !bp.validateStatus(request.NewStatus) {
+	if !constants.IsValidTaskStatus(request.NewStatus) {
 		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.invalidStatusBatch", map[string]interface{}{"Status": request.NewStatus}))
 	}
 
@@ -612,13 +612,13 @@ func (bp *BatchProcessor) validateUpdateRequest(ctx context.Context, request Bat
 
 	// Validate individual fields
 	if status, ok := request.Updates["status"].(string); ok {
-		if !bp.validateStatus(status) {
+		if !constants.IsValidTaskStatus(status) {
 			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.invalidStatusBatch", map[string]interface{}{"Status": status}))
 		}
 	}
 
 	if priority, ok := request.Updates["priority"].(string); ok {
-		if !bp.validatePriority(priority) {
+		if !constants.IsValidPriority(priority) {
 			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.invalidPriorityBatch", map[string]interface{}{"Priority": priority}))
 		}
 	}
@@ -630,26 +630,6 @@ func (bp *BatchProcessor) validateUpdateRequest(ctx context.Context, request Bat
 	}
 
 	return nil
-}
-
-func (bp *BatchProcessor) validateStatus(status string) bool {
-	validStatuses := constants.GetValidTaskStatuses()
-	for _, valid := range validStatuses {
-		if status == valid {
-			return true
-		}
-	}
-	return false
-}
-
-func (bp *BatchProcessor) validatePriority(priority string) bool {
-	validPriorities := constants.GetValidPriorities()
-	for _, valid := range validPriorities {
-		if priority == valid {
-			return true
-		}
-	}
-	return false
 }
 
 func (bp *BatchProcessor) validateStatusTransition(from, to string) bool {

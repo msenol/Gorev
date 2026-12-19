@@ -241,6 +241,13 @@ func (vy *VeriYonetici) TemplateIDVeyaAliasIleGetir(ctx context.Context, idOrAli
 	return vy.TemplateAliasIleGetir(ctx, idOrAlias)
 }
 
+// YerTutuculariYerineKoy writes the values of the fields in place of their
+// placeholders in a template, in one pass: a value that holds the placeholder of
+// another field is written as it is, whatever order the fields come in
+func YerTutuculariYerineKoy(sablon string, degerler map[string]string) string {
+	return strings.NewReplacer(yerTutucuCiftleri(degerler)...).Replace(sablon)
+}
+
 // yerTutucuCiftleri lists, for strings.NewReplacer, the placeholder of every value of
 // the fields followed by the value which goes in its place
 func yerTutucuCiftleri(degerler map[string]string) []string {
@@ -271,9 +278,8 @@ func (vy *VeriYonetici) TemplatedenGorevOlustur(ctx context.Context, templateID 
 	// The values go in place of the placeholders in one pass: a value which holds
 	// the placeholder of another field is written as it is, whatever order the
 	// fields come in
-	yerineKoy := strings.NewReplacer(yerTutucuCiftleri(degerler)...)
-	baslik := yerineKoy.Replace(template.DefaultTitle)
-	aciklama := yerineKoy.Replace(template.DescriptionTemplate)
+	baslik := YerTutuculariYerineKoy(template.DefaultTitle, degerler)
+	aciklama := YerTutuculariYerineKoy(template.DescriptionTemplate, degerler)
 
 	// Varsayılan değerleri uygula
 	oncelik := constants.PriorityMedium
