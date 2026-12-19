@@ -241,6 +241,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   template in the data layer, and fails on the code it was written for
 - `TestTheSummaryOfTheSessionCountsWhatTheToolsDid` and
   `TestAnInteractionCountsInTheSummaryOfTheSession` fail on the code they were written for
+- The fixtures of the Playwright suites give a select field one of its options, as the REST
+  API requires since the rules of the fields of a template hold in the data layer
+- The fixtures of the Playwright suites give a select field one of its options, as the REST
+  API requires since the rules of the fields of a template hold in the data layer
 
 ## [v0.18.0] - 2026-12-18
 

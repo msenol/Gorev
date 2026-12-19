@@ -53,7 +53,8 @@ async function createTaskFromTemplate(
   const values: Record<string, string> = {};
   for (const field of template.fields) {
     if (field.required) {
-      values[field.name] = uniqueName(field.name);
+      // A select field takes one of its options, as the REST API requires
+      values[field.name] = field.options?.[0] ?? uniqueName(field.name);
     }
   }
 
