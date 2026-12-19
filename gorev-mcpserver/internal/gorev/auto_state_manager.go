@@ -276,20 +276,10 @@ func (asm *AutoStateManager) clearInactivityTimer(taskID string) {
 	}
 }
 
-// checkDependenciesCompleted checks if all dependencies for a task are completed
+// checkDependenciesCompleted says whether every task this one waits for is completed
 func (asm *AutoStateManager) checkDependenciesCompleted(ctx context.Context, taskID string) (bool, error) {
-	dependencies, err := asm.veriYonetici.GorevBagimlilikGetir(ctx, taskID)
-	if err != nil {
-		return false, err
-	}
-
-	for _, dep := range dependencies {
-		if dep.Status != constants.TaskStatusCompleted {
-			return false, nil
-		}
-	}
-
-	return true, nil
+	bekleyenler, err := tamamlanmamisBekleyenler(ctx, asm.veriYonetici, taskID)
+	return len(bekleyenler) == 0, err
 }
 
 // getSubtasks returns all subtasks for a given parent task

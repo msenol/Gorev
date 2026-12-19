@@ -94,6 +94,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   does not test how one is made from a template stores it through `testinghelpers.StoreTask`
 - Migration 000018 drops `gorevler_search`, the table migration 000010 made for a search
   which never ran on it: nothing read or wrote it. The rollback of 000010 drops it too
+- `IsYonetici.GorevGuncelle` writes the fields of a change in one update, with the rules of a
+  change of status; `GorevDurumGuncelle` goes through it. The REST API sends the fields of its
+  request through it
 
 ### Fixed
 
@@ -173,6 +176,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which failed halfway, or whose process ended before its record was written, left the
   database between two versions, where the next start failed on what its first statements
   had made. A migration and its record are written in one transaction
+- `gorev_detay` and `gorev_context` with `set_active` moved a pending task to `devam_ediyor`
+  even while it waited for a task that is not completed, a move `gorev_guncelle` refuses. The
+  rule of a change of status is read in one function now, by every writer of a status
 
 ### Tests
 
@@ -210,6 +216,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   every version a database can be at and opens it again, and
   `TestAFailedMigrationLeavesTheDatabaseWhereItWas` runs a migration which fails halfway.
   Both fail on the code they were written for
+- `TestGorevGuncelleWritesAStatusThroughItsRules`, `TestAViewDoesNotStartATaskWhichWaits` and
+  `TestGorevDetayStartsAPendingTaskOnlyWhenNothingHoldsItBack` each fail on the code they were
+  written for
 
 ## [v0.18.0] - 2026-12-18
 

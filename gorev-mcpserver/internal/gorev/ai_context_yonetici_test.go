@@ -55,6 +55,11 @@ func beklenenYokGorev(mockVY *MockVeriYoneticiAI, taskID string) {
 	mockVY.On("GorevGetir", taskID).Return(nil, &NotFoundError{Message: "task " + taskID + " not found"})
 }
 
+// beklenenBekleyenler makes the mock answer with the tasks the task waits for
+func beklenenBekleyenler(mockVY *MockVeriYoneticiAI, taskID string, bekleyenler ...*Gorev) {
+	mockVY.On("GorevBagimlilikGetir", taskID).Return(bekleyenler, nil)
+}
+
 func (m *MockVeriYoneticiAI) GorevKaydet(ctx context.Context, gorev *Gorev) error {
 	args := m.Called(gorev)
 	return args.Error(0)
@@ -561,6 +566,7 @@ func TestSetActiveTask(t *testing.T) {
 		mockTask      *Gorev
 		expectError   bool
 		expectedState string
+		bekleyenler   []*Gorev
 	}{
 		{
 			name:   "Set active task - task in beklemede",
@@ -572,6 +578,20 @@ func TestSetActiveTask(t *testing.T) {
 			},
 			expectError:   false,
 			expectedState: "devam_ediyor",
+		},
+		{
+			// A task which waits for one that is not completed is not started by becoming
+			// the active one
+			name:   "Set active task - task in beklemede which waits for a task",
+			taskID: "task-4",
+			mockTask: &Gorev{
+				ID:     "task-4",
+				Title:  "Test Task 4",
+				Status: "beklemede",
+			},
+			expectError:   false,
+			expectedState: "beklemede",
+			bekleyenler:   []*Gorev{{ID: "task-5", Title: "The task it waits for", Status: "beklemede"}},
 		},
 		{
 			name:   "Set active task - task already in progress",
@@ -608,8 +628,11 @@ func TestSetActiveTask(t *testing.T) {
 			}
 
 			if tt.mockTask != nil && tt.mockTask.Status == "beklemede" {
-				// The task will be updated with new status
-				mockVeriYonetici.On("GorevGuncelle", tt.taskID, map[string]interface{}{"status": "devam_ediyor"}).Return(nil)
+				beklenenBekleyenler(mockVeriYonetici, tt.taskID, tt.bekleyenler...)
+				if tt.expectedState == "devam_ediyor" {
+					// The task will be updated with new status
+					mockVeriYonetici.On("GorevGuncelle", tt.taskID, map[string]interface{}{"status": "devam_ediyor"}).Return(nil)
+				}
 			}
 
 			// Execute
@@ -620,9 +643,13 @@ func TestSetActiveTask(t *testing.T) {
 				assert.Error(t, err)
 			} else {
 				assert.NoError(t, err)
+				assert.Equal(t, tt.expectedState, tt.mockTask.Status)
 			}
 
 			mockVeriYonetici.AssertExpectations(t)
+			if tt.expectedState == "beklemede" {
+				mockVeriYonetici.AssertNotCalled(t, "GorevGuncelle", mock.Anything, mock.Anything)
+			}
 		})
 	}
 }
@@ -663,6 +690,7 @@ func TestRecordTaskView(t *testing.T) {
 		mockTask     *Gorev
 		expectError  bool
 		shouldUpdate bool
+		bekleyenler  []*Gorev
 	}{
 		{
 			name:   "Record view - task in beklemede",
@@ -674,6 +702,19 @@ func TestRecordTaskView(t *testing.T) {
 			},
 			expectError:  false,
 			shouldUpdate: true,
+		},
+		{
+			// A task which waits for one that is not completed is not started by a view
+			name:   "Record view - task in beklemede which waits for a task",
+			taskID: "task-4",
+			mockTask: &Gorev{
+				ID:     "task-4",
+				Title:  "Test Task 4",
+				Status: "beklemede",
+			},
+			expectError:  false,
+			shouldUpdate: false,
+			bekleyenler:  []*Gorev{{ID: "task-5", Title: "The task it waits for", Status: "beklemede"}},
 		},
 		{
 			name:   "Record view - task in devam_ediyor",
@@ -709,8 +750,11 @@ func TestRecordTaskView(t *testing.T) {
 				beklenenYokGorev(mockVeriYonetici, tt.taskID)
 			}
 
-			if tt.shouldUpdate && tt.mockTask != nil {
-				mockVeriYonetici.On("GorevGuncelle", tt.taskID, map[string]interface{}{"status": "devam_ediyor"}).Return(nil)
+			if tt.mockTask != nil && tt.mockTask.Status == "beklemede" {
+				beklenenBekleyenler(mockVeriYonetici, tt.taskID, tt.bekleyenler...)
+				if tt.shouldUpdate {
+					mockVeriYonetici.On("GorevGuncelle", tt.taskID, map[string]interface{}{"status": "devam_ediyor"}).Return(nil)
+				}
 			}
 
 			// Execute
@@ -721,6 +765,11 @@ func TestRecordTaskView(t *testing.T) {
 				assert.Error(t, err)
 			} else {
 				assert.NoError(t, err)
+				// A pending task which waits for one that is not completed stays pending
+				if tt.mockTask != nil && tt.mockTask.Status == "beklemede" && !tt.shouldUpdate {
+					assert.Equal(t, "beklemede", tt.mockTask.Status)
+					mockVeriYonetici.AssertNotCalled(t, "GorevGuncelle", mock.Anything, mock.Anything)
+				}
 			}
 
 			mockVeriYonetici.AssertExpectations(t)
@@ -1123,6 +1172,8 @@ func TestAIContextRaceCondition(t *testing.T) {
 		ProjeID: "test-project-id",
 	}
 	beklenenGorev(mockVeriYonetici, mockGorev)
+	// Nothing holds the task back from starting when it becomes the active one
+	beklenenBekleyenler(mockVeriYonetici, "test-task-id")
 	mockVeriYonetici.On("GorevGuncelle", "test-task-id", mock.AnythingOfType("map[string]interface {}")).Return(nil)
 
 	// Create AI context manager

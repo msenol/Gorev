@@ -3,6 +3,7 @@ package gorev
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -107,9 +108,20 @@ func (iy *IsYonetici) GorevListele(ctx context.Context, filters map[string]inter
 	return gorevler, nil
 }
 
-func (iy *IsYonetici) GorevDurumGuncelle(ctx context.Context, id, durum string) error {
-	if err := durumHatasi(ctx, durum); err != nil {
-		return err
+// GorevGuncelle writes the fields of a change in one update. The task is named as every
+// method names one, by a full or a short ID. A status among the fields takes the task
+// through the rules of a change of status, whichever way the change comes in, from a tool
+// of the MCP server or from a route of the REST API
+func (iy *IsYonetici) GorevGuncelle(ctx context.Context, id string, params map[string]interface{}) error {
+	if len(params) == 0 {
+		return nil // Nothing to change
+	}
+
+	durum, durumVerilmis := params["status"]
+	if durumVerilmis {
+		if err := durumHatasi(ctx, fmt.Sprint(durum)); err != nil {
+			return err
+		}
 	}
 
 	gorev, err := iy.veriYonetici.GorevGetir(ctx, id)
@@ -117,14 +129,32 @@ func (iy *IsYonetici) GorevDurumGuncelle(ctx context.Context, id, durum string) 
 		return err
 	}
 
+	if durumVerilmis {
+		if err := iy.durumGecisiniKontrolEt(ctx, gorev, fmt.Sprint(durum)); err != nil {
+			return err
+		}
+	}
+
+	params["updated_at"] = time.Now()
+	return iy.veriYonetici.GorevGuncelle(ctx, gorev.ID, params)
+}
+
+func (iy *IsYonetici) GorevDurumGuncelle(ctx context.Context, id, durum string) error {
+	return iy.GorevGuncelle(ctx, id, map[string]interface{}{"status": durum})
+}
+
+// durumGecisiniKontrolEt reports the mistake of the caller when a task cannot move to the
+// status: a task which waits for a task that is not completed does not start, and a task
+// with a subtask that is not completed does not complete
+func (iy *IsYonetici) durumGecisiniKontrolEt(ctx context.Context, gorev *Gorev, durum string) error {
 	// Eğer görev "devam_ediyor" durumuna geçiyorsa, bağımlılıkları kontrol et
 	if durum == constants.TaskStatusInProgress && gorev.Status == constants.TaskStatusPending {
-		bagimli, tamamlanmamislar, err := iy.GorevBagimliMi(ctx, gorev.ID)
+		baslayabilir, tamamlanmamislar, err := iy.GorevBagimliMi(ctx, gorev.ID)
 		if err != nil {
 			return errors.New(i18n.TCheckFailed(i18n.FromContext(ctx), "dependency", err))
 		}
 
-		if !bagimli {
+		if !baslayabilir {
 			return invalidInput(ctx, "error.taskCannotStartDependencies", map[string]interface{}{"Dependencies": tamamlanmamislar})
 		}
 	}
@@ -143,13 +173,7 @@ func (iy *IsYonetici) GorevDurumGuncelle(ctx context.Context, id, durum string) 
 		}
 	}
 
-	gorev.Status = durum
-	gorev.UpdatedAt = time.Now()
-
-	return iy.veriYonetici.GorevGuncelle(ctx, gorev.ID, map[string]interface{}{
-		"status":     durum,
-		"updated_at": time.Now(),
-	})
+	return nil
 }
 
 func (iy *IsYonetici) ProjeOlustur(ctx context.Context, isim, tanim string) (*Proje, error) {
@@ -469,19 +493,35 @@ func (iy *IsYonetici) baglantiGrafigiYukle(ctx context.Context) (baglantiGrafigi
 // The second value lists the ones that are not. A link whose source task is gone is not
 // waited for.
 func (iy *IsYonetici) GorevBagimliMi(ctx context.Context, gorevID string) (bool, []string, error) {
-	bagimlilar, err := iy.veriYonetici.GorevBagimlilikGetir(ctx, gorevID)
+	bekleyenler, err := tamamlanmamisBekleyenler(ctx, iy.veriYonetici, gorevID)
 	if err != nil {
 		return false, nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.dependencyFetchFailed", map[string]interface{}{"Error": err}))
 	}
 
 	var tamamlanmamisBagimliliklar []string
-	for _, bagimli := range bagimlilar {
-		if bagimli.Status != constants.TaskStatusCompleted {
-			tamamlanmamisBagimliliklar = append(tamamlanmamisBagimliliklar, bagimli.Title)
-		}
+	for _, bekleyen := range bekleyenler {
+		tamamlanmamisBagimliliklar = append(tamamlanmamisBagimliliklar, bekleyen.Title)
 	}
 
 	return len(tamamlanmamisBagimliliklar) == 0, tamamlanmamisBagimliliklar, nil
+}
+
+// tamamlanmamisBekleyenler lists the tasks a task waits for which are not completed. An
+// empty list means that nothing holds the task back from starting: it is the rule of a
+// change of status, wherever a status is written
+func tamamlanmamisBekleyenler(ctx context.Context, vy VeriYoneticiInterface, taskID string) ([]*Gorev, error) {
+	baglilar, err := vy.GorevBagimlilikGetir(ctx, taskID)
+	if err != nil {
+		return nil, err
+	}
+
+	var bekleyenler []*Gorev
+	for _, bagli := range baglilar {
+		if bagli.Status != constants.TaskStatusCompleted {
+			bekleyenler = append(bekleyenler, bagli)
+		}
+	}
+	return bekleyenler, nil
 }
 
 // TemplateListele kullanılabilir template'leri listeler

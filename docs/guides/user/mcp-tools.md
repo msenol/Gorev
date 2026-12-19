@@ -174,6 +174,8 @@ Bir görevin detaylı bilgilerini markdown formatında görüntüler. Bağımlı
 | `id` | string | ✅ | Görevin ID'si | - |
 
 Çağrı, görevin görüntülendiğini AI bağlamı için kaydeder (bkz. [gorev_context](#gorev_context)).
+`beklemede` durumundaki bir görev, tamamlanmamış bir görevi beklemiyorsa, görüntülendiğinde
+`devam_ediyor` durumuna geçer.
 
 ### Örnek Kullanım
 
@@ -856,7 +858,9 @@ AI oturumunun çalıştığı görevi yönetir. `gorev_set_active`, `gorev_get_a
 
 **İşlemler:**
 
-- **set_active**: Oturumun aktif görevini ayarlar ve görevin görüntülendiğini kaydeder
+- **set_active**: Oturumun aktif görevini ayarlar ve görevin görüntülendiğini kaydeder.
+  `beklemede` durumundaki bir görev, tamamlanmamış bir görevi beklemiyorsa, aktif görev
+  yapıldığında `devam_ediyor` durumuna geçer
 - **get_active**: Aktif görev; durumu, önceliği, projesi ve açıklamasıyla, ya da aktif görev olmadığı
 - **recent**: Oturumun en son uğraştığı görevler
 - **summary**: Aktif görev, çalışılan proje, oturumun oluşturduğu, güncellediği ve tamamladığı görevler, sıradaki

@@ -132,6 +132,8 @@ Bir görevin detaylı bilgilerini gösterir.
 - Görev `beklemede` durumundaysa ve tamamlanmamış bir bağlantısı varsa bir uyarı
 
 Çağrı, görevin görüntülendiğini AI bağlamı için kaydeder (bkz. `gorev_context`).
+`beklemede` durumundaki bir görev, tamamlanmamış bir görevi beklemiyorsa, görüntülendiğinde
+`devam_ediyor` durumuna geçer.
 
 **Örnek:**
 
@@ -686,7 +688,9 @@ AI oturumunun çalıştığı görevi yönetir.
 
 **İşlemler:**
 
-- **set_active**: Oturumun aktif görevini ayarlar ve görevin görüntülendiğini kaydeder
+- **set_active**: Oturumun aktif görevini ayarlar ve görevin görüntülendiğini kaydeder.
+  `beklemede` durumundaki bir görev, tamamlanmamış bir görevi beklemiyorsa, aktif görev
+  yapıldığında `devam_ediyor` durumuna geçer
 - **get_active**: Aktif görev; durumu, önceliği ve projesi ile açıklamasıyla, ya da aktif görev olmadığı
 - **recent**: Oturumun en son uğraştığı görevler
 - **summary**: Aktif görev, çalışılan proje, oturumun oluşturduğu, güncellediği ve tamamladığı görevler, sıradaki
@@ -1260,6 +1264,9 @@ endpoint'i `ws://localhost:5082/ws` deneyseldir: görev güncellemelerini canlı
   bir sayfa, durum gruplarına göre sıralanan görevler üzerinden tek geçişte yazılır
 - **gorev_detay**: görevin beklediği bir görev, tamamlanma imiyle birlikte tek satırdır,
   `- ⏳ Başlık (`durum`)`. Öncesinde madde içinde madde yazılıyordu
+- **gorev_detay**, **gorev_context**: tamamlanmamış bir görevi bekleyen görev, görüntülendiğinde
+  ya da aktif görev yapıldığında başlatılmaz. Öncesinde başlatılıyordu; onu bekleyen bir görev
+  olmayan görev hâlâ başlatılır
 
 ### v0.18.0 (18 Aralık 2026) - Belgeler kayıt defterini izler
 

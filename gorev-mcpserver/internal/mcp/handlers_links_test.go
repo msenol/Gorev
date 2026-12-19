@@ -97,3 +97,46 @@ func TestGorevDetayListsTheLinksOfATaskWithTheirTasks(t *testing.T) {
 	assert.Equal(t, 2, sayan.TaskReads, "no task is read per link")
 	assert.Equal(t, 1, sayan.LinksWithTasksReads)
 }
+
+// TestGorevDetayStartsAPendingTaskOnlyWhenNothingHoldsItBack checks that a view moves a
+// pending task to in progress, and leaves it pending while it waits for a task that is
+// not completed: the rule of a change of status holds for a view
+func TestGorevDetayStartsAPendingTaskOnlyWhenNothingHoldsItBack(t *testing.T) {
+	require.NoError(t, i18n.Initialize())
+
+	vy, cleanup := testinghelpers.SetupTestDatabase(t, &testinghelpers.TestDatabaseConfig{
+		UseTempFile:    true,
+		MigrationsPath: constants.TestMigrationsPathMCP,
+	})
+	t.Cleanup(cleanup)
+
+	iy := gorev.YeniIsYonetici(vy)
+	sekil := testinghelpers.SeedLinksOfATask(t, vy, iy)
+	handlers := YeniHandlers(iy)
+	t.Cleanup(func() { require.NoError(t, handlers.Close()) })
+
+	ctx := context.Background()
+	durumu := func(id string) string {
+		task, err := vy.GorevGetir(ctx, id)
+		require.NoError(t, err)
+		return task.Status
+	}
+	goruntule := func(id string) {
+		result, err := handlers.GorevDetay(map[string]interface{}{"id": id})
+		require.NoError(t, err)
+		require.False(t, result.IsError)
+	}
+
+	// Orta waits for Onceki, which is pending: the view leaves it pending
+	goruntule(sekil.Orta.ID)
+	assert.Equal(t, constants.TaskStatusPending, durumu(sekil.Orta.ID))
+
+	// Nothing holds Onceki back: the view starts it
+	goruntule(sekil.Onceki.ID)
+	assert.Equal(t, constants.TaskStatusInProgress, durumu(sekil.Onceki.ID))
+
+	// Onceki completed, the next view starts Orta
+	require.NoError(t, iy.GorevDurumGuncelle(ctx, sekil.Onceki.ID, constants.TaskStatusCompleted))
+	goruntule(sekil.Orta.ID)
+	assert.Equal(t, constants.TaskStatusInProgress, durumu(sekil.Orta.ID))
+}

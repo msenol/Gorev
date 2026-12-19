@@ -144,6 +144,8 @@ go beyond, the answer says how many it left out.
 - A warning when the task is `beklemede` and has links that are not completed
 
 The call records that the task was viewed, for the AI context (see `gorev_context`).
+A task that is `beklemede` moves to `devam_ediyor` when it is viewed, unless it waits for a
+task that is not `tamamlandi`.
 
 **Example**:
 
@@ -702,7 +704,9 @@ The answer follows the language of the process (`GOREV_LANG`, `--lang`).
 
 **Actions**:
 
-- **set_active**: Set the active task of the session and record that it was viewed
+- **set_active**: Set the active task of the session and record that it was viewed. A task that is
+  `beklemede` moves to `devam_ediyor` when it becomes the active one, unless it waits for a task
+  that is not `tamamlandi`
 - **get_active**: The active task with its status, its priority and its project, and its description, or that
   there is none
 - **recent**: The tasks the session dealt with most recently
@@ -1157,6 +1161,9 @@ Reasoning: The form has three endpoints to adapt and a test suite to update.
   a page is written in one pass over the tasks, ordered by the groups of their status
 - **gorev_detay**: a task which the task waits for is one line, `- ⏳ Title (`status`)`, with the
   mark of its completion. It was written as a list item inside a list item
+- **gorev_detay**, **gorev_context**: a task which waits for a task that is not completed is not
+  started by a view or by becoming the active task. It was started; a task with nothing holding
+  it back still is
 
 ### v0.18.0 (December 18, 2026) - The Documents Follow the Registry
 

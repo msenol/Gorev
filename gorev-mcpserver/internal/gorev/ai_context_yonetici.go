@@ -65,7 +65,9 @@ func (acy *AIContextYonetici) SetAutoStateManager(asm *AutoStateManager) {
 }
 
 // SetActiveTask sets the active task for the AI session. The task is named as every
-// method names one, by a full or a short ID; the context holds its full ID
+// method names one, by a full or a short ID; the context holds its full ID. A task which
+// is pending moves to in progress when it becomes the active one, unless it waits for a
+// task that is not completed (see beklemedeOlanGoreviBaslat)
 func (acy *AIContextYonetici) SetActiveTask(ctx context.Context, taskID string) error {
 	acy.mu.Lock()
 	defer acy.mu.Unlock()
@@ -108,15 +110,7 @@ func (acy *AIContextYonetici) SetActiveTask(ctx context.Context, taskID string) 
 		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.interactionSaveFailed", map[string]interface{}{"Error": err}))
 	}
 
-	// Auto-transition to constants.TaskStatusInProgress if task is in constants.TaskStatusPending
-	if gorev.Status == constants.TaskStatusPending {
-		gorev.Status = constants.TaskStatusInProgress
-		if err := acy.veriYonetici.GorevGuncelle(ctx, gorev.ID, map[string]interface{}{"status": constants.TaskStatusInProgress}); err != nil {
-			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.statusUpdateFailed", map[string]interface{}{"Error": err}))
-		}
-	}
-
-	return nil
+	return acy.beklemedeOlanGoreviBaslat(ctx, gorev)
 }
 
 // GetActiveTask returns the current active task
@@ -222,8 +216,9 @@ func (acy *AIContextYonetici) GetContextSummary(ctx context.Context) (*AIContext
 	return summary, nil
 }
 
-// RecordTaskView records when a task is viewed and auto-transitions state. The task is
-// named as every method names one, by a full or a short ID; the record holds its full ID
+// RecordTaskView records when a task is viewed, and starts the task when it is pending
+// and nothing holds it back (see beklemedeOlanGoreviBaslat). The task is named as every
+// method names one, by a full or a short ID; the record holds its full ID
 func (acy *AIContextYonetici) RecordTaskView(ctx context.Context, taskID string) error {
 	// Get task, so that the record names the task by its full ID
 	gorev, err := acy.veriYonetici.GorevGetir(ctx, taskID)
@@ -236,29 +231,52 @@ func (acy *AIContextYonetici) RecordTaskView(ctx context.Context, taskID string)
 		return err
 	}
 
-	// Auto-transition to constants.TaskStatusInProgress if in constants.TaskStatusPending
-	if gorev.Status == constants.TaskStatusPending {
-		gorev.Status = constants.TaskStatusInProgress
-		if err := acy.veriYonetici.GorevGuncelle(ctx, gorev.ID, map[string]interface{}{"status": constants.TaskStatusInProgress}); err != nil {
-			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.autoStatusUpdateFailed", map[string]interface{}{"Error": err}))
-		}
-		// Record the state change
-		if err := acy.recordInteraction(ctx, gorev.ID, "updated", map[string]interface{}{
-			"auto_state_change": true,
-			"from":              constants.TaskStatusPending,
-			"to":                constants.TaskStatusInProgress,
-		}); err != nil {
-			return err
-		}
+	// A task which is pending moves to in progress when it is viewed
+	if err := acy.beklemedeOlanGoreviBaslat(ctx, gorev); err != nil {
+		return err
 	}
 
+	return acy.goruntulemeyiTamamla(ctx, gorev.ID)
+}
+
+// beklemedeOlanGoreviBaslat moves a task which is pending to in progress and records the
+// change. A task which waits for one that is not completed is left as it is: the rule of
+// a change of status holds when a task is viewed or made the active one, as it holds for
+// a tool which changes the status
+func (acy *AIContextYonetici) beklemedeOlanGoreviBaslat(ctx context.Context, gorev *Gorev) error {
+	if gorev.Status != constants.TaskStatusPending {
+		return nil
+	}
+
+	bekleyenler, err := tamamlanmamisBekleyenler(ctx, acy.veriYonetici, gorev.ID)
+	if err != nil {
+		return errors.New(i18n.TCheckFailed(i18n.FromContext(ctx), "dependency", err))
+	}
+	if len(bekleyenler) > 0 {
+		return nil
+	}
+
+	gorev.Status = constants.TaskStatusInProgress
+	if err := acy.veriYonetici.GorevGuncelle(ctx, gorev.ID, map[string]interface{}{"status": constants.TaskStatusInProgress}); err != nil {
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.autoStatusUpdateFailed", map[string]interface{}{"Error": err}))
+	}
+	// Record the state change
+	return acy.recordInteraction(ctx, gorev.ID, "updated", map[string]interface{}{
+		"auto_state_change": true,
+		"from":              constants.TaskStatusPending,
+		"to":                constants.TaskStatusInProgress,
+	})
+}
+
+// goruntulemeyiTamamla notes the time of the view and puts the task in front of the recent ones
+func (acy *AIContextYonetici) goruntulemeyiTamamla(ctx context.Context, taskID string) error {
 	// Update last AI interaction time
-	if err := acy.updateLastInteraction(ctx, gorev.ID); err != nil {
+	if err := acy.updateLastInteraction(ctx, taskID); err != nil {
 		return err
 	}
 
 	// Add task to recent tasks
-	return acy.addToRecentTasks(ctx, gorev.ID)
+	return acy.addToRecentTasks(ctx, taskID)
 }
 
 // Helper functions

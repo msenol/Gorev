@@ -515,3 +515,76 @@ func TestAnImportLeavesOutALinkOfATypeTheServerDoesNotKnow(t *testing.T) {
 	require.Len(t, baglantilar, 1, "only the link of a known type is in the workspace")
 	assert.Equal(t, constants.DependencyTypeBlocks, baglantilar[0].ConnectionType)
 }
+
+// geciciBaglanti makes orta wait for onceki
+func geciciBaglanti(t *testing.T, alan baglantiAlani) {
+	t.Helper()
+
+	ctx := context.Background()
+	require.NoError(t, alan.vy.BaglantiEkle(ctx, &gorev.Baglanti{
+		SourceID:       alan.onceki.ID,
+		TargetID:       alan.orta.ID,
+		ConnectionType: constants.DependencyTypeDependsOn,
+	}))
+}
+
+// TestGorevGuncelleWritesAStatusThroughItsRules checks that a change which carries a
+// status takes the rules of a change of status and writes nothing when the status is
+// refused. The REST API sends the fields of its request through it
+func TestGorevGuncelleWritesAStatusThroughItsRules(t *testing.T) {
+	ctx := context.Background()
+	alan := yeniBaglantiAlani(t)
+	geciciBaglanti(t, alan)
+
+	degisiklik := map[string]interface{}{
+		"status":   constants.TaskStatusInProgress,
+		"priority": constants.PriorityHigh,
+		"title":    "Yeni başlık",
+	}
+	err := alan.iy.GorevGuncelle(ctx, alan.orta.ID, degisiklik)
+	require.True(t, gorev.IsInvalidInput(err), err)
+
+	orta, err := alan.vy.GorevGetir(ctx, alan.orta.ID)
+	require.NoError(t, err)
+	assert.Equal(t, constants.TaskStatusPending, orta.Status)
+	assert.Equal(t, constants.PriorityMedium, orta.Priority)
+	assert.Equal(t, "Orta görev", orta.Title)
+
+	// The task it waits for completed: one update writes the three fields
+	require.NoError(t, alan.iy.GorevDurumGuncelle(ctx, alan.onceki.ID, constants.TaskStatusCompleted))
+	require.NoError(t, alan.iy.GorevGuncelle(ctx, alan.orta.ID, degisiklik))
+
+	orta, err = alan.vy.GorevGetir(ctx, alan.orta.ID)
+	require.NoError(t, err)
+	assert.Equal(t, constants.TaskStatusInProgress, orta.Status)
+	assert.Equal(t, constants.PriorityHigh, orta.Priority)
+	assert.Equal(t, "Yeni başlık", orta.Title)
+
+	// Nothing to change is not a mistake
+	assert.NoError(t, alan.iy.GorevGuncelle(ctx, alan.orta.ID, nil))
+}
+
+// TestAViewDoesNotStartATaskWhichWaits checks that a task which waits for a task that is
+// not completed is not started by a view or by becoming the active task of the session,
+// as a change of status does not start it, and that it is started once the task it waits
+// for is completed
+func TestAViewDoesNotStartATaskWhichWaits(t *testing.T) {
+	ctx := context.Background()
+	alan := yeniBaglantiAlani(t)
+	geciciBaglanti(t, alan)
+	acy := gorev.YeniAIContextYonetici(alan.vy)
+
+	// Viewed, and made the active task: pending as it was
+	require.NoError(t, acy.RecordTaskView(ctx, alan.orta.ID))
+	require.NoError(t, acy.SetActiveTask(ctx, alan.orta.ID))
+	orta, err := alan.vy.GorevGetir(ctx, alan.orta.ID)
+	require.NoError(t, err)
+	assert.Equal(t, constants.TaskStatusPending, orta.Status)
+
+	// The task it waits for completed: the next view starts it
+	require.NoError(t, alan.iy.GorevDurumGuncelle(ctx, alan.onceki.ID, constants.TaskStatusCompleted))
+	require.NoError(t, acy.RecordTaskView(ctx, alan.orta.ID))
+	orta, err = alan.vy.GorevGetir(ctx, alan.orta.ID)
+	require.NoError(t, err)
+	assert.Equal(t, constants.TaskStatusInProgress, orta.Status)
+}
