@@ -26,6 +26,9 @@ export class AIStatusBar {
    * until the extension said which one is */
   private currentProjectId?: string | null;
   private status: AIStatus = 'unknown';
+  /** The project the item asked the server about last and whose answer did not come
+   * yet, null while no answer is on its way */
+  private askedProjectId: string | null = null;
   private providerInfo = '';
 
   private constructor() {
@@ -76,7 +79,13 @@ export class AIStatusBar {
       this.currentProjectId = projectId;
       this.setUnknown(projectId === null ? t('ai.statusNoProject') : t('ai.statusUnknown'));
     }
-    if (projectId !== null && (changed || this.status === 'unknown')) {
+    // A project nothing is known about is asked again at every update until an
+    // answer comes, but not while its answer is on its way
+    if (
+      projectId !== null &&
+      (changed || this.status === 'unknown') &&
+      projectId !== this.askedProjectId
+    ) {
       void this.refresh();
     }
   }
@@ -91,6 +100,7 @@ export class AIStatusBar {
     if (!projectId) {
       return;
     }
+    this.askedProjectId = projectId;
     try {
       const result = await callAITool({ action: 'status', project_id: projectId });
       const text = textOf(result);
@@ -104,6 +114,10 @@ export class AIStatusBar {
       this.showReport(report);
     } catch (error) {
       Logger.warn('[Extension] Failed to read the AI status:', error);
+    } finally {
+      if (this.askedProjectId === projectId) {
+        this.askedProjectId = null;
+      }
     }
   }
 

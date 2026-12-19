@@ -165,6 +165,50 @@ suite('AIStatusBar Test Suite', () => {
       assert.strictEqual(statusCalls().length, 2);
     });
 
+    test('asks the server once for a project while its answer is on its way', async () => {
+      let answerArrives;
+      executeCommand.returns(
+        new Promise((resolve) => {
+          answerArrives = () => resolve(answer('p1', false));
+        })
+      );
+
+      statusBar().update('p1');
+      statusBar().update('p1');
+      statusBar().update('p1');
+      await settle();
+
+      assert.strictEqual(statusCalls().length, 1);
+
+      answerArrives();
+      await settle();
+      assert.strictEqual(statusBar().isAIConfigured(), false);
+      statusBar().update('p1');
+      await settle();
+      assert.strictEqual(statusCalls().length, 1);
+    });
+
+    test('asks about a new project while the answer about the old one is on its way', async () => {
+      let firstAnswerArrives;
+      executeCommand.onFirstCall().returns(
+        new Promise((resolve) => {
+          firstAnswerArrives = () => resolve(answer('p1', true, 'openrouter', 'gpt-4o-mini'));
+        })
+      );
+      executeCommand.onSecondCall().resolves(answer('p2', false));
+
+      statusBar().update('p1');
+      statusBar().update('p2');
+      await settle();
+
+      assert.deepStrictEqual(statusCalls(), [statusCall('p1'), statusCall('p2')]);
+      assert.strictEqual(statusBar().isAIConfigured(), false);
+
+      firstAnswerArrives();
+      await settle();
+      assert.strictEqual(statusBar().isAIConfigured(), false);
+    });
+
     test('tells the provider of the project it shows', async () => {
       executeCommand.resolves(answer('p1', true, 'openrouter', 'gpt-4o-mini'));
       statusBar().update('p1');
