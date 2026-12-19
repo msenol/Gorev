@@ -60,7 +60,9 @@ func TestGorevDetayListsTheLinksOfATaskWithTheirTasks(t *testing.T) {
 	// The task waits for the first one, which is not completed
 	bekleyenler := bolumOf(metin, i18n.TWithLang("en", "headers.waitingTasks", nil))
 	require.NotEmpty(t, bekleyenler)
-	assert.Contains(t, bekleyenler, constants.EmojiStatusPending+" - "+sekil.Onceki.Title+" (`"+sekil.Onceki.Status+"`)")
+	// The mark of the completed state stands in place of the bullet: one bullet a line
+	assert.Contains(t, bekleyenler, constants.EmojiStatusPending+" "+sekil.Onceki.Title+" (`"+sekil.Onceki.Status+"`)")
+	assert.NotContains(t, bekleyenler, "- "+sekil.Onceki.Title)
 	assert.NotContains(t, bekleyenler, sekil.Son.Title)
 
 	// The completed last task is among the tasks waiting for it

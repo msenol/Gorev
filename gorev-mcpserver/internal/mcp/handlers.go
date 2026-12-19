@@ -851,19 +851,20 @@ func (h *Handlers) GorevDetay(params map[string]interface{}) (*mcp.CallToolResul
 			if diger == nil {
 				continue
 			}
-			satir := fmt.Sprintf("- %s (`%s`)", diger.Title, diger.Status)
+			ad := fmt.Sprintf("%s (`%s`)", diger.Title, diger.Status)
 			switch {
 			case !b.BekletirMi():
-				iliskililer = append(iliskililer, satir)
+				iliskililer = append(iliskililer, "- "+ad)
 			case b.TargetID == gorev.ID:
-				// A task waited for is shown with whether it is completed
+				// A task waited for is shown with a mark that says whether it is
+				// completed, in place of the bullet of the line
 				durum := constants.EmojiStatusCompleted
 				if diger.Status != constants.TaskStatusCompleted {
 					durum = constants.EmojiStatusPending
 				}
-				oncekiler = append(oncekiler, durum+" "+satir)
+				oncekiler = append(oncekiler, durum+" "+ad)
 			default:
-				sonrakiler = append(sonrakiler, satir)
+				sonrakiler = append(sonrakiler, "- "+ad)
 			}
 		}
 

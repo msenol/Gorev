@@ -157,6 +157,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The action a suggestion of `gorev_suggestions` tells the assistant to take named the
   parameters of an older schema, `durum` and `kategori`, which the tools do not read. It
   names `id`, `status` and `category`
+- `gorev_detay` wrote a task which the task waits for as a list item inside a list item
+  (`- ⏳ - Title`). It is one line, `- ⏳ Title (`status`)`, with the status of the task
 
 ### Tests
 

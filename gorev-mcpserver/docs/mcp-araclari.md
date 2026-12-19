@@ -1258,6 +1258,8 @@ endpoint'i `ws://localhost:5082/ws` deneyseldir: görev güncellemelerini canlı
   yanıtlanır
 - **gorev_detay**: bağlantıların sayıları bir kez okunan bağlantılardan gelir; **proje_gorevleri**:
   bir sayfa, durum gruplarına göre sıralanan görevler üzerinden tek geçişte yazılır
+- **gorev_detay**: görevin beklediği bir görev, tamamlanma imiyle birlikte tek satırdır,
+  `- ⏳ Başlık (`durum`)`. Öncesinde madde içinde madde yazılıyordu
 
 ### v0.18.0 (18 Aralık 2026) - Belgeler kayıt defterini izler
 

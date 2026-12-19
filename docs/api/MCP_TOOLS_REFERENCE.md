@@ -1155,6 +1155,8 @@ Reasoning: The form has three endpoints to adapt and a test suite to update.
   the three, is answered with its message alone, in place of a failure of the operation around it
 - **gorev_detay**: the counts of the links come from the links it reads once; **proje_gorevleri**:
   a page is written in one pass over the tasks, ordered by the groups of their status
+- **gorev_detay**: a task which the task waits for is one line, `- ⏳ Title (`status`)`, with the
+  mark of its completion. It was written as a list item inside a list item
 
 ### v0.18.0 (December 18, 2026) - The Documents Follow the Registry
 
