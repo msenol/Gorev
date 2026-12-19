@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io/fs"
 	"log"
@@ -60,10 +59,9 @@ func NewAPIServer(port string, isYonetici *gorev.IsYonetici) *APIServer {
 	app := fiber.New(fiber.Config{
 		ErrorHandler: func(c *fiber.Ctx, err error) error {
 			code := fiber.StatusInternalServerError
-			// What the caller of an export or of an import got wrong is answered
-			// with the message of the server, not as a failure of the server
-			var invalid *gorev.InvalidInputError
-			if errors.As(err, &invalid) {
+			// What the client got wrong is answered with the message of the
+			// server, not as a failure of the server
+			if gorev.IsInvalidInput(err) {
 				code = fiber.StatusBadRequest
 			} else if e, ok := err.(*fiber.Error); ok {
 				code = e.Code
@@ -268,7 +266,7 @@ func (s *APIServer) getTasks(c *fiber.Ctx) error {
 	ctx := s.getContextFromRequest(c)
 	gorevler, err := iy.GorevListele(ctx, filters)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to list tasks with filters %v: %v", filters, err))
+		return fmt.Errorf("failed to list tasks with filters %v: %w", filters, err)
 	}
 
 	limit, offset := paging(c)
@@ -389,7 +387,7 @@ func (s *APIServer) updateTask(c *fiber.Ctx) error {
 	if len(params) > 0 {
 		params["updated_at"] = time.Now()
 		if err := vy.GorevGuncelle(ctx, task.ID, params); err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to update task %s: %v", id, err))
+			return fmt.Errorf("failed to update task %s: %w", id, err)
 		}
 	}
 
@@ -397,10 +395,10 @@ func (s *APIServer) updateTask(c *fiber.Ctx) error {
 	if tags, ok := tagNames(req, "tags", "etiketler"); ok {
 		etiketler, err := vy.EtiketleriGetirVeyaOlustur(ctx, tags)
 		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to prepare the tags of task %s: %v", id, err))
+			return fmt.Errorf("failed to prepare the tags of task %s: %w", id, err)
 		}
 		if err := vy.GorevEtiketleriniAyarla(ctx, task.ID, etiketler); err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to set the tags of task %s: %v", id, err))
+			return fmt.Errorf("failed to set the tags of task %s: %w", id, err)
 		}
 	}
 
@@ -431,7 +429,7 @@ func (s *APIServer) deleteTask(c *fiber.Ctx) error {
 		return err
 	}
 	if err := iy.VeriYonetici().GorevSil(ctx, task.ID); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to delete task with ID %s: %v", id, err))
+		return fmt.Errorf("failed to delete task with ID %s: %w", id, err)
 	}
 
 	return c.JSON(fiber.Map{
@@ -497,7 +495,7 @@ func (s *APIServer) createTaskFromTemplate(c *fiber.Ctx) error {
 	// Create task from template using business logic with workspace context
 	gorev, err := iy.TemplatedenGorevOlustur(ctx, req.TemplateID, degerler)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to create task from template %s: %v", req.TemplateID, err))
+		return fmt.Errorf("failed to create task from template %s: %w", req.TemplateID, err)
 	}
 
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
@@ -545,7 +543,7 @@ func (s *APIServer) getProjects(c *fiber.Ctx) error {
 
 	projeler, err := iy.ProjeListele(ctx)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to list projects: %v", err))
+		return fmt.Errorf("failed to list projects: %w", err)
 	}
 
 	return c.JSON(fiber.Map{
@@ -596,7 +594,7 @@ func (s *APIServer) createProject(c *fiber.Ctx) error {
 	// Create project using business logic
 	proje, err := iy.ProjeOlustur(ctx, name, definition)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to create project '%s': %v", name, err))
+		return fmt.Errorf("failed to create project '%s': %w", name, err)
 	}
 
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
@@ -622,7 +620,7 @@ func (s *APIServer) getProjectTasks(c *fiber.Ctx) error {
 	ctx := s.getContextFromRequest(c)
 	gorevler, err := iy.GorevListele(ctx, filters)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to list tasks for project %s: %v", projeID, err))
+		return fmt.Errorf("failed to list tasks for project %s: %w", projeID, err)
 	}
 
 	limit, offset := paging(c)
@@ -648,13 +646,13 @@ func (s *APIServer) activateProject(c *fiber.Ctx) error {
 		return err
 	}
 	if err := iy.VeriYonetici().AktifProjeAyarla(ctx, projeID); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to activate project with ID %s: %v", projeID, err))
+		return fmt.Errorf("failed to activate project with ID %s: %w", projeID, err)
 	}
 
 	// Return updated project
 	proje, err := iy.VeriYonetici().ProjeGetir(ctx, projeID)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to get activated project with ID %s: %v", projeID, err))
+		return fmt.Errorf("failed to get activated project with ID %s: %w", projeID, err)
 	}
 
 	return c.JSON(fiber.Map{
@@ -672,7 +670,7 @@ func (s *APIServer) getTemplates(c *fiber.Ctx) error {
 	ctx := s.getContextFromRequest(c)
 	templateler, err := iy.VeriYonetici().TemplateListele(ctx, kategori)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to list templates with category '%s': %v", kategori, err))
+		return fmt.Errorf("failed to list templates with category '%s': %w", kategori, err)
 	}
 
 	return c.JSON(fiber.Map{
@@ -689,7 +687,7 @@ func (s *APIServer) initializeTemplates(c *fiber.Ctx) error {
 
 	// Call the business logic to initialize templates
 	if err := iy.VeriYonetici().VarsayilanTemplateleriOlustur(ctx); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to initialize templates: %v", err))
+		return fmt.Errorf("failed to initialize templates: %w", err)
 	}
 
 	return c.JSON(fiber.Map{
@@ -706,19 +704,19 @@ func (s *APIServer) getSummary(c *fiber.Ctx) error {
 	// Get all tasks
 	allTasks, err := iy.VeriYonetici().GorevleriGetir(ctx, "", "", "")
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to get tasks: %v", err))
+		return fmt.Errorf("failed to get tasks: %w", err)
 	}
 
 	// Get all projects
 	projects, err := iy.VeriYonetici().ProjeleriGetir(ctx)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to get projects: %v", err))
+		return fmt.Errorf("failed to get projects: %w", err)
 	}
 
 	// Get templates
 	templates, err := iy.VeriYonetici().TemplateListele(ctx, "")
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to get templates: %v", err))
+		return fmt.Errorf("failed to get templates: %w", err)
 	}
 
 	// Get active project
@@ -915,7 +913,7 @@ func (s *APIServer) getSubtasks(c *fiber.Ctx) error {
 
 	subtasks, err := iy.AltGorevleriGetir(ctx, parent.ID)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to get subtasks: %v", err))
+		return fmt.Errorf("failed to get subtasks: %w", err)
 	}
 
 	return c.JSON(fiber.Map{
@@ -959,7 +957,7 @@ func (s *APIServer) createSubtask(c *fiber.Ctx) error {
 	}
 	gorev, err := iy.AltGorevOlustur(ctx, parent.ID, req.Title, req.Description, req.Priority, req.DueDate, etiketler)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to create subtask under parent %s: %v", parentID, err))
+		return fmt.Errorf("failed to create subtask under parent %s: %w", parentID, err)
 	}
 
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
@@ -1000,10 +998,7 @@ func (s *APIServer) changeParent(c *fiber.Ctx) error {
 		req.NewParentID = parent.ID
 	}
 	if err := iy.GorevUstDegistir(ctx, task.ID, req.NewParentID); err != nil {
-		if gorev.IsInvalidInput(err) {
-			return err
-		}
-		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to change parent for task %s: %v", taskID, err))
+		return fmt.Errorf("failed to change parent for task %s: %w", taskID, err)
 	}
 
 	// Get updated task
@@ -1035,7 +1030,7 @@ func (s *APIServer) getHierarchy(c *fiber.Ctx) error {
 	}
 	hierarchy, err := iy.GorevHiyerarsiGetir(ctx, task.ID)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to get hierarchy for task %s: %v", taskID, err))
+		return fmt.Errorf("failed to get hierarchy for task %s: %w", taskID, err)
 	}
 
 	return c.JSON(fiber.Map{
@@ -1063,7 +1058,7 @@ func (s *APIServer) getDependencies(c *fiber.Ctx) error {
 	// Get all connections for this task, with the tasks at their ends
 	baglantilari, err := iy.VeriYonetici().BaglantilariGorevlerleGetir(ctx, task.ID)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to get dependencies for task %s: %v", task.ID, err))
+		return fmt.Errorf("failed to get dependencies for task %s: %w", task.ID, err)
 	}
 
 	// Build dependency list with task details
@@ -1177,7 +1172,7 @@ func (s *APIServer) removeDependency(c *fiber.Ctx) error {
 	}
 	err = iy.VeriYonetici().BaglantiSil(ctx, kaynak.ID, hedef.ID)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to remove dependency: %v", err))
+		return fmt.Errorf("failed to remove dependency: %w", err)
 	}
 
 	return c.JSON(fiber.Map{
@@ -1220,7 +1215,7 @@ func (s *APIServer) removeActiveProject(c *fiber.Ctx) error {
 	iy := s.getIsYoneticiFromContext(c)
 	ctx := s.getContextFromRequest(c)
 	if err := iy.VeriYonetici().AktifProjeKaldir(ctx); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, fmt.Sprintf("failed to remove active project: %v", err))
+		return fmt.Errorf("failed to remove active project: %w", err)
 	}
 
 	return c.JSON(fiber.Map{
