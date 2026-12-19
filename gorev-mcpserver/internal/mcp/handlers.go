@@ -696,25 +696,23 @@ func (h *Handlers) GorevGuncelle(params map[string]interface{}) (*mcp.CallToolRe
 	}
 
 	// The task is named as every tool names one, by a full or a short ID, and goes by
-	// its full ID from here on
-	gorev, err := h.isYonetici.GorevGetir(ctx, id)
+	// its full ID from here on. The tool needs the ID alone before it calls: each of
+	// its updates reads the task itself
+	tamID, err := h.isYonetici.VeriYonetici().GorevTamIDGetir(ctx, id)
 	if err != nil {
-		return islemHatasi(lang, "update", "task", err), nil
+		return islemHatasi(lang, "fetch", "task", err), nil
 	}
 
 	// Update status if provided
 	if status != "" {
-		if err := h.isYonetici.GorevDurumGuncelle(ctx, gorev.ID, status); err != nil {
+		if err := h.isYonetici.GorevDurumGuncelle(ctx, tamID, status); err != nil {
 			return islemHatasi(lang, "update", "task", err), nil
 		}
 	}
 
 	// Update priority if provided
 	if priority != "" {
-		updateParams := map[string]interface{}{
-			"priority": priority,
-		}
-		if err := h.isYonetici.VeriYonetici().GorevGuncelle(ctx, gorev.ID, updateParams); err != nil {
+		if err := h.isYonetici.VeriYonetici().GorevGuncelle(ctx, tamID, map[string]interface{}{"priority": priority}); err != nil {
 			return islemHatasi(lang, "update", "task", err), nil
 		}
 	}
@@ -730,7 +728,7 @@ func (h *Handlers) GorevGuncelle(params map[string]interface{}) (*mcp.CallToolRe
 
 	return mcp.NewToolResultText(
 		i18n.T("success.taskUpdatedWithChanges", map[string]interface{}{
-			"ID":      gorev.ID,
+			"ID":      tamID,
 			"Changes": strings.Join(updates, ", "),
 		}),
 	), nil
@@ -940,19 +938,12 @@ func (h *Handlers) GorevDuzenle(params map[string]interface{}) (*mcp.CallToolRes
 			})), nil
 	}
 
-	err := h.isYonetici.GorevDuzenle(ctx, id, baslik, aciklama, oncelik, projeID, sonTarih, baslikVar, aciklamaVar, oncelikVar, projeVar, sonTarihVar)
+	gorev, err := h.isYonetici.GorevDuzenle(ctx, id, baslik, aciklama, oncelik, projeID, sonTarih, baslikVar, aciklamaVar, oncelikVar, projeVar, sonTarihVar)
 	if err != nil {
 		return islemHatasi(lang, "edit", "task", err), nil
 	}
 
-	// Fetch task to get title for success message
-	gorev, _ := h.isYonetici.GorevGetir(ctx, id)
-	title := id
-	if gorev != nil {
-		title = gorev.Title
-	}
-
-	return mcp.NewToolResultText(i18n.TEdited(lang, "task", title)), nil
+	return mcp.NewToolResultText(i18n.TEdited(lang, "task", gorev.Title)), nil
 }
 
 // GorevSil görevi siler

@@ -430,21 +430,21 @@ func TestCircularDependencyPrevention(t *testing.T) {
 	}
 
 	t.Run("a task cannot move under itself", func(t *testing.T) {
-		assert.Equal(t, "failed to update task: circular dependency detected",
+		assert.Equal(t, "circular dependency detected",
 			answersError(t, change, map[string]interface{}{"task_id": task1, "parent_id": task1}))
 		assert.Empty(t, parentTitle(t, h, task1))
 	})
 
 	t.Run("nor under one of its own subtasks", func(t *testing.T) {
 		for _, descendant := range []string{task2, task3, task4} {
-			assert.Equal(t, "failed to update task: circular dependency detected",
+			assert.Equal(t, "circular dependency detected",
 				answersError(t, change, map[string]interface{}{"task_id": task1, "parent_id": descendant}), descendant)
 			assert.Empty(t, parentTitle(t, h, task1))
 		}
 	})
 
 	t.Run("the aliases of the first handler are checked the same way", func(t *testing.T) {
-		assert.Equal(t, "failed to update task: circular dependency detected",
+		assert.Equal(t, "circular dependency detected",
 			answersError(t, change, map[string]interface{}{"gorev_id": task1, "new_parent_id": task3}))
 		assert.Empty(t, parentTitle(t, h, task1))
 	})

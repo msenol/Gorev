@@ -664,10 +664,24 @@ func gorevTara(satir satirTara) (*Gorev, error) {
 	return degerler.gorev(), nil
 }
 
+// GorevGetir answers the task that id names, as GorevTamIDGetir does, with its tags and
+// the name of its project. A full ID is one read: the read of the task is the search
+// for one with exactly that ID, and only when there is none is the start of an ID
+// looked for. No such task is a *NotFoundError and a start that more than one task has
+// is an *InvalidInputError
 func (vy *VeriYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, error) {
-	gorev, err := gorevTara(vy.db.QueryRow(`SELECT `+gorevSutunlari+` FROM gorevler WHERE id = ?`, id))
+	const oku = `SELECT ` + gorevSutunlari + ` FROM gorevler WHERE id = ?`
+	gorev, err := gorevTara(vy.db.QueryRow(oku, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		// No task has exactly this ID: the task may be named by the start of its ID
+		var tamID string
+		if tamID, err = vy.GorevTamIDGetir(ctx, id); err != nil {
+			return nil, err
+		}
+		gorev, err = gorevTara(vy.db.QueryRow(oku, tamID))
+	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("task %s: %w", id, err)
 	}
 
 	// Etiketleri getir
@@ -695,7 +709,9 @@ func (vy *VeriYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, erro
 // exactly id, or, when id has at least constants.ShortIDLength characters, the only task
 // whose ID starts with them. The listings of tasks show the first characters of an ID,
 // and so few name a task only when exactly one task has them: a shorter text that is no
-// ID names none. No task is sql.ErrNoRows; more than one is the mistake of the caller
+// ID names none. It is the read of a caller that needs the ID alone; GorevGetir reads
+// the task. No task is a *NotFoundError, which is sql.ErrNoRows too and names the ID as
+// the caller gave it; more than one is a *InvalidInputError, the mistake of the caller
 func (vy *VeriYonetici) GorevTamIDGetir(ctx context.Context, id string) (string, error) {
 	var tamID string
 	err := vy.db.QueryRow(`SELECT id FROM gorevler WHERE id = ?`, id).Scan(&tamID)
@@ -706,30 +722,17 @@ func (vy *VeriYonetici) GorevTamIDGetir(ctx context.Context, id string) (string,
 		return "", fmt.Errorf("the full ID of task %s: %w", id, err)
 	}
 	if len(id) < constants.ShortIDLength {
-		return "", sql.ErrNoRows
+		return "", gorevYok(ctx, id)
 	}
 
-	rows, err := vy.db.Query(`SELECT id FROM gorevler WHERE substr(id, 1, ?) = ? ORDER BY id`, len(id), id)
+	eslesenler, err := vy.onekEslesenleri(id)
 	if err != nil {
-		return "", fmt.Errorf("the tasks whose ID starts with %s: %w", id, err)
-	}
-	defer releaseCursor(rows)
-
-	var eslesenler []string
-	for rows.Next() {
-		var eslesen string
-		if err := rows.Scan(&eslesen); err != nil {
-			return "", err
-		}
-		eslesenler = append(eslesenler, eslesen)
-	}
-	if err := rows.Err(); err != nil {
 		return "", err
 	}
 
 	switch len(eslesenler) {
 	case 0:
-		return "", sql.ErrNoRows
+		return "", gorevYok(ctx, id)
 	case 1:
 		return eslesenler[0], nil
 	}
@@ -737,6 +740,49 @@ func (vy *VeriYonetici) GorevTamIDGetir(ctx context.Context, id string) (string,
 		"Id":      id,
 		"Matches": strings.Join(eslesenler, ", "),
 	})
+}
+
+// gorevYok is the error of a read that names no task: the task with the ID the caller
+// gave is not there
+func gorevYok(ctx context.Context, id string) error {
+	return &NotFoundError{Message: i18n.TEntityNotFoundByID(i18n.FromContext(ctx), "task", id)}
+}
+
+// onekEslesenleri answers the IDs of the tasks whose ID starts with the text, in the
+// order of their IDs
+func (vy *VeriYonetici) onekEslesenleri(onek string) ([]string, error) {
+	kosul, args := onekAraligi(onek)
+	rows, err := vy.db.Query(`SELECT id FROM gorevler WHERE `+kosul+` ORDER BY id`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("the tasks whose ID starts with %s: %w", onek, err)
+	}
+	defer releaseCursor(rows)
+
+	var eslesenler []string
+	for rows.Next() {
+		var eslesen string
+		if err := rows.Scan(&eslesen); err != nil {
+			return nil, err
+		}
+		eslesenler = append(eslesenler, eslesen)
+	}
+	return eslesenler, rows.Err()
+}
+
+// onekAraligi is the condition, with its arguments, that holds every ID that starts
+// with the text: the IDs from the text itself up to the first text after the ones that
+// begin with it, a range the index of the IDs answers without reading the table. A
+// text with no text after it, every byte of it the last one a text can hold, is the
+// lower end alone
+func onekAraligi(onek string) (string, []interface{}) {
+	ust := []byte(onek)
+	for i := len(ust) - 1; i >= 0; i-- {
+		if ust[i] < 0xff {
+			ust[i]++
+			return "id >= ? AND id < ?", []interface{}{onek, string(ust[:i+1])}
+		}
+	}
+	return "id >= ?", []interface{}{onek}
 }
 
 func (vy *VeriYonetici) GorevleriGetir(ctx context.Context, status, sirala, filtre string) ([]*Gorev, error) {
@@ -1017,6 +1063,20 @@ func (vy *VeriYonetici) GorevGuncelle(ctx context.Context, taskID string, params
 
 	if len(paramsMap) == 0 {
 		return nil // No updates to perform
+	}
+
+	// A status and a priority have to be ones a task can have, whichever way the
+	// update comes in: a tool of the MCP server checks them before it calls, and a
+	// route of the REST API writes what its client sends
+	if deger, verilmis := paramsMap["status"]; verilmis {
+		if err := durumHatasi(ctx, fmt.Sprint(deger)); err != nil {
+			return err
+		}
+	}
+	if deger, verilmis := paramsMap["priority"]; verilmis {
+		if err := oncelikHatasi(ctx, fmt.Sprint(deger)); err != nil {
+			return err
+		}
 	}
 
 	// Build dynamic UPDATE query
@@ -1548,7 +1608,7 @@ func (vy *VeriYonetici) ParentIDGuncelle(ctx context.Context, gorevID, yeniParen
 			return err
 		}
 		if daireVar {
-			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.circularDependency"))
+			return invalidInput(ctx, "error.circularDependency", nil)
 		}
 	}
 

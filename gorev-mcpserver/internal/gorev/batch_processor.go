@@ -118,11 +118,11 @@ func (bp *BatchProcessor) ProcessBatchUpdate(ctx context.Context, requests []Bat
 
 		// Validate task exists, named as every method names one, by a full or a short
 		// ID; what is written and answered names it by its full ID
-		task, err := gorevGetir(bp.veriYonetici, ctx, request.TaskID)
+		task, err := bp.veriYonetici.GorevGetir(ctx, request.TaskID)
 		if err != nil {
 			result.Failed = append(result.Failed, BatchUpdateError{
 				TaskID: request.TaskID,
-				Error:  gorevBulunamadi(ctx, request.TaskID, err).Error(),
+				Error:  err.Error(),
 			})
 			continue
 		}
@@ -262,11 +262,11 @@ func (bp *BatchProcessor) BulkStatusTransition(ctx context.Context, request Bulk
 
 	for _, taskID := range request.TaskIDs {
 		if request.DryRun {
-			task, err := gorevGetir(bp.veriYonetici, ctx, taskID)
+			task, err := bp.veriYonetici.GorevGetir(ctx, taskID)
 			if err != nil {
 				result.Failed = append(result.Failed, BatchUpdateError{
 					TaskID: taskID,
-					Error:  gorevBulunamadi(ctx, taskID, err).Error(),
+					Error:  err.Error(),
 				})
 			} else if !bp.validateStatusTransition(task.Status, request.NewStatus) {
 				result.Warnings = append(result.Warnings, BatchUpdateWarning{
@@ -284,11 +284,11 @@ func (bp *BatchProcessor) BulkStatusTransition(ctx context.Context, request Bulk
 
 		// Get task, named as every method names one, by a full or a short ID; what is
 		// written and answered names it by its full ID
-		task, err := gorevGetir(bp.veriYonetici, ctx, taskID)
+		task, err := bp.veriYonetici.GorevGetir(ctx, taskID)
 		if err != nil {
 			result.Failed = append(result.Failed, BatchUpdateError{
 				TaskID: taskID,
-				Error:  gorevBulunamadi(ctx, taskID, err).Error(),
+				Error:  err.Error(),
 			})
 			continue
 		}
@@ -393,10 +393,10 @@ func (bp *BatchProcessor) BulkTagOperation(ctx context.Context, request BulkTagO
 
 	for _, taskID := range request.TaskIDs {
 		if request.DryRun {
-			if _, err := gorevGetir(bp.veriYonetici, ctx, taskID); err != nil {
+			if _, err := bp.veriYonetici.GorevTamIDGetir(ctx, taskID); err != nil {
 				result.Failed = append(result.Failed, BatchUpdateError{
 					TaskID: taskID,
-					Error:  gorevBulunamadi(ctx, taskID, err).Error(),
+					Error:  err.Error(),
 				})
 			} else {
 				result.Warnings = append(result.Warnings, BatchUpdateWarning{
@@ -409,11 +409,11 @@ func (bp *BatchProcessor) BulkTagOperation(ctx context.Context, request BulkTagO
 
 		// Get current task, named as every method names one, by a full or a short ID;
 		// what is written and answered names it by its full ID
-		task, err := gorevGetir(bp.veriYonetici, ctx, taskID)
+		task, err := bp.veriYonetici.GorevGetir(ctx, taskID)
 		if err != nil {
 			result.Failed = append(result.Failed, BatchUpdateError{
 				TaskID: taskID,
-				Error:  gorevBulunamadi(ctx, taskID, err).Error(),
+				Error:  err.Error(),
 			})
 			continue
 		}
@@ -529,10 +529,10 @@ func (bp *BatchProcessor) BulkDelete(ctx context.Context, request BulkDeleteRequ
 
 	for _, taskID := range request.TaskIDs {
 		if request.DryRun {
-			if _, err := gorevGetir(bp.veriYonetici, ctx, taskID); err != nil {
+			if _, err := bp.veriYonetici.GorevTamIDGetir(ctx, taskID); err != nil {
 				result.Failed = append(result.Failed, BatchUpdateError{
 					TaskID: taskID,
-					Error:  gorevBulunamadi(ctx, taskID, err).Error(),
+					Error:  err.Error(),
 				})
 			} else {
 				result.Warnings = append(result.Warnings, BatchUpdateWarning{
@@ -545,11 +545,11 @@ func (bp *BatchProcessor) BulkDelete(ctx context.Context, request BulkDeleteRequ
 
 		// Check if task exists, named as every method names one, by a full or a short
 		// ID; what is written and answered below names it by its full ID
-		task, err := gorevGetir(bp.veriYonetici, ctx, taskID)
+		task, err := bp.veriYonetici.GorevGetir(ctx, taskID)
 		if err != nil {
 			result.Failed = append(result.Failed, BatchUpdateError{
 				TaskID: taskID,
-				Error:  gorevBulunamadi(ctx, taskID, err).Error(),
+				Error:  err.Error(),
 			})
 			continue
 		}
@@ -606,8 +606,8 @@ func (bp *BatchProcessor) BulkDelete(ctx context.Context, request BulkDeleteRequ
 
 func (bp *BatchProcessor) validateUpdateRequest(ctx context.Context, request BatchUpdateRequest) error {
 	// Check if task exists
-	if _, err := gorevGetir(bp.veriYonetici, ctx, request.TaskID); err != nil {
-		return gorevBulunamadi(ctx, request.TaskID, err)
+	if _, err := bp.veriYonetici.GorevTamIDGetir(ctx, request.TaskID); err != nil {
+		return err
 	}
 
 	// Validate individual fields

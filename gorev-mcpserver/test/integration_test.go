@@ -430,12 +430,12 @@ func TestProjeListele(t *testing.T) {
 	// Proje 1'e görevler ekle
 	gorev1, err := isYonetici.GorevOlustur(context.Background(), "Görev 1", "", "yuksek", "", "", nil)
 	require.NoError(t, err)
-	err = isYonetici.GorevDuzenle(context.Background(), gorev1.ID, "", "", "", proje1.ID, "", false, false, false, true, false)
+	_, err = isYonetici.GorevDuzenle(context.Background(), gorev1.ID, "", "", "", proje1.ID, "", false, false, false, true, false)
 	require.NoError(t, err)
 
 	gorev2, err := isYonetici.GorevOlustur(context.Background(), "Görev 2", "", "orta", "", "", nil)
 	require.NoError(t, err)
-	err = isYonetici.GorevDuzenle(context.Background(), gorev2.ID, "", "", "", proje1.ID, "", false, false, false, true, false)
+	_, err = isYonetici.GorevDuzenle(context.Background(), gorev2.ID, "", "", "", proje1.ID, "", false, false, false, true, false)
 	require.NoError(t, err)
 
 	// Projeleri listele
@@ -468,19 +468,19 @@ func TestProjeGorevleri(t *testing.T) {
 	// Farklı durumlarda görevler oluştur
 	gorev1, err := isYonetici.GorevOlustur(context.Background(), "Devam Eden Görev", "Açıklama 1", "yuksek", "", "", nil)
 	require.NoError(t, err)
-	err = isYonetici.GorevDuzenle(context.Background(), gorev1.ID, "", "", "", proje.ID, "", false, false, false, true, false)
+	_, err = isYonetici.GorevDuzenle(context.Background(), gorev1.ID, "", "", "", proje.ID, "", false, false, false, true, false)
 	require.NoError(t, err)
 	err = isYonetici.GorevDurumGuncelle(context.Background(), gorev1.ID, "devam_ediyor")
 	require.NoError(t, err)
 
 	gorev2, err := isYonetici.GorevOlustur(context.Background(), "Bekleyen Görev", "Açıklama 2", "orta", "", "", nil)
 	require.NoError(t, err)
-	err = isYonetici.GorevDuzenle(context.Background(), gorev2.ID, "", "", "", proje.ID, "", false, false, false, true, false)
+	_, err = isYonetici.GorevDuzenle(context.Background(), gorev2.ID, "", "", "", proje.ID, "", false, false, false, true, false)
 	require.NoError(t, err)
 
 	gorev3, err := isYonetici.GorevOlustur(context.Background(), "Tamamlanan Görev", "", "dusuk", "", "", nil)
 	require.NoError(t, err)
-	err = isYonetici.GorevDuzenle(context.Background(), gorev3.ID, "", "", "", proje.ID, "", false, false, false, true, false)
+	_, err = isYonetici.GorevDuzenle(context.Background(), gorev3.ID, "", "", "", proje.ID, "", false, false, false, true, false)
 	require.NoError(t, err)
 	err = isYonetici.GorevDurumGuncelle(context.Background(), gorev3.ID, "tamamlandi")
 	require.NoError(t, err)

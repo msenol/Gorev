@@ -149,6 +149,7 @@
   "error.jsonMarshalFailed": "JSON marshalling error ({{.Field}}): {{.Error}}",
   "error.lastInteractionUpdateFailed": "last interaction update failed ({{.TaskID}}): {{.Error}}",
   "error.invalidStatusBatch": "invalid status: {{.Status}}",
+  "error.invalidPriority": "invalid priority: {{.Priority}}. Valid priorities: {{.ValidPriorities}}",
   "error.invalidPriorityBatch": "invalid priority: {{.Priority}}",
   "error.titleCannotBeEmpty": "title cannot be empty",
   "error.invalidOperationBatch": "invalid operation: {{.Operation}}. Must be 'add', 'remove', or 'replace'",

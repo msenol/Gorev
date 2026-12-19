@@ -71,9 +71,9 @@ func (acy *AIContextYonetici) SetActiveTask(ctx context.Context, taskID string) 
 	defer acy.mu.Unlock()
 
 	// Validate task exists
-	gorev, err := gorevGetir(acy.veriYonetici, ctx, taskID)
+	gorev, err := acy.veriYonetici.GorevGetir(ctx, taskID)
 	if err != nil {
-		return gorevBulunamadi(ctx, taskID, err)
+		return err
 	}
 
 	// Get current context
@@ -226,7 +226,7 @@ func (acy *AIContextYonetici) GetContextSummary(ctx context.Context) (*AIContext
 // named as every method names one, by a full or a short ID; the record holds its full ID
 func (acy *AIContextYonetici) RecordTaskView(ctx context.Context, taskID string) error {
 	// Get task, so that the record names the task by its full ID
-	gorev, err := gorevGetir(acy.veriYonetici, ctx, taskID)
+	gorev, err := acy.veriYonetici.GorevGetir(ctx, taskID)
 	if err != nil {
 		return err
 	}
@@ -364,11 +364,11 @@ func (acy *AIContextYonetici) BatchUpdate(ctx context.Context, updates []BatchUp
 	for _, update := range updates {
 		// The task is named as every method names one, by a full or a short ID; what is
 		// written and answered names it by its full ID
-		gorev, err := gorevGetir(acy.veriYonetici, ctx, update.ID)
+		gorev, err := acy.veriYonetici.GorevGetir(ctx, update.ID)
 		if err != nil {
 			result.Failed = append(result.Failed, BatchUpdateError{
 				TaskID: update.ID,
-				Error:  gorevBulunamadi(ctx, update.ID, err).Error(),
+				Error:  err.Error(),
 			})
 			continue
 		}

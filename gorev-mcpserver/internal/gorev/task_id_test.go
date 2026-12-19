@@ -126,7 +126,8 @@ func TestEveryMethodNamesATaskByAShortID(t *testing.T) {
 
 	// Status, description and priority are written to the task
 	require.NoError(t, alan.iy.GorevDurumGuncelle(ctx, "ccccdddd", constants.TaskStatusInProgress))
-	require.NoError(t, alan.iy.GorevDuzenle(ctx, "ccccdddd-1111", "", "Yeni açıklama", "yuksek", "", "", false, true, true, false, false))
+	_, err = alan.iy.GorevDuzenle(ctx, "ccccdddd-1111", "", "Yeni açıklama", "yuksek", "", "", false, true, true, false, false)
+	require.NoError(t, err)
 	kayitli, err := alan.vy.GorevGetir(ctx, alan.tek2.ID)
 	require.NoError(t, err)
 	assert.Equal(t, constants.TaskStatusInProgress, kayitli.Status)
@@ -222,7 +223,8 @@ func TestAStartTwoTasksShareIsTheCallersMistakeThroughEveryMethod(t *testing.T) 
 		{"read", func() error { _, err := alan.iy.GorevGetir(ctx, ortak); return err }},
 		{"status", func() error { return alan.iy.GorevDurumGuncelle(ctx, ortak, constants.TaskStatusInProgress) }},
 		{"edit", func() error {
-			return alan.iy.GorevDuzenle(ctx, ortak, "x", "", "", "", "", true, false, false, false, false)
+			_, err := alan.iy.GorevDuzenle(ctx, ortak, "x", "", "", "", "", true, false, false, false, false)
+			return err
 		}},
 		{"delete", func() error { return alan.iy.GorevSil(ctx, ortak) }},
 		{"link, the task done first", func() error {
@@ -320,4 +322,39 @@ func TestARecordOfAViewNamesTheTaskByItsFullID(t *testing.T) {
 	interactions, err := alan.vy.GorevAIInteraksiyonlariGetir(ctx, []string{"zzzzzzzz"})
 	require.NoError(t, err)
 	assert.Empty(t, interactions)
+}
+
+// TestGorevGetirNamesATaskByTheStartOfItsID checks that the read of a task follows the
+// rule of GorevTamIDGetir and types what went wrong, as the tools and the routes tell
+// the two apart: a task that is not there is a NotFoundError, which is sql.ErrNoRows
+// too, and a start that more than one task has is an InvalidInputError
+func TestGorevGetirNamesATaskByTheStartOfItsID(t *testing.T) {
+	require.NoError(t, i18n.Initialize())
+	require.NoError(t, i18n.SetLanguage("en"))
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
+
+	ctx := context.Background()
+	alan := yeniKimlikAlani(t)
+
+	found, err := alan.vy.GorevGetir(ctx, "ccccdddd")
+	require.NoError(t, err)
+	assert.Equal(t, alan.tek2.ID, found.ID)
+
+	_, err = alan.vy.GorevGetir(ctx, "zzzzzzzz")
+	require.ErrorIs(t, err, sql.ErrNoRows)
+	var yok *gorev.NotFoundError
+	require.ErrorAs(t, err, &yok)
+	assert.Equal(t, i18n.TEntityNotFoundByID("en", "task", "zzzzzzzz"), yok.Message)
+
+	_, err = alan.vy.GorevGetir(ctx, "aaaabbbb")
+	var belirsiz *gorev.InvalidInputError
+	require.ErrorAs(t, err, &belirsiz)
+	assert.Equal(t, i18n.TWithLang("en", "error.ambiguousTaskId", map[string]interface{}{
+		"Id":      "aaaabbbb",
+		"Matches": alan.tek.ID + ", " + alan.ortak2.ID + ", " + alan.ortak1.ID,
+	}), belirsiz.Message)
+
+	// A shorter text that is no ID names no task
+	_, err = alan.vy.GorevGetir(ctx, "ccccddd")
+	require.ErrorIs(t, err, sql.ErrNoRows)
 }

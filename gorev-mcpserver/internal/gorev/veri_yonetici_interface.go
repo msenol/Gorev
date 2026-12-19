@@ -9,7 +9,11 @@ import (
 // VeriYoneticiInterface defines the data access interface
 type VeriYoneticiInterface interface {
 	GorevKaydet(ctx context.Context, gorev *Gorev) error
+	// GorevGetir answers the task that id names, by its full ID or by the start of its
+	// ID, with a *NotFoundError when there is none and a *InvalidInputError when the
+	// start names more than one
 	GorevGetir(ctx context.Context, id string) (*Gorev, error)
+	// GorevTamIDGetir answers the full ID of that task, with the same errors
 	GorevTamIDGetir(ctx context.Context, id string) (string, error)
 	GorevleriGetir(ctx context.Context, durum, sirala, filtre string) ([]*Gorev, error)
 	GorevGuncelle(ctx context.Context, taskID string, params interface{}) error

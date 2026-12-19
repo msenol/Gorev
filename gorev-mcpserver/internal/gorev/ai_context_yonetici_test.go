@@ -46,18 +46,23 @@ func setupBasicAIContextMocks(mockVY *MockVeriYoneticiAI) {
 
 // beklenenGorev makes the mock name the task by its ID, as a full ID does, and read it
 func beklenenGorev(mockVY *MockVeriYoneticiAI, task *Gorev) {
-	mockVY.On("GorevTamIDGetir", task.ID).Return(task.ID, nil)
 	mockVY.On("GorevGetir", task.ID).Return(task, nil)
 }
 
-// beklenenYokGorev makes the mock answer that no task has the ID
+// beklenenYokGorev makes the mock answer that no task has the ID, as the data layer
+// does: a NotFoundError, which is sql.ErrNoRows too
 func beklenenYokGorev(mockVY *MockVeriYoneticiAI, taskID string) {
-	mockVY.On("GorevTamIDGetir", taskID).Return("", sql.ErrNoRows)
+	mockVY.On("GorevGetir", taskID).Return(nil, &NotFoundError{Message: "task " + taskID + " not found"})
 }
 
 func (m *MockVeriYoneticiAI) GorevKaydet(ctx context.Context, gorev *Gorev) error {
 	args := m.Called(gorev)
 	return args.Error(0)
+}
+
+func (m *MockVeriYoneticiAI) GorevTamIDGetir(ctx context.Context, id string) (string, error) {
+	args := m.Called(id)
+	return args.String(0), args.Error(1)
 }
 
 func (m *MockVeriYoneticiAI) GorevGetir(ctx context.Context, id string) (*Gorev, error) {
@@ -66,11 +71,6 @@ func (m *MockVeriYoneticiAI) GorevGetir(ctx context.Context, id string) (*Gorev,
 		return nil, args.Error(1)
 	}
 	return args.Get(0).(*Gorev), args.Error(1)
-}
-
-func (m *MockVeriYoneticiAI) GorevTamIDGetir(ctx context.Context, id string) (string, error) {
-	args := m.Called(id)
-	return args.String(0), args.Error(1)
 }
 
 func (m *MockVeriYoneticiAI) GorevGuncelle(ctx context.Context, taskID string, params interface{}) error {

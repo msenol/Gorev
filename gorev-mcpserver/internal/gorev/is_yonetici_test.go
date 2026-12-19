@@ -540,51 +540,56 @@ func (m *MockVeriYonetici) GorevKaydet(ctx context.Context, gorev *Gorev) error 
 	return nil
 }
 
+// GorevGetir reads the task that id names as VeriYonetici.GorevGetir does: by its full
+// ID, or, from constants.ShortIDLength characters on, by the start of the only ID that
+// has them
 func (m *MockVeriYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, error) {
 	if m.shouldFailGorevGetir {
 		return nil, errors.New("mock error: gorev getir failed")
 	}
-	gorev, ok := m.gorevler[id]
-	if !ok {
-		return nil, m.gorevYok()
-	}
-	return gorev, nil
-}
-
-// GorevTamIDGetir names a task by its ID or, from constants.ShortIDLength characters on,
-// by the start of the only ID that has them, as VeriYonetici.GorevTamIDGetir does
-func (m *MockVeriYonetici) GorevTamIDGetir(ctx context.Context, id string) (string, error) {
-	if m.shouldFailGorevGetir {
-		return "", errors.New("mock error: gorev getir failed")
-	}
-	if _, ok := m.gorevler[id]; ok {
-		return id, nil
+	if gorev, ok := m.gorevler[id]; ok {
+		return gorev, nil
 	}
 
-	var eslesenler []string
+	var eslesenler []*Gorev
 	if len(id) >= constants.ShortIDLength {
-		for gorevID := range m.gorevler {
+		for gorevID, gorev := range m.gorevler {
 			if strings.HasPrefix(gorevID, id) {
-				eslesenler = append(eslesenler, gorevID)
+				eslesenler = append(eslesenler, gorev)
 			}
 		}
 	}
 	switch len(eslesenler) {
 	case 0:
-		return "", m.gorevYok()
+		return nil, m.gorevYok(id)
 	case 1:
 		return eslesenler[0], nil
 	}
-	slices.Sort(eslesenler)
-	return "", &InvalidInputError{Message: i18n.TWithLang(i18n.FromContext(ctx), "error.ambiguousTaskId", map[string]interface{}{
+	slices.SortFunc(eslesenler, func(a, b *Gorev) int { return strings.Compare(a.ID, b.ID) })
+	ids := make([]string, len(eslesenler))
+	for i, eslesen := range eslesenler {
+		ids[i] = eslesen.ID
+	}
+	return nil, &InvalidInputError{Message: i18n.TWithLang(i18n.FromContext(ctx), "error.ambiguousTaskId", map[string]interface{}{
 		"Id":      id,
-		"Matches": strings.Join(eslesenler, ", "),
+		"Matches": strings.Join(ids, ", "),
 	})}
 }
 
-// gorevYok is the error of the mock for a task it does not hold
-func (m *MockVeriYonetici) gorevYok() error {
-	return &NotFoundError{Message: i18n.TEntityNotFound("tr", "task", errors.New("not found"))}
+// GorevTamIDGetir answers the full ID of the task that id names, as
+// VeriYonetici.GorevTamIDGetir does
+func (m *MockVeriYonetici) GorevTamIDGetir(ctx context.Context, id string) (string, error) {
+	gorev, err := m.GorevGetir(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	return gorev.ID, nil
+}
+
+// gorevYok is the error of the mock for a task it does not hold, worded as the data
+// layer words it: with the ID the caller gave
+func (m *MockVeriYonetici) gorevYok(id string) error {
+	return &NotFoundError{Message: i18n.TEntityNotFoundByID("tr", "task", id)}
 }
 
 func (m *MockVeriYonetici) GorevleriGetir(ctx context.Context, durum, sirala, filtre string) ([]*Gorev, error) {
@@ -1437,7 +1442,7 @@ func TestIsYonetici_GorevListele(t *testing.T) {
 	// Add test data
 	testGorevler := []*Gorev{
 		{ID: "1", Title: "Görev 1", Status: "beklemede"},
-		{ID: "2", Title: "Görev 2", Status: "devam-ediyor"},
+		{ID: "2", Title: "Görev 2", Status: "devam_ediyor"},
 		{ID: "3", Title: "Görev 3", Status: "tamamlandi"},
 		{ID: "4", Title: "Görev 4", Status: "beklemede"},
 	}
@@ -1464,7 +1469,7 @@ func TestIsYonetici_GorevListele(t *testing.T) {
 		},
 		{
 			name:          "list devam-ediyor tasks",
-			durum:         "devam-ediyor",
+			durum:         "devam_ediyor",
 			expectedCount: 1,
 		},
 		{
@@ -1728,7 +1733,7 @@ func TestIsYonetici_GorevDuzenle(t *testing.T) {
 			mockVY.shouldFailGorevGetir = tc.shouldFailGetir
 			mockVY.shouldFailGorevGuncelle = tc.shouldFailUpdate
 
-			err := iy.GorevDuzenle(context.Background(), tc.gorevID, tc.baslik, tc.aciklama, tc.oncelik, tc.projeID, "",
+			_, err := iy.GorevDuzenle(context.Background(), tc.gorevID, tc.baslik, tc.aciklama, tc.oncelik, tc.projeID, "",
 				tc.baslikVar, tc.aciklamaVar, tc.oncelikVar, tc.projeVar, false)
 
 			if tc.wantErr {

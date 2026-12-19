@@ -197,6 +197,7 @@
   "error.jsonMarshalFailed": "JSON serileştirme hatası ({{.Field}}): {{.Error}}",
   "error.lastInteractionUpdateFailed": "son interaction güncelleme hatası ({{.TaskID}}): {{.Error}}",
   "error.invalidStatusBatch": "geçersiz durum: {{.Status}}",
+  "error.invalidPriority": "geçersiz öncelik: {{.Priority}}. Geçerli öncelikler: {{.ValidPriorities}}",
   "error.invalidPriorityBatch": "geçersiz öncelik: {{.Priority}}",
   "error.titleCannotBeEmpty": "başlık boş olamaz",
   "error.invalidOperationBatch": "geçersiz işlem: {{.Operation}}. 'add', 'remove' veya 'replace' olmalı",

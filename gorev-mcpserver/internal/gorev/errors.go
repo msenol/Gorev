@@ -4,14 +4,19 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 
+	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/i18n"
 )
 
-// InvalidInputError reports a mistake of the caller: options or a file that an export
-// or an import cannot work with, such as a path that is missing or a format that is
-// unknown, or a short ID that names more than one task. The fault is the caller's: the
-// REST API answers it with 400.
+// InvalidInputError reports a mistake of the caller: a value outside the ones the
+// server works with, such as a status or a priority a task cannot have, a date in
+// another form or a short ID that names more than one task; or an operation the state
+// of the workspace refuses, such as a link that would close a circle, a task that would
+// start while it waits for one that is not completed, or a task that would be deleted
+// under its subtasks. The fault is the caller's: the REST API answers it with 400, and
+// a tool of the MCP server with its message.
 type InvalidInputError struct {
 	Message string
 }
@@ -47,4 +52,28 @@ func (e *NotFoundError) Error() string {
 // as it is for a task or a project
 func (e *NotFoundError) Unwrap() error {
 	return sql.ErrNoRows
+}
+
+// durumHatasi reports the mistake of a caller that gives a task a status that is not
+// one of the four a task has, and answers nil when the status is one of them
+func durumHatasi(ctx context.Context, durum string) error {
+	if constants.IsValidTaskStatus(durum) {
+		return nil
+	}
+	return invalidInput(ctx, "error.invalidStatus", map[string]interface{}{
+		"Status":        durum,
+		"ValidStatuses": strings.Join(constants.GetValidTaskStatuses(), ", "),
+	})
+}
+
+// oncelikHatasi reports the mistake of a caller that gives a task a priority that is
+// not one of the three a task has, and answers nil when the priority is one of them
+func oncelikHatasi(ctx context.Context, oncelik string) error {
+	if constants.IsValidPriority(oncelik) {
+		return nil
+	}
+	return invalidInput(ctx, "error.invalidPriority", map[string]interface{}{
+		"Priority":        oncelik,
+		"ValidPriorities": strings.Join(constants.GetValidPriorities(), ", "),
+	})
 }
