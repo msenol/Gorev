@@ -129,7 +129,8 @@ func TestTheDependenciesOfATaskNameBothEnds(t *testing.T) {
 	assert.Empty(t, giden.TargetTitle)
 	assert.Empty(t, giden.TargetStatus)
 
-	// The links are read once with the tasks at their ends, and no task on its own
-	assert.Equal(t, 0, sayan.TaskReads, "no task is read per link")
+	// The links are read once with the tasks at their ends: the only task read on its
+	// own is the task of the route, however many links it has
+	assert.Equal(t, 1, sayan.TaskReads, "no task is read per link")
 	assert.Equal(t, 1, sayan.LinksWithTasksReads)
 }

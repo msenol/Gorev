@@ -193,19 +193,27 @@ func TestGetTasksFiltersAndPaging(t *testing.T) {
 func TestListEndpointsEncodeEmptyListsAsArrays(t *testing.T) {
 	server, vy := setupContractTestServer(t)
 
+	// A case stores what it needs when it runs, so that the cases of an empty
+	// workspace come first
 	tests := []struct {
 		name string
-		path string
+		path func(t *testing.T) string
 	}{
-		{name: "tasks", path: "/api/v1/tasks"},
-		{name: "projects", path: "/api/v1/projects"},
-		{name: "tasks of a project", path: "/api/v1/projects/some-project/tasks"},
-		{name: "subtasks of a task", path: "/api/v1/tasks/some-task/subtasks"},
-		{name: "templates of a category that has none", path: "/api/v1/templates?kategori=none"},
+		{name: "tasks", path: func(*testing.T) string { return "/api/v1/tasks" }},
+		{name: "projects", path: func(*testing.T) string { return "/api/v1/projects" }},
+		{name: "tasks of a project", path: func(*testing.T) string { return "/api/v1/projects/some-project/tasks" }},
+		// A task that is not there is 404: a task of the workspace without a subtask
+		{name: "subtasks of a task", path: func(t *testing.T) string {
+			gorevID := kaydetGorev(t, vy, "", "Subtasksiz", "", constants.TaskStatusPending, constants.PriorityMedium)
+			// The workspace is without tasks again once the case has run
+			t.Cleanup(func() { require.NoError(t, vy.GorevSil(context.Background(), gorevID)) })
+			return "/api/v1/tasks/" + gorevID + "/subtasks"
+		}},
+		{name: "templates of a category that has none", path: func(*testing.T) string { return "/api/v1/templates?kategori=none" }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			status, envelope := callAPI(t, server, "GET", tt.path, nil)
+			status, envelope := callAPI(t, server, "GET", tt.path(t), nil)
 			assert.Equal(t, http.StatusOK, status)
 			assert.True(t, envelope.Success)
 			assert.JSONEq(t, "[]", string(envelope.Data), "an empty list is [] rather than null")

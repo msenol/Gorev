@@ -73,7 +73,7 @@ func (acy *AIContextYonetici) SetActiveTask(ctx context.Context, taskID string) 
 	// Validate task exists
 	gorev, err := gorevGetir(acy.veriYonetici, ctx, taskID)
 	if err != nil {
-		return gorevBulunamadi(ctx, err)
+		return gorevBulunamadi(ctx, taskID, err)
 	}
 
 	// Get current context
@@ -365,7 +365,7 @@ func (acy *AIContextYonetici) BatchUpdate(ctx context.Context, updates []BatchUp
 		if err != nil {
 			result.Failed = append(result.Failed, BatchUpdateError{
 				TaskID: update.ID,
-				Error:  aramaHatasi(ctx, err),
+				Error:  gorevBulunamadi(ctx, update.ID, err).Error(),
 			})
 			continue
 		}

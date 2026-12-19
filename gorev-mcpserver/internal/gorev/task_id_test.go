@@ -188,10 +188,10 @@ func TestEveryMethodNamesATaskByAShortID(t *testing.T) {
 	require.Len(t, kayitli.Tags, 1)
 	assert.Equal(t, "etiket", kayitli.Tags[0].Name)
 
-	// A task that is not there is the error of today
+	// A task that is not there is a not-found error which names the ID as it was given
 	err = alan.iy.GorevDurumGuncelle(ctx, "zzzzzzzz", constants.TaskStatusPending)
 	require.ErrorIs(t, err, sql.ErrNoRows)
-	assert.Equal(t, i18n.TEntityNotFound(i18n.FromContext(ctx), "task", sql.ErrNoRows), err.Error())
+	assert.Equal(t, i18n.TEntityNotFoundByID(i18n.FromContext(ctx), "task", "zzzzzzzz"), err.Error())
 
 	// Deleting by the start of an ID
 	require.NoError(t, alan.iy.GorevSil(ctx, "aaaabbbb-1111"))

@@ -44,8 +44,9 @@ veriyi metin olarak biçimlendirir.
 - Durum değerleri `beklemede`, `devam_ediyor`, `tamamlandi` ve `iptal`.
 - Öncelik değerleri `dusuk`, `orta` ve `yuksek`.
 - Zaman damgaları RFC 3339, tarihler `YYYY-MM-DD`.
-- ID'ler UUID dizeleridir. Bir görev tam ID'siyle ya da, başka hiçbir görevle paylaşmıyorsa, ilk sekiz
-  karakteriyle adlandırılır.
+- ID'ler UUID dizeleridir. Bir görev tam ID'siyle ya da, başka hiçbir görevle paylaşmıyorsa, ilk sekiz ya da
+  daha fazla karakteriyle adlandırılır; birden çok görevi adlandıran bir başlangıç, adlandırdığı görevlerle
+  400 yanıtı alır, hiçbir görevi adlandırmayan bir başlangıç 404 yanıtı alır.
 - JSON'un üç yeri VS Code uzantısı okuduğu için Türkçe adını korur: görevin `proje_id` ve `proje_name`
   alanları, görevin `bagimliliklar` listesi ve hiyerarşinin `gorev` anahtarı.
 

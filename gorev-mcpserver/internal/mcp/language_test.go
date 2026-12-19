@@ -29,10 +29,10 @@ func TestToolAnswersInTheProcessLanguage(t *testing.T) {
 	}
 
 	t.Setenv(i18n.LanguageEnv, "en")
-	assert.Equal(t, "failed to create subtask: parent task not found", call())
+	assert.Equal(t, "task not found: olmayan-gorev", call())
 
 	t.Setenv(i18n.LanguageEnv, "tr")
-	assert.Equal(t, "alt görev oluşturulamadı: üst görev bulunamadı", call())
+	assert.Equal(t, "görev bulunamadı: olmayan-gorev", call())
 }
 
 // TestRegistryDescribesTheToolsInTheProcessLanguage pins that the registry builds

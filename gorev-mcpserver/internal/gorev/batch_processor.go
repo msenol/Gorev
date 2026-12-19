@@ -122,7 +122,7 @@ func (bp *BatchProcessor) ProcessBatchUpdate(ctx context.Context, requests []Bat
 		if err != nil {
 			result.Failed = append(result.Failed, BatchUpdateError{
 				TaskID: request.TaskID,
-				Error:  aramaHatasi(ctx, err),
+				Error:  gorevBulunamadi(ctx, request.TaskID, err).Error(),
 			})
 			continue
 		}
@@ -266,7 +266,7 @@ func (bp *BatchProcessor) BulkStatusTransition(ctx context.Context, request Bulk
 			if err != nil {
 				result.Failed = append(result.Failed, BatchUpdateError{
 					TaskID: taskID,
-					Error:  aramaHatasi(ctx, err),
+					Error:  gorevBulunamadi(ctx, taskID, err).Error(),
 				})
 			} else if !bp.validateStatusTransition(task.Status, request.NewStatus) {
 				result.Warnings = append(result.Warnings, BatchUpdateWarning{
@@ -288,7 +288,7 @@ func (bp *BatchProcessor) BulkStatusTransition(ctx context.Context, request Bulk
 		if err != nil {
 			result.Failed = append(result.Failed, BatchUpdateError{
 				TaskID: taskID,
-				Error:  aramaHatasi(ctx, err),
+				Error:  gorevBulunamadi(ctx, taskID, err).Error(),
 			})
 			continue
 		}
@@ -396,7 +396,7 @@ func (bp *BatchProcessor) BulkTagOperation(ctx context.Context, request BulkTagO
 			if _, err := gorevGetir(bp.veriYonetici, ctx, taskID); err != nil {
 				result.Failed = append(result.Failed, BatchUpdateError{
 					TaskID: taskID,
-					Error:  aramaHatasi(ctx, err),
+					Error:  gorevBulunamadi(ctx, taskID, err).Error(),
 				})
 			} else {
 				result.Warnings = append(result.Warnings, BatchUpdateWarning{
@@ -413,7 +413,7 @@ func (bp *BatchProcessor) BulkTagOperation(ctx context.Context, request BulkTagO
 		if err != nil {
 			result.Failed = append(result.Failed, BatchUpdateError{
 				TaskID: taskID,
-				Error:  aramaHatasi(ctx, err),
+				Error:  gorevBulunamadi(ctx, taskID, err).Error(),
 			})
 			continue
 		}
@@ -532,7 +532,7 @@ func (bp *BatchProcessor) BulkDelete(ctx context.Context, request BulkDeleteRequ
 			if _, err := gorevGetir(bp.veriYonetici, ctx, taskID); err != nil {
 				result.Failed = append(result.Failed, BatchUpdateError{
 					TaskID: taskID,
-					Error:  aramaHatasi(ctx, err),
+					Error:  gorevBulunamadi(ctx, taskID, err).Error(),
 				})
 			} else {
 				result.Warnings = append(result.Warnings, BatchUpdateWarning{
@@ -549,7 +549,7 @@ func (bp *BatchProcessor) BulkDelete(ctx context.Context, request BulkDeleteRequ
 		if err != nil {
 			result.Failed = append(result.Failed, BatchUpdateError{
 				TaskID: taskID,
-				Error:  aramaHatasi(ctx, err),
+				Error:  gorevBulunamadi(ctx, taskID, err).Error(),
 			})
 			continue
 		}
@@ -607,7 +607,7 @@ func (bp *BatchProcessor) BulkDelete(ctx context.Context, request BulkDeleteRequ
 func (bp *BatchProcessor) validateUpdateRequest(ctx context.Context, request BatchUpdateRequest) error {
 	// Check if task exists
 	if _, err := gorevGetir(bp.veriYonetici, ctx, request.TaskID); err != nil {
-		return errors.New(aramaHatasi(ctx, err))
+		return gorevBulunamadi(ctx, request.TaskID, err)
 	}
 
 	// Validate individual fields

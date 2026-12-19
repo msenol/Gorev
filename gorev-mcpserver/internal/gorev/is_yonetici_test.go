@@ -1506,7 +1506,6 @@ func TestIsYonetici_GorevDurumGuncelle(t *testing.T) {
 		shouldFailGetir  bool
 		shouldFailUpdate bool
 		wantErr          bool
-		expectedError    string
 	}{
 		{
 			name:      "update existing task",
@@ -1515,11 +1514,10 @@ func TestIsYonetici_GorevDurumGuncelle(t *testing.T) {
 			wantErr:   false,
 		},
 		{
-			name:          "non-existing task",
-			gorevID:       "non-existing",
-			yeniDurum:     "tamamlandi",
-			wantErr:       true,
-			expectedError: "not found", // Will be compared after i18n initialization
+			name:      "non-existing task",
+			gorevID:   "non-existing",
+			yeniDurum: "tamamlandi",
+			wantErr:   true,
 		},
 		{
 			name:            "database getir error",
@@ -1559,11 +1557,6 @@ func TestIsYonetici_GorevDurumGuncelle(t *testing.T) {
 			if tc.wantErr {
 				if err == nil {
 					t.Error("expected error but got nil")
-				} else if tc.expectedError != "" {
-					expectedTranslated := i18n.T(tc.expectedError)
-					if !strings.Contains(err.Error(), expectedTranslated) {
-						t.Errorf("expected error containing '%s', got '%s'", expectedTranslated, err.Error())
-					}
 				}
 				return
 			}

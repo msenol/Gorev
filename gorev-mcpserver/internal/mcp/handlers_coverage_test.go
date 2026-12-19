@@ -299,7 +299,7 @@ func TestGorevAltGorevOlustur(t *testing.T) {
 				"title":     "Subtask with invalid parent",
 			},
 			expectError: true,
-			errorMsg:    "üst görev bulunamadı",
+			errorMsg:    "görev bulunamadı",
 		},
 		{
 			name: "with due date",
@@ -691,7 +691,7 @@ func TestGorevHiyerarsiGoster(t *testing.T) {
 				"task_id": "non-existent",
 			},
 			expectError: true,
-			errorMsg:    "hiyerarşi alınamadı",
+			errorMsg:    "görev bulunamadı",
 		},
 	}
 

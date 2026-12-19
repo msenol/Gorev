@@ -30,8 +30,9 @@ the MCP tools render the same data as text.
 - Values of a status are `beklemede`, `devam_ediyor`, `tamamlandi` and `iptal`.
 - Values of a priority are `dusuk`, `orta` and `yuksek`.
 - Timestamps are RFC 3339, dates `YYYY-MM-DD`.
-- IDs are UUID strings. A task is named by its full ID, or by its first eight characters when no other
-  task shares them.
+- IDs are UUID strings. A task is named by its full ID, or by its first eight or more characters when no
+  other task shares them; a start that names more than one task is answered with 400 and the tasks it
+  names, a start that names none with 404.
 - Three parts of the JSON keep Turkish names because the VS Code extension reads them: `proje_id` and
   `proje_name` of a task, the `bagimliliklar` list of a task and the `gorev` key of a hierarchy.
 

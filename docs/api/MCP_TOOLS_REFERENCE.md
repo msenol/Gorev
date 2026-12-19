@@ -75,8 +75,10 @@ Advanced features for summaries, data management, and AI-powered operations.
 > **Template Aliases**: the built-in templates answer to `bug`, `feature`, `debt`, `research`, `bug2`, `spike`,
 > `performance`, `security` and `refactor` (see `templateden_gorev_olustur`)
 >
-> **Task IDs**: the tools take the full ID of a task, the UUID that `gorev_listele` and `gorev_detay` show. A short
-> ID is not resolved.
+> **Task IDs**: a tool that takes the ID of a task takes its full ID, the UUID that `gorev_listele` and
+> `gorev_detay` show, or the first 8 or more characters of it when exactly one task has them. A start that names
+> more than one task is refused, naming them; one that names none is a task that is not found. What a tool writes
+> and answers names the task by its full ID
 
 ---
 
@@ -127,7 +129,7 @@ go beyond, the answer says how many it left out.
 
 **Parameters**:
 
-- `id` (required): The full ID of the task
+- `id` (required): The ID of the task
 
 **Output**:
 
@@ -159,7 +161,7 @@ The call records that the task was viewed, for the AI context (see `gorev_contex
 
 **Parameters**:
 
-- `id` (required): The full ID of the task
+- `id` (required): The ID of the task
 - `status` (optional): New status (beklemede|devam_ediyor|tamamlandi|iptal)
 - `priority` (optional): New priority (dusuk|orta|yuksek)
 
@@ -201,7 +203,7 @@ The call records that the task was viewed, for the AI context (see `gorev_contex
 
 **Parameters**:
 
-- `id` (required): The full ID of the task
+- `id` (required): The ID of the task
 - `title` (optional): New title. An empty title is ignored
 - `description` (optional): New description (markdown supported). An empty text clears the description
 - `priority` (optional): New priority (dusuk|orta|yuksek)
@@ -230,7 +232,7 @@ task is left as it is.
 
 **Parameters**:
 
-- `id` (required): The full ID of the task
+- `id` (required): The ID of the task
 - `confirm` (required): boolean - must be `true`; any other value is refused
 
 **Safety Features**:
@@ -363,7 +365,7 @@ it holds.
 
 **Output**: The tasks of the project in the order `devam_ediyor`, `beklemede`, `tamamlandi`, each on one line with
 its title, its priority, its description, its due date and the first 8 characters of its ID. The other tools take
-the full ID, which `gorev_listele` and `gorev_detay` show.
+these characters when no other task shares them (see Task IDs)
 
 **Example**:
 
@@ -463,8 +465,8 @@ already is left as it is and answers like the first time.
 **Parameters**:
 
 - `action` (required): (create_subtask|change_parent|show)
-- `task_id` (required for change_parent): The full ID of the task to move. `show` takes the task here too
-- `parent_id` (required for create_subtask): The full ID of the parent task. `change_parent` takes the new parent
+- `task_id` (required for change_parent): The ID of the task to move. `show` takes the task here too
+- `parent_id` (required for create_subtask): The ID of the parent task. `change_parent` takes the new parent
   here, empty or omitted for the root level. `show` takes the task to show here
 - `title` (required for create_subtask): Title of the subtask
 - `description` (optional for create_subtask): Description of the subtask
@@ -517,7 +519,7 @@ already is left as it is and answers like the first time.
 **Parameters**:
 
 - `operation` (required): (transition|tag|update)
-- `ids` (required): Array of the full IDs of the tasks
+- `ids` (required): Array of the IDs of the tasks
 - `data` (required): The fields of the operation. Every operation needs it, an operation without it is refused
 
 The fields of `data` depend on the operation.
@@ -693,7 +695,7 @@ The answer follows the language of the process (`GOREV_LANG`, `--lang`).
 **Parameters**:
 
 - `action` (required): (set_active|get_active|recent|summary)
-- `task_id` (required for set_active): The full ID of the task to set as active
+- `task_id` (required for set_active): The ID of the task to set as active
 - `limit` (optional for recent): How many tasks to show (default: 5)
 
 **Actions**:
@@ -813,7 +815,7 @@ The four tools answer that the file watcher is unavailable when it could not be 
 
 **Parameters**:
 
-- `task_id` (required): The full ID of an existing task
+- `task_id` (required): The ID of an existing task
 - `file_path` (required): Path of the file to watch
 
 **Example**:
@@ -833,7 +835,7 @@ The four tools answer that the file watcher is unavailable when it could not be 
 
 **Parameters**:
 
-- `task_id` (required): The full ID of the task
+- `task_id` (required): The ID of the task
 - `file_path` (required): Path of the file to remove from the watch
 
 **Example**:
@@ -853,7 +855,7 @@ The four tools answer that the file watcher is unavailable when it could not be 
 
 **Parameters**:
 
-- `task_id` (optional): The full ID of the task whose paths to list; without it every watched path is listed with
+- `task_id` (optional): The ID of the task whose paths to list; without it every watched path is listed with
   its tasks
 
 **Output**: The paths watched for the task, with the title of the task, or that it has none. Without `task_id`,
@@ -1034,7 +1036,7 @@ it, is not imported while the others are, and `warnings` names the ones that wer
 - `message` (chat): the message to send
 - `max_results` (suggest, optional): 10 by default
 - `context` (suggest, optional): text the suggestions take into account
-- `task_id` (decompose): the full ID of the task to split
+- `task_id` (decompose): the ID of the task to split
 - `max_depth` (decompose, optional): 3 by default
 - `title` (estimate): the title of the task to estimate
 - `description` (estimate, optional): what the estimate is based on

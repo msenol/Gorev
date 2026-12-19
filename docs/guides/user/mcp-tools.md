@@ -59,8 +59,10 @@ gönderirse çalışır.
 4. [gorev_import](#gorev_import) - Dışa aktarılmış bir dosyayı çalışma alanına okuma
 5. [gorev_ai](#gorev_ai) - Yapay zeka işlemleri
 
-> **Görev ID'leri**: araçlar görevin tam ID'sini alır; `gorev_listele` ve `gorev_detay` bunu gösterir. Kısa ID
-> çözümlenmez.
+> **Görev ID'leri**: görevin ID'sini alan her araç, görevin ID'sini (`gorev_listele` ve `gorev_detay` bunu
+> gösterir) ya da ilk 8 ya da daha fazla karakterini alır; kısa bir başlangıç yalnızca tek bir görev başlıyorsa
+> görevi adlandırır. Birden çok görevin başlangıcı olan bir ID, o görevleri adlandırarak reddedilir; hiçbir
+> görevin değilse görev bulunamadı sayılır. Aracın yazdığı ve yanıtladığı her şey görevi tam ID'siyle adlandırır
 
 ---
 
@@ -169,7 +171,7 @@ Bir görevin detaylı bilgilerini markdown formatında görüntüler. Bağımlı
 
 | Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
 |-----------|-----|---------|----------|------------|
-| `id` | string | ✅ | Görevin tam ID'si | - |
+| `id` | string | ✅ | Görevin ID'si | - |
 
 Çağrı, görevin görüntülendiğini AI bağlamı için kaydeder (bkz. [gorev_context](#gorev_context)).
 
@@ -201,7 +203,7 @@ Bir görevin durumunu ve/veya önceliğini günceller.
 
 | Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
 |-----------|-----|---------|----------|------------|
-| `id` | string | ✅ | Görevin tam ID'si | - |
+| `id` | string | ✅ | Görevin ID'si | - |
 | `status` | string | ❌ | Yeni durum (beklemede\|devam_ediyor\|tamamlandi\|iptal) | - |
 | `priority` | string | ❌ | Yeni öncelik (dusuk\|orta\|yuksek) | - |
 
@@ -245,7 +247,7 @@ Bir görevin başlığını, açıklamasını, önceliğini veya son tarihini d�
 
 | Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
 |-----------|-----|---------|----------|------------|
-| `id` | string | ✅ | Görevin tam ID'si | - |
+| `id` | string | ✅ | Görevin ID'si | - |
 | `title` | string | ❌ | Yeni başlık. Boş başlık yok sayılır | - |
 | `description` | string | ❌ | Yeni açıklama (markdown destekler). Boş metin açıklamayı siler | - |
 | `priority` | string | ❌ | Yeni öncelik (dusuk\|orta\|yuksek) | - |
@@ -279,7 +281,7 @@ Bir görevi kalıcı olarak siler.
 
 | Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
 |-----------|-----|---------|----------|------------|
-| `id` | string | ✅ | Görevin tam ID'si | - |
+| `id` | string | ✅ | Görevin ID'si | - |
 | `confirm` | boolean | ✅ | `true` olmalıdır; başka her değer reddedilir | - |
 
 **Güvenlik:** Alt görevi olan bir görev silinmez (önce alt görevler silinir). Görevin tüm bağlantıları kaldırılır.
@@ -372,8 +374,8 @@ Belirtilen projeye ait görevleri durum gruplarına göre listeler.
 
 **Şemanın bildirmediği parametreler:** işleyici proje ID'sini `proje_id` adıyla da okur.
 
-**Not:** Yanıtta her görevin ID'sinin ilk 8 karakteri gösterilir. Diğer araçlar tam ID'yi alır; tam ID'yi
-`gorev_listele` ve `gorev_detay` gösterir.
+**Not:** Yanıtta her görevin ID'sinin ilk 8 karakteri gösterilir. Diğer araçlar bu karakterleri, başka hiçbir görev
+bunları paylaşmıyorsa, alır (bkz. Görev ID'leri)
 
 ### Örnek Kullanım
 
@@ -465,8 +467,8 @@ Görevler arası bağlantı kurar: `source_id` görevi önce tamamlanır, `targe
 
 | Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
 |-----------|-----|---------|----------|------------|
-| `source_id` | string | ✅ | Önce tamamlanması gereken görevin tam ID'si (`bagli_gorev_id` da kabul edilir) | - |
-| `target_id` | string | ✅ | Bekleyen görevin tam ID'si (`gorev_id` da kabul edilir) | - |
+| `source_id` | string | ✅ | Önce tamamlanması gereken görevin ID'si (`bagli_gorev_id` da kabul edilir) | - |
+| `target_id` | string | ✅ | Bekleyen görevin ID'si (`gorev_id` da kabul edilir) | - |
 | `connection_type` | string | ❌ | Bağlantı türü (depends_on\|related\|iliskili\|blocker), `baglanti_tipi` da kabul edilir | `depends_on` |
 
 Yeni bir bağlantı, bu modelden önce yazılmış üç türle de kurulabilir: `onceki`, `bagimli` ve `blocks`. Başka her
@@ -604,8 +606,8 @@ yerini tek araçta, `action` parametresiyle alır.
 | Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
 |-----------|-----|---------|----------|------------|
 | `action` | string | ✅ | (create_subtask\|change_parent\|show) | - |
-| `task_id` | string | `change_parent` için | Taşınacak görevin tam ID'si. `show` da görevi burada alır | - |
-| `parent_id` | string | `create_subtask` için | Üst görevin tam ID'si. `change_parent` yeni üst görevi burada alır; boş ya da verilmezse kök seviye. `show` da gösterilecek görevi burada alır | - |
+| `task_id` | string | `change_parent` için | Taşınacak görevin ID'si. `show` da görevi burada alır | - |
+| `parent_id` | string | `create_subtask` için | Üst görevin ID'si. `change_parent` yeni üst görevi burada alır; boş ya da verilmezse kök seviye. `show` da gösterilecek görevi burada alır | - |
 | `title` | string | `create_subtask` için | Alt görevin başlığı | - |
 | `description` | string | ❌ | Alt görevin açıklaması (`create_subtask`) | - |
 | `priority` | string | ❌ | Alt görevin önceliği (dusuk\|orta\|yuksek); verilmezse `orta` | `orta` |
@@ -670,7 +672,7 @@ işlemlerinin yerini tek araçta, `operation` parametresiyle alır.
 | Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
 |-----------|-----|---------|----------|------------|
 | `operation` | string | ✅ | (transition\|tag\|update) | - |
-| `ids` | array | ✅ | Görevlerin tam ID'leri | - |
+| `ids` | array | ✅ | Görevlerin ID'leri | - |
 | `data` | object | ✅ | İşleme ait alanlar. Her işlemin ona ihtiyacı var; olmadan işlem reddedilir | - |
 
 `data`'nın alanları işleme göre değişir.
@@ -848,7 +850,7 @@ AI oturumunun çalıştığı görevi yönetir. `gorev_set_active`, `gorev_get_a
 | Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
 |-----------|-----|---------|----------|------------|
 | `action` | string | ✅ | (set_active\|get_active\|recent\|summary) | - |
-| `task_id` | string | `set_active` için | Aktif yapılacak görevin tam ID'si | - |
+| `task_id` | string | `set_active` için | Aktif yapılacak görevin ID'si | - |
 | `limit` | number | ❌ | `recent` için kaç görev gösterileceği | 5 |
 
 **İşlemler:**
@@ -975,7 +977,7 @@ Bir görev için izlenecek dosya yolunu ekler.
 
 | Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
 |-----------|-----|---------|----------|------------|
-| `task_id` | string | ✅ | Var olan bir görevin tam ID'si | - |
+| `task_id` | string | ✅ | Var olan bir görevin ID'si | - |
 | `file_path` | string | ✅ | İzlenecek dosyanın yolu | - |
 
 ### Örnek Kullanım
@@ -1000,7 +1002,7 @@ Bir görev için izlenen dosya yolunu kaldırır.
 
 | Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
 |-----------|-----|---------|----------|------------|
-| `task_id` | string | ✅ | Görevin tam ID'si | - |
+| `task_id` | string | ✅ | Görevin ID'si | - |
 | `file_path` | string | ✅ | İzleme listesinden çıkarılacak dosyanın yolu | - |
 
 ### Örnek Kullanım
@@ -1025,7 +1027,7 @@ Bir görev için izlenen dosya yollarını listeler.
 
 | Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
 |-----------|-----|---------|----------|------------|
-| `task_id` | string | ❌ | Yolları listelenecek görevin tam ID'si; verilmezse tüm izlenen yollar görevleriyle listelenir | - |
+| `task_id` | string | ❌ | Yolları listelenecek görevin ID'si; verilmezse tüm izlenen yollar görevleriyle listelenir | - |
 
 **Yanıt:** Görevin tam adıyla birlikte izlenen yolları, ya da yol olmadığı. `task_id` verilmezse her izlenen yol,
 bağlı olduğu görevlerle, ya da hiçbir yol izlenmediği.
@@ -1236,7 +1238,7 @@ Proje için yapılandırılmış bir yapay zeka sağlayıcısını çağırır. 
 | `message` | string | `chat` için | Gönderilecek mesaj | - |
 | `max_results` | number | ❌ | (`suggest`) | 10 |
 | `context` | string | ❌ | Önerilerin hesaba kattığı metin (`suggest`) | - |
-| `task_id` | string | `decompose` için | Bölünecek görevin tam ID'si | - |
+| `task_id` | string | `decompose` için | Bölünecek görevin ID'si | - |
 | `max_depth` | number | ❌ | (`decompose`) | 3 |
 | `title` | string | `estimate` için | Süresi tahmin edilecek görevin başlığı | - |
 | `description` | string | ❌ | Tahminin dayandığı açıklama (`estimate`) | - |
@@ -1322,8 +1324,9 @@ Model: openai/gpt-4o-mini
 
 ### 1. ID Yönetimi
 
-- Görev ID'leri UUID formatındadır ve araçlar tam ID'yi alır
-- Tam ID'yi `gorev_listele` ve `gorev_detay` gösterir; `proje_gorevleri` yalnızca ilk 8 karakteri gösterir
+- Görev ID'leri UUID formatındadır; araçlar tam ID'yi ya da ilk 8 ve daha fazla karakterini alır
+- Tam ID'yi `gorev_listele` ve `gorev_detay` gösterir; `proje_gorevleri` yalnızca ilk 8 karakteri gösterir. Kısa
+  bir ID'yi yalnızca tek bir görev başlıyorsa araçlar alır
 - Bir görev başlığıyla referans verilemez
 
 ### 2. Durum Geçişleri

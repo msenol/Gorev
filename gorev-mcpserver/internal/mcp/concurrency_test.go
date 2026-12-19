@@ -310,7 +310,7 @@ func TestConcurrentI18nAccess(t *testing.T) {
 			keys := []string{
 				"tools.descriptions.gorev_listele",
 				"tools.params.descriptions.id_field",
-				"error.taskNotFound",
+				"error.ambiguousTaskId",
 				"success.taskUpdated",
 				"common.fields.task_id",
 			}

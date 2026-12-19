@@ -716,10 +716,17 @@ func (h *Handlers) GorevGuncelle(params map[string]interface{}) (*mcp.CallToolRe
 			map[string]interface{}{"Params": "status, priority"})), nil
 	}
 
+	// The task is named as every tool names one, by a full or a short ID, and goes by
+	// its full ID from here on
+	gorev, err := h.isYonetici.GorevGetir(ctx, id)
+	if err != nil {
+		return islemHatasi(lang, "update", "task", err), nil
+	}
+
 	// Update status if provided
 	if status != "" {
-		if err := h.isYonetici.GorevDurumGuncelle(ctx, id, status); err != nil {
-			return mcp.NewToolResultError(i18n.TUpdateFailed(lang, "task", err)), nil
+		if err := h.isYonetici.GorevDurumGuncelle(ctx, gorev.ID, status); err != nil {
+			return islemHatasi(lang, "update", "task", err), nil
 		}
 	}
 
@@ -728,8 +735,8 @@ func (h *Handlers) GorevGuncelle(params map[string]interface{}) (*mcp.CallToolRe
 		updateParams := map[string]interface{}{
 			"priority": priority,
 		}
-		if err := h.isYonetici.VeriYonetici().GorevGuncelle(ctx, id, updateParams); err != nil {
-			return mcp.NewToolResultError(i18n.TUpdateFailed(lang, "task", err)), nil
+		if err := h.isYonetici.VeriYonetici().GorevGuncelle(ctx, gorev.ID, updateParams); err != nil {
+			return islemHatasi(lang, "update", "task", err), nil
 		}
 	}
 
@@ -744,7 +751,7 @@ func (h *Handlers) GorevGuncelle(params map[string]interface{}) (*mcp.CallToolRe
 
 	return mcp.NewToolResultText(
 		i18n.T("success.taskUpdatedWithChanges", map[string]interface{}{
-			"ID":      id,
+			"ID":      gorev.ID,
 			"Changes": strings.Join(updates, ", "),
 		}),
 	), nil
@@ -792,27 +799,28 @@ func (h *Handlers) GorevDetay(params map[string]interface{}) (*mcp.CallToolResul
 
 	gorev, err := h.isYonetici.GorevGetir(ctx, id)
 	if err != nil {
-		return mcp.NewToolResultError(i18n.TEntityNotFoundByID(lang, "task", id)), nil
+		return islemHatasi(lang, "fetch", "task", err), nil
 	}
 
-	// Bağımlılık sayılarını hesapla (VS Code extension için gerekli)
-	bagimliSayilari, _ := h.isYonetici.VeriYonetici().BulkBagimlilikSayilariGetir([]string{id})
-	if count, exists := bagimliSayilari[id]; exists {
+	// Bağımlılık sayılarını hesapla (VS Code extension için gerekli). From here on
+	// the task goes by its full ID, whichever way the caller named it
+	bagimliSayilari, _ := h.isYonetici.VeriYonetici().BulkBagimlilikSayilariGetir([]string{gorev.ID})
+	if count, exists := bagimliSayilari[gorev.ID]; exists {
 		gorev.DependencyCount = count
 	}
 
-	tamamlanmamisSayilari, _ := h.isYonetici.VeriYonetici().BulkTamamlanmamiaBagimlilikSayilariGetir([]string{id})
-	if count, exists := tamamlanmamisSayilari[id]; exists {
+	tamamlanmamisSayilari, _ := h.isYonetici.VeriYonetici().BulkTamamlanmamiaBagimlilikSayilariGetir([]string{gorev.ID})
+	if count, exists := tamamlanmamisSayilari[gorev.ID]; exists {
 		gorev.UncompletedDependencyCount = count
 	}
 
-	buGoreveBagimliSayilari, _ := h.isYonetici.VeriYonetici().BulkBuGoreveBagimliSayilariGetir([]string{id})
-	if count, exists := buGoreveBagimliSayilari[id]; exists {
+	buGoreveBagimliSayilari, _ := h.isYonetici.VeriYonetici().BulkBuGoreveBagimliSayilariGetir([]string{gorev.ID})
+	if count, exists := buGoreveBagimliSayilari[gorev.ID]; exists {
 		gorev.DependentOnThisCount = count
 	}
 
 	// Auto-state management: record the view and potentially transition the state
-	h.recordTaskView(ctx, id)
+	h.recordTaskView(ctx, gorev.ID)
 
 	// Markdown formatında detaylı görev bilgisi
 	metin := fmt.Sprintf("# %s\n\n", gorev.Title)
@@ -973,7 +981,7 @@ func (h *Handlers) GorevDuzenle(params map[string]interface{}) (*mcp.CallToolRes
 
 	err := h.isYonetici.GorevDuzenle(ctx, id, baslik, aciklama, oncelik, projeID, sonTarih, baslikVar, aciklamaVar, oncelikVar, projeVar, sonTarihVar)
 	if err != nil {
-		return mcp.NewToolResultError(i18n.TEditFailed(lang, "task", err)), nil
+		return islemHatasi(lang, "edit", "task", err), nil
 	}
 
 	// Fetch task to get title for success message
@@ -1002,19 +1010,21 @@ func (h *Handlers) GorevSil(params map[string]interface{}) (*mcp.CallToolResult,
 		return mcp.NewToolResultError(i18n.T("error.confirmationRequired")), nil
 	}
 
+	// The task is named as every tool names one, by a full or a short ID, and goes by
+	// its full ID from here on
 	gorev, err := h.isYonetici.GorevGetir(ctx, id)
 	if err != nil {
-		return h.toolHelpers.ErrorFormatter.FormatNotFoundError("task", id), nil
+		return islemHatasi(lang, "fetch", "task", err), nil
 	}
 
 	gorevBaslik := gorev.Title
 
-	err = h.isYonetici.GorevSil(ctx, id)
+	err = h.isYonetici.GorevSil(ctx, gorev.ID)
 	if err != nil {
 		return mcp.NewToolResultError(i18n.TDeleteFailed(lang, "task", err)), nil
 	}
 
-	return mcp.NewToolResultText(i18n.TDeleted(lang, "task", gorevBaslik, id)), nil
+	return mcp.NewToolResultText(i18n.TDeleted(lang, "task", gorevBaslik, gorev.ID)), nil
 }
 
 // GorevBulkTransition changes status for multiple tasks
@@ -1857,7 +1867,7 @@ func (h *Handlers) GorevAltGorevOlustur(params map[string]interface{}) (*mcp.Cal
 
 	gorev, err := h.isYonetici.AltGorevOlustur(ctx, parentID, baslik, aciklama, oncelik, sonTarih, etiketler)
 	if err != nil {
-		return mcp.NewToolResultError(i18n.TCreateFailed(lang, "subtask", err)), nil
+		return islemHatasi(lang, "create", "subtask", err), nil
 	}
 
 	return mcp.NewToolResultText(i18n.T("success.subtaskCreated", map[string]interface{}{
@@ -1879,7 +1889,7 @@ func (h *Handlers) GorevUstDegistir(params map[string]interface{}) (*mcp.CallToo
 
 	err := h.isYonetici.GorevUstDegistir(ctx, taskID, newParentID)
 	if err != nil {
-		return mcp.NewToolResultError(i18n.TUpdateFailed(lang, "task", err)), nil
+		return islemHatasi(lang, "update", "task", err), nil
 	}
 
 	if newParentID == "" {
@@ -1897,9 +1907,10 @@ func (h *Handlers) GorevHiyerarsiGoster(params map[string]interface{}) (*mcp.Cal
 		return mcp.NewToolResultError(i18n.TRequiredParam(lang, constants.ParamTaskID)), nil
 	}
 
+	// The task is named as every tool names one, by a full or a short ID
 	hiyerarsi, err := h.isYonetici.GorevHiyerarsiGetir(ctx, taskID)
 	if err != nil {
-		return mcp.NewToolResultError(i18n.TFetchFailed(lang, "hierarchy", err)), nil
+		return islemHatasi(lang, "fetch", "hierarchy", err), nil
 	}
 
 	var sb strings.Builder
@@ -1934,7 +1945,7 @@ func (h *Handlers) GorevHiyerarsiGoster(params map[string]interface{}) (*mcp.Cal
 	}) + "\n\n")
 
 	// Doğrudan alt görevler
-	altGorevler, err := h.isYonetici.AltGorevleriGetir(ctx, taskID)
+	altGorevler, err := h.isYonetici.AltGorevleriGetir(ctx, hiyerarsi.Gorev.ID)
 	if err == nil && len(altGorevler) > 0 {
 		sb.WriteString(i18n.T("messages.directSubtasks") + "\n")
 		for _, alt := range altGorevler {
@@ -2029,8 +2040,10 @@ func (h *Handlers) GorevSetActive(params map[string]interface{}) (*mcp.CallToolR
 		return result, nil
 	}
 
+	// The task is named as every tool names one, by a full or a short ID; the context
+	// of the session holds its full ID
 	if err := h.aiContextYonetici.SetActiveTask(ctx, taskID); err != nil {
-		return mcp.NewToolResultError(i18n.TSetFailed(lang, "active_task", err)), nil
+		return islemHatasi(lang, "set", "active_task", err), nil
 	}
 
 	// Also record task view for auto-state management
@@ -2309,7 +2322,6 @@ func (h *Handlers) GorevNLPQuery(params map[string]interface{}) (*mcp.CallToolRe
 
 // File Watcher Handlers
 
-// GorevFileWatchAdd adds a file path to be watched for a specific task
 // fileWatchParams returns the task ID and the file path that add and remove name; the second value is the answer when one is missing
 func (h *Handlers) fileWatchParams(lang string, params map[string]interface{}) (taskID, filePath string, result *mcp.CallToolResult) {
 	taskID, result = h.toolHelpers.Validator.ValidateRequiredString(params, "task_id")
@@ -2345,13 +2357,14 @@ func (h *Handlers) GorevFileWatchAdd(params map[string]interface{}) (*mcp.CallTo
 		return result, nil
 	}
 
-	// Verify task exists
-	task, err := h.isYonetici.VeriYonetici().GorevGetir(ctx, taskID)
+	// Verify task exists, named as every tool names one, by a full or a short ID; the
+	// path is watched for its full ID
+	task, err := h.isYonetici.GorevGetir(ctx, taskID)
 	if err != nil {
-		return mcp.NewToolResultError(i18n.TEntityNotFound(lang, "task", err)), nil
+		return islemHatasi(lang, "fetch", "task", err), nil
 	}
 
-	if err := h.fileWatcher.AddTaskPath(ctx, taskID, filePath); err != nil {
+	if err := h.fileWatcher.AddTaskPath(ctx, task.ID, filePath); err != nil {
 		return mcp.NewToolResultError(i18n.TAddFailed(lang, "file_watch", err)), nil
 	}
 
@@ -2373,12 +2386,19 @@ func (h *Handlers) GorevFileWatchRemove(params map[string]interface{}) (*mcp.Cal
 		return result, nil
 	}
 
-	if err := h.fileWatcher.RemoveTaskPath(ctx, taskID, filePath); err != nil {
+	// The task is named as every tool names one, by a full or a short ID; the path is
+	// removed from the paths watched for its full ID
+	task, err := h.isYonetici.GorevGetir(ctx, taskID)
+	if err != nil {
+		return islemHatasi(lang, "fetch", "task", err), nil
+	}
+
+	if err := h.fileWatcher.RemoveTaskPath(ctx, task.ID, filePath); err != nil {
 		return mcp.NewToolResultError(i18n.TRemoveFailed(lang, "file_watch", err)), nil
 	}
 
 	return mcp.NewToolResultText(i18n.TWithLang(lang, "messages.fileWatchRemoved", map[string]interface{}{
-		"Id":   taskID,
+		"Id":   task.ID,
 		"Path": filePath,
 	})), nil
 }
@@ -2394,18 +2414,19 @@ func (h *Handlers) GorevFileWatchList(params map[string]interface{}) (*mcp.CallT
 	var result strings.Builder
 	result.WriteString(i18n.TWithLang(lang, "messages.fileWatchListHeader", nil) + "\n\n")
 
-	// Check if filtering by specific task
+	// Check if filtering by specific task, named as every tool names one, by a full or
+	// a short ID
 	if taskID, exists := params["task_id"].(string); exists && taskID != "" {
-		paths := h.fileWatcher.GetTaskPaths(taskID)
+		task, err := h.isYonetici.GorevGetir(ctx, taskID)
+		if err != nil {
+			return islemHatasi(lang, "fetch", "task", err), nil
+		}
+		paths := h.fileWatcher.GetTaskPaths(task.ID)
 		if len(paths) == 0 {
-			fmt.Fprintf(&result, "%s\n", i18n.TWithLang(lang, "messages.fileWatchNoTaskPaths", map[string]interface{}{"Id": taskID}))
+			fmt.Fprintf(&result, "%s\n", i18n.TWithLang(lang, "messages.fileWatchNoTaskPaths", map[string]interface{}{"Id": task.ID}))
 			return mcp.NewToolResultText(result.String()), nil
 		}
-		if task, err := h.isYonetici.VeriYonetici().GorevGetir(ctx, taskID); err == nil {
-			fmt.Fprintf(&result, "%s\n\n", i18n.TWithLang(lang, "messages.fileWatchTaskHeader", map[string]interface{}{"Title": task.Title, "Id": taskID}))
-		} else {
-			fmt.Fprintf(&result, "%s\n\n", i18n.TWithLang(lang, "messages.fileWatchTaskIDHeader", map[string]interface{}{"Id": taskID}))
-		}
+		fmt.Fprintf(&result, "%s\n\n", i18n.TWithLang(lang, "messages.fileWatchTaskHeader", map[string]interface{}{"Title": task.Title, "Id": task.ID}))
 		result.WriteString(i18n.TWithLang(lang, "messages.fileWatchPathsLabel", nil) + "\n")
 		for _, path := range paths {
 			fmt.Fprintf(&result, "- `%s`\n", path)
@@ -3175,8 +3196,17 @@ func filterProfileIDVeyaAdi(lang string, params map[string]interface{}) (string,
 // caller got wrong, and a profile the workspace does not have, are already their
 // message; anything else is the failure of the operation
 func callerHatasi(err error) bool {
-	var invalid *gorev.InvalidInputError
-	return errors.As(err, &invalid) || errors.Is(err, sql.ErrNoRows)
+	return gorev.IsInvalidInput(err) || errors.Is(err, sql.ErrNoRows)
+}
+
+// islemHatasi is the answer of a tool whose lookup or operation failed: the message of
+// the caller's mistake when it is one (see callerHatasi), which for a task is the ID
+// the caller gave, or the failure of the operation on the entity with its cause
+func islemHatasi(lang, operation, entity string, err error) *mcp.CallToolResult {
+	if callerHatasi(err) {
+		return mcp.NewToolResultError(err.Error())
+	}
+	return mcp.NewToolResultError(i18n.TOperationFailed(lang, operation, entity, err))
 }
 
 func filterProfileHata(lang, operation string, err error) string {
@@ -3877,10 +3907,11 @@ func (h *Handlers) GorevAIDecompose(params map[string]interface{}) (*mcp.CallToo
 		return result, nil
 	}
 
-	// Get task details
-	gorev, err := h.isYonetici.VeriYonetici().GorevGetir(ctx, taskID)
+	// Get task details, named as every tool names one, by a full or a short ID; the
+	// subtasks are proposed for its full ID
+	gorev, err := h.isYonetici.GorevGetir(ctx, taskID)
 	if err != nil {
-		return aiFailure(lang, "error.taskNotFound", err), nil
+		return islemHatasi(lang, "fetch", "task", err), nil
 	}
 
 	// Get optional max_depth
@@ -3892,7 +3923,7 @@ func (h *Handlers) GorevAIDecompose(params map[string]interface{}) (*mcp.CallToo
 	}
 
 	// Decompose task
-	subtasks, err := h.aiService.DecomposeTask(ctx, projectID, taskID, gorev.Title, gorev.Description, maxDepth)
+	subtasks, err := h.aiService.DecomposeTask(ctx, projectID, gorev.ID, gorev.Title, gorev.Description, maxDepth)
 	if err != nil {
 		return aiFailure(lang, "error.aiDecomposeFailed", err), nil
 	}

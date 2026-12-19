@@ -215,7 +215,7 @@ func TestIsYonetici_AltGorevOperations(t *testing.T) {
 
 		assert.Error(t, err)
 		assert.Nil(t, altGorev)
-		assert.Contains(t, err.Error(), "üst görev bulunamadı")
+		assert.Contains(t, err.Error(), "görev bulunamadı: olmayan-gorev")
 	})
 
 	t.Run("Change Parent Task", func(t *testing.T) {

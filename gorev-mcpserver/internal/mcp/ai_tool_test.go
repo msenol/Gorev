@@ -51,7 +51,7 @@ func TestAIToolAnswersInTheProcessLanguage(t *testing.T) {
 	}
 	assert.Equal(t, "message parameter is required", callAI(t, h, map[string]interface{}{"action": "chat", "project_id": proje.ID}))
 	assert.Equal(t, "task_id parameter is required", callAI(t, h, map[string]interface{}{"action": "decompose", "project_id": proje.ID}))
-	assert.Equal(t, "Task not found: sql: no rows in result set", callAI(t, h, map[string]interface{}{"action": "decompose", "project_id": proje.ID, "task_id": unknown}))
+	assert.Equal(t, "task not found: "+unknown, callAI(t, h, map[string]interface{}{"action": "decompose", "project_id": proje.ID, "task_id": unknown}))
 	assert.Equal(t, "title parameter is required", callAI(t, h, map[string]interface{}{"action": "estimate", "project_id": proje.ID}))
 	assert.Equal(t, "provider is required (openrouter or anannas)", callAI(t, h, map[string]interface{}{"action": "configure", "project_id": proje.ID}))
 	assert.Equal(t, "api_key is required", callAI(t, h, map[string]interface{}{"action": "configure", "project_id": proje.ID, "provider": "openrouter"}))
@@ -70,7 +70,7 @@ func TestAIToolAnswersInTheProcessLanguage(t *testing.T) {
 	}
 	assert.Equal(t, "message parametresi gerekli", callAI(t, h, map[string]interface{}{"action": "chat", "project_id": proje.ID}))
 	assert.Equal(t, "task_id parametresi gerekli", callAI(t, h, map[string]interface{}{"action": "decompose", "project_id": proje.ID}))
-	assert.Equal(t, "Görev bulunamadı: sql: no rows in result set", callAI(t, h, map[string]interface{}{"action": "decompose", "project_id": proje.ID, "task_id": unknown}))
+	assert.Equal(t, "görev bulunamadı: "+unknown, callAI(t, h, map[string]interface{}{"action": "decompose", "project_id": proje.ID, "task_id": unknown}))
 	assert.Equal(t, "title parametresi gerekli", callAI(t, h, map[string]interface{}{"action": "estimate", "project_id": proje.ID}))
 	assert.Equal(t, "provider zorunludur (openrouter veya anannas)", callAI(t, h, map[string]interface{}{"action": "configure", "project_id": proje.ID}))
 	assert.Equal(t, "api_key zorunludur", callAI(t, h, map[string]interface{}{"action": "configure", "project_id": proje.ID, "provider": "openrouter"}))

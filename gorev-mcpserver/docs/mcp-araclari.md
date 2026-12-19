@@ -63,8 +63,10 @@ Birden fazla özel aracın yerini `action` ya da `operation` parametresiyle alan
 > **Şablon takma adları:** yerleşik şablonlar `bug`, `feature`, `debt`, `research`, `bug2`, `spike`, `performance`,
 > `security` ve `refactor` takma adlarıyla çağrılır (bkz. `templateden_gorev_olustur`)
 >
-> **Görev ID'leri:** araçlar görevin tam ID'sini alır; `gorev_listele` ve `gorev_detay` bunu gösterir. Kısa ID
-> çözümlenmez.
+> **Görev ID'leri:** görevin ID'sini alan her araç, görevin ID'sini (`gorev_listele` ve `gorev_detay` bunu
+> gösterir) ya da ilk 8 ya da daha fazla karakterini alır; kısa bir başlangıç yalnızca tek bir görev başlıyorsa
+> görevi adlandırır. Birden çok görevin başlangıcı olan bir ID, o görevleri adlandırarak reddedilir; hiçbir
+> görevin değilse görev bulunamadı sayılır. Aracın yazdığı ve yanıtladığı her şey görevi tam ID'siyle adlandırır
 
 ---
 
@@ -115,7 +117,7 @@ Bir görevin detaylı bilgilerini gösterir.
 
 **Parametreler**:
 
-- `id` (zorunlu): Görevin tam ID'si
+- `id` (zorunlu): Görevin ID'si
 
 **Çıktı**:
 
@@ -147,7 +149,7 @@ Bir görevin durumunu ve/veya önceliğini günceller.
 
 **Parametreler**:
 
-- `id` (zorunlu): Görevin tam ID'si
+- `id` (zorunlu): Görevin ID'si
 - `status` (opsiyonel): Yeni durum (beklemede|devam_ediyor|tamamlandi|iptal)
 - `priority` (opsiyonel): Yeni öncelik (dusuk|orta|yuksek)
 
@@ -189,7 +191,7 @@ Bir görevin içeriğini düzenler.
 
 **Parametreler**:
 
-- `id` (zorunlu): Görevin tam ID'si
+- `id` (zorunlu): Görevin ID'si
 - `title` (opsiyonel): Yeni başlık. Boş başlık yok sayılır
 - `description` (opsiyonel): Yeni açıklama (markdown desteklenir). Boş metin açıklamayı siler
 - `priority` (opsiyonel): Yeni öncelik (dusuk|orta|yuksek)
@@ -217,7 +219,7 @@ Güvenlik kontrolleriyle görev siler.
 
 **Parametreler**:
 
-- `id` (zorunlu): Görevin tam ID'si
+- `id` (zorunlu): Görevin ID'si
 - `confirm` (zorunlu): boolean; `true` olmalıdır, başka her değer reddedilir
 
 **Güvenlik kontrolleri:**
@@ -348,8 +350,8 @@ Bir projenin görevlerini duruma göre gruplandırarak listeler.
 **Şemanın bildirmediği parametreler:** işleyici proje ID'sini `proje_id` adıyla da okur.
 
 **Çıktı:** Projenin görevleri `devam_ediyor`, `beklemede`, `tamamlandi` sırasıyla, her biri tek satırda başlığı,
-önceliği, açıklaması, son tarihi ve ID'sinin ilk 8 karakteriyle. Diğer araçlar tam ID'yi alır; tam ID'yi
-`gorev_listele` ve `gorev_detay` gösterir.
+önceliği, açıklaması, son tarihi ve ID'sinin ilk 8 karakteriyle. Diğer araçlar bu karakterleri, başka hiçbir görev
+bunları paylaşmıyorsa, alır (bkz. Görev ID'leri)
 
 **Örnek:**
 
@@ -368,9 +370,9 @@ Bir projenin görevlerini duruma göre gruplandırarak listeler.
 
 **Parametreler**:
 
-- `source_id` (zorunlu): Önce tamamlanması gereken görevin tam ID'si; işleyici referansın eski adı olan
+- `source_id` (zorunlu): Önce tamamlanması gereken görevin ID'si; işleyici referansın eski adı olan
   `bagli_gorev_id`'yi de kabul eder
-- `target_id` (zorunlu): Başka bir görevi bekleyen görevin tam ID'si; işleyici `gorev_id`'yi de kabul eder
+- `target_id` (zorunlu): Başka bir görevi bekleyen görevin ID'si; işleyici `gorev_id`'yi de kabul eder
 - `connection_type` (opsiyonel): Bağlantı türü (depends_on|related|iliskili|blocker); işleyici `baglanti_tipi`'ni de
   kabul eder. Varsayılan `depends_on`. Yeni bir bağlantı, bu modelden önce yazılmış üç türle de kurulabilir:
   `onceki`, `bagimli` ve `blocks`. Başka her tür reddedilir
@@ -448,8 +450,8 @@ Görev hiyerarşisini yönetir (3 işlemli birleşik işleyici).
 **Parametreler**:
 
 - `action` (zorunlu): (create_subtask|change_parent|show)
-- `task_id` (`change_parent` için zorunlu): Taşınacak görevin tam ID'si. `show` da görevi burada alır
-- `parent_id` (`create_subtask` için zorunlu): Üst görevin tam ID'si. `change_parent` yeni üst görevi burada alır;
+- `task_id` (`change_parent` için zorunlu): Taşınacak görevin ID'si. `show` da görevi burada alır
+- `parent_id` (`create_subtask` için zorunlu): Üst görevin ID'si. `change_parent` yeni üst görevi burada alır;
   boş ya da verilmezse kök seviye. `show` da gösterilecek görevi burada alır
 - `title` (`create_subtask` için zorunlu): Alt görevin başlığı
 - `description` (`create_subtask` için opsiyonel): Alt görevin açıklaması
@@ -502,7 +504,7 @@ Birden fazla görevde tek seferde işlem yapar.
 **Parametreler**:
 
 - `operation` (zorunlu): (transition|tag|update)
-- `ids` (zorunlu): Görevlerin tam ID'lerinin dizisi
+- `ids` (zorunlu): Görevlerin ID'lerinin dizisi
 - `data` (zorunlu): İşleme ait alanlar. Her işlemin ona ihtiyacı var; olmadan işlem reddedilir
 
 `data`'nın alanları işleme göre değişir.
@@ -678,7 +680,7 @@ AI oturumunun çalıştığı görevi yönetir.
 **Parametreler**:
 
 - `action` (zorunlu): (set_active|get_active|recent|summary)
-- `task_id` (`set_active` için zorunlu): Aktif yapılacak görevin tam ID'si
+- `task_id` (`set_active` için zorunlu): Aktif yapılacak görevin ID'si
 - `limit` (`recent` için opsiyonel): Kaç görev gösterileceği (varsayılan: 5)
 
 **İşlemler:**
@@ -796,7 +798,7 @@ Bir görev için izlenecek dosya yolunu ekler.
 
 **Parametreler**:
 
-- `task_id` (zorunlu): Var olan bir görevin tam ID'si
+- `task_id` (zorunlu): Var olan bir görevin ID'si
 - `file_path` (zorunlu): İzlenecek dosyanın yolu
 
 **Örnek:**
@@ -816,7 +818,7 @@ Bir görev için izlenen dosya yolunu kaldırır.
 
 **Parametreler**:
 
-- `task_id` (zorunlu): Görevin tam ID'si
+- `task_id` (zorunlu): Görevin ID'si
 - `file_path` (zorunlu): İzleme listesinden çıkarılacak dosyanın yolu
 
 **Örnek:**
@@ -836,7 +838,7 @@ Bir görev için izlenen dosya yollarını listeler.
 
 **Parametreler**:
 
-- `task_id` (opsiyonel): Yolları listelenecek görevin tam ID'si; verilmezse tüm izlenen yollar görevleriyle
+- `task_id` (opsiyonel): Yolları listelenecek görevin ID'si; verilmezse tüm izlenen yollar görevleriyle
   listelenir
 
 **Çıktı:** Görevin tam adıyla birlikte izlenen yolları, ya da yol olmadığı. `task_id` verilmezse her izlenen yol,
@@ -1008,7 +1010,7 @@ Proje için yapılandırılmış bir yapay zeka sağlayıcısını çağırır. 
 - `message` (`chat` için): gönderilecek mesaj
 - `max_results` (`suggest`, opsiyonel): varsayılan 10
 - `context` (`suggest`, opsiyonel): önerilerin hesaba kattığı metin
-- `task_id` (`decompose` için): bölünecek görevin tam ID'si
+- `task_id` (`decompose` için): bölünecek görevin ID'si
 - `max_depth` (`decompose`, opsiyonel): varsayılan 3
 - `title` (`estimate` için): süresi tahmin edilecek görevin başlığı
 - `description` (`estimate`, opsiyonel): tahminin dayandığı açıklama
@@ -1153,7 +1155,7 @@ endpoint'i `ws://localhost:5082/ws` deneyseldir: görev güncellemelerini canlı
 
 #### 1. "Görev bulunamadı"
 
-**Neden:** Yanlış ya da kısa görev ID'si (arama yalnızca tam ID'yi çözer), ya da görev silinmiş
+**Neden:** Yanlış görev ID'si (sekiz karakterden kısa olanlar çözümlenmez), ya da görev silinmiş
 **Çözüm:** ID'yi `gorev_listele` ya da `gorev_detay` ile doğrulayın
 
 #### 2. "Bağımlılıklar tamamlanmamış"
@@ -1217,7 +1219,7 @@ endpoint'i `ws://localhost:5082/ws` deneyseldir: görev güncellemelerini canlı
 4. **Bağımlılık Ağacı:**
 
    ```json
-   {"action": "show", "parent_id": "<görevin tam ID'si>"}
+   {"action": "show", "parent_id": "<görevin ID'si>"}
    ```
 
 ---

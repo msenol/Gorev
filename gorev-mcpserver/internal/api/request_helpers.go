@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -107,13 +109,24 @@ func splitTags(list string) []string {
 	return tags
 }
 
-// taskNotFound answers with 404 when the workspace does not hold the task with the
-// ID. The returned error is the answer of the handler; nil means the task exists.
-func taskNotFound(ctx context.Context, vy gorev.VeriYoneticiInterface, taskID string) error {
-	if _, err := vy.GorevGetir(ctx, taskID); err != nil {
-		return fiber.NewError(fiber.StatusNotFound, fmt.Sprintf("task with ID %s not found", taskID))
+// gorevBul returns the task that a route addresses by its ID in the URL or in the
+// body: a full ID, or a short one that exactly one task has (see
+// gorev.IsYonetici.GorevGetir). The route passes the full ID of the task on to what
+// it calls. The returned error is the answer of the handler when there is no such
+// task (404) or when a short ID names more than one of them (the mistake of the
+// caller, which the error handler answers with 400); nil means the task exists
+func gorevBul(ctx context.Context, iy *gorev.IsYonetici, taskID string) (*gorev.Gorev, error) {
+	task, err := iy.GorevGetir(ctx, taskID)
+	switch {
+	case err == nil:
+		return task, nil
+	case gorev.IsInvalidInput(err):
+		return nil, err
+	case errors.Is(err, sql.ErrNoRows):
+		return nil, fiber.NewError(fiber.StatusNotFound, fmt.Sprintf("task with ID %s not found", taskID))
+	default:
+		return nil, fiber.NewError(fiber.StatusInternalServerError, err.Error())
 	}
-	return nil
 }
 
 // projectNotFound answers with 404 when the workspace does not hold the project
