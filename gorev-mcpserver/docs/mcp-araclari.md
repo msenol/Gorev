@@ -1271,6 +1271,9 @@ endpoint'i `ws://localhost:5082/ws` deneyseldir: görev güncellemelerini canlı
 - **templateden_gorev_olustur**: şablonun alanlarının kuralları veri katmanının kurallarıdır;
   REST API de aynı kurallardan geçer. `YYYY-MM-DD` biçiminde olmayan bir tarih alanı reddedilir;
   öncesinde görevin tarihi konmuyordu
+- **gorev_context**: özet, araçların oluşturduğu, güncellediği ve tamamladığı görevleri sayar.
+  Öncesinde hiçbir araç ne yaptığını kaydetmiyordu, bu yüzden sayılar sıfırda kalıyordu.
+  `gorev_bulk` ile yapılan bir işlem de sayılır
 
 ### v0.18.0 (18 Aralık 2026) - Belgeler kayıt defterini izler
 

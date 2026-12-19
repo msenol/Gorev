@@ -1274,3 +1274,34 @@ func (m *MockVeriYoneticiAI) AramaGecmisiGetir(ctx context.Context, workspaceID 
 	}
 	return args.Get(0).([]*SearchHistoryEntry), args.Error(1)
 }
+
+// TestAnInteractionCountsInTheSummaryOfTheSession checks which counter of the summary of
+// a session an interaction counts in: the actions of one call on a task, and the ones
+// the batch processor and the NLP processor record
+func TestAnInteractionCountsInTheSummaryOfTheSession(t *testing.T) {
+	tests := []struct {
+		name    string
+		action  string
+		context string
+		want    oturumEylemi
+	}{
+		{name: "a view", action: constants.InteractionViewed, want: oturumDegisikligiYok},
+		{name: "the active task set", action: constants.InteractionSetActive, want: oturumDegisikligiYok},
+		{name: "a task created", action: constants.InteractionCreated, want: oturumOlusturdu},
+		{name: "a task created from a sentence", action: nlpIleOlusturma, context: "{}", want: oturumOlusturdu},
+		{name: "a task edited", action: constants.InteractionUpdated, context: "{}", want: oturumGuncelledi},
+		{name: "a task completed", action: constants.InteractionCompleted, want: oturumTamamladi},
+		{name: "a batch update", action: topluGuncelleme, context: "{}", want: oturumGuncelledi},
+		{name: "a tag operation in bulk", action: topluEtiketIslemi, context: "{}", want: oturumGuncelledi},
+		{name: "a deletion in bulk", action: topluSilme, context: "{}", want: oturumDegisikligiYok},
+		{name: "a move back to pending in bulk", action: topluDurumDegisimi, context: `{"new_status":"beklemede","old_status":"devam_ediyor"}`, want: oturumGuncelledi},
+		{name: "a completion in bulk", action: topluDurumDegisimi, context: `{"new_status":"tamamlandi","old_status":"devam_ediyor"}`, want: oturumTamamladi},
+		{name: "a status change in bulk whose record cannot be read", action: topluDurumDegisimi, context: "not json", want: oturumGuncelledi},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			interaction := &AIInteraction{ActionType: tt.action, Context: tt.context}
+			assert.Equal(t, tt.want, interaction.oturumEylemi())
+		})
+	}
+}

@@ -449,7 +449,7 @@ func (asm *AutoStateManager) executeCreateAction(ctx context.Context, intent *Qu
 
 	// Record the creation
 	if asm.aiContextManager != nil {
-		if recErr := asm.aiContextManager.recordInteraction(ctx, taskID, "nlp_create", map[string]interface{}{
+		if recErr := asm.aiContextManager.recordInteraction(ctx, taskID, nlpIleOlusturma, map[string]interface{}{
 			"original_query":    intent.Raw,
 			"extracted_content": content,
 			"timestamp":         time.Now(),

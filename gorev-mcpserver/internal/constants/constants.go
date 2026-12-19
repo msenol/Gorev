@@ -401,6 +401,14 @@ const (
 	ActionStatus    = "status"
 	ActionUpdate    = "update"
 
+	// What an interaction with a task records (ai_interactions.action_type). The summary
+	// of a session counts the tasks which were created, updated and completed
+	InteractionViewed    = "viewed"
+	InteractionSetActive = "set_active"
+	InteractionCreated   = "created"
+	InteractionUpdated   = "updated"
+	InteractionCompleted = "completed"
+
 	// AI context actions
 	ActionSetActive = "set_active"
 	ActionGetActive = "get_active"

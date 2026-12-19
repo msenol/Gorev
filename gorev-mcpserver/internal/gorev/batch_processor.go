@@ -218,7 +218,7 @@ func (bp *BatchProcessor) ProcessBatchUpdate(ctx context.Context, requests []Bat
 
 			// Record interaction
 			if bp.aiContextManager != nil {
-				if recErr := bp.aiContextManager.RecordInteraction(ctx, task.ID, "batch_update", request.Updates); recErr != nil {
+				if recErr := bp.aiContextManager.RecordInteraction(ctx, task.ID, topluGuncelleme, request.Updates); recErr != nil {
 					log.Printf("Failed to record AI interaction (batch_update): taskID=%s, error=%v", task.ID, recErr)
 				}
 			}
@@ -345,7 +345,7 @@ func (bp *BatchProcessor) BulkStatusTransition(ctx context.Context, request Bulk
 
 		// Record interaction
 		if bp.aiContextManager != nil {
-			if recErr := bp.aiContextManager.RecordInteraction(ctx, task.ID, "bulk_status_change", map[string]interface{}{
+			if recErr := bp.aiContextManager.RecordInteraction(ctx, task.ID, topluDurumDegisimi, map[string]interface{}{
 				"old_status": task.Status,
 				"new_status": request.NewStatus,
 			}); recErr != nil {
@@ -484,7 +484,7 @@ func (bp *BatchProcessor) BulkTagOperation(ctx context.Context, request BulkTagO
 
 			// Record interaction
 			if bp.aiContextManager != nil {
-				if recErr := bp.aiContextManager.RecordInteraction(ctx, task.ID, "bulk_tag_operation", map[string]interface{}{
+				if recErr := bp.aiContextManager.RecordInteraction(ctx, task.ID, topluEtiketIslemi, map[string]interface{}{
 					"operation": request.Operation,
 					"tags":      request.Tags,
 				}); recErr != nil {
@@ -582,7 +582,7 @@ func (bp *BatchProcessor) BulkDelete(ctx context.Context, request BulkDeleteRequ
 
 		// Record interaction
 		if bp.aiContextManager != nil {
-			if err := bp.aiContextManager.RecordInteraction(ctx, task.ID, "bulk_delete", map[string]interface{}{
+			if err := bp.aiContextManager.RecordInteraction(ctx, task.ID, topluSilme, map[string]interface{}{
 				"batch_operation": true,
 				"deleted":         true,
 			}); err != nil {

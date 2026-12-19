@@ -703,19 +703,23 @@ func (h *Handlers) GorevGuncelle(params map[string]interface{}) (*mcp.CallToolRe
 		return islemHatasi(lang, "fetch", "task", err), nil
 	}
 
-	// Update status if provided
+	// The status and the priority in one update, through the rules of a change of status
+	degisiklik := map[string]interface{}{}
 	if status != "" {
-		if err := h.isYonetici.GorevDurumGuncelle(ctx, tamID, status); err != nil {
-			return islemHatasi(lang, "update", "task", err), nil
-		}
+		degisiklik["status"] = status
+	}
+	if priority != "" {
+		degisiklik["priority"] = priority
+	}
+	if err := h.isYonetici.GorevGuncelle(ctx, tamID, degisiklik); err != nil {
+		return islemHatasi(lang, "update", "task", err), nil
 	}
 
-	// Update priority if provided
-	if priority != "" {
-		if err := h.isYonetici.VeriYonetici().GorevGuncelle(ctx, tamID, map[string]interface{}{"priority": priority}); err != nil {
-			return islemHatasi(lang, "update", "task", err), nil
-		}
+	eylem := constants.InteractionUpdated
+	if status == constants.TaskStatusCompleted {
+		eylem = constants.InteractionCompleted
 	}
+	h.etkilesimKaydet(ctx, tamID, eylem)
 
 	// Build success message
 	var updates []string
@@ -943,6 +947,7 @@ func (h *Handlers) GorevDuzenle(params map[string]interface{}) (*mcp.CallToolRes
 	if err != nil {
 		return islemHatasi(lang, "edit", "task", err), nil
 	}
+	h.etkilesimKaydet(ctx, gorev.ID, constants.InteractionUpdated)
 
 	return mcp.NewToolResultText(i18n.TEdited(lang, "task", gorev.Title)), nil
 }
@@ -1686,6 +1691,7 @@ func (h *Handlers) TemplatedenGorevOlustur(params map[string]interface{}) (*mcp.
 	if err != nil {
 		return h.sablonDegerHatasi(lang, templateID, template, err), nil
 	}
+	h.etkilesimKaydet(ctx, gorev.ID, constants.InteractionCreated)
 
 	successMsg := i18n.T("messages.templateTaskCreated") + "\n\n"
 	successMsg += i18n.T("messages.templateLabel", map[string]interface{}{"Template": template.Name}) + "\n"
@@ -1758,6 +1764,7 @@ func (h *Handlers) GorevAltGorevOlustur(params map[string]interface{}) (*mcp.Cal
 	if err != nil {
 		return islemHatasi(lang, "create", "subtask", err), nil
 	}
+	h.etkilesimKaydet(ctx, gorev.ID, constants.InteractionCreated)
 
 	return mcp.NewToolResultText(i18n.T("success.subtaskCreated", map[string]interface{}{
 		"Title": gorev.Title,
@@ -3993,6 +4000,17 @@ func parseQueryFilters(query string) map[string]interface{} {
 
 // recordTaskView records that a task was viewed, for the auto-state management. It is
 // best effort: a failure is logged and must not fail the request.
+// etkilesimKaydet records what a tool did to a task for the summary of the session
+// (gorev_context). A record which cannot be written is not the failure of the tool
+func (h *Handlers) etkilesimKaydet(ctx context.Context, taskID, action string) {
+	if h.aiContextYonetici == nil {
+		return
+	}
+	if err := h.aiContextYonetici.RecordInteraction(ctx, taskID, action, nil); err != nil {
+		slog.Warn("Failed to record what a tool did to a task", "taskID", taskID, "action", action, "error", err)
+	}
+}
+
 func (h *Handlers) recordTaskView(ctx context.Context, taskID string) {
 	if err := h.aiContextYonetici.RecordTaskView(ctx, taskID); err != nil {
 		slog.Warn("Failed to record the view of a task", "taskID", taskID, "error", err)

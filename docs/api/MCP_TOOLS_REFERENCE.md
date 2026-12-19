@@ -1168,6 +1168,9 @@ Reasoning: The form has three endpoints to adapt and a test suite to update.
 - **templateden_gorev_olustur**: the rules of the fields of a template are the rules of the
   data layer, which a route of the REST API goes through too. A date field in another form
   than `YYYY-MM-DD` is refused; it was left out of the task
+- **gorev_context**: the summary counts the tasks which the tools created, updated and
+  completed. No tool recorded what it did, so the counts stayed at zero. An operation of
+  `gorev_bulk` counts too
 
 ### v0.18.0 (December 18, 2026) - The Documents Follow the Registry
 

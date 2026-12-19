@@ -190,6 +190,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fields of a template are the rules of the data layer now, `VeriYonetici.TemplatedenGorevOlustur`,
   which `templateden_gorev_olustur` goes through too; a value which breaks one is the
   mistake of the caller, answered with 400 and stored nowhere
+- `gorev_context` with `action=summary` always counted zero created and zero completed tasks:
+  no tool recorded that it created, edited or completed one. `templateden_gorev_olustur`,
+  `gorev_hierarchy` with `create_subtask`, `gorev_duzenle` and `gorev_guncelle` record it now,
+  and the operations of `gorev_bulk` count too. `gorev_guncelle` writes a status and a
+  priority in one update
 
 ### Tests
 
@@ -234,6 +239,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   each fail on the code they were written for
 - `TestTheFieldsOfATemplateKeepTheirRules` goes through every rule of the fields of a
   template in the data layer, and fails on the code it was written for
+- `TestTheSummaryOfTheSessionCountsWhatTheToolsDid` and
+  `TestAnInteractionCountsInTheSummaryOfTheSession` fail on the code they were written for
 
 ## [v0.18.0] - 2026-12-18
 

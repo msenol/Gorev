@@ -556,3 +556,23 @@ func TestSuggestedActionsNameTheParametersOfTheirTool(t *testing.T) {
 	}
 	assert.Equal(t, []string{"gorev_detay", "gorev_guncelle", "template_listele"}, slices.Sorted(maps.Keys(tools)))
 }
+
+// TestTheSummaryOfTheSessionCountsWhatTheToolsDid checks that gorev_context with
+// action=summary counts the tasks which the tools created, updated and completed. No
+// tool recorded what it did, so the three counts stayed at zero
+func TestTheSummaryOfTheSessionCountsWhatTheToolsDid(t *testing.T) {
+	h := schemaEnvironment(t).Handlers
+
+	first := featureTask(t, h, featureTaskSpec{title: "First"})
+	featureTask(t, h, featureTaskSpec{title: "Second"})
+	answersText(t, h.GorevDuzenle, map[string]interface{}{"id": first, "priority": constants.PriorityHigh})
+	answersText(t, h.GorevGuncelle, map[string]interface{}{"id": first, "status": constants.TaskStatusCompleted})
+	// A view of a task which moves nowhere counts in none of the three
+	answersText(t, h.GorevDetay, map[string]interface{}{"id": first})
+
+	summary := answersText(t, h.GorevContextSummary, map[string]interface{}{"action": "summary"})
+	stats := bolumOf(summary, i18n.TWithLang("en", "messages.contextSessionStats", nil))
+	assert.Contains(t, stats, "**Created:** 2")
+	assert.Contains(t, stats, "**Updated:** 1")
+	assert.Contains(t, stats, "**Completed:** 1")
+}

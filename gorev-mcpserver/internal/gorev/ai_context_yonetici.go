@@ -106,7 +106,7 @@ func (acy *AIContextYonetici) SetActiveTask(ctx context.Context, taskID string) 
 	}
 
 	// Record interaction
-	if err := acy.recordInteraction(ctx, gorev.ID, "set_active", nil); err != nil {
+	if err := acy.recordInteraction(ctx, gorev.ID, constants.InteractionSetActive, nil); err != nil {
 		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.interactionSaveFailed", map[string]interface{}{"Error": err}))
 	}
 
@@ -174,16 +174,16 @@ func (acy *AIContextYonetici) GetContextSummary(ctx context.Context) (*AIContext
 		summary.WorkingProject = proje
 	}
 
-	// Get session summary from interactions
+	// What the session did to the tasks, from the interactions
 	interactions, err := acy.getSessionInteractions(ctx)
 	if err == nil {
 		for _, interaction := range interactions {
-			switch interaction.ActionType {
-			case "created":
+			switch interaction.oturumEylemi() {
+			case oturumOlusturdu:
 				summary.SessionSummary.Created++
-			case "updated":
+			case oturumGuncelledi:
 				summary.SessionSummary.Updated++
-			case "completed":
+			case oturumTamamladi:
 				summary.SessionSummary.Completed++
 			}
 		}
@@ -227,7 +227,7 @@ func (acy *AIContextYonetici) RecordTaskView(ctx context.Context, taskID string)
 	}
 
 	// Record interaction
-	if err := acy.recordInteraction(ctx, gorev.ID, "viewed", nil); err != nil {
+	if err := acy.recordInteraction(ctx, gorev.ID, constants.InteractionViewed, nil); err != nil {
 		return err
 	}
 
@@ -261,7 +261,7 @@ func (acy *AIContextYonetici) beklemedeOlanGoreviBaslat(ctx context.Context, gor
 		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.autoStatusUpdateFailed", map[string]interface{}{"Error": err}))
 	}
 	// Record the state change
-	return acy.recordInteraction(ctx, gorev.ID, "updated", map[string]interface{}{
+	return acy.recordInteraction(ctx, gorev.ID, constants.InteractionUpdated, map[string]interface{}{
 		"auto_state_change": true,
 		"from":              constants.TaskStatusPending,
 		"to":                constants.TaskStatusInProgress,
@@ -277,6 +277,49 @@ func (acy *AIContextYonetici) goruntulemeyiTamamla(ctx context.Context, taskID s
 
 	// Add task to recent tasks
 	return acy.addToRecentTasks(ctx, taskID)
+}
+
+// oturumEylemi names what an interaction did to a task, for the summary of a session
+type oturumEylemi int
+
+const (
+	oturumDegisikligiYok oturumEylemi = iota
+	oturumOlusturdu
+	oturumGuncelledi
+	oturumTamamladi
+)
+
+// The actions of the interactions which the batch processor and the NLP processor record,
+// besides the actions of one call on one task (constants.Interaction...)
+const (
+	nlpIleOlusturma    = "nlp_create"
+	topluGuncelleme    = "batch_update"
+	topluDurumDegisimi = "bulk_status_change"
+	topluEtiketIslemi  = "bulk_tag_operation"
+	topluSilme         = "bulk_delete"
+)
+
+// oturumEylemi says which counter of the summary of a session an interaction counts in. A
+// view, a search or a deletion counts in none of them
+func (i *AIInteraction) oturumEylemi() oturumEylemi {
+	switch i.ActionType {
+	case constants.InteractionCreated, nlpIleOlusturma:
+		return oturumOlusturdu
+	case constants.InteractionCompleted:
+		return oturumTamamladi
+	case constants.InteractionUpdated, topluGuncelleme, topluEtiketIslemi:
+		return oturumGuncelledi
+	case topluDurumDegisimi:
+		// The record holds the status the tasks moved to
+		var degisim struct {
+			NewStatus string `json:"new_status"`
+		}
+		if json.Unmarshal([]byte(i.Context), &degisim) == nil && degisim.NewStatus == constants.TaskStatusCompleted {
+			return oturumTamamladi
+		}
+		return oturumGuncelledi
+	}
+	return oturumDegisikligiYok
 }
 
 // Helper functions
