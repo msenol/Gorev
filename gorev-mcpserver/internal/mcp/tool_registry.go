@@ -191,7 +191,7 @@ func (tr *ToolRegistry) registerTaskManagementTools(lang string) {
 				},
 				"confirm": map[string]interface{}{
 					"type":        "boolean",
-					"description": i18n.TParam(lang, "onay"),
+					"description": i18n.TParam(lang, "confirm"),
 				},
 			},
 			Required: []string{"id", "confirm"},

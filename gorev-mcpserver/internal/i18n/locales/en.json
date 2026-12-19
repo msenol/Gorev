@@ -127,7 +127,7 @@
   },
   "error": {
     "titleRequired": "title is required",
-    "confirmationRequired": "'onay' parameter must be true to delete task",
+    "confirmationRequired": "'confirm' parameter must be true to delete task",
     "editFieldRequired": "at least one edit field must be specified (baslik, aciklama, oncelik, proje_id or son_tarih)",
     "projectNotFound": "project not found: {{.Error}}",
     "directTaskCreateDeprecated": "gorev_olustur is deprecated. Please use templateden_gorev_olustur tool.",
@@ -1028,7 +1028,7 @@
         "aciklama": "New description",
         "oncelik": "New priority level",
         "son_tarih": "New due date (YYYY-MM-DD format)",
-        "onay": "Must be true to confirm deletion",
+        "confirm": "Must be true to confirm deletion",
         "durum_filter": "Task status to filter (beklemede, devam_ediyor, tamamlandi, iptal)",
         "sirala": "Sort order by due date (due_date_asc: the earliest first, due_date_desc: the latest first); without it the newest first",
         "filtre": "Quick filter (urgent: due within 7 days, overdue: past its due date)",
