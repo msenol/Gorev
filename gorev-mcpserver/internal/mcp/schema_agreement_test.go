@@ -2,13 +2,16 @@ package mcp
 
 import (
 	"context"
+	"maps"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
+	"github.com/mark3labs/mcp-go/server"
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/i18n"
 	"github.com/stretchr/testify/assert"
@@ -471,4 +474,42 @@ func TestGorevSuggestionsReadsLimitAndTypes(t *testing.T) {
 	assert.Equal(t, []string{"⚠️ Deadline Warnings"}, groups)
 	_, groups = suggestions(map[string]interface{}{"types": []interface{}{"next_action"}})
 	assert.Equal(t, []string{"🚀 Next Actions"}, groups)
+}
+
+// TestSuggestedActionsNameTheParametersOfTheirTool pins that the action a suggestion
+// tells the assistant to take calls its tool with the parameters of its schema: an
+// action that names a parameter the tool does not take ends in a refusal
+func TestSuggestedActionsNameTheParametersOfTheirTool(t *testing.T) {
+	h := schemaEnvironment(t).Handlers
+	// A task of high priority to start, one in progress to complete, and two bugs
+	// which make the template of a bug a relevant one
+	featureTask(t, h, featureTaskSpec{title: "Urgent login", priority: constants.PriorityHigh})
+	progress := featureTask(t, h, featureTaskSpec{title: "Signup form"})
+	answersText(t, h.GorevGuncelle, map[string]interface{}{"id": progress, "status": constants.TaskStatusInProgress})
+	featureTask(t, h, featureTaskSpec{title: "Login bug"})
+	featureTask(t, h, featureTaskSpec{title: "Signup bug"})
+	// A task past its due date gives a warning with the task to look at
+	featureTask(t, h, featureTaskSpec{title: "Report", dueDate: inDays(-1)})
+
+	s := server.NewMCPServer("test", "1.0.0")
+	NewToolRegistry(&Handlers{}).RegisterAllTools(s)
+	registered := registeredTools(t, s)
+
+	answer := answersText(t, h.GorevSuggestions, map[string]interface{}{"limit": float64(50)})
+	actions := regexp.MustCompile("(?:gorev_guncelle|gorev_detay|template_listele)(?: [a-z_]+='[^']*')+").FindAllString(answer, -1)
+	require.NotEmpty(t, actions)
+
+	tools := map[string]bool{}
+	for _, action := range actions {
+		words := strings.Fields(action)
+		tool, ok := registered[words[0]]
+		require.True(t, ok, "the action %q names a tool the registry does not have", action)
+		tools[words[0]] = true
+		for _, word := range words[1:] {
+			name, _, _ := strings.Cut(word, "=")
+			_, declared := tool.InputSchema.Properties[name]
+			assert.True(t, declared, "the action %q names %s, which the schema of %s does not declare", action, name, words[0])
+		}
+	}
+	assert.Equal(t, []string{"gorev_detay", "gorev_guncelle", "template_listele"}, slices.Sorted(maps.Keys(tools)))
 }
