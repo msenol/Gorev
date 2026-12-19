@@ -176,6 +176,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which failed halfway, or whose process ended before its record was written, left the
   database between two versions, where the next start failed on what its first statements
   had made. A migration and its record are written in one transaction
+- `PUT /api/v1/tasks/:id` wrote a status without the rules of a change of status, and
+  `DELETE /api/v1/tasks/:id` deleted a task under its subtasks: a subtask kept the ID of a
+  parent which was gone, and no list showed it any more. Both routes go through the business
+  layer now, as a tool of the MCP server does, and answer 400 with nothing written. Migration
+  000019 makes the subtasks which were lost that way root tasks of their project again
 - `gorev_detay` and `gorev_context` with `set_active` moved a pending task to `devam_ediyor`
   even while it waited for a task that is not completed, a move `gorev_guncelle` refuses. The
   rule of a change of status is read in one function now, by every writer of a status
@@ -219,6 +224,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TestGorevGuncelleWritesAStatusThroughItsRules`, `TestAViewDoesNotStartATaskWhichWaits` and
   `TestGorevDetayStartsAPendingTaskOnlyWhenNothingHoldsItBack` each fail on the code they were
   written for
+- `TestTheRoutesKeepTheRulesOfTheBusinessLayer` and `TestASubtaskWhoseParentIsGoneBecomesARootTask`
+  each fail on the code they were written for
 
 ## [v0.18.0] - 2026-12-18
 

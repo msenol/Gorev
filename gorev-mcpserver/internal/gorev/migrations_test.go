@@ -1,12 +1,15 @@
 package gorev
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
+	"github.com/msenol/gorev/internal/constants"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -124,4 +127,31 @@ THIS IS NOT SQL;
 	adet, son = kayitliGocler(t, vy.db)
 	assert.Equal(t, 2, adet)
 	assert.Equal(t, 2, son)
+}
+
+// A subtask whose parent was deleted kept the ID of a parent which is gone, and no list
+// showed it any more. Migration 000019 makes such a task a root task again
+func TestASubtaskWhoseParentIsGoneBecomesARootTask(t *testing.T) {
+	ctx := context.Background()
+	dbYolu := filepath.Join(t.TempDir(), "gorev.db")
+	vy, err := YeniVeriYonetici(dbYolu, "file://"+goclerKadar(t, 18))
+	require.NoError(t, err)
+
+	now := time.Now()
+	parent := &Gorev{ID: "giden-parent", Title: "Üst görev", Status: constants.TaskStatusPending, Priority: constants.PriorityMedium, CreatedAt: now, UpdatedAt: now}
+	alt := &Gorev{ID: "kalan-alt", Title: "Alt görev", Status: constants.TaskStatusPending, Priority: constants.PriorityMedium, ParentID: parent.ID, CreatedAt: now, UpdatedAt: now}
+	require.NoError(t, vy.GorevKaydet(ctx, parent))
+	require.NoError(t, vy.GorevKaydet(ctx, alt))
+
+	// The deletion the REST API made until now: the task and its links, and nothing else
+	require.NoError(t, vy.GorevSil(ctx, parent.ID))
+	require.NoError(t, vy.Kapat())
+
+	vy, err = YeniVeriYonetici(dbYolu, tumGocler)
+	require.NoError(t, err)
+	defer func() { _ = vy.Kapat() }()
+
+	alt, err = vy.GorevGetir(ctx, alt.ID)
+	require.NoError(t, err)
+	assert.Empty(t, alt.ParentID)
 }

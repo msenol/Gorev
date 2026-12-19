@@ -370,6 +370,10 @@ A new project moves the whole tree: when the request names a project other than 
 the task is in, the task and every task below it, at any depth, change to that project
 in one transaction.
 
+A change of status follows the rules of the business layer, the same as a tool of the MCP
+server: a task does not move to `devam_ediyor` while it waits for a task that is not
+`tamamlandi`, and does not move to `tamamlandi` while one of its subtasks is not.
+
 **Example Response:** the task as it is afterwards
 
 ```json
@@ -399,11 +403,13 @@ in one transaction.
 ```
 
 **Errors:** `404` when there is no task with that ID, `400` when the due date has another
-form.
+form, when the status or the priority is not one a task can have, or when a rule above
+refuses the change of status. Nothing is written in any of these cases.
 
 #### DELETE `/api/v1/tasks/:id`
 
-Delete a task permanently.
+Delete a task permanently, with its links. A task is not deleted under its subtasks:
+delete them first.
 
 **Path Parameters:**
 
@@ -415,7 +421,7 @@ Delete a task permanently.
 { "success": true, "message": "Task deleted successfully" }
 ```
 
-**Errors:** `404` when there is no task with that ID.
+**Errors:** `404` when there is no task with that ID, `400` when the task has subtasks.
 
 ---
 
@@ -519,7 +525,7 @@ Create a project.
 List the tasks of a project, subtasks included. They have the shape of the tasks of
 `GET /api/v1/tasks`, and `limit` and `offset` page them.
 
-A project that does not exist answers an empty list.
+A project that does not exist answers `200` with an empty list.
 
 **Example Request:**
 

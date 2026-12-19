@@ -385,8 +385,10 @@ func (s *APIServer) updateTask(c *fiber.Ctx) error {
 	}
 
 	if len(params) > 0 {
-		params["updated_at"] = time.Now()
-		if err := vy.GorevGuncelle(ctx, task.ID, params); err != nil {
+		// A change of status takes the rules of the business layer here, as it does in a
+		// tool of the MCP server: a task does not start while it waits for a task which is
+		// not completed, and does not complete over a subtask which is not
+		if err := iy.GorevGuncelle(ctx, task.ID, params); err != nil {
 			return fmt.Errorf("failed to update task %s: %w", id, err)
 		}
 	}
@@ -428,7 +430,9 @@ func (s *APIServer) deleteTask(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := iy.VeriYonetici().GorevSil(ctx, task.ID); err != nil {
+	// A task is not deleted under its subtasks, as a tool of the MCP server refuses to: a
+	// subtask would keep the ID of a parent which is gone, and no list would show it
+	if err := iy.GorevSil(ctx, task.ID); err != nil {
 		return fmt.Errorf("failed to delete task with ID %s: %w", id, err)
 	}
 
