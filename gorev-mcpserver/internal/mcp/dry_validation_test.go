@@ -71,7 +71,7 @@ func TestDRYi18nPatterns(t *testing.T) {
 
 // TestValidationDRYPatterns tests validation helper patterns
 func TestValidationDRYPatterns(t *testing.T) {
-	validator := NewParameterValidator("tr")
+	validator := NewParameterValidator()
 	if validator == nil {
 		t.Fatal("NewParameterValidator should not return nil")
 	}
@@ -263,12 +263,12 @@ func BenchmarkDRYValidationPatterns(b *testing.B) {
 
 	b.Run("ValidatorCreate", func(b *testing.B) {
 		for i := 0; i < b.N; i++ {
-			NewParameterValidator("tr")
+			NewParameterValidator()
 		}
 	})
 
 	b.Run("ValidatorValidateString", func(b *testing.B) {
-		validator := NewParameterValidator("tr")
+		validator := NewParameterValidator()
 		params := map[string]interface{}{"id": "test"}
 
 		b.ResetTimer()

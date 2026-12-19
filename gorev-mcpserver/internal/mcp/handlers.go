@@ -416,7 +416,6 @@ func (h *Handlers) templateOrnekDegerler(template *gorev.GorevTemplate) string {
 // GorevListele görevleri listeler
 func (h *Handlers) GorevListele(params map[string]interface{}) (*mcp.CallToolResult, error) {
 	lang := h.extractLanguage()
-	h.toolHelpers.SetLanguage(lang)
 	ctx := i18n.WithLanguage(context.Background(), lang)
 
 	// The schema offers a status, sort orders and quick filters of its own; the data
@@ -674,7 +673,6 @@ func (h *Handlers) AktifProjeKaldir(params map[string]interface{}) (*mcp.CallToo
 // GorevGuncelle görev durumunu günceller
 func (h *Handlers) GorevGuncelle(params map[string]interface{}) (*mcp.CallToolResult, error) {
 	lang := h.extractLanguage()
-	h.toolHelpers.SetLanguage(lang)
 	ctx := i18n.WithLanguage(context.Background(), lang)
 
 	// Use helper for validation
@@ -760,7 +758,6 @@ func (h *Handlers) GorevGuncelle(params map[string]interface{}) (*mcp.CallToolRe
 // ProjeOlustur yeni bir proje oluşturur
 func (h *Handlers) ProjeOlustur(params map[string]interface{}) (*mcp.CallToolResult, error) {
 	lang := h.extractLanguage()
-	h.toolHelpers.SetLanguage(lang)
 	ctx := i18n.WithLanguage(context.Background(), lang)
 
 	// Support both English and Turkish parameter names for backward compatibility
@@ -959,7 +956,6 @@ func (h *Handlers) GorevDuzenle(params map[string]interface{}) (*mcp.CallToolRes
 	}
 
 	// The priority has to be one the schema offers, as with gorev_guncelle
-	h.toolHelpers.SetLanguage(lang)
 	oncelik, result := h.toolHelpers.Validator.ValidateEnum(params, constants.ParamPriority, constants.GetValidPriorities(), false)
 	if result != nil {
 		return result, nil
@@ -1472,7 +1468,6 @@ func (h *Handlers) gorevSayfasiniYaz(metin *strings.Builder, sayfa []*gorev.Gore
 // ProjeGorevleri bir projenin görevlerini listeler
 func (h *Handlers) ProjeGorevleri(params map[string]interface{}) (*mcp.CallToolResult, error) {
 	lang := h.extractLanguage()
-	h.toolHelpers.SetLanguage(lang)
 	ctx := i18n.WithLanguage(context.Background(), lang)
 
 	// Support both English and Turkish parameter names for backward compatibility
@@ -1786,7 +1781,6 @@ func (h *Handlers) GorevAltGorevOlustur(params map[string]interface{}) (*mcp.Cal
 
 	aciklama, _ := params[constants.ParamDescription].(string)
 	// The priority has to be one the schema offers, as with gorev_guncelle
-	h.toolHelpers.SetLanguage(lang)
 	oncelik, result := h.toolHelpers.Validator.ValidateEnum(params, constants.ParamPriority, constants.GetValidPriorities(), false)
 	if result != nil {
 		return result, nil
@@ -2931,7 +2925,6 @@ func getIDEIcon(ideType gorev.IDEType) string {
 // GorevSearchAdvanced performs advanced search with FTS5 and fuzzy matching
 func (h *Handlers) GorevSearchAdvanced(params map[string]interface{}) (*mcp.CallToolResult, error) {
 	lang := h.extractLanguage()
-	h.toolHelpers.SetLanguage(lang)
 	ctx := i18n.WithLanguage(context.Background(), lang)
 	// Extract parameters
 	query := h.toolHelpers.Validator.ValidateOptionalString(params, "query")
@@ -3499,7 +3492,6 @@ func (h *Handlers) GorevAI(params map[string]interface{}) (*mcp.CallToolResult, 
 		return result, nil
 	}
 
-	h.toolHelpers.SetLanguage(h.extractLanguage())
 	switch action {
 	case constants.ActionConfigure:
 		return h.GorevAIConfigure(params)
