@@ -279,7 +279,8 @@ func TestHataYonetimi(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, result.IsError)
 	text2 := extractText(t, result)
-	assert.Contains(t, text2, "güncellenemedi")
+	// A task that is not there is answered as not found, by the ID the call gave
+	assert.Contains(t, text2, "görev bulunamadı: gecersiz-id")
 }
 
 func TestGorevDetay(t *testing.T) {
