@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/msenol/gorev/internal/constants"
@@ -547,6 +548,42 @@ func TestFormatterConsistency(t *testing.T) {
 		formattedTask := taskFormatter.FormatTaskBasic("Test Task", longID)
 		assert.Contains(t, formattedTask, shortID)
 	})
+}
+
+// TestValidateEnumWhenGiven pins the rule of an optional parameter of the schema that
+// the call may leave out but not give empty, nor with a value outside the schema
+func TestValidateEnumWhenGiven(t *testing.T) {
+	require.NoError(t, i18n.Initialize())
+	require.NoError(t, i18n.SetLanguage("en"))
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
+
+	validator := NewCommonValidators()
+	const refused = "invalid value for field 'status': '%s'. Valid values: beklemede, devam_ediyor"
+	tests := []struct {
+		name      string
+		params    map[string]interface{}
+		want      string
+		wantError string
+	}{
+		{name: "not given", params: map[string]interface{}{}},
+		{name: "given with a value of the schema", params: map[string]interface{}{"status": "devam_ediyor"}, want: "devam_ediyor"},
+		{name: "given empty", params: map[string]interface{}{"status": ""}, wantError: fmt.Sprintf(refused, "")},
+		{name: "given with a value outside the schema", params: map[string]interface{}{"status": "active"}, wantError: fmt.Sprintf(refused, "active")},
+		{name: "given with a number", params: map[string]interface{}{"status": 5.0}, wantError: fmt.Sprintf(refused, "5")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			value, result := validator.ValidateEnumWhenGiven(tt.params, "status", []string{"beklemede", "devam_ediyor"})
+			if tt.wantError == "" {
+				assert.Nil(t, result)
+				assert.Equal(t, tt.want, value)
+				return
+			}
+			require.NotNil(t, result)
+			assert.True(t, result.IsError)
+			assert.Equal(t, tt.wantError, getResultText(result))
+		})
+	}
 }
 
 // TestTheValidatorsFollowALanguageChangeOfTheProcess pins that a validator answers in

@@ -189,6 +189,17 @@ func (cv *CommonValidators) ValidateTaskPriority(params map[string]interface{}, 
 	return cv.paramValidator.ValidateEnum(params, "priority", validPriorities, required)
 }
 
+// ValidateEnumWhenGiven validates a parameter of the schema that the call may leave
+// out but not give empty, nor with a value outside validValues. The second result is
+// the answer of the tool when it is
+func (cv *CommonValidators) ValidateEnumWhenGiven(params map[string]interface{}, paramName string, validValues []string) (string, *mcp.CallToolResult) {
+	value, result := cv.paramValidator.ValidateEnum(params, paramName, validValues, false)
+	if result == nil && value == "" && params[paramName] != nil {
+		result = mcp.NewToolResultError(i18n.TInvalidValue(i18n.FromContext(context.Background()), paramName, fmt.Sprint(params[paramName]), validValues))
+	}
+	return value, result
+}
+
 // ValidatePagination validates pagination parameters
 func (cv *CommonValidators) ValidatePagination(params map[string]interface{}) (limit, offset int) {
 	limit = cv.paramValidator.ValidateNumber(params, "limit", constants.DefaultTaskLimit)

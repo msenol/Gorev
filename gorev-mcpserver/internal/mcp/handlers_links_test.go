@@ -74,11 +74,24 @@ func TestGorevDetayListsTheLinksOfATaskWithTheirTasks(t *testing.T) {
 	require.NotEmpty(t, iliskililer)
 	assert.Contains(t, iliskililer, "- "+sekil.Onceki.Title+" (`"+sekil.Onceki.Status+"`)")
 
+	// The general information counts what the links say: one task is waited for and it
+	// is not completed; two tasks wait for this one, the one that is gone with them,
+	// and the relation with neither
+	assert.Contains(t, metin, i18n.TWithLang("en", "messages.dependentTaskCount", map[string]interface{}{"Count": 1}))
+	assert.Contains(t, metin, i18n.TWithLang("en", "messages.incompleteDependencyCount", map[string]interface{}{"Count": 1}))
+	assert.Contains(t, metin, i18n.TWithLang("en", "messages.dependentOnThisCount", map[string]interface{}{"Count": 2}))
+
+	// The pending task is warned about the one it still waits for, by its title
+	assert.Contains(t, metin, i18n.TWithLang("en", "messages.dependencyWarning", map[string]interface{}{
+		"Dependencies": []string{sekil.Onceki.Title},
+	}))
+
 	// The task that is gone is not listed
 	assert.NotContains(t, metin, sekil.Giden.Title)
 
 	// The task is read once for its details and once more for the record of the view,
-	// and its links once with the tasks at their ends
+	// and its links once with the tasks at their ends: the counts of the general
+	// information and the warning come from that read
 	assert.Equal(t, 2, sayan.TaskReads, "no task is read per link")
 	assert.Equal(t, 1, sayan.LinksWithTasksReads)
 }

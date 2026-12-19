@@ -421,7 +421,7 @@ func (h *Handlers) GorevListele(params map[string]interface{}) (*mcp.CallToolRes
 	// The schema offers a status, sort orders and quick filters of its own; the data
 	// layer reads the sort and the filter under the names of the REST route, so each is
 	// mapped, and a value the schema does not offer is refused
-	status, result := h.toolHelpers.Validator.ValidateEnum(params, constants.ParamStatus, constants.GetValidTaskStatuses(), false)
+	status, result := h.toolHelpers.Validator.ValidateTaskStatus(params, false)
 	if result != nil {
 		return result, nil
 	}
@@ -675,41 +675,22 @@ func (h *Handlers) GorevGuncelle(params map[string]interface{}) (*mcp.CallToolRe
 	lang := h.extractLanguage()
 	ctx := i18n.WithLanguage(context.Background(), lang)
 
-	// Use helper for validation
 	id, result := h.toolHelpers.Validator.ValidateTaskID(params)
 	if result != nil {
 		return result, nil
 	}
 
-	// Check if we have status or priority (at least one required) - using English names per schema
-	status, statusResult := h.toolHelpers.Validator.ValidateEnum(params, constants.ParamStatus, constants.GetValidTaskStatuses(), false)
-	priority, priorityResult := h.toolHelpers.Validator.ValidateEnum(params, constants.ParamPriority, constants.GetValidPriorities(), false)
-
-	// If a parameter was provided but invalid, return that error immediately
-	// Special case: if status was explicitly provided but is empty/invalid, it should fail
-	if params[constants.ParamStatus] != nil {
-		if statusResult != nil && status == "" {
-			return statusResult, nil
-		}
-		// Additional validation: explicitly provided empty status should fail
-		if status == "" && statusResult == nil {
-			// Status was provided but is empty - this should be treated as invalid
-			return mcp.NewToolResultError(i18n.T("error.invalidStatus",
-				map[string]interface{}{
-					"Status":        "",
-					"ValidStatuses": strings.Join(constants.GetValidTaskStatuses(), ", "),
-				})), nil
-		}
+	// A status that is given has to be one of the values of the schema, an empty text
+	// included, and the call gives at least one of the two
+	status, result := h.toolHelpers.Validator.ValidateEnumWhenGiven(params, constants.ParamStatus, constants.GetValidTaskStatuses())
+	if result != nil {
+		return result, nil
 	}
-	if params[constants.ParamPriority] != nil {
-		if priorityResult != nil && priority == "" {
-			return priorityResult, nil
-		}
+	priority, result := h.toolHelpers.Validator.ValidateTaskPriority(params, false)
+	if result != nil {
+		return result, nil
 	}
-
-	// If both are missing/invalid, return error
-	if statusResult != nil && priorityResult != nil {
-		// Custom validation: at least one of status or priority required
+	if status == "" && priority == "" {
 		return mcp.NewToolResultError(i18n.T("common.validation.one_of_required",
 			map[string]interface{}{"Params": "status, priority"})), nil
 	}
@@ -799,22 +780,11 @@ func (h *Handlers) GorevDetay(params map[string]interface{}) (*mcp.CallToolResul
 		return islemHatasi(lang, "fetch", "task", err), nil
 	}
 
-	// Bağımlılık sayılarını hesapla (VS Code extension için gerekli). From here on
-	// the task goes by its full ID, whichever way the caller named it
-	bagimliSayilari, _ := h.isYonetici.VeriYonetici().BulkBagimlilikSayilariGetir([]string{gorev.ID})
-	if count, exists := bagimliSayilari[gorev.ID]; exists {
-		gorev.DependencyCount = count
-	}
-
-	tamamlanmamisSayilari, _ := h.isYonetici.VeriYonetici().BulkTamamlanmamiaBagimlilikSayilariGetir([]string{gorev.ID})
-	if count, exists := tamamlanmamisSayilari[gorev.ID]; exists {
-		gorev.UncompletedDependencyCount = count
-	}
-
-	buGoreveBagimliSayilari, _ := h.isYonetici.VeriYonetici().BulkBuGoreveBagimliSayilariGetir([]string{gorev.ID})
-	if count, exists := buGoreveBagimliSayilari[gorev.ID]; exists {
-		gorev.DependentOnThisCount = count
-	}
+	// The links of the task, with the tasks at their ends, give the counts of its
+	// general information and the lists at the end (the VS Code extension reads them).
+	// From here on the task goes by its full ID, whichever way the caller named it
+	baglantilar, baglantiHatasi := h.isYonetici.VeriYonetici().BaglantilariGorevlerleGetir(ctx, gorev.ID)
+	tamamlanmamislar := baglantilariSay(gorev, baglantilar)
 
 	// Auto-state management: record the view and potentially transition the state
 	h.recordTaskView(ctx, gorev.ID)
@@ -868,8 +838,7 @@ func (h *Handlers) GorevDetay(params map[string]interface{}) (*mcp.CallToolResul
 	// Bağımlılıkları ekle - Her zaman göster
 	metin += "\n\n" + i18n.TWithLang(lang, "headers.dependencies") + "\n"
 
-	baglantilar, err := h.isYonetici.VeriYonetici().BaglantilariGorevlerleGetir(ctx, gorev.ID)
-	if err != nil {
+	if baglantiHatasi != nil {
 		metin += i18n.TWithLang(lang, "messages.dependenciesNotAvailable") + "\n"
 	} else if len(baglantilar) == 0 {
 		metin += i18n.TWithLang(lang, "messages.noDependencies") + "\n"
@@ -880,10 +849,7 @@ func (h *Handlers) GorevDetay(params map[string]interface{}) (*mcp.CallToolResul
 		var oncekiler, sonrakiler, iliskililer []string
 
 		for _, b := range baglantilar {
-			diger := b.Kaynak
-			if b.SourceID == gorev.ID {
-				diger = b.Hedef
-			}
+			diger := b.DigerTarafi(gorev.ID)
 			if diger == nil {
 				continue
 			}
@@ -928,9 +894,8 @@ func (h *Handlers) GorevDetay(params map[string]interface{}) (*mcp.CallToolResul
 			}
 		}
 
-		// Bağımlılık durumu kontrolü
-		bagimli, tamamlanmamislar, err := h.isYonetici.GorevBagimliMi(ctx, gorev.ID)
-		if err == nil && !bagimli && gorev.Status == constants.TaskStatusPending {
+		// A pending task that waits for a task that is not completed says so
+		if len(tamamlanmamislar) > 0 && gorev.Status == constants.TaskStatusPending {
 			metin += "\n" + i18n.TWithLang(lang, "messages.dependencyWarning", map[string]interface{}{
 				"Dependencies": tamamlanmamislar,
 			}) + "\n"
@@ -956,7 +921,7 @@ func (h *Handlers) GorevDuzenle(params map[string]interface{}) (*mcp.CallToolRes
 	}
 
 	// The priority has to be one the schema offers, as with gorev_guncelle
-	oncelik, result := h.toolHelpers.Validator.ValidateEnum(params, constants.ParamPriority, constants.GetValidPriorities(), false)
+	oncelik, result := h.toolHelpers.Validator.ValidateTaskPriority(params, false)
 	if result != nil {
 		return result, nil
 	}
@@ -1373,6 +1338,31 @@ func (h *Handlers) ProjeListele(params map[string]interface{}) (*mcp.CallToolRes
 	return mcp.NewToolResultText(metin), nil
 }
 
+// baglantilariSay counts what the links of a task say, with the tasks at their ends:
+// how many tasks it waits for and how many of them are not completed, and how many
+// tasks wait for it. It answers the titles of the tasks it waits for that are not
+// completed. A relation holds nothing back, and a task that is gone is not counted
+// among the ones that are not completed
+func baglantilariSay(g *gorev.Gorev, baglantilar []*gorev.BaglantiDetay) []string {
+	var tamamlanmamislar []string
+	for _, b := range baglantilar {
+		if !b.BekletirMi() {
+			continue
+		}
+		switch {
+		case b.TargetID == g.ID:
+			g.DependencyCount++
+			if kaynak := b.Kaynak; kaynak != nil && kaynak.Status != constants.TaskStatusCompleted {
+				g.UncompletedDependencyCount++
+				tamamlanmamislar = append(tamamlanmamislar, kaynak.Title)
+			}
+		case b.SourceID == g.ID:
+			g.DependentOnThisCount++
+		}
+	}
+	return tamamlanmamislar
+}
+
 // gorevBagimlilikBilgisi görev için bağımlılık bilgilerini formatlar
 func (h *Handlers) gorevBagimlilikBilgisi(g *gorev.Gorev, indent string) string {
 	bilgi := ""
@@ -1401,67 +1391,69 @@ type gorevGrubu struct {
 	satir        func(*gorev.Gorev) string
 }
 
-// gorevleriGrupla orders the tasks by their status (in progress, pending, completed
-// and cancelled; a status the server does not know comes last, each with a group of
-// its own) and answers the groups of that order
-func (h *Handlers) gorevleriGrupla(gorevler []*gorev.Gorev) []gorevGrubu {
-	gruplar := []gorevGrubu{
+// gorevGruplari lists the groups of a list of tasks in their order: the tasks in
+// progress, the pending, the completed and the cancelled ones
+func (h *Handlers) gorevGruplari() []gorevGrubu {
+	return []gorevGrubu{
 		{constants.TaskStatusInProgress, "🔵", h.gorevOzetYazdir},
 		{constants.TaskStatusPending, "⚪", h.gorevOzetYazdir},
 		{constants.TaskStatusCompleted, constants.EmojiStatusCompleted, h.gorevOzetYazdirTamamlandi},
 		{constants.TaskStatusCancelled, constants.EmojiStatusCancelled, h.gorevOzetYazdirTamamlandi},
 	}
-	sira := func(durum string) int {
-		for i, grup := range gruplar {
-			if grup.durum == durum {
-				return i
-			}
-		}
-		return -1
-	}
-	bilinen := len(gruplar)
-	derece := func(durum string) int {
-		if i := sira(durum); i >= 0 {
-			return i
-		}
-		return bilinen
-	}
-	slices.SortStableFunc(gorevler, func(a, b *gorev.Gorev) int { return derece(a.Status) - derece(b.Status) })
-
-	for i, gorev := range gorevler {
-		if sira(gorev.Status) < 0 && (i == 0 || gorevler[i-1].Status != gorev.Status) {
-			gruplar = append(gruplar, gorevGrubu{gorev.Status, "?", h.gorevOzetYazdir})
-		}
-	}
-	return gruplar
 }
 
-// gorevSayfasiniYaz writes the tasks of a page of a list, group by group. The answer
-// stays under its size: what does not fit is counted at its end
+// gorevDurumununDerecesi gives the place of a status among the groups of a list of
+// tasks: after every group when the server does not know the status
+func gorevDurumununDerecesi(gruplar []gorevGrubu, durum string) int {
+	for i, grup := range gruplar {
+		if grup.durum == durum {
+			return i
+		}
+	}
+	return len(gruplar)
+}
+
+// gorevleriGrupla orders the tasks as the groups go, so that the tasks of a status
+// come one after the other; the statuses the server does not know come last, by name
+func (h *Handlers) gorevleriGrupla(gorevler []*gorev.Gorev, gruplar []gorevGrubu) {
+	slices.SortStableFunc(gorevler, func(a, b *gorev.Gorev) int {
+		if derece := gorevDurumununDerecesi(gruplar, a.Status) - gorevDurumununDerecesi(gruplar, b.Status); derece != 0 {
+			return derece
+		}
+		return strings.Compare(a.Status, b.Status)
+	})
+}
+
+// gorevGrubuBul gives the group of the tasks of a status: the one of the list, or a
+// group of its own with the symbol of a status the server does not know
+func (h *Handlers) gorevGrubuBul(gruplar []gorevGrubu, durum string) gorevGrubu {
+	for _, grup := range gruplar {
+		if grup.durum == durum {
+			return grup
+		}
+	}
+	return gorevGrubu{durum: durum, simge: "?", satir: h.gorevOzetYazdir}
+}
+
+// gorevSayfasiniYaz writes the tasks of a page of a list, group by group. The page
+// is a part of the tasks gorevleriGrupla ordered. The answer stays under its size:
+// what does not fit is counted at its end
 func (h *Handlers) gorevSayfasiniYaz(metin *strings.Builder, sayfa []*gorev.Gorev, gruplar []gorevGrubu, lang string) {
 	boyut, yazilan := metin.Len(), 0
-	for _, grup := range gruplar {
-		var gruptakiler []*gorev.Gorev
-		for _, gorev := range sayfa {
-			if gorev.Status == grup.durum {
-				gruptakiler = append(gruptakiler, gorev)
-			}
+	for i, gorev := range sayfa {
+		grup := h.gorevGrubuBul(gruplar, gorev.Status)
+		if i == 0 || gorev.Status != sayfa[i-1].Status {
+			metin.WriteString("\n" + grup.simge + " " + i18n.TStatus(lang, grup.durum) + "\n")
 		}
-		if len(gruptakiler) == 0 {
-			continue
+		boyut += h.gorevResponseSizeEstimate(gorev)
+		if boyut > constants.MaxResponseSize && yazilan > 0 {
+			metin.WriteString(i18n.T("messages.moreTasksLimit", map[string]interface{}{
+				"Count": len(sayfa) - yazilan,
+			}) + "\n")
+			return
 		}
-		metin.WriteString("\n" + grup.simge + " " + i18n.TStatus(lang, grup.durum) + "\n")
-		for _, gorev := range gruptakiler {
-			boyut += h.gorevResponseSizeEstimate(gorev)
-			if boyut > constants.MaxResponseSize && yazilan > 0 {
-				metin.WriteString(i18n.T("messages.moreTasksLimit", map[string]interface{}{
-					"Count": len(sayfa) - yazilan,
-				}) + "\n")
-				return
-			}
-			metin.WriteString(grup.satir(gorev))
-			yazilan++
-		}
+		metin.WriteString(grup.satir(gorev))
+		yazilan++
 	}
 }
 
@@ -1501,8 +1493,9 @@ func (h *Handlers) ProjeGorevleri(params map[string]interface{}) (*mcp.CallToolR
 		return mcp.NewToolResultError(i18n.TFetchFailed(lang, "task", err)), nil
 	}
 
-	// The tasks in the order of their status, with the groups of that order
-	gruplar := h.gorevleriGrupla(gorevler)
+	// The tasks in the order of the groups of their status
+	gruplar := h.gorevGruplari()
+	h.gorevleriGrupla(gorevler, gruplar)
 	if len(gorevler) == 0 {
 		return mcp.NewToolResultText(i18n.T("messages.noTasksInThisProject", map[string]interface{}{
 			"Name": proje.Name,
@@ -1588,10 +1581,7 @@ func (h *Handlers) GorevBagimlilikEkle(params map[string]interface{}) (*mcp.Call
 
 	baglanti, err := h.isYonetici.GorevBagimlilikEkle(ctx, kaynakID, hedefID, baglantiTipi)
 	if err != nil {
-		if callerHatasi(err) {
-			return mcp.NewToolResultError(err.Error()), nil
-		}
-		return mcp.NewToolResultError(i18n.TAddFailed(lang, "dependency", err)), nil
+		return islemHatasi(lang, "add", "dependency", err), nil
 	}
 
 	// What the link says: a relation makes nothing wait
@@ -1781,7 +1771,7 @@ func (h *Handlers) GorevAltGorevOlustur(params map[string]interface{}) (*mcp.Cal
 
 	aciklama, _ := params[constants.ParamDescription].(string)
 	// The priority has to be one the schema offers, as with gorev_guncelle
-	oncelik, result := h.toolHelpers.Validator.ValidateEnum(params, constants.ParamPriority, constants.GetValidPriorities(), false)
+	oncelik, result := h.toolHelpers.Validator.ValidateTaskPriority(params, false)
 	if result != nil {
 		return result, nil
 	}
@@ -3039,7 +3029,7 @@ func (h *Handlers) filterProfileKaydet(lang string, params map[string]interface{
 
 	profile, err := h.isYonetici.FilterProfileKaydet(ctx, name, h.toolHelpers.Validator.ValidateOptionalString(params, "description"), filters)
 	if err != nil {
-		return mcp.NewToolResultError(filterProfileHata(lang, "save", err)), nil
+		return islemHatasi(lang, "save", "filter_profile", err), nil
 	}
 
 	return mcp.NewToolResultText(i18n.TWithLang(lang, "messages.filterProfileSaved", map[string]interface{}{
@@ -3059,7 +3049,7 @@ func (h *Handlers) filterProfileYukle(lang string, params map[string]interface{}
 
 	profile, err := h.isYonetici.FilterProfileYukle(ctx, idOrName)
 	if err != nil {
-		return mcp.NewToolResultError(filterProfileHata(lang, "load", err)), nil
+		return islemHatasi(lang, "load", "filter_profile", err), nil
 	}
 
 	return mcp.NewToolResultText(i18n.TWithLang(lang, "messages.filterProfileLoaded", map[string]interface{}{
@@ -3074,7 +3064,7 @@ func (h *Handlers) filterProfileleriListele(lang string) (*mcp.CallToolResult, e
 
 	profiles, err := h.isYonetici.FilterProfileleriGetir(ctx)
 	if err != nil {
-		return mcp.NewToolResultError(filterProfileHata(lang, "list", err)), nil
+		return islemHatasi(lang, "list", "filter_profile", err), nil
 	}
 	if len(profiles) == 0 {
 		return mcp.NewToolResultText(i18n.TWithLang(lang, "messages.noFilterProfiles", nil)), nil
@@ -3100,7 +3090,7 @@ func (h *Handlers) filterProfileSil(lang string, params map[string]interface{}) 
 
 	profile, err := h.isYonetici.FilterProfileSil(ctx, idOrName)
 	if err != nil {
-		return mcp.NewToolResultError(filterProfileHata(lang, "delete", err)), nil
+		return islemHatasi(lang, "delete", "filter_profile", err), nil
 	}
 
 	return mcp.NewToolResultText(i18n.TWithLang(lang, "messages.filterProfileDeleted", map[string]interface{}{
@@ -3124,10 +3114,6 @@ func filterProfileIDVeyaAdi(lang string, params map[string]interface{}) (string,
 
 // callerHatasi says whether an error is the mistake of the caller and already carries
 // its message: an invalid input, or a record the workspace does not have
-//
-// filterProfileHata answers the error of a filter profile operation: what the
-// caller got wrong, and a profile the workspace does not have, are already their
-// message; anything else is the failure of the operation
 func callerHatasi(err error) bool {
 	return gorev.IsInvalidInput(err) || errors.Is(err, sql.ErrNoRows)
 }
@@ -3140,16 +3126,6 @@ func islemHatasi(lang, operation, entity string, err error) *mcp.CallToolResult 
 		return mcp.NewToolResultError(err.Error())
 	}
 	return mcp.NewToolResultError(i18n.TOperationFailed(lang, operation, entity, err))
-}
-
-func filterProfileHata(lang, operation string, err error) string {
-	if callerHatasi(err) {
-		return err.Error()
-	}
-	return i18n.TWithLang(lang, "common.operations."+operation+"_failed", map[string]interface{}{
-		"Entity": i18n.GetEntityName(lang, "filter_profile"),
-		"Error":  err.Error(),
-	})
 }
 
 // filterProfileDetay writes a profile: its ID, its name, its description when it

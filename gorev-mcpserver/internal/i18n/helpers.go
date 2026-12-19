@@ -364,10 +364,6 @@ func TListFailed(lang string, entity string, err error) string {
 	return TOperationFailed(lang, "list", entity, err)
 }
 
-func TEditFailed(lang string, entity string, err error) string {
-	return TOperationFailed(lang, "edit", entity, err)
-}
-
 func TAddFailed(lang string, entity string, err error) string {
 	return TOperationFailed(lang, "add", entity, err)
 }

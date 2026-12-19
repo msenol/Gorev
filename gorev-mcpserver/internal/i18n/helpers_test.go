@@ -349,7 +349,6 @@ func TestUncoveredHelpers(t *testing.T) {
 	assert.NotEmpty(t, TQueryFailed("tr", "task", testErr))
 	assert.NotEmpty(t, TProcessFailed("tr", "data", testErr))
 	assert.NotEmpty(t, TListFailed("tr", "tasks", testErr))
-	assert.NotEmpty(t, TEditFailed("tr", "task", testErr))
 	assert.NotEmpty(t, TAddFailed("tr", "tag", testErr))
 	assert.NotEmpty(t, TRemoveFailed("tr", "tag", testErr))
 	assert.NotEmpty(t, TReadFailed("tr", "file", testErr))

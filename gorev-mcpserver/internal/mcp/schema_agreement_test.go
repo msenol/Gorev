@@ -218,6 +218,49 @@ func TestGorevListeleRefusesAStatusOutsideTheEnum(t *testing.T) {
 		answersError(t, h.GorevListele, map[string]interface{}{"status": "active"}))
 }
 
+// TestGorevGuncelleRefusesAStatusThatIsGivenEmpty pins that a status the call gives
+// empty is refused, named with the values of the schema as a value outside them is,
+// and that nothing is written: the priority given with it stays as it was
+func TestGorevGuncelleRefusesAStatusThatIsGivenEmpty(t *testing.T) {
+	h := schemaEnvironment(t).Handlers
+	id := featureTask(t, h, featureTaskSpec{title: "To update"})
+
+	assert.Equal(t, "invalid value for field 'status': ''. Valid values: beklemede, devam_ediyor, tamamlandi, iptal",
+		answersError(t, h.GorevGuncelle, map[string]interface{}{
+			"id":       id,
+			"status":   "",
+			"priority": constants.PriorityHigh,
+		}))
+
+	detail := answersText(t, h.GorevDetay, map[string]interface{}{"id": id})
+	assert.Contains(t, detail, "**Status:** beklemede")
+	assert.Contains(t, detail, "**Priority:** orta")
+}
+
+// TestProjeGorevleriListsATaskOfAStatusTheServerDoesNotKnowLast pins that a task
+// whose status is none of the four comes after the others, under a header of its own,
+// and is listed once
+func TestProjeGorevleriListsATaskOfAStatusTheServerDoesNotKnowLast(t *testing.T) {
+	h := schemaEnvironment(t).Handlers
+	projectID := extractProjectIDFromText(answersText(t, h.AktifProjeGoster, map[string]interface{}{}))
+	featureTask(t, h, featureTaskSpec{title: "Still pending"})
+	done := featureTask(t, h, featureTaskSpec{title: "Done"})
+	answersText(t, h.GorevGuncelle, map[string]interface{}{"id": done, "status": constants.TaskStatusCompleted})
+	archived := featureTask(t, h, featureTaskSpec{title: "Archived"})
+
+	// A status the server does not know, written as a workspace can hold one
+	db, err := h.isYonetici.VeriYonetici().GetDB()
+	require.NoError(t, err)
+	_, err = db.ExecContext(context.Background(), "UPDATE gorevler SET status = ? WHERE id = ?", "archived", archived)
+	require.NoError(t, err)
+
+	listed := answersText(t, h.ProjeGorevleri, map[string]interface{}{"project_id": projectID})
+	assert.Contains(t, listed, "? archived\n")
+	assert.Equal(t, 1, strings.Count(listed, "Archived"), listed)
+	assert.Less(t, strings.Index(listed, "Still pending"), strings.Index(listed, "Done"))
+	assert.Less(t, strings.Index(listed, "Done"), strings.Index(listed, "Archived"))
+}
+
 // TestGorevHierarchyChangeParentReadsParentID pins that change_parent moves the task
 // under the parent the schema names. The handler read the new parent under another
 // name, so a call that followed the schema moved the task to the root

@@ -99,6 +99,16 @@ type BaglantiDetay struct {
 	Hedef  *Gorev // the task that waits
 }
 
+// DigerTarafi answers the task a link names next to the task gorevID: the one that is
+// done first when the task waits for it, else the one that waits for the task. It is
+// nil when that task is gone
+func (b *BaglantiDetay) DigerTarafi(gorevID string) *Gorev {
+	if b.TargetID == gorevID {
+		return b.Kaynak
+	}
+	return b.Hedef
+}
+
 // GorevTemplate görev oluşturma şablonu (task creation template). Its Fields and
 // SampleValues are never nil: a template without them has an empty list and an empty map.
 type GorevTemplate struct {
