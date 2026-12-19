@@ -154,3 +154,43 @@ func TestTemplateWithoutFieldsHasAnEmptyList(t *testing.T) {
 	assert.Equal(t, "[]", fields)
 	assert.Equal(t, "{}", sampleValues)
 }
+
+// TestTemplateValuesGoInPlaceOnce checks that a value which holds the placeholder of
+// another field is written as it is, whatever order the fields come in: the values go
+// in place of the placeholders in one pass
+func TestTemplateValuesGoInPlaceOnce(t *testing.T) {
+	_ = i18n.Initialize()
+	ctx := context.Background()
+	vy := openFileVeriYonetici(t)
+	// A task from a template goes to the active project
+	proje, err := vy.ProjeOlustur(ctx, "Templates", "")
+	require.NoError(t, err)
+	require.NoError(t, vy.AktifProjeAyarla(ctx, proje.ID))
+
+	template := &GorevTemplate{
+		ID:                  "two-fields",
+		Name:                "Two fields",
+		Alias:               "two-fields",
+		Active:              true,
+		DefaultTitle:        "{{title}}",
+		DescriptionTemplate: "Title: {{title}}\nNotes: {{notes}}",
+		Fields: []TemplateAlan{
+			{Name: "title", Type: "text", Required: true},
+			{Name: "notes", Type: "text", Required: true},
+		},
+	}
+	require.NoError(t, vy.TemplateOlustur(ctx, template))
+
+	// The order of a map changes from one pass to the next: fifty tasks give both
+	// orders of the two fields
+	for i := 0; i < 50; i++ {
+		gorev, err := vy.TemplatedenGorevOlustur(ctx, template.ID, map[string]string{
+			"title": "A title",
+			"notes": "The title field is written {{title}} in the template",
+		})
+		require.NoError(t, err)
+		assert.Equal(t, "A title", gorev.Title)
+		assert.Equal(t, "Title: A title\nNotes: The title field is written {{title}} in the template", gorev.Description,
+			"the values go in place once, pass %d", i)
+	}
+}

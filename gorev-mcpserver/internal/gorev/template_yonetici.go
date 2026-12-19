@@ -241,6 +241,16 @@ func (vy *VeriYonetici) TemplateIDVeyaAliasIleGetir(ctx context.Context, idOrAli
 	return vy.TemplateAliasIleGetir(ctx, idOrAlias)
 }
 
+// yerTutucuCiftleri lists, for strings.NewReplacer, the placeholder of every value of
+// the fields followed by the value which goes in its place
+func yerTutucuCiftleri(degerler map[string]string) []string {
+	ciftler := make([]string, 0, 2*len(degerler))
+	for name, value := range degerler {
+		ciftler = append(ciftler, "{{"+name+"}}", value)
+	}
+	return ciftler
+}
+
 // TemplatedenGorevOlustur template kullanarak görev oluşturur
 func (vy *VeriYonetici) TemplatedenGorevOlustur(ctx context.Context, templateID string, degerler map[string]string) (*Gorev, error) {
 	// Template'i ID veya alias ile getir
@@ -258,17 +268,12 @@ func (vy *VeriYonetici) TemplatedenGorevOlustur(ctx context.Context, templateID 
 		}
 	}
 
-	// Başlık oluştur
-	baslik := template.DefaultTitle
-	for key, value := range degerler {
-		baslik = strings.ReplaceAll(baslik, "{{"+key+"}}", value)
-	}
-
-	// Açıklama oluştur
-	aciklama := template.DescriptionTemplate
-	for key, value := range degerler {
-		aciklama = strings.ReplaceAll(aciklama, "{{"+key+"}}", value)
-	}
+	// The values go in place of the placeholders in one pass: a value which holds
+	// the placeholder of another field is written as it is, whatever order the
+	// fields come in
+	yerineKoy := strings.NewReplacer(yerTutucuCiftleri(degerler)...)
+	baslik := yerineKoy.Replace(template.DefaultTitle)
+	aciklama := yerineKoy.Replace(template.DescriptionTemplate)
 
 	// Varsayılan değerleri uygula
 	oncelik := constants.PriorityMedium
