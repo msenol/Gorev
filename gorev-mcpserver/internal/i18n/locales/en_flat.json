@@ -377,7 +377,6 @@
   "error.migrationFileReadFailed": "failed to read migration files: {{.Error}}",
   "error.migrationCheckFailed": "failed to check migration status of version {{.Version}}: {{.Error}}",
   "error.migrationExecuteFailed": "failed to execute migration {{.Version}}: {{.Error}}",
-  "error.migrationRecordFailed": "failed to record migration {{.Version}}: {{.Error}}",
   "error.transactionFailed": "failed to start transaction: {{.Error}}",
   "error.selectPrepFailed": "failed to prepare select statement: {{.Error}}",
   "error.interactionQueryFailed": "interaction query failed: {{.Error}}",

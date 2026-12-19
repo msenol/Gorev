@@ -164,6 +164,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   names `id`, `status` and `category`
 - `gorev_detay` wrote a task which the task waits for as a list item inside a list item
   (`- ⏳ - Title`). It is one line, `- ⏳ Title (`status`)`, with the status of the task
+- A database which lost the records of its migrations could not open again: the repair of
+  the migration state knew the migrations up to 10 only, and named tables for 1 and 8 which
+  they never made. The repair knows every migration which cannot run twice by what it left
+  behind, a table, an index or a column. A test opens a database again at every version a
+  database can be at
+- A migration ran statement by statement, and its record was written after it. A migration
+  which failed halfway, or whose process ended before its record was written, left the
+  database between two versions, where the next start failed on what its first statements
+  had made. A migration and its record are written in one transaction
 
 ### Tests
 
@@ -197,6 +206,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `TestSuggestedActionsNameTheParametersOfTheirTool` and
   `TestTemplatedenGorevOlusturGivesAnOptionalFieldItsDefault` each fail on the code they were
   written for
+- `TestADatabaseWhichLostItsMigrationRecordsOpensAgain` empties the records of a database at
+  every version a database can be at and opens it again, and
+  `TestAFailedMigrationLeavesTheDatabaseWhereItWas` runs a migration which fails halfway.
+  Both fail on the code they were written for
 
 ## [v0.18.0] - 2026-12-18
 

@@ -226,17 +226,9 @@ func (vy *VeriYonetici) migrateDB(migrationsYolu string) error {
 		}
 
 		log.Printf("DEBUG: Applying migration %d from %s", version, filename)
-		_, err = vy.db.Exec(string(migrationSQL))
-		if err != nil {
+		if err := vy.migrationCalistir(version, string(migrationSQL)); err != nil {
 			log.Printf("ERROR: Failed to execute migration %d: %v", version, err)
 			return errors.New(i18n.T("error.migrationExecuteFailed", map[string]interface{}{"Version": version, "Error": err}))
-		}
-
-		// Mark migration as applied
-		_, err = vy.db.Exec("INSERT INTO schema_migrations (version) VALUES (?)", version)
-		if err != nil {
-			log.Printf("ERROR: Failed to record migration %d: %v", version, err)
-			return errors.New(i18n.T("error.migrationRecordFailed", map[string]interface{}{"Version": version, "Error": err}))
 		}
 
 		log.Printf("DEBUG: Migration %d applied successfully", version)
@@ -251,6 +243,26 @@ func (vy *VeriYonetici) migrateDB(migrationsYolu string) error {
 	}
 
 	return nil
+}
+
+// migrationCalistir runs the statements of a migration and writes its record in one
+// transaction. A migration which fails halfway, or whose process ends before it is done,
+// leaves nothing behind: the database stays at the version it was at, and the next start
+// runs the migration again
+func (vy *VeriYonetici) migrationCalistir(version int, migrationSQL string) error {
+	tx, err := vy.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }() // Has nothing to undo once the migration is committed
+
+	if _, err := tx.Exec(migrationSQL); err != nil {
+		return err
+	}
+	if _, err := tx.Exec("INSERT INTO schema_migrations (version) VALUES (?)", version); err != nil {
+		return fmt.Errorf("record migration %d: %w", version, err)
+	}
+	return tx.Commit()
 }
 
 // migrateDBWithFS migrates database using embedded filesystem
@@ -2119,103 +2131,103 @@ func (vy *VeriYonetici) DosyaYoluGorevleriGetir(path string) ([]string, error) {
 	return taskIDs, nil
 }
 
-// repairMigrationStateIfNeeded checks if existing tables exist but migration state is missing
-// and repairs the migration state to prevent "table already exists" errors
+// repairMigrationStateIfNeeded writes the records of the migrations of a database which
+// holds what they made and none of their records (see repairMigrationState). A database
+// which holds nothing gets no record: its migrations run from the first
 func (vy *VeriYonetici) repairMigrationStateIfNeeded() error {
-	log.Printf("DEBUG: Checking if migration state repair is needed")
-
-	// Check if there are any migrations recorded
-	var migrationCount int
-	err := vy.db.QueryRow("SELECT COUNT(*) FROM schema_migrations").Scan(&migrationCount)
-	if err != nil {
+	var recorded int
+	// The records cannot be read: the migrations run as they would anyway
+	if err := vy.db.QueryRow("SELECT COUNT(*) FROM schema_migrations").Scan(&recorded); err != nil {
 		log.Printf("DEBUG: Could not check migration count: %v", err)
-		return nil // Not critical, continue
+		return nil
 	}
-
-	// If we have migrations recorded, no repair needed
-	if migrationCount > 0 {
-		log.Printf("DEBUG: Found %d recorded migrations, no repair needed", migrationCount)
+	if recorded > 0 {
 		return nil
 	}
 
-	log.Printf("DEBUG: No migrations recorded, checking for existing tables")
-
-	// Check if core tables exist (indicating migrations were run before)
-	tables := []string{"projeler", "gorevler", "baglantilar"}
-	tablesExist := 0
-
-	for _, table := range tables {
-		var exists int
-		query := "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?"
-		err := vy.db.QueryRow(query, table).Scan(&exists)
-		if err == nil && exists > 0 {
-			tablesExist++
-			log.Printf("DEBUG: Table %s exists", table)
-		}
-	}
-
-	// If most core tables exist, repair migration state
-	if tablesExist >= 2 {
-		log.Printf("DEBUG: Found %d core tables, repairing migration state", tablesExist)
-		return vy.repairMigrationState(tablesExist)
-	}
-
-	log.Printf("DEBUG: Only %d core tables exist, normal migration will proceed", tablesExist)
-	return nil
+	log.Printf("DEBUG: No migrations recorded, checking what the database holds")
+	return vy.repairMigrationState()
 }
 
-// repairMigrationState adds migration records for already applied migrations
-func (vy *VeriYonetici) repairMigrationState(tablesExist int) error {
+// repairMigrationState writes the records of the migrations a database already holds, for
+// a database which lost them. Every migration which cannot run twice is listed with the
+// traces it left: the migration is applied when the database holds every trace of one of
+// its groups, a table (table:name), an index (index:name) or a column
+// (column:table.column). A migration which can run again without harm, one that recreates
+// a trigger, only updates rows or drops a table if it is there, is not listed: the runner
+// applies it once more. A migration which is listed here and left the database in another
+// way runs twice and fails: TestADatabaseWhichLostItsMigrationRecordsOpensAgain goes
+// through every version
+func (vy *VeriYonetici) repairMigrationState() error {
 	log.Printf("DEBUG: Starting migration state repair")
 
-	// Define expected migrations based on table existence
 	migrations := []struct {
 		version int
-		tables  []string
+		izler   [][]string
 	}{
-		{1, []string{"projeler", "gorevler", "baglantilar", "etiketler", "gorev_etiketleri"}},
-		{2, []string{"gorevler"}}, // due_date column
-		{3, []string{"etiketler", "gorev_etiketleri"}},
-		{4, []string{"gorev_templateleri"}},
-		{5, []string{"gorevler"}}, // parent_id column
-		{6, []string{"ai_interactions", "ai_context", "aktif_proje"}},
-		{7, []string{"baglantilar"}}, // indexes
-		{8, []string{"file_watches", "file_changes"}},
-		{9, []string{"gorev_templateleri"}}, // alias column
-		{10, []string{"gorevler_fts", "filter_profiles", "search_history"}},
+		{1, [][]string{{"table:projeler", "table:gorevler", "table:baglantilar", "table:aktif_proje"}}},
+		// The due date column got its English name from migration 11
+		{2, [][]string{{"column:gorevler.son_tarih"}, {"column:gorevler.due_date"}}},
+		{3, [][]string{{"table:etiketler", "table:gorev_etiketleri"}}},
+		{4, [][]string{{"table:gorev_templateleri"}}},
+		{5, [][]string{{"column:gorevler.parent_id"}}},
+		{6, [][]string{{"table:ai_interactions", "table:ai_context"}}},
+		{7, [][]string{{"index:idx_baglantilar_kaynak_id"}}},
+		{8, [][]string{{"table:task_file_paths", "table:file_watcher_config"}}},
+		{9, [][]string{{"column:gorev_templateleri.alias"}}},
+		{10, [][]string{{"table:gorevler_fts", "table:filter_profiles", "table:search_history"}}},
+		// The columns these renamed, and the indexes of 14, have no IF NOT EXISTS
+		{11, [][]string{{"column:gorevler.title", "column:baglantilar.source_id", "column:aktif_proje.project_id"}}},
+		{12, [][]string{{"column:gorev_templateleri.language_code", "column:gorev_templateleri.base_template_id"}}},
+		{13, [][]string{{"column:gorevler.workspace_id", "column:ai_interactions.workspace_id", "column:search_history.workspace_id"}}},
+		{14, [][]string{{"table:ai_providers", "table:ai_models", "table:ai_operations", "table:ai_prompt_templates"}}},
 	}
 
 	for _, migration := range migrations {
-		// Check if tables for this migration exist
-		allTablesExist := true
-		for _, table := range migration.tables {
-			var exists int
-			query := "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?"
-			err := vy.db.QueryRow(query, table).Scan(&exists)
-			if err != nil || exists == 0 {
-				allTablesExist = false
-				break
-			}
+		if !vy.izGrubuVar(migration.izler) {
+			continue
 		}
-
-		// Special handling for migration 1 - if core tables exist, mark it as applied
-		if migration.version == 1 && tablesExist >= 2 {
-			allTablesExist = true
-		}
-
-		if allTablesExist {
-			// Mark this migration as applied
-			_, err := vy.db.Exec("INSERT OR IGNORE INTO schema_migrations (version) VALUES (?)", migration.version)
-			if err != nil {
-				log.Printf("WARNING: Failed to record migration %d during repair: %v", migration.version, err)
-			} else {
-				log.Printf("DEBUG: Marked migration %d as applied during repair", migration.version)
-			}
+		if _, err := vy.db.Exec("INSERT OR IGNORE INTO schema_migrations (version) VALUES (?)", migration.version); err != nil {
+			log.Printf("WARNING: Failed to record migration %d during repair: %v", migration.version, err)
+		} else {
+			log.Printf("DEBUG: Marked migration %d as applied during repair", migration.version)
 		}
 	}
 
 	log.Printf("DEBUG: Migration state repair completed")
 	return nil
+}
+
+// izGrubuVar says whether the database holds every trace of one of the groups
+func (vy *VeriYonetici) izGrubuVar(gruplar [][]string) bool {
+	for _, grup := range gruplar {
+		if izlerVar(vy.db, grup) {
+			return true
+		}
+	}
+	return false
+}
+
+// izlerVar says whether the database holds every trace named, in the form
+// repairMigrationState lists them. A lookup which fails says no, as a part that is not
+// there does
+func izlerVar(db *sql.DB, izler []string) bool {
+	for _, iz := range izler {
+		kind, name, _ := strings.Cut(iz, ":")
+		query := "SELECT COUNT(*) FROM sqlite_master WHERE type=? AND name=?"
+		args := []interface{}{kind, name}
+		if kind == "column" {
+			table, column, _ := strings.Cut(name, ".")
+			query = "SELECT COUNT(*) FROM pragma_table_info(?) WHERE name=?"
+			args = []interface{}{table, column}
+		}
+
+		var found int
+		if err := db.QueryRow(query, args...).Scan(&found); err != nil || found == 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // AIProviderYap represents AI provider configuration for a project

@@ -383,7 +383,6 @@
     "migrationFileReadFailed": "migration dosyaları okunamadı: {{.Error}}",
     "migrationCheckFailed": "{{.Version}} numaralı migration durumu kontrol edilemedi: {{.Error}}",
     "migrationExecuteFailed": "{{.Version}} numaralı migration çalıştırılamadı: {{.Error}}",
-    "migrationRecordFailed": "{{.Version}} numaralı migration kaydedilemedi: {{.Error}}",
     "transactionFailed": "transaction başlatılamadı: {{.Error}}",
     "selectPrepFailed": "select statement hazırlanamadı: {{.Error}}",
     "interactionQueryFailed": "interaction sorgusu başarısız: {{.Error}}",
