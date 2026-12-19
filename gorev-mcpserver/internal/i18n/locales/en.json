@@ -1136,5 +1136,19 @@
     "dependenciesFailed": "The dependencies could not be imported: {{.Error}}",
     "dependenciesRefused": "{{.Count}} dependencies of the file were not imported, because a task cannot wait for itself or for a task that waits for it, or because the type of the link is invalid: {{.Links}}",
     "aiContextFailed": "The AI context could not be imported: {{.Error}}"
+  },
+  "suggestions": {
+    "startHighPriorityTitle": "Start the task of high priority",
+    "startHighPriorityDescription": "'{{.Title}}' is a task of high priority, ready to start",
+    "completeInProgressTitle": "Complete the task in progress",
+    "completeInProgressDescription": "'{{.Title}}' is in progress, consider completing it",
+    "similarCompletedTitle": "A similar completed task was found",
+    "similarCompletedDescription": "'{{.Title}}' is similar to the current task and is completed",
+    "relevantTemplateTitle": "A relevant template",
+    "relevantTemplateDescription": "The template '{{.Name}}' fits the recent tasks",
+    "overdueTitle": "Overdue task!",
+    "overdueDescription": "'{{.Title}}' is {{.Days}} days overdue",
+    "deadlineSoonTitle": "Due date is approaching",
+    "deadlineSoonDescription": "'{{.Title}}' is due in {{.Days}} days"
   }
 }

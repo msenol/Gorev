@@ -1142,5 +1142,19 @@
     "dependenciesFailed": "Bağımlılıklar içe aktarılamadı: {{.Error}}",
     "dependenciesRefused": "Dosyadaki {{.Count}} bağımlılık alınmadı, çünkü bir görev kendisi için ya da kendisini bekleyen bir görev için bekleyemez ya da bağlantının türü geçersiz: {{.Links}}",
     "aiContextFailed": "AI bağlamı içe aktarılamadı: {{.Error}}"
+  },
+  "suggestions": {
+    "startHighPriorityTitle": "Yüksek öncelikli görevi başlat",
+    "startHighPriorityDescription": "'{{.Title}}' görevi yüksek öncelikli ve başlamaya hazır",
+    "completeInProgressTitle": "Devam eden görevi tamamla",
+    "completeInProgressDescription": "'{{.Title}}' görevi devam ediyor, tamamlamayı düşünün",
+    "similarCompletedTitle": "Benzer tamamlanmış görev bulundu",
+    "similarCompletedDescription": "'{{.Title}}' görevi mevcut görevinize benziyor ve tamamlanmış",
+    "relevantTemplateTitle": "İlgili template önerisi",
+    "relevantTemplateDescription": "'{{.Name}}' template'i son görevlerinize uygun görünüyor",
+    "overdueTitle": "Gecikmiş görev!",
+    "overdueDescription": "'{{.Title}}' görevi {{.Days}} gün gecikmiş",
+    "deadlineSoonTitle": "Yaklaşan son tarih",
+    "deadlineSoonDescription": "'{{.Title}}' görevi {{.Days}} gün içinde bitiyor"
   }
 }

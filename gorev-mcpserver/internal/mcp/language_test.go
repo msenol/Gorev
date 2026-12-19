@@ -7,6 +7,7 @@ import (
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
+	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/i18n"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -33,6 +34,75 @@ func TestToolAnswersInTheProcessLanguage(t *testing.T) {
 
 	t.Setenv(i18n.LanguageEnv, "tr")
 	assert.Equal(t, "görev bulunamadı: olmayan-gorev", call())
+}
+
+// TestGorevSuggestionsShowTheirTextsInTheProcessLanguage pins that the titles and
+// the descriptions of the suggestions come from the bundles, in the language of the
+// process. The engine built them as Turkish literals, so gorev_suggestions answered
+// in Turkish inside an English process. A workspace gives one suggestion of every
+// kind, and every text of it is checked in both languages
+func TestGorevSuggestionsShowTheirTextsInTheProcessLanguage(t *testing.T) {
+	// The title and the description of each of the six suggestions
+	texts := map[string][]string{
+		"tr": {
+			"Yüksek öncelikli görevi başlat",
+			"'✨ Login page' görevi yüksek öncelikli ve başlamaya hazır",
+			"Devam eden görevi tamamla",
+			"'✨ Login check' görevi devam ediyor, tamamlamayı düşünün",
+			"Benzer tamamlanmış görev bulundu",
+			"'✨ Login form' görevi mevcut görevinize benziyor ve tamamlanmış",
+			"İlgili template önerisi",
+			"'Özellik İsteği' template'i son görevlerinize uygun görünüyor",
+			"Gecikmiş görev!",
+			"'✨ Payment page' görevi 2 gün gecikmiş",
+			"Yaklaşan son tarih",
+			"'✨ Search page' görevi 2 gün içinde bitiyor",
+		},
+		"en": {
+			"Start the task of high priority",
+			"'✨ Login page' is a task of high priority, ready to start",
+			"Complete the task in progress",
+			"'✨ Login check' is in progress, consider completing it",
+			"A similar completed task was found",
+			"'✨ Login form' is similar to the current task and is completed",
+			"A relevant template",
+			"The template 'Feature Request' fits the recent tasks",
+			"Overdue task!",
+			"'✨ Payment page' is 2 days overdue",
+			"Due date is approaching",
+			"'✨ Search page' is due in 2 days",
+		},
+	}
+	other := map[string]string{"tr": "en", "en": "tr"}
+
+	for _, lang := range i18n.SupportedLanguages() {
+		t.Run(lang, func(t *testing.T) {
+			h := schemaEnvironmentInLanguage(t, lang).Handlers
+			// A task of high priority that nothing blocks: a next action to start it
+			featureTask(t, h, featureTaskSpec{title: "Login page", priority: constants.PriorityHigh})
+			// A task in progress, made the active one: a next action to complete it,
+			// and the task a similar one is compared with
+			running := featureTask(t, h, featureTaskSpec{title: "Login check"})
+			answersText(t, h.GorevGuncelle, map[string]interface{}{"id": running, "status": constants.TaskStatusInProgress})
+			// A completed task with the words of the active one: a similar task
+			done := featureTask(t, h, featureTaskSpec{title: "Login form"})
+			answersText(t, h.GorevGuncelle, map[string]interface{}{"id": done, "status": constants.TaskStatusCompleted})
+			answersText(t, h.GorevSetActive, map[string]interface{}{"task_id": running})
+			// A task two days past its due date and one due in two days: deadline warnings
+			featureTask(t, h, featureTaskSpec{title: "Payment page", dueDate: inDays(-2)})
+			featureTask(t, h, featureTaskSpec{title: "Search page", dueDate: inDays(2)})
+			// The tasks come from the feature template, whose words make the engine
+			// suggest that template
+
+			answer := answersText(t, h.GorevSuggestions, map[string]interface{}{})
+			for _, text := range texts[lang] {
+				assert.Contains(t, answer, text)
+			}
+			for _, text := range texts[other[lang]] {
+				assert.NotContains(t, answer, text)
+			}
+		})
+	}
 }
 
 // TestRegistryDescribesTheToolsInTheProcessLanguage pins that the registry builds

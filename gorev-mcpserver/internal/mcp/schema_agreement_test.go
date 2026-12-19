@@ -25,7 +25,15 @@ import (
 func schemaEnvironment(t *testing.T) *TestEnvironment {
 	t.Helper()
 
-	t.Setenv(i18n.LanguageEnv, "en")
+	return schemaEnvironmentInLanguage(t, "en")
+}
+
+// schemaEnvironmentInLanguage is schemaEnvironment with the language of the process:
+// the templates and the answers are the ones of that language
+func schemaEnvironmentInLanguage(t *testing.T, lang string) *TestEnvironment {
+	t.Helper()
+
+	t.Setenv(i18n.LanguageEnv, lang)
 	env := SetupTestEnvironment(t)
 	t.Cleanup(func() { _ = env.DataManager.Kapat() })
 

@@ -1054,5 +1054,17 @@
   "error.seedStatusUpdateFailed": "failed to update the status",
   "error.proxyStdoutWriteFailed": "failed to write the response to stdout",
   "error.proxyStdoutFlushFailed": "failed to flush stdout",
-  "error.proxyStdinReadFailed": "failed to read stdin"
+  "error.proxyStdinReadFailed": "failed to read stdin",
+  "suggestions.startHighPriorityTitle": "Start the task of high priority",
+  "suggestions.startHighPriorityDescription": "'{{.Title}}' is a task of high priority, ready to start",
+  "suggestions.completeInProgressTitle": "Complete the task in progress",
+  "suggestions.completeInProgressDescription": "'{{.Title}}' is in progress, consider completing it",
+  "suggestions.similarCompletedTitle": "A similar completed task was found",
+  "suggestions.similarCompletedDescription": "'{{.Title}}' is similar to the current task and is completed",
+  "suggestions.relevantTemplateTitle": "A relevant template",
+  "suggestions.relevantTemplateDescription": "The template '{{.Name}}' fits the recent tasks",
+  "suggestions.overdueTitle": "Overdue task!",
+  "suggestions.overdueDescription": "'{{.Title}}' is {{.Days}} days overdue",
+  "suggestions.deadlineSoonTitle": "Due date is approaching",
+  "suggestions.deadlineSoonDescription": "'{{.Title}}' is due in {{.Days}} days"
 }

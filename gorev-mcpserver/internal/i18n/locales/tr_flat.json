@@ -1054,5 +1054,17 @@
   "error.seedStatusUpdateFailed": "durum güncellenemedi",
   "error.proxyStdoutWriteFailed": "yanıt stdout'a yazılamadı",
   "error.proxyStdoutFlushFailed": "stdout tamponu boşaltılamadı",
-  "error.proxyStdinReadFailed": "stdin okunamadı"
+  "error.proxyStdinReadFailed": "stdin okunamadı",
+  "suggestions.startHighPriorityTitle": "Yüksek öncelikli görevi başlat",
+  "suggestions.startHighPriorityDescription": "'{{.Title}}' görevi yüksek öncelikli ve başlamaya hazır",
+  "suggestions.completeInProgressTitle": "Devam eden görevi tamamla",
+  "suggestions.completeInProgressDescription": "'{{.Title}}' görevi devam ediyor, tamamlamayı düşünün",
+  "suggestions.similarCompletedTitle": "Benzer tamamlanmış görev bulundu",
+  "suggestions.similarCompletedDescription": "'{{.Title}}' görevi mevcut görevinize benziyor ve tamamlanmış",
+  "suggestions.relevantTemplateTitle": "İlgili template önerisi",
+  "suggestions.relevantTemplateDescription": "'{{.Name}}' template'i son görevlerinize uygun görünüyor",
+  "suggestions.overdueTitle": "Gecikmiş görev!",
+  "suggestions.overdueDescription": "'{{.Title}}' görevi {{.Days}} gün gecikmiş",
+  "suggestions.deadlineSoonTitle": "Yaklaşan son tarih",
+  "suggestions.deadlineSoonDescription": "'{{.Title}}' görevi {{.Days}} gün içinde bitiyor"
 }
