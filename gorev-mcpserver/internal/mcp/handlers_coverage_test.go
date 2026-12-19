@@ -1204,17 +1204,81 @@ func TestProjeGorevleri_EdgeCases(t *testing.T) {
 	assert.Contains(t, defaults, fmt.Sprintf("Filled Project (1-%d / %d)", constants.DefaultTaskLimit, many))
 	assert.Greater(t, strings.Count(defaults, taskLine), constants.TestPaginationLimit)
 
-	// A page beyond the last task lists none of them
-	beyond := answersText(t, h.ProjeGorevleri, map[string]interface{}{
+	// A page beyond the last task says so, as gorev_listele does
+	assert.Equal(t, "No more tasks available", answersText(t, h.ProjeGorevleri, map[string]interface{}{
 		"project_id": filledID,
 		"limit":      float64(constants.TestPaginationLimit),
-		"offset":     float64(constants.TestLargeOffset),
-	})
-	assert.NotContains(t, beyond, taskLine)
-	assert.Contains(t, beyond, fmt.Sprintf("/ %d)", many))
+		"offset":     float64(many),
+	}))
 
 	// A project without tasks
 	assert.Equal(t, "Schema tests - No tasks", answersText(t, h.ProjeGorevleri, map[string]interface{}{"project_id": emptyID}))
+}
+
+// TestProjeGorevleriPagesHoldEachTaskOnce checks that the pages of a project hold
+// each of its tasks once, in the order of their status, whatever group a page starts
+// in: a cancelled task is listed too
+func TestProjeGorevleriPagesHoldEachTaskOnce(t *testing.T) {
+	h := schemaEnvironment(t).Handlers
+	projeID := extractProjectIDFromText(answersText(t, h.ProjeOlustur, map[string]interface{}{"name": "Paged"}))
+	require.NotEmpty(t, projeID)
+	answersText(t, h.AktifProjeAyarla, map[string]interface{}{"project_id": projeID})
+
+	// Three tasks in progress, five pending, four completed and two cancelled: the
+	// place of the status of a task in this list is its rank in the list of the tool
+	var ids []string
+	rank := map[string]int{}
+	for grupSirasi, grup := range []struct {
+		durum string
+		sayi  int
+	}{
+		{constants.TaskStatusInProgress, 3},
+		{constants.TaskStatusPending, 5},
+		{constants.TaskStatusCompleted, 4},
+		{constants.TaskStatusCancelled, 2},
+	} {
+		for i := 0; i < grup.sayi; i++ {
+			id := featureTask(t, h, featureTaskSpec{title: fmt.Sprintf("%s %d", grup.durum, i)})
+			require.NotEmpty(t, id)
+			if grup.durum != constants.TaskStatusPending {
+				answersText(t, h.GorevGuncelle, map[string]interface{}{"id": id, "status": grup.durum})
+			}
+			rank[id] = grupSirasi
+			ids = append(ids, id)
+		}
+	}
+
+	// Every page holds as many tasks as it has room for, and a task is on one page
+	const limit = 4
+	seen := make(map[string]int)
+	var listed []string
+	for offset := 0; ; offset += limit {
+		page := answersText(t, h.ProjeGorevleri, map[string]interface{}{
+			"project_id": projeID,
+			"limit":      float64(limit),
+			"offset":     float64(offset),
+		})
+		if page == "No more tasks available" {
+			break
+		}
+		var onPage []string
+		for _, id := range ids {
+			if strings.Contains(page, id[:constants.ShortIDLength]) {
+				onPage = append(onPage, id)
+				seen[id]++
+			}
+		}
+		require.Len(t, onPage, min(limit, len(ids)-offset), "the page at %d:\n%s", offset, page)
+		listed = append(listed, onPage...)
+	}
+	for _, id := range ids {
+		assert.Equal(t, 1, seen[id], "the task %s is listed once", id)
+	}
+
+	// In the order of their status: the rank of the status of a task never goes back
+	for i := 1; i < len(listed); i++ {
+		assert.LessOrEqual(t, rank[listed[i-1]], rank[listed[i]], "the page at the ranks %d and %d", i-1, i)
+	}
 }
 
 // Test edge cases for GorevBagimlilikEkle

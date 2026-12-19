@@ -349,9 +349,10 @@ Bir projenin görevlerini duruma göre gruplandırarak listeler.
 
 **Şemanın bildirmediği parametreler:** işleyici proje ID'sini `proje_id` adıyla da okur.
 
-**Çıktı:** Projenin görevleri `devam_ediyor`, `beklemede`, `tamamlandi` sırasıyla, her biri tek satırda başlığı,
-önceliği, açıklaması, son tarihi ve ID'sinin ilk 8 karakteriyle. Diğer araçlar bu karakterleri, başka hiçbir görev
-bunları paylaşmıyorsa, alır (bkz. Görev ID'leri)
+**Çıktı:** Projenin görevleri `devam_ediyor`, `beklemede`, `tamamlandi`, `iptal` sırasıyla, her biri tek satırda
+başlığı, önceliği, açıklaması, son tarihi ve ID'sinin ilk 8 karakteriyle. Diğer araçlar bu karakterleri, başka hiçbir
+görev bunları paylaşmıyorsa, alır (bkz. Görev ID'leri). Son görevden sonraki bir sayfa `Daha fazla görev yok`
+yanıtını verir
 
 **Örnek:**
 

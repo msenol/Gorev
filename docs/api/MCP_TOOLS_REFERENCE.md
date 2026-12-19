@@ -363,9 +363,10 @@ it holds.
 
 **Beyond the schema**: the handler also reads the project ID under the name `proje_id`.
 
-**Output**: The tasks of the project in the order `devam_ediyor`, `beklemede`, `tamamlandi`, each on one line with
-its title, its priority, its description, its due date and the first 8 characters of its ID. The other tools take
-these characters when no other task shares them (see Task IDs)
+**Output**: The tasks of the project in the order `devam_ediyor`, `beklemede`, `tamamlandi`, `iptal`, each on one
+line with its title, its priority, its description, its due date and the first 8 characters of its ID. The other
+tools take these characters when no other task shares them (see Task IDs). A page beyond the last task answers
+`No more tasks available`
 
 **Example**:
 

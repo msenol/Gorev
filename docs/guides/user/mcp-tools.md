@@ -362,7 +362,8 @@ Bu araç parametre almaz.
 
 ## proje_gorevleri
 
-Belirtilen projeye ait görevleri durum gruplarına göre listeler.
+Belirtilen projeye ait görevleri durum gruplarına göre listeler: `devam_ediyor`, `beklemede`, `tamamlandi`, `iptal`
+sırasıyla. Son görevden sonraki bir sayfa `Daha fazla görev yok` yanıtını verir.
 
 ### Parametreler
 

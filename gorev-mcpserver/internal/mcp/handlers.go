@@ -1398,6 +1398,77 @@ func (h *Handlers) gorevBagimlilikBilgisi(g *gorev.Gorev, indent string) string 
 	return bilgi
 }
 
+// gorevGrubu is a group of a list of tasks: the status of its tasks, the symbol of
+// its header and the line it writes each of them with
+type gorevGrubu struct {
+	durum, simge string
+	satir        func(*gorev.Gorev) string
+}
+
+// gorevleriGrupla orders the tasks by their status (in progress, pending, completed
+// and cancelled; a status the server does not know comes last, each with a group of
+// its own) and answers the groups of that order
+func (h *Handlers) gorevleriGrupla(gorevler []*gorev.Gorev) []gorevGrubu {
+	gruplar := []gorevGrubu{
+		{constants.TaskStatusInProgress, "🔵", h.gorevOzetYazdir},
+		{constants.TaskStatusPending, "⚪", h.gorevOzetYazdir},
+		{constants.TaskStatusCompleted, constants.EmojiStatusCompleted, h.gorevOzetYazdirTamamlandi},
+		{constants.TaskStatusCancelled, constants.EmojiStatusCancelled, h.gorevOzetYazdirTamamlandi},
+	}
+	sira := func(durum string) int {
+		for i, grup := range gruplar {
+			if grup.durum == durum {
+				return i
+			}
+		}
+		return -1
+	}
+	bilinen := len(gruplar)
+	derece := func(durum string) int {
+		if i := sira(durum); i >= 0 {
+			return i
+		}
+		return bilinen
+	}
+	slices.SortStableFunc(gorevler, func(a, b *gorev.Gorev) int { return derece(a.Status) - derece(b.Status) })
+
+	for i, gorev := range gorevler {
+		if sira(gorev.Status) < 0 && (i == 0 || gorevler[i-1].Status != gorev.Status) {
+			gruplar = append(gruplar, gorevGrubu{gorev.Status, "?", h.gorevOzetYazdir})
+		}
+	}
+	return gruplar
+}
+
+// gorevSayfasiniYaz writes the tasks of a page of a list, group by group. The answer
+// stays under its size: what does not fit is counted at its end
+func (h *Handlers) gorevSayfasiniYaz(metin *strings.Builder, sayfa []*gorev.Gorev, gruplar []gorevGrubu, lang string) {
+	boyut, yazilan := metin.Len(), 0
+	for _, grup := range gruplar {
+		var gruptakiler []*gorev.Gorev
+		for _, gorev := range sayfa {
+			if gorev.Status == grup.durum {
+				gruptakiler = append(gruptakiler, gorev)
+			}
+		}
+		if len(gruptakiler) == 0 {
+			continue
+		}
+		metin.WriteString("\n" + grup.simge + " " + i18n.TStatus(lang, grup.durum) + "\n")
+		for _, gorev := range gruptakiler {
+			boyut += h.gorevResponseSizeEstimate(gorev)
+			if boyut > constants.MaxResponseSize && yazilan > 0 {
+				metin.WriteString(i18n.T("messages.moreTasksLimit", map[string]interface{}{
+					"Count": len(sayfa) - yazilan,
+				}) + "\n")
+				return
+			}
+			metin.WriteString(grup.satir(gorev))
+			yazilan++
+		}
+	}
+}
+
 // ProjeGorevleri bir projenin görevlerini listeler
 func (h *Handlers) ProjeGorevleri(params map[string]interface{}) (*mcp.CallToolResult, error) {
 	lang := h.extractLanguage()
@@ -1435,170 +1506,39 @@ func (h *Handlers) ProjeGorevleri(params map[string]interface{}) (*mcp.CallToolR
 		return mcp.NewToolResultError(i18n.TFetchFailed(lang, "task", err)), nil
 	}
 
-	// Toplam görev sayısı
-	toplamGorevSayisi := len(gorevler)
-
-	metin := ""
-
-	if toplamGorevSayisi == 0 {
-		metin = i18n.T("messages.noTasksInThisProject", map[string]interface{}{
+	// The tasks in the order of their status, with the groups of that order
+	gruplar := h.gorevleriGrupla(gorevler)
+	if len(gorevler) == 0 {
+		return mcp.NewToolResultText(i18n.T("messages.noTasksInThisProject", map[string]interface{}{
 			"Name": proje.Name,
-		})
-		return mcp.NewToolResultText(metin), nil
+		})), nil
 	}
 
+	// A page beyond the last task says so, as gorev_listele does
+	if offset >= len(gorevler) {
+		return mcp.NewToolResultText(i18n.T("messages.noMoreTasks")), nil
+	}
+
+	var metin strings.Builder
 	// Kompakt başlık
-	if toplamGorevSayisi > limit || offset > 0 {
-		metin = i18n.T("messages.projectTasksPage", map[string]interface{}{
+	if len(gorevler) > limit || offset > 0 {
+		metin.WriteString(i18n.T("messages.projectTasksPage", map[string]interface{}{
 			"Name":  proje.Name,
 			"Start": offset + 1,
-			"End":   min(offset+limit, toplamGorevSayisi),
-			"Total": toplamGorevSayisi,
-		}) + "\n"
+			"End":   min(offset+limit, len(gorevler)),
+			"Total": len(gorevler),
+		}) + "\n")
 	} else {
-		metin = i18n.T("messages.taskRangeCount", map[string]interface{}{
+		metin.WriteString(i18n.T("messages.taskRangeCount", map[string]interface{}{
 			"Name":  proje.Name,
-			"Count": toplamGorevSayisi,
-		}) + "\n"
+			"Count": len(gorevler),
+		}) + "\n")
 	}
 
-	// Duruma göre grupla
-	beklemede := []*gorev.Gorev{}
-	devamEdiyor := []*gorev.Gorev{}
-	tamamlandi := []*gorev.Gorev{}
+	// The tasks of the page, group by group
+	h.gorevSayfasiniYaz(&metin, gorevler[offset:min(offset+limit, len(gorevler))], gruplar, lang)
 
-	for _, g := range gorevler {
-		switch g.Status {
-		case constants.TaskStatusPending:
-			beklemede = append(beklemede, g)
-		case constants.TaskStatusInProgress:
-			devamEdiyor = append(devamEdiyor, g)
-		case constants.TaskStatusCompleted:
-			tamamlandi = append(tamamlandi, g)
-		}
-	}
-
-	// Pagination uygula - tüm görevleri tek bir listede topla
-	allGorevler := append(append(devamEdiyor, beklemede...), tamamlandi...)
-
-	// Pagination limitleri
-	start := offset
-	end := offset + limit
-	if start > len(allGorevler) {
-		start = len(allGorevler)
-	}
-	if end > len(allGorevler) {
-		end = len(allGorevler)
-	}
-
-	// Response boyut kontrolü
-	estimatedSize := len(metin)
-	maxResponseSize := constants.MaxResponseSize
-	gorevleriGoster := 0
-
-	// Önce devam eden görevleri göster
-	devamEdiyorStart := 0
-	devamEdiyorEnd := len(devamEdiyor)
-
-	if start < len(devamEdiyor) {
-		devamEdiyorStart = start
-		if end < len(devamEdiyor) {
-			devamEdiyorEnd = end
-		}
-		start = len(devamEdiyor)
-	} else {
-		devamEdiyorStart = len(devamEdiyor)
-		devamEdiyorEnd = len(devamEdiyor)
-		start -= len(devamEdiyor)
-	}
-
-	if devamEdiyorEnd > devamEdiyorStart {
-		metin += "\n🔵 " + i18n.TStatus(lang, constants.TaskStatusInProgress) + "\n"
-		for i := devamEdiyorStart; i < devamEdiyorEnd; i++ {
-			g := devamEdiyor[i]
-			gorevSize := h.gorevResponseSizeEstimate(g)
-			if estimatedSize+gorevSize > maxResponseSize && gorevleriGoster > 0 {
-				metin += i18n.T("messages.moreTasksLimit", map[string]interface{}{
-					"Count": devamEdiyorEnd - i,
-				}) + "\n"
-				break
-			}
-			metin += h.gorevOzetYazdir(g)
-			estimatedSize += gorevSize
-			gorevleriGoster++
-		}
-	}
-
-	// Bekleyen görevleri göster
-	beklemedeStart := 0
-	beklemedeEnd := len(beklemede)
-
-	if start < len(devamEdiyor)+len(beklemede) {
-		if start > len(devamEdiyor) {
-			beklemedeStart = start - len(devamEdiyor)
-		}
-		if end < len(devamEdiyor)+len(beklemede) {
-			beklemedeEnd = end - len(devamEdiyor)
-			if beklemedeEnd < 0 {
-				beklemedeEnd = 0
-			}
-		}
-		// Pagination index no longer needed after this point
-	} else {
-		beklemedeStart = len(beklemede)
-		beklemedeEnd = len(beklemede)
-		// Pagination index updated for next section
-	}
-
-	if beklemedeEnd > beklemedeStart && estimatedSize < maxResponseSize {
-		metin += "\n⚪ " + i18n.TStatus(lang, constants.TaskStatusPending) + "\n"
-		for i := beklemedeStart; i < beklemedeEnd; i++ {
-			g := beklemede[i]
-			gorevSize := h.gorevResponseSizeEstimate(g)
-			if estimatedSize+gorevSize > maxResponseSize && gorevleriGoster > 0 {
-				metin += i18n.T("messages.moreTasksLimit", map[string]interface{}{
-					"Count": beklemedeEnd - i,
-				}) + "\n"
-				break
-			}
-			metin += h.gorevOzetYazdir(g)
-			estimatedSize += gorevSize
-			gorevleriGoster++
-		}
-	}
-
-	// Tamamlanan görevleri göster
-	tamamlandiStart := 0
-	tamamlandiEnd := len(tamamlandi)
-
-	remainingOffset := offset - len(devamEdiyor) - len(beklemede)
-	if remainingOffset > 0 && remainingOffset < len(tamamlandi) {
-		tamamlandiStart = remainingOffset
-	}
-
-	remainingEnd := end - len(devamEdiyor) - len(beklemede)
-	if remainingEnd < len(tamamlandi) && remainingEnd >= 0 {
-		tamamlandiEnd = remainingEnd
-	}
-
-	if tamamlandiEnd > tamamlandiStart && estimatedSize < maxResponseSize {
-		metin += "\n" + constants.EmojiStatusCompleted + " " + i18n.TStatus(lang, constants.TaskStatusCompleted) + "\n"
-		for i := tamamlandiStart; i < tamamlandiEnd; i++ {
-			g := tamamlandi[i]
-			gorevSize := h.gorevResponseSizeEstimate(g)
-			if estimatedSize+gorevSize > maxResponseSize && gorevleriGoster > 0 {
-				metin += i18n.T("messages.moreTasksLimit", map[string]interface{}{
-					"Count": tamamlandiEnd - i,
-				}) + "\n"
-				break
-			}
-			metin += h.gorevOzetYazdirTamamlandi(g)
-			estimatedSize += gorevSize
-			gorevleriGoster++
-		}
-	}
-
-	return mcp.NewToolResultText(metin), nil
+	return mcp.NewToolResultText(metin.String()), nil
 }
 
 // OzetGoster sistem özetini gösterir
