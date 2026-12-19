@@ -92,6 +92,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `IsYonetici.GorevOlustur` had no caller left outside the tests, and nothing used the eight
   exports of `internal/config/shared_config.go`. Both are gone: a test which needs a task and
   does not test how one is made from a template stores it through `testinghelpers.StoreTask`
+- Migration 000018 drops `gorevler_search`, the table migration 000010 made for a search
+  which never ran on it: nothing read or wrote it. The rollback of 000010 drops it too
 
 ### Fixed
 

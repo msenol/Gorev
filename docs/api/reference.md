@@ -500,12 +500,13 @@ The view `gorev_hiyerarsi` lists every task with its `level` below its root, thr
 | Table             | Columns                                                                                                      |
 |-------------------|--------------------------------------------------------------------------------------------------------------|
 | `gorevler_fts`    | FTS5 virtual table: `task_id`, `title`, `description`, `tags`; triggers keep it in step with `gorevler` and `gorev_etiketleri` |
-| `gorevler_search` | `id`, `title`, `description`, `tags`, `project_name`, `search_text`, `created_at`; created by the same migration and read by nothing |
 | `filter_profiles` | `id` (integer), `name`, `description`, `filters` (JSON), `search_query`, `is_default`, `use_count`, `last_used_at`, `created_at`, `updated_at`, `workspace_id` |
 | `search_history`  | `id` (integer), `query`, `filters` (JSON), `result_count`, `execution_time_ms`, `created_at`, `workspace_id` |
 
 `gorev_search` in the advanced mode and the nlp mode query `gorevler_fts`. `gorev_filter_profile` stores
 its profiles in `filter_profiles` and `gorev_search` in the history mode reads `search_history`.
+Migration 000018 drops `gorevler_search`, the table migration 000010 made for a search that
+never ran on it.
 
 ### AI Context and AI Providers
 

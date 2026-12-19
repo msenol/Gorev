@@ -514,13 +514,13 @@ listeler.
 | Tablo             | Sütunlar                                                                                                      |
 |-------------------|---------------------------------------------------------------------------------------------------------------|
 | `gorevler_fts`    | FTS5 sanal tablosu: `task_id`, `title`, `description`, `tags`; tetikleyiciler onu `gorevler` ve `gorev_etiketleri` ile eş tutar |
-| `gorevler_search` | `id`, `title`, `description`, `tags`, `project_name`, `search_text`, `created_at`; aynı göçün kurduğu, hiçbir şeyin okumadığı tablo |
 | `filter_profiles` | `id` (tamsayı), `name`, `description`, `filters` (JSON), `search_query`, `is_default`, `use_count`, `last_used_at`, `created_at`, `updated_at`, `workspace_id` |
 | `search_history`  | `id` (tamsayı), `query`, `filters` (JSON), `result_count`, `execution_time_ms`, `created_at`, `workspace_id` |
 
 `gorev_search` aracı `advanced` ve `nlp` kiplerinde `gorevler_fts` tablosunu sorgular. `gorev_filter_profile`
 profillerini `filter_profiles` tablosunda saklar; `gorev_search` aracının `history` kipi `search_history`
-tablosunu okur.
+tablosunu okur. 000018 numaralı göç, 000010 numaralı göçün üzerinde hiç çalışmayan bir arama için
+kurduğu `gorevler_search` tablosunu kaldırır.
 
 ### AI Bağlamı ve AI Sağlayıcıları
 
