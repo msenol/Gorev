@@ -360,186 +360,97 @@ func TestGorevAltGorevOlustur(t *testing.T) {
 	}
 }
 
-// Test for GorevUstDegistir
+// TestGorevUstDegistir moves a subtask to the root level, under another parent and
+// back, and checks that every refusal leaves the task where it was
 func TestGorevUstDegistir(t *testing.T) {
-	_, handlers, cleanup := setupTestEnvironment(t)
-	defer cleanup()
+	h := schemaEnvironment(t).Handlers
+	parent1ID := featureTask(t, h, featureTaskSpec{title: "Parent 1"})
+	parent2ID := featureTask(t, h, featureTaskSpec{title: "Parent 2"})
 
-	// Create test project
-	projectResult, err := handlers.ProjeOlustur(map[string]interface{}{
-		"name":       constants.TestProjectNameEN,
-		"definition": "Test project for hierarchy tests",
-	})
-	require.NoError(t, err)
-	projectID := extractProjectIDFromText(getResultText(projectResult))
-
-	// Set as active project
-	_, err = handlers.AktifProjeAyarla(map[string]interface{}{
-		"project_id": projectID,
-	})
-	require.NoError(t, err)
-
-	// Initialize templates
-	err = handlers.isYonetici.VeriYonetici().VarsayilanTemplateleriOlustur(context.Background())
-	require.NoError(t, err)
-
-	// Get template IDs
-	featureTemplateID := getTemplateIDByName(t, handlers, "Özellik İsteği")
-
-	// Create test tasks
-	parent1Result, _ := handlers.TemplatedenGorevOlustur(map[string]interface{}{
-		constants.ParamTemplateID: featureTemplateID,
-		constants.ParamValues: map[string]interface{}{
-			"title":       "Parent 1",
-			"description": "First parent",
-			"priority":    constants.PriorityMedium,
-			"purpose":     "UI improvement",
-			"users":       "end users",
-			"criteria":    "must work",
-		},
-	})
-	parent1ID := extractTaskIDFromText(getResultText(parent1Result))
-	if parent1ID == "" {
-		t.Fatalf("Failed to extract parent1 ID from: %s", getResultText(parent1Result))
-	}
-
-	parent2Result, _ := handlers.TemplatedenGorevOlustur(map[string]interface{}{
-		constants.ParamTemplateID: featureTemplateID,
-		constants.ParamValues: map[string]interface{}{
-			"title":       "Parent 2",
-			"description": "Second parent",
-			"priority":    constants.PriorityMedium,
-			"purpose":     "API improvement",
-			"users":       "developers",
-			"criteria":    "must be fast",
-		},
-	})
-	parent2ID := extractTaskIDFromText(getResultText(parent2Result))
-	if parent2ID == "" {
-		t.Fatalf("Failed to extract parent2 ID from: %s", getResultText(parent2Result))
-	}
-
-	// Create a subtask under parent1
-	subtaskResult, _ := handlers.GorevAltGorevOlustur(map[string]interface{}{
+	// A subtask under the first parent, with a subtask of its own
+	subtaskID := extractTaskIDFromText(answersText(t, h.GorevAltGorevOlustur, map[string]interface{}{
 		"parent_id":   parent1ID,
 		"title":       "Subtask to move",
 		"description": "This will be moved",
-	})
-	subtaskID := extractTaskIDFromText(getResultText(subtaskResult))
-	if subtaskID == "" {
-		t.Fatalf("Failed to extract subtask ID from: %s", getResultText(subtaskResult))
-	}
-
-	// Create a deep subtask for circular dependency test
-	deepSubtaskResult, _ := handlers.GorevAltGorevOlustur(map[string]interface{}{
+	}))
+	require.NotEmpty(t, subtaskID)
+	deepSubtaskID := extractTaskIDFromText(answersText(t, h.GorevAltGorevOlustur, map[string]interface{}{
 		"parent_id": subtaskID,
 		"title":     "Deep subtask",
-	})
-	deepSubtaskID := extractTaskIDFromText(getResultText(deepSubtaskResult))
-	if deepSubtaskID == "" {
-		t.Fatalf("Failed to extract deep subtask ID from: %s", getResultText(deepSubtaskResult))
-	}
-
-	// Debug: Print hierarchy for verification
-	t.Logf("Test hierarchy: parent1ID=%s, subtaskID=%s, deepSubtaskID=%s", parent1ID, subtaskID, deepSubtaskID)
+	}))
+	require.NotEmpty(t, deepSubtaskID)
 
 	tests := []struct {
-		name        string
-		params      map[string]interface{}
-		expectError bool
-		errorMsg    string
+		name      string
+		params    map[string]interface{}
+		errorText string // the refusal; empty when the task is moved
+		moved     string // the task whose parent is read after the call, "" for none
+		parent    string // the title of its parent then, "" at the root level
 	}{
 		{
-			name: "move to root level",
-			params: map[string]interface{}{
-				"task_id":       subtaskID,
-				"new_parent_id": "",
-			},
-			expectError: false,
+			name:   "move to root level",
+			params: map[string]interface{}{"task_id": subtaskID, "new_parent_id": ""},
+			moved:  subtaskID,
 		},
 		{
-			name: "move to different parent",
-			params: map[string]interface{}{
-				"task_id":       subtaskID,
-				"new_parent_id": parent2ID,
-			},
-			expectError: false,
+			name:   "move to different parent",
+			params: map[string]interface{}{"task_id": subtaskID, "new_parent_id": parent2ID},
+			moved:  subtaskID,
+			parent: sparkled("Parent 2"),
 		},
 		{
-			name: "missing task_id",
-			params: map[string]interface{}{
-				"new_parent_id": parent2ID,
-			},
-			expectError: true,
-			errorMsg:    "task_id parametresi gerekli",
+			name:      "missing task_id",
+			params:    map[string]interface{}{"new_parent_id": parent2ID},
+			errorText: "task_id parameter is required",
+			moved:     subtaskID,
+			parent:    sparkled("Parent 2"),
 		},
 		{
-			name: "empty task_id",
-			params: map[string]interface{}{
-				"task_id":       "",
-				"new_parent_id": parent2ID,
-			},
-			expectError: true,
-			errorMsg:    "task_id parametresi gerekli",
+			name:      "empty task_id",
+			params:    map[string]interface{}{"task_id": "", "new_parent_id": parent2ID},
+			errorText: "task_id parameter is required",
+			moved:     subtaskID,
+			parent:    sparkled("Parent 2"),
 		},
 		{
-			name: "non-existent task",
-			params: map[string]interface{}{
-				"task_id":       "non-existent",
-				"new_parent_id": parent2ID,
-			},
-			expectError: true,
-			errorMsg:    "görev bulunamadı",
+			name:      "non-existent task",
+			params:    map[string]interface{}{"task_id": "non-existent", "new_parent_id": parent2ID},
+			errorText: "task not found",
 		},
 		{
-			name: "move back to original parent",
-			params: map[string]interface{}{
-				"task_id":       subtaskID,
-				"new_parent_id": parent1ID,
-			},
-			expectError: false,
+			name:   "move back to original parent",
+			params: map[string]interface{}{"task_id": subtaskID, "new_parent_id": parent1ID},
+			moved:  subtaskID,
+			parent: sparkled("Parent 1"),
 		},
 		{
-			name: "circular dependency - parent to its child",
-			params: map[string]interface{}{
-				"task_id":       parent1ID,
-				"new_parent_id": deepSubtaskID,
-			},
-			expectError: true,
-			errorMsg:    "dairesel bağımlılık tespit edildi",
+			name:      "circular dependency - parent to its child",
+			params:    map[string]interface{}{"task_id": parent1ID, "new_parent_id": deepSubtaskID},
+			errorText: "circular dependency detected",
+			moved:     parent1ID,
 		},
 		{
-			name: "self as parent",
-			params: map[string]interface{}{
-				"task_id":       subtaskID,
-				"new_parent_id": subtaskID,
-			},
-			expectError: true,
-			errorMsg:    "dairesel bağımlılık tespit edildi",
+			name:      "self as parent",
+			params:    map[string]interface{}{"task_id": subtaskID, "new_parent_id": subtaskID},
+			errorText: "circular dependency detected",
+			moved:     subtaskID,
+			parent:    sparkled("Parent 1"),
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result, err := handlers.GorevUstDegistir(tt.params)
-
-			if tt.expectError {
-				require.NoError(t, err)
-				assert.Contains(t, getResultText(result), tt.errorMsg)
+			if tt.errorText != "" {
+				assert.Contains(t, answersError(t, h.GorevUstDegistir, tt.params), tt.errorText)
 			} else {
-				require.NoError(t, err)
-				text := getResultText(result)
-				assert.Contains(t, text, "✓")
-
-				// Verify the change
-				if taskID, ok := tt.params["task_id"].(string); ok && taskID != "" {
-					detailResult, _ := handlers.GorevDetay(map[string]interface{}{"id": taskID})
-					detailText := getResultText(detailResult)
-
-					if newParentID, ok := tt.params["new_parent_id"].(string); ok && newParentID != "" {
-						assert.Contains(t, detailText, "Üst Görev:")
-					}
+				moved := "Task moved to new parent task"
+				if tt.parent == "" {
+					moved = "Task moved to root level"
 				}
+				assert.Contains(t, answersText(t, h.GorevUstDegistir, tt.params), moved)
+			}
+			if tt.moved != "" {
+				assert.Equal(t, tt.parent, parentTitle(t, h, tt.moved), "the parent of the task after the call")
 			}
 		})
 	}
@@ -1187,145 +1098,123 @@ func TestGorevRecent_EdgeCases(t *testing.T) {
 	assert.Contains(t, text, "Son Etkileşimli Görevler")
 }
 
-// Test edge cases for GorevContextSummary
+// TestGorevContextSummary_EdgeCases checks the summary of the AI session: with no
+// context it says so, and with a bug of high priority made the active task it names
+// the task, its status, its priority and its project
 func TestGorevContextSummary_EdgeCases(t *testing.T) {
-	_, handlers, cleanup := setupTestEnvironment(t)
-	defer cleanup()
+	h := schemaEnvironment(t).Handlers
 
-	// Initialize templates
-	err := handlers.isYonetici.VeriYonetici().VarsayilanTemplateleriOlustur(context.Background())
-	require.NoError(t, err)
+	// Without a context the summary says so and has neither a project nor a blocker
+	empty := answersText(t, h.GorevContextSummary, map[string]interface{}{})
+	assert.Contains(t, empty, "## 🤖 AI Session Summary")
+	assert.Contains(t, empty, "### 🎯 Active Task\nNone")
+	assert.NotContains(t, empty, "### 📁 Working Project")
+	assert.NotContains(t, empty, "### 🚫 Blockers")
 
-	// Test with no context
-	result, err := handlers.GorevContextSummary(map[string]interface{}{})
-	require.NoError(t, err)
-	text := getResultText(result)
-	assert.Contains(t, text, "AI Oturum Özeti")
-
-	// Create and interact with various tasks
-	// Get template ID
-	bugTemplateID := getTemplateIDByName(t, handlers, "Bug Raporu")
-
-	// High priority task
-	highPrioResult, _ := handlers.TemplatedenGorevOlustur(map[string]interface{}{
-		constants.ParamTemplateID: bugTemplateID,
+	// A bug of high priority, made the active task: that sets it in progress
+	bug := answersText(t, h.TemplatedenGorevOlustur, map[string]interface{}{
+		constants.ParamTemplateID: "bug",
 		constants.ParamValues: map[string]interface{}{
 			"title":       "Critical Bug",
 			"description": "High priority issue",
-			"priority":    constants.PriorityHigh,
 			"module":      "core",
-			"environment": constants.ValidEnvironments[2],
+			"environment": "production",
 			"steps":       "always",
 			"expected":    "no crash",
 			"actual":      "crash",
+			"priority":    constants.PriorityHigh,
 		},
 	})
-	highPrioID := extractTaskIDFromText(getResultText(highPrioResult))
+	bugID := extractTaskIDFromText(bug)
+	require.NotEmpty(t, bugID, bug)
+	answersText(t, h.GorevSetActive, map[string]interface{}{"task_id": bugID})
 
-	// Create blocked task with dependency
-	blockedResult, _ := handlers.TemplatedenGorevOlustur(map[string]interface{}{
-		constants.ParamTemplateID: constants.TestTemplateFeatureRequest,
+	// A feature that waits for a task
+	feature := answersText(t, h.TemplatedenGorevOlustur, map[string]interface{}{
+		constants.ParamTemplateID: "feature",
 		constants.ParamValues: map[string]interface{}{
 			"title":       "Blocked Feature",
-			"description": "Waiting for bug fix",
+			"description": "Waiting for the bug fix",
 			"purpose":     "Feature purpose",
 			"users":       "test users",
 			"criteria":    "Success criteria",
 			"priority":    constants.PriorityMedium,
 		},
 	})
-	blockedID := extractTaskIDFromText(getResultText(blockedResult))
-
-	// Add dependency
-	_, _ = handlers.GorevBagimlilikEkle(map[string]interface{}{
-		"source_id": highPrioID,
-		"target_id": blockedID,
+	featureID := extractTaskIDFromText(feature)
+	require.NotEmpty(t, featureID, feature)
+	answersText(t, h.GorevBagimlilikEkle, map[string]interface{}{
+		"source_id": bugID,
+		"target_id": featureID,
 	})
 
-	// Set active task
-	_, _ = handlers.GorevSetActive(map[string]interface{}{"task_id": highPrioID})
+	summary := answersText(t, h.GorevContextSummary, map[string]interface{}{})
+	// The active task, in progress since it was made active, and its project
+	assert.Contains(t, summary, "### 🎯 Active Task\n**🐛 [core] Critical Bug** (ID: "+bugID+")")
+	assert.Contains(t, summary, "**Status:** In Progress")
+	assert.Contains(t, summary, "**Priority:** High")
+	assert.Contains(t, summary, "### 📁 Working Project\n**Schema tests**")
+	assert.Contains(t, summary, "### 📊 Session Statistics")
+	// The bug is in progress, so it is not a task to start
+	assert.NotContains(t, summary, "### 🔥 Next Priorities")
+	// The feature waits for the bug, but the summary lists no blocker: the query of
+	// the pending tasks leaves their dependency counts at zero, so none is a blocker
 
-	// Get context summary
-	result, err = handlers.GorevContextSummary(map[string]interface{}{})
-	require.NoError(t, err)
-	text = getResultText(result)
-
-	assert.Contains(t, text, "Aktif Görev")
-	// Template system may change the actual title, so we check for content that should exist
-	assert.Contains(t, text, "Oturum İstatistikleri")
-
-	// Test with extra parameters (should be ignored)
-	result, err = handlers.GorevContextSummary(map[string]interface{}{
-		"unused": "parameter",
-	})
-	require.NoError(t, err)
-	assert.Contains(t, getResultText(result), "AI Oturum Özeti")
+	// Extra parameters are ignored
+	assert.Contains(t, answersText(t, h.GorevContextSummary, map[string]interface{}{"unused": "parameter"}), "🐛 [core] Critical Bug")
 }
 
-// Test edge cases for ProjeGorevleri
+// TestProjeGorevleri_EdgeCases pages through the tasks of a project that has more
+// than a page of them: a page in the middle, the defaults for a limit and an offset
+// that are not numbers, and a page beyond the last task. A project without tasks
+// says so
 func TestProjeGorevleri_EdgeCases(t *testing.T) {
-	_, handlers, cleanup := setupTestEnvironment(t)
-	defer cleanup()
+	h := schemaEnvironment(t).Handlers
+	// The active project of the environment stays empty; the tasks go to another one
+	emptyID := extractProjectIDFromText(answersText(t, h.AktifProjeGoster, map[string]interface{}{}))
+	require.NotEmpty(t, emptyID)
+	filled := answersText(t, h.ProjeOlustur, map[string]interface{}{"name": "Filled Project", "definition": "More than a page of tasks"})
+	filledID := extractProjectIDFromText(filled)
+	require.NotEmpty(t, filledID, filled)
+	answersText(t, h.AktifProjeAyarla, map[string]interface{}{"project_id": filledID})
 
-	// Initialize templates
-	err := handlers.isYonetici.VeriYonetici().VarsayilanTemplateleriOlustur(context.Background())
-	require.NoError(t, err)
-
-	// Create a project
-	projResult, _ := handlers.ProjeOlustur(map[string]interface{}{
-		"name":       constants.TestProjectNameEN,
-		"definition": "For edge case testing",
-	})
-	projID := extractProjectIDFromText(getResultText(projResult))
-
-	// Create many tasks for pagination testing
-	for i := 0; i < constants.TestLargeIteration; i++ {
-		_, _ = handlers.TemplatedenGorevOlustur(map[string]interface{}{
-			constants.ParamTemplateID: constants.TestTemplateFeatureRequest,
-			constants.ParamValues: map[string]interface{}{
-				"title":       fmt.Sprintf("Feature %d", i),
-				"description": "Test description",
-				"purpose":     "Test purpose",
-				"users":       "test users",
-				"criteria":    "Test criteria",
-				"priority":    constants.PriorityMedium,
-			},
-		})
+	const many = constants.TestLargeIteration
+	for i := 0; i < many; i++ {
+		featureTask(t, h, featureTaskSpec{title: fmt.Sprintf("Feature %d", i)})
 	}
+	// Every task line of the list names a feature of the template
+	const taskLine = "**✨ Feature "
 
-	// Test with limit and offset
-	result, err := handlers.ProjeGorevleri(map[string]interface{}{
-		"project_id": projID,
+	// A page in the middle of the tasks
+	page := answersText(t, h.ProjeGorevleri, map[string]interface{}{
+		"project_id": filledID,
 		"limit":      float64(constants.TestPaginationLimit),
 		"offset":     float64(5),
 	})
-	require.NoError(t, err)
-	text := getResultText(result)
-	// Should have project header
-	assert.Contains(t, text, constants.TestProjectNameEN)
-	// Since no tasks exist, should show "Görev yok" message
-	assert.Contains(t, text, "Görev yok")
+	assert.Contains(t, page, fmt.Sprintf("Filled Project (6-%d / %d)", 5+constants.TestPaginationLimit, many))
+	assert.Equal(t, constants.TestPaginationLimit, strings.Count(page, taskLine))
 
-	// Test with invalid limit/offset types
-	result, err = handlers.ProjeGorevleri(map[string]interface{}{
-		"project_id": projID,
+	// A limit and an offset that are not numbers are the defaults: the first page of
+	// fifty, which holds more tasks than the page of ten above
+	defaults := answersText(t, h.ProjeGorevleri, map[string]interface{}{
+		"project_id": filledID,
 		"limit":      "invalid",
 		"offset":     "invalid",
 	})
-	require.NoError(t, err)
-	// Should use defaults
-	assert.NotEmpty(t, getResultText(result))
+	assert.Contains(t, defaults, fmt.Sprintf("Filled Project (1-%d / %d)", constants.DefaultTaskLimit, many))
+	assert.Greater(t, strings.Count(defaults, taskLine), constants.TestPaginationLimit)
 
-	// Test with very large offset
-	result, err = handlers.ProjeGorevleri(map[string]interface{}{
-		"project_id": projID,
+	// A page beyond the last task lists none of them
+	beyond := answersText(t, h.ProjeGorevleri, map[string]interface{}{
+		"project_id": filledID,
 		"limit":      float64(constants.TestPaginationLimit),
 		"offset":     float64(constants.TestLargeOffset),
 	})
-	require.NoError(t, err)
-	text = getResultText(result)
-	// Should indicate no tasks with large offset
-	assert.Contains(t, text, "Görev yok")
+	assert.NotContains(t, beyond, taskLine)
+	assert.Contains(t, beyond, fmt.Sprintf("/ %d)", many))
+
+	// A project without tasks
+	assert.Equal(t, "Schema tests - No tasks", answersText(t, h.ProjeGorevleri, map[string]interface{}{"project_id": emptyID}))
 }
 
 // Test edge cases for GorevBagimlilikEkle
