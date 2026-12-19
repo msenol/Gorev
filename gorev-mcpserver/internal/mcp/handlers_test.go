@@ -405,38 +405,45 @@ func TestMCPHandlers_ErrorHandling(t *testing.T) {
 	})
 }
 
+// TestMCPHandlers_TemplateIntegration runs the template operations one after the
+// other in one workspace: the templates are listed, listed by their category, and a
+// task is created from one of them, by its alias and with every required field
 func TestMCPHandlers_TemplateIntegration(t *testing.T) {
-	_, handlers, cleanup := setupTestEnvironment(t)
-	defer cleanup()
+	h := schemaEnvironment(t).Handlers
 
-	t.Run("Template Operations", func(t *testing.T) {
-		// 1. List available templates
-		result := callTool(t, handlers, "template_listele", map[string]interface{}{})
-		assert.False(t, result.IsError)
+	// 1. List the templates
+	list := answersText(t, h.TemplateListele, map[string]interface{}{})
+	assert.Contains(t, list, "#### Bug Report")
+	assert.Contains(t, list, "#### Feature Request")
 
-		// 2. List templates by category
-		result = callTool(t, handlers, "template_listele", map[string]interface{}{
-			"category": "bug",
-		})
-		assert.False(t, result.IsError)
+	// 2. List the templates of one category: the technical ones, without the feature request
+	technical := answersText(t, h.TemplateListele, map[string]interface{}{constants.ParamCategory: "Technical"})
+	assert.Contains(t, technical, "#### Bug Report")
+	assert.NotContains(t, technical, "#### Feature Request")
 
-		// 3. Try creating task from template (if any exist)
-		// First check if templates exist by parsing the response
-		listResult := callTool(t, handlers, "template_listele", map[string]interface{}{})
-		if !listResult.IsError && strings.Contains(getResultText(listResult), "Bug Fix") {
-			// Try to create a task from the Bug Fix template
-			result = callTool(t, handlers, "templateden_gorev_olustur", map[string]interface{}{
-				constants.ParamTemplateID: constants.TestTemplateBugFix,
-				constants.ParamValues: map[string]interface{}{
-					"bug_tanim": "Test bug açıklaması",
-					"priority":  constants.PriorityHigh,
-				},
-			})
-			// This might fail if the template structure doesn't match
-			// but we test the call succeeds
-			assert.NotNil(t, result)
-		}
+	// 3. Create a task from the bug template
+	created := answersText(t, h.TemplatedenGorevOlustur, map[string]interface{}{
+		constants.ParamTemplateID: "bug",
+		constants.ParamValues: map[string]interface{}{
+			"title":       "Login button does nothing",
+			"description": "Clicking the login button has no effect",
+			"module":      "auth",
+			"environment": "production",
+			"steps":       "Open the login page and click the button",
+			"expected":    "The user is taken to the home page",
+			"actual":      "Nothing happens",
+			"priority":    constants.PriorityHigh,
+		},
 	})
+	id := extractTaskIDFromText(created)
+	require.NotEmpty(t, id, created)
+
+	// The task exists, titled and described by the template, in the active project
+	detail := answersText(t, h.GorevDetay, map[string]interface{}{"id": id})
+	assert.Contains(t, detail, "# 🐛 [auth] Login button does nothing")
+	assert.Contains(t, detail, "## 🐛 Bug Description\nClicking the login button has no effect")
+	assert.Contains(t, detail, "**Project:** Schema tests")
+	assert.Contains(t, detail, "**Priority:** "+constants.PriorityHigh)
 }
 
 func TestMCPHandlers_ProjectManagement(t *testing.T) {
