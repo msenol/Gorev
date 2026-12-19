@@ -152,7 +152,7 @@
     "taskCannotStartDependencies": "this task cannot be started, the following tasks must be completed first: {{.Dependencies}}",
     "taskCannotCompleteSubtasks": "this task cannot be completed, all subtasks must be completed first",
     "taskHasSubtasksCannotDelete": "this task cannot be deleted, {{.Count}} subtasks must be deleted first",
-    "requiredFieldMissing": "required field missing: {{.Field}}",
+    "requiredFieldsMissing": "required fields missing: {{.Fields}}",
     "jsonMarshalFailed": "JSON marshalling error ({{.Field}}): {{.Error}}",
     "lastInteractionUpdateFailed": "last interaction update failed ({{.TaskID}}): {{.Error}}",
     "invalidStatusBatch": "invalid status: {{.Status}}",

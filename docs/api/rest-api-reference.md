@@ -293,9 +293,11 @@ Create a task from a template.
 ```
 
 - `template_id`: ID or alias of a template; `GET /api/v1/templates` lists them.
-- `values` (`degerler`): a value for every required field of the template. The fields
-  `priority`, `due_date` and `tags` are read by the templates themselves: they set the
-  priority, the due date (`YYYY-MM-DD`) and the tags (comma separated) of the task.
+- `values` (`degerler`): a value for every required field of the template, and one that its
+  type takes: a select field takes one of its options and a date field a date as
+  `YYYY-MM-DD`. A field which is not required takes its default when it is left out. The
+  fields `priority`, `due_date` and `tags` set the priority, the due date and the tags
+  (comma separated) of the task.
 - `proje_id` (`project_id`): optional. The task goes to this project. Without it the task
   goes to the active project, so one has to be active.
 
@@ -326,12 +328,12 @@ Create a task from a template.
 
 **Errors:**
 
-| Status | When                                                     |
-|--------|----------------------------------------------------------|
-| `404`  | There is no template with that ID or alias               |
-| `400`  | A required field of the template has no value            |
-| `400`  | The project named with `proje_id` does not exist         |
-| `400`  | No project is named and no project is active             |
+| Status | When                                                                        |
+|--------|-----------------------------------------------------------------------------|
+| `404`  | There is no template with that ID or alias                                  |
+| `400`  | A required field has no value or a blank one, a select field a value outside its options, or a date another form |
+| `400`  | The project named with `proje_id` does not exist                            |
+| `400`  | No project is named and no project is active                                |
 
 #### PUT `/api/v1/tasks/:id`
 

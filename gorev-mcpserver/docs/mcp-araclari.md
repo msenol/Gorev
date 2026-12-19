@@ -284,7 +284,8 @@ Görev aktif projeye gider. Aktif proje yoksa çağrı başarısız olur.
 **Şemanın bildirmediği parametreler:** işleyici değerleri `degerler` adıyla da okur.
 
 **Hatalar:** çalışma alanında olmayan bir şablon; eksik ya da boş bir zorunlu alan (yanıtta zorunlu alanların
-listesi ve bir örnek gelir); seçeneklerinden olmayan bir `select` değeri.
+listesi ve bir örnek gelir); seçeneklerinden olmayan bir `select` değeri; `YYYY-MM-DD` biçiminde
+olmayan bir tarih.
 
 **Örnek:**
 
@@ -1267,6 +1268,9 @@ endpoint'i `ws://localhost:5082/ws` deneyseldir: görev güncellemelerini canlı
 - **gorev_detay**, **gorev_context**: tamamlanmamış bir görevi bekleyen görev, görüntülendiğinde
   ya da aktif görev yapıldığında başlatılmaz. Öncesinde başlatılıyordu; onu bekleyen bir görev
   olmayan görev hâlâ başlatılır
+- **templateden_gorev_olustur**: şablonun alanlarının kuralları veri katmanının kurallarıdır;
+  REST API de aynı kurallardan geçer. `YYYY-MM-DD` biçiminde olmayan bir tarih alanı reddedilir;
+  öncesinde görevin tarihi konmuyordu
 
 ### v0.18.0 (18 Aralık 2026) - Belgeler kayıt defterini izler
 

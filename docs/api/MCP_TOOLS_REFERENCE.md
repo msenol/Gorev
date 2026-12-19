@@ -298,7 +298,8 @@ The task goes to the active project. Without an active project the call fails.
 **Beyond the schema**: the handler also reads the values under the name `degerler`.
 
 **Errors**: a template the workspace does not have; a required field that is missing or empty, with the list of
-the required fields and an example; a `select` value that is not one of the options.
+the required fields and an example; a `select` value that is not one of the options; a date
+in another form than `YYYY-MM-DD`.
 
 **Example**:
 
@@ -1164,6 +1165,9 @@ Reasoning: The form has three endpoints to adapt and a test suite to update.
 - **gorev_detay**, **gorev_context**: a task which waits for a task that is not completed is not
   started by a view or by becoming the active task. It was started; a task with nothing holding
   it back still is
+- **templateden_gorev_olustur**: the rules of the fields of a template are the rules of the
+  data layer, which a route of the REST API goes through too. A date field in another form
+  than `YYYY-MM-DD` is refused; it was left out of the task
 
 ### v0.18.0 (December 18, 2026) - The Documents Follow the Registry
 

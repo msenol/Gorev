@@ -154,17 +154,6 @@ func dependencyNotFound(ctx context.Context, vy gorev.VeriYoneticiInterface, hed
 	return fiber.NewError(fiber.StatusNotFound, fmt.Sprintf("task %s does not depend on task %s", hedefID, kaynakID))
 }
 
-// missingRequiredField returns the first required field of the template that the
-// values do not carry, or "" when they carry all of them.
-func missingRequiredField(template *gorev.GorevTemplate, values map[string]string) string {
-	for _, alan := range template.Fields {
-		if _, ok := values[alan.Name]; alan.Required && !ok {
-			return alan.Name
-		}
-	}
-	return ""
-}
-
 // paging returns the page the request asks for. A limit or offset that the request
 // does not carry is not applied, so that clients which never asked for a page keep
 // receiving the whole list.

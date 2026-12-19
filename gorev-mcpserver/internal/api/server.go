@@ -470,13 +470,11 @@ func (s *APIServer) createTaskFromTemplate(c *fiber.Ctx) error {
 	vy := iy.VeriYonetici()
 
 	// The template goes by its ID or by its alias
-	template, err := vy.TemplateIDVeyaAliasIleGetir(ctx, req.TemplateID)
-	if err != nil {
+	if _, err := vy.TemplateIDVeyaAliasIleGetir(ctx, req.TemplateID); err != nil {
 		return fiber.NewError(fiber.StatusNotFound, fmt.Sprintf("template %s not found", req.TemplateID))
 	}
-	if alan := missingRequiredField(template, degerler); alan != "" {
-		return fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("value for the required field %s of the template is missing", alan))
-	}
+	// The rules of the fields of the template hold in the data layer, the same for a tool
+	// of the MCP server; a value which breaks one is answered with 400
 
 	// A project named by the request receives the task. Without one the task goes to
 	// the active project, which the Web UI has no way of setting.

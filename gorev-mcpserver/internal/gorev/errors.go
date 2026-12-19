@@ -37,6 +37,23 @@ func invalidInput(ctx context.Context, key string, data map[string]interface{}) 
 	return &InvalidInputError{Message: i18n.TWithLang(i18n.FromContext(ctx), key, data)}
 }
 
+// TemplateValuesError reports the mistake of a caller that gives a template values it
+// cannot use: its required fields which are missing or blank are named apart, so that a
+// tool can answer with the list of what the template needs and an example
+type TemplateValuesError struct {
+	Message       string
+	MissingFields []string
+}
+
+func (e *TemplateValuesError) Error() string {
+	return e.Message
+}
+
+// Unwrap makes the mistake an InvalidInputError, which the REST API answers with 400
+func (e *TemplateValuesError) Unwrap() error {
+	return &InvalidInputError{Message: e.Message}
+}
+
 // NotFoundError says that there is no record with the ID or with the alias that was
 // asked for. A lookup that fails for another reason returns that error as it is, so
 // a caller can tell a missing record from a failed query.

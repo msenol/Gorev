@@ -191,7 +191,7 @@
   "error.taskCannotStartDependencies": "bu görev başlatılamaz, önce şu görevler tamamlanmalı: {{.Dependencies}}",
   "error.taskCannotCompleteSubtasks": "bu görev tamamlanamaz, önce tüm alt görevler tamamlanmalı",
   "error.taskHasSubtasksCannotDelete": "bu görev silinemez, önce {{.Count}} alt görev silinmeli",
-  "error.requiredFieldMissing": "zorunlu alan eksik: {{.Field}}",
+  "error.requiredFieldsMissing": "zorunlu alanlar eksik: {{.Fields}}",
   "error.contextInitializationFailed": "AI context başlatılamadı: {{.Error}}",
   "error.contextRetrievalFailed": "AI context alınamadı: {{.Error}}",
   "error.jsonMarshalFailed": "JSON serileştirme hatası ({{.Field}}): {{.Error}}",

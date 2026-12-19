@@ -184,6 +184,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `gorev_detay` and `gorev_context` with `set_active` moved a pending task to `devam_ediyor`
   even while it waited for a task that is not completed, a move `gorev_guncelle` refuses. The
   rule of a change of status is read in one function now, by every writer of a status
+- `POST /api/v1/tasks/from-template` made a task from a required field which was blank and
+  from a select value outside the options of its field, stored any text as the priority of
+  the task, and left the due date out when its date was in another form. The rules of the
+  fields of a template are the rules of the data layer now, `VeriYonetici.TemplatedenGorevOlustur`,
+  which `templateden_gorev_olustur` goes through too; a value which breaks one is the
+  mistake of the caller, answered with 400 and stored nowhere
 
 ### Tests
 
@@ -226,6 +232,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   written for
 - `TestTheRoutesKeepTheRulesOfTheBusinessLayer` and `TestASubtaskWhoseParentIsGoneBecomesARootTask`
   each fail on the code they were written for
+- `TestTheFieldsOfATemplateKeepTheirRules` goes through every rule of the fields of a
+  template in the data layer, and fails on the code it was written for
 
 ## [v0.18.0] - 2026-12-18
 

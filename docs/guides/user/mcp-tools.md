@@ -436,7 +436,8 @@ Görev aktif projeye gider. Aktif proje yoksa çağrı başarısız olur.
 **Şemanın bildirmediği parametreler:** işleyici değerleri `degerler` adıyla da okur.
 
 **Hatalar:** çalışma alanında olmayan bir şablon; eksik ya da boş bir zorunlu alan (yanıtta zorunlu alanların
-listesi ve bir örnek gelir); seçeneklerinden olmayan bir `select` değeri.
+listesi ve bir örnek gelir); seçeneklerinden olmayan bir `select` değeri; `YYYY-MM-DD` biçiminde
+olmayan bir tarih.
 
 ### Örnek Kullanım
 

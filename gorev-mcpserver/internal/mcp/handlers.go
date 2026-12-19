@@ -1675,65 +1675,16 @@ func (h *Handlers) TemplatedenGorevOlustur(params map[string]interface{}) (*mcp.
 		return mcp.NewToolResultError(i18n.TEntityNotFound(lang, "template", err)), nil
 	}
 
-	// Interface{} map'i string map'e çevir ve validation yap
-	degerler := make(map[string]string)
-	eksikAlanlar := []string{}
-
-	// Tüm zorunlu alanları kontrol et
-	for _, alan := range template.Fields {
-		if val, exists := degerlerRaw[alan.Name]; exists {
-			// Değer var, string'e çevir
-			strVal := fmt.Sprintf("%v", val)
-			if alan.Required && strings.TrimSpace(strVal) == "" {
-				eksikAlanlar = append(eksikAlanlar, alan.Name)
-			} else {
-				degerler[alan.Name] = strVal
-			}
-		} else if alan.Required {
-			// Zorunlu alan eksik
-			eksikAlanlar = append(eksikAlanlar, alan.Name)
-		} else if alan.Default != "" {
-			// Varsayılan değeri kullan
-			degerler[alan.Name] = alan.Default
-		}
-	}
-
-	// Eksik alanlar varsa detaylı hata ver
-	if len(eksikAlanlar) > 0 {
-		errorMsg := i18n.T("messages.requiredFieldsMissing") + "\n\n"
-		errorMsg += i18n.T("messages.templateLabel", map[string]interface{}{"Template": template.Name}) + "\n"
-		errorMsg += i18n.T("messages.missingFieldsLabel", map[string]interface{}{"Fields": strings.Join(eksikAlanlar, ", ")}) + "\n\n"
-		errorMsg += i18n.T("messages.requiredFieldsForTemplate") + "\n"
-		errorMsg += h.templateZorunluAlanlariListele(template) + "\n\n"
-		errorMsg += i18n.T("messages.exampleUsage") + "\n"
-		errorMsg += i18n.T("messages.templateUsageCommand", map[string]interface{}{
-			"TemplateID": templateID,
-			"Values":     "{" + h.templateOrnekDegerler(template) + "}",
-		})
-		return mcp.NewToolResultError(errorMsg), nil
-	}
-
-	// Select tipindeki alanların geçerli değerlerini kontrol et
-	for _, alan := range template.Fields {
-		if alan.Type == "select" && len(alan.Options) > 0 {
-			if deger, ok := degerler[alan.Name]; ok && deger != "" {
-				gecerli := false
-				for _, secenek := range alan.Options {
-					if deger == secenek {
-						gecerli = true
-						break
-					}
-				}
-				if !gecerli {
-					return mcp.NewToolResultError(i18n.TInvalidValue(lang, alan.Name, deger, alan.Options)), nil
-				}
-			}
-		}
+	// The values go to the business layer as they came, each as a text. The rules of the
+	// fields of the template hold in the data layer, the same for a route of the REST API
+	degerler := make(map[string]string, len(degerlerRaw))
+	for alan, deger := range degerlerRaw {
+		degerler[alan] = fmt.Sprintf("%v", deger)
 	}
 
 	gorev, err := h.isYonetici.TemplatedenGorevOlustur(ctx, templateID, degerler)
 	if err != nil {
-		return mcp.NewToolResultError(i18n.TCreateFailed(lang, "task", err)), nil
+		return h.sablonDegerHatasi(lang, templateID, template, err), nil
 	}
 
 	successMsg := i18n.T("messages.templateTaskCreated") + "\n\n"
@@ -1744,6 +1695,28 @@ func (h *Handlers) TemplatedenGorevOlustur(params map[string]interface{}) (*mcp.
 	successMsg += i18n.T("messages.detailsCommand", map[string]interface{}{"ID": gorev.ID})
 
 	return mcp.NewToolResultText(successMsg), nil
+}
+
+// sablonDegerHatasi is the answer when a task cannot be made from a template. When the
+// values leave out required fields, the answer lists them with every field the template
+// needs and an example; another mistake of the caller is answered with its message, and
+// a failure of the creation with its cause
+func (h *Handlers) sablonDegerHatasi(lang, templateID string, template *gorev.GorevTemplate, err error) *mcp.CallToolResult {
+	var eksik *gorev.TemplateValuesError
+	if errors.As(err, &eksik) && len(eksik.MissingFields) > 0 {
+		metin := i18n.T("messages.requiredFieldsMissing") + "\n\n"
+		metin += i18n.T("messages.templateLabel", map[string]interface{}{"Template": template.Name}) + "\n"
+		metin += i18n.T("messages.missingFieldsLabel", map[string]interface{}{"Fields": strings.Join(eksik.MissingFields, ", ")}) + "\n\n"
+		metin += i18n.T("messages.requiredFieldsForTemplate") + "\n"
+		metin += h.templateZorunluAlanlariListele(template) + "\n\n"
+		metin += i18n.T("messages.exampleUsage") + "\n"
+		metin += i18n.T("messages.templateUsageCommand", map[string]interface{}{
+			"TemplateID": templateID,
+			"Values":     "{" + h.templateOrnekDegerler(template) + "}",
+		})
+		return mcp.NewToolResultError(metin)
+	}
+	return islemHatasi(lang, "create", "task", err)
 }
 
 // RegisterTools tüm araçları MCP sunucusuna kaydeder
