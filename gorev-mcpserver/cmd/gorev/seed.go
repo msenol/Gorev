@@ -47,10 +47,10 @@ func createSeedCommand() *cobra.Command {
 // seedStatusIcons are the icons the report of the seed puts before the status of
 // a task; a status it does not know has none
 var seedStatusIcons = map[string]string{
-	constants.TaskStatusPending:    "⏳",
-	constants.TaskStatusInProgress: "🔄",
-	constants.TaskStatusCompleted:  "✅",
-	constants.TaskStatusCancelled:  "❌",
+	constants.TaskStatusPending:    constants.EmojiStatusPending,
+	constants.TaskStatusInProgress: constants.EmojiStatusInProgress,
+	constants.TaskStatusCompleted:  constants.EmojiStatusCompleted,
+	constants.TaskStatusCancelled:  constants.EmojiStatusCancelled,
 }
 
 // runSeedTestData fills the database with sample data and reports to w, as it goes,
@@ -110,9 +110,6 @@ func runSeedTestData(w io.Writer) error {
 	report.printf("%s\n", i18n.T("cli.seedSeeding"))
 	report.printf("   %s\n", i18n.T("display.language", map[string]interface{}{"Language": seedLang}))
 	report.printf("   %s\n", i18n.T("display.mode", map[string]interface{}{"Mode": mode}))
-	if report.err != nil {
-		return report.err
-	}
 
 	// Create seeder and seed data
 	seeder := testinghelpers.NewTestDataSeeder(isYonetici, config)
