@@ -1318,6 +1318,15 @@ registration. The body holds `client_id` and `ttl_seconds`.
 { "error": true, "message": "due_date must be a date in the form 2006-01-02" }
 ```
 
+What the client got wrong is answered this way too, with the message of the server in the
+language of the request: a status or a priority a task cannot have, a date in another form, a
+task that would start while it waits for one that is not completed, or a move that would close a
+circle in the hierarchy:
+
+```json
+{ "error": true, "message": "failed to change parent for task abc123: circular dependency detected" }
+```
+
 **404 Not Found:**
 
 ```json

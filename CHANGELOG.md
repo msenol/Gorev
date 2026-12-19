@@ -19,9 +19,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   every command of the `gorev` binary describes itself in both languages
 - A test reads the three tool documents, the reference, the user guide and the Turkish reference, and
   compares their tools, parameter names and allowed values with the registry of the MCP tools
+- A task is named by its full ID or by the start of its ID: the first 8 or more characters of
+  it when exactly one task has them, in every tool and every route which takes the ID of a
+  task. A start which more than one task has is refused, naming them; one which no task has is
+  a task that is not found. What a tool writes and answers names the task by its full ID
 
 ### Changed
 
+- `VeriYonetici.GorevGetir` names a task by the start of its ID itself and reads a task by
+  its full ID in one query; the start is looked for in the index of the IDs. The business layer
+  and the batch processor read a task through it, in place of a helper which resolved the ID first
+- What the caller of the business layer or of the data layer gets wrong is an `InvalidInputError`:
+  a status or a priority a task cannot have, a date in another form, a start over a task that is
+  not completed, a completion over subtasks, a deletion over subtasks, or a move that would close
+  a circle. The REST API answers it with 400, and a tool with its message
+- The REST routes wrap the error of what they call, so that the error handler keeps its type
+- `IsYonetici.GorevDuzenle` answers the task it edited; a subtask takes the middle priority when
+  the call gives none
+- The parameter validators of the MCP server answer in the language of the process at the call;
+  the handlers no longer refresh a language the validators cached
+- `gorev_guncelle` checks a status and a priority with the validators of the schema, and a status
+  that is given empty is refused like one outside the enum; it reads the ID of the task alone
+- The pages of `proje_gorevleri` are written in one pass, and the counts of the detail of a task
+  come from the links it reads once, in place of three count queries and one more read
+- One renderer of a template serves the server and the seeder; the actions of the suggestions,
+  the icons of the seed report and the validators of the batch processor name what the constants
+  hold, in place of their own copies
 - A link between two tasks can be made with seven types only: the four the schema of
   `gorev_bagimlilik_ekle` offers (`depends_on`, `related`, `iliskili`, `blocker`) and the three written
   before this rule (`onceki`, `bagimli`, `blocks`). Any other type is the mistake of the caller: the
@@ -40,9 +63,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The readmes count the 27 tools of the server and sort them as the reference does, and six of their
   links lead to files that exist
 - Three methods of the task detail panel of the VS Code extension that nothing called are gone
+- The links of a task are read with the tasks at their ends in one query, in the detail of a
+  task and in the task and the dependencies of the REST API, instead of one query per link
+- The handlers read the parameters their schemas declare, and the schemas declare what the
+  handlers read. `gorev_listele` reads `sort` and `filter`, which had no effect, and its status
+  enum has the fourth status, `iptal`; `change_parent` moves the task under the `parent_id` of
+  its schema, where a call that followed the schema moved the task to the root level;
+  `create_subtask` declares `priority`, `due_date` and `tags`; `gorev_search` declares the five
+  options of its advanced mode; `gorev_duzenle` declares `project_id`; `gorev_suggestions`
+  declares `limit` and `types`; the `uninstall` action of `gorev_ide` declares `extension_id`;
+  `data` of `gorev_bulk` and `task_id` of `gorev_file_watch_list` are required, as their
+  handlers expect
+- `IsYonetici.GorevUstDegistir` ran the same check for a circle in the hierarchy that the data
+  layer runs before it writes. The check stays where the write is
+- The texts of the suggestion engine come from the message bundles, in the language of the
+  request
+- The commands of the `gorev` binary open the database through one function, and the text of
+  the answer of a tool is read through one function
+- Eleven keys of the message bundles that no code reads are gone
+- `proje_gorevleri` lists the cancelled tasks of a project, last, and counts them
+- The three tool documents say that a required field of a template is given even when it has a
+  default, and that a field which is not required takes its default when it is left out
+- The readmes and CLAUDE.md show `gorev serve --api-port`, which is the flag; `--port` is the
+  flag of the daemon
+- Six more documents that the readmes present as current guides describe the server of today:
+  both API references, the MCP configuration examples, the AI context guide, the search guide
+  and the interactive demos. The documentation index lists every reference with its language
 
 ### Fixed
 
+- `PUT /api/v1/tasks/:id` wrote a status or a priority a task cannot have, and a subtask created
+  through the REST API took an empty priority. Both are refused now
+- The AI status bar item of the extension asked the server again at every update while the answer
+  of its last question was still on its way
 - `gorev ide config set` was described in the help by the message of its result in both languages
   (`✅ <no value> set to: <no value>`): the message is stored under a key of its own
 - `gorev seed-test-data` wrote its three links the other way around since the links got one model:
@@ -56,13 +109,87 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `gorev mcp call` refused a `values` parameter that was no JSON object as "the degerler parameter"
 - An answer of the AI provider wrapped in a markdown code block is parsed: one function extracts the
   JSON for the decomposition, the analysis and the estimation (`internal/ai/response_cleaner.go`)
+- `gorev mcp create-task` and `gorev mcp list-tasks` could not do what they promised. The first
+  passed its values under names no field of a template carries, so every call answered that
+  the required fields were missing; the second passed its flags under the names of an older
+  schema, so none had an effect. Both call their tool with the names of its schema now, and
+  `create-task` takes every other field of a template as `--value name=value`; its `--project`
+  flag is gone, the task goes to the active project
+- `/api/health` answered `v0.16.1` whatever the build was. It names the version `gorev version`
+  prints
+- `gorev_listele` answered a status its schema does not offer with an empty list, as if the
+  workspace had none, and `create_subtask` stored any text as the priority of the subtask.
+  Both refuse a value outside their schema, the way a sort order or a quick filter is refused,
+  and nothing is listed or stored
+- The queries of the task hierarchy never returned on a circle in the `parent_id` links. The
+  tools refuse to write one, but a file imported with its IDs kept can; the detail, the
+  hierarchy and every move of such a task hung from then on. The queries stop once no new row
+  is found
+- `gorev_suggestions` counted the days to a due date in fractions of 24 hours: a task due today
+  was reported "0 days overdue" from midnight on, and a task due in three days was a deadline
+  risk only in the later hours of the day. The suggestions count whole days by date, the way
+  the task list does
+- A command of `gorev mcp` answered an error of its tool with the exit code 0. It exits with 1
+  and prints the message of the tool; `mcp call --json` still prints the whole answer
+- `GOREV_API_PORT` was overridden by the default of the flag and mattered for the proxy in the
+  remote mode only. It names the port of `serve` and of `daemon` now, unless a flag does
+- No answer carries the text of the database any more. A tool which could not find a task
+  answered `task not found: sql: no rows in result set`, and the hierarchy of a task the bare
+  text. Every tool and every route answers `task not found: <ID as given>`; a REST route
+  answers 404 for it, 400 for a start two tasks share and 500 when the lookup fails for
+  another reason. The subtasks and the dependencies of a task that is not there were an empty
+  list, a move under a parent that is not there a 500, and the file watch tools worked on a
+  task that is not there
+- `gorev_sil` asked for `'onay'`, a parameter no schema declares, when the confirmation was
+  missing. The message names `confirm`
+- A task created from a template could change from one call to the next: the values replaced
+  the placeholders of the title and of the description one field after the other, in the order
+  of a map, so a value which holds the placeholder of another field was expanded in one run
+  and written as it is in the next. The values go in place in one pass
+- `gorev_context` with `action=summary` never listed a blocker, and the query of the AI
+  context for blocked tasks answered none: both read a count of the links which the query of
+  the tasks leaves at zero. A task which a link that is not completed holds back is a blocker
+- `proje_gorevleri` wrote `(61-60 / 60)` for a page beyond the last task, listed every
+  completed task on a page that ended before the completed ones whatever the limit, repeated
+  the tasks of its second group on a page that started in it, and left the cancelled tasks
+  out. The pages hold each task of the project once, in the order `devam_ediyor`, `beklemede`,
+  `tamamlandi`, `iptal`, and a page beyond the last answers as `gorev_listele` does
+- The action a suggestion of `gorev_suggestions` tells the assistant to take named the
+  parameters of an older schema, `durum` and `kategori`, which the tools do not read. It
+  names `id`, `status` and `category`
 
 ### Tests
 
+- A task read by the start of its ID made SQLite go through every row of the table: a test pins
+  that the query searches the index of the IDs
 - `TestMCPHandlers_TaskDependencies` accepted a refusal to start a task that waits and the absence
   of one alike. It makes a task wait for two tasks now and checks every step
 - The docker, local and automatic modes of `gorev mcp-proxy` are tested with scripts in place of
   `docker-compose` and of the server binary, so that nothing is started
+- `internal/daemon` had no test: the lock file and the health check are tested in both
+  languages, and every wrapped cause is still reached with `errors.Is` and `errors.As`.
+  `useTempHome`, the loop over the two languages and the check of a wrapped cause are helpers
+  of `internal/testing` now (`UseTempHome`, `InTheLanguages`, `CauseOf`)
+- `TestCircularDependencyPrevention` created its chain of tasks from a template the workspace
+  does not have and named the parameters of its moves the way the dispatcher does not read, so
+  every call failed on a missing parameter and its five cases asserted nothing. It runs through
+  `gorev_hierarchy` now and checks that a refused move leaves the task where it was;
+  `TestGorevDetay_EdgeCases` has real tasks, with their tags and their link
+- `TestTheToolsNameATaskByAShortID`, `TestTheRoutesNameATaskByAShortID`,
+  `TestAShortIDTwoTasksShareIsTheMistakeOfTheCaller` and `TestAStartThatNamesNoTaskIsNotFound`
+  run over every tool and every route which takes the ID of a task, on a shared fixture of
+  `internal/testing`
+- Eight tests created their tasks from templates that do not exist, three IDs that name no
+  template of a production package, and passed because they ignored the refusal. They create
+  real tasks now, and the three IDs are gone
+- The tests of the summary and of the blocked query gave the count of the links by filling a
+  field of a task of the mock, which hid the defect. They give the links through the data
+  layer, and the hand-written mock counts the links the way the server does
+- `TestHierarchyQueriesEndOnACircleInTheTable`, `TestDeadlineSuggestionsCountCalendarDays`,
+  `TestTemplateValuesGoInPlaceOnce`, `TestProjeGorevleriPagesHoldEachTaskOnce`,
+  `TestSuggestedActionsNameTheParametersOfTheirTool` and
+  `TestTemplatedenGorevOlusturGivesAnOptionalFieldItsDefault` each fail on the code they were
+  written for
 
 ## [v0.18.0] - 2026-12-18
 

@@ -37,7 +37,7 @@ repository. Compatible with Claude Code, VS Code with MCP extension, Windsurf, C
 - **Template Enforcement**: All tasks MUST use templates (v0.10.0+)
 - **Domain Terms**: Turkish domain terminology must be preserved
 - **i18n Compliance**: Use `i18n.T()` for all user-facing strings
-- **Test Coverage**: All new code comes with tests. The server is at 61.6% of its statements
+- **Test Coverage**: All new code comes with tests. The server is at 70.1% of its statements
   (`make test-coverage`; goal 80%+). The extension has no coverage report: its suite runs
   inside the extension host, where no collector is attached
 - **Atomic Tasks**: Even atomic tasks must be comprehensive
@@ -94,7 +94,7 @@ git commit -m "feat: your message"
    descriptions). A new key goes into all four files in `internal/i18n/locales/` (Turkish
    and English, nested and flat)
 5. **Rule 15 Compliance**: NO workarounds, NO technical debt, NO quick fixes
-6. **Test Coverage**: All new code must have tests (the server is at 61.6% of its statements,
+6. **Test Coverage**: All new code must have tests (the server is at 70.1% of its statements,
    goal 80%+; the extension has no coverage report)
 
 **Commit Message Format:**
@@ -172,7 +172,7 @@ make build-all                         # Cross-platform builds (Linux/macOS/Wind
 ```bash
 # Run all tests
 make test                              # Root: runs both server and extension tests
-cd gorev-mcpserver && make test        # Server tests only (61.6% of the statements)
+cd gorev-mcpserver && make test        # Server tests only (70.1% of the statements)
 cd gorev-vscode && npm test            # Extension tests (no coverage report)
 
 # Specific test commands

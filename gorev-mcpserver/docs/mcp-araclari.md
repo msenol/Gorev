@@ -3,7 +3,7 @@
 Kayıt defterinin (registry) kaydettiği **27 MCP aracı** için eksiksiz referans: 11 temel, 7 birleşik, 4 dosya izleme
 ve 5 özel araç.
 
-**Son Güncelleme:** 18 Aralık 2026 | **Sürüm:** v0.18.0
+**Son Güncelleme:** 19 Aralık 2026 | **Sürüm:** v0.18.0
 
 Kayıt defteri (`internal/mcp/tool_registry.go`) her aracın şemasını tanımlar. Bu referans, İngilizce referansın
 ([`docs/api/MCP_TOOLS_REFERENCE.md`](../../docs/api/MCP_TOOLS_REFERENCE.md)) Türkçe karşılığıdır: parametreleri
@@ -1240,6 +1240,24 @@ endpoint'i `ws://localhost:5082/ws` deneyseldir: görev güncellemelerini canlı
 ---
 
 ## 📊 Sürüm Geçmişi
+
+### Sonraki sürüm (19 Aralık 2026) - Görev, ID'sinin başlangıcıyla adlandırılır
+
+- **Görev ID'leri**: görevin ID'sini alan bir araç, görevin tam ID'sini ya da ilk 8 ve daha fazla
+  karakterini, tek bir görev başlıyorsa, alır; birden çok görevin başlangıcı olan bir ID o görevleri
+  adlandırarak reddedilir, olmayan bir görev ise verildiği gibi ID'siyle yanıtlanır
+- **proje_gorevleri**: projenin iptal edilmiş görevlerini de listeler, son görevden sonraki bir sayfa
+  "Daha fazla görev yok" yanıtını verir
+- **gorev_sil**: eksik onayın iletisi `confirm` adını anar
+- **templateden_gorev_olustur**: zorunlu bir alan, varsayılanı olsa da verilir
+- **gorev_guncelle**: durum ve öncelik şemanın geçerli değerleriyle kontrol edilir; çağrı, görevi
+  güncellemeden önce yalnız ID'sini okur
+- **Çağıranın hatası**: çağıranın yanlış yaptığı bir şey, tamamlanmamış bir görevi bekleyen görevin
+  başlatılması, alt görevleri tamamlanmamış görevin tamamlanması, daire kapatacak bir taşıma ya da
+  üç öncelikten dışarıda bir öncelik, işlem başarısız iletisiyle değil yalnız kendi iletisiyle
+  yanıtlanır
+- **gorev_detay**: bağlantıların sayıları bir kez okunan bağlantılardan gelir; **proje_gorevleri**:
+  bir sayfa, durum gruplarına göre sıralanan görevler üzerinden tek geçişte yazılır
 
 ### v0.18.0 (18 Aralık 2026) - Belgeler kayıt defterini izler
 

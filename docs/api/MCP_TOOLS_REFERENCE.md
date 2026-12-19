@@ -2,7 +2,7 @@
 
 Complete reference for the **27 MCP tools** the registry registers: 11 core, 7 unified, 4 file watcher and 5 special.
 
-**Last Updated**: December 18, 2026
+**Last Updated**: December 19, 2026
 
 The registry (`gorev-mcpserver/internal/mcp/tool_registry.go`) defines the schema of every tool. This reference
 names the parameters the way the schemas do, with the values of their enums. A test,
@@ -165,7 +165,8 @@ The call records that the task was viewed, for the AI context (see `gorev_contex
 - `status` (optional): New status (beklemede|devam_ediyor|tamamlandi|iptal)
 - `priority` (optional): New priority (dusuk|orta|yuksek)
 
-**Note**: At least one of `status` or `priority` must be provided. A status that is given but empty is refused.
+**Note**: At least one of `status` or `priority` must be provided. A status that is given but empty is refused
+with the message of a value outside the enum.
 
 **Validation**:
 
@@ -1138,6 +1139,23 @@ Reasoning: The form has three endpoints to adapt and a test suite to update.
 
 ## 📊 Version History
 
+### Unreleased (December 19, 2026) - A Task Is Named by the Start of Its ID
+
+- **Task IDs**: a tool which takes the ID of a task takes its full ID or the first 8 or more
+  characters of it when exactly one task has them; a start which names more than one task is
+  refused, naming them, and a task which is not there is answered by the ID as it was given
+- **proje_gorevleri**: lists the cancelled tasks of the project too, and a page beyond the last
+  task answers "No more tasks available"
+- **gorev_sil**: the message of a missing confirmation names `confirm`
+- **templateden_gorev_olustur**: a required field is given even when it has a default
+- **gorev_guncelle**: a status and a priority are checked by the validators of the schema, and the
+  call reads the ID of the task alone before it updates
+- **A mistake of the caller**: what the caller gets wrong, a start over a task that is not
+  completed, a completion over subtasks, a move that would close a circle or a priority outside
+  the three, is answered with its message alone, in place of a failure of the operation around it
+- **gorev_detay**: the counts of the links come from the links it reads once; **proje_gorevleri**:
+  a page is written in one pass over the tasks, ordered by the groups of their status
+
 ### v0.18.0 (December 18, 2026) - The Documents Follow the Registry
 
 - **gorev_ai**: one tool with eight actions, the 27th tool
@@ -1180,4 +1198,5 @@ Reasoning: The form has three endpoints to adapt and a test suite to update.
 
 ---
 
-**Note**: This documentation reflects the v0.18.0 implementation, checked against the registry and the handlers.
+**Note**: This documentation reflects v0.18.0 and the unreleased changes of its Version History, checked against
+the registry and the handlers.
