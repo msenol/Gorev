@@ -55,47 +55,6 @@ func (iy *IsYonetici) VeriYonetici() VeriYoneticiInterface {
 	return iy.veriYonetici
 }
 
-func (iy *IsYonetici) GorevOlustur(ctx context.Context, baslik, aciklama, oncelik, projeID, sonTarihStr string, etiketIsimleri []string) (*Gorev, error) {
-	var sonTarih *time.Time
-	if sonTarihStr != "" {
-		t, err := time.Parse("2006-01-02", sonTarihStr)
-		if err != nil {
-			return nil, invalidInput(ctx, "error.invalidDateFormat", map[string]interface{}{"Error": err})
-		}
-		sonTarih = &t
-	}
-
-	gorev := &Gorev{
-		ID:          uuid.New().String(),
-		Title:       baslik,
-		Description: aciklama,
-		Priority:    oncelik,
-		Status:      constants.TaskStatusPending,
-		ProjeID:     projeID,
-		WorkspaceID: iy.workspaceID, // Set workspace ID for centralized mode
-		CreatedAt:   time.Now(),
-		UpdatedAt:   time.Now(),
-		DueDate:     sonTarih,
-	}
-
-	if err := iy.veriYonetici.GorevKaydet(ctx, gorev); err != nil {
-		return nil, errors.New(i18n.TSaveFailed(i18n.FromContext(ctx), "task", err))
-	}
-
-	if len(etiketIsimleri) > 0 {
-		etiketler, err := iy.veriYonetici.EtiketleriGetirVeyaOlustur(ctx, etiketIsimleri)
-		if err != nil {
-			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.tagsProcessFailed", map[string]interface{}{"Error": err}))
-		}
-		if err := iy.veriYonetici.GorevEtiketleriniAyarla(ctx, gorev.ID, etiketler); err != nil {
-			return nil, errors.New(i18n.TSetFailed(i18n.FromContext(ctx), "task_tags", err))
-		}
-		gorev.Tags = etiketler
-	}
-
-	return gorev, nil
-}
-
 // bagimlilikSayilariniIsaretle fills the three counts of links of every task with three
 // queries: the tasks it waits for, how many of them are not completed, and the tasks
 // waiting for it. Only the links that hold a task back are counted. A count that fails

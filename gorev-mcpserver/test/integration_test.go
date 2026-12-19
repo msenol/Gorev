@@ -127,7 +127,7 @@ func TestGorevDurumGuncelle(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 	// Önce bir görev oluştur
-	gorevObj, err := isYonetici.GorevOlustur(context.Background(), "Durum test görevi", "", "orta", "", "", nil)
+	gorevObj, err := testinghelpers.StoreTask(context.Background(), isYonetici, "Durum test görevi", "", "orta", "", "", nil)
 	require.NoError(t, err)
 
 	// Update status
@@ -186,10 +186,10 @@ func TestOzetGoster(t *testing.T) {
 	_, err := isYonetici.ProjeOlustur(context.Background(), "Proje 1", "")
 	require.NoError(t, err)
 
-	_, err = isYonetici.GorevOlustur(context.Background(), "Görev 1", "", "yuksek", "", "", nil)
+	_, err = testinghelpers.StoreTask(context.Background(), isYonetici, "Görev 1", "", "yuksek", "", "", nil)
 	require.NoError(t, err)
 
-	gorev2, err := isYonetici.GorevOlustur(context.Background(), "Görev 2", "", "orta", "", "", nil)
+	gorev2, err := testinghelpers.StoreTask(context.Background(), isYonetici, "Görev 2", "", "orta", "", "", nil)
 	require.NoError(t, err)
 
 	err = isYonetici.GorevDurumGuncelle(context.Background(), gorev2.ID, "tamamlandi")
@@ -296,10 +296,10 @@ func TestGorevDetay(t *testing.T) {
 	proje, err := isYonetici.ProjeOlustur(context.Background(), "Test Projesi", "Proje açıklaması")
 	require.NoError(t, err)
 
-	gorev1, err := isYonetici.GorevOlustur(context.Background(), "Detaylı Test Görevi", "## Açıklama\n\nBu bir **markdown** açıklamadır.", "yuksek", proje.ID, "2025-12-31", []string{"bug", "acil"})
+	gorev1, err := testinghelpers.StoreTask(context.Background(), isYonetici, "Detaylı Test Görevi", "## Açıklama\n\nBu bir **markdown** açıklamadır.", "yuksek", proje.ID, "2025-12-31", []string{"bug", "acil"})
 	require.NoError(t, err)
 
-	gorev2, err := isYonetici.GorevOlustur(context.Background(), "Bağlı Görev", "", "orta", proje.ID, "", nil)
+	gorev2, err := testinghelpers.StoreTask(context.Background(), isYonetici, "Bağlı Görev", "", "orta", proje.ID, "", nil)
 	require.NoError(t, err)
 
 	// Bağımlılık ekle (gorev1 önce tamamlanmalı, sonra gorev2 başlayabilir)
@@ -338,7 +338,7 @@ func TestGorevDuzenle(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 	// Test görevi oluştur
-	gorevObj, err := isYonetici.GorevOlustur(context.Background(), "Eski Başlık", "Eski açıklama", "orta", "", "", nil)
+	gorevObj, err := testinghelpers.StoreTask(context.Background(), isYonetici, "Eski Başlık", "Eski açıklama", "orta", "", "", nil)
 	require.NoError(t, err)
 
 	// Başlık ve açıklama güncelle
@@ -374,7 +374,7 @@ func TestGorevSil(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 	// Test görevi oluştur
-	gorevObj, err := isYonetici.GorevOlustur(context.Background(), "Silinecek Görev", "", "orta", "", "", nil)
+	gorevObj, err := testinghelpers.StoreTask(context.Background(), isYonetici, "Silinecek Görev", "", "orta", "", "", nil)
 	require.NoError(t, err)
 
 	// Delete attempt without confirmation
@@ -428,12 +428,12 @@ func TestProjeListele(t *testing.T) {
 	require.NoError(t, err)
 
 	// Proje 1'e görevler ekle
-	gorev1, err := isYonetici.GorevOlustur(context.Background(), "Görev 1", "", "yuksek", "", "", nil)
+	gorev1, err := testinghelpers.StoreTask(context.Background(), isYonetici, "Görev 1", "", "yuksek", "", "", nil)
 	require.NoError(t, err)
 	_, err = isYonetici.GorevDuzenle(context.Background(), gorev1.ID, "", "", "", proje1.ID, "", false, false, false, true, false)
 	require.NoError(t, err)
 
-	gorev2, err := isYonetici.GorevOlustur(context.Background(), "Görev 2", "", "orta", "", "", nil)
+	gorev2, err := testinghelpers.StoreTask(context.Background(), isYonetici, "Görev 2", "", "orta", "", "", nil)
 	require.NoError(t, err)
 	_, err = isYonetici.GorevDuzenle(context.Background(), gorev2.ID, "", "", "", proje1.ID, "", false, false, false, true, false)
 	require.NoError(t, err)
@@ -466,19 +466,19 @@ func TestProjeGorevleri(t *testing.T) {
 	require.NoError(t, err)
 
 	// Farklı durumlarda görevler oluştur
-	gorev1, err := isYonetici.GorevOlustur(context.Background(), "Devam Eden Görev", "Açıklama 1", "yuksek", "", "", nil)
+	gorev1, err := testinghelpers.StoreTask(context.Background(), isYonetici, "Devam Eden Görev", "Açıklama 1", "yuksek", "", "", nil)
 	require.NoError(t, err)
 	_, err = isYonetici.GorevDuzenle(context.Background(), gorev1.ID, "", "", "", proje.ID, "", false, false, false, true, false)
 	require.NoError(t, err)
 	err = isYonetici.GorevDurumGuncelle(context.Background(), gorev1.ID, "devam_ediyor")
 	require.NoError(t, err)
 
-	gorev2, err := isYonetici.GorevOlustur(context.Background(), "Bekleyen Görev", "Açıklama 2", "orta", "", "", nil)
+	gorev2, err := testinghelpers.StoreTask(context.Background(), isYonetici, "Bekleyen Görev", "Açıklama 2", "orta", "", "", nil)
 	require.NoError(t, err)
 	_, err = isYonetici.GorevDuzenle(context.Background(), gorev2.ID, "", "", "", proje.ID, "", false, false, false, true, false)
 	require.NoError(t, err)
 
-	gorev3, err := isYonetici.GorevOlustur(context.Background(), "Tamamlanan Görev", "", "dusuk", "", "", nil)
+	gorev3, err := testinghelpers.StoreTask(context.Background(), isYonetici, "Tamamlanan Görev", "", "dusuk", "", "", nil)
 	require.NoError(t, err)
 	_, err = isYonetici.GorevDuzenle(context.Background(), gorev3.ID, "", "", "", proje.ID, "", false, false, false, true, false)
 	require.NoError(t, err)
@@ -514,9 +514,9 @@ func TestGorevBagimlilikEkle(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 	// İki test görevi oluştur
-	gorev1, err := isYonetici.GorevOlustur(context.Background(), "Kaynak Görev", "", "orta", "", "", nil)
+	gorev1, err := testinghelpers.StoreTask(context.Background(), isYonetici, "Kaynak Görev", "", "orta", "", "", nil)
 	require.NoError(t, err)
-	gorev2, err := isYonetici.GorevOlustur(context.Background(), "Hedef Görev", "", "yuksek", "", "", nil)
+	gorev2, err := testinghelpers.StoreTask(context.Background(), isYonetici, "Hedef Görev", "", "yuksek", "", "", nil)
 	require.NoError(t, err)
 
 	// Bağımlılık ekle

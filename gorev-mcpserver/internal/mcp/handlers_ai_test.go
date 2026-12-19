@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/msenol/gorev/internal/constants"
+	testinghelpers "github.com/msenol/gorev/internal/testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -22,7 +23,7 @@ func TestGorevSetActive(t *testing.T) {
 
 	// Create a test task
 	proje, _ := h.isYonetici.ProjeOlustur(context.Background(), constants.TestProjectNameEN, constants.TestProjectDescriptionEN)
-	gorevTest, _ := h.isYonetici.GorevOlustur(context.Background(), constants.TestTaskTitleEN, constants.TestTaskDescriptionEN, constants.PriorityHigh, proje.ID, "", nil)
+	gorevTest, _ := testinghelpers.StoreTask(context.Background(), h.isYonetici, constants.TestTaskTitleEN, constants.TestTaskDescriptionEN, constants.PriorityHigh, proje.ID, "", nil)
 
 	tests := []struct {
 		name        string
@@ -77,7 +78,7 @@ func TestGorevGetActive(t *testing.T) {
 	t.Run("Get active task when one exists", func(t *testing.T) {
 		// Create and set active task
 		proje, _ := h.isYonetici.ProjeOlustur(context.Background(), constants.TestProjectNameEN, constants.TestProjectDescriptionEN)
-		gorevTest, _ := h.isYonetici.GorevOlustur(context.Background(), constants.TestTaskActive, constants.TestTaskDescriptionEN, constants.PriorityHigh, proje.ID, "", nil)
+		gorevTest, _ := testinghelpers.StoreTask(context.Background(), h.isYonetici, constants.TestTaskActive, constants.TestTaskDescriptionEN, constants.PriorityHigh, proje.ID, "", nil)
 		_, _ = h.GorevSetActive(map[string]interface{}{"task_id": gorevTest.ID})
 
 		result, _ := h.GorevGetActive(map[string]interface{}{})
@@ -157,8 +158,8 @@ func TestGorevContextSummary(t *testing.T) {
 
 	// Create test data
 	proje, _ := h.isYonetici.ProjeOlustur(context.Background(), constants.TestProjectNameEN, constants.TestProjectDescriptionEN)
-	_, _ = h.isYonetici.GorevOlustur(context.Background(), constants.TestTaskHighPriority, constants.TestTaskDescriptionEN, constants.PriorityHigh, proje.ID, "", nil)
-	_, _ = h.isYonetici.GorevOlustur(context.Background(), constants.TestTaskNormal, constants.TestTaskDescriptionEN, constants.PriorityMedium, proje.ID, "", nil)
+	_, _ = testinghelpers.StoreTask(context.Background(), h.isYonetici, constants.TestTaskHighPriority, constants.TestTaskDescriptionEN, constants.PriorityHigh, proje.ID, "", nil)
+	_, _ = testinghelpers.StoreTask(context.Background(), h.isYonetici, constants.TestTaskNormal, constants.TestTaskDescriptionEN, constants.PriorityMedium, proje.ID, "", nil)
 
 	result, _ := h.GorevContextSummary(map[string]interface{}{})
 
@@ -177,8 +178,8 @@ func TestGorevBatchUpdate(t *testing.T) {
 
 	// Create test tasks
 	proje, _ := h.isYonetici.ProjeOlustur(context.Background(), constants.TestProjectNameEN, constants.TestProjectDescriptionEN)
-	task1, _ := h.isYonetici.GorevOlustur(context.Background(), constants.TestTaskOne, constants.TestTaskDescriptionEN, constants.PriorityHigh, proje.ID, "", nil)
-	task2, _ := h.isYonetici.GorevOlustur(context.Background(), constants.TestTaskTwo, constants.TestTaskDescriptionEN, constants.PriorityMedium, proje.ID, "", nil)
+	task1, _ := testinghelpers.StoreTask(context.Background(), h.isYonetici, constants.TestTaskOne, constants.TestTaskDescriptionEN, constants.PriorityHigh, proje.ID, "", nil)
+	task2, _ := testinghelpers.StoreTask(context.Background(), h.isYonetici, constants.TestTaskTwo, constants.TestTaskDescriptionEN, constants.PriorityMedium, proje.ID, "", nil)
 
 	tests := []struct {
 		name           string
@@ -275,11 +276,11 @@ func TestGorevNLPQuery(t *testing.T) {
 
 	// Create test tasks
 	proje, _ := h.isYonetici.ProjeOlustur(context.Background(), constants.TestProjectNameEN, constants.TestProjectDescriptionEN)
-	_, err := h.isYonetici.GorevOlustur(context.Background(), "Yüksek Öncelikli Görev", "Acil", "yuksek", proje.ID, "", []string{"bug"})
+	_, err := testinghelpers.StoreTask(context.Background(), h.isYonetici, "Yüksek Öncelikli Görev", "Acil", "yuksek", proje.ID, "", []string{"bug"})
 	require.NoError(t, err)
-	_, err = h.isYonetici.GorevOlustur(context.Background(), "Normal Görev", "Normal açıklama", "orta", proje.ID, "", []string{"feature"})
+	_, err = testinghelpers.StoreTask(context.Background(), h.isYonetici, "Normal Görev", "Normal açıklama", "orta", proje.ID, "", []string{"feature"})
 	require.NoError(t, err)
-	_, err = h.isYonetici.GorevOlustur(context.Background(), "Test Görevi", "Test için", "dusuk", proje.ID, "", nil)
+	_, err = testinghelpers.StoreTask(context.Background(), h.isYonetici, "Test Görevi", "Test için", "dusuk", proje.ID, "", nil)
 	require.NoError(t, err)
 
 	tests := []struct {
@@ -363,7 +364,7 @@ func TestAutoStateTransition(t *testing.T) {
 
 	// Create a task in pending state
 	proje, _ := h.isYonetici.ProjeOlustur(context.Background(), constants.TestProjectNameEN, constants.TestProjectDescriptionEN)
-	gorevTest, _ := h.isYonetici.GorevOlustur(context.Background(), constants.TestTaskTitleEN, constants.TestTaskDescriptionEN, constants.PriorityHigh, proje.ID, "", nil)
+	gorevTest, _ := testinghelpers.StoreTask(context.Background(), h.isYonetici, constants.TestTaskTitleEN, constants.TestTaskDescriptionEN, constants.PriorityHigh, proje.ID, "", nil)
 
 	// Verify initial state
 	gorev, _ := h.isYonetici.GorevGetir(context.Background(), gorevTest.ID)

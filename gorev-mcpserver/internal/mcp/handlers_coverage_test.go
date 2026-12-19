@@ -11,6 +11,7 @@ import (
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
+	testinghelpers "github.com/msenol/gorev/internal/testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -1401,7 +1402,7 @@ func TestGorevBagimlilikEkle_RefusesATypeTheServerDoesNotKnow(t *testing.T) {
 	ctx := context.Background()
 	var taskIDs [3]string
 	for i, title := range []string{"Task 1", "Task 2", "Task 3"} {
-		created, err := handlers.isYonetici.GorevOlustur(ctx, title, "", constants.PriorityMedium, "", "", nil)
+		created, err := testinghelpers.StoreTask(ctx, handlers.isYonetici, title, "", constants.PriorityMedium, "", "", nil)
 		require.NoError(t, err)
 		taskIDs[i] = created.ID
 	}

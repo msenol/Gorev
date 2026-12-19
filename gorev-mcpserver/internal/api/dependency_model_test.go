@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/msenol/gorev/internal/constants"
+	testinghelpers "github.com/msenol/gorev/internal/testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -22,7 +23,7 @@ func TestAddDependencyFollowsTheModel(t *testing.T) {
 
 	var ids []string
 	for _, title := range []string{"Önce yapılacak", "Bekleyen", "Son"} {
-		created, err := server.isYonetici.GorevOlustur(ctx, title, "", "orta", "", "", nil)
+		created, err := testinghelpers.StoreTask(ctx, server.isYonetici, title, "", "orta", "", "", nil)
 		require.NoError(t, err)
 		ids = append(ids, created.ID)
 	}
@@ -70,9 +71,9 @@ func TestAddDependencyRefusesATypeTheServerDoesNotKnow(t *testing.T) {
 	server, _, _ := setupMissingCoverageTestServer(t)
 	ctx := context.Background()
 
-	doneFirst, err := server.isYonetici.GorevOlustur(ctx, "Önce yapılacak", "", "orta", "", "", nil)
+	doneFirst, err := testinghelpers.StoreTask(ctx, server.isYonetici, "Önce yapılacak", "", "orta", "", "", nil)
 	require.NoError(t, err)
-	waiting, err := server.isYonetici.GorevOlustur(ctx, "Bekleyen", "", "orta", "", "", nil)
+	waiting, err := testinghelpers.StoreTask(ctx, server.isYonetici, "Bekleyen", "", "orta", "", "", nil)
 	require.NoError(t, err)
 
 	status, reply := callAPIInLanguage(t, server, "en", http.MethodPost, "/api/v1/tasks/"+waiting.ID+"/dependencies",

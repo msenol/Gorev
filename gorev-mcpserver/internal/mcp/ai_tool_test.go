@@ -6,6 +6,7 @@ import (
 
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/i18n"
+	testinghelpers "github.com/msenol/gorev/internal/testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -31,7 +32,7 @@ func TestAIToolAnswersInTheProcessLanguage(t *testing.T) {
 
 	proje, err := h.isYonetici.ProjeOlustur(ctx, "AI Projesi", "")
 	require.NoError(t, err)
-	gorev, err := h.isYonetici.GorevOlustur(ctx, "Fix the login button", "Users cannot sign in", constants.PriorityMedium, proje.ID, "", nil)
+	gorev, err := testinghelpers.StoreTask(ctx, h.isYonetici, "Fix the login button", "Users cannot sign in", constants.PriorityMedium, proje.ID, "", nil)
 	require.NoError(t, err)
 	unknown := "00000000-0000-0000-0000-000000000000"
 

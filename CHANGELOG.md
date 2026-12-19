@@ -89,6 +89,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Six more documents that the readmes present as current guides describe the server of today:
   both API references, the MCP configuration examples, the AI context guide, the search guide
   and the interactive demos. The documentation index lists every reference with its language
+- `IsYonetici.GorevOlustur` had no caller left outside the tests, and nothing used the eight
+  exports of `internal/config/shared_config.go`. Both are gone: a test which needs a task and
+  does not test how one is made from a template stores it through `testinghelpers.StoreTask`
 
 ### Fixed
 
