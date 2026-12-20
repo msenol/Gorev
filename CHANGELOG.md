@@ -97,6 +97,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `IsYonetici.GorevGuncelle` writes the fields of a change in one update, with the rules of a
   change of status; `GorevDurumGuncelle` goes through it. The REST API sends the fields of its
   request through it
+- A tool of the MCP server and a route of the REST API read a task once to change it:
+  `IsYonetici.GorevGuncelle` takes the task its caller has read
+- One rule decides whether a task may start wherever a status is written, and one function parses
+  a date for the fields of a template, for the edit of a task and for a subtask
 
 ### Fixed
 
@@ -198,6 +202,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A task card of the Web UI said nothing when the server refused to delete a task under its
   subtasks or to change its status. It shows the message of the server now, and a test of the
   Playwright suite pins it
+- The Web UI says what the server refused for every change, the creation of a task included. Only
+  a task card did, so a task which was not created from a template vanished without a word
+- `gorev_context`: the summary counts a task moved under another one as updated, and an update of
+  `gorev_bulk` which completes the tasks as completed. Neither counted as it should
 
 ### Tests
 
@@ -246,6 +254,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `TestAnInteractionCountsInTheSummaryOfTheSession` fail on the code they were written for
 - The fixtures of the Playwright suites give a select field one of its options, as the REST
   API requires since the rules of the fields of a template hold in the data layer
+- The tests of the migrations and of the links share their setup, and the end-to-end tests share
+  the values they give to the required fields of a template
 
 ## [v0.18.0] - 2026-12-18
 

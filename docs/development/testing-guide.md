@@ -180,7 +180,7 @@ go test -race -timeout 30m ./...
 
 # Generate coverage report
 make test-coverage
-# Current coverage: 70.8% of the statements of the module (2026-12-19)
+# Current coverage: 70.7% of the statements of the module (2026-12-20)
 ```
 
 ### Integration Tests
