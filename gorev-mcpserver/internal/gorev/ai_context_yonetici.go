@@ -236,7 +236,12 @@ func (acy *AIContextYonetici) RecordTaskView(ctx context.Context, taskID string)
 		return err
 	}
 
-	return acy.goruntulemeyiTamamla(ctx, gorev.ID)
+	// The view notes the time of the last interaction and puts the task in front of the
+	// recent ones
+	if err := acy.updateLastInteraction(ctx, gorev.ID); err != nil {
+		return err
+	}
+	return acy.addToRecentTasks(ctx, gorev.ID)
 }
 
 // beklemedeOlanGoreviBaslat moves a task which is pending to in progress and records the
@@ -266,17 +271,6 @@ func (acy *AIContextYonetici) beklemedeOlanGoreviBaslat(ctx context.Context, gor
 		"from":              constants.TaskStatusPending,
 		"to":                constants.TaskStatusInProgress,
 	})
-}
-
-// goruntulemeyiTamamla notes the time of the view and puts the task in front of the recent ones
-func (acy *AIContextYonetici) goruntulemeyiTamamla(ctx context.Context, taskID string) error {
-	// Update last AI interaction time
-	if err := acy.updateLastInteraction(ctx, taskID); err != nil {
-		return err
-	}
-
-	// Add task to recent tasks
-	return acy.addToRecentTasks(ctx, taskID)
 }
 
 // oturumEylemi names what an interaction did to a task, for the summary of a session

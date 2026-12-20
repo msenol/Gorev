@@ -314,7 +314,7 @@ func (bp *BatchProcessor) BulkStatusTransition(ctx context.Context, request Bulk
 
 		// Check dependencies if required
 		if request.CheckDependencies && request.NewStatus == constants.TaskStatusInProgress {
-			canStart, err := bp.checkDependenciesCompleted(ctx, task.ID)
+			bekleyenler, err := tamamlanmamisBekleyenler(ctx, bp.veriYonetici, task.ID)
 			if err != nil {
 				result.Failed = append(result.Failed, BatchUpdateError{
 					TaskID: taskID,
@@ -322,7 +322,7 @@ func (bp *BatchProcessor) BulkStatusTransition(ctx context.Context, request Bulk
 				})
 				continue
 			}
-			if !canStart {
+			if len(bekleyenler) > 0 {
 				result.Failed = append(result.Failed, BatchUpdateError{
 					TaskID: taskID,
 					Error:  "task has incomplete dependencies",
@@ -652,19 +652,4 @@ func (bp *BatchProcessor) validateStatusTransition(from, to string) bool {
 		}
 	}
 	return false
-}
-
-func (bp *BatchProcessor) checkDependenciesCompleted(ctx context.Context, taskID string) (bool, error) {
-	dependencies, err := bp.veriYonetici.GorevBagimlilikGetir(ctx, taskID)
-	if err != nil {
-		return false, err
-	}
-
-	for _, dep := range dependencies {
-		if dep.Status != constants.TaskStatusCompleted {
-			return false, nil
-		}
-	}
-
-	return true, nil
 }

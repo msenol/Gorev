@@ -695,10 +695,9 @@ func (h *Handlers) GorevGuncelle(params map[string]interface{}) (*mcp.CallToolRe
 			map[string]interface{}{"Params": "status, priority"})), nil
 	}
 
-	// The task is named as every tool names one, by a full or a short ID, and goes by
-	// its full ID from here on. The tool needs the ID alone before it calls: each of
-	// its updates reads the task itself
-	tamID, err := h.isYonetici.VeriYonetici().GorevTamIDGetir(ctx, id)
+	// The task is named as every tool names one, by a full or a short ID. It is read
+	// once, for its full ID and for the rules of a change of status
+	task, err := h.isYonetici.GorevGetir(ctx, id)
 	if err != nil {
 		return islemHatasi(lang, "fetch", "task", err), nil
 	}
@@ -711,7 +710,7 @@ func (h *Handlers) GorevGuncelle(params map[string]interface{}) (*mcp.CallToolRe
 	if priority != "" {
 		degisiklik["priority"] = priority
 	}
-	if err := h.isYonetici.GorevGuncelle(ctx, tamID, degisiklik); err != nil {
+	if err := h.isYonetici.GorevGuncelle(ctx, task, degisiklik); err != nil {
 		return islemHatasi(lang, "update", "task", err), nil
 	}
 
@@ -719,7 +718,7 @@ func (h *Handlers) GorevGuncelle(params map[string]interface{}) (*mcp.CallToolRe
 	if status == constants.TaskStatusCompleted {
 		eylem = constants.InteractionCompleted
 	}
-	h.etkilesimKaydet(ctx, tamID, eylem)
+	h.etkilesimKaydet(ctx, task.ID, eylem)
 
 	// Build success message
 	var updates []string
@@ -732,7 +731,7 @@ func (h *Handlers) GorevGuncelle(params map[string]interface{}) (*mcp.CallToolRe
 
 	return mcp.NewToolResultText(
 		i18n.T("success.taskUpdatedWithChanges", map[string]interface{}{
-			"ID":      tamID,
+			"ID":      task.ID,
 			"Changes": strings.Join(updates, ", "),
 		}),
 	), nil
@@ -3998,8 +3997,6 @@ func parseQueryFilters(query string) map[string]interface{} {
 	return filters
 }
 
-// recordTaskView records that a task was viewed, for the auto-state management. It is
-// best effort: a failure is logged and must not fail the request.
 // etkilesimKaydet records what a tool did to a task for the summary of the session
 // (gorev_context). A record which cannot be written is not the failure of the tool
 func (h *Handlers) etkilesimKaydet(ctx context.Context, taskID, action string) {
@@ -4011,6 +4008,8 @@ func (h *Handlers) etkilesimKaydet(ctx context.Context, taskID, action string) {
 	}
 }
 
+// recordTaskView records that a task was viewed, for the auto-state management. It is
+// best effort: a failure is logged and must not fail the request.
 func (h *Handlers) recordTaskView(ctx context.Context, taskID string) {
 	if err := h.aiContextYonetici.RecordTaskView(ctx, taskID); err != nil {
 		slog.Warn("Failed to record the view of a task", "taskID", taskID, "error", err)

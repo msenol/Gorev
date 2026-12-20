@@ -618,17 +618,14 @@ func TestBatchProcessor_ValidationFunctions(t *testing.T) {
 		}
 	})
 
-	// Test checkDependenciesCompleted (with mock dependencies)
-	t.Run("checkDependenciesCompleted", func(t *testing.T) {
-		// This would need more complex mocking for dependency management
-		// For now, just test the basic call
-		canStart, err := bp.checkDependenciesCompleted(context.Background(), "task-1")
+	// A task which waits for nothing is held back by nothing (with mock dependencies)
+	t.Run("a task which waits for nothing", func(t *testing.T) {
+		bekleyenler, err := tamamlanmamisBekleyenler(context.Background(), bp.veriYonetici, "task-1")
 		if err != nil {
-			t.Errorf("checkDependenciesCompleted returned error: %v", err)
+			t.Errorf("tamamlanmamisBekleyenler returned error: %v", err)
 		}
-		// With our mock, no dependencies should exist, so should return true
-		if !canStart {
-			t.Error("checkDependenciesCompleted should return true for task with no dependencies")
+		if len(bekleyenler) > 0 {
+			t.Error("a task with no dependencies should wait for nothing")
 		}
 	})
 }

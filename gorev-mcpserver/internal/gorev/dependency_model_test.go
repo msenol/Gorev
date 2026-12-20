@@ -541,7 +541,7 @@ func TestGorevGuncelleWritesAStatusThroughItsRules(t *testing.T) {
 		"priority": constants.PriorityHigh,
 		"title":    "Yeni başlık",
 	}
-	err := alan.iy.GorevGuncelle(ctx, alan.orta.ID, degisiklik)
+	err := alan.iy.GorevGuncelle(ctx, alan.orta, degisiklik)
 	require.True(t, gorev.IsInvalidInput(err), err)
 
 	orta, err := alan.vy.GorevGetir(ctx, alan.orta.ID)
@@ -552,7 +552,7 @@ func TestGorevGuncelleWritesAStatusThroughItsRules(t *testing.T) {
 
 	// The task it waits for completed: one update writes the three fields
 	require.NoError(t, alan.iy.GorevDurumGuncelle(ctx, alan.onceki.ID, constants.TaskStatusCompleted))
-	require.NoError(t, alan.iy.GorevGuncelle(ctx, alan.orta.ID, degisiklik))
+	require.NoError(t, alan.iy.GorevGuncelle(ctx, alan.orta, degisiklik))
 
 	orta, err = alan.vy.GorevGetir(ctx, alan.orta.ID)
 	require.NoError(t, err)
@@ -561,7 +561,7 @@ func TestGorevGuncelleWritesAStatusThroughItsRules(t *testing.T) {
 	assert.Equal(t, "Yeni başlık", orta.Title)
 
 	// Nothing to change is not a mistake
-	assert.NoError(t, alan.iy.GorevGuncelle(ctx, alan.orta.ID, nil))
+	assert.NoError(t, alan.iy.GorevGuncelle(ctx, alan.orta, nil))
 }
 
 // TestAViewDoesNotStartATaskWhichWaits checks that a task which waits for a task that is

@@ -244,9 +244,9 @@ func TestTheFieldsOfATemplateKeepTheirRules(t *testing.T) {
 		}
 	}
 	// The message of a date in another form names the date and the form
-	tarihHatasi := func(deger string) *TemplateValuesError {
+	tarihHatasi := func(deger string) error {
 		_, err := time.Parse(constants.DateFormatISO, deger)
-		return &TemplateValuesError{Message: i18n.TWithLang("en", "error.invalidDateFormat", map[string]interface{}{"Error": err})}
+		return invalidInput(ctx, "error.invalidDateFormat", map[string]interface{}{"Error": err})
 	}
 	tests := []struct {
 		name     string

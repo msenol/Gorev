@@ -108,29 +108,21 @@ func (iy *IsYonetici) GorevListele(ctx context.Context, filters map[string]inter
 	return gorevler, nil
 }
 
-// GorevGuncelle writes the fields of a change in one update. The task is named as every
-// method names one, by a full or a short ID. A status among the fields takes the task
-// through the rules of a change of status, whichever way the change comes in, from a tool
-// of the MCP server or from a route of the REST API
-func (iy *IsYonetici) GorevGuncelle(ctx context.Context, id string, params map[string]interface{}) error {
+// GorevGuncelle writes the fields of a change in one update, for a task the caller has
+// read. A status among the fields takes the task through the rules of a change of status,
+// whichever way the change comes in, from a tool of the MCP server or from a route of the
+// REST API
+func (iy *IsYonetici) GorevGuncelle(ctx context.Context, gorev *Gorev, params map[string]interface{}) error {
 	if len(params) == 0 {
 		return nil // Nothing to change
 	}
 
-	durum, durumVerilmis := params["status"]
-	if durumVerilmis {
-		if err := durumHatasi(ctx, fmt.Sprint(durum)); err != nil {
+	if durum, verilmis := params["status"]; verilmis {
+		durumStr := fmt.Sprint(durum)
+		if err := durumHatasi(ctx, durumStr); err != nil {
 			return err
 		}
-	}
-
-	gorev, err := iy.veriYonetici.GorevGetir(ctx, id)
-	if err != nil {
-		return err
-	}
-
-	if durumVerilmis {
-		if err := iy.durumGecisiniKontrolEt(ctx, gorev, fmt.Sprint(durum)); err != nil {
+		if err := iy.durumGecisiniKontrolEt(ctx, gorev, durumStr); err != nil {
 			return err
 		}
 	}
@@ -139,8 +131,14 @@ func (iy *IsYonetici) GorevGuncelle(ctx context.Context, id string, params map[s
 	return iy.veriYonetici.GorevGuncelle(ctx, gorev.ID, params)
 }
 
+// GorevDurumGuncelle moves a task to a status through GorevGuncelle. The task is named
+// as every method names one, by a full or a short ID
 func (iy *IsYonetici) GorevDurumGuncelle(ctx context.Context, id, durum string) error {
-	return iy.GorevGuncelle(ctx, id, map[string]interface{}{"status": durum})
+	gorev, err := iy.veriYonetici.GorevGetir(ctx, id)
+	if err != nil {
+		return err
+	}
+	return iy.GorevGuncelle(ctx, gorev, map[string]interface{}{"status": durum})
 }
 
 // durumGecisiniKontrolEt reports the mistake of the caller when a task cannot move to the
@@ -237,14 +235,15 @@ func (iy *IsYonetici) GorevDuzenle(ctx context.Context, id, baslik, aciklama, on
 		updateParams["project_id"] = projeID
 	}
 	if sonTarihVar {
-		if sonTarihStr == "" {
+		tarih, err := tarihOku(ctx, sonTarihStr)
+		if err != nil {
+			return nil, err
+		}
+		// An empty text clears the due date
+		if tarih == nil {
 			updateParams["due_date"] = nil
 		} else {
-			tarih, err := time.Parse(constants.DateFormatISO, sonTarihStr)
-			if err != nil {
-				return nil, invalidInput(ctx, "error.invalidDateFormat", map[string]interface{}{"Error": err})
-			}
-			updateParams["due_date"] = tarih
+			updateParams["due_date"] = *tarih
 		}
 	}
 
@@ -556,13 +555,9 @@ func (iy *IsYonetici) AltGorevOlustur(ctx context.Context, parentID, baslik, aci
 		return nil, err
 	}
 
-	var sonTarih *time.Time
-	if sonTarihStr != "" {
-		t, err := time.Parse("2006-01-02", sonTarihStr)
-		if err != nil {
-			return nil, invalidInput(ctx, "error.invalidDateFormat", map[string]interface{}{"Error": err})
-		}
-		sonTarih = &t
+	sonTarih, err := tarihOku(ctx, sonTarihStr)
+	if err != nil {
+		return nil, err
 	}
 
 	gorev := &Gorev{

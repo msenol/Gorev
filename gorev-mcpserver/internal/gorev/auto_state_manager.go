@@ -59,13 +59,13 @@ func (asm *AutoStateManager) AutoTransitionToInProgress(ctx context.Context, tas
 		return nil
 	}
 
-	// Check dependencies before transitioning
-	canStart, err := asm.checkDependenciesCompleted(ctx, taskID)
+	// A task which waits for a task that is not completed does not start
+	bekleyenler, err := tamamlanmamisBekleyenler(ctx, asm.veriYonetici, taskID)
 	if err != nil {
 		return err
 	}
 
-	if !canStart {
+	if len(bekleyenler) > 0 {
 		log.Printf("Task has incomplete dependencies, cannot auto-start: taskID=%s", taskID)
 		return nil
 	}
@@ -274,12 +274,6 @@ func (asm *AutoStateManager) clearInactivityTimer(taskID string) {
 		delete(asm.activeTimers, taskID)
 		log.Printf("Cleared inactivity timer: taskID=%s", taskID)
 	}
-}
-
-// checkDependenciesCompleted says whether every task this one waits for is completed
-func (asm *AutoStateManager) checkDependenciesCompleted(ctx context.Context, taskID string) (bool, error) {
-	bekleyenler, err := tamamlanmamisBekleyenler(ctx, asm.veriYonetici, taskID)
-	return len(bekleyenler) == 0, err
 }
 
 // getSubtasks returns all subtasks for a given parent task

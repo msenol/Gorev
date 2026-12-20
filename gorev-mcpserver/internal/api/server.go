@@ -388,7 +388,7 @@ func (s *APIServer) updateTask(c *fiber.Ctx) error {
 		// A change of status takes the rules of the business layer here, as it does in a
 		// tool of the MCP server: a task does not start while it waits for a task which is
 		// not completed, and does not complete over a subtask which is not
-		if err := iy.GorevGuncelle(ctx, task.ID, params); err != nil {
+		if err := iy.GorevGuncelle(ctx, task, params); err != nil {
 			return fmt.Errorf("failed to update task %s: %w", id, err)
 		}
 	}

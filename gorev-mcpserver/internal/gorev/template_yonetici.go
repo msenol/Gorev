@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -264,9 +263,9 @@ func yerTutucuCiftleri(degerler map[string]string) []string {
 // sablonunDegerleri checks the values of the fields of a template and completes them, and
 // answers a copy of the values. A field which is required has to be given and not blank,
 // and the fields which are missing are reported together. A field of type select takes one
-// of its options, a field of type date a date as YYYY-MM-DD, and so does the due date of
-// the task. A field which is not required takes its default when it is left out. The keys
-// which are not fields of the template, such as project_id, stay as they are
+// of its options and a field of type date a date as YYYY-MM-DD. A field which is not
+// required takes its default when it is left out. The keys which are not fields of the
+// template, such as project_id, stay as they are
 func sablonunDegerleri(ctx context.Context, template *GorevTemplate, degerler map[string]string) (map[string]string, error) {
 	lang := i18n.FromContext(ctx)
 	degerler = maps.Clone(degerler)
@@ -299,29 +298,26 @@ func sablonunDegerleri(ctx context.Context, template *GorevTemplate, degerler ma
 			return nil, &TemplateValuesError{Message: i18n.TInvalidValue(lang, alan.Name, deger, alan.Options)}
 		}
 		if alan.Type == "date" {
-			if err := tarihMi(lang, alan.Name, deger); err != nil {
+			if _, err := tarihOku(ctx, deger); err != nil {
 				return nil, err
 			}
 		}
-	}
-	// The due date of the task goes in the task, not in the text of the template
-	if err := tarihMi(lang, "due_date", degerler["due_date"]); err != nil {
-		return nil, err
 	}
 
 	return degerler, nil
 }
 
-// tarihMi reports the mistake of a caller that gives a field a date in another form than
-// YYYY-MM-DD. An empty value is no date and no mistake
-func tarihMi(lang, alan, deger string) error {
+// tarihOku parses a date as YYYY-MM-DD and reports the mistake of a caller that gives it
+// in another form. An empty value is no date and no mistake: it answers nil
+func tarihOku(ctx context.Context, deger string) (*time.Time, error) {
 	if deger == "" {
-		return nil
+		return nil, nil
 	}
-	if _, err := time.Parse(constants.DateFormatISO, deger); err != nil {
-		return &TemplateValuesError{Message: i18n.TWithLang(lang, "error.invalidDateFormat", map[string]interface{}{"Error": err})}
+	tarih, err := time.Parse(constants.DateFormatISO, deger)
+	if err != nil {
+		return nil, invalidInput(ctx, "error.invalidDateFormat", map[string]interface{}{"Error": err})
 	}
-	return nil
+	return &tarih, nil
 }
 
 // TemplatedenGorevOlustur template kullanarak görev oluşturur
@@ -354,14 +350,10 @@ func (vy *VeriYonetici) TemplatedenGorevOlustur(ctx context.Context, templateID 
 		return nil, err
 	}
 
-	var sonTarih *time.Time
-	if val, ok := degerler["due_date"]; ok && val != "" {
-		tarih, err := time.Parse(constants.DateFormatISO, val)
-		if err != nil {
-			// Cannot happen: sablonunDegerleri refused a date in another form
-			return nil, fmt.Errorf("the due date %s of the task: %w", val, err)
-		}
-		sonTarih = &tarih
+	// The due date of the task goes in the task, not in the text of the template
+	sonTarih, err := tarihOku(ctx, degerler["due_date"])
+	if err != nil {
+		return nil, err
 	}
 
 	// Etiketleri ayır

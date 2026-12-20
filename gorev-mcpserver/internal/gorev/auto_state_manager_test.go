@@ -592,11 +592,11 @@ func TestAutoStateManager_CheckDependenciesCompleted(t *testing.T) {
 	vy.gorevler["main-task"] = mainTask
 
 	// Test with no dependencies (empty slice returned by mock)
-	canStart, err := asm.checkDependenciesCompleted(context.Background(), "main-task")
+	bekleyenler, err := tamamlanmamisBekleyenler(context.Background(), asm.veriYonetici, "main-task")
 	if err != nil {
 		t.Errorf("Unexpected error: %v", err)
 	}
-	if !canStart {
+	if len(bekleyenler) > 0 {
 		t.Error("Expected task to be able to start with no dependencies")
 	}
 
