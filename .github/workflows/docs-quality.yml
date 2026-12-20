@@ -10,8 +10,9 @@ on:
       - 'cspell.json'
       - 'package.json'
       - 'package-lock.json'
+  # Every pull request, whichever branch it is opened against: a pull request can be
+  # stacked on another one
   pull_request:
-    branches: [ main, develop ]
     paths:
       - 'docs/**'
       - '*.md'
@@ -129,7 +130,8 @@ jobs:
         CHANGELOG_VERSION=""
 
         if [ -f "gorev-mcpserver/Makefile" ]; then
-          MAKEFILE_VERSION=$(grep "^VERSION" gorev-mcpserver/Makefile | cut -d'=' -f2 | tr -d ' ' | tr -d 'v')
+          # The Makefile has CRLF line endings: its carriage return goes with the spaces
+          MAKEFILE_VERSION=$(grep "^VERSION" gorev-mcpserver/Makefile | cut -d'=' -f2 | tr -d ' \rv')
         fi
 
         if [ -f "gorev-npm/package.json" ]; then
@@ -296,17 +298,3 @@ jobs:
         path: quality-report.md
         retention-days: 30
 
-    - name: Comment on PR (if applicable)
-      if: github.event_name == 'pull_request'
-      uses: actions/github-script@v7
-      with:
-        script: |
-          const fs = require('fs');
-          const report = fs.readFileSync('quality-report.md', 'utf8');
-
-          github.rest.issues.createComment({
-            issue_number: context.issue.number,
-            owner: context.repo.owner,
-            repo: context.repo.repo,
-            body: report
-          });
