@@ -27,15 +27,8 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
-    - uses: actions/setup-node@v4
-      with:
-        node-version: '22'
-
-    # The binary embeds the Web UI (cmd/gorev/web_embed.go), and its build is not in the
-    # repository: it exists only once it is made, as make build makes it first
-    - name: Build the Web UI
-      working-directory: ./gorev-web
-      run: npm install && npm run build
+    # The binary embeds the Web UI, and its build is not in the repository
+    - uses: ./.github/actions/web-ui
 
     - name: Set up Go
       uses: actions/setup-go@v4
