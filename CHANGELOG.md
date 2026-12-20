@@ -5,7 +5,7 @@ All notable changes to Gorev will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [v0.18.0] - 2026-12-20
 
 ### Added
 
@@ -25,6 +25,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a task that is not found. What a tool writes and answers names the task by its full ID
 - The changelog of the VS Code extension has an entry for 0.18.0: it stopped at 0.16.1, and the
   extension was not published in between
+
+- **AI Multi-Provider Integration**: Complete AI-powered task management with OpenRouter and Anannas support
+  - **Unified AI Tool**: Single `gorev_ai` tool with 7 actions (configure|chat|suggest|analyze|decompose|search|estimate)
+  - **Centralized Prompt Management**: `internal/ai/prompts.go` - Single source for all AI prompts with i18n support
+  - **Project Analytics**: AI-powered critical path analysis, risk assessment, bottleneck detection
+  - **Task Decomposition**: Break complex tasks into hierarchical subtasks with dependencies
+  - **Search over tasks**: the `search` action runs the full-text search of `gorev_search` and adds
+    the description of every result when a provider is configured; it is no embedding search
+  - **Time Estimation**: AI-powered duration prediction with confidence scoring
+  - **Natural Language Chat**: Interactive AI chat with full task context
+  - **Smart Suggestions**: AI-powered task suggestions based on context
+
+- **Database Schema: AI Configuration** (migration 000014): AI provider settings per project
+  - `ai_providers` table: Project-level AI configuration (provider, api_key, model, temperature, max_tokens)
+  - `ai_models` table: Cached model catalogs (provider, model_id, context_window, pricing)
+  - `ai_operations` table: Cost tracking and audit log (tokens, costs, duration, success/failure)
+  - `ai_prompt_templates` table: Prompt template system (operation, language_code, templates)
+
+- **AI Provider Abstraction**: DRY-compliant provider architecture
+  - `internal/ai/providers/provider.go`: Base provider interface and implementation
+  - `internal/ai/providers/registry.go`: Thread-safe provider registry
+  - `internal/ai/providers/openrouter.go`: OpenRouter provider implementation
+  - `internal/ai/providers/anannas.go`: Anannas provider implementation
+  - `internal/ai/http_client.go`: Shared OpenAI-compatible HTTP client
+
+- **Comprehensive AI Testing**: Full test coverage with graceful degradation scenarios
+  - `internal/ai/service_test.go`: 13 test functions covering enabled/disabled/failing AI scenarios
+  - Mock provider with configurable delays and failures
+  - Timeout and concurrent access testing
+  - i18n prompt management testing
+
+- **VS Code Extension: AI Integration** (Phase 4 Complete)
+  - **AI Panel Webview**: Full-featured AI chat and configuration UI (`gorev-vscode/src/panels/aiPanel.ts`)
+    - 6 tabs: Chat, Analyze, Decompose, Estimate, Search, Configure
+    - CSP-compliant HTML with VS Code theming
+    - Real-time AI responses and streaming support
+    - Type-safe TypeScript interfaces (zero `any` types)
+  - **AI Status Bar Indicator**: Shows AI configuration status (`gorev-vscode/src/statusbar/aiStatusBar.ts`)
+    - Displays "AI not configured" or provider info (e.g., "OR: gpt-4o-mini")
+    - Click to open AI panel or configure
+    - Automatic status updates on project changes
+  - **AI API Endpoints**: 10 new AI methods in `gorev-vscode/src/api/client.ts`
+    - `configureAI()`, `getAIConfig()`, `aiChat()`, `aiSuggest()`
+    - `aiAnalyze()`, `aiDecompose()`, `aiSearch()`, `aiEstimate()`
+    - `testAIConnection()`, `getAIModels()`
+  - **AI Commands**: 5 new VS Code commands registered in `extension.ts`
+    - `gorev.ai.showPanel` - Open AI panel
+    - `gorev.ai.configure` - Open AI configuration
+    - `gorev.ai.chat` - Send chat message
+    - `gorev.ai.analyzeProject` - Analyze active project
+    - `gorev.ai.estimateTask` - Estimate task time
 
 ### Changed
 
@@ -118,6 +169,107 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cross-compiles its five binaries, instead of five jobs which each built the Web UI
 - `server.json` names the npm package 0.18.0, as it names the server; it still said 0.16.3.
   The version check of the documentation workflow reads that number too
+
+- **Enhanced Fallback Strategy**: All AI features gracefully degrade to existing functionality
+  - Search: the full-text search in both cases; the description of each result needs a provider
+  - Analytics: Unavailable when AI not configured (proper error message)
+  - Chat: Returns proper error when AI not configured
+  - **Rule 15 Compliance**: Zero degradation of existing functionality
+
+
+- **One model for the links between tasks**: the source task of a link is done first and the
+  target task waits for it. A link of type `related` or `iliskili` only says that two tasks
+  have to do with each other and holds nothing back; a link of any other type holds its
+  target back until its source is completed. Before, only a link of type `onceki` held a
+  task back, so the links the extension made (`bagimli`, `blocks`, `depends_on`) and the
+  links the MCP tool made never did. The counts of a task's dependencies, the tasks the REST
+  detail of a task says wait for it, and the links `gorev_detay` shows follow the same
+  rule, as do the dependency checks of `gorev_bulk` and of the automatic state changes.
+  A task cannot wait for itself, and a link that would close a circle, in which no task
+  could be started, is refused (`400` from the REST API). A link the workspace holds
+  already is not added a second time. An import writes the links of its file through
+  the same checks: one that would make a task wait for itself, or for a task that
+  waits for it, is left out while the others are written, and the warnings of the
+  import name it.
+- **`gorev_bagimlilik_ekle` stores what the reference says**: `bagli_gorev_id` is the task
+  that is done first and `gorev_id` the task that waits for it. The tool stored them the
+  other way round, gave a link the type `blocks` when none was given, a type its own
+  listing did not show, and described the waiting task as the source in its schema. The
+  type is `depends_on` when it is left out, on this tool and on
+  `POST /api/v1/tasks/:id/dependencies` (`onceki` there before; a link of that type keeps
+  holding its target back).
+- **Upgrade note**: a link made through `gorev_bagimlilik_ekle` before this version was
+  stored with the waiting task as its source and holds the other task back now. Such a
+  link cannot be told from a link the extension made with the same type, so nothing is
+  converted: remove a link that holds the wrong task back and make it again.
+- `gorev_ai` is described and answered in the language of the client, like the other
+  unified tools: about seventy of its texts were English or Turkish literals.
+- The REST bridge of the MCP tools routes only the tools the registry registers:
+  `gorev_file_watch` and `gorev_intelligent_create`, which `tools/list` has not offered
+  since v0.17.0 and v0.16.0, are gone with the task creator behind the second one. The
+  bridge logs through `slog` instead of printing to stderr.
+- `proje_aktif_yap` no longer answers: `aktif_proje` with `action: set` took its place in
+  v0.16.0. The two guides that still named the old tool name `aktif_proje` now.
+- `make lint` also lints the Web UI (`web-lint`), and `make deps` installs its dependencies
+  (`web-deps`).
+- The Playwright suites run against the real server (`gorev serve`, which serves the Web UI too) and
+  register a workspace of their own.
+- CI runs `go test` with `-timeout 30m`: `internal/mcp` alone needs up to 15 minutes
+  under the race detector, longer than the default timeout.
+- `docs/api/rest-api-reference.md` is rewritten from the answers of a running server:
+  English field names, both field name conventions, paging, the error shapes, and the
+  endpoints that were missing. `cspell.json` learns the Turkish field names of the API.
+- `make lint` reports nothing. It reported 673 findings; the output caps of `golangci-lint`
+  (50 per linter, 3 per message) showed about 100 of them, and `.golangci.yml` removes the
+  caps. Unchecked errors are handled, and code without a caller is gone: `ensureDaemonRunning`,
+  `stopDaemon`, `getDaemonStatus`, `Proxy.unregisterClient` and two methods of
+  `IntelligentTaskCreator`.
+- `make fmt` formats the extension: `gorev-vscode` has prettier and a `format` script, and
+  the Makefile no longer prints that the script is not available.
+- Code without a caller is gone from the extension: the `GorevTreeProvider` class,
+  `databaseCommands.ts`, `testDataSeederWithTemplates.ts`, and the commands `gorev.cancelEdit`
+  and `gorev.onTreeItemDoubleClick`, which were registered but declared nowhere.
+- The extension has no `test-watch` script any more: it ran the tests once.
+- The extension has no disabled lint rule and compiles against the types that axios ships.
+  `@types/axios`, the stub of version 0.x, was still a devDependency and shadowed them, and
+  ten comments switched `no-explicit-any` off to get through. The performance decorator that
+  nothing applied is gone, with its tests.
+- More code without a caller is gone from the extension: the connection manager
+  (`connectionManager.ts`), which was the last source of lint warnings, 25 types, the
+  reporting half of the performance monitor (it collects no metrics any more, it times the
+  operations and warns about a slow one), the constants, enum members and helpers nobody
+  read, and 22 `export` keywords on what only its own module uses.
+- Code without a caller is gone from the server: `filter_profile_manager.go`, which held
+  two overlapping families of functions for a table no product code reached, the response
+  builder that answered with placeholders, and the list of tools written by hand.
+- `docs/api/MCP_TOOLS_REFERENCE.md` describes `gorev_export` and `gorev_import` by the
+  schema they register. It listed a markdown format and an inline `data` object that neither
+  tool has.
+- The language of a context is decided in one place, `i18n.FromContext`: the context, then
+  `GOREV_LANG`, then Turkish. The package `internal/context` held a second copy of that
+  rule, under another key, and is gone.
+- `gorev_import` with `dry_run` lists what the file holds instead of four counts of zero.
+- The documentation checks pass in CI: the workflow runs on Node 22 with a lock file at the
+  root, the spell check knows Turkish and checks prose only, and the markdown findings and
+  the broken links are fixed. `validate-docs.sh` runs past its first check, and the version
+  check reads only the manifests.
+- The test download of the extension (`.vscode-test/`) is left out of the spell check.
+- **`gorev_ide` answers like the other tools**: a missing or unknown `ide_type` is a tool result
+  that names the valid values (it was a protocol error), `all` is refused for `uninstall`, a
+  failed install, uninstall or update is a tool result instead of an error of the protocol,
+  with no IDE on the machine nothing is asked from GitHub, and the status of an IDE without
+  the extension names the extension that is missing. Every text follows `GOREV_LANG` and
+  `--lang`. On the command line `gorev ide update` for every IDE goes on when one of them
+  fails, like `gorev ide install` does, and `gorev ide status` prints what the detector says.
+- Code without a caller is gone from the IDE management: `ListInstalledExtensions`,
+  `getIDEVersion` and a version field nothing set. The address of the GitHub API is a field of
+  the installer, so that its tests run against a local server, and the extension ID and the
+  repository are written once.
+
+- The setting `gorev.performance.maxMetricsPerOperation` is gone: nothing read it.
+  `gorev.performance.enableMonitoring` is described as what it does, it times the
+  operations and warns about a slow one. The extension imports its translations once
+  instead of four times in the same function.
 
 ### Fixed
 
@@ -228,221 +380,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   many tasks and a query through `gorev_search` started a task which waits for a task that is not
   completed, and the update and a query completed a task with a subtask that is not completed; such a
   task stays as it was, and is among the failed ones with the reason
-
-### Tests
-
-- A task read by the start of its ID made SQLite go through every row of the table: a test pins
-  that the query searches the index of the IDs
-- `TestMCPHandlers_TaskDependencies` accepted a refusal to start a task that waits and the absence
-  of one alike. It makes a task wait for two tasks now and checks every step
-- The docker, local and automatic modes of `gorev mcp-proxy` are tested with scripts in place of
-  `docker-compose` and of the server binary, so that nothing is started
-- `internal/daemon` had no test: the lock file and the health check are tested in both
-  languages, and every wrapped cause is still reached with `errors.Is` and `errors.As`.
-  `useTempHome`, the loop over the two languages and the check of a wrapped cause are helpers
-  of `internal/testing` now (`UseTempHome`, `InTheLanguages`, `CauseOf`)
-- `TestCircularDependencyPrevention` created its chain of tasks from a template the workspace
-  does not have and named the parameters of its moves the way the dispatcher does not read, so
-  every call failed on a missing parameter and its five cases asserted nothing. It runs through
-  `gorev_hierarchy` now and checks that a refused move leaves the task where it was;
-  `TestGorevDetay_EdgeCases` has real tasks, with their tags and their link
-- `TestTheToolsNameATaskByAShortID`, `TestTheRoutesNameATaskByAShortID`,
-  `TestAShortIDTwoTasksShareIsTheMistakeOfTheCaller` and `TestAStartThatNamesNoTaskIsNotFound`
-  run over every tool and every route which takes the ID of a task, on a shared fixture of
-  `internal/testing`
-- Eight tests created their tasks from templates that do not exist, three IDs that name no
-  template of a production package, and passed because they ignored the refusal. They create
-  real tasks now, and the three IDs are gone
-- The tests of the summary and of the blocked query gave the count of the links by filling a
-  field of a task of the mock, which hid the defect. They give the links through the data
-  layer, and the hand-written mock counts the links the way the server does
-- `TestHierarchyQueriesEndOnACircleInTheTable`, `TestDeadlineSuggestionsCountCalendarDays`,
-  `TestTemplateValuesGoInPlaceOnce`, `TestProjeGorevleriPagesHoldEachTaskOnce`,
-  `TestSuggestedActionsNameTheParametersOfTheirTool` and
-  `TestTemplatedenGorevOlusturGivesAnOptionalFieldItsDefault` each fail on the code they were
-  written for
-- `TestADatabaseWhichLostItsMigrationRecordsOpensAgain` empties the records of a database at
-  every version a database can be at and opens it again, and
-  `TestAFailedMigrationLeavesTheDatabaseWhereItWas` runs a migration which fails halfway.
-  Both fail on the code they were written for
-- `TestGorevGuncelleWritesAStatusThroughItsRules`, `TestAViewDoesNotStartATaskWhichWaits` and
-  `TestGorevDetayStartsAPendingTaskOnlyWhenNothingHoldsItBack` each fail on the code they were
-  written for
-- `TestTheRoutesKeepTheRulesOfTheBusinessLayer` and `TestASubtaskWhoseParentIsGoneBecomesARootTask`
-  each fail on the code they were written for
-- `TestTheFieldsOfATemplateKeepTheirRules` goes through every rule of the fields of a
-  template in the data layer, and fails on the code it was written for
-- `TestTheSummaryOfTheSessionCountsWhatTheToolsDid` and
-  `TestAnInteractionCountsInTheSummaryOfTheSession` fail on the code they were written for
-- The fixtures of the Playwright suites give a select field one of its options, as the REST
-  API requires since the rules of the fields of a template hold in the data layer
-- The tests of the migrations and of the links share their setup, and the end-to-end tests share
-  the values they give to the required fields of a template
-- The Go check of GitHub Actions builds the Web UI before it lints and tests, with
-  golangci-lint 2: it could not compile `cmd/gorev` on a fresh checkout, and ran version 1
-  of the linter against a configuration written for version 2. The version check reads a
-  Makefile with CRLF line endings, and the report of the documentation check is an
-  artifact, in place of a comment the job could not write
-
-## [v0.18.0] - 2026-12-18
-
-### Added
-
-- **AI Multi-Provider Integration**: Complete AI-powered task management with OpenRouter and Anannas support
-  - **Unified AI Tool**: Single `gorev_ai` tool with 7 actions (configure|chat|suggest|analyze|decompose|search|estimate)
-  - **Centralized Prompt Management**: `internal/ai/prompts.go` - Single source for all AI prompts with i18n support
-  - **Project Analytics**: AI-powered critical path analysis, risk assessment, bottleneck detection
-  - **Task Decomposition**: Break complex tasks into hierarchical subtasks with dependencies
-  - **Search over tasks**: the `search` action runs the full-text search of `gorev_search` and adds
-    the description of every result when a provider is configured; it is no embedding search
-  - **Time Estimation**: AI-powered duration prediction with confidence scoring
-  - **Natural Language Chat**: Interactive AI chat with full task context
-  - **Smart Suggestions**: AI-powered task suggestions based on context
-
-- **Database Schema: AI Configuration** (migration 000014): AI provider settings per project
-  - `ai_providers` table: Project-level AI configuration (provider, api_key, model, temperature, max_tokens)
-  - `ai_models` table: Cached model catalogs (provider, model_id, context_window, pricing)
-  - `ai_operations` table: Cost tracking and audit log (tokens, costs, duration, success/failure)
-  - `ai_prompt_templates` table: Prompt template system (operation, language_code, templates)
-
-- **AI Provider Abstraction**: DRY-compliant provider architecture
-  - `internal/ai/providers/provider.go`: Base provider interface and implementation
-  - `internal/ai/providers/registry.go`: Thread-safe provider registry
-  - `internal/ai/providers/openrouter.go`: OpenRouter provider implementation
-  - `internal/ai/providers/anannas.go`: Anannas provider implementation
-  - `internal/ai/http_client.go`: Shared OpenAI-compatible HTTP client
-
-- **Comprehensive AI Testing**: Full test coverage with graceful degradation scenarios
-  - `internal/ai/service_test.go`: 13 test functions covering enabled/disabled/failing AI scenarios
-  - Mock provider with configurable delays and failures
-  - Timeout and concurrent access testing
-  - i18n prompt management testing
-
-- **VS Code Extension: AI Integration** (Phase 4 Complete)
-  - **AI Panel Webview**: Full-featured AI chat and configuration UI (`gorev-vscode/src/panels/aiPanel.ts`)
-    - 6 tabs: Chat, Analyze, Decompose, Estimate, Search, Configure
-    - CSP-compliant HTML with VS Code theming
-    - Real-time AI responses and streaming support
-    - Type-safe TypeScript interfaces (zero `any` types)
-  - **AI Status Bar Indicator**: Shows AI configuration status (`gorev-vscode/src/statusbar/aiStatusBar.ts`)
-    - Displays "AI not configured" or provider info (e.g., "OR: gpt-4o-mini")
-    - Click to open AI panel or configure
-    - Automatic status updates on project changes
-  - **AI API Endpoints**: 10 new AI methods in `gorev-vscode/src/api/client.ts`
-    - `configureAI()`, `getAIConfig()`, `aiChat()`, `aiSuggest()`
-    - `aiAnalyze()`, `aiDecompose()`, `aiSearch()`, `aiEstimate()`
-    - `testAIConnection()`, `getAIModels()`
-  - **AI Commands**: 5 new VS Code commands registered in `extension.ts`
-    - `gorev.ai.showPanel` - Open AI panel
-    - `gorev.ai.configure` - Open AI configuration
-    - `gorev.ai.chat` - Send chat message
-    - `gorev.ai.analyzeProject` - Analyze active project
-    - `gorev.ai.estimateTask` - Estimate task time
-
-### Changed
-
-- **Enhanced Fallback Strategy**: All AI features gracefully degrade to existing functionality
-  - Search: the full-text search in both cases; the description of each result needs a provider
-  - Analytics: Unavailable when AI not configured (proper error message)
-  - Chat: Returns proper error when AI not configured
-  - **Rule 15 Compliance**: Zero degradation of existing functionality
-
-
-- **One model for the links between tasks**: the source task of a link is done first and the
-  target task waits for it. A link of type `related` or `iliskili` only says that two tasks
-  have to do with each other and holds nothing back; a link of any other type holds its
-  target back until its source is completed. Before, only a link of type `onceki` held a
-  task back, so the links the extension made (`bagimli`, `blocks`, `depends_on`) and the
-  links the MCP tool made never did. The counts of a task's dependencies, the tasks the REST
-  detail of a task says wait for it, and the links `gorev_detay` shows follow the same
-  rule, as do the dependency checks of `gorev_bulk` and of the automatic state changes.
-  A task cannot wait for itself, and a link that would close a circle, in which no task
-  could be started, is refused (`400` from the REST API). A link the workspace holds
-  already is not added a second time. An import writes the links of its file through
-  the same checks: one that would make a task wait for itself, or for a task that
-  waits for it, is left out while the others are written, and the warnings of the
-  import name it.
-- **`gorev_bagimlilik_ekle` stores what the reference says**: `bagli_gorev_id` is the task
-  that is done first and `gorev_id` the task that waits for it. The tool stored them the
-  other way round, gave a link the type `blocks` when none was given, a type its own
-  listing did not show, and described the waiting task as the source in its schema. The
-  type is `depends_on` when it is left out, on this tool and on
-  `POST /api/v1/tasks/:id/dependencies` (`onceki` there before; a link of that type keeps
-  holding its target back).
-- **Upgrade note**: a link made through `gorev_bagimlilik_ekle` before this version was
-  stored with the waiting task as its source and holds the other task back now. Such a
-  link cannot be told from a link the extension made with the same type, so nothing is
-  converted: remove a link that holds the wrong task back and make it again.
-- `gorev_ai` is described and answered in the language of the client, like the other
-  unified tools: about seventy of its texts were English or Turkish literals.
-- The REST bridge of the MCP tools routes only the tools the registry registers:
-  `gorev_file_watch` and `gorev_intelligent_create`, which `tools/list` has not offered
-  since v0.17.0 and v0.16.0, are gone with the task creator behind the second one. The
-  bridge logs through `slog` instead of printing to stderr.
-- `proje_aktif_yap` no longer answers: `aktif_proje` with `action: set` took its place in
-  v0.16.0. The two guides that still named the old tool name `aktif_proje` now.
-- `make lint` also lints the Web UI (`web-lint`), and `make deps` installs its dependencies
-  (`web-deps`).
-- The Playwright suites run against the real server (`gorev serve`, which serves the Web UI too) and
-  register a workspace of their own.
-- CI runs `go test` with `-timeout 30m`: `internal/mcp` alone needs up to 15 minutes
-  under the race detector, longer than the default timeout.
-- `docs/api/rest-api-reference.md` is rewritten from the answers of a running server:
-  English field names, both field name conventions, paging, the error shapes, and the
-  endpoints that were missing. `cspell.json` learns the Turkish field names of the API.
-- `make lint` reports nothing. It reported 673 findings; the output caps of `golangci-lint`
-  (50 per linter, 3 per message) showed about 100 of them, and `.golangci.yml` removes the
-  caps. Unchecked errors are handled, and code without a caller is gone: `ensureDaemonRunning`,
-  `stopDaemon`, `getDaemonStatus`, `Proxy.unregisterClient` and two methods of
-  `IntelligentTaskCreator`.
-- `make fmt` formats the extension: `gorev-vscode` has prettier and a `format` script, and
-  the Makefile no longer prints that the script is not available.
-- Code without a caller is gone from the extension: the `GorevTreeProvider` class,
-  `databaseCommands.ts`, `testDataSeederWithTemplates.ts`, and the commands `gorev.cancelEdit`
-  and `gorev.onTreeItemDoubleClick`, which were registered but declared nowhere.
-- The extension has no `test-watch` script any more: it ran the tests once.
-- The extension has no disabled lint rule and compiles against the types that axios ships.
-  `@types/axios`, the stub of version 0.x, was still a devDependency and shadowed them, and
-  ten comments switched `no-explicit-any` off to get through. The performance decorator that
-  nothing applied is gone, with its tests.
-- More code without a caller is gone from the extension: the connection manager
-  (`connectionManager.ts`), which was the last source of lint warnings, 25 types, the
-  reporting half of the performance monitor (it collects no metrics any more, it times the
-  operations and warns about a slow one), the constants, enum members and helpers nobody
-  read, and 22 `export` keywords on what only its own module uses.
-- Code without a caller is gone from the server: `filter_profile_manager.go`, which held
-  two overlapping families of functions for a table no product code reached, the response
-  builder that answered with placeholders, and the list of tools written by hand.
-- `docs/api/MCP_TOOLS_REFERENCE.md` describes `gorev_export` and `gorev_import` by the
-  schema they register. It listed a markdown format and an inline `data` object that neither
-  tool has.
-- The language of a context is decided in one place, `i18n.FromContext`: the context, then
-  `GOREV_LANG`, then Turkish. The package `internal/context` held a second copy of that
-  rule, under another key, and is gone.
-- `gorev_import` with `dry_run` lists what the file holds instead of four counts of zero.
-- The documentation checks pass in CI: the workflow runs on Node 22 with a lock file at the
-  root, the spell check knows Turkish and checks prose only, and the markdown findings and
-  the broken links are fixed. `validate-docs.sh` runs past its first check, and the version
-  check reads only the manifests.
-- The test download of the extension (`.vscode-test/`) is left out of the spell check.
-- **`gorev_ide` answers like the other tools**: a missing or unknown `ide_type` is a tool result
-  that names the valid values (it was a protocol error), `all` is refused for `uninstall`, a
-  failed install, uninstall or update is a tool result instead of an error of the protocol,
-  with no IDE on the machine nothing is asked from GitHub, and the status of an IDE without
-  the extension names the extension that is missing. Every text follows `GOREV_LANG` and
-  `--lang`. On the command line `gorev ide update` for every IDE goes on when one of them
-  fails, like `gorev ide install` does, and `gorev ide status` prints what the detector says.
-- Code without a caller is gone from the IDE management: `ListInstalledExtensions`,
-  `getIDEVersion` and a version field nothing set. The address of the GitHub API is a field of
-  the installer, so that its tests run against a local server, and the extension ID and the
-  repository are written once.
-
-- The setting `gorev.performance.maxMetricsPerOperation` is gone: nothing read it.
-  `gorev.performance.enableMonitoring` is described as what it does, it times the
-  operations and warns about a slow one. The extension imports its translations once
-  instead of four times in the same function.
-
-### Fixed
 
 - **A natural language action reached the first task only**: the update, complete, delete
   and status actions of the auto state manager acted on the first task reference of a query;
@@ -702,6 +639,59 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Tests
 
+- A task read by the start of its ID made SQLite go through every row of the table: a test pins
+  that the query searches the index of the IDs
+- `TestMCPHandlers_TaskDependencies` accepted a refusal to start a task that waits and the absence
+  of one alike. It makes a task wait for two tasks now and checks every step
+- The docker, local and automatic modes of `gorev mcp-proxy` are tested with scripts in place of
+  `docker-compose` and of the server binary, so that nothing is started
+- `internal/daemon` had no test: the lock file and the health check are tested in both
+  languages, and every wrapped cause is still reached with `errors.Is` and `errors.As`.
+  `useTempHome`, the loop over the two languages and the check of a wrapped cause are helpers
+  of `internal/testing` now (`UseTempHome`, `InTheLanguages`, `CauseOf`)
+- `TestCircularDependencyPrevention` created its chain of tasks from a template the workspace
+  does not have and named the parameters of its moves the way the dispatcher does not read, so
+  every call failed on a missing parameter and its five cases asserted nothing. It runs through
+  `gorev_hierarchy` now and checks that a refused move leaves the task where it was;
+  `TestGorevDetay_EdgeCases` has real tasks, with their tags and their link
+- `TestTheToolsNameATaskByAShortID`, `TestTheRoutesNameATaskByAShortID`,
+  `TestAShortIDTwoTasksShareIsTheMistakeOfTheCaller` and `TestAStartThatNamesNoTaskIsNotFound`
+  run over every tool and every route which takes the ID of a task, on a shared fixture of
+  `internal/testing`
+- Eight tests created their tasks from templates that do not exist, three IDs that name no
+  template of a production package, and passed because they ignored the refusal. They create
+  real tasks now, and the three IDs are gone
+- The tests of the summary and of the blocked query gave the count of the links by filling a
+  field of a task of the mock, which hid the defect. They give the links through the data
+  layer, and the hand-written mock counts the links the way the server does
+- `TestHierarchyQueriesEndOnACircleInTheTable`, `TestDeadlineSuggestionsCountCalendarDays`,
+  `TestTemplateValuesGoInPlaceOnce`, `TestProjeGorevleriPagesHoldEachTaskOnce`,
+  `TestSuggestedActionsNameTheParametersOfTheirTool` and
+  `TestTemplatedenGorevOlusturGivesAnOptionalFieldItsDefault` each fail on the code they were
+  written for
+- `TestADatabaseWhichLostItsMigrationRecordsOpensAgain` empties the records of a database at
+  every version a database can be at and opens it again, and
+  `TestAFailedMigrationLeavesTheDatabaseWhereItWas` runs a migration which fails halfway.
+  Both fail on the code they were written for
+- `TestGorevGuncelleWritesAStatusThroughItsRules`, `TestAViewDoesNotStartATaskWhichWaits` and
+  `TestGorevDetayStartsAPendingTaskOnlyWhenNothingHoldsItBack` each fail on the code they were
+  written for
+- `TestTheRoutesKeepTheRulesOfTheBusinessLayer` and `TestASubtaskWhoseParentIsGoneBecomesARootTask`
+  each fail on the code they were written for
+- `TestTheFieldsOfATemplateKeepTheirRules` goes through every rule of the fields of a
+  template in the data layer, and fails on the code it was written for
+- `TestTheSummaryOfTheSessionCountsWhatTheToolsDid` and
+  `TestAnInteractionCountsInTheSummaryOfTheSession` fail on the code they were written for
+- The fixtures of the Playwright suites give a select field one of its options, as the REST
+  API requires since the rules of the fields of a template hold in the data layer
+- The tests of the migrations and of the links share their setup, and the end-to-end tests share
+  the values they give to the required fields of a template
+- The Go check of GitHub Actions builds the Web UI before it lints and tests, with
+  golangci-lint 2: it could not compile `cmd/gorev` on a fresh checkout, and ran version 1
+  of the linter against a configuration written for version 2. The version check reads a
+  Makefile with CRLF line endings, and the report of the documentation check is an
+  artifact, in place of a comment the job could not write
+
 - **The unit tests of the extension tested nothing**: 25 of their files loaded the extension
   from `out/`, a directory that no build emits, inside `try { require } catch`, and returned
   from every test when the module was missing, so they passed without an assertion. Every
@@ -764,6 +754,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The test helpers of the MCP package live in a test file. They were compiled into the
   server, the `testing` package included.
 
+
 ## [v0.17.0] - 2025-12-04
 
 ### Added
@@ -810,6 +801,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added warning banner to public website https://gorev.work
   - Added warning banner to embedded web UI with animated CSS styling
   - All warnings clearly state project is under active development
+
+#### 🚀 DevOps Improvements
+
+- **Automated Testing Workflow**: New GitHub Action `go-test.yml` for automated Go testing and linting
+  - Runs `golangci-lint` for code quality
+  - Executes `go test` with coverage reporting
+  - Triggers on push and pull requests to main/develop branches
+
+### Changed
+
+- **VS Code Extension**: Refactored 13 TypeScript files for type safety
+  - Updated `ui/taskDetailPanel.ts`, `providers/*.ts`, `commands/*.ts` with proper typing
+  - Maintained 100% test pass rate (104/104 tests) throughout refactoring
+- **Version Alignment**: Updated all modules to v0.17.0 for consistency
+- **Enhanced Debug Logging**: Improved task loading logs in EnhancedGorevTreeProvider
+  - Now shows count and names of tasks with subtasks
+  - File: `gorev-vscode/src/providers/enhancedGorevTreeProvider.ts`
+
+- **Website**: Updated to v0.17.0 with warning banner
+  - New warning banner at top of site with pulse animation
+  - Updated version badge to v0.17.0
+  - Enhanced contrast and visibility of warning message
+
+#### 📚 Documentation
+
+- Updated all documentation to reflect v0.17.0 version
+- Synchronized version numbers across all components (VS Code, NPM, Web, Server)
 
 ### Fixed
 
@@ -859,38 +877,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added graceful handling for MCP-only tools (set_active, nlp_query, context_summary, batch_update)
   - Files: `gorev-vscode/src/api/client.ts`, `gorev-vscode/src/debug/testDataSeeder.ts`
 
-### Changed
-
-- **VS Code Extension**: Refactored 13 TypeScript files for type safety
-  - Updated `ui/taskDetailPanel.ts`, `providers/*.ts`, `commands/*.ts` with proper typing
-  - Maintained 100% test pass rate (104/104 tests) throughout refactoring
-- **Version Alignment**: Updated all modules to v0.17.0 for consistency
-- **Enhanced Debug Logging**: Improved task loading logs in EnhancedGorevTreeProvider
-  - Now shows count and names of tasks with subtasks
-  - File: `gorev-vscode/src/providers/enhancedGorevTreeProvider.ts`
-
-- **Website**: Updated to v0.17.0 with warning banner
-  - New warning banner at top of site with pulse animation
-  - Updated version badge to v0.17.0
-  - Enhanced contrast and visibility of warning message
-
-## [0.17.0] - 2025-11-20
-
-### Added
-
-#### 🚀 DevOps Improvements
-
-- **Automated Testing Workflow**: New GitHub Action `go-test.yml` for automated Go testing and linting
-  - Runs `golangci-lint` for code quality
-  - Executes `go test` with coverage reporting
-  - Triggers on push and pull requests to main/develop branches
-
-### Changed
-
-#### 📚 Documentation
-
-- Updated all documentation to reflect v0.17.0 version
-- Synchronized version numbers across all components (VS Code, NPM, Web, Server)
 
 ## [0.16.3] - 2025-10-07
 
@@ -990,7 +976,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Shared database connections
 - Efficient workspace context caching
 
+
 ## [0.16.2] - 2025-10-05
+
+### Changed
+
+#### 📦 NPM Package Improvements
+
+- Binaries now always downloaded from GitHub releases (no bundled binaries)
+- Package size dramatically reduced: 78.4 MB → 6.9 KB
+- Faster installation due to smaller package download
+- More reliable updates (always gets correct binary version)
 
 ### Fixed
 
@@ -1004,20 +1000,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Benefit**: All users now get latest features (REST API, Web UI, VS Code auto-start)
   - **Files**: `gorev-npm/postinstall.js` (lines 171-175), `gorev-npm/package.json` (version bump)
 
-### Changed
-
-#### 📦 NPM Package Improvements
-
-- Binaries now always downloaded from GitHub releases (no bundled binaries)
-- Package size dramatically reduced: 78.4 MB → 6.9 KB
-- Faster installation due to smaller package download
-- More reliable updates (always gets correct binary version)
-
 ### Documentation
 
 - Updated README.md with v0.16.2 notes and critical bug fix details
 - Updated CLAUDE.md with v0.16.2 release information
 - Added comprehensive bug fix documentation in this CHANGELOG
+
 
 ## [0.16.1] - 2025-10-05
 
@@ -1049,6 +1037,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Graceful server shutdown on extension deactivation
   - SIGTERM for graceful stop, SIGKILL fallback after 5 seconds
 
+### Changed
+
+#### 📝 Code Quality Improvements
+
+- `unifiedServerManager.ts` refactored with comprehensive lifecycle management
+- Added helper methods: `isServerRunning()`, `startServer()`, `waitForServerReady()`, `stopServer()`
+- Extension `dispose()` method now async to properly await server shutdown
+- Cross-platform compatibility (Windows uses `npx.cmd`, Unix uses `npx`)
+
 ### Fixed
 
 #### 🐛 VS Code Extension Bug Fixes
@@ -1060,61 +1057,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Server defaults to port 5082 anyway
   - Ensures compatibility with all binary versions
 
-### Changed
-
-#### 📝 Code Quality Improvements
-
-- `unifiedServerManager.ts` refactored with comprehensive lifecycle management
-- Added helper methods: `isServerRunning()`, `startServer()`, `waitForServerReady()`, `stopServer()`
-- Extension `dispose()` method now async to properly await server shutdown
-- Cross-platform compatibility (Windows uses `npx.cmd`, Unix uses `npx`)
-
 ### Documentation
 
 - Updated VS Code extension documentation with auto-start feature
 - Added troubleshooting section for common server startup issues
 
+
 ## [0.16.0] - 2025-09-30
-
-### Fixed (October 4, 2025 - Critical Bug Fixes)
-
-#### 🐛 MCP Server Bug Fixes
-
-- **Batch Update Handler** (CRITICAL): Fixed schema mismatch in `gorev_batch_update`
-  - Changed from nested format `{id: "x", updates: {durum: "y"}}` to flat format `{id: "x", durum: "y"}`
-  - Now correctly processes all update fields without "Geçerli güncelleme bulunamadı" error
-  - Enhanced error reporting with detailed success/failure counts
-  - File: `internal/mcp/handlers.go:2134-2194`
-
-- **File Watching Persistence** (HIGH): Implemented database persistence for file watches
-  - Added 4 new database methods: `GorevDosyaYoluEkle`, `GorevDosyaYoluSil`, `GorevDosyaYollariGetir`, `DosyaYoluGorevleriGetir`
-  - Implemented `loadFromDatabase()` to restore file watches on server startup
-  - File watches now survive server restarts (previously lost with in-memory-only storage)
-  - Added nil database check for test compatibility
-  - Files: `internal/gorev/veri_yonetici.go` (+268 lines), `internal/gorev/file_watcher.go` (+79 lines)
-
-- **Filter Profile Display** (MEDIUM): Enhanced profile list output
-  - Now shows complete profile information in detailed markdown format
-  - Includes: ID, name, description, default status, use count, all filter criteria
-  - Previously only showed minimal text output
-  - File: `internal/mcp/handlers.go:3117-3196`
-
-#### 📚 Documentation Updates
-
-- **MCP Tools Documentation**: Fixed batch_update examples in all documentation files
-  - Updated Turkish docs: `docs/tr/mcp-araclari-ai.md`
-  - Updated English docs: `docs/api/MCP_TOOLS_REFERENCE.md`
-  - Corrected format from nested to flat structure
-
-#### ✅ Test Improvements
-
-- Added comprehensive test helpers: `internal/testing/helpers_test.go` (+107 lines)
-- Added i18n test coverage: `internal/i18n/helpers_test.go` (+173 lines)
-- All FileWatcher tests passing (15/15)
-- All BatchUpdate tests passing (4/4)
-- Maintained ~71% backend test coverage
-
-### Original v0.16.0 Release (September 30, 2025)
 
 ### Added
 
@@ -1200,6 +1149,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Comprehensive Testing**: 74 new tests (~85% coverage) - 35 unit, 22 integration, 17 command tests
 - **Backward Compatibility**: MCPClient and MarkdownParser deprecated but maintained
 
+### Fixed (October 4, 2025 - Critical Bug Fixes)
+
+#### 🐛 MCP Server Bug Fixes
+
+- **Batch Update Handler** (CRITICAL): Fixed schema mismatch in `gorev_batch_update`
+  - Changed from nested format `{id: "x", updates: {durum: "y"}}` to flat format `{id: "x", durum: "y"}`
+  - Now correctly processes all update fields without "Geçerli güncelleme bulunamadı" error
+  - Enhanced error reporting with detailed success/failure counts
+  - File: `internal/mcp/handlers.go:2134-2194`
+
+- **File Watching Persistence** (HIGH): Implemented database persistence for file watches
+  - Added 4 new database methods: `GorevDosyaYoluEkle`, `GorevDosyaYoluSil`, `GorevDosyaYollariGetir`, `DosyaYoluGorevleriGetir`
+  - Implemented `loadFromDatabase()` to restore file watches on server startup
+  - File watches now survive server restarts (previously lost with in-memory-only storage)
+  - Added nil database check for test compatibility
+  - Files: `internal/gorev/veri_yonetici.go` (+268 lines), `internal/gorev/file_watcher.go` (+79 lines)
+
+- **Filter Profile Display** (MEDIUM): Enhanced profile list output
+  - Now shows complete profile information in detailed markdown format
+  - Includes: ID, name, description, default status, use count, all filter criteria
+  - Previously only showed minimal text output
+  - File: `internal/mcp/handlers.go:3117-3196`
+
+#### 📚 Documentation Updates
+
+- **MCP Tools Documentation**: Fixed batch_update examples in all documentation files
+  - Updated Turkish docs: `docs/tr/mcp-araclari-ai.md`
+  - Updated English docs: `docs/api/MCP_TOOLS_REFERENCE.md`
+  - Corrected format from nested to flat structure
+
+#### ✅ Test Improvements
+
+- Added comprehensive test helpers: `internal/testing/helpers_test.go` (+107 lines)
+- Added i18n test coverage: `internal/i18n/helpers_test.go` (+173 lines)
+- All FileWatcher tests passing (15/15)
+- All BatchUpdate tests passing (4/4)
+- Maintained ~71% backend test coverage
+
 ### Technical Details
 
 #### New Dependencies (gorev-mcpserver)
@@ -1284,6 +1271,7 @@ None - All changes are additive. Existing functionality remains unchanged.
 
 ---
 
+
 ## [v0.15.24] - 2025-09-28
 
 ### Added
@@ -1323,6 +1311,7 @@ None - All changes are additive. Existing functionality remains unchanged.
 - **OIDC Authentication**: Secure GitHub Actions integration for MCP Registry publishing
 - **Schema Validation**: Automated validation against official MCP Registry schema
 
+
 ## [v0.15.23] - 2025-09-22
 
 ### Fixed
@@ -1335,7 +1324,16 @@ None - All changes are additive. Existing functionality remains unchanged.
   - **User Impact**: API now correctly displays total task count including subtasks
   - **Affected Components**: MCP server `gorev_listele` handler
 
+
 ## [v0.15.22] - 2025-09-21
+
+### Changed
+
+- **Version Synchronization**: Updated all components to v0.15.22 for consistency
+  - **gorev-mcpserver**: v0.15.20 → v0.15.22
+  - **gorev-npm**: v0.15.20 → v0.15.22
+  - **gorev-vscode**: v0.15.21 → v0.15.22
+  - **VSIX Package**: Created gorev-vscode-0.15.22.vsix (325.75 KB, 147 files)
 
 ### Fixed
 
@@ -1347,25 +1345,8 @@ None - All changes are additive. Existing functionality remains unchanged.
   - **User Impact**: Complete i18n coverage ensures robust operation across all deployment methods
   - **Affected Components**: MCP server, NPX package, VS Code extension
 
-### Changed
-
-- **Version Synchronization**: Updated all components to v0.15.22 for consistency
-  - **gorev-mcpserver**: v0.15.20 → v0.15.22
-  - **gorev-npm**: v0.15.20 → v0.15.22
-  - **gorev-vscode**: v0.15.21 → v0.15.22
-  - **VSIX Package**: Created gorev-vscode-0.15.22.vsix (325.75 KB, 147 files)
 
 ## [v0.15.20] - 2025-09-21
-
-### Fixed
-
-- **Migration State Repair**: Fixed "table already exists" errors in NPX package environments
-  - **Root Cause**: Existing databases had tables but missing migration state records
-  - **Solution**: Added `repairMigrationStateIfNeeded()` function to auto-detect and repair migration state
-  - **Implementation**: Checks for existing core tables (`projeler`, `gorevler`, `baglantilar`) and
-    reconstructs migration history
-  - **Safety**: Non-destructive repair that only adds missing migration records
-  - **User Impact**: NPX package now works seamlessly with existing databases
 
 ### Added
 
@@ -1377,6 +1358,17 @@ None - All changes are additive. Existing functionality remains unchanged.
 ### Changed
 
 - **Version Update**: NPM package version bumped to v0.15.20 for proper semver tracking
+
+### Fixed
+
+- **Migration State Repair**: Fixed "table already exists" errors in NPX package environments
+  - **Root Cause**: Existing databases had tables but missing migration state records
+  - **Solution**: Added `repairMigrationStateIfNeeded()` function to auto-detect and repair migration state
+  - **Implementation**: Checks for existing core tables (`projeler`, `gorevler`, `baglantilar`) and
+    reconstructs migration history
+  - **Safety**: Non-destructive repair that only adds missing migration records
+  - **User Impact**: NPX package now works seamlessly with existing databases
+
 
 ## [v0.15.19] - 2025-09-21
 
@@ -1392,13 +1384,8 @@ None - All changes are additive. Existing functionality remains unchanged.
   - **Result**: All 8 tasks now display with real UUIDs (no fallback IDs) and dependencies show correctly
 - **Localization**: Added missing i18n keys for better consistency in Turkish and English interfaces
 
+
 ## [v0.15.8] - 2025-09-20
-
-### Changed
-
-- **Version Standardization**: Standardized versions across all components to v0.15.8
-- **Build System Improvements**: Enhanced cross-platform build process
-- **Release Process**: Automated release artifact generation and publishing
 
 ### Added
 
@@ -1406,19 +1393,19 @@ None - All changes are additive. Existing functionality remains unchanged.
 - **Multi-Architecture macOS**: Support for both Intel (amd64) and Apple Silicon (arm64) Macs
 - **Automated Checksums**: SHA256 checksum generation for all release artifacts
 
+### Changed
+
+- **Version Standardization**: Standardized versions across all components to v0.15.8
+- **Build System Improvements**: Enhanced cross-platform build process
+- **Release Process**: Automated release artifact generation and publishing
+
 ### Fixed
 
 - **Build Script Issues**: Fixed truncated build scripts and improved reliability
 - **Version Consistency**: Ensured all components use consistent version numbering
 
+
 ## [v0.15.5] - 2025-09-18
-
-### Fixed
-
-- **Critical NPX Fix**: Resolved "error.dataManagerInit" issue in NPX package environments
-  - NPX package couldn't find migration files, causing database initialization failures
-  - Embedded all migration files directly into Go binary using `//go:embed`
-  - NPX package now works without GOREV_ROOT environment variable
 
 ### Added
 
@@ -1434,11 +1421,19 @@ None - All changes are additive. Existing functionality remains unchanged.
 - **Binary Size**: Slight increase due to embedded migration files
 - **Performance**: Temporary directory extraction during first migration
 
+### Fixed
+
+- **Critical NPX Fix**: Resolved "error.dataManagerInit" issue in NPX package environments
+  - NPX package couldn't find migration files, causing database initialization failures
+  - Embedded all migration files directly into Go binary using `//go:embed`
+  - NPX package now works without GOREV_ROOT environment variable
+
 ### Technical
 
 - Maintains backward compatibility with existing filesystem migrations
 - Enhanced `internal/gorev/veri_yonetici.go` with embed.FS support
 - Updated package versions: gorev-mcpserver v0.15.5, gorev-npm 0.15.5
+
 
 ## [v0.15.4] - 2025-09-18
 
@@ -1490,6 +1485,41 @@ None - All changes are additive. Existing functionality remains unchanged.
 - **Developers**: Easy testing with `npx @mehmetsenol/gorev-mcp-server@latest --help`
 - **CI/CD**: Simple integration without binary management complexity
 
+### 🚀 Added - NPX Integration
+
+- **NPX Easy Installation**: Zero-config setup via `npx @mehmetsenol/gorev-mcp-server@latest`
+- **NPM Package Wrapper**: @mehmetsenol/gorev-mcp-server with automatic binary downloads
+- **Cross-platform Support**: Windows/macOS/Linux, AMD64/ARM64 architecture support
+- **GitHub Actions CI/CD**: Automated NPM publishing pipeline
+
+### 🎨 Added - VS Code Extension NPX Mode
+
+- **serverMode Configuration**: NPX as default mode (npx/binary options)
+- **Smart MCP Client**: Automatic command/args selection based on server mode
+- **Backward Compatibility**: Full support for existing binary installations
+- **Version 0.6.11**: Enhanced NPX integration with localization updates
+
+### 📚 Added - Comprehensive Documentation
+
+- **Turkish Documentation Suite**: Complete Turkish docs (`kurulum.md`, `kullanim.md`, `mcp-araclari.md`)
+- **Documentation Standardization**: All docs updated to v0.15.4
+- **NPX Installation Guides**: Updated installation instructions for all MCP clients
+- **Go Version Standardization**: Updated to Go 1.23+ across all documentation
+
+### 🔧 Changed
+
+- **Installation Methods**: NPX as primary installation method
+- **VS Code Extension Default**: NPX mode as default server configuration
+- **Documentation Structure**: Enhanced organization with Turkish localization
+- **Test Coverage Reporting**: Updated from 84.6% to 90%+ in documentation
+
+### 🐛 Fixed
+
+- **PowerShell Syntax**: Fixed install.ps1 syntax error with VERSION variable
+- **Documentation Versions**: Standardized version references across all files
+- **MCP Tools Count**: Consistent 48 tools reference across documentation
+
+
 ## [v0.15.3] - 2025-09-18
 
 ### 🔧 Fixed
@@ -1517,6 +1547,7 @@ None - All changes are additive. Existing functionality remains unchanged.
 - **Architecture Reuse** - Leveraged existing dependency calculation infrastructure
 - **Regression Prevention** - Comprehensive test coverage added
 
+
 ## [v0.15.2] - 2025-09-18
 
 ### 🔧 Fixed
@@ -1540,6 +1571,7 @@ None - All changes are additive. Existing functionality remains unchanged.
 - **Rule 15 Compliance** - All fixes maintain zero technical debt approach
 - **Logging Standardization** - Consistent logging patterns across all modules
 - **Error Message Localization** - Proper i18n integration for user-facing error messages
+
 
 ## [v0.15.0] - 2025-09-17
 
@@ -1584,6 +1616,7 @@ None - All changes are additive. Existing functionality remains unchanged.
 - Comprehensive test coverage: `search_engine_test.go`, `filter_profile_manager_test.go`, `search_integration_test.go`
 - Enhanced error handling with proper i18n message formatting
 - SQLite FTS5 integration with content synchronization triggers
+
 
 ## [v0.14.2] - 2025-09-14
 
@@ -1632,6 +1665,7 @@ None - All changes are additive. Existing functionality remains unchanged.
 - **Global Mode**: Shared database across all projects
 - **VS Code-Free**: Full functionality without VS Code extension
 
+
 ## [v0.14.1] - 2025-09-14
 
 ### Added
@@ -1658,6 +1692,7 @@ None - All changes are additive. Existing functionality remains unchanged.
 - **Backward Compatibility**: Maintains existing database location logic as fallback when custom path is not configured
 - **Rule 15 Compliance**: Complete implementation without workarounds or technical shortcuts
 
+
 ## [v0.14.0] - 2025-09-13
 
 ### Added
@@ -1667,13 +1702,6 @@ None - All changes are additive. Existing functionality remains unchanged.
 - Performance optimizations: 30% faster startup
 - Enhanced NLP processor with improved AI interactions
 - Auto state manager with better file system integration
-
-### Changed  
-
-- Modernized string handling across all modules
-- Standardized error handling patterns with proper context
-- Improved resource management and cleanup patterns
-- Updated testing infrastructure to eliminate duplicate patterns
 
 ### Fixed
 
@@ -1696,42 +1724,13 @@ None - All changes are additive. Existing functionality remains unchanged.
 - Enhanced defensive programming patterns
 - Improved error handling without information leakage
 
+### Changed  
 
-## [0.15.4] - 2025-09-18
+- Modernized string handling across all modules
+- Standardized error handling patterns with proper context
+- Improved resource management and cleanup patterns
+- Updated testing infrastructure to eliminate duplicate patterns
 
-### 🚀 Added - NPX Integration
-
-- **NPX Easy Installation**: Zero-config setup via `npx @mehmetsenol/gorev-mcp-server@latest`
-- **NPM Package Wrapper**: @mehmetsenol/gorev-mcp-server with automatic binary downloads
-- **Cross-platform Support**: Windows/macOS/Linux, AMD64/ARM64 architecture support
-- **GitHub Actions CI/CD**: Automated NPM publishing pipeline
-
-### 🎨 Added - VS Code Extension NPX Mode
-
-- **serverMode Configuration**: NPX as default mode (npx/binary options)
-- **Smart MCP Client**: Automatic command/args selection based on server mode
-- **Backward Compatibility**: Full support for existing binary installations
-- **Version 0.6.11**: Enhanced NPX integration with localization updates
-
-### 📚 Added - Comprehensive Documentation
-
-- **Turkish Documentation Suite**: Complete Turkish docs (`kurulum.md`, `kullanim.md`, `mcp-araclari.md`)
-- **Documentation Standardization**: All docs updated to v0.15.4
-- **NPX Installation Guides**: Updated installation instructions for all MCP clients
-- **Go Version Standardization**: Updated to Go 1.23+ across all documentation
-
-### 🔧 Changed
-
-- **Installation Methods**: NPX as primary installation method
-- **VS Code Extension Default**: NPX mode as default server configuration
-- **Documentation Structure**: Enhanced organization with Turkish localization
-- **Test Coverage Reporting**: Updated from 84.6% to 90%+ in documentation
-
-### 🐛 Fixed
-
-- **PowerShell Syntax**: Fixed install.ps1 syntax error with VERSION variable
-- **Documentation Versions**: Standardized version references across all files
-- **MCP Tools Count**: Consistent 48 tools reference across documentation
 
 ## [v0.13.1] - 2025-09-04 - Test Infrastructure Standardization
 
@@ -1769,6 +1768,7 @@ None - All changes are additive. Existing functionality remains unchanged.
 - **40%+ Code Reduction**: Database setup boilerplate eliminated
 - **Rule 15 Compliance**: Zero shortcuts, comprehensive solution
 - **Zero Breaking Changes**: Internal refactoring with preserved functionality
+
 
 ## [0.12.0] - 2025-08-20 - VS Code Data Export/Import Integration
 
@@ -1818,6 +1818,7 @@ None - All changes are additive. Existing functionality remains unchanged.
 - **Rule 15 Compliance**: Zero technical debt, comprehensive solution without shortcuts
 - **Bilingual Excellence**: Consistent Turkish/English support across all components
 
+
 ## [0.11.1] - 2025-07-21 - Documentation Optimization Release
 
 ### Added
@@ -1845,6 +1846,7 @@ None - All changes are additive. Existing functionality remains unchanged.
 - Maintains complete information in separate, focused files
 - No functional changes to codebase - documentation-only release
 
+
 ## [0.11.0] - 2025-07-21 - Full Internationalization Release
 
 ### Added
@@ -1855,6 +1857,14 @@ None - All changes are additive. Existing functionality remains unchanged.
   - Full Turkish (default) and English language support
   - Dynamic language switching without server restart
   - Language detection hierarchy: CLI flag → GOREV_LANG env → LANG env → Turkish default
+
+### Changed
+
+- **MCP Server** now fully internationalized with professional i18n system
+- **Language preference** can be set via environment variables or CLI flags
+- **User experience** enhanced for international users
+- VS Code extension now supports both English and Turkish interfaces
+- All hardcoded strings replaced with localized versions using vscode.l10n.t() API
 
 ### New Translation Infrastructure
 
@@ -1890,14 +1900,6 @@ None - All changes are additive. Existing functionality remains unchanged.
   - English and Turkish README files
   - Package.nls files for marketplace localization
 
-### Changed
-
-- **MCP Server** now fully internationalized with professional i18n system
-- **Language preference** can be set via environment variables or CLI flags
-- **User experience** enhanced for international users
-- VS Code extension now supports both English and Turkish interfaces
-- All hardcoded strings replaced with localized versions using vscode.l10n.t() API
-
 ### Technical Details
 
 - Added dependencies: `go-i18n/v2 v2.6.0`, `golang.org/x/text v0.23.0`
@@ -1905,7 +1907,25 @@ None - All changes are additive. Existing functionality remains unchanged.
 - No breaking changes to MCP tool APIs
 - Ready for easy addition of more languages in the future
 
+
 ## [0.10.3] - 2025-07-18 - Test Infrastructure & Stability Release
+
+### Added
+
+- Enhanced MCP Debug System with CLI commands
+- `gorev mcp list` - List all available MCP tools
+- `gorev mcp call <tool> <args>` - Direct tool invocation for testing
+
+### Changed
+
+- VS Code Extension v0.4.6 published to marketplace
+- Fixed TypeScript version compatibility issue (5.7.0 → 5.8.3)
+
+- **Business Rules**
+  - Tasks cannot be deleted if they have subtasks
+  - Tasks cannot be completed unless all subtasks are completed
+  - Moving a task to a different project moves all its subtasks
+  - Subtasks inherit parent's project
 
 ### 🚀 Major Features
 
@@ -1945,19 +1965,6 @@ None - All changes are additive. Existing functionality remains unchanged.
 - Production-ready test infrastructure
 
 ## MCP Server
-
-### [0.10.2] - 2025-07-17
-
-### Added
-
-- Enhanced MCP Debug System with CLI commands
-- `gorev mcp list` - List all available MCP tools
-- `gorev mcp call <tool> <args>` - Direct tool invocation for testing
-
-### Changed
-
-- VS Code Extension v0.4.6 published to marketplace
-- Fixed TypeScript version compatibility issue (5.7.0 → 5.8.3)
 
 ### [0.10.1] - 2025-07-11
 
@@ -2265,25 +2272,8 @@ templateden_gorev_olustur template_id='bug_report_v2' degerler={
   - Progress indicators showing subtask completion percentage
   - Visual hierarchy with indentation and tree connectors
 
-### Changed
-
-- **Business Rules**
-  - Tasks cannot be deleted if they have subtasks
-  - Tasks cannot be completed unless all subtasks are completed
-  - Moving a task to a different project moves all its subtasks
-  - Subtasks inherit parent's project
 
 ## [0.7.1] - 2025-06-30
-
-### Fixed
-
-- **VS Code Extension**
-  - Fixed filter state persistence issue
-  - Added `clearFilters()` method to `EnhancedGorevTreeProvider`
-  - Fixed `clearAllFilters()` in FilterToolbar to properly reset state
-  - Added keyboard shortcut `Ctrl+Alt+R` / `Cmd+Alt+R` for quick filter clearing
-
-## [0.7.0-beta.1] - 2025-06-30
 
 ### Added
 
@@ -2303,6 +2293,14 @@ templateden_gorev_olustur template_id='bug_report_v2' degerler={
 
 ### Fixed
 
+- **VS Code Extension**
+  - Fixed filter state persistence issue
+  - Added `clearFilters()` method to `EnhancedGorevTreeProvider`
+  - Fixed `clearAllFilters()` in FilterToolbar to properly reset state
+  - Added keyboard shortcut `Ctrl+Alt+R` / `Cmd+Alt+R` for quick filter clearing
+
+## [0.7.0-beta.1] - 2025-06-30
+
 - **MCP Server**
   - Fixed path resolution for database and migrations
   - Enhanced `GorevListele` and `ProjeGorevleri` handlers to include tags and due dates
@@ -2317,6 +2315,7 @@ templateden_gorev_olustur template_id='bug_report_v2' degerler={
 
 - Non-functional dependency graph feature
 
+
 ## [0.6.0] - 2025-06-29
 
 ### Added
@@ -2324,6 +2323,7 @@ templateden_gorev_olustur template_id='bug_report_v2' degerler={
 - Task dependency system with `gorev_bagimlilik_ekle` tool
 - Due dates functionality for tasks
 - Enhanced filtering with date-based filters (urgent/overdue)
+
 
 ## [0.5.0] - 2025-06-29
 
@@ -2335,3 +2335,4 @@ templateden_gorev_olustur template_id='bug_report_v2' degerler={
 - New MCP tools:
   - `template_listele` - List available templates
   - `templateden_gorev_olustur` - Create tasks from templates
+

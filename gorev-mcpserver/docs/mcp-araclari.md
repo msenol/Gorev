@@ -3,7 +3,7 @@
 Kayıt defterinin (registry) kaydettiği **27 MCP aracı** için eksiksiz referans: 11 temel, 7 birleşik, 4 dosya izleme
 ve 5 özel araç.
 
-**Son Güncelleme:** 19 Aralık 2026 | **Sürüm:** v0.18.0
+**Son Güncelleme:** 20 Aralık 2026 | **Sürüm:** v0.18.0
 
 Kayıt defteri (`internal/mcp/tool_registry.go`) her aracın şemasını tanımlar. Bu referans, İngilizce referansın
 ([`docs/api/MCP_TOOLS_REFERENCE.md`](../../docs/api/MCP_TOOLS_REFERENCE.md)) Türkçe karşılığıdır: parametreleri
@@ -1258,7 +1258,7 @@ endpoint'i `ws://localhost:5082/ws` deneyseldir: görev güncellemelerini canlı
 
 ## 📊 Sürüm Geçmişi
 
-### Sonraki sürüm (19 Aralık 2026) - Görev, ID'sinin başlangıcıyla adlandırılır
+### v0.18.0 (20 Aralık 2026) - Görev, ID'sinin başlangıcıyla adlandırılır; belgeler kayıt defterini izler
 
 - **Görev ID'leri**: görevin ID'sini alan bir araç, görevin tam ID'sini ya da ilk 8 ve daha fazla
   karakterini, tek bir görev başlıyorsa, alır; birden çok görevin başlangıcı olan bir ID o görevleri
@@ -1291,9 +1291,6 @@ endpoint'i `ws://localhost:5082/ws` deneyseldir: görev güncellemelerini canlı
   bir dosyanın değişmesiyle, toplu güncellemeyle ya da `gorev_search` ile yapılan bir sorguyla
   başlatılmaz; toplu güncelleme ve sorgu, bitmemiş alt görevi olan bir görevi tamamlamaz; üçü de durumu
   kurallara danışmadan yazıyordu
-
-### v0.18.0 (18 Aralık 2026) - Belgeler kayıt defterini izler
-
 - **gorev_ai**: sekiz işlemli tek araç, 27. araç
 - **Parametre adları**: bu referans, İngilizce referans ve kullanıcı kılavuzu parametreleri ve enum değerlerini
   şemanın yaptığı gibi adlandırır; `internal/mcp` paketindeki bir test üç belgeyi kayıt defteriyle uyumlu tutar

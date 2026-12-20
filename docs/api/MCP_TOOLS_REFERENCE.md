@@ -2,7 +2,7 @@
 
 Complete reference for the **27 MCP tools** the registry registers: 11 core, 7 unified, 4 file watcher and 5 special.
 
-**Last Updated**: December 19, 2026
+**Last Updated**: December 20, 2026
 
 The registry (`gorev-mcpserver/internal/mcp/tool_registry.go`) defines the schema of every tool. This reference
 names the parameters the way the schemas do, with the values of their enums. A test,
@@ -1158,7 +1158,7 @@ Reasoning: The form has three endpoints to adapt and a test suite to update.
 
 ## 📊 Version History
 
-### Unreleased (December 19, 2026) - A Task Is Named by the Start of Its ID
+### v0.18.0 (December 20, 2026) - A Task Is Named by the Start of Its ID, and the Documents Follow the Registry
 
 - **Task IDs**: a tool which takes the ID of a task takes its full ID or the first 8 or more
   characters of it when exactly one task has them; a start which names more than one task is
@@ -1190,9 +1190,6 @@ Reasoning: The form has three endpoints to adapt and a test suite to update.
   started by a change of a watched file, by the update of many tasks or by a query of natural
   language, and the update and a query do not complete a task with a subtask that is not completed;
   all three wrote the status without the rules
-
-### v0.18.0 (December 18, 2026) - The Documents Follow the Registry
-
 - **gorev_ai**: one tool with eight actions, the 27th tool
 - **Parameter names**: this reference, the user guide and the Turkish reference name the parameters and the values
   the schemas do; a test in package `mcp` keeps the three documents in line with the registry
@@ -1233,5 +1230,4 @@ Reasoning: The form has three endpoints to adapt and a test suite to update.
 
 ---
 
-**Note**: This documentation reflects v0.18.0 and the unreleased changes of its Version History, checked against
-the registry and the handlers.
+**Note**: This documentation reflects v0.18.0, checked against the registry and the handlers.
