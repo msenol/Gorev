@@ -31,7 +31,7 @@ export interface ApiTask {
 export interface ApiTemplate {
   id: string;
   name: string;
-  fields: Array<{ name: string; type: string; required: boolean }>;
+  fields: Array<{ name: string; type: string; required: boolean; options?: string[] }>;
 }
 
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
@@ -49,6 +49,22 @@ function callApi(
     headers: { 'X-Workspace-Id': workspaceId, 'Accept-Language': LANGUAGE },
     data,
   });
+}
+
+// requiredFieldValues answers a value for every required field of a template. A select
+// field takes its first option, as the REST API requires; any other field gets what
+// nameOf answers for it
+export function requiredFieldValues(
+  template: ApiTemplate,
+  nameOf: (field: string) => string
+): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const field of template.fields) {
+    if (field.required) {
+      values[field.name] = field.options?.[0] ?? nameOf(field.name);
+    }
+  }
+  return values;
 }
 
 export class TestWorkspace {
@@ -111,12 +127,7 @@ export class TestWorkspace {
     priority: string,
     projectId?: string
   ): Promise<ApiTask> {
-    const values: Record<string, string> = {};
-    for (const field of this.template.fields) {
-      if (field.required) {
-        values[field.name] = `${field.name} of ${title}`;
-      }
-    }
+    const values = requiredFieldValues(this.template, (field) => `${field} of ${title}`);
 
     // A template creates its task in the active project unless the request names one
     const response = await this.api(request, 'POST', '/tasks/from-template', {

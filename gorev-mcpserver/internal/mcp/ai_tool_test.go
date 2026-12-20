@@ -6,6 +6,7 @@ import (
 
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/i18n"
+	testinghelpers "github.com/msenol/gorev/internal/testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -31,7 +32,7 @@ func TestAIToolAnswersInTheProcessLanguage(t *testing.T) {
 
 	proje, err := h.isYonetici.ProjeOlustur(ctx, "AI Projesi", "")
 	require.NoError(t, err)
-	gorev, err := h.isYonetici.GorevOlustur(ctx, "Fix the login button", "Users cannot sign in", constants.PriorityMedium, proje.ID, "", nil)
+	gorev, err := testinghelpers.StoreTask(ctx, h.isYonetici, "Fix the login button", "Users cannot sign in", constants.PriorityMedium, proje.ID, "", nil)
 	require.NoError(t, err)
 	unknown := "00000000-0000-0000-0000-000000000000"
 
@@ -51,7 +52,7 @@ func TestAIToolAnswersInTheProcessLanguage(t *testing.T) {
 	}
 	assert.Equal(t, "message parameter is required", callAI(t, h, map[string]interface{}{"action": "chat", "project_id": proje.ID}))
 	assert.Equal(t, "task_id parameter is required", callAI(t, h, map[string]interface{}{"action": "decompose", "project_id": proje.ID}))
-	assert.Equal(t, "Task not found: sql: no rows in result set", callAI(t, h, map[string]interface{}{"action": "decompose", "project_id": proje.ID, "task_id": unknown}))
+	assert.Equal(t, "task not found: "+unknown, callAI(t, h, map[string]interface{}{"action": "decompose", "project_id": proje.ID, "task_id": unknown}))
 	assert.Equal(t, "title parameter is required", callAI(t, h, map[string]interface{}{"action": "estimate", "project_id": proje.ID}))
 	assert.Equal(t, "provider is required (openrouter or anannas)", callAI(t, h, map[string]interface{}{"action": "configure", "project_id": proje.ID}))
 	assert.Equal(t, "api_key is required", callAI(t, h, map[string]interface{}{"action": "configure", "project_id": proje.ID, "provider": "openrouter"}))
@@ -59,7 +60,7 @@ func TestAIToolAnswersInTheProcessLanguage(t *testing.T) {
 
 	search := callAI(t, h, map[string]interface{}{"action": "search", "project_id": proje.ID, "query": "login"})
 	assert.True(t, len(search) > 0)
-	assert.Contains(t, search, "Full-text Search Results (AI not configured): 1 results\n\n1. Fix the login button\n   Status: Pending | Priority: Medium\n   ID: ", search)
+	assert.Contains(t, search, "Full-text search results (no AI configuration for the project): 1 results\n\n1. Fix the login button\n   Status: Pending | Priority: Medium\n   ID: ", search)
 	assert.NotContains(t, search, "Description:", "the fallback search leaves the description out")
 
 	t.Setenv(i18n.LanguageEnv, "tr")
@@ -70,14 +71,14 @@ func TestAIToolAnswersInTheProcessLanguage(t *testing.T) {
 	}
 	assert.Equal(t, "message parametresi gerekli", callAI(t, h, map[string]interface{}{"action": "chat", "project_id": proje.ID}))
 	assert.Equal(t, "task_id parametresi gerekli", callAI(t, h, map[string]interface{}{"action": "decompose", "project_id": proje.ID}))
-	assert.Equal(t, "Görev bulunamadı: sql: no rows in result set", callAI(t, h, map[string]interface{}{"action": "decompose", "project_id": proje.ID, "task_id": unknown}))
+	assert.Equal(t, "görev bulunamadı: "+unknown, callAI(t, h, map[string]interface{}{"action": "decompose", "project_id": proje.ID, "task_id": unknown}))
 	assert.Equal(t, "title parametresi gerekli", callAI(t, h, map[string]interface{}{"action": "estimate", "project_id": proje.ID}))
 	assert.Equal(t, "provider zorunludur (openrouter veya anannas)", callAI(t, h, map[string]interface{}{"action": "configure", "project_id": proje.ID}))
 	assert.Equal(t, "api_key zorunludur", callAI(t, h, map[string]interface{}{"action": "configure", "project_id": proje.ID, "provider": "openrouter"}))
 	assert.Equal(t, "query parametresi gerekli", callAI(t, h, map[string]interface{}{"action": "search", "project_id": proje.ID}))
 
 	search = callAI(t, h, map[string]interface{}{"action": "search", "project_id": proje.ID, "query": "login"})
-	assert.Contains(t, search, "Tam metin arama sonuçları (AI yapılandırılmamış): 1 sonuç\n\n1. Fix the login button\n   Durum: Beklemede | Öncelik: Orta\n   ID: ", search)
+	assert.Contains(t, search, "Tam metin arama sonuçları (proje için AI yapılandırması yok): 1 sonuç\n\n1. Fix the login button\n   Durum: Beklemede | Öncelik: Orta\n   ID: ", search)
 }
 
 // TestAIConfigureStoresNothingTheProcessCannotUse checks that configure registers the
@@ -108,4 +109,54 @@ func TestAIConfigureStoresNothingTheProcessCannotUse(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, stored, "a configuration the process cannot use is not stored")
 	assert.False(t, h.aiService.IsConfiguredForProject(proje.ID))
+}
+
+// TestAIStatusReportsTheStoredConfiguration pins the status action in both languages:
+// its lines carry the same labels, so that the extension reads them; it names the
+// stored provider and model and never the key; it needs no provider registered in the
+// process; and a project without a configuration is not an error
+func TestAIStatusReportsTheStoredConfiguration(t *testing.T) {
+	env := SetupTestEnvironment(t)
+	t.Cleanup(func() { _ = env.DataManager.Kapat() })
+	h := env.Handlers
+	ctx := context.Background()
+
+	// status answers for the project it is given, and for the active one when it is
+	// given none
+	status := func(t *testing.T, params map[string]interface{}) string {
+		t.Helper()
+		params["action"] = "status"
+		result, err := h.GorevAI(params)
+		require.NoError(t, err)
+		assert.False(t, result.IsError, "the answer of the status action is not an error: %s", getResultText(result))
+		return getResultText(result)
+	}
+
+	for _, lang := range []string{"en", "tr"} {
+		t.Run(lang, func(t *testing.T) {
+			t.Setenv(i18n.LanguageEnv, lang)
+			// A project of its own: the configuration one language stores stays
+			proje, err := h.isYonetici.ProjeOlustur(ctx, "AI Projesi "+lang, "")
+			require.NoError(t, err)
+			require.NoError(t, h.isYonetici.AktifProjeAyarla(ctx, proje.ID))
+
+			// The lines are the same in every language
+			notConfigured := "Project: " + proje.ID + "\nConfigured: no"
+			assert.Equal(t, notConfigured, status(t, map[string]interface{}{"project_id": proje.ID}))
+			assert.Equal(t, notConfigured, status(t, map[string]interface{}{}))
+
+			// The configuration is stored the way configure leaves it; nothing registers
+			// the provider in the process
+			const key = "sk-or-v1-status"
+			require.NoError(t, h.isYonetici.VeriYonetici().AISAProviderKaydet(ctx, proje.ID, "openrouter", key, "openai/gpt-4o-mini", 0.7, 2000))
+			require.False(t, h.aiService.IsConfiguredForProject(proje.ID))
+
+			configured := "Project: " + proje.ID + "\nConfigured: yes\nProvider: openrouter\nModel: openai/gpt-4o-mini"
+			answer := status(t, map[string]interface{}{"project_id": proje.ID})
+			assert.Equal(t, configured, answer)
+			assert.Equal(t, configured, status(t, map[string]interface{}{}))
+			assert.NotContains(t, answer, key)
+			assert.False(t, h.aiService.IsConfiguredForProject(proje.ID), "status registers no provider")
+		})
+	}
 }

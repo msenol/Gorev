@@ -183,7 +183,7 @@ func TestConcurrentParameterValidation(t *testing.T) {
 	config := ConcurrencyTestConfig{
 		Name: "ConcurrentParameterValidation",
 		Setup: func() interface{} {
-			validator := NewParameterValidator("tr")
+			validator := NewParameterValidator()
 			return validator
 		},
 		Cleanup: func() {},
@@ -310,7 +310,7 @@ func TestConcurrentI18nAccess(t *testing.T) {
 			keys := []string{
 				"tools.descriptions.gorev_listele",
 				"tools.params.descriptions.id_field",
-				"error.taskNotFound",
+				"error.ambiguousTaskId",
 				"success.taskUpdated",
 				"common.fields.task_id",
 			}
@@ -390,7 +390,7 @@ func TestStressConcurrencyMixed(t *testing.T) {
 		Setup: func() interface{} {
 			return map[string]interface{}{
 				"handlers":  handlers,
-				"validator": NewParameterValidator("tr"),
+				"validator": NewParameterValidator(),
 				"formatter": NewTaskFormatter(),
 			}
 		},

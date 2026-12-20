@@ -2,11 +2,14 @@ package daemon
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"syscall"
 	"time"
+
+	"github.com/msenol/gorev/internal/i18n"
 )
 
 // LockFile represents the daemon process lock file structure
@@ -28,13 +31,14 @@ func GetLockFilePath() string {
 	return filepath.Join(home, ".gorev-daemon", ".lock")
 }
 
-// CreateLockFile creates a lock file for the daemon process
+// CreateLockFile creates a lock file for the daemon process. Its errors name
+// the step that failed in the language of the process and keep the cause
 func CreateLockFile(pid int, port, version string) error {
 	lockPath := GetLockFilePath()
 
 	// Ensure directory exists
 	if err := os.MkdirAll(filepath.Dir(lockPath), 0755); err != nil {
-		return fmt.Errorf("failed to create lock directory: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("error.lockDirCreateFailed"), err)
 	}
 
 	lock := LockFile{
@@ -47,31 +51,33 @@ func CreateLockFile(pid int, port, version string) error {
 
 	data, err := json.MarshalIndent(lock, "", "  ")
 	if err != nil {
-		return fmt.Errorf("failed to marshal lock file: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("error.lockFileMarshalFailed"), err)
 	}
 
 	if err := os.WriteFile(lockPath, data, 0644); err != nil {
-		return fmt.Errorf("failed to write lock file: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("error.lockFileWriteFailed"), err)
 	}
 
 	return nil
 }
 
-// ReadLockFile reads and parses the daemon lock file
+// ReadLockFile reads and parses the daemon lock file. A lock file that is not
+// there, one that cannot be read and one that cannot be parsed are told apart
+// by the message, in the language of the process; the two latter keep the cause
 func ReadLockFile() (*LockFile, error) {
 	lockPath := GetLockFilePath()
 
 	data, err := os.ReadFile(lockPath)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil, fmt.Errorf("lock file not found")
+			return nil, errors.New(i18n.T("error.lockFileNotFound"))
 		}
-		return nil, fmt.Errorf("failed to read lock file: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("error.lockFileReadFailed"), err)
 	}
 
 	var lock LockFile
 	if err := json.Unmarshal(data, &lock); err != nil {
-		return nil, fmt.Errorf("failed to parse lock file: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("error.lockFileParseFailed"), err)
 	}
 
 	return &lock, nil
@@ -95,14 +101,14 @@ func IsProcessRunning(pid int) bool {
 	return false
 }
 
-// RemoveLockFile removes the daemon lock file
+// RemoveLockFile removes the daemon lock file; one that is not there is no error
 func RemoveLockFile() error {
 	lockPath := GetLockFilePath()
 	if err := os.Remove(lockPath); err != nil {
 		if os.IsNotExist(err) {
 			return nil // Already removed
 		}
-		return fmt.Errorf("failed to remove lock file: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("error.lockFileRemoveFailed"), err)
 	}
 	return nil
 }
@@ -120,11 +126,11 @@ func UpdateLastAccess() error {
 	lockPath := GetLockFilePath()
 	data, err := json.MarshalIndent(lock, "", "  ")
 	if err != nil {
-		return fmt.Errorf("failed to marshal lock file: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("error.lockFileMarshalFailed"), err)
 	}
 
 	if err := os.WriteFile(lockPath, data, 0644); err != nil {
-		return fmt.Errorf("failed to update lock file: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("error.lockFileUpdateFailed"), err)
 	}
 
 	return nil

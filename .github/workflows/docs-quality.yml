@@ -119,61 +119,16 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@v4
 
+    # The script is the check: the same one runs over the repository by hand
     - name: Check version consistency
+      run: ./scripts/validate-docs.sh --versions --verbose
+
+    # The release workflows read the notes of a version from its section of the changelog
+    - name: The release notes of the newest version can be read
       run: |
-        echo "Checking version consistency across project files..."
-
-        # Extract versions from different files
-        MAKEFILE_VERSION=""
-        PACKAGE_JSON_VERSION=""
-        SERVER_JSON_VERSION=""
-        CHANGELOG_VERSION=""
-
-        if [ -f "gorev-mcpserver/Makefile" ]; then
-          # The Makefile has CRLF line endings: its carriage return goes with the spaces
-          MAKEFILE_VERSION=$(grep "^VERSION" gorev-mcpserver/Makefile | cut -d'=' -f2 | tr -d ' \rv')
-        fi
-
-        if [ -f "gorev-npm/package.json" ]; then
-          PACKAGE_JSON_VERSION=$(grep -m1 '"version"' gorev-npm/package.json | cut -d'"' -f4)
-        fi
-
-        if [ -f "server.json" ]; then
-          SERVER_JSON_VERSION=$(grep -m1 '"version"' server.json | cut -d'"' -f4)
-        fi
-
-        if [ -f "CHANGELOG.md" ]; then
-          CHANGELOG_VERSION=$(grep -E "^## \[v[0-9]+\.[0-9]+\.[0-9]+\]" CHANGELOG.md | head -1 | sed -E 's/^## \[v([0-9]+\.[0-9]+\.[0-9]+)\].*/\1/')
-        fi
-
-        echo "Found versions:"
-        echo "  Makefile: $MAKEFILE_VERSION"
-        echo "  package.json: $PACKAGE_JSON_VERSION"
-        echo "  server.json: $SERVER_JSON_VERSION"
-        echo "  CHANGELOG.md: $CHANGELOG_VERSION"
-
-        # Check consistency
-        VERSIONS=("$MAKEFILE_VERSION" "$PACKAGE_JSON_VERSION" "$SERVER_JSON_VERSION" "$CHANGELOG_VERSION")
-        FIRST_VERSION="${VERSIONS[0]}"
-        INCONSISTENT=false
-
-        for VERSION in "${VERSIONS[@]}"; do
-          if [ "$VERSION" != "$FIRST_VERSION" ] && [ -n "$VERSION" ]; then
-            INCONSISTENT=true
-            break
-          fi
-        done
-
-        if [ "$INCONSISTENT" = true ]; then
-          echo "❌ Version inconsistency detected!"
-          echo "  Makefile: $MAKEFILE_VERSION"
-          echo "  package.json: $PACKAGE_JSON_VERSION"
-          echo "  server.json: $SERVER_JSON_VERSION"
-          echo "  CHANGELOG.md: $CHANGELOG_VERSION"
-          exit 1
-        else
-          echo "✅ Version consistency check passed (v$FIRST_VERSION)"
-        fi
+        VERSION=$(scripts/release-notes.sh --latest-version)
+        scripts/release-notes.sh "$VERSION" > /dev/null
+        echo "Read the release notes of $VERSION from CHANGELOG.md"
 
   documentation-structure:
     name: Documentation Structure Check

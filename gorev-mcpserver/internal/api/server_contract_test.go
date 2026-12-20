@@ -193,19 +193,27 @@ func TestGetTasksFiltersAndPaging(t *testing.T) {
 func TestListEndpointsEncodeEmptyListsAsArrays(t *testing.T) {
 	server, vy := setupContractTestServer(t)
 
+	// A case stores what it needs when it runs, so that the cases of an empty
+	// workspace come first
 	tests := []struct {
 		name string
-		path string
+		path func(t *testing.T) string
 	}{
-		{name: "tasks", path: "/api/v1/tasks"},
-		{name: "projects", path: "/api/v1/projects"},
-		{name: "tasks of a project", path: "/api/v1/projects/some-project/tasks"},
-		{name: "subtasks of a task", path: "/api/v1/tasks/some-task/subtasks"},
-		{name: "templates of a category that has none", path: "/api/v1/templates?kategori=none"},
+		{name: "tasks", path: func(*testing.T) string { return "/api/v1/tasks" }},
+		{name: "projects", path: func(*testing.T) string { return "/api/v1/projects" }},
+		{name: "tasks of a project", path: func(*testing.T) string { return "/api/v1/projects/some-project/tasks" }},
+		// A task that is not there is 404: a task of the workspace without a subtask
+		{name: "subtasks of a task", path: func(t *testing.T) string {
+			gorevID := kaydetGorev(t, vy, "", "Subtasksiz", "", constants.TaskStatusPending, constants.PriorityMedium)
+			// The workspace is without tasks again once the case has run
+			t.Cleanup(func() { require.NoError(t, vy.GorevSil(context.Background(), gorevID)) })
+			return "/api/v1/tasks/" + gorevID + "/subtasks"
+		}},
+		{name: "templates of a category that has none", path: func(*testing.T) string { return "/api/v1/templates?kategori=none" }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			status, envelope := callAPI(t, server, "GET", tt.path, nil)
+			status, envelope := callAPI(t, server, "GET", tt.path(t), nil)
 			assert.Equal(t, http.StatusOK, status)
 			assert.True(t, envelope.Success)
 			assert.JSONEq(t, "[]", string(envelope.Data), "an empty list is [] rather than null")
@@ -382,12 +390,18 @@ func firstTemplate(t *testing.T, vy *gorev.VeriYonetici) gorev.GorevTemplate {
 	return *templates[0]
 }
 
-// fieldValues returns a value for every required field of the template
+// fieldValues returns a value for every required field of the template, one its type
+// takes: the first option of a select field, a date for a date field
 func fieldValues(template gorev.GorevTemplate) map[string]string {
 	values := map[string]string{}
 	for _, field := range template.Fields {
 		if field.Required {
 			values[field.Name] = "value " + field.Name
+			if field.Type == "select" && len(field.Options) > 0 {
+				values[field.Name] = field.Options[0]
+			} else if field.Type == "date" {
+				values[field.Name] = "2026-12-31"
+			}
 		}
 	}
 	return values
@@ -473,6 +487,20 @@ func TestCreateTaskFromTemplateRejectsWhatItCannotWorkWith(t *testing.T) {
 	// A value that leaves out the first required field
 	incomplete := fieldValues(template)
 	delete(incomplete, template.Fields[0].Name)
+	// A required field which is given blank
+	blank := fieldValues(template)
+	blank[template.Fields[0].Name] = "  "
+	// A select field with a value outside its options
+	outside := fieldValues(template)
+	var secenekli string
+	for _, field := range template.Fields {
+		if field.Type == "select" && len(field.Options) > 0 {
+			secenekli = field.Name
+			outside[field.Name] = "nope"
+			break
+		}
+	}
+	require.NotEmpty(t, secenekli, "the first template has a select field")
 
 	tests := []struct {
 		name       string
@@ -492,6 +520,17 @@ func TestCreateTaskFromTemplateRejectsWhatItCannotWorkWith(t *testing.T) {
 		{
 			name:       "values that are left out entirely",
 			body:       map[string]interface{}{"template_id": template.ID, "proje_id": projeID},
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			// The rules of the fields hold in the data layer, as they hold for a tool of the MCP server
+			name:       "a required field which is given blank",
+			body:       map[string]interface{}{"template_id": template.ID, "values": blank, "proje_id": projeID},
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:       "a select field with a value outside its options",
+			body:       map[string]interface{}{"template_id": template.ID, "values": outside, "proje_id": projeID},
 			wantStatus: http.StatusBadRequest,
 		},
 	}

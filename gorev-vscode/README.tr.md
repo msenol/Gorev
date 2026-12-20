@@ -13,7 +13,7 @@
 [![Rating](https://img.shields.io/visual-studio-marketplace/r/mehmetsenol.gorev-vscode?style=for-the-badge)](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
-**48 MCP aracı, sınırsız hiyerarşi ve sorunsuz AI asistan entegrasyonu ile nihai görev yönetimi güç merkezi**
+**27 MCP aracı, sınırsız hiyerarşi ve sorunsuz AI asistan entegrasyonu ile nihai görev yönetimi güç merkezi**
 
 > 🚀 **v0.6.14'te YENİ**: Profesyonel Template Sihirbazı! 9 alan tipi, gerçek zamanlı doğrulama, markdown önizleme ve
 > gelişmiş UX ile tamamen yeniden tasarlandı. Artı sıfır kurulum NPX desteği!
@@ -25,7 +25,7 @@
 Gorev, VS Code'u benzersiz yetenekleri olan **profesyonel bir görev yönetimi güç merkezine** dönüştürür:
 
 - **🚀 Sıfır Kurulum NPX Desteği** - Binary indirme olmadan saniyeler içinde başlayın
-- **🤖 48 MCP Aracı** - AI asistanlar için en kapsamlı görev yönetimi API'sı
+- **🤖 27 MCP Aracı** - AI asistanlar için en kapsamlı görev yönetimi API'sı
 - **🌳 Sınırsız Hiyerarşi** - Görsel ilerleme takibi ile sonsuz alt görev yuvalanması
 - **🔍 Gelişmiş Arama** - Bulanık eşleştirme ve NLP ile FTS5 tam metin arama
 - **🎯 Akıllı Bağımlılıklar** - Otomatik çözümleme ile görsel bağımlılık yönetimi
@@ -71,7 +71,7 @@ Binary kurulum için [kurulum kılavuzunu](https://github.com/msenol/Gorev/blob/
 | Kategori | Özellik | Açıklama | Durum |
 |----------|---------|----------|-------|
 | **🚀 Kurulum** | NPX Sıfır Kurulum | İndirme yok, anında kurulum | ✅ |
-| **🤖 AI Entegrasyonu** | 48 MCP Aracı | AI asistanlar için tam API | ✅ |
+| **🤖 AI Entegrasyonu** | 27 MCP Aracı | AI asistanlar için tam API | ✅ |
 | **🌳 Görev Yönetimi** | Sınırsız Hiyerarşi | Sonsuz alt görev yuvalanması | ✅ |
 | **🔗 Bağımlılıklar** | Akıllı Çözümleme | Görsel bağımlılık yönetimi | ✅ |
 | **🔍 Arama** | FTS5 Tam Metin | SQLite sanal tablolar, bulanık eşleştirme | ✅ |
@@ -107,20 +107,14 @@ AI asistanınızla doğal şekilde konuşun:
 🗨️ "Geçen aydan tüm tamamlanan görevleri CSV'ye aktar"
 ```
 
-### 48 MCP Aracı Kategorileri
+### 27 MCP Aracı (45'ten birleştirildi)
 
 | Kategori | Araçlar | Açıklama |
 |----------|---------|----------|
-| **Görev Yönetimi** | 6 araç | Oluştur, güncelle, listele, detay işlemleri |
-| **Alt Görev İşlemleri** | 3 araç | Hiyerarşi yönetimi ve yuvalama |
-| **Proje Yönetimi** | 6 araç | Proje oluşturma, etkinleştirme, istatistikler |
-| **Şablon Sistemi** | 2 araç | Şablon tabanlı görev oluşturma |
-| **Gelişmiş Arama** | 6 araç | FTS5 arama, öneriler, geçmiş |
-| **Veri Dışa/İçe Aktarma** | 2 araç | Çok formatlı veri işlemleri |
+| **Temel** | 11 araç | Görevler, şablonlar, projeler ve görevler arası bağlantılar |
+| **Birleşik** | 7 araç | Aktif proje, toplu işlemler, hiyerarşi, filtre profilleri, IDE, AI bağlamı, arama |
 | **Dosya İzleme** | 4 araç | Dosya sistemi izleme |
-| **AI Bağlamı** | 6 araç | Bağlam yönetimi ve NLP |
-| **IDE Entegrasyonu** | 5 araç | Extension yönetimi otomasyonu |
-| **Gelişmiş İşlemler** | 8 araç | Toplu işlem, analitik |
+| **Özel** | 5 araç | Özet, öneriler, dışa ve içe aktarma, AI |
 
 ## 🌳 Sınırsız Görev Hiyerarşisi
 
@@ -645,7 +639,7 @@ Sorun giderme için debug logging'i etkinleştir:
 ### Extension Metrikleri
 
 - **📊 Test Kapsama**: %100 (VS Code extension)
-- **🎯 MCP Araçları**: 48 araç mevcut
+- **🎯 MCP Araçları**: 27 araç mevcut
 - **🌍 Diller**: İngilizce + Türkçe desteği
 - **💻 Platformlar**: Windows, macOS, Linux
 - **⚡ Performans**: %90 işlem azaltması
@@ -668,7 +662,7 @@ Sorun giderme için debug logging'i etkinleştir:
 
 | İstemci | Durum | Özellikler |
 |---------|-------|------------|
-| **Claude Desktop** | ✅ Tam | Tüm 48 MCP aracı, konuşma entegrasyonu |
+| **Claude Desktop** | ✅ Tam | Tüm 27 MCP aracı, konuşma entegrasyonu |
 | **VS Code MCP** | ✅ Tam | Yerel extension, doğrudan entegrasyon |
 | **Cursor IDE** | ✅ Tam | AI kodlama asistanı, bağlam farkındalığı |
 | **Windsurf** | ✅ Tam | Geliştirme ortamı entegrasyonu |
@@ -686,9 +680,10 @@ Sorun giderme için debug logging'i etkinleştir:
 ### Dokümantasyon
 
 - 📖 [Ana Repository](https://github.com/msenol/Gorev) - Tam kaynak kod ve dokümanlar
-- 🔧 [MCP Araçları Referansı](https://github.com/msenol/Gorev/blob/main/docs/mcp-araclari.md) - Tüm 48 araç dokümanlandı
-- 📋 [Kurulum Kılavuzu](https://github.com/msenol/Gorev/blob/main/README.md#-kurulum) - Binary kurulum talimatları
-- 🎯 [VS Code Extension Kılavuzu](https://github.com/msenol/Gorev/blob/main/docs/user-guide/vscode-extension.md) -
+- 🔧 [MCP Araçları Referansı](https://github.com/msenol/Gorev/blob/main/gorev-mcpserver/docs/mcp-araclari.md) - Tüm 27 araç
+  dokümanlandı
+- 📋 [Kurulum Kılavuzu](https://github.com/msenol/Gorev/blob/main/README.tr.md#-kurulum) - Binary kurulum talimatları
+- 🎯 [VS Code Extension Kılavuzu](https://github.com/msenol/Gorev/blob/main/docs/guides/user/vscode-extension.md) -
   Gelişmiş kullanım
 
 ### Topluluk ve Destek

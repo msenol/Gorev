@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"os/exec"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -24,34 +26,10 @@ func createDaemonCommand() *cobra.Command {
 	var dbPath string
 
 	cmd := &cobra.Command{
-		Use:   "daemon",
-		Short: "Run Gorev as background daemon process",
-		Long: `Start Gorev daemon server that provides:
-- HTTP REST API for workspace management
-- WebSocket for real-time updates (future)
-- MCP proxy connection endpoint
-- Shared database connection pool
-
-The daemon runs as a single process that multiple MCP clients can connect to,
-eliminating port conflicts and reducing resource usage.
-
-Server Modes:
-- local: Each workspace uses its own .gorev/gorev.db (default for local dev)
-- centralized: Single database with workspace_id isolation (for Docker/remote)`,
-		Example: `  # Start daemon in foreground (local mode - default)
-  gorev daemon
-
-  # Start daemon in centralized mode (for Docker/remote)
-  gorev daemon --mode=centralized --db-path=/data/gorev.db
-
-  # Start daemon in background (detached)
-  gorev daemon --detach
-
-  # Start daemon on custom port
-  gorev daemon --port 5083
-
-  # Check daemon status
-  curl http://localhost:5082/api/health`,
+		Use:     "daemon",
+		Short:   i18n.T("cli.daemon"),
+		Long:    i18n.T("cli.daemonLongDescription"),
+		Example: i18n.T("cli.daemonExamples"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// Setup server configuration
 			cfg := config.DefaultConfig()
@@ -72,10 +50,10 @@ Server Modes:
 		},
 	}
 
-	cmd.Flags().StringVar(&daemonPort, "port", "5082", "Daemon HTTP API port")
-	cmd.Flags().BoolVar(&detach, "detach", false, "Run as background process (daemon)")
-	cmd.Flags().StringVar(&serverMode, "mode", "", "Server mode: local (default) or centralized")
-	cmd.Flags().StringVar(&dbPath, "db-path", "", "Database path (for centralized mode)")
+	cmd.Flags().StringVar(&daemonPort, "port", apiPort(), i18n.T("flags.daemonPort"))
+	cmd.Flags().BoolVar(&detach, "detach", false, i18n.T("flags.detach"))
+	cmd.Flags().StringVar(&serverMode, "mode", "", i18n.T("flags.serverMode"))
+	cmd.Flags().StringVar(&dbPath, "db-path", "", i18n.T("flags.dbPath"))
 
 	return cmd
 }
@@ -86,7 +64,7 @@ func runDaemon(port string) error {
 
 	// Create lock file
 	if err := daemon.CreateLockFile(os.Getpid(), port, version); err != nil {
-		return fmt.Errorf("failed to create lock file: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("error.lockFileCreateFailed"), err)
 	}
 	defer func() {
 		if err := daemon.RemoveLockFile(); err != nil {
@@ -100,12 +78,13 @@ func runDaemon(port string) error {
 	// Set embedded migrations
 	migrationsFS, err := getEmbeddedMigrationsFS()
 	if err != nil {
-		return fmt.Errorf("failed to get embedded migrations: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("error.embeddedMigrationsFailed"), err)
 	}
 	workspaceManager.SetMigrationsFS(migrationsFS)
 
 	// Create API server (pure multi-workspace, no legacy single workspace)
 	apiServer := api.NewAPIServer(port, nil) // nil for legacy isYonetici
+	apiServer.SetVersion(version)
 
 	// Serve static files (Web UI)
 	if err := api.ServeStaticFiles(apiServer.App(), WebDistFS); err != nil {
@@ -120,7 +99,7 @@ func runDaemon(port string) error {
 	errChan := make(chan error, 1)
 	go func() {
 		if err := apiServer.Start(); err != nil {
-			errChan <- fmt.Errorf("daemon server failed: %w", err)
+			errChan <- fmt.Errorf("%s: %w", i18n.T("error.daemonServerFailed"), err)
 		}
 	}()
 
@@ -151,7 +130,7 @@ func runDaemon(port string) error {
 	defer cancel()
 
 	if err := apiServer.Shutdown(ctx); err != nil {
-		return fmt.Errorf("daemon shutdown failed: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("error.daemonShutdownFailed"), err)
 	}
 
 	log.Printf("✅ Daemon stopped successfully")
@@ -175,7 +154,7 @@ func runDetachedDaemon(port, mode, dbPath string) error {
 	// Get current executable path
 	exePath, err := os.Executable()
 	if err != nil {
-		return fmt.Errorf("failed to get executable path: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("error.executablePathFailed"), err)
 	}
 
 	// Fork process and run in background
@@ -186,7 +165,7 @@ func runDetachedDaemon(port, mode, dbPath string) error {
 
 	// Start detached process
 	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("failed to start daemon process: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("error.daemonStartFailed"), err)
 	}
 
 	// Wait a moment for daemon to initialize
@@ -195,7 +174,7 @@ func runDetachedDaemon(port, mode, dbPath string) error {
 	// Verify daemon is running
 	daemonURL := fmt.Sprintf("http://localhost:%s", port)
 	if err := daemon.WaitForDaemon(daemonURL, 10*time.Second); err != nil {
-		return fmt.Errorf("daemon failed to start: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("error.daemonStartFailed"), err)
 	}
 
 	modeStr := mode
@@ -203,85 +182,115 @@ func runDetachedDaemon(port, mode, dbPath string) error {
 		modeStr = "local"
 	}
 
-	log.Printf("✅ Daemon started in background")
-	log.Printf("📋 PID: %d", cmd.Process.Pid)
-	log.Printf("🔗 URL: %s", daemonURL)
-	log.Printf("📦 Mode: %s", modeStr)
-	log.Printf("💾 Lock file: %s", daemon.GetLockFilePath())
-	log.Printf("\nUse 'curl %s/api/health' to check status", daemonURL)
-
-	return nil
+	return writeDetachedDaemon(os.Stderr, cmd.Process.Pid, daemonURL, modeStr)
 }
 
-// stopDaemonCommand creates a command to stop running daemon
+// writeDetachedDaemon reports the daemon this process forked: its process, where
+// it answers, its mode and its lock file
+func writeDetachedDaemon(w io.Writer, pid int, daemonURL, mode string) error {
+	lines := []string{
+		i18n.T("cli.daemonStartedInBackground"),
+		"📋 " + i18n.T("display.pid", map[string]interface{}{"PID": pid}),
+		"🔗 " + i18n.T("display.url", map[string]interface{}{"URL": daemonURL}),
+		"📦 " + i18n.T("display.mode", map[string]interface{}{"Mode": mode}),
+		"💾 " + i18n.T("display.lockFile", map[string]interface{}{"Path": daemon.GetLockFilePath()}),
+		i18n.T("cli.daemonHealthCheck", map[string]interface{}{"URL": daemonURL}),
+	}
+	_, err := fmt.Fprintln(w, strings.Join(lines, "\n"))
+	return err
+}
+
+// daemonStopWait is how long the stop command lets the daemon end after its signal
+// before it kills the process
+const daemonStopWait = 30 * time.Second
+
+// createDaemonStopCommand creates a command to stop running daemon
 func createDaemonStopCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "daemon-stop",
-		Short: "Stop running Gorev daemon",
-		Long:  "Gracefully stop the running Gorev daemon process",
+		Short: i18n.T("cli.daemonStop"),
+		Long:  i18n.T("cli.daemonStopLong"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			lock, err := daemon.ReadLockFile()
 			if err != nil {
-				return fmt.Errorf("no daemon running: %w", err)
+				return fmt.Errorf("%s: %w", i18n.T("error.daemonNotRunning"), err)
 			}
-
-			log.Printf("🛑 Stopping daemon (PID: %d)...", lock.PID)
-
-			// Send SIGTERM for graceful shutdown
-			process, err := os.FindProcess(lock.PID)
-			if err != nil {
-				return fmt.Errorf("failed to find daemon process: %w", err)
-			}
-
-			if err := process.Signal(syscall.SIGTERM); err != nil {
-				return fmt.Errorf("failed to send stop signal: %w", err)
-			}
-
-			// Wait for process to exit
-			for i := 0; i < 30; i++ {
-				if !daemon.IsProcessRunning(lock.PID) {
-					log.Printf("✅ Daemon stopped successfully")
-					return nil
-				}
-				time.Sleep(1 * time.Second)
-			}
-
-			// Force kill if still running
-			log.Printf("⚠️  Daemon did not stop gracefully, forcing kill...")
-			if err := process.Kill(); err != nil {
-				return fmt.Errorf("failed to kill daemon: %w", err)
-			}
-
-			log.Printf("✅ Daemon forcefully stopped")
-			return nil
+			return stopDaemon(os.Stderr, lock, daemonStopWait)
 		},
 	}
 }
 
-// statusDaemonCommand creates a command to check daemon status
+// stopDaemon ends the process of the daemon with a SIGTERM and waits up to wait
+// for it to stop; a process still running after that is killed. Each step is
+// written to w
+func stopDaemon(w io.Writer, lock *daemon.LockFile, wait time.Duration) error {
+	if _, err := fmt.Fprintf(w, "%s\n", i18n.T("cli.daemonStopping", map[string]interface{}{"PID": lock.PID})); err != nil {
+		return err
+	}
+
+	// Send SIGTERM for graceful shutdown
+	process, err := os.FindProcess(lock.PID)
+	if err != nil {
+		return fmt.Errorf("%s: %w", i18n.T("error.daemonProcessNotFound"), err)
+	}
+
+	if err := process.Signal(syscall.SIGTERM); err != nil {
+		return fmt.Errorf("%s: %w", i18n.T("error.daemonStopSignalFailed"), err)
+	}
+
+	// Wait for process to exit
+	for deadline := time.Now().Add(wait); time.Now().Before(deadline); {
+		if !daemon.IsProcessRunning(lock.PID) {
+			_, err := fmt.Fprintln(w, i18n.T("cli.daemonStopped"))
+			return err
+		}
+		time.Sleep(time.Second)
+	}
+
+	// Force kill if still running
+	if _, err := fmt.Fprintln(w, i18n.T("cli.daemonForceKill")); err != nil {
+		return err
+	}
+	if err := process.Kill(); err != nil {
+		return fmt.Errorf("%s: %w", i18n.T("error.daemonKillFailed"), err)
+	}
+
+	_, err = fmt.Fprintln(w, i18n.T("cli.daemonForceStopped"))
+	return err
+}
+
+// createDaemonStatusCommand creates a command to check daemon status
 func createDaemonStatusCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "daemon-status",
-		Short: "Check Gorev daemon status",
-		Long:  "Display status and information about running Gorev daemon",
+		Short: i18n.T("cli.daemonStatus"),
+		Long:  i18n.T("cli.daemonStatusLong"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			lock, err := daemon.GetDaemonInfo()
-			if err != nil {
-				fmt.Println("❌ Daemon Status: NOT RUNNING")
-				fmt.Printf("   Reason: %v\n", err)
-				return nil
-			}
-
-			fmt.Println("✅ Daemon Status: RUNNING")
-			fmt.Printf("   PID: %d\n", lock.PID)
-			fmt.Printf("   URL: %s\n", lock.DaemonURL)
-			fmt.Printf("   Port: %s\n", lock.Port)
-			fmt.Printf("   Version: %s\n", lock.Version)
-			fmt.Printf("   Started: %s\n", lock.StartTime.Format(time.RFC3339))
-			fmt.Printf("   Uptime: %s\n", time.Since(lock.StartTime).Round(time.Second))
-			fmt.Printf("   Lock File: %s\n", daemon.GetLockFilePath())
-
-			return nil
+			return writeDaemonStatus(os.Stdout)
 		},
 	}
+}
+
+// writeDaemonStatus writes whether a daemon runs and what is known about it: a
+// daemon that does not run is a state to report, not an error of the command
+func writeDaemonStatus(w io.Writer) error {
+	lock, err := daemon.GetDaemonInfo()
+	if err != nil {
+		_, writeErr := fmt.Fprintf(w, "%s\n   %s\n",
+			i18n.T("cli.daemonStatusNotRunning"), i18n.T("display.reason", map[string]interface{}{"Reason": err}))
+		return writeErr
+	}
+
+	lines := []string{
+		i18n.T("cli.daemonStatusRunning"),
+		"   " + i18n.T("display.pid", map[string]interface{}{"PID": lock.PID}),
+		"   " + i18n.T("display.url", map[string]interface{}{"URL": lock.DaemonURL}),
+		"   " + i18n.T("display.port", map[string]interface{}{"Port": lock.Port}),
+		"   " + i18n.T("display.version", map[string]interface{}{"Version": lock.Version}),
+		"   " + i18n.T("display.started", map[string]interface{}{"Time": lock.StartTime.Format(time.RFC3339)}),
+		"   " + i18n.T("display.uptime", map[string]interface{}{"Duration": time.Since(lock.StartTime).Round(time.Second)}),
+		"   " + i18n.T("display.lockFile", map[string]interface{}{"Path": daemon.GetLockFilePath()}),
+	}
+	_, err = fmt.Fprintln(w, strings.Join(lines, "\n"))
+	return err
 }

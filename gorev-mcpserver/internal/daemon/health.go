@@ -1,9 +1,12 @@
 package daemon
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
+
+	"github.com/msenol/gorev/internal/i18n"
 )
 
 // IsDaemonHealthy checks if daemon at given URL is responding to health checks
@@ -23,7 +26,8 @@ func IsDaemonHealthy(daemonURL string) bool {
 	return resp.StatusCode == http.StatusOK
 }
 
-// WaitForDaemon waits for daemon to be ready at given URL with timeout
+// WaitForDaemon waits for daemon to be ready at given URL with timeout. The
+// error says how long it waited, in the language of the process
 func WaitForDaemon(daemonURL string, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 
@@ -34,32 +38,36 @@ func WaitForDaemon(daemonURL string, timeout time.Duration) error {
 		time.Sleep(500 * time.Millisecond)
 	}
 
-	return fmt.Errorf("timeout waiting for daemon to be ready after %v", timeout)
+	return errors.New(i18n.T("error.daemonReadyTimeout", map[string]interface{}{"Timeout": timeout}))
 }
 
-// GetDaemonInfo returns daemon information if running, or nil if not found/unhealthy
+// GetDaemonInfo returns daemon information if running, or an error that says
+// why none does, in the language of the process: no lock file could be read,
+// the lock file is stale (its process is gone) or the daemon fails its health
+// check. A stale lock file and the lock file of an unhealthy daemon are removed
+// on the way
 func GetDaemonInfo() (*LockFile, error) {
 	lock, err := ReadLockFile()
 	if err != nil {
-		return nil, fmt.Errorf("failed to read lock file: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("error.lockFileReadFailed"), err)
 	}
 
 	// Verify process is running
 	if !IsProcessRunning(lock.PID) {
 		// Stale lock file
 		if err := RemoveLockFile(); err != nil {
-			return nil, fmt.Errorf("stale lock file (PID %d not running) could not be removed: %w", lock.PID, err)
+			return nil, fmt.Errorf("%s: %w", i18n.T("error.staleLockFileRemoveFailed", map[string]interface{}{"PID": lock.PID}), err)
 		}
-		return nil, fmt.Errorf("stale lock file found (PID %d not running)", lock.PID)
+		return nil, errors.New(i18n.T("error.staleLockFileFound", map[string]interface{}{"PID": lock.PID}))
 	}
 
 	// Verify daemon is healthy
 	if !IsDaemonHealthy(lock.DaemonURL) {
 		// Process running but daemon unhealthy
 		if err := RemoveLockFile(); err != nil {
-			return nil, fmt.Errorf("lock file of unhealthy daemon at %s could not be removed: %w", lock.DaemonURL, err)
+			return nil, fmt.Errorf("%s: %w", i18n.T("error.unhealthyDaemonLockRemoveFailed", map[string]interface{}{"URL": lock.DaemonURL}), err)
 		}
-		return nil, fmt.Errorf("daemon unhealthy at %s", lock.DaemonURL)
+		return nil, errors.New(i18n.T("error.daemonUnhealthy", map[string]interface{}{"URL": lock.DaemonURL}))
 	}
 
 	return lock, nil

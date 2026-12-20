@@ -349,18 +349,27 @@ export async function activate(extensionContext: vscode.ExtensionContext) {
   aiStatusBar.show();
   context.subscriptions.push(aiStatusBar);
 
-  // The AI configuration is kept per project: the status bar starts over
-  // when the active project changes
-  apiClient.on('connected', async () => {
+  // The AI configuration is kept per project. The AI status bar asks the server for
+  // the one of the active project when the extension activates, when the client
+  // connects again (a call that failed left the bar as it was), and whenever the
+  // projects tree, which reads the active project on every refresh, sees it change
+  const askAIStatus = async (): Promise<void> => {
     try {
       const activeProjectResponse = await apiClient.getActiveProject();
-      if (activeProjectResponse.data?.id) {
-        aiStatusBar.update(activeProjectResponse.data.id);
-      }
+      aiStatusBar.update(activeProjectResponse.data?.id ?? null);
     } catch (error) {
       Logger.warn('[Extension] Failed to read the active project for the AI status:', error);
     }
-  });
+  };
+  apiClient.on('connected', askAIStatus);
+  context.subscriptions.push(
+    { dispose: () => apiClient.removeListener('connected', askAIStatus) },
+    projeTreeProvider.onDidChangeActiveProject((projectId) => aiStatusBar.update(projectId))
+  );
+  // A test host has no server to ask
+  if (!isTestHost) {
+    void askAIStatus();
+  }
 
   // Initialize debounced configuration handler
   debouncedConfigHandler = debounceConfig(handleConfigurationChange);

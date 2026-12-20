@@ -4,12 +4,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"os"
-	"reflect"
 	"slices"
 	"strings"
 
+	mcpgo "github.com/mark3labs/mcp-go/mcp"
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
@@ -106,13 +107,13 @@ func createMCPCallCommand() *cobra.Command {
 						key := parts[0]
 						value := parts[1]
 
-						// Special handling for degerler parameter (JSON object)
+						// The values parameter takes a JSON object
 						if key == constants.ParamValues {
-							var degerlerMap map[string]interface{}
-							if err := json.Unmarshal([]byte(value), &degerlerMap); err == nil {
-								params[key] = degerlerMap
+							var values map[string]interface{}
+							if err := json.Unmarshal([]byte(value), &values); err == nil {
+								params[key] = values
 							} else {
-								return fmt.Errorf("degerler parametresi geçerli JSON objesi olmalı: %v", err)
+								return fmt.Errorf("%s: %w", i18n.T("error.valuesNotJSON"), err)
 							}
 							continue
 						}
@@ -136,69 +137,11 @@ func createMCPCallCommand() *cobra.Command {
 				}
 			}
 
-			// Get database and migrations paths
-			dbPath := getDatabasePath()
-			migrationsPath := getMigrationsPath()
-
-			if debugMode {
-				fmt.Fprintf(os.Stderr, "Debug: Using database: %s\n", dbPath)
-				fmt.Fprintf(os.Stderr, "Debug: Using migrations: %s\n", migrationsPath)
-			}
-
-			// Initialize managers
-			var veriYonetici *gorev.VeriYonetici
-			var err error
-			if migrationsPath == "embedded://migrations" {
-				// Use embedded migrations
-				migrationsFS, fsErr := getEmbeddedMigrationsFS()
-				if fsErr != nil {
-					return fmt.Errorf("failed to get embedded migrations: %w", fsErr)
-				}
-				veriYonetici, err = gorev.YeniVeriYoneticiWithEmbeddedMigrations(dbPath, migrationsFS)
-			} else {
-				// Fallback to filesystem migrations
-				veriYonetici, err = gorev.YeniVeriYonetici(dbPath, migrationsPath)
-			}
+			result, err := callTool(toolName, params)
 			if err != nil {
-				return errors.New(i18n.T("error.dataManagerCreate", map[string]interface{}{"Error": err}))
+				return err
 			}
-			defer func() { _ = veriYonetici.Kapat() }()
-
-			isYonetici := gorev.YeniIsYonetici(veriYonetici)
-			handlers := mcp.YeniHandlers(isYonetici)
-
-			// Call the tool
-			result, err := handlers.CallTool(toolName, params)
-			if err != nil {
-				return errors.New(i18n.T("error.toolCallFailed", map[string]interface{}{"Error": err}))
-			}
-
-			// Display result
-			if jsonOutput {
-				jsonData, err := json.MarshalIndent(result, "", "  ")
-				if err != nil {
-					return errors.New(i18n.T("error.jsonOutputFailed", map[string]interface{}{"Error": err}))
-				}
-				fmt.Println(string(jsonData))
-			} else {
-				// Pretty print for text content
-				if len(result.Content) > 0 {
-					for _, content := range result.Content {
-						// Just convert to JSON and extract text
-						jsonData, _ := json.Marshal(content)
-						var contentMap map[string]interface{}
-						if err := json.Unmarshal(jsonData, &contentMap); err == nil {
-							if contentMap["type"] == "text" {
-								if text, ok := contentMap["text"].(string); ok {
-									fmt.Println(text)
-								}
-							}
-						}
-					}
-				}
-			}
-
-			return nil
+			return printToolResult(os.Stdout, result, jsonOutput)
 		},
 	}
 
@@ -211,80 +154,78 @@ func createMCPCallCommand() *cobra.Command {
 func createMCPListTasksCommand() *cobra.Command {
 	var allProjects bool
 	var status string
-	var limit int
-	var offset int
+	var limit, offset int
 
 	cmd := &cobra.Command{
 		Use:   "list-tasks",
 		Short: i18n.T("cli.listTasks"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			params := make(map[string]interface{})
-			params["tum_projeler"] = allProjects
-			if status != "" {
-				params["durum"] = status
+			// The parameters of gorev_listele, by the names of its schema
+			params := map[string]interface{}{
+				constants.ParamAllProjects: allProjects,
+				constants.ParamLimit:       limit,
+				constants.ParamOffset:      offset,
 			}
-			params["limit"] = fmt.Sprintf("%d", limit)
-			params["offset"] = fmt.Sprintf("%d", offset)
-
+			if status != "" {
+				params[constants.ParamStatus] = status
+			}
 			return callMCPTool("gorev_listele", params)
 		},
 	}
 
 	cmd.Flags().BoolVar(&allProjects, "all-projects", true, i18n.T("flags.allProjects"))
-	cmd.Flags().StringVar(&status, "status", "", "Durum filtresi (beklemede, devam_ediyor, tamamlandi)")
+	cmd.Flags().StringVar(&status, "status", "", i18n.T("flags.statusFilter"))
 	cmd.Flags().IntVar(&limit, "limit", 50, i18n.T("flags.maxTasks"))
 	cmd.Flags().IntVar(&offset, "offset", 0, i18n.T("flags.offset"))
 
 	return cmd
 }
 
+// createMCPCreateTaskCommand creates a task from a template: the flags fill the
+// fields of the template by their names, and the task goes to the active project
 func createMCPCreateTaskCommand() *cobra.Command {
-	var templateID string
-	var title string
-	var description string
-	var priority string
-	var projectID string
+	var templateID, title, description, priority string
+	var values []string
 
 	cmd := &cobra.Command{
 		Use:   "create-task --template=<template-id-or-alias>",
 		Short: i18n.T("cli.createTask"),
-		Long:  "Create task from template. Use 'gorev template aliases' to see available shortcuts.",
+		Long:  i18n.T("cli.createTaskLong"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if templateID == "" {
-				return fmt.Errorf("template ID veya alias gerekli. Kullanım: --template=bug veya --template=feature\n" +
-					"Mevcut alias'ler için: gorev template aliases")
+				return errors.New(i18n.T("error.templateRequired"))
 			}
 
-			// Build template values
 			degerler := make(map[string]interface{})
+			for name, value := range map[string]string{
+				constants.ParamTitle:       title,
+				constants.ParamDescription: description,
+				constants.ParamPriority:    priority,
+			} {
+				if value != "" {
+					degerler[name] = value
+				}
+			}
+			for _, pair := range values {
+				name, value, found := strings.Cut(pair, "=")
+				if !found || name == "" {
+					return errors.New(i18n.T("error.fieldValueExpected", map[string]interface{}{"Value": pair}))
+				}
+				degerler[name] = value
+			}
 
-			if title != "" {
-				degerler["baslik"] = title
-			}
-			if description != "" {
-				degerler["aciklama"] = description
-			}
-			if priority != "" {
-				degerler["oncelik"] = priority
-			}
-			if projectID != "" {
-				degerler["proje_id"] = projectID
-			}
-
-			params := map[string]interface{}{
+			return callMCPTool("templateden_gorev_olustur", map[string]interface{}{
 				constants.ParamTemplateID: templateID,
 				constants.ParamValues:     degerler,
-			}
-
-			return callMCPTool("templateden_gorev_olustur", params)
+			})
 		},
 	}
 
-	cmd.Flags().StringVar(&templateID, "template", "", "Template ID or alias (required). Use 'gorev template aliases' to see shortcuts")
+	cmd.Flags().StringVar(&templateID, "template", "", i18n.T("flags.templateIdOrAlias"))
 	cmd.Flags().StringVar(&title, "title", "", i18n.T("flags.title"))
 	cmd.Flags().StringVar(&description, "description", "", i18n.T("flags.taskDescription"))
 	cmd.Flags().StringVar(&priority, "priority", constants.PriorityMedium, i18n.T("flags.priority"))
-	cmd.Flags().StringVar(&projectID, "project", "", i18n.T("flags.projectId"))
+	cmd.Flags().StringArrayVar(&values, "value", nil, i18n.T("flags.fieldValue"))
 
 	return cmd
 }
@@ -313,69 +254,71 @@ func createMCPProjectsCommand() *cobra.Command {
 	}
 }
 
-// Helper function to call MCP tool
-func callMCPTool(toolName string, params map[string]interface{}) error {
+// callTool opens the database of the workspace, calls the tool in this process and
+// returns its answer
+func callTool(toolName string, params map[string]interface{}) (*mcpgo.CallToolResult, error) {
+	dbPath := getDatabasePath()
 	if debugMode {
+		fmt.Fprintf(os.Stderr, "Debug: Using database: %s\n", dbPath)
 		fmt.Fprintf(os.Stderr, "Debug: Calling tool %s with params: %v\n", toolName, params)
 	}
-	// Get database and migrations paths
-	dbPath := getDatabasePath()
-	migrationsPath := getMigrationsPath()
 
-	// Initialize managers
-	var veriYonetici *gorev.VeriYonetici
-	var err error
-	if migrationsPath == "embedded://migrations" {
-		// Use embedded migrations
-		migrationsFS, fsErr := getEmbeddedMigrationsFS()
-		if fsErr != nil {
-			return fmt.Errorf("failed to get embedded migrations: %w", fsErr)
-		}
-		veriYonetici, err = gorev.YeniVeriYoneticiWithEmbeddedMigrations(dbPath, migrationsFS)
-	} else {
-		// Fallback to filesystem migrations
-		veriYonetici, err = gorev.YeniVeriYonetici(dbPath, migrationsPath)
-	}
+	veriYonetici, _, err := openVeriYonetici(dbPath)
 	if err != nil {
-		return fmt.Errorf("veri yönetici oluşturulamadı: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("error.dataManagerCreate"), err)
 	}
 	defer func() { _ = veriYonetici.Kapat() }()
 
-	isYonetici := gorev.YeniIsYonetici(veriYonetici)
-	handlers := mcp.YeniHandlers(isYonetici)
-
-	// Call the tool
+	handlers := mcp.YeniHandlers(gorev.YeniIsYonetici(veriYonetici))
 	result, err := handlers.CallTool(toolName, params)
 	if err != nil {
-		return fmt.Errorf("araç çağrısı başarısız: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("error.toolCallFailed"), err)
 	}
+	return result, nil
+}
 
-	if debugMode {
-		fmt.Fprintf(os.Stderr, "Debug: Tool returned result with %d content items\n", len(result.Content))
-	}
-
-	// Display result
-	if len(result.Content) > 0 {
-		for _, content := range result.Content {
-			if debugMode {
-				fmt.Fprintf(os.Stderr, "Debug: Content type: %T\n", content)
-			}
-
-			// Use reflection to get the Text field
-			// This works with any struct that has a Text field
-			contentValue := reflect.ValueOf(content)
-			if contentValue.Kind() == reflect.Pointer {
-				contentValue = contentValue.Elem()
-			}
-
-			if contentValue.Kind() == reflect.Struct {
-				textField := contentValue.FieldByName("Text")
-				if textField.IsValid() && textField.Kind() == reflect.String {
-					fmt.Println(textField.String())
-				}
-			}
+// printToolResult prints what a tool answered: its text, or the whole answer as JSON.
+// An answer that is an error fails the command with the message of the tool, so that
+// a script sees the failure; with --json the answer is printed all the same
+func printToolResult(w io.Writer, result *mcpgo.CallToolResult, asJSON bool) error {
+	if !asJSON {
+		if err := toolAnswerError(result); err != nil {
+			return err
 		}
+		if text := mcp.TextOf(result); text != "" {
+			_, err := fmt.Fprintln(w, text)
+			return err
+		}
+		return nil
 	}
 
-	return nil
+	encoded, err := json.MarshalIndent(result, "", "  ")
+	if err != nil {
+		return fmt.Errorf("%s: %w", i18n.T("error.jsonOutputFailed"), err)
+	}
+	if _, err = fmt.Fprintln(w, string(encoded)); err != nil {
+		return err
+	}
+	return toolAnswerError(result)
+}
+
+// toolAnswerError gives the error a command returns when its tool answered with an
+// error: the message of the tool
+func toolAnswerError(result *mcpgo.CallToolResult) error {
+	if result == nil || !result.IsError {
+		return nil
+	}
+	if text := mcp.TextOf(result); text != "" {
+		return errors.New(text)
+	}
+	return errors.New(i18n.T("error.toolCallFailed"))
+}
+
+// callMCPTool calls the tool and prints the text of its answer
+func callMCPTool(toolName string, params map[string]interface{}) error {
+	result, err := callTool(toolName, params)
+	if err != nil {
+		return err
+	}
+	return printToolResult(os.Stdout, result, false)
 }

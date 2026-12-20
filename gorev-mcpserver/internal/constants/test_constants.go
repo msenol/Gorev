@@ -209,15 +209,6 @@ const (
 
 // Test template constants to eliminate template_id duplications
 const (
-	// TestTemplateFeatureRequest for feature request tests
-	TestTemplateFeatureRequest = "feature_request"
-
-	// TestTemplateBugFix for bug fix tests
-	TestTemplateBugFix = "bug-fix"
-
-	// TestTemplateSimple for simple template tests
-	TestTemplateSimple = "simple-template"
-
 	// TestTemplateNonExistent for error testing
 	TestTemplateNonExistent = "non-existent-template-id"
 

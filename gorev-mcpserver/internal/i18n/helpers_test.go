@@ -58,8 +58,8 @@ func TestTParam(t *testing.T) {
 	}{
 		{
 			name:      "Known parameter",
-			paramName: "gorev_id",
-			expected:  "Taşınacak görevin ID'si", // Actual translation from system
+			paramName: "task_id",
+			expected:  "Aktif yapılacak görevin ID'si", // The translation of the bundles
 		},
 		{
 			name:      "Unknown parameter fallback",
@@ -349,7 +349,6 @@ func TestUncoveredHelpers(t *testing.T) {
 	assert.NotEmpty(t, TQueryFailed("tr", "task", testErr))
 	assert.NotEmpty(t, TProcessFailed("tr", "data", testErr))
 	assert.NotEmpty(t, TListFailed("tr", "tasks", testErr))
-	assert.NotEmpty(t, TEditFailed("tr", "task", testErr))
 	assert.NotEmpty(t, TAddFailed("tr", "tag", testErr))
 	assert.NotEmpty(t, TRemoveFailed("tr", "tag", testErr))
 	assert.NotEmpty(t, TReadFailed("tr", "file", testErr))

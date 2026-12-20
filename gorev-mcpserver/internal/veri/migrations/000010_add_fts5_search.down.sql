@@ -18,3 +18,6 @@ DROP INDEX IF EXISTS idx_filter_profiles_name;
 DROP TABLE IF EXISTS search_history;
 DROP TABLE IF EXISTS filter_profiles;
 DROP TABLE IF EXISTS gorevler_fts;
+
+-- The search table of this migration, which nothing reads
+DROP TABLE IF EXISTS gorevler_search;

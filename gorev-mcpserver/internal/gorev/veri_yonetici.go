@@ -226,17 +226,9 @@ func (vy *VeriYonetici) migrateDB(migrationsYolu string) error {
 		}
 
 		log.Printf("DEBUG: Applying migration %d from %s", version, filename)
-		_, err = vy.db.Exec(string(migrationSQL))
-		if err != nil {
+		if err := vy.migrationCalistir(version, string(migrationSQL)); err != nil {
 			log.Printf("ERROR: Failed to execute migration %d: %v", version, err)
 			return errors.New(i18n.T("error.migrationExecuteFailed", map[string]interface{}{"Version": version, "Error": err}))
-		}
-
-		// Mark migration as applied
-		_, err = vy.db.Exec("INSERT INTO schema_migrations (version) VALUES (?)", version)
-		if err != nil {
-			log.Printf("ERROR: Failed to record migration %d: %v", version, err)
-			return errors.New(i18n.T("error.migrationRecordFailed", map[string]interface{}{"Version": version, "Error": err}))
 		}
 
 		log.Printf("DEBUG: Migration %d applied successfully", version)
@@ -251,6 +243,26 @@ func (vy *VeriYonetici) migrateDB(migrationsYolu string) error {
 	}
 
 	return nil
+}
+
+// migrationCalistir runs the statements of a migration and writes its record in one
+// transaction. A migration which fails halfway, or whose process ends before it is done,
+// leaves nothing behind: the database stays at the version it was at, and the next start
+// runs the migration again
+func (vy *VeriYonetici) migrationCalistir(version int, migrationSQL string) error {
+	tx, err := vy.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }() // Has nothing to undo once the migration is committed
+
+	if _, err := tx.Exec(migrationSQL); err != nil {
+		return err
+	}
+	if _, err := tx.Exec("INSERT INTO schema_migrations (version) VALUES (?)", version); err != nil {
+		return fmt.Errorf("record migration %d: %w", version, err)
+	}
+	return tx.Commit()
 }
 
 // migrateDBWithFS migrates database using embedded filesystem
@@ -607,41 +619,81 @@ type satirTara interface {
 	Scan(dest ...interface{}) error
 }
 
-// gorevTara reads the task from a row that holds gorevSutunlari. The tags and the name of
-// the project are not read here
-func gorevTara(satir satirTara) (*Gorev, error) {
-	gorev := &Gorev{}
-	var projeID, parentID sql.NullString
-
-	if err := satir.Scan(
-		&gorev.ID,
-		&gorev.Title,
-		&gorev.Description,
-		&gorev.Status,
-		&gorev.Priority,
-		&projeID,
-		&parentID,
-		&gorev.CreatedAt,
-		&gorev.UpdatedAt,
-		&gorev.DueDate,
-	); err != nil {
-		return nil, err
-	}
-
-	if projeID.Valid {
-		gorev.ProjeID = projeID.String
-	}
-	if parentID.Valid {
-		gorev.ParentID = parentID.String
-	}
-
-	return gorev, nil
+// gorevDegerleri holds the columns of a task row as a query hands them out. Every one
+// of them is nullable, since the task of a LEFT JOIN is a row of NULLs when it is gone
+type gorevDegerleri struct {
+	id, title, description, status, priority, projeID, parentID sql.NullString
+	createdAt, updatedAt, dueDate                               sql.NullTime
 }
 
-func (vy *VeriYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, error) {
-	gorev, err := gorevTara(vy.db.QueryRow(`SELECT `+gorevSutunlari+` FROM gorevler WHERE id = ?`, id))
-	if err != nil {
+// taramaHedefleri is where the columns of a task row are read, in the order of
+// gorevSutunlari
+func (d *gorevDegerleri) taramaHedefleri() []interface{} {
+	return []interface{}{
+		&d.id, &d.title, &d.description, &d.status, &d.priority,
+		&d.projeID, &d.parentID, &d.createdAt, &d.updatedAt, &d.dueDate,
+	}
+}
+
+// gorev is the task of the row, or nil when the row holds no task: its ID is NULL, as
+// the task of a LEFT JOIN is when it is gone. The tags and the name of the project are
+// not read here
+func (d gorevDegerleri) gorev() *Gorev {
+	if !d.id.Valid {
+		return nil
+	}
+
+	gorev := &Gorev{
+		ID:          d.id.String,
+		Title:       d.title.String,
+		Description: d.description.String,
+		Status:      d.status.String,
+		Priority:    d.priority.String,
+		CreatedAt:   d.createdAt.Time,
+		UpdatedAt:   d.updatedAt.Time,
+	}
+	if d.projeID.Valid {
+		gorev.ProjeID = d.projeID.String
+	}
+	if d.parentID.Valid {
+		gorev.ParentID = d.parentID.String
+	}
+	if d.dueDate.Valid {
+		sonTarih := d.dueDate.Time
+		gorev.DueDate = &sonTarih
+	}
+
+	return gorev
+}
+
+// gorevTara reads the task from a row that holds gorevSutunlari, as a query of tasks
+// answers it. The tags and the name of the project are not read here
+func gorevTara(satir satirTara) (*Gorev, error) {
+	var degerler gorevDegerleri
+	if err := satir.Scan(degerler.taramaHedefleri()...); err != nil {
 		return nil, err
+	}
+	return degerler.gorev(), nil
+}
+
+// GorevGetir answers the task that id names, as GorevTamIDGetir does, with its tags and
+// the name of its project. A full ID is one read: the read of the task is the search
+// for one with exactly that ID, and only when there is none is the start of an ID
+// looked for. No such task is a *NotFoundError and a start that more than one task has
+// is an *InvalidInputError
+func (vy *VeriYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, error) {
+	const oku = `SELECT ` + gorevSutunlari + ` FROM gorevler WHERE id = ?`
+	gorev, err := gorevTara(vy.db.QueryRow(oku, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		// No task has exactly this ID: the task may be named by the start of its ID
+		var tamID string
+		if tamID, err = vy.GorevTamIDGetir(ctx, id); err != nil {
+			return nil, err
+		}
+		gorev, err = gorevTara(vy.db.QueryRow(oku, tamID))
+	}
+	if err != nil {
+		return nil, fmt.Errorf("task %s: %w", id, err)
 	}
 
 	// Etiketleri getir
@@ -663,6 +715,86 @@ func (vy *VeriYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, erro
 	}
 
 	return gorev, nil
+}
+
+// GorevTamIDGetir answers the full ID of the task that id names: the task whose ID is
+// exactly id, or, when id has at least constants.ShortIDLength characters, the only task
+// whose ID starts with them. The listings of tasks show the first characters of an ID,
+// and so few name a task only when exactly one task has them: a shorter text that is no
+// ID names none. It is the read of a caller that needs the ID alone; GorevGetir reads
+// the task. No task is a *NotFoundError, which is sql.ErrNoRows too and names the ID as
+// the caller gave it; more than one is a *InvalidInputError, the mistake of the caller
+func (vy *VeriYonetici) GorevTamIDGetir(ctx context.Context, id string) (string, error) {
+	var tamID string
+	err := vy.db.QueryRow(`SELECT id FROM gorevler WHERE id = ?`, id).Scan(&tamID)
+	if err == nil {
+		return tamID, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return "", fmt.Errorf("the full ID of task %s: %w", id, err)
+	}
+	if len(id) < constants.ShortIDLength {
+		return "", gorevYok(ctx, id)
+	}
+
+	eslesenler, err := vy.onekEslesenleri(id)
+	if err != nil {
+		return "", err
+	}
+
+	switch len(eslesenler) {
+	case 0:
+		return "", gorevYok(ctx, id)
+	case 1:
+		return eslesenler[0], nil
+	}
+	return "", invalidInput(ctx, "error.ambiguousTaskId", map[string]interface{}{
+		"Id":      id,
+		"Matches": strings.Join(eslesenler, ", "),
+	})
+}
+
+// gorevYok is the error of a read that names no task: the task with the ID the caller
+// gave is not there
+func gorevYok(ctx context.Context, id string) error {
+	return &NotFoundError{Message: i18n.TEntityNotFoundByID(i18n.FromContext(ctx), "task", id)}
+}
+
+// onekEslesenleri answers the IDs of the tasks whose ID starts with the text, in the
+// order of their IDs
+func (vy *VeriYonetici) onekEslesenleri(onek string) ([]string, error) {
+	kosul, args := onekAraligi(onek)
+	rows, err := vy.db.Query(`SELECT id FROM gorevler WHERE `+kosul+` ORDER BY id`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("the tasks whose ID starts with %s: %w", onek, err)
+	}
+	defer releaseCursor(rows)
+
+	var eslesenler []string
+	for rows.Next() {
+		var eslesen string
+		if err := rows.Scan(&eslesen); err != nil {
+			return nil, err
+		}
+		eslesenler = append(eslesenler, eslesen)
+	}
+	return eslesenler, rows.Err()
+}
+
+// onekAraligi is the condition, with its arguments, that holds every ID that starts
+// with the text: the IDs from the text itself up to the first text after the ones that
+// begin with it, a range the index of the IDs answers without reading the table. A
+// text with no text after it, every byte of it the last one a text can hold, is the
+// lower end alone
+func onekAraligi(onek string) (string, []interface{}) {
+	ust := []byte(onek)
+	for i := len(ust) - 1; i >= 0; i-- {
+		if ust[i] < 0xff {
+			ust[i]++
+			return "id >= ? AND id < ?", []interface{}{onek, string(ust[:i+1])}
+		}
+	}
+	return "id >= ?", []interface{}{onek}
 }
 
 func (vy *VeriYonetici) GorevleriGetir(ctx context.Context, status, sirala, filtre string) ([]*Gorev, error) {
@@ -898,10 +1030,13 @@ func (vy *VeriYonetici) GorevEtiketleriniAyarla(ctx context.Context, gorevID str
 	}, 10) // Retry up to 10 times with exponential backoff (capped at 1s)
 }
 
-// altGorevlerSorgusu lists the ids of the tasks below a task, at any depth.
+// altGorevlerSorgusu lists the ids of the tasks below a task, at any depth. The
+// recursive queries of the hierarchy join with UNION, not UNION ALL: a file imported
+// with its IDs kept can write a circle into the table, which UNION ALL would walk
+// forever
 const altGorevlerSorgusu = `WITH RECURSIVE alt_gorevler AS (
 		SELECT id FROM gorevler WHERE parent_id = ?
-		UNION ALL
+		UNION
 		SELECT g.id FROM gorevler g INNER JOIN alt_gorevler ag ON g.parent_id = ag.id
 	)`
 
@@ -940,6 +1075,20 @@ func (vy *VeriYonetici) GorevGuncelle(ctx context.Context, taskID string, params
 
 	if len(paramsMap) == 0 {
 		return nil // No updates to perform
+	}
+
+	// A status and a priority have to be ones a task can have, whichever way the
+	// update comes in: a tool of the MCP server checks them before it calls, and a
+	// route of the REST API writes what its client sends
+	if deger, verilmis := paramsMap["status"]; verilmis {
+		if err := durumHatasi(ctx, fmt.Sprint(deger)); err != nil {
+			return err
+		}
+	}
+	if deger, verilmis := paramsMap["priority"]; verilmis {
+		if err := oncelikHatasi(ctx, fmt.Sprint(deger)); err != nil {
+			return err
+		}
 	}
 
 	// Build dynamic UPDATE query
@@ -1228,6 +1377,39 @@ func (vy *VeriYonetici) BaglantilariGetir(ctx context.Context, gorevID string) (
 	return vy.baglantilarSorgusu(`SELECT id, source_id, target_id, connection_type FROM baglantilar WHERE source_id = ? OR target_id = ?`, gorevID, gorevID)
 }
 
+// BaglantilariGorevlerleGetir lists the links of a task, those it is the source of and
+// those it is the target of, with the tasks at both ends read in the same query. A link
+// whose task is gone is answered too, with nil at that end: the caller decides what to
+// do with it
+func (vy *VeriYonetici) BaglantilariGorevlerleGetir(ctx context.Context, gorevID string) ([]*BaglantiDetay, error) {
+	sorgu := `SELECT b.id, b.source_id, b.target_id, b.connection_type,
+		` + onekliGorevSutunlari("kaynak.") + `, ` + onekliGorevSutunlari("hedef.") + `
+		FROM baglantilar b
+		LEFT JOIN gorevler kaynak ON kaynak.id = b.source_id
+		LEFT JOIN gorevler hedef ON hedef.id = b.target_id
+		WHERE b.source_id = ? OR b.target_id = ?`
+
+	rows, err := vy.db.Query(sorgu, gorevID, gorevID)
+	if err != nil {
+		return nil, fmt.Errorf("the links of task %s: %w", gorevID, err)
+	}
+	defer releaseCursor(rows)
+
+	var baglantilar []*BaglantiDetay
+	for rows.Next() {
+		detay := &BaglantiDetay{}
+		var kaynak, hedef gorevDegerleri
+		taranacak := append(append(detay.taramaHedefleri(), kaynak.taramaHedefleri()...), hedef.taramaHedefleri()...)
+		if err := rows.Scan(taranacak...); err != nil {
+			return nil, err
+		}
+		detay.Kaynak, detay.Hedef = kaynak.gorev(), hedef.gorev()
+		baglantilar = append(baglantilar, detay)
+	}
+
+	return baglantilar, rows.Err()
+}
+
 // EngelleyenBaglantilar lists every link of the workspace that holds its target back: a
 // walk that looks for a circle follows them
 func (vy *VeriYonetici) EngelleyenBaglantilar(ctx context.Context) ([]*Baglanti, error) {
@@ -1246,7 +1428,7 @@ func (vy *VeriYonetici) baglantilarSorgusu(sorgu string, args ...interface{}) ([
 	var baglantilar []*Baglanti
 	for rows.Next() {
 		b := &Baglanti{}
-		if err := rows.Scan(&b.ID, &b.SourceID, &b.TargetID, &b.ConnectionType); err != nil {
+		if err := rows.Scan(b.taramaHedefleri()...); err != nil {
 			return nil, err
 		}
 		baglantilar = append(baglantilar, b)
@@ -1318,7 +1500,7 @@ func (vy *VeriYonetici) UstGorevleriGetir(ctx context.Context, gorevID string) (
 			JOIN gorevler g2 ON g1.parent_id = g2.id
 			WHERE g1.id = ?
 			
-			UNION ALL
+			UNION
 			
 			SELECT g.id, g.title, g.description, g.status, g.priority, g.project_id, g.parent_id,
 			       g.created_at, g.updated_at, g.due_date
@@ -1391,7 +1573,7 @@ func (vy *VeriYonetici) GorevHiyerarsiGetir(ctx context.Context, gorevID string)
 			FROM gorevler
 			WHERE parent_id = ?
 			
-			UNION ALL
+			UNION
 			
 			SELECT g.id, g.status
 			FROM gorevler g
@@ -1438,7 +1620,7 @@ func (vy *VeriYonetici) ParentIDGuncelle(ctx context.Context, gorevID, yeniParen
 			return err
 		}
 		if daireVar {
-			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.circularDependency"))
+			return invalidInput(ctx, "error.circularDependency", nil)
 		}
 	}
 
@@ -1470,7 +1652,7 @@ func (vy *VeriYonetici) DaireBagimliligiKontrolEt(ctx context.Context, gorevID, 
 			FROM gorevler
 			WHERE id = ?
 			
-			UNION ALL
+			UNION
 			
 			SELECT g.id, g.parent_id
 			FROM gorevler g
@@ -1949,103 +2131,103 @@ func (vy *VeriYonetici) DosyaYoluGorevleriGetir(path string) ([]string, error) {
 	return taskIDs, nil
 }
 
-// repairMigrationStateIfNeeded checks if existing tables exist but migration state is missing
-// and repairs the migration state to prevent "table already exists" errors
+// repairMigrationStateIfNeeded writes the records of the migrations of a database which
+// holds what they made and none of their records (see repairMigrationState). A database
+// which holds nothing gets no record: its migrations run from the first
 func (vy *VeriYonetici) repairMigrationStateIfNeeded() error {
-	log.Printf("DEBUG: Checking if migration state repair is needed")
-
-	// Check if there are any migrations recorded
-	var migrationCount int
-	err := vy.db.QueryRow("SELECT COUNT(*) FROM schema_migrations").Scan(&migrationCount)
-	if err != nil {
+	var recorded int
+	// The records cannot be read: the migrations run as they would anyway
+	if err := vy.db.QueryRow("SELECT COUNT(*) FROM schema_migrations").Scan(&recorded); err != nil {
 		log.Printf("DEBUG: Could not check migration count: %v", err)
-		return nil // Not critical, continue
+		return nil
 	}
-
-	// If we have migrations recorded, no repair needed
-	if migrationCount > 0 {
-		log.Printf("DEBUG: Found %d recorded migrations, no repair needed", migrationCount)
+	if recorded > 0 {
 		return nil
 	}
 
-	log.Printf("DEBUG: No migrations recorded, checking for existing tables")
-
-	// Check if core tables exist (indicating migrations were run before)
-	tables := []string{"projeler", "gorevler", "baglantilar"}
-	tablesExist := 0
-
-	for _, table := range tables {
-		var exists int
-		query := "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?"
-		err := vy.db.QueryRow(query, table).Scan(&exists)
-		if err == nil && exists > 0 {
-			tablesExist++
-			log.Printf("DEBUG: Table %s exists", table)
-		}
-	}
-
-	// If most core tables exist, repair migration state
-	if tablesExist >= 2 {
-		log.Printf("DEBUG: Found %d core tables, repairing migration state", tablesExist)
-		return vy.repairMigrationState(tablesExist)
-	}
-
-	log.Printf("DEBUG: Only %d core tables exist, normal migration will proceed", tablesExist)
-	return nil
+	log.Printf("DEBUG: No migrations recorded, checking what the database holds")
+	return vy.repairMigrationState()
 }
 
-// repairMigrationState adds migration records for already applied migrations
-func (vy *VeriYonetici) repairMigrationState(tablesExist int) error {
+// repairMigrationState writes the records of the migrations a database already holds, for
+// a database which lost them. Every migration which cannot run twice is listed with the
+// traces it left: the migration is applied when the database holds every trace of one of
+// its groups, a table (table:name), an index (index:name) or a column
+// (column:table.column). A migration which can run again without harm, one that recreates
+// a trigger, only updates rows or drops a table if it is there, is not listed: the runner
+// applies it once more. A migration which is listed here and left the database in another
+// way runs twice and fails: TestADatabaseWhichLostItsMigrationRecordsOpensAgain goes
+// through every version
+func (vy *VeriYonetici) repairMigrationState() error {
 	log.Printf("DEBUG: Starting migration state repair")
 
-	// Define expected migrations based on table existence
 	migrations := []struct {
 		version int
-		tables  []string
+		izler   [][]string
 	}{
-		{1, []string{"projeler", "gorevler", "baglantilar", "etiketler", "gorev_etiketleri"}},
-		{2, []string{"gorevler"}}, // due_date column
-		{3, []string{"etiketler", "gorev_etiketleri"}},
-		{4, []string{"gorev_templateleri"}},
-		{5, []string{"gorevler"}}, // parent_id column
-		{6, []string{"ai_interactions", "ai_context", "aktif_proje"}},
-		{7, []string{"baglantilar"}}, // indexes
-		{8, []string{"file_watches", "file_changes"}},
-		{9, []string{"gorev_templateleri"}}, // alias column
-		{10, []string{"gorevler_fts", "filter_profiles", "search_history"}},
+		{1, [][]string{{"table:projeler", "table:gorevler", "table:baglantilar", "table:aktif_proje"}}},
+		// The due date column got its English name from migration 11
+		{2, [][]string{{"column:gorevler.son_tarih"}, {"column:gorevler.due_date"}}},
+		{3, [][]string{{"table:etiketler", "table:gorev_etiketleri"}}},
+		{4, [][]string{{"table:gorev_templateleri"}}},
+		{5, [][]string{{"column:gorevler.parent_id"}}},
+		{6, [][]string{{"table:ai_interactions", "table:ai_context"}}},
+		{7, [][]string{{"index:idx_baglantilar_kaynak_id"}}},
+		{8, [][]string{{"table:task_file_paths", "table:file_watcher_config"}}},
+		{9, [][]string{{"column:gorev_templateleri.alias"}}},
+		{10, [][]string{{"table:gorevler_fts", "table:filter_profiles", "table:search_history"}}},
+		// The columns these renamed, and the indexes of 14, have no IF NOT EXISTS
+		{11, [][]string{{"column:gorevler.title", "column:baglantilar.source_id", "column:aktif_proje.project_id"}}},
+		{12, [][]string{{"column:gorev_templateleri.language_code", "column:gorev_templateleri.base_template_id"}}},
+		{13, [][]string{{"column:gorevler.workspace_id", "column:ai_interactions.workspace_id", "column:search_history.workspace_id"}}},
+		{14, [][]string{{"table:ai_providers", "table:ai_models", "table:ai_operations", "table:ai_prompt_templates"}}},
 	}
 
 	for _, migration := range migrations {
-		// Check if tables for this migration exist
-		allTablesExist := true
-		for _, table := range migration.tables {
-			var exists int
-			query := "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?"
-			err := vy.db.QueryRow(query, table).Scan(&exists)
-			if err != nil || exists == 0 {
-				allTablesExist = false
-				break
-			}
+		if !vy.izGrubuVar(migration.izler) {
+			continue
 		}
-
-		// Special handling for migration 1 - if core tables exist, mark it as applied
-		if migration.version == 1 && tablesExist >= 2 {
-			allTablesExist = true
-		}
-
-		if allTablesExist {
-			// Mark this migration as applied
-			_, err := vy.db.Exec("INSERT OR IGNORE INTO schema_migrations (version) VALUES (?)", migration.version)
-			if err != nil {
-				log.Printf("WARNING: Failed to record migration %d during repair: %v", migration.version, err)
-			} else {
-				log.Printf("DEBUG: Marked migration %d as applied during repair", migration.version)
-			}
+		if _, err := vy.db.Exec("INSERT OR IGNORE INTO schema_migrations (version) VALUES (?)", migration.version); err != nil {
+			log.Printf("WARNING: Failed to record migration %d during repair: %v", migration.version, err)
+		} else {
+			log.Printf("DEBUG: Marked migration %d as applied during repair", migration.version)
 		}
 	}
 
 	log.Printf("DEBUG: Migration state repair completed")
 	return nil
+}
+
+// izGrubuVar says whether the database holds every trace of one of the groups
+func (vy *VeriYonetici) izGrubuVar(gruplar [][]string) bool {
+	for _, grup := range gruplar {
+		if izlerVar(vy.db, grup) {
+			return true
+		}
+	}
+	return false
+}
+
+// izlerVar says whether the database holds every trace named, in the form
+// repairMigrationState lists them. A lookup which fails says no, as a part that is not
+// there does
+func izlerVar(db *sql.DB, izler []string) bool {
+	for _, iz := range izler {
+		kind, name, _ := strings.Cut(iz, ":")
+		query := "SELECT COUNT(*) FROM sqlite_master WHERE type=? AND name=?"
+		args := []interface{}{kind, name}
+		if kind == "column" {
+			table, column, _ := strings.Cut(name, ".")
+			query = "SELECT COUNT(*) FROM pragma_table_info(?) WHERE name=?"
+			args = []interface{}{table, column}
+		}
+
+		var found int
+		if err := db.QueryRow(query, args...).Scan(&found); err != nil || found == 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // AIProviderYap represents AI provider configuration for a project

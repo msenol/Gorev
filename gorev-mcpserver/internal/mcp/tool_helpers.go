@@ -10,19 +10,14 @@ import (
 	"github.com/msenol/gorev/internal/i18n"
 )
 
-// ParameterValidator handles common parameter validation patterns
-type ParameterValidator struct {
-	lang string
-}
+// ParameterValidator handles common parameter validation patterns. Its answers follow
+// the language of the process at the moment of the call: an MCP handler carries no
+// context, so the language of a tool call is the one of the process (GOREV_LANG)
+type ParameterValidator struct{}
 
 // NewParameterValidator creates a new parameter validator
-func NewParameterValidator(lang string) *ParameterValidator {
-	return &ParameterValidator{lang: lang}
-}
-
-// SetLanguage updates the language for the validator
-func (pv *ParameterValidator) SetLanguage(lang string) {
-	pv.lang = lang
+func NewParameterValidator() *ParameterValidator {
+	return &ParameterValidator{}
 }
 
 // FirstStringParam gives the text of the first of the names the parameters hold. A
@@ -41,7 +36,7 @@ func FirstStringParam(params map[string]interface{}, names ...string) string {
 func (pv *ParameterValidator) ValidateRequiredString(params map[string]interface{}, paramName string) (string, *mcp.CallToolResult) {
 	value, ok := params[paramName].(string)
 	if !ok || strings.TrimSpace(value) == "" {
-		return "", mcp.NewToolResultError(i18n.TRequiredParam(pv.lang, paramName))
+		return "", mcp.NewToolResultError(i18n.TRequiredParam(i18n.FromContext(context.Background()), paramName))
 	}
 	return strings.TrimSpace(value), nil
 }
@@ -56,11 +51,12 @@ func (pv *ParameterValidator) ValidateOptionalString(params map[string]interface
 
 // ValidateEnum validates an enum parameter
 func (pv *ParameterValidator) ValidateEnum(params map[string]interface{}, paramName string, validValues []string, required bool) (string, *mcp.CallToolResult) {
+	lang := i18n.FromContext(context.Background())
 	value, exists := params[paramName].(string)
 
 	if !exists || value == "" {
 		if required {
-			return "", mcp.NewToolResultError(i18n.TValidation(pv.lang, "param_required_with_values", paramName, map[string]interface{}{
+			return "", mcp.NewToolResultError(i18n.TValidation(lang, "param_required_with_values", paramName, map[string]interface{}{
 				"Values": strings.Join(validValues, ", "),
 			}))
 		}
@@ -73,7 +69,7 @@ func (pv *ParameterValidator) ValidateEnum(params map[string]interface{}, paramN
 		}
 	}
 
-	return "", mcp.NewToolResultError(i18n.TInvalidValue(pv.lang, paramName, value, validValues))
+	return "", mcp.NewToolResultError(i18n.TInvalidValue(lang, paramName, value, validValues))
 }
 
 // ValidateNumber validates a number parameter: a positive number, as JSON and Go give it
@@ -161,53 +157,14 @@ func (tf *TaskFormatter) GetPriorityEmoji(oncelik string) string {
 	}
 }
 
-// ErrorFormatter handles consistent error formatting
-type ErrorFormatter struct{}
-
-// NewErrorFormatter creates a new error formatter
-func NewErrorFormatter() *ErrorFormatter {
-	return &ErrorFormatter{}
-}
-
-// FormatNotFoundError formats "not found" errors consistently
-func (ef *ErrorFormatter) FormatNotFoundError(entityType, id string) *mcp.CallToolResult {
-	return mcp.NewToolResultError(i18n.TEntityNotFoundByID(i18n.FromContext(context.Background()), entityType, id))
-}
-
-// FormatOperationError formats operation errors consistently
-// DEPRECATED: This function receives hardcoded Turkish strings which violates DRY.
-// Use specific i18n helpers instead: TCreateFailed, TUpdateFailed, TDeleteFailed, etc.
-// This function is kept temporarily for backwards compatibility.
-func (ef *ErrorFormatter) FormatOperationError(operation string, err error) *mcp.CallToolResult {
-	// Legacy implementation - just formats the hardcoded string with error
-	return mcp.NewToolResultError(fmt.Sprintf("%s: %v", operation, err))
-}
-
-// FormatValidationError formats validation errors consistently
-func (ef *ErrorFormatter) FormatValidationError(message string) *mcp.CallToolResult {
-	return mcp.NewToolResultError(i18n.TValidation(i18n.FromContext(context.Background()), "validation_error", "", map[string]interface{}{
-		"Message": message,
-	}))
-}
-
 // CommonValidators contains common validation logic
 type CommonValidators struct {
 	paramValidator *ParameterValidator
-	errorFormatter *ErrorFormatter
 }
 
 // NewCommonValidators creates a new common validators instance
 func NewCommonValidators() *CommonValidators {
-	return &CommonValidators{
-		// The validators answer in the language of the process
-		paramValidator: NewParameterValidator(i18n.FromContext(context.Background())),
-		errorFormatter: NewErrorFormatter(),
-	}
-}
-
-// SetLanguage updates the language for all validators
-func (cv *CommonValidators) SetLanguage(lang string) {
-	cv.paramValidator.SetLanguage(lang)
+	return &CommonValidators{paramValidator: NewParameterValidator()}
 }
 
 // ValidateTaskID validates task ID parameter
@@ -230,6 +187,17 @@ func (cv *CommonValidators) ValidateTaskStatus(params map[string]interface{}, re
 func (cv *CommonValidators) ValidateTaskPriority(params map[string]interface{}, required bool) (string, *mcp.CallToolResult) {
 	validPriorities := constants.GetValidPriorities()
 	return cv.paramValidator.ValidateEnum(params, "priority", validPriorities, required)
+}
+
+// ValidateEnumWhenGiven validates a parameter of the schema that the call may leave
+// out but not give empty, nor with a value outside validValues. The second result is
+// the answer of the tool when it is
+func (cv *CommonValidators) ValidateEnumWhenGiven(params map[string]interface{}, paramName string, validValues []string) (string, *mcp.CallToolResult) {
+	value, result := cv.paramValidator.ValidateEnum(params, paramName, validValues, false)
+	if result == nil && value == "" && params[paramName] != nil {
+		result = mcp.NewToolResultError(i18n.TInvalidValue(i18n.FromContext(context.Background()), paramName, fmt.Sprint(params[paramName]), validValues))
+	}
+	return value, result
 }
 
 // ValidatePagination validates pagination parameters
@@ -278,23 +246,16 @@ func (cv *CommonValidators) ValidateOptionalString(params map[string]interface{}
 
 // ToolHelpers provides common functionality for handlers
 type ToolHelpers struct {
-	Validator      *CommonValidators
-	Formatter      *TaskFormatter
-	ErrorFormatter *ErrorFormatter
+	Validator *CommonValidators
+	Formatter *TaskFormatter
 }
 
 // NewToolHelpers creates a new tool helpers instance
 func NewToolHelpers() *ToolHelpers {
 	return &ToolHelpers{
-		Validator:      NewCommonValidators(),
-		Formatter:      NewTaskFormatter(),
-		ErrorFormatter: NewErrorFormatter(),
+		Validator: NewCommonValidators(),
+		Formatter: NewTaskFormatter(),
 	}
-}
-
-// SetLanguage updates the language for all tool helpers
-func (th *ToolHelpers) SetLanguage(lang string) {
-	th.Validator.SetLanguage(lang)
 }
 
 // ==================== CENTRALIZED FORMATTERS ====================

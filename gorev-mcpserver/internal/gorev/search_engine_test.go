@@ -1,6 +1,7 @@
 package gorev
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
@@ -55,4 +56,15 @@ func TestSearchFilterSpecsNamesTheDueDateFilters(t *testing.T) {
 		assert.Contains(t, validDueDateFilters, value)
 	}
 	assert.Equal(t, validDueDateFilters, searchFilterSpecs["son_tarih"].values)
+}
+
+// TestSearchOptionsCarriesOnlyWhatTheEngineReads pins the fields of SearchOptions: the
+// engine reads each one. include_completed and search_fields were carried and never
+// read, so a caller could set them to no effect
+func TestSearchOptionsCarriesOnlyWhatTheEngineReads(t *testing.T) {
+	var names []string
+	for _, field := range reflect.VisibleFields(reflect.TypeOf(SearchOptions{})) {
+		names = append(names, field.Name)
+	}
+	assert.Equal(t, []string{"Query", "Filters", "UseFuzzySearch", "FuzzyThreshold", "MaxResults", "SortBy", "SortDirection"}, names)
 }

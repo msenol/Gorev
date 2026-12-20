@@ -1,7 +1,10 @@
 package constants
 
 import (
+	"slices"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestIsValidTaskStatus(t *testing.T) {
@@ -127,13 +130,13 @@ func TestGetValidPriorities(t *testing.T) {
 	}
 }
 
-func TestGetValidDependencyTypes(t *testing.T) {
-	depTypes := GetValidDependencyTypes()
+func TestOfferedDependencyTypes(t *testing.T) {
+	depTypes := OfferedDependencyTypes()
 
 	// Check that it contains expected dependency types
 	expectedTypes := []string{DependencyTypeDependsOn, DependencyTypeRelated, DependencyTypeIliskili, DependencyTypeBlocker}
 	if len(depTypes) != len(expectedTypes) {
-		t.Errorf("GetValidDependencyTypes() returned %d types, expected %d", len(depTypes), len(expectedTypes))
+		t.Errorf("OfferedDependencyTypes() returned %d types, expected %d", len(depTypes), len(expectedTypes))
 	}
 
 	// Check each expected type is present
@@ -146,7 +149,75 @@ func TestGetValidDependencyTypes(t *testing.T) {
 			}
 		}
 		if !found {
-			t.Errorf("GetValidDependencyTypes() missing expected type: %s", expected)
+			t.Errorf("OfferedDependencyTypes() missing expected type: %s", expected)
 		}
+	}
+}
+
+func TestKnownDependencyTypes(t *testing.T) {
+	known := KnownDependencyTypes()
+
+	// The four the schema offers and the three written before the model
+	expected := []string{DependencyTypeDependsOn, DependencyTypeRelated, DependencyTypeIliskili, DependencyTypeBlocker,
+		DependencyTypeOnceki, DependencyTypeBagimli, DependencyTypeBlocks}
+	if len(known) != len(expected) {
+		t.Errorf("KnownDependencyTypes() returned %d types, expected %d", len(known), len(expected))
+	}
+	for _, want := range expected {
+		if !slices.Contains(known, want) {
+			t.Errorf("KnownDependencyTypes() missing expected type: %s", want)
+		}
+	}
+	for _, offered := range OfferedDependencyTypes() {
+		if !slices.Contains(known, offered) {
+			t.Errorf("KnownDependencyTypes() does not know a type the schema offers: %s", offered)
+		}
+	}
+
+	tests := []struct {
+		name     string
+		depType  string
+		expected bool
+	}{
+		{"A type the schema offers", DependencyTypeBlocker, true},
+		{"A type written before the model", DependencyTypeBlocks, true},
+		{"A typo", "relted", false},
+		{"No type", "", false},
+		{"A type is read as it is written", "RELATED", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if result := IsKnownDependencyType(tt.depType); result != tt.expected {
+				t.Errorf("IsKnownDependencyType(%q) = %v, want %v", tt.depType, result, tt.expected)
+			}
+		})
+	}
+}
+
+// TestTaskListSortOrdersAndFilters pins the mapping of gorev_listele: every sort order
+// and quick filter the schema offers reaches the data layer under the value it reads,
+// which the REST route GET /api/v1/tasks takes as it is
+func TestTaskListSortOrdersAndFilters(t *testing.T) {
+	sortOrders := map[string]string{SortDueDateAsc: "son_tarih_asc", SortDueDateDesc: "son_tarih_desc"}
+	quickFilters := map[string]string{FilterUrgent: "acil", FilterOverdue: "gecmis"}
+
+	var offeredSort, offeredFilter []string
+	for offered, read := range sortOrders {
+		assert.Equal(t, read, TaskListSortOrder(offered), "the sort order %s", offered)
+		offeredSort = append(offeredSort, offered)
+	}
+	for offered, read := range quickFilters {
+		assert.Equal(t, read, TaskListFilter(offered), "the quick filter %s", offered)
+		offeredFilter = append(offeredFilter, offered)
+	}
+	slices.Sort(offeredSort)
+	slices.Sort(offeredFilter)
+	assert.Equal(t, offeredSort, slices.Sorted(slices.Values(TaskListSortOrders())), "the schema offers the mapped sort orders")
+	assert.Equal(t, offeredFilter, slices.Sorted(slices.Values(TaskListFilters())), "the schema offers the mapped quick filters")
+
+	// A value the schema does not offer maps onto nothing
+	for _, value := range []string{"", "son_tarih_asc", "acil", SortDueDateAsc + " "} {
+		assert.Empty(t, TaskListSortOrder(value), "%q", value)
+		assert.Empty(t, TaskListFilter(value), "%q", value)
 	}
 }

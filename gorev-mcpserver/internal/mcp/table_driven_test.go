@@ -11,7 +11,7 @@ import (
 
 // TestParameterValidationTableDriven demonstrates table-driven testing with DRY patterns
 func TestParameterValidationTableDriven(t *testing.T) {
-	validator := NewParameterValidator("tr")
+	validator := NewParameterValidator()
 
 	// Use DRY test helper to run all common parameter validation tests
 	ValidationTestRunner(t, validator, ParameterTestCases())
@@ -393,7 +393,7 @@ func BenchmarkDRYPatterns(b *testing.B) {
 		{
 			Name: "ParameterValidation",
 			Setup: func() interface{} {
-				return NewParameterValidator("tr")
+				return NewParameterValidator()
 			},
 			Cleanup: func() {},
 			Operation: func(data interface{}) error {

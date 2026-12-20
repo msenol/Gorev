@@ -282,6 +282,33 @@ test.describe('Web UI - Task Context Menu', () => {
     const deleteOption = page.locator('[data-testid="menu-item-delete"]');
     await expect(deleteOption).toBeVisible();
   });
+
+  test('does not delete a task under its subtasks, and says why', async ({ page }) => {
+    const dialogs: string[] = [];
+    page.on('dialog', (dialog) => {
+      dialogs.push(dialog.message());
+      void dialog.accept();
+    });
+
+    const item = card(page, highPriorityTaskId);
+    await item.locator('[data-testid="task-menu-button"]').click();
+    // The server refuses to delete the task: it has a subtask
+    const refused = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'DELETE' &&
+        response.url().includes(`/tasks/${highPriorityTaskId}`)
+    );
+    await page.locator('[data-testid="menu-item-delete"]').click();
+    const response = await refused;
+    expect(response.status()).toBe(400);
+    const { message } = await response.json();
+
+    // The page asked for a confirmation and then said what the server did; the task is
+    // still there
+    await expect.poll(() => dialogs.length).toBe(2);
+    expect(dialogs[1]).toBe(message);
+    await expect(card(page, highPriorityTaskId)).toBeVisible();
+  });
 });
 
 test.describe('Web UI - Task Edit Modal', () => {

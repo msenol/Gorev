@@ -293,9 +293,11 @@ Create a task from a template.
 ```
 
 - `template_id`: ID or alias of a template; `GET /api/v1/templates` lists them.
-- `values` (`degerler`): a value for every required field of the template. The fields
-  `priority`, `due_date` and `tags` are read by the templates themselves: they set the
-  priority, the due date (`YYYY-MM-DD`) and the tags (comma separated) of the task.
+- `values` (`degerler`): a value for every required field of the template, and one that its
+  type takes: a select field takes one of its options and a date field a date as
+  `YYYY-MM-DD`. A field which is not required takes its default when it is left out. The
+  fields `priority`, `due_date` and `tags` set the priority, the due date and the tags
+  (comma separated) of the task.
 - `proje_id` (`project_id`): optional. The task goes to this project. Without it the task
   goes to the active project, so one has to be active.
 
@@ -326,12 +328,12 @@ Create a task from a template.
 
 **Errors:**
 
-| Status | When                                                     |
-|--------|----------------------------------------------------------|
-| `404`  | There is no template with that ID or alias               |
-| `400`  | A required field of the template has no value            |
-| `400`  | The project named with `proje_id` does not exist         |
-| `400`  | No project is named and no project is active             |
+| Status | When                                                                        |
+|--------|-----------------------------------------------------------------------------|
+| `404`  | There is no template with that ID or alias                                  |
+| `400`  | A required field has no value or a blank one, a select field a value outside its options, or a date another form |
+| `400`  | The project named with `proje_id` does not exist                            |
+| `400`  | No project is named and no project is active                                |
 
 #### PUT `/api/v1/tasks/:id`
 
@@ -370,6 +372,10 @@ A new project moves the whole tree: when the request names a project other than 
 the task is in, the task and every task below it, at any depth, change to that project
 in one transaction.
 
+A change of status follows the rules of the business layer, the same as a tool of the MCP
+server: a task does not move to `devam_ediyor` while it waits for a task that is not
+`tamamlandi`, and does not move to `tamamlandi` while one of its subtasks is not.
+
 **Example Response:** the task as it is afterwards
 
 ```json
@@ -399,11 +405,13 @@ in one transaction.
 ```
 
 **Errors:** `404` when there is no task with that ID, `400` when the due date has another
-form.
+form, when the status or the priority is not one a task can have, or when a rule above
+refuses the change of status. Nothing is written in any of these cases.
 
 #### DELETE `/api/v1/tasks/:id`
 
-Delete a task permanently.
+Delete a task permanently, with its links. A task is not deleted under its subtasks:
+delete them first.
 
 **Path Parameters:**
 
@@ -415,7 +423,7 @@ Delete a task permanently.
 { "success": true, "message": "Task deleted successfully" }
 ```
 
-**Errors:** `404` when there is no task with that ID.
+**Errors:** `404` when there is no task with that ID, `400` when the task has subtasks.
 
 ---
 
@@ -519,7 +527,7 @@ Create a project.
 List the tasks of a project, subtasks included. They have the shape of the tasks of
 `GET /api/v1/tasks`, and `limit` and `offset` page them.
 
-A project that does not exist answers an empty list.
+A project that does not exist answers `200` with an empty list.
 
 **Example Request:**
 
@@ -839,6 +847,11 @@ to `devam_ediyor` until the source is `tamamlandi`. `dependency_count`,
 `uncompleted_dependency_count`, `dependent_on_this_count` and `bagimliliklar` are about these
 links only.
 
+A new link can be made with `depends_on`, `related`, `iliskili` or `blocker`, and with the
+three types written before this model, `onceki`, `bagimli` and `blocks`. Any other type is
+refused. A link the workspace holds already keeps following the rule above whatever its type,
+even one the server does not know.
+
 #### POST `/api/v1/tasks/:id/dependencies`
 
 Make the task `:id` wait for the task `kaynak_id`.
@@ -864,9 +877,10 @@ Make the task `:id` wait for the task `kaynak_id`.
 { "success": true, "message": "Dependency added successfully" }
 ```
 
-**Errors:** `400` when `kaynak_id` is missing, when the task would wait for itself or when
-the link would close a circle, in which no task could be started; `404` when one of the tasks
-does not exist. A link the workspace holds already is left as it is.
+**Errors:** `400` when `kaynak_id` is missing, when `baglanti_tipi` is a type the server does
+not know (the message names the type and the valid ones), when the task would wait for itself
+or when the link would close a circle, in which no task could be started; `404` when one of
+the tasks does not exist. A link the workspace holds already is left as it is.
 
 #### GET `/api/v1/tasks/:id/dependencies`
 
@@ -1310,6 +1324,15 @@ registration. The body holds `client_id` and `ttl_seconds`.
 
 ```json
 { "error": true, "message": "due_date must be a date in the form 2006-01-02" }
+```
+
+What the client got wrong is answered this way too, with the message of the server in the
+language of the request: a status or a priority a task cannot have, a date in another form, a
+task that would start while it waits for one that is not completed, or a move that would close a
+circle in the hierarchy:
+
+```json
+{ "error": true, "message": "failed to change parent for task abc123: circular dependency detected" }
 ```
 
 **404 Not Found:**

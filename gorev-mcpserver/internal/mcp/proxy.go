@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/msenol/gorev/internal/daemon"
+	"github.com/msenol/gorev/internal/i18n"
 )
 
 // Proxy forwards MCP messages between stdio and HTTP daemon
@@ -36,7 +37,10 @@ func NewProxy(daemonURL string, ctx *WorkspaceContext, debug bool) *Proxy {
 	}
 }
 
-// Serve starts the MCP proxy, reading from stdin and writing to stdout
+// Serve starts the MCP proxy, reading from stdin and writing to stdout until
+// stdin ends. The errors that end the proxy are named in the language of the
+// process. A request that cannot be forwarded becomes a JSON-RPC error for
+// the client, whose detail stays English, and so do the lines the proxy logs
 func (p *Proxy) Serve() error {
 	if p.debug {
 		log.Printf("[MCP Proxy] Starting proxy for workspace: %s (%s)", p.workspaceCtx.Name, p.workspaceCtx.ID)
@@ -107,15 +111,15 @@ func (p *Proxy) Serve() error {
 		}
 
 		if _, err := writer.WriteString(response + "\n"); err != nil {
-			return fmt.Errorf("failed to write response to stdout: %w", err)
+			return fmt.Errorf("%s: %w", i18n.T("error.proxyStdoutWriteFailed"), err)
 		}
 		if err := writer.Flush(); err != nil {
-			return fmt.Errorf("failed to flush stdout: %w", err)
+			return fmt.Errorf("%s: %w", i18n.T("error.proxyStdoutFlushFailed"), err)
 		}
 	}
 
 	if err := scanner.Err(); err != nil {
-		return fmt.Errorf("scanner error: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("error.proxyStdinReadFailed"), err)
 	}
 
 	return nil

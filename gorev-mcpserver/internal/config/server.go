@@ -3,6 +3,8 @@ package config
 import (
 	"os"
 	"sync"
+
+	"github.com/msenol/gorev/internal/constants"
 )
 
 // ServerMode defines how the server handles workspace databases
@@ -57,7 +59,7 @@ func DefaultConfig() *ServerConfig {
 
 	port := os.Getenv("GOREV_API_PORT")
 	if port == "" {
-		port = "5082"
+		port = constants.DefaultAPIPort
 	}
 
 	return &ServerConfig{

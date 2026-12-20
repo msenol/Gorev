@@ -60,11 +60,12 @@ func TestRequestLanguageReachesTheDataLayer(t *testing.T) {
 			english: "File not found: " + missingFile,
 		},
 		{
-			name:    "a parent moved under its own subtask",
-			method:  "PUT",
-			path:    "/api/v1/tasks/" + parentID + "/parent",
-			body:    map[string]interface{}{"new_parent_id": child.ID},
-			status:  500,
+			name:   "a parent moved under its own subtask",
+			method: "PUT",
+			path:   "/api/v1/tasks/" + parentID + "/parent",
+			body:   map[string]interface{}{"new_parent_id": child.ID},
+			// The move is refused as the mistake of the client, not as a failure of the server
+			status:  400,
 			turkish: "failed to change parent for task " + parentID + ": dairesel bağımlılık tespit edildi",
 			english: "failed to change parent for task " + parentID + ": circular dependency detected",
 		},

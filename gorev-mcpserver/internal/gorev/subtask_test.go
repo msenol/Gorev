@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/msenol/gorev/internal/constants"
+	"github.com/msenol/gorev/internal/i18n"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -158,6 +160,8 @@ func TestAltGorevOperations(t *testing.T) {
 }
 
 func TestIsYonetici_AltGorevOperations(t *testing.T) {
+	// The messages of the manager need the bundles, whatever ran before this test
+	_ = i18n.Initialize()
 	mockVY := NewMockVeriYonetici()
 	iy := YeniIsYonetici(mockVY)
 
@@ -211,7 +215,7 @@ func TestIsYonetici_AltGorevOperations(t *testing.T) {
 
 		assert.Error(t, err)
 		assert.Nil(t, altGorev)
-		assert.Contains(t, err.Error(), "üst görev bulunamadı")
+		assert.Contains(t, err.Error(), "görev bulunamadı: olmayan-gorev")
 	})
 
 	t.Run("Change Parent Task", func(t *testing.T) {
@@ -289,5 +293,91 @@ func TestIsYonetici_AltGorevOperations(t *testing.T) {
 		if !strings.Contains(errMsg, "taskCannotCompleteSubtasks") && !strings.Contains(errMsg, "bu görev tamamlanamaz") {
 			t.Errorf("Expected subtask completion error, got: %s", errMsg)
 		}
+	})
+}
+
+// TestHierarchyQueriesEndOnACircleInTheTable pins that the recursive queries of the
+// hierarchy end when the table holds a circle, which a file imported with its IDs
+// kept can write: with UNION ALL they never returned
+func TestHierarchyQueriesEndOnACircleInTheTable(t *testing.T) {
+	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
+
+	task := func(title string) string {
+		id := uuid.New().String()
+		require.NoError(t, vy.GorevKaydet(context.Background(), &Gorev{
+			ID:        id,
+			Title:     title,
+			Status:    constants.TaskStatusPending,
+			Priority:  constants.PriorityMedium,
+			CreatedAt: time.Now(),
+			UpdatedAt: time.Now(),
+		}))
+		return id
+	}
+	// Two tasks, each the parent of the other. The handlers refuse to write such a
+	// circle, so it is written the way a file with its IDs kept would
+	first := task("First")
+	second := task("Second")
+	_, err = vy.db.Exec(`UPDATE gorevler SET parent_id = ? WHERE id = ?`, second, first)
+	require.NoError(t, err)
+	_, err = vy.db.Exec(`UPDATE gorevler SET parent_id = ? WHERE id = ?`, first, second)
+	require.NoError(t, err)
+
+	// returns runs a query and fails the test when it has not returned in a while
+	returns := func(name string, query func() error) {
+		t.Helper()
+		done := make(chan error, 1)
+		go func() { done <- query() }()
+		select {
+		case err := <-done:
+			assert.NoError(t, err)
+		case <-time.After(30 * time.Second):
+			t.Fatalf("%s did not return on a circle in the table", name)
+		}
+	}
+
+	returns("the tasks above a task", func() error {
+		above, err := vy.UstGorevleriGetir(context.Background(), first)
+		if err != nil {
+			return err
+		}
+		assert.Len(t, above, 2)
+		return nil
+	})
+	returns("the tasks below a task", func() error {
+		rows, err := vy.db.Query(altGorevlerSorgusu+` SELECT id FROM alt_gorevler`, first)
+		if err != nil {
+			return err
+		}
+		defer releaseCursor(rows)
+		var below []string
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				return err
+			}
+			below = append(below, id)
+		}
+		assert.Len(t, below, 2)
+		return rows.Err()
+	})
+	returns("the counts of the hierarchy", func() error {
+		hierarchy, err := vy.GorevHiyerarsiGetir(context.Background(), first)
+		if err != nil {
+			return err
+		}
+		assert.Equal(t, 2, hierarchy.TotalSubtasks)
+		assert.Len(t, hierarchy.ParentTasks, 2)
+		return nil
+	})
+	returns("the check of a circle", func() error {
+		circular, err := vy.DaireBagimliligiKontrolEt(context.Background(), first, second)
+		if err != nil {
+			return err
+		}
+		assert.True(t, circular)
+		return nil
 	})
 }

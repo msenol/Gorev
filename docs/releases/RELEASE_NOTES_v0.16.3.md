@@ -122,7 +122,7 @@
 ## 🔗 Links
 
 - [GitHub Release v0.16.3](https://github.com/msenol/Gorev/releases/tag/v0.16.3)
-- [CHANGELOG](../../gorev-mcpserver/CHANGELOG.md#0163---2025-10-06)
+- [CHANGELOG](../../CHANGELOG.md#0163---2025-10-07)
 - [NPM Package](https://www.npmjs.com/package/@mehmetsenol/gorev-mcp-server)
 - [Migration Guide](../migration/v0.15-to-v0.16.md)
 

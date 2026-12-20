@@ -67,17 +67,17 @@ func (tr *ToolRegistry) registerTaskManagementTools(lang string) {
 				"status": map[string]interface{}{
 					"type":        "string",
 					"description": i18n.TParam(lang, "durum_filter"),
-					"enum":        []string{constants.TaskStatusPending, constants.TaskStatusInProgress, constants.TaskStatusCompleted},
+					"enum":        constants.GetValidTaskStatuses(),
 				},
 				"sort": map[string]interface{}{
 					"type":        "string",
 					"description": i18n.TParam(lang, "sirala"),
-					"enum":        []string{"due_date_asc", "due_date_desc"},
+					"enum":        constants.TaskListSortOrders(),
 				},
 				"filter": map[string]interface{}{
 					"type":        "string",
 					"description": i18n.TParam(lang, "filtre"),
-					"enum":        []string{"urgent", "overdue"},
+					"enum":        constants.TaskListFilters(),
 				},
 				"tag": map[string]interface{}{
 					"type":        "string",
@@ -169,6 +169,10 @@ func (tr *ToolRegistry) registerTaskManagementTools(lang string) {
 					"type":        "string",
 					"description": i18n.TParam(lang, "son_tarih"),
 				},
+				"project_id": map[string]interface{}{
+					"type":        "string",
+					"description": i18n.TParam(lang, "project_id"),
+				},
 			},
 			Required: []string{"id"},
 		},
@@ -187,7 +191,7 @@ func (tr *ToolRegistry) registerTaskManagementTools(lang string) {
 				},
 				"confirm": map[string]interface{}{
 					"type":        "boolean",
-					"description": i18n.TParam(lang, "onay"),
+					"description": i18n.TParam(lang, "confirm"),
 				},
 			},
 			Required: []string{"id", "confirm"},
@@ -340,7 +344,7 @@ func (tr *ToolRegistry) registerFileWatcherTools(lang string) {
 		},
 	}, tr.handlers.GorevFileWatchRemove)
 
-	// Dosya izleme listesi
+	// Dosya izleme listesi: görev verilmezse tüm izlenen yollar listelenir
 	tr.add(mcp.Tool{
 		Name:        "gorev_file_watch_list",
 		Description: i18n.T("tools.descriptions.gorev_file_watch_list", nil),
@@ -352,7 +356,6 @@ func (tr *ToolRegistry) registerFileWatcherTools(lang string) {
 					"description": i18n.TFieldID(lang, "task", "simple"),
 				},
 			},
-			Required: []string{"task_id"},
 		},
 	}, tr.handlers.GorevFileWatchList)
 
@@ -398,7 +401,7 @@ func (tr *ToolRegistry) registerAdvancedTools(lang string) {
 				"connection_type": map[string]interface{}{
 					"type":        "string",
 					"description": i18n.TBatch(lang, "dependency_type"),
-					"enum":        constants.GetValidDependencyTypes(),
+					"enum":        constants.OfferedDependencyTypes(),
 				},
 			},
 			Required: []string{"source_id", "target_id"},
@@ -420,8 +423,21 @@ func (tr *ToolRegistry) registerAdvancedTools(lang string) {
 		Name:        "gorev_suggestions",
 		Description: i18n.T("tools.descriptions.gorev_suggestions", nil),
 		InputSchema: mcp.ToolInputSchema{
-			Type:       "object",
-			Properties: map[string]interface{}{},
+			Type: "object",
+			Properties: map[string]interface{}{
+				"limit": map[string]interface{}{
+					"type":        "number",
+					"description": i18n.TParam(lang, "suggestion_limit"),
+				},
+				"types": map[string]interface{}{
+					"type":        "array",
+					"description": i18n.TParam(lang, "suggestion_types"),
+					"items": map[string]interface{}{
+						"type": "string",
+						"enum": constants.ValidSuggestionTypes,
+					},
+				},
+			},
 		},
 	}, tr.handlers.GorevSuggestions)
 
@@ -600,7 +616,7 @@ func (tr *ToolRegistry) registerUnifiedTools(lang string) {
 					"description": i18n.TParam(lang, "bulk_data"),
 				},
 			},
-			Required: []string{"operation", "ids"},
+			Required: []string{"operation", "ids", "data"},
 		},
 	}, tr.handlers.GorevBulk)
 
@@ -621,11 +637,11 @@ func (tr *ToolRegistry) registerUnifiedTools(lang string) {
 				},
 				"task_id": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam(lang, "task_id"),
+					"description": i18n.TParam(lang, "hierarchy_task_id"),
 				},
 				"parent_id": map[string]interface{}{
 					"type":        "string",
-					"description": i18n.TParam(lang, "parent_id"),
+					"description": i18n.TParam(lang, "hierarchy_parent_id"),
 				},
 				"title": map[string]interface{}{
 					"type":        "string",
@@ -634,6 +650,20 @@ func (tr *ToolRegistry) registerUnifiedTools(lang string) {
 				"description": map[string]interface{}{
 					"type":        "string",
 					"description": i18n.TParam(lang, "description"),
+				},
+				// The fields of the subtask create_subtask makes
+				"priority": map[string]interface{}{
+					"type":        "string",
+					"description": i18n.TSubtaskField(lang, "priority"),
+					"enum":        constants.GetValidPriorities(),
+				},
+				"due_date": map[string]interface{}{
+					"type":        "string",
+					"description": i18n.TWithFormat(lang, i18n.TSubtaskField(lang, "due_date"), constants.DateFormatISO),
+				},
+				"tags": map[string]interface{}{
+					"type":        "string",
+					"description": i18n.TParam(lang, "hierarchy_tags"),
 				},
 			},
 			Required: []string{"action"},
@@ -700,6 +730,10 @@ func (tr *ToolRegistry) registerUnifiedTools(lang string) {
 					"description": i18n.TParam(lang, "ide_type"),
 					"enum":        constants.IDETypesWithAll,
 				},
+				"extension_id": map[string]interface{}{
+					"type":        "string",
+					"description": i18n.TParam(lang, "extension_id"),
+				},
 			},
 			Required: []string{"action"},
 		},
@@ -760,13 +794,36 @@ func (tr *ToolRegistry) registerUnifiedTools(lang string) {
 					"type":        "number",
 					"description": i18n.TParam(lang, "history_limit"),
 				},
+				// The options of the advanced mode
+				"max_results": map[string]interface{}{
+					"type":        "number",
+					"description": i18n.TParam(lang, "search_max_results"),
+				},
+				"sort_by": map[string]interface{}{
+					"type":        "string",
+					"description": i18n.TParam(lang, "search_sort_by"),
+					"enum":        constants.ValidSearchSortBy,
+				},
+				"sort_direction": map[string]interface{}{
+					"type":        "string",
+					"description": i18n.TParam(lang, "search_sort_direction"),
+					"enum":        constants.ValidSearchSortDirections,
+				},
+				"use_fuzzy_search": map[string]interface{}{
+					"type":        "boolean",
+					"description": i18n.TParam(lang, "search_use_fuzzy_search"),
+				},
+				"fuzzy_threshold": map[string]interface{}{
+					"type":        "number",
+					"description": i18n.TParam(lang, "search_fuzzy_threshold"),
+				},
 			},
 			Required: []string{"mode"},
 		},
 	}, tr.handlers.GorevSearch)
 
 	// ========================================
-	// AI-Powered Operations (1 tool with 7 actions)
+	// AI-Powered Operations (1 tool with 8 actions)
 	// ========================================
 
 	tr.add(mcp.Tool{

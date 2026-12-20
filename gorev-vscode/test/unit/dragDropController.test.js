@@ -235,16 +235,20 @@ suite('DragDropController Test Suite', () => {
     });
 
     suite('a dependency between the dragged task and the task it is dropped on', () => {
+      const BLOCKS = ENGLISH['dragDrop.dependencyType.blocks'];
+      const DEPENDS_ON = ENGLISH['dragDrop.dependencyType.dependsOn'];
+      const RELATED_TO = ENGLISH['dragDrop.dependencyType.relatedTo'];
+
       /**
-       * Drops `a` on `b` and picks the given type, or none when no type is
-       * given; returns the types offered
+       * Drops `a` on `b` and picks the choice with the given label, or none
+       * when no label is given; returns the choices offered
        */
-      async function link(type) {
+      async function link(label) {
         mockAxios.onPost(/\/tasks\/[ab]\/dependencies/).reply(200, { success: true });
         stubs.showQuickPick.onFirstCall().resolves({ value: 'create_dependency' });
         stubs.showQuickPick
           .onSecondCall()
-          .callsFake((items) => Promise.resolve(items.find((option) => option.value === type)));
+          .callsFake((items) => Promise.resolve(items.find((option) => option.label === label)));
 
         await controller.handleDrop(
           item(TestHelper.gorev('b')),
@@ -255,33 +259,21 @@ suite('DragDropController Test Suite', () => {
         return stubs.showQuickPick.secondCall.args[0];
       }
 
-      test('offers the three types, each with the sentence that would be shown', async () => {
+      test('offers the three sentences, each with the type it sends, who waits and the message', async () => {
         const options = await link(undefined);
 
+        const sentence = (key) => ENGLISH[key].replace('{0}', 'Task a').replace('{1}', 'Task b');
         assert.deepStrictEqual(
-          options.map((option) => [option.label, option.value, option.description]),
+          options.map((option) => [option.label, option.type, option.waits, option.description]),
           [
+            [BLOCKS, 'depends_on', 'dropped', sentence('dragDrop.dependencyType.blocksDesc')],
             [
-              ENGLISH['dragDrop.dependencyType.blocks'],
-              'blocks',
-              ENGLISH['dragDrop.dependencyType.blocksDesc']
-                .replace('{0}', 'Task a')
-                .replace('{1}', 'Task b'),
-            ],
-            [
-              ENGLISH['dragDrop.dependencyType.dependsOn'],
+              DEPENDS_ON,
               'depends_on',
-              ENGLISH['dragDrop.dependencyType.dependsOnDesc']
-                .replace('{0}', 'Task a')
-                .replace('{1}', 'Task b'),
+              'dragged',
+              sentence('dragDrop.dependencyType.dependsOnDesc'),
             ],
-            [
-              ENGLISH['dragDrop.dependencyType.relatedTo'],
-              'related',
-              ENGLISH['dragDrop.dependencyType.relatedDesc']
-                .replace('{0}', 'Task a')
-                .replace('{1}', 'Task b'),
-            ],
+            [RELATED_TO, 'related', 'dropped', sentence('dragDrop.dependencyType.relatedDesc')],
           ]
         );
         assert.strictEqual(
@@ -291,12 +283,13 @@ suite('DragDropController Test Suite', () => {
         assert.strictEqual(mockAxios.history.post.length, 0);
       });
 
-      test('"blocks": the task dropped on waits for the dragged one', async () => {
-        await link('blocks');
+      test('"Blocks": the task dropped on waits for the dragged one, through a depends_on link', async () => {
+        await link(BLOCKS);
 
-        // The server makes the task of the route wait for `kaynak_id`
+        // The server makes the task of the route wait for `kaynak_id`; the
+        // direction says which task waits, so the type is the one of the schema
         assert.deepStrictEqual(TestHelper.sent(mockAxios, 'post'), [
-          ['/tasks/b/dependencies', { kaynak_id: 'a', baglanti_tipi: 'blocks' }],
+          ['/tasks/b/dependencies', { kaynak_id: 'a', baglanti_tipi: 'depends_on' }],
         ]);
         assert(
           stubs.showInformationMessage.calledOnceWithExactly(
@@ -307,8 +300,8 @@ suite('DragDropController Test Suite', () => {
         );
       });
 
-      test('"depends on": the dragged task waits for the one it is dropped on', async () => {
-        await link('depends_on');
+      test('"Depends on": the dragged task waits for the one it is dropped on', async () => {
+        await link(DEPENDS_ON);
 
         assert.deepStrictEqual(TestHelper.sent(mockAxios, 'post'), [
           ['/tasks/a/dependencies', { kaynak_id: 'b', baglanti_tipi: 'depends_on' }],
@@ -322,8 +315,8 @@ suite('DragDropController Test Suite', () => {
         );
       });
 
-      test('"related to" holds nothing back: stored from the task dropped on, like "blocks"', async () => {
-        await link('related');
+      test('"Related to" holds nothing back: stored from the task dropped on, like "Blocks"', async () => {
+        await link(RELATED_TO);
 
         assert.deepStrictEqual(TestHelper.sent(mockAxios, 'post'), [
           ['/tasks/b/dependencies', { kaynak_id: 'a', baglanti_tipi: 'related' }],

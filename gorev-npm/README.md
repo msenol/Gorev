@@ -214,25 +214,23 @@ npx @mehmetsenol/gorev-mcp-server --version
 
 ### 🤖 AI Integration
 
-- **24 optimized MCP tools** (unified from 45) - Complete API for AI assistants
+- **27 MCP tools** (unified from 45) - Complete API for AI assistants
 - **Natural language processing** - Smart command interpretation
 - **Bilingual support** - Turkish and English interfaces
 - **Cross-platform** - Windows, macOS, Linux support
 
 ## 📊 MCP Tools Available
 
-The server provides 24 optimized MCP tools (unified from 45 in v0.16.0) organized in categories:
+The server provides 27 MCP tools (unified from 45 in v0.16.0) organized in categories:
 
-- **Task Management** (6 tools): `gorev_listele`, `gorev_detay`, `gorev_guncelle`, etc.
-- **Subtask Management** (3 tools): `gorev_altgorev_olustur`, etc.
-- **Project Management** (6 tools): `proje_olustur`, `proje_listele`, etc.
-- **Templates** (2 tools): `template_listele`, `templateden_gorev_olustur`
-- **Advanced Search** (6 tools): `gorev_search_advanced`, `gorev_filter_profile_*`, etc.
-- **Data Export/Import** (2 tools): `gorev_export`, `gorev_import`
-- **File Watching** (4 tools): `gorev_file_watch_add`, etc.
-- **AI Context** (6 tools): `gorev_set_active`, `gorev_nlp_query`, etc.
-- **IDE Extension Management** (5 tools): `ide_detect`, `ide_install_extension`, etc.
-- **Advanced** (8 tools): Various utility and management tools
+- **Core** (11 tools): `gorev_listele`, `gorev_detay`, `gorev_guncelle`, `gorev_duzenle`, `gorev_sil`,
+  `template_listele`, `templateden_gorev_olustur`, `proje_listele`, `proje_olustur`, `proje_gorevleri`,
+  `gorev_bagimlilik_ekle`
+- **Unified** (7 tools): `aktif_proje`, `gorev_bulk`, `gorev_hierarchy`, `gorev_filter_profile`, `gorev_ide`,
+  `gorev_context`, `gorev_search`
+- **File Watching** (4 tools): `gorev_file_watch_add`, `gorev_file_watch_remove`, `gorev_file_watch_list`,
+  `gorev_file_watch_stats`
+- **Special** (5 tools): `ozet_goster`, `gorev_suggestions`, `gorev_export`, `gorev_import`, `gorev_ai`
 
 ## 🔧 Troubleshooting
 
@@ -283,7 +281,7 @@ npx @mehmetsenol/gorev-mcp-server init
 ## 📚 Documentation
 
 - [Installation Guide](https://github.com/msenol/Gorev#-kurulum)
-- [MCP Tools Reference](https://github.com/msenol/Gorev/blob/main/docs/mcp-araclari.md)
+- [MCP Tools Reference](https://github.com/msenol/Gorev/blob/main/gorev-mcpserver/docs/mcp-araclari.md)
 - [Development Guide](https://github.com/msenol/Gorev/blob/main/CLAUDE.md)
 - [API Documentation](https://github.com/msenol/Gorev/tree/main/docs)
 

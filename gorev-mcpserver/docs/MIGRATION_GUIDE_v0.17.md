@@ -418,7 +418,7 @@ gorev mcp search --query "status:beklemede priority:yuksek"
 
 ## 📚 Additional Resources
 
-- **Full CHANGELOG**: [CHANGELOG.md](../CHANGELOG.md)
+- **Full CHANGELOG**: [CHANGELOG.md](../../CHANGELOG.md)
 - **API Documentation**: [docs/api/reference.md](../../docs/api/reference.md)
 - **MCP Tools Reference**: [docs/api/MCP_TOOLS_REFERENCE.md](../../docs/api/MCP_TOOLS_REFERENCE.md)
 - **Database Schema**: docs/architecture/database-schema.md

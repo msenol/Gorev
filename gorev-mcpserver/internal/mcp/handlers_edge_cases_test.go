@@ -3,8 +3,10 @@ package mcp
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -13,6 +15,7 @@ import (
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/gorev"
+	"github.com/msenol/gorev/internal/i18n"
 	testinghelpers "github.com/msenol/gorev/internal/testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -612,8 +615,29 @@ func TestConcurrency_EdgeCases(t *testing.T) {
 	})
 }
 
-// TestTemplatedenGorevOlustur_EdgeCases tests edge cases for template-based task creation
+// bugTaskValues gives the values of a task from the bug template with every required
+// field filled; the given ones stand in place of the valid ones
+func bugTaskValues(overrides map[string]interface{}) map[string]interface{} {
+	values := map[string]interface{}{
+		"title":       "Login button does nothing",
+		"description": "Clicking the button has no effect",
+		"module":      "auth",
+		"environment": "production",
+		"steps":       "Open the login page and click the button",
+		"expected":    "The home page opens",
+		"actual":      "Nothing happens",
+		"priority":    constants.PriorityMedium,
+	}
+	maps.Copy(values, overrides)
+	return values
+}
+
+// TestTemplatedenGorevOlustur_EdgeCases tests edge cases for template-based task
+// creation. The tasks come from the bug template by its alias, and the answers are
+// the Turkish ones
 func TestTemplatedenGorevOlustur_EdgeCases(t *testing.T) {
+	// The answers checked below are the Turkish ones
+	t.Setenv(i18n.LanguageEnv, "tr")
 	config := &testinghelpers.TestDatabaseConfig{
 		UseMemoryDB:     false, // Use temp file for edge cases
 		UseTempFile:     true,
@@ -640,6 +664,28 @@ func TestTemplatedenGorevOlustur_EdgeCases(t *testing.T) {
 
 	handlers := YeniHandlers(isYonetici)
 
+	// askForBugTask calls the tool with the bug template and the given values and
+	// answers with the text of its answer
+	askForBugTask := func(values interface{}) string {
+		t.Helper()
+		return getResultText(callTool(t, handlers, "templateden_gorev_olustur", map[string]interface{}{
+			constants.ParamTemplateID: "bug",
+			constants.ParamValues:     values,
+		}))
+	}
+	// createdBugTask creates a task from the bug template with the given values and
+	// answers with its detail, which exists only when the task was created
+	createdBugTask := func(values map[string]interface{}) string {
+		t.Helper()
+		created := answersText(t, handlers.TemplatedenGorevOlustur, map[string]interface{}{
+			constants.ParamTemplateID: "bug",
+			constants.ParamValues:     values,
+		})
+		id := extractTaskIDFromText(created)
+		require.NotEmpty(t, id, created)
+		return answersText(t, handlers.GorevDetay, map[string]interface{}{"id": id})
+	}
+
 	// Test 1: Empty template ID
 	t.Run("Empty template ID", func(t *testing.T) {
 		result := callTool(t, handlers, "templateden_gorev_olustur", map[string]interface{}{
@@ -652,7 +698,8 @@ func TestTemplatedenGorevOlustur_EdgeCases(t *testing.T) {
 		assert.Contains(t, getResultText(result), "template_id parametresi gerekli")
 	})
 
-	// Test 2: Wrong type for degerler
+	// Test 2: Wrong type for degerler. The template exists, so the type of the
+	// values is the only mistake in the call
 	t.Run("Wrong type for degerler", func(t *testing.T) {
 		wrongTypes := []interface{}{
 			"string instead of object",
@@ -663,212 +710,88 @@ func TestTemplatedenGorevOlustur_EdgeCases(t *testing.T) {
 
 		for i, wrongType := range wrongTypes {
 			t.Run(fmt.Sprintf("Type %d", i), func(t *testing.T) {
-				result := callTool(t, handlers, "templateden_gorev_olustur", map[string]interface{}{
-					constants.ParamTemplateID: constants.TestTemplateBugFix,
-					constants.ParamValues:     wrongType,
-				})
-				assert.True(t, result.IsError)
-				assert.Contains(t, getResultText(result), "values parametresi gerekli ve obje tipinde olmalı")
+				assert.Contains(t, askForBugTask(wrongType), "values parametresi gerekli ve obje tipinde olmalı")
 			})
 		}
 	})
 
-	// Test 3: Template field injection attempts
+	// Test 3: Template field injection. A value that looks like a placeholder, a
+	// path, an expression or a script is stored as the text it is: nothing is
+	// evaluated, and a value naming its own field is not expanded a second time
 	t.Run("Template field injection", func(t *testing.T) {
-		// Get bug report template ID
-		templates, err := veriYonetici.TemplateListele(context.Background(), "Teknik")
-		require.NoError(t, err)
-
-		var bugTemplateID string
-		for _, tmpl := range templates {
-			if tmpl.Name == "Bug Raporu" {
-				bugTemplateID = tmpl.ID
-				break
-			}
-		}
-		require.NotEmpty(t, bugTemplateID)
-
-		injectionValues := map[string]interface{}{
-			"title":       "{{title}} {{description}} {{module}}",
+		detail := createdBugTask(bugTaskValues(map[string]interface{}{
+			"title":       "{{title}}",
 			"description": "'; DROP TABLE gorevler; --",
 			"module":      "{{../../../etc/passwd}}",
-			"environment": "production' OR '1'='1",
 			"steps":       "{{constructor.constructor('return process')()}}",
 			"expected":    "${7*7}",
 			"actual":      "<script>alert('xss')</script>",
-			"priority":    constants.PriorityHigh,
-		}
-
-		result := callTool(t, handlers, "templateden_gorev_olustur", map[string]interface{}{
-			constants.ParamTemplateID: bugTemplateID,
-			constants.ParamValues:     injectionValues,
-		})
-
-		// Should either sanitize or create the task with escaped values
-		if !result.IsError {
-			taskID := extractTaskIDFromText(getResultText(result))
-
-			// Verify the task was created and check its content
-			detailResult := callTool(t, handlers, "gorev_detay", map[string]interface{}{"id": taskID})
-			detail := getResultText(detailResult)
-
-			// The template placeholders should not be expanded recursively
-			if strings.Contains(detail, "/etc/passwd") {
-				t.Error("Path traversal attempt was not sanitized")
-			}
-			if strings.Contains(detail, "49") { // Result of 7*7
-				t.Error("Expression evaluation was not prevented")
-			}
-		}
+		}))
+		assert.Contains(t, detail, "# 🐛 [{{../../../etc/passwd}}] {{title}}")
+		assert.Contains(t, detail, "'; DROP TABLE gorevler; --")
+		assert.Contains(t, detail, "{{constructor.constructor('return process')()}}")
+		assert.Contains(t, detail, "${7*7}")
+		assert.Contains(t, detail, "<script>alert('xss')</script>")
 	})
 
-	// Test 4: Extremely large field values
+	// Test 4: Extremely large field values are stored whole
 	t.Run("Large field values", func(t *testing.T) {
-		// Get bug report template ID
-		templates, err := veriYonetici.TemplateListele(context.Background(), "Teknik")
-		require.NoError(t, err)
-
-		var bugTemplateID string
-		for _, tmpl := range templates {
-			if tmpl.Name == "Bug Raporu" {
-				bugTemplateID = tmpl.ID
-				break
-			}
-		}
-		require.NotEmpty(t, bugTemplateID)
-
 		largeString := strings.Repeat("A", constants.TestStringHuge)
-		result := callTool(t, handlers, "templateden_gorev_olustur", map[string]interface{}{
-			constants.ParamTemplateID: bugTemplateID,
-			constants.ParamValues: map[string]interface{}{
-				"title":       "Large content test",
-				"description": largeString,
-				"module":      "TestModule",
-				"environment": "development",
-				"steps":       "Test steps",
-				"expected":    "Expected behavior",
-				"actual":      "Current behavior",
-				"priority":    constants.PriorityMedium,
-			},
-		})
-
-		// Large values might be rejected or truncated
-		if result.IsError {
-			t.Logf("Large field value was rejected: %v", getResultText(result))
-		} else {
-			t.Log("Large field value was accepted")
-		}
+		detail := createdBugTask(bugTaskValues(map[string]interface{}{
+			"title":       "Large content test",
+			"description": largeString,
+		}))
+		assert.Contains(t, detail, largeString)
 	})
 
 	// Test 5: Missing all required fields
 	t.Run("Missing all required fields", func(t *testing.T) {
-		// Get feature request template ID
-		templates, err := veriYonetici.TemplateListele(context.Background(), "Özellik")
-		require.NoError(t, err)
-
-		var featureTemplateID string
-		for _, tmpl := range templates {
-			if tmpl.Name == "Özellik İsteği" {
-				featureTemplateID = tmpl.ID
-				break
-			}
-		}
-		require.NotEmpty(t, featureTemplateID)
-
-		// Provide no fields at all
+		// The feature request template answers to its alias
 		result := callTool(t, handlers, "templateden_gorev_olustur", map[string]interface{}{
-			constants.ParamTemplateID: featureTemplateID,
+			constants.ParamTemplateID: "feature",
 			constants.ParamValues:     map[string]interface{}{},
 		})
-
 		assert.True(t, result.IsError)
 		assert.Contains(t, getResultText(result), "Zorunlu alanlar eksik")
 	})
 
-	// Test 6: Invalid field types
+	// Test 6: Invalid field types. A select field that is not a string is refused,
+	// as its text is none of the options; a text field that is not a string is
+	// stored as its text
 	t.Run("Invalid field types", func(t *testing.T) {
-		// Get bug report template ID
-		templates, err := veriYonetici.TemplateListele(context.Background(), "Teknik")
-		require.NoError(t, err)
-
-		var bugTemplateID string
-		for _, tmpl := range templates {
-			if tmpl.Name == "Bug Raporu" {
-				bugTemplateID = tmpl.ID
-				break
-			}
+		// The title and the module are not strings
+		nonStrings := func() map[string]interface{} {
+			return bugTaskValues(map[string]interface{}{
+				"title":  map[string]interface{}{"nested": "object"},
+				"module": 123,
+			})
 		}
-		require.NotEmpty(t, bugTemplateID)
 
-		// Provide objects/arrays instead of strings
-		result := callTool(t, handlers, "templateden_gorev_olustur", map[string]interface{}{
-			constants.ParamTemplateID: bugTemplateID,
-			constants.ParamValues: map[string]interface{}{
-				"title":       map[string]string{"nested": "object"},
-				"description": []string{"array", "of", "strings"},
-				"module":      123,
-				"environment": true,
-				"steps":       nil,
-				"expected":    "Expected",
-				"actual":      "Current",
-				"priority":    constants.PriorityMedium,
-			},
+		t.Run("a select field that is not a string is refused", func(t *testing.T) {
+			values := nonStrings()
+			values["environment"] = true
+			answer := answersError(t, handlers.TemplatedenGorevOlustur, map[string]interface{}{
+				constants.ParamTemplateID: "bug",
+				constants.ParamValues:     values,
+			})
+			assert.Contains(t, answer, "environment için geçersiz değer: 'true'")
 		})
 
-		// The handler should convert all values to strings
-		if !result.IsError {
-			t.Log("Non-string field values were converted successfully")
-			taskID := extractTaskIDFromText(getResultText(result))
-
-			// Check how the values were converted
-			detailResult := callTool(t, handlers, "gorev_detay", map[string]interface{}{"id": taskID})
-			detail := getResultText(detailResult)
-			t.Logf("Task detail with converted values:\n%s", detail)
-		}
+		t.Run("a text field that is not a string is stored as its text", func(t *testing.T) {
+			detail := createdBugTask(nonStrings())
+			assert.Contains(t, detail, "# 🐛 [123] map[nested:object]")
+		})
 	})
 
-	// Test 7: Duplicate tags in template
+	// Test 7: Duplicate tags in the value give the task each tag once
 	t.Run("Duplicate tags", func(t *testing.T) {
-		// Get bug report template ID
-		templates, err := veriYonetici.TemplateListele(context.Background(), "Teknik")
-		require.NoError(t, err)
-
-		var bugTemplateID string
-		for _, tmpl := range templates {
-			if tmpl.Name == "Bug Raporu" {
-				bugTemplateID = tmpl.ID
-				break
-			}
-		}
-		require.NotEmpty(t, bugTemplateID)
-
-		result := callTool(t, handlers, "templateden_gorev_olustur", map[string]interface{}{
-			constants.ParamTemplateID: bugTemplateID,
-			constants.ParamValues: map[string]interface{}{
-				"title":       "Task with duplicate tags",
-				"description": "Bug description",
-				"module":      "TestModule",
-				"environment": "production",
-				"steps":       "Test steps",
-				"expected":    "Expected",
-				"actual":      "Current",
-				"priority":    constants.PriorityMedium,
-				"tags":        "important,urgent,important,urgent,important",
-			},
-		})
-
-		if !result.IsError {
-			// Check how many unique tags were created
-			taskID := extractTaskIDFromText(getResultText(result))
-			detailResult := callTool(t, handlers, "gorev_detay", map[string]interface{}{"id": taskID})
-
-			detail := getResultText(detailResult)
-			// Count occurrences of "important" and "urgent" in the detail
-			importantCount := strings.Count(detail, "important")
-			urgentCount := strings.Count(detail, "urgent")
-
-			t.Logf("Tag 'important' appears %d times, 'urgent' appears %d times", importantCount, urgentCount)
-		}
+		detail := createdBugTask(bugTaskValues(map[string]interface{}{
+			"title": "Task with duplicate tags",
+			"tags":  "important,urgent,important,urgent,important",
+		}))
+		tags := regexp.MustCompile(`\*\*Etiketler:\*\* (.+)`).FindStringSubmatch(detail)
+		require.NotNil(t, tags, detail)
+		assert.ElementsMatch(t, []string{"important", "urgent"}, strings.Split(tags[1], ", "))
 	})
 }
 
@@ -912,22 +835,7 @@ func TestErrorPropagation(t *testing.T) {
 		t.Cleanup(func() { require.NoError(t, veriYonetici.Kapat()) })
 
 		// If we reach here, migration somehow succeeded, which is unexpected
-		t.Errorf("Expected migration to fail with read-only database, but it succeeded")
-		isYonetici := gorev.YeniIsYonetici(veriYonetici)
-		handlers := YeniHandlers(isYonetici)
-
-		// Try operations that should fail
-		result := callTool(t, handlers, "templateden_gorev_olustur", map[string]interface{}{
-			constants.ParamTemplateID: constants.TestTemplateSimple,
-			constants.ParamValues: map[string]interface{}{
-				"title":    "This should fail",
-				"priority": constants.PriorityMedium,
-			},
-		})
-
-		if !result.IsError {
-			t.Error("Expected error with read-only database, got success")
-		}
+		t.Fatalf("Expected migration to fail with read-only database, but it succeeded")
 	})
 }
 
@@ -972,9 +880,9 @@ func TestPerformance_EdgeCases(t *testing.T) {
 		}{
 			{"All tasks", map[string]interface{}{}},
 			{"By status", map[string]interface{}{"status": constants.TaskStatusPending}},
-			{"By priority", map[string]interface{}{"filter": "acil"}},
+			{"Due within a week", map[string]interface{}{"filter": "urgent"}},
 			{"By tag", map[string]interface{}{"tag": "performance"}},
-			{"Sorted by date", map[string]interface{}{"order_by": "due_date_asc"}},
+			{"Sorted by date", map[string]interface{}{"sort": "due_date_asc"}},
 		}
 
 		for _, ft := range filterTests {

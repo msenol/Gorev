@@ -4,81 +4,54 @@ on:
   push:
     tags:
       - 'v*'
+  # A manual run builds, tests the package and keeps the binaries and the tarball as
+  # artifacts. Only a tag is published: to npm, then to the MCP Registry
   workflow_dispatch:
-    inputs:
-      version_type:
-        description: 'Version bump type'
-        required: true
-        default: 'patch'
-        type: choice
-        options:
-          - patch
-          - minor
-          - major
 
 env:
-  GO_VERSION: '1.23'
-  NODE_VERSION: '18'
+  NODE_VERSION: '22'
 
 jobs:
-  # Build Go binaries for all platforms
+  # The binaries of the five platforms the package ships, built once: every one is
+  # cross-compiled. index.js of the package starts binaries/<platform>/gorev, gorev.exe
+  # on Windows
   build-binaries:
     name: 🔨 Build Go Binaries
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        goos: [linux, windows, darwin]
-        goarch: [amd64, arm64]
-        exclude:
-          # Exclude Windows ARM64 for now (can be added if needed)
-          - goos: windows
-            goarch: arm64
+    env:
+      # A tag names its version; a manual run builds the newest one of the changelog
+      VERSION: ${{ github.event_name == 'push' && github.ref_name || '' }}
 
     steps:
       - name: 📥 Checkout code
         uses: actions/checkout@v4
 
+      - uses: ./.github/actions/web-ui
+
       - name: 🔧 Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: ${{ env.GO_VERSION }}
+          go-version-file: gorev-mcpserver/go.mod
+          cache-dependency-path: gorev-mcpserver/go.sum
 
-      - name: 📁 Cache Go modules
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cache/go-build
-            ~/go/pkg/mod
-          key: ${{ runner.os }}-go-${{ hashFiles('gorev-mcpserver/go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-go-
-
-      - name: 🏗️ Build binary
-        working-directory: ./gorev-mcpserver
-        env:
-          GOOS: ${{ matrix.goos }}
-          GOARCH: ${{ matrix.goarch }}
-          CGO_ENABLED: 0
+      - name: 🔨 Build binaries
+        shell: bash
         run: |
-          # Set binary name based on OS
-          if [ "${{ matrix.goos }}" = "windows" ]; then
-            BINARY_NAME="gorev-${{ matrix.goos }}-${{ matrix.goarch }}.exe"
-          else
-            BINARY_NAME="gorev-${{ matrix.goos }}-${{ matrix.goarch }}"
-          fi
+          VERSION="${VERSION:-$(scripts/release-notes.sh --latest-version)}"
+          for target in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64; do
+            binary="gorev-npm/binaries/${target}/gorev"
+            if [ "${target%-*}" = "windows" ]; then
+              binary="${binary}.exe"
+            fi
+            scripts/build-binary.sh "$VERSION" "${target%-*}" "${target##*-}" "$binary"
+          done
 
-          echo "Building for ${{ matrix.goos }}/${{ matrix.goarch }}"
-          echo "Binary name: $BINARY_NAME"
-
-          # Build with version info
-          go build -ldflags "-s -w -X main.version=${GITHUB_REF_NAME:-dev}" -o "../gorev-npm/binaries/${{ matrix.goos }}-${{ matrix.goarch }}/${BINARY_NAME##*-}" ./cmd/gorev
-
-      - name: 📤 Upload binary artifact
+      - name: 📤 Upload the binaries
         uses: actions/upload-artifact@v4
         with:
-          name: binary-${{ matrix.goos }}-${{ matrix.goarch }}
-          path: gorev-npm/binaries/${{ matrix.goos }}-${{ matrix.goarch }}/
-          retention-days: 1
+          name: npm-binaries
+          path: gorev-npm/binaries/
+          retention-days: 7
 
   # Test NPM package
   test-npm-package:
@@ -88,7 +61,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        node-version: [16, 18, 20]
+        node-version: [18, 20, 22]
 
     steps:
       - name: 📥 Checkout code
@@ -99,43 +72,17 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
 
-      - name: 📥 Download all binary artifacts
+      - name: 📥 Download the binaries
         uses: actions/download-artifact@v4
         with:
-          pattern: binary-*
+          name: npm-binaries
           path: gorev-npm/binaries/
-          merge-multiple: true
 
-      - name: 🔧 Setup binaries structure
-        working-directory: ./gorev-npm
-        shell: bash
-        run: |
-          # Reorganize binaries from flat structure to platform directories
-          mkdir -p binaries-temp
-          mv binaries binaries-temp/flat
-          mkdir -p binaries
-
-          # Recreate proper structure
-          for dir in binaries-temp/flat/binary-*; do
-            if [ -d "$dir" ]; then
-              platform=$(basename "$dir" | sed 's/binary-//')
-              mkdir -p "binaries/$platform"
-              cp -r "$dir"/* "binaries/$platform/" || true
-            fi
-          done
-
-          # Clean up
-          rm -rf binaries-temp
-
-          # List the structure for debugging
-          echo "Binaries structure:"
-          find binaries -type f
-
+      # An artifact keeps no permission bit
       - name: 🔧 Make binaries executable
         if: runner.os != 'Windows'
         working-directory: ./gorev-npm
-        run: |
-          find binaries -name "gorev" -type f -exec chmod +x {} \;
+        run: find binaries -name "gorev" -type f -exec chmod +x {} \;
 
       - name: 📦 Install package dependencies
         working-directory: ./gorev-npm
@@ -162,7 +109,6 @@ jobs:
     name: 🚀 Publish to NPM
     runs-on: ubuntu-latest
     needs: [build-binaries, test-npm-package]
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
 
     steps:
       - name: 📥 Checkout code
@@ -174,55 +120,33 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           registry-url: 'https://registry.npmjs.org'
 
-      - name: 📥 Download all binary artifacts
+      - name: 📥 Download the binaries
         uses: actions/download-artifact@v4
         with:
-          pattern: binary-*
+          name: npm-binaries
           path: gorev-npm/binaries/
-          merge-multiple: true
 
-      - name: 🔧 Setup binaries structure
+      # An artifact keeps no permission bit
+      - name: 🔧 Make binaries executable
         working-directory: ./gorev-npm
         run: |
-          # Reorganize binaries from artifacts structure
-          mkdir -p binaries-temp
-          mv binaries binaries-temp/flat
-          mkdir -p binaries
-
-          # Recreate proper platform directories
-          for dir in binaries-temp/flat/binary-*; do
-            if [ -d "$dir" ]; then
-              platform=$(basename "$dir" | sed 's/binary-//')
-              mkdir -p "binaries/$platform"
-              cp -r "$dir"/* "binaries/$platform/"
-            fi
-          done
-
-          # Clean up temp directory
-          rm -rf binaries-temp
-
-          # Verify structure
-          echo "Final binaries structure:"
+          find binaries -name "gorev" -type f -exec chmod +x {} \;
           find binaries -type f
 
-          # Make Unix binaries executable
-          find binaries -name "gorev" -type f -exec chmod +x {} \;
+      # The script fails when the changelog has no section for the tag, before anything
+      # is published
+      - name: 📝 Check that the changelog has the version
+        if: github.event_name == 'push'
+        run: scripts/release-notes.sh "${GITHUB_REF_NAME}" > /dev/null
 
       - name: 📝 Update package version
+        if: github.event_name == 'push'
         working-directory: ./gorev-npm
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            # Manual trigger - bump version
-            npm version ${{ github.event.inputs.version_type }} --no-git-tag-version
-          else
-            # Tag push - use tag version
-            VERSION=${GITHUB_REF_NAME#v}
-            npm version $VERSION --no-git-tag-version
-          fi
+        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version
 
       - name: 📦 Install dependencies
         working-directory: ./gorev-npm
-        run: npm install --production
+        run: npm install --omit=dev
 
       - name: 🧪 Final package validation
         working-directory: ./gorev-npm
@@ -233,72 +157,43 @@ jobs:
           # Test the package
           node index.js --version
 
+      # A manual run keeps the package as an artifact, so that it can be inspected
+      - name: 📦 Pack the package
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: ./gorev-npm
+        run: npm pack --pack-destination ..
+
+      - name: 📤 Upload the package
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-package
+          path: mehmetsenol-gorev-mcp-server-*.tgz
+          retention-days: 7
+
+      # A version which is on npm already is left as it is, so that a run can be repeated
+      # after a later step failed
       - name: 🚀 Publish to NPM
+        if: github.event_name == 'push'
         working-directory: ./gorev-npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          echo "Publishing @mehmetsenol/gorev-mcp-server to NPM..."
+          VERSION="${GITHUB_REF_NAME#v}"
+          PUBLISHED=$(npm view @mehmetsenol/gorev-mcp-server version)
+          if [ "$PUBLISHED" = "$VERSION" ]; then
+            echo "Version $VERSION is on npm already"
+            exit 0
+          fi
+          echo "Publishing @mehmetsenol/gorev-mcp-server $VERSION to NPM..."
           npm publish --access public
-
-      - name: 📋 Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: actions/create-release@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag_name: ${{ github.ref_name }}
-          release_name: Gorev ${{ github.ref_name }}
-          body: |
-            ## 🚀 Gorev MCP Server ${{ github.ref_name }}
-
-            ### 📦 NPM Package Available
-
-            You can now install and use Gorev MCP Server with a simple npx command:
-
-            ```bash
-            npx @mehmetsenol/gorev-mcp-server@latest
-            ```
-
-            ### 🔧 MCP Configuration
-
-            Add to your `mcp.json`:
-
-            ```json
-            {
-              "mcpServers": {
-                "gorev": {
-                  "command": "npx",
-                  "args": ["@mehmetsenol/gorev-mcp-server@latest"],
-                  "env": {
-                    "GOREV_LANG": "tr"
-                  }
-                }
-              }
-            }
-            ```
-
-            ### 📱 Supported Platforms
-
-            - ✅ Windows (amd64)
-            - ✅ macOS (amd64, arm64)
-            - ✅ Linux (amd64, arm64)
-
-            ### 📚 Documentation
-
-            - [Installation Guide](https://github.com/msenol/Gorev#-kurulum)
-            - [MCP Tools Reference](https://github.com/msenol/Gorev/blob/main/docs/mcp-araclari.md)
-            - [VS Code Extension](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode)
-
-          draft: false
-          prerelease: false
 
   # Publish to MCP Registry
   publish-mcp-registry:
     name: 🌐 Publish to MCP Registry
     runs-on: ubuntu-latest
     needs: [publish-npm]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push'
     permissions:
       id-token: write
       contents: read
@@ -315,9 +210,10 @@ jobs:
       - name: 📝 Update server.json version
         run: |
           VERSION=${GITHUB_REF_NAME#v}
-          jq --arg version "$VERSION" '.version = $version' server.json > server.json.tmp
+          # Both versions: the one of the server and the one of the npm package it ships
+          jq --arg version "$VERSION" '.version = $version | .packages[0].version = $version' server.json > server.json.tmp
           mv server.json.tmp server.json
-          echo "Updated server.json version to: $VERSION"
+          echo "Updated server.json to version: $VERSION"
 
       - name: 🔍 Validate server.json schema
         run: |
@@ -370,7 +266,7 @@ jobs:
     name: 🧹 Cleanup
     runs-on: ubuntu-latest
     needs: [publish-npm]
-    if: always()
+    if: always() && github.event_name == 'push'
 
     steps:
       - name: 🗑️ Delete artifacts
@@ -384,7 +280,7 @@ jobs:
             });
 
             for (const artifact of artifacts.data.artifacts) {
-              if (artifact.name.startsWith('binary-')) {
+              if (artifact.name === 'npm-binaries') {
                 await github.rest.actions.deleteArtifact({
                   owner: context.repo.owner,
                   repo: context.repo.repo,

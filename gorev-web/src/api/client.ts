@@ -65,6 +65,18 @@ api.interceptors.response.use(
   }
 );
 
+// serverMessage returns the message the server sent with a request it refused, and the
+// text of the error when it sent none
+export const serverMessage = (error: unknown): string => {
+  if (axios.isAxiosError(error)) {
+    const message = (error.response?.data as { message?: unknown } | undefined)?.message;
+    if (typeof message === 'string' && message) {
+      return message;
+    }
+  }
+  return error instanceof Error ? error.message : String(error);
+};
+
 // Health Check
 export const checkHealth = async () => {
   const { data } = await api.get('/health');

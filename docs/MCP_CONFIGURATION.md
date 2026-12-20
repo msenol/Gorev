@@ -120,7 +120,7 @@ gorev daemon --detach --port 5082
 |----------|-------------|---------|-------|
 | `GOREV_MCP_CONNECTION_MODE` | Connection mode: `auto`, `local`, `docker`, `remote` | `auto` | All |
 | `GOREV_API_HOST` | API server host | `localhost` | remote |
-| `GOREV_API_PORT` | API server port | `5082` | docker, remote |
+| `GOREV_API_PORT` | API server port: the default port of `serve` and `daemon`, and of every mode of the proxy | `5082` | All |
 | `GOREV_SERVER_PATH` | Path to gorev binary | `gorev` (from PATH) | local |
 | `GOREV_DOCKER_COMPOSE_FILE` | Path to docker-compose.yml | `./docker-compose.yml` | docker |
 | `GOREV_LANG` | UI language (`tr` or `en`) | `tr` | All |

@@ -82,7 +82,7 @@ func TestVeriYonetici_GorevKaydet(t *testing.T) {
 				ID:          "test-2",
 				Title:       "Proje Görevi",
 				Description: "Proje ile ilişkili görev",
-				Status:      "devam-ediyor",
+				Status:      "devam_ediyor",
 				Priority:    "yuksek",
 				ProjeID:     testProje.ID, // Use the actual created project ID
 				CreatedAt:   time.Now(),
@@ -220,7 +220,7 @@ func TestVeriYonetici_GorevleriGetir(t *testing.T) {
 		{
 			ID:        "test-list-2",
 			Title:     "Devam Eden Görev",
-			Status:    "devam-ediyor",
+			Status:    "devam_ediyor",
 			Priority:  "yuksek",
 			CreatedAt: time.Now().Add(-1 * time.Hour),
 			UpdatedAt: time.Now(),
@@ -258,7 +258,7 @@ func TestVeriYonetici_GorevleriGetir(t *testing.T) {
 		},
 		{
 			name:          "devam-ediyor tasks",
-			durum:         "devam-ediyor",
+			durum:         "devam_ediyor",
 			expectedCount: 1,
 		},
 		{
@@ -333,7 +333,7 @@ func TestVeriYonetici_GorevGuncelle(t *testing.T) {
 				ID:          "test-update-1",
 				Title:       "Updated Title",
 				Description: "Updated Description",
-				Status:      "devam-ediyor",
+				Status:      "devam_ediyor",
 				Priority:    "yuksek",
 				ProjeID:     testProje.ID, // Use the actual created project ID
 				UpdatedAt:   time.Now(),
@@ -682,7 +682,7 @@ func TestVeriYonetici_ProjeGorevleriGetir(t *testing.T) {
 		{
 			ID:        "task-2",
 			Title:     "Proje Görevi 2",
-			Status:    "devam-ediyor",
+			Status:    "devam_ediyor",
 			Priority:  "yuksek",
 			ProjeID:   "proje-tasks-1",
 			CreatedAt: time.Now().Add(-1 * time.Hour),

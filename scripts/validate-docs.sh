@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Documentation Quality Validation Script
-# Usage: ./scripts/validate-docs.sh [--fix] [--verbose]
+# Usage: ./scripts/validate-docs.sh [--fix] [--verbose] [--versions]
 
 set -e
 
@@ -20,6 +20,7 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 export PATH="$PROJECT_ROOT/node_modules/.bin:$PATH"
 FIX_MODE=false
 VERBOSE=false
+VERSIONS_ONLY=false
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do
@@ -32,10 +33,15 @@ while [[ $# -gt 0 ]]; do
             VERBOSE=true
             shift
             ;;
+        --versions)
+            VERSIONS_ONLY=true
+            shift
+            ;;
         -h|--help)
-            echo "Usage: $0 [--fix] [--verbose]"
+            echo "Usage: $0 [--fix] [--verbose] [--versions]"
             echo "  --fix     Automatically fix issues where possible"
             echo "  --verbose Show detailed output"
+            echo "  --versions Check the versions only"
             exit 0
             ;;
         *)
@@ -189,10 +195,12 @@ check_version_consistency() {
     local makefile_version=""
     local package_json_version=""
     local server_json_version=""
+    local server_json_package_version=""
     local changelog_version=""
 
     if [[ -f "gorev-mcpserver/Makefile" ]]; then
-        makefile_version=$(grep "^VERSION" gorev-mcpserver/Makefile | cut -d'=' -f2 | tr -d ' ' | tr -d 'v')
+        # The Makefile has CRLF line endings: its carriage return goes with the spaces
+        makefile_version=$(grep "^VERSION" gorev-mcpserver/Makefile | cut -d'=' -f2 | tr -d ' \rv')
     fi
 
     if [[ -f "gorev-npm/package.json" ]]; then
@@ -201,20 +209,24 @@ check_version_consistency() {
 
     if [[ -f "server.json" ]]; then
         server_json_version=$(grep -m1 '"version"' server.json | cut -d'"' -f4)
+        # The npm package the registry entry points at has a version of its own
+        server_json_package_version=$(jq -r '.packages[0].version' server.json 2> /dev/null)
     fi
 
     if [[ -f "CHANGELOG.md" ]]; then
-        changelog_version=$(grep -E "^## \[v[0-9]+\.[0-9]+\.[0-9]+\]" CHANGELOG.md | head -1 | sed -E 's/^## \[v([0-9]+\.[0-9]+\.[0-9]+)\].*/\1/')
+        changelog_version=$("$SCRIPT_DIR/release-notes.sh" --latest-version)
+        changelog_version="${changelog_version#v}"
     fi
 
     log_verbose "Found versions:"
     log_verbose "  Makefile: $makefile_version"
     log_verbose "  package.json: $package_json_version"
     log_verbose "  server.json: $server_json_version"
+    log_verbose "  server.json, npm package: $server_json_package_version"
     log_verbose "  CHANGELOG.md: $changelog_version"
 
     # Check if all versions match
-    local versions=("$makefile_version" "$package_json_version" "$server_json_version" "$changelog_version")
+    local versions=("$makefile_version" "$package_json_version" "$server_json_version" "$server_json_package_version" "$changelog_version")
     local first_version="${versions[0]}"
     local inconsistent=false
 
@@ -230,6 +242,7 @@ check_version_consistency() {
         log_error "  Makefile: $makefile_version"
         log_error "  package.json: $package_json_version"
         log_error "  server.json: $server_json_version"
+        log_error "  server.json, npm package: $server_json_package_version"
         log_error "  CHANGELOG.md: $changelog_version"
         return 1
     fi
@@ -279,8 +292,16 @@ main() {
     log_info "Starting documentation quality validation..."
     log_info "Project root: $PROJECT_ROOT"
     log_info "Fix mode: $FIX_MODE"
-    log_info "Verbose mode: $VERBOSE"
+    log_verbose "Verbose mode: $VERBOSE"
     echo
+
+    # The versions only: the documentation workflow runs this check by itself
+    if [[ "$VERSIONS_ONLY" == true ]]; then
+        if check_version_consistency; then
+            return 0
+        fi
+        return 1
+    fi
 
     local exit_code=0
     local checks_passed=0

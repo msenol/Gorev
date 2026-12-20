@@ -90,7 +90,7 @@ graph TB
             WS[WebSocket<br/>Real-time events]
         end
 
-        Handler[MCP Handlers<br/>24 Unified Tools]
+        Handler[MCP Handlers<br/>27 Tools]
 
         subgraph "Storage"
             DB[(SQLite DB<br/>.gorev/gorev.db)]
@@ -484,7 +484,7 @@ gorev daemon-stop            # Stop running daemon
 # Development/testing (foreground mode)
 gorev serve                  # Normal mode
 gorev serve --debug          # Debug mode
-gorev serve --port 8080      # Different port
+gorev serve --api-port 8080  # Different port
 
 # Task operations
 gorev task list              # List tasks

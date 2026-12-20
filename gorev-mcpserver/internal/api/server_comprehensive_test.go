@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
@@ -101,25 +102,60 @@ func TestDeleteTask(t *testing.T) {
 	assert.NotNil(t, resp)
 }
 
-// TestCreateTaskFromTemplate tests creating task from template
+// TestCreateTaskFromTemplate tests creating a task from a template, by its alias and
+// with every required field, in the project the request names
 func TestCreateTaskFromTemplate(t *testing.T) {
-	server, _ := setupComprehensiveTestServer(t)
+	server, projectID := setupComprehensiveTestServer(t)
 
 	payload := map[string]interface{}{
-		"template_id": constants.TestTemplateSimple,
+		"template_id": "feature",
+		"project_id":  projectID,
 		"degerler": map[string]interface{}{
-			"title":    "Template Task",
-			"priority": constants.PriorityMedium,
+			"title":       "Template Task",
+			"description": "A task created from the feature template",
+			"purpose":     "to check the endpoint",
+			"users":       "the API client",
+			"criteria":    "the task exists with the title of the template",
+			"priority":    constants.PriorityMedium,
 		},
 	}
-	body, _ := json.Marshal(payload)
+	body, err := json.Marshal(payload)
+	require.NoError(t, err)
 
 	req := httptest.NewRequest("POST", "/api/v1/tasks/from-template", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := server.app.Test(req)
-
 	require.NoError(t, err)
-	assert.True(t, resp.StatusCode >= 200 && resp.StatusCode < 600)
+	require.Equal(t, http.StatusCreated, resp.StatusCode)
+
+	var created struct {
+		Success bool         `json:"success"`
+		Data    *gorev.Gorev `json:"data"`
+	}
+	respBody, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(respBody, &created), string(respBody))
+	require.True(t, created.Success, string(respBody))
+	require.NotNil(t, created.Data, string(respBody))
+	require.NotEmpty(t, created.Data.ID, string(respBody))
+	assert.Equal(t, "✨ Template Task", created.Data.Title)
+	assert.Equal(t, constants.PriorityMedium, created.Data.Priority)
+	assert.Equal(t, projectID, created.Data.ProjeID)
+
+	// The task exists: the API answers it by its ID
+	req = httptest.NewRequest("GET", "/api/v1/tasks/"+created.Data.ID, nil)
+	resp, err = server.app.Test(req)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	var fetched struct {
+		Data *gorev.Gorev `json:"data"`
+	}
+	respBody, err = io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(respBody, &fetched), string(respBody))
+	require.NotNil(t, fetched.Data, string(respBody))
+	assert.Equal(t, "✨ Template Task", fetched.Data.Title)
 }
 
 // TestGetProject tests getting a single project

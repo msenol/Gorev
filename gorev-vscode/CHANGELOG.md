@@ -2,6 +2,95 @@
 
 All notable changes to the "gorev-vscode" extension will be documented in this file.
 
+## [0.18.0] - 2026-12-20
+
+This release also carries everything since 0.16.1, because the extension was not published in between.
+
+### Added
+
+#### 🤖 AI Assistant
+
+- **AI Panel**: Six tabs (Chat, Analyze, Decompose, Estimate, Search, Configure) open from the command
+  palette or the status bar, follow the VS Code theme and call the server's `gorev_ai` tool; configure
+  OpenRouter or Anannas in the Configure tab. Commands also chat, analyze the project and estimate time.
+- **AI Status Bar**: Shows the provider and model of the active project's AI configuration, or that it
+  is not configured. It asks the server at activation and whenever the active project changes, once
+  while an answer is on its way, and clicking it opens the AI panel or the configuration.
+
+#### 🌳 Tree View
+
+- **Task Badges and Colors**: Tasks show a badge for overdue, due today, due this week, waiting for an
+  unfinished task, and subtask progress, and the color of their due date or priority.
+- **HTML Summary Dashboard**: "Show Summary" opens a dashboard with progress bars for `beklemede`,
+  `devam_ediyor` and `tamamlandi` tasks, a due date summary, high-priority tasks, the active project
+  with its task count and recent tasks with their status.
+- **Real-Time Updates**: The tree updates over WebSocket when tasks change, including changes made
+  outside the extension that the database file watcher detects.
+- **Subtasks**: Subtasks, at every depth, load under their parent in the tree.
+
+#### 🔌 Connection Modes
+
+- **Connection Modes**: `gorev.connectionMode` selects `auto` (starts the daemon), `local` (a local
+  binary at `gorev.serverPath`), `docker` (a compose file at `gorev.dockerComposeFile`) or `remote` (an
+  existing server). `gorev.serverUrl` overrides host and port.
+- **Workspace and Auto-Start**: The workspace ID is saved to `.vscode/settings.json` as
+  `gorev.workspaceId`; set it by hand to share tasks between machines. The extension detects a running
+  daemon through its lock file, starts one when none runs and registers the workspace.
+
+### Changed
+
+- The extension now talks to the daemon over the REST API and WebSocket instead of the MCP protocol.
+- Server startup waits up to 60 seconds (was 15), shows "Starting server..." with a "Show Logs" button
+  and checks the port and health endpoint before taking a server for running.
+- When VS Code closes, the extension leaves the daemon running if other MCP clients are still connected.
+- The `gorev.performance.maxMetricsPerOperation` setting is gone;
+  `gorev.performance.enableMonitoring` now describes what it does.
+
+### Fixed
+
+- The extension finishes activating: the AI status bar, configuration listener and database file watcher
+  start, and the six AI commands are declared and registered once.
+- A task due today is no longer overdue, and due dates follow the local calendar day in the tree
+  filters, badges, decorations, tooltip and detail panel.
+- Progress bars of the export, quick export, export dialog, import wizard and test data seeder stay
+  within 100 %, a bulk update counts each task once and drag and drop reports the moved item's progress.
+- The import wizard reads the server's result (what the file holds, what a dry run would import and
+  what an import did) instead of parsing the Turkish message.
+- Drag and drop and the palette make the dependency the chosen wording says: "Depends on" makes the
+  dragged task wait for the target, "Blocks" sends `depends_on`, and the message names the link made.
+- A tree group badge no longer counts tasks twice ("2 2 tasks"); templates without fields no longer
+  break the template list, quick pick and wizard; the project tree refreshes counts after a quick
+  status change.
+- The detail panel says "1 task" for one dependent task, escapes HTML consistently and opens the
+  dependency that was clicked; the summary cuts the active project description before escaping it and
+  adds dots only when text was cut.
+- The extension connects only to a healthy server (port and health endpoint), finds a freshly started
+  server again, and an unhealthy answer no longer counts as connected or offers to seed test data.
+- Bulk update and delete report success or failure after the work is done, and "Clear Test Data"
+  deletes the data it reports.
+- The debug and connection commands (Toggle Debug Mode, Show Debug Logs, Clear Debug Logs, Test MCP
+  Connection) now run; the task panel and template wizard wait for their first load.
+- Dropping a task on the project-less group moves it out of its project; clearing a due date in the
+  inline editor clears it on the server; the "tasks with dependencies" filter counts the reported
+  dependencies; an empty list no longer shows a filter message.
+- When the extension stops, a server that ignores the stop request is killed after the timeout, a failed
+  spawn leaves no server behind and a second database watcher replaces the first.
+- All texts follow the VS Code language: task group names, special filters, decorations, the task panel
+  breadcrumb, command and server start messages, status items and the tag placeholder. Placeholders
+  such as `{error}` show their values, and three texts that showed their key are translated.
+- The AI context option of the export dialog exports the AI interactions of the exported tasks, and an
+  import adds them for the tasks it creates.
+- In Docker mode, a rebuilt container no longer ends in "workspace not found": the workspace registers
+  with the server.
+
+### Tests
+
+- The unit tests load the compiled extension instead of passing with no assertion: 717 tests instead of
+  165, covering the AI panel, AI status bar, server manager, WebSocket client, database watcher, command
+  registration and activation.
+- Playwright end-to-end suites run against the real server and move tasks between workspaces through an
+  export file.
+
 ## [0.16.1] - 2025-10-05
 
 ### Added

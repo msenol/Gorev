@@ -16,6 +16,7 @@ const TaskCard: React.FC<TaskCardProps> = ({ task, onUpdate }) => {
   const [draftTitle, setDraftTitle] = useState(task.title);
   const [showSubtasks, setShowSubtasks] = useState(false);
 
+  // A change the server refuses is said with its message by the query client (main.tsx)
   const updateMutation = useMutation({
     mutationFn: ({ id, updates }: { id: string; updates: UpdateTaskRequest }) =>
       updateTask(id, updates),

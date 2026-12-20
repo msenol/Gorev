@@ -30,7 +30,6 @@ func TestAIContextYonetici_NLPQueryComprehensive(t *testing.T) {
 		Tags: []*Etiket{
 			{ID: "urgent", Name: "urgent"},
 		},
-		UncompletedDependencyCount: 1, // Blocked task
 	}
 
 	inProgressTask := &Gorev{
@@ -71,6 +70,12 @@ func TestAIContextYonetici_NLPQueryComprehensive(t *testing.T) {
 			{ID: "backend", Name: "backend"},
 		},
 	}
+
+	// The pending task waits for the task in progress: a blocked task
+	vy.baglantilar = append(vy.baglantilar, &Baglanti{
+		ID: "link-1", SourceID: inProgressTask.ID, TargetID: pendingTask.ID,
+		ConnectionType: constants.DependencyTypeDependsOn,
+	})
 
 	// Add tasks to mock
 	vy.gorevler["pending-1"] = pendingTask

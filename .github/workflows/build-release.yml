@@ -1,118 +1,113 @@
 name: Build and Release
 
+# A tag "v*" builds the binaries with the Web UI and publishes them, with checksums.txt and
+# the notes of the version read from CHANGELOG.md, in the GitHub Release of the tag. A
+# manual run builds and keeps the binaries as artifacts, and publishes nothing
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Release version (e.g., v0.12.1)'
-        required: true
-        type: string
   push:
     tags:
       - 'v*'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
+    name: 🔨 Build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
         include:
           - os: ubuntu-latest
-            goos: linux
-            goarch: amd64
-            suffix: ''
-            name: 'gorev-linux-amd64'
-          - os: windows-latest
-            goos: windows
-            goarch: amd64
-            suffix: '.exe'
-            name: 'gorev-windows-amd64.exe'
+            targets: linux-amd64 linux-arm64
+            test: gorev-linux-amd64
           - os: macos-latest
-            goos: darwin
-            goarch: amd64
-            suffix: ''
-            name: 'gorev-darwin-amd64'
+            targets: darwin-amd64 darwin-arm64
+            test: gorev-darwin-arm64
+          - os: windows-latest
+            targets: windows-amd64
+            test: gorev-windows-amd64.exe
 
     steps:
-    - uses: actions/checkout@v4
+      - name: 📥 Checkout code
+        uses: actions/checkout@v4
 
-    - name: Set up Go
-      uses: actions/setup-go@v4
-      with:
-        go-version: '1.23'
+      - uses: ./.github/actions/web-ui
 
-    - name: Get version
-      id: version
-      run: |
-        if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-          echo "version=${{ github.event.inputs.version }}" >> $GITHUB_OUTPUT
-        else
-          echo "version=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
-        fi
-      shell: bash
+      - name: 🔧 Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: gorev-mcpserver/go.mod
+          cache-dependency-path: gorev-mcpserver/go.sum
 
-    - name: Build binary
-      working-directory: ./gorev-mcpserver
-      run: go build -ldflags "-X main.version=${{ steps.version.outputs.version }} -X main.buildTime=$(date -u +"%Y-%m-%dT%H:%M:%SZ") -X main.gitCommit=${{ github.sha }}" -o ../dist/${{ matrix.name }} ./cmd/gorev
-      shell: bash
-      env:
-        CGO_ENABLED: 1
-        GOOS: ${{ matrix.goos }}
-        GOARCH: ${{ matrix.goarch }}
+      - name: 🔧 Get version
+        id: version
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            # A manual run takes the newest version which has a section in the changelog
+            echo "version=$(scripts/release-notes.sh --latest-version)" >> "$GITHUB_OUTPUT"
+          fi
 
-    - name: Test binary
-      run: |
-        ./dist/${{ matrix.name }} version
-      shell: bash
+      # Every binary is cross-compiled from the runner of its operating system
+      - name: 🔨 Build binaries
+        shell: bash
+        run: |
+          for target in ${{ matrix.targets }}; do
+            name="gorev-${target}"
+            if [ "${target%-*}" = "windows" ]; then
+              name="${name}.exe"
+            fi
+            scripts/build-binary.sh "${{ steps.version.outputs.version }}" "${target%-*}" "${target##*-}" "dist/${name}"
+          done
 
-    - name: Upload artifacts
-      uses: actions/upload-artifact@v4
-      with:
-        name: ${{ matrix.name }}
-        path: dist/${{ matrix.name }}
+      - name: 🧪 Test binary
+        shell: bash
+        run: ./dist/${{ matrix.test }} version
 
+      - name: 📤 Upload binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: binaries-${{ matrix.os }}
+          path: dist/*
+          retention-days: 7
+
+  # Only a tag is published. A manual run ends with the artifacts of the build
   release:
+    name: 🚀 GitHub Release
     needs: build
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'push'
+    permissions:
+      contents: write
 
     steps:
-    - uses: actions/checkout@v4
+      - name: 📥 Checkout code
+        uses: actions/checkout@v4
 
-    - name: Download all artifacts
-      uses: actions/download-artifact@v4
-      with:
-        path: artifacts
+      - name: 📥 Download the binaries
+        uses: actions/download-artifact@v4
+        with:
+          pattern: binaries-*
+          path: dist
+          merge-multiple: true
 
-    - name: Prepare release files
-      run: |
-        mkdir -p dist
-        cp artifacts/gorev-linux-amd64/gorev-linux-amd64 dist/
-        cp artifacts/gorev-windows-amd64.exe/gorev-windows-amd64.exe dist/
-        cp artifacts/gorev-darwin-amd64/gorev-darwin-amd64 dist/
-        cd dist
-        sha256sum * > checksums.txt
+      - name: 🔒 Write the checksums
+        working-directory: ./dist
+        run: sha256sum * > checksums.txt
 
-    - name: Get version
-      id: version
-      run: |
-        if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-          echo "version=${{ github.event.inputs.version }}" >> $GITHUB_OUTPUT
-        else
-          echo "version=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
-        fi
+      # The script fails when the changelog has no section for the tag, before anything is
+      # published
+      - name: 📝 Read the release notes
+        run: scripts/release-notes.sh "${GITHUB_REF_NAME}" > release-notes.md
 
-    - name: Create Release
-      uses: softprops/action-gh-release@v1
-      with:
-        tag_name: ${{ steps.version.outputs.version }}
-        name: "Gorev ${{ steps.version.outputs.version }}"
-        files: |
-          dist/*
-        draft: false
-        prerelease: false
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: 🚀 Create the release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Gorev ${{ github.ref_name }}
+          body_path: release-notes.md
+          files: dist/*
+          fail_on_unmatched_files: true

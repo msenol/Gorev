@@ -939,7 +939,7 @@ export class ApiClient extends EventEmitter {
   }
 
   /**
-   * Semantic search with AI
+   * Full-text search of the tasks through the AI tool
    */
   async aiSearch(params: { query: string; project_id?: string; limit?: number }): Promise<
     ApiResponse<{

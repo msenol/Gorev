@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"maps"
 	"os"
@@ -36,13 +37,6 @@ var (
 	serverModeFlag string
 	dbPathFlag     string
 )
-
-// getMigrationsPath returns the correct path to migrations folder
-// It first tries to use embedded migrations, then falls back to filesystem
-func getMigrationsPath() string {
-	// Priority 1: Use embedded migrations (always available in NPX package)
-	return "embedded://migrations"
-}
 
 // getDatabasePath returns the correct path to database file
 func getDatabasePath() string {
@@ -180,7 +174,7 @@ func initWorkspaceDatabase(global bool) error {
 		// Global database in user home directory
 		homeDir, err := os.UserHomeDir()
 		if err != nil {
-			return fmt.Errorf("failed to get user home directory: %w", err)
+			return fmt.Errorf("%s: %w", i18n.T("error.userHomeDirFailed"), err)
 		}
 		dbDir = filepath.Join(homeDir, ".gorev")
 		dbPath = filepath.Join(dbDir, "gorev.db")
@@ -188,7 +182,7 @@ func initWorkspaceDatabase(global bool) error {
 		// Workspace database in current directory
 		cwd, err := os.Getwd()
 		if err != nil {
-			return fmt.Errorf("failed to get current directory: %w", err)
+			return fmt.Errorf("%s: %w", i18n.T("error.workingDirFailed"), err)
 		}
 		dbDir = filepath.Join(cwd, ".gorev")
 		dbPath = filepath.Join(dbDir, "gorev.db")
@@ -196,33 +190,18 @@ func initWorkspaceDatabase(global bool) error {
 
 	// Check if database already exists
 	if _, err := os.Stat(dbPath); err == nil {
-		return fmt.Errorf("database already exists: %s", dbPath)
+		return errors.New(i18n.T("error.databaseAlreadyExists", map[string]interface{}{"Path": dbPath}))
 	}
 
 	// Create directory if it doesn't exist
 	if err := os.MkdirAll(dbDir, 0755); err != nil {
-		return fmt.Errorf("failed to create directory %s: %w", dbDir, err)
+		return fmt.Errorf("%s: %w", i18n.T("error.failedToCreateDirectory", map[string]interface{}{"Path": dbDir}), err)
 	}
 
 	// Initialize database by creating a VeriYonetici instance
-	migrationsPath := getMigrationsPath()
-	var veriYonetici *gorev.VeriYonetici
-	var err error
-
-	if migrationsPath == "embedded://migrations" {
-		// Use embedded migrations
-		migrationsFS, fsErr := getEmbeddedMigrationsFS()
-		if fsErr != nil {
-			return fmt.Errorf("failed to get embedded migrations: %w", fsErr)
-		}
-		veriYonetici, err = gorev.YeniVeriYoneticiWithEmbeddedMigrations(dbPath, migrationsFS)
-	} else {
-		// Fallback to filesystem migrations
-		veriYonetici, err = gorev.YeniVeriYonetici(dbPath, migrationsPath)
-	}
-
+	veriYonetici, _, err := openVeriYonetici(dbPath)
 	if err != nil {
-		return fmt.Errorf("failed to initialize database: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("error.dbInitFailed"), err)
 	}
 	defer func() { _ = veriYonetici.Kapat() }()
 
@@ -238,9 +217,16 @@ func main() {
 
 	rootCmd := newRootCommand()
 	if err := rootCmd.Execute(); err != nil {
-		fmt.Fprintf(os.Stderr, "Hata: %v\n", err)
+		// Nothing is left to report a failed report to: the exit code says it failed
+		_ = writeError(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+// writeError reports a failed command to w in the language of the process
+func writeError(w io.Writer, err error) error {
+	_, err = fmt.Fprintf(w, "%s\n", i18n.T("cli.error", map[string]interface{}{"Error": err}))
+	return err
 }
 
 // resolveLanguage resolves the language of the process once the flags are parsed:
@@ -298,10 +284,10 @@ func newRootCommand() *cobra.Command {
 		},
 	}
 	serveCmd.PersistentFlags().BoolVar(&debugFlag, "debug", false, i18n.T("cli.debug"))
-	serveCmd.PersistentFlags().StringVar(&apiPortFlag, "api-port", "5082", "API server port")
-	serveCmd.PersistentFlags().BoolVar(&noAPIFlag, "no-api", false, "Disable API server (MCP only)")
-	serveCmd.PersistentFlags().StringVar(&serverModeFlag, "mode", "", "Server mode: local (default) or centralized")
-	serveCmd.PersistentFlags().StringVar(&dbPathFlag, "db-path", "", "Database path (for centralized mode)")
+	serveCmd.PersistentFlags().StringVar(&apiPortFlag, "api-port", apiPort(), i18n.T("flags.apiPort"))
+	serveCmd.PersistentFlags().BoolVar(&noAPIFlag, "no-api", false, i18n.T("flags.noApi"))
+	serveCmd.PersistentFlags().StringVar(&serverModeFlag, "mode", "", i18n.T("flags.serverMode"))
+	serveCmd.PersistentFlags().StringVar(&dbPathFlag, "db-path", "", i18n.T("flags.dbPath"))
 
 	versionCmd := &cobra.Command{
 		Use:   "version",
@@ -316,19 +302,15 @@ func newRootCommand() *cobra.Command {
 	// Init command
 	var globalFlag bool
 	initCmd := &cobra.Command{
-		Use:   "init",
-		Short: "Initialize database",
-		Long:  "Initialize a new Gorev database in the current workspace or global location.",
-		Example: `  # Initialize workspace database in .gorev/gorev.db
-  gorev init
-
-  # Initialize global database in ~/.gorev/gorev.db
-  gorev init --global`,
+		Use:     "init",
+		Short:   i18n.T("cli.init"),
+		Long:    i18n.T("cli.initLongDescription"),
+		Example: i18n.T("cli.initExamples"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return initWorkspaceDatabase(globalFlag)
 		},
 	}
-	initCmd.Flags().BoolVar(&globalFlag, "global", false, "Initialize global database in user home directory")
+	initCmd.Flags().BoolVar(&globalFlag, "global", false, i18n.T("flags.global"))
 
 	// Template komutları
 	templateCmd := &cobra.Command{
@@ -407,25 +389,9 @@ func runServer() error {
 	dbPath := getDatabasePath()
 	log.Printf("Using database: %s", dbPath)
 
-	// Use embedded migrations if available, fallback to filesystem
-	migrationsPath := getMigrationsPath()
-	var veriYonetici *gorev.VeriYonetici
-	var err error
-
-	if migrationsPath == "embedded://migrations" {
-		// Use embedded migrations
-		migrationsFS, fsErr := getEmbeddedMigrationsFS()
-		if fsErr != nil {
-			return errors.New(i18n.T("error.dataManagerInit", map[string]interface{}{"Error": fsErr}))
-		}
-		veriYonetici, err = gorev.YeniVeriYoneticiWithEmbeddedMigrations(dbPath, migrationsFS)
-	} else {
-		// Fallback to filesystem migrations
-		veriYonetici, err = gorev.YeniVeriYonetici(dbPath, migrationsPath)
-	}
-
+	veriYonetici, migrationsFS, err := openVeriYonetici(dbPath)
 	if err != nil {
-		return errors.New(i18n.T("error.dataManagerInit", map[string]interface{}{"Error": err}))
+		return fmt.Errorf("%s: %w", i18n.T("error.dataManagerInit"), err)
 	}
 	defer func() { _ = veriYonetici.Kapat() }()
 
@@ -457,15 +423,10 @@ func runServer() error {
 	var apiServer *api.APIServer
 	if !noAPIFlag {
 		apiServer = api.NewAPIServer(apiPortFlag, isYonetici)
+		apiServer.SetVersion(version)
 
-		// Set migrations FS for workspace manager
-		if migrationsPath == "embedded://migrations" {
-			migrationsFS, fsErr := getEmbeddedMigrationsFS()
-			if fsErr != nil {
-				log.Fatalf("Failed to get embedded migrations for workspace manager: %v", fsErr)
-			}
-			apiServer.SetMigrationsFS(migrationsFS)
-		}
+		// The workspace manager opens the database of each workspace the same way
+		apiServer.SetMigrationsFS(migrationsFS)
 
 		// Serve embedded web UI static files
 		if err := api.ServeStaticFiles(apiServer.App(), WebDistFS); err != nil {
@@ -492,12 +453,12 @@ func runServer() error {
 	go func() {
 		sunucu, err := mcp.YeniMCPSunucuWithDebug(isYonetici, debugFlag)
 		if err != nil {
-			mcpErrChan <- fmt.Errorf("MCP server creation failed: %w", err)
+			mcpErrChan <- fmt.Errorf("%s: %w", i18n.T("error.mcpServerCreateFailed"), err)
 			return
 		}
 
 		if err := mcp.ServeSunucu(sunucu); err != nil {
-			mcpErrChan <- fmt.Errorf("MCP server failed: %w", err)
+			mcpErrChan <- fmt.Errorf("%s: %w", i18n.T("error.mcpServerFailed"), err)
 		}
 	}()
 
@@ -524,22 +485,26 @@ func runServer() error {
 	return nil
 }
 
-// createVeriYonetici creates a VeriYonetici instance using embedded migrations
-func createVeriYonetici() (*gorev.VeriYonetici, error) {
-	dbPath := getDatabasePath()
-	migrationsPath := getMigrationsPath()
-
-	if migrationsPath == "embedded://migrations" {
-		// Use embedded migrations
-		migrationsFS, err := getEmbeddedMigrationsFS()
-		if err != nil {
-			return nil, fmt.Errorf("failed to get embedded migrations: %w", err)
-		}
-		return gorev.YeniVeriYoneticiWithEmbeddedMigrations(dbPath, migrationsFS)
-	} else {
-		// Fallback to filesystem migrations
-		return gorev.YeniVeriYonetici(dbPath, migrationsPath)
+// openVeriYonetici opens the database at dbPath with the migrations the binary
+// carries, and hands those migrations back: the workspace manager of the server
+// opens the database of every workspace the same way
+func openVeriYonetici(dbPath string) (*gorev.VeriYonetici, fs.FS, error) {
+	migrationsFS, err := getEmbeddedMigrationsFS()
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", i18n.T("error.embeddedMigrationsFailed"), err)
 	}
+	veriYonetici, err := gorev.YeniVeriYoneticiWithEmbeddedMigrations(dbPath, migrationsFS)
+	if err != nil {
+		return nil, nil, err
+	}
+	return veriYonetici, migrationsFS, nil
+}
+
+// createVeriYonetici opens the database of the workspace for the commands that
+// read or write it directly
+func createVeriYonetici() (*gorev.VeriYonetici, error) {
+	veriYonetici, _, err := openVeriYonetici(getDatabasePath())
+	return veriYonetici, err
 }
 
 // ideTools are the detector and the installer the IDE commands work with
@@ -558,11 +523,14 @@ func detectIDEs() (*ideTools, error) {
 	return &ideTools{detector: detector, installer: gorev.NewExtensionInstaller(detector)}, nil
 }
 
-// cleanup removes what the installer downloaded
-func (tools *ideTools) cleanup() {
-	if err := tools.installer.Cleanup(); err != nil {
-		fmt.Fprintf(os.Stderr, "Cleanup error: %v\n", err)
+// cleanup removes what the installer downloaded and says so, to w, when it could not
+func (tools *ideTools) cleanup(w io.Writer) error {
+	err := tools.installer.Cleanup()
+	if err != nil {
+		// The report of the failure is best effort: the failure itself is the answer
+		_, _ = fmt.Fprintf(w, "%s: %v\n", i18n.T("error.ide.cleanupFailed"), err)
 	}
+	return err
 }
 
 // checkAndPromptIDEExtensions checks for IDEs and prompts for extension installation
@@ -574,7 +542,7 @@ func checkAndPromptIDEExtensions() {
 	if err != nil || len(tools.detector.GetAllDetectedIDEs()) == 0 {
 		return // Sessizce çık, hata vermek server başlangıcını etkilemesin
 	}
-	defer tools.cleanup()
+	defer func() { _ = tools.cleanup(os.Stderr) }()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -606,20 +574,20 @@ func ideExtensionPrompt(detector *gorev.IDEDetector, latest *gorev.ExtensionInfo
 	var prompt strings.Builder
 	// Kurulu olmayan IDE'ler için prompt
 	if len(uninstalledIDEs) > 0 {
-		fmt.Fprintf(&prompt, "\n🔍 %d IDE detected without Gorev extension:\n", len(uninstalledIDEs))
+		fmt.Fprintf(&prompt, "\n%s\n", i18n.T("cli.ideMissingExtension", map[string]interface{}{"Count": len(uninstalledIDEs)}))
 		for _, ideType := range uninstalledIDEs {
 			fmt.Fprintf(&prompt, "   %s %s\n", getIDEIconForCLI(ideType), detected[ideType].Name)
 		}
-		fmt.Fprintf(&prompt, "\n💡 Install with: gorev ide install\n\n")
+		fmt.Fprintf(&prompt, "\n%s\n\n", i18n.T("cli.ideInstallHint"))
 	}
 
 	// Güncellenebilir IDE'ler için prompt
 	if len(outdatedIDEs) > 0 {
-		fmt.Fprintf(&prompt, "\n🔄 %d IDE has outdated Gorev extension:\n", len(outdatedIDEs))
+		fmt.Fprintf(&prompt, "\n%s\n", i18n.T("cli.ideOutdatedExtension", map[string]interface{}{"Count": len(outdatedIDEs)}))
 		for _, ideType := range outdatedIDEs {
 			fmt.Fprintf(&prompt, "   %s %s\n", getIDEIconForCLI(ideType), detected[ideType].Name)
 		}
-		fmt.Fprintf(&prompt, "\n💡 Update with: gorev ide update\n\n")
+		fmt.Fprintf(&prompt, "\n%s\n\n", i18n.T("cli.ideUpdateHint"))
 	}
 
 	return prompt.String()
@@ -629,14 +597,14 @@ func listTemplates(kategori string) error {
 	// Veritabanını başlat
 	veriYonetici, err := createVeriYonetici()
 	if err != nil {
-		return fmt.Errorf("veri yönetici başlatılamadı: %w", err)
+		return err
 	}
 	defer func() { _ = veriYonetici.Kapat() }()
 
 	// Template'leri listele
 	templates, err := veriYonetici.TemplateListele(context.Background(), kategori)
 	if err != nil {
-		return fmt.Errorf("template'ler listelenemedi: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("error.templatesListFailed"), err)
 	}
 
 	if len(templates) == 0 {
@@ -675,14 +643,14 @@ func showTemplate(templateID string) error {
 	// Veritabanını başlat
 	veriYonetici, err := createVeriYonetici()
 	if err != nil {
-		return fmt.Errorf("veri yönetici başlatılamadı: %w", err)
+		return err
 	}
 	defer func() { _ = veriYonetici.Kapat() }()
 
 	// Template'i ID veya alias ile getir
 	template, err := veriYonetici.TemplateIDVeyaAliasIleGetir(context.Background(), templateID)
 	if err != nil {
-		return fmt.Errorf("template bulunamadı: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("error.templateFetchFailed"), err)
 	}
 
 	fmt.Printf("\n=== %s ===\n", template.Name)
@@ -722,14 +690,14 @@ func initTemplates() error {
 	// Veritabanını başlat
 	veriYonetici, err := createVeriYonetici()
 	if err != nil {
-		return fmt.Errorf("veri yönetici başlatılamadı: %w", err)
+		return err
 	}
 	defer func() { _ = veriYonetici.Kapat() }()
 
 	// Varsayılan template'leri oluştur
 	err = veriYonetici.VarsayilanTemplateleriOlustur(context.Background())
 	if err != nil {
-		return fmt.Errorf("template'ler oluşturulamadı: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("error.templatesCreateFailed"), err)
 	}
 
 	fmt.Println(i18n.T("success.defaultTemplatesCreated"))
@@ -740,14 +708,14 @@ func listTemplateAliases() error {
 	// Veritabanını başlat
 	veriYonetici, err := createVeriYonetici()
 	if err != nil {
-		return fmt.Errorf("veri yönetici başlatılamadı: %w", err)
+		return err
 	}
 	defer func() { _ = veriYonetici.Kapat() }()
 
 	// Template'leri listele
 	templates, err := veriYonetici.TemplateListele(context.Background(), "")
 	if err != nil {
-		return fmt.Errorf("template'ler listelenemedi: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("error.templatesListFailed"), err)
 	}
 
 	if len(templates) == 0 {
@@ -922,7 +890,7 @@ func installLatestExtension(ideType, header, summary string) error {
 	if err != nil {
 		return err
 	}
-	defer tools.cleanup()
+	defer func() { _ = tools.cleanup(os.Stderr) }()
 
 	ctx := context.Background()
 	extensionInfo, err := tools.installer.LatestExtensionInfo(ctx)
@@ -1133,7 +1101,7 @@ func setIDEConfig(w io.Writer, key, value string) error {
 		return errors.New(i18n.T("error.ideConfigUnknownKey", map[string]interface{}{"Key": key}))
 	}
 
-	_, err = fmt.Fprintln(w, i18n.T("cli.ideConfigSet", map[string]interface{}{"Key": key, "Value": shown}))
+	_, err = fmt.Fprintln(w, i18n.T("cli.ideSettingSet", map[string]interface{}{"Key": key, "Value": shown}))
 	return err
 }
 

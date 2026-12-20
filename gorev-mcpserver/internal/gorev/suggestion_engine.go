@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/msenol/gorev/internal/constants"
+	"github.com/msenol/gorev/internal/i18n"
 )
 
 // SuggestionEngine provides intelligent suggestions for task management
@@ -25,6 +26,24 @@ func NewSuggestionEngine(vy VeriYoneticiInterface) *SuggestionEngine {
 }
 
 // SetAIContextManager sets the AI context manager for better suggestions
+// aracCagrisi words the call of a tool as the action of a suggestion names it: the
+// tool, then its parameters, each with the value the assistant gives it
+func aracCagrisi(arac string, parametreler ...string) string {
+	cagri := arac
+	for i := 0; i+1 < len(parametreler); i += 2 {
+		cagri += fmt.Sprintf(" %s='%s'", parametreler[i], parametreler[i+1])
+	}
+	return cagri
+}
+
+// oneriOncelikSkoru ranks the priority a suggestion names, as the answer of the
+// suggestion engine words it
+var oneriOncelikSkoru = map[string]int{
+	"high":   constants.PriorityScoreHigh,
+	"medium": constants.PriorityScoreMedium,
+	"low":    constants.PriorityScoreLow,
+}
+
 func (se *SuggestionEngine) SetAIContextManager(acm *AIContextYonetici) {
 	se.aiContextManager = acm
 }
@@ -57,7 +76,8 @@ type SuggestionResponse struct {
 	ExecutionTime time.Duration `json:"execution_time"`
 }
 
-// GetSuggestions returns intelligent suggestions based on context
+// GetSuggestions returns intelligent suggestions based on context. The title and the
+// description of a suggestion come from the bundles, in the language of the context
 func (se *SuggestionEngine) GetSuggestions(ctx context.Context, request SuggestionRequest) (*SuggestionResponse, error) {
 	startTime := time.Now()
 
@@ -94,7 +114,7 @@ func (se *SuggestionEngine) GetSuggestions(ctx context.Context, request Suggesti
 	}
 
 	if len(request.Types) == 0 || contains(request.Types, "deadline_risk") {
-		deadlineRisks, err := se.generateDeadlineRiskSuggestions(ctx, request)
+		deadlineRisks, err := se.generateDeadlineRiskSuggestions(ctx, startTime, request)
 		if err != nil {
 			log.Printf("Failed to generate deadline risk suggestions: error=%v", err)
 		} else {
@@ -105,9 +125,8 @@ func (se *SuggestionEngine) GetSuggestions(ctx context.Context, request Suggesti
 	// Sort by priority and confidence
 	sort.Slice(allSuggestions, func(i, j int) bool {
 		// First by priority (high > medium > low)
-		priorityScore := map[string]int{"high": constants.PriorityScoreHigh, "medium": constants.PriorityScoreMedium, "low": constants.PriorityScoreLow}
-		if priorityScore[allSuggestions[i].Priority] != priorityScore[allSuggestions[j].Priority] {
-			return priorityScore[allSuggestions[i].Priority] > priorityScore[allSuggestions[j].Priority]
+		if oneriOncelikSkoru[allSuggestions[i].Priority] != oneriOncelikSkoru[allSuggestions[j].Priority] {
+			return oneriOncelikSkoru[allSuggestions[i].Priority] > oneriOncelikSkoru[allSuggestions[j].Priority]
 		}
 		// Then by confidence
 		return allSuggestions[i].Confidence > allSuggestions[j].Confidence
@@ -137,6 +156,7 @@ func (se *SuggestionEngine) GetSuggestions(ctx context.Context, request Suggesti
 // generateNextActionSuggestions suggests next actions based on priorities and context
 func (se *SuggestionEngine) generateNextActionSuggestions(ctx context.Context, request SuggestionRequest) ([]Suggestion, error) {
 	var suggestions []Suggestion
+	lang := i18n.FromContext(ctx)
 
 	// Get high priority pending tasks
 	gorevler, err := se.veriYonetici.GorevListele(ctx, map[string]interface{}{"status": constants.TaskStatusPending})
@@ -168,9 +188,9 @@ func (se *SuggestionEngine) generateNextActionSuggestions(ctx context.Context, r
 			suggestions = append(suggestions, Suggestion{
 				Type:        "next_action",
 				Priority:    "high",
-				Title:       "Yüksek öncelikli görevi başlat",
-				Description: fmt.Sprintf("'%s' görevi yüksek öncelikli ve başlamaya hazır", gorev.Title),
-				Action:      fmt.Sprintf("gorev_guncelle id='%s' durum='devam_ediyor'", gorev.ID),
+				Title:       i18n.TWithLang(lang, "suggestions.startHighPriorityTitle"),
+				Description: i18n.TWithLang(lang, "suggestions.startHighPriorityDescription", map[string]interface{}{"Title": gorev.Title}),
+				Action:      aracCagrisi(constants.ToolGorevGuncelle, constants.ParamID, gorev.ID, constants.ParamStatus, constants.TaskStatusInProgress),
 				Context: map[string]interface{}{
 					"task_title":    gorev.Title,
 					"task_priority": gorev.Priority,
@@ -193,9 +213,9 @@ func (se *SuggestionEngine) generateNextActionSuggestions(ctx context.Context, r
 			suggestions = append(suggestions, Suggestion{
 				Type:        "next_action",
 				Priority:    "medium",
-				Title:       "Devam eden görevi tamamla",
-				Description: fmt.Sprintf("'%s' görevi devam ediyor, tamamlamayı düşünün", gorev.Title),
-				Action:      fmt.Sprintf("gorev_guncelle id='%s' durum='tamamlandi'", gorev.ID),
+				Title:       i18n.TWithLang(lang, "suggestions.completeInProgressTitle"),
+				Description: i18n.TWithLang(lang, "suggestions.completeInProgressDescription", map[string]interface{}{"Title": gorev.Title}),
+				Action:      aracCagrisi(constants.ToolGorevGuncelle, constants.ParamID, gorev.ID, constants.ParamStatus, constants.TaskStatusCompleted),
 				Context: map[string]interface{}{
 					"task_title": gorev.Title,
 					"task_id":    gorev.ID,
@@ -212,6 +232,7 @@ func (se *SuggestionEngine) generateNextActionSuggestions(ctx context.Context, r
 // generateSimilarTaskSuggestions detects similar tasks and suggests templates
 func (se *SuggestionEngine) generateSimilarTaskSuggestions(ctx context.Context, request SuggestionRequest) ([]Suggestion, error) {
 	var suggestions []Suggestion
+	lang := i18n.FromContext(ctx)
 
 	if request.ActiveTaskID == "" {
 		return suggestions, nil
@@ -255,9 +276,9 @@ func (se *SuggestionEngine) generateSimilarTaskSuggestions(ctx context.Context, 
 			suggestions = append(suggestions, Suggestion{
 				Type:        "similar_task",
 				Priority:    "medium",
-				Title:       "Benzer tamamlanmış görev bulundu",
-				Description: fmt.Sprintf("'%s' görevi mevcut görevinize benziyor ve tamamlanmış", task.Title),
-				Action:      fmt.Sprintf("gorev_detay id='%s'", task.ID),
+				Title:       i18n.TWithLang(lang, "suggestions.similarCompletedTitle"),
+				Description: i18n.TWithLang(lang, "suggestions.similarCompletedDescription", map[string]interface{}{"Title": task.Title}),
+				Action:      aracCagrisi(constants.ToolGorevDetay, constants.ParamID, task.ID),
 				Context: map[string]interface{}{
 					"similar_task_title": task.Title,
 					"similar_task_id":    task.ID,
@@ -275,6 +296,7 @@ func (se *SuggestionEngine) generateSimilarTaskSuggestions(ctx context.Context, 
 // generateTemplateSuggestions recommends templates based on task content
 func (se *SuggestionEngine) generateTemplateSuggestions(ctx context.Context, request SuggestionRequest) ([]Suggestion, error) {
 	var suggestions []Suggestion
+	lang := i18n.FromContext(ctx)
 
 	// Get available templates
 	templates, err := se.veriYonetici.TemplateListele(ctx, "")
@@ -309,9 +331,9 @@ func (se *SuggestionEngine) generateTemplateSuggestions(ctx context.Context, req
 			suggestions = append(suggestions, Suggestion{
 				Type:        "template",
 				Priority:    "low",
-				Title:       "İlgili template önerisi",
-				Description: fmt.Sprintf("'%s' template'i son görevlerinize uygun görünüyor", template.Name),
-				Action:      fmt.Sprintf("template_listele kategori='%s'", template.Category),
+				Title:       i18n.TWithLang(lang, "suggestions.relevantTemplateTitle"),
+				Description: i18n.TWithLang(lang, "suggestions.relevantTemplateDescription", map[string]interface{}{"Name": template.Name}),
+				Action:      aracCagrisi(constants.ToolTemplateListele, constants.ParamCategory, template.Category),
 				Context: map[string]interface{}{
 					constants.ParamTemplateID: template.ID,
 					"template_name":           template.Name,
@@ -327,9 +349,22 @@ func (se *SuggestionEngine) generateTemplateSuggestions(ctx context.Context, req
 	return suggestions, nil
 }
 
-// generateDeadlineRiskSuggestions analyzes deadline risks
-func (se *SuggestionEngine) generateDeadlineRiskSuggestions(ctx context.Context, request SuggestionRequest) ([]Suggestion, error) {
+// daysUntilDue gives how many calendar days lie between today and the due date of a
+// task: 0 for a task due today, negative once its date has passed. A due date is
+// stored as the midnight of its day in UTC, and the days are counted by date, the way
+// the quick filters of the task list count them
+func daysUntilDue(now, due time.Time) int {
+	year, month, day := now.UTC().Date()
+	today := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
+	year, month, day = due.UTC().Date()
+	dueDay := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
+	return int(dueDay.Sub(today).Hours() / 24)
+}
+
+// generateDeadlineRiskSuggestions analyzes deadline risks as of now
+func (se *SuggestionEngine) generateDeadlineRiskSuggestions(ctx context.Context, now time.Time, request SuggestionRequest) ([]Suggestion, error) {
 	var suggestions []Suggestion
+	lang := i18n.FromContext(ctx)
 
 	// Get tasks with deadlines
 	allTasks, err := se.veriYonetici.GorevListele(ctx, map[string]interface{}{})
@@ -337,7 +372,6 @@ func (se *SuggestionEngine) generateDeadlineRiskSuggestions(ctx context.Context,
 		return suggestions, err
 	}
 
-	now := time.Now()
 	var riskyTasks []*Gorev
 
 	for _, task := range allTasks {
@@ -345,10 +379,10 @@ func (se *SuggestionEngine) generateDeadlineRiskSuggestions(ctx context.Context,
 			continue
 		}
 
-		daysUntilDeadline := task.DueDate.Sub(now).Hours() / 24
+		daysUntilDeadline := daysUntilDue(now, *task.DueDate)
 
-		// Tasks due within 3 days are high risk
-		if daysUntilDeadline <= 3 && daysUntilDeadline > 0 {
+		// Tasks due within 3 days are high risk, the ones due today the most
+		if daysUntilDeadline >= 0 && daysUntilDeadline <= 3 {
 			riskyTasks = append(riskyTasks, task)
 		}
 
@@ -357,13 +391,13 @@ func (se *SuggestionEngine) generateDeadlineRiskSuggestions(ctx context.Context,
 			suggestions = append(suggestions, Suggestion{
 				Type:        "deadline_risk",
 				Priority:    "high",
-				Title:       "Gecikmiş görev!",
-				Description: fmt.Sprintf("'%s' görevi %d gün gecikmiş", task.Title, int(-daysUntilDeadline)),
-				Action:      fmt.Sprintf("gorev_detay id='%s'", task.ID),
+				Title:       i18n.TWithLang(lang, "suggestions.overdueTitle"),
+				Description: i18n.TWithLang(lang, "suggestions.overdueDescription", map[string]interface{}{"Title": task.Title, "Days": -daysUntilDeadline}),
+				Action:      aracCagrisi(constants.ToolGorevDetay, constants.ParamID, task.ID),
 				Context: map[string]interface{}{
 					"task_title":   task.Title,
 					"task_id":      task.ID,
-					"days_overdue": int(-daysUntilDeadline),
+					"days_overdue": -daysUntilDeadline,
 					"deadline":     task.DueDate.Format(constants.DateFormatISO),
 				},
 				Confidence: constants.ConfidenceVeryHigh,
@@ -383,13 +417,13 @@ func (se *SuggestionEngine) generateDeadlineRiskSuggestions(ctx context.Context,
 			break
 		}
 
-		daysUntil := int(task.DueDate.Sub(now).Hours() / 24)
+		daysUntil := daysUntilDue(now, *task.DueDate)
 		suggestions = append(suggestions, Suggestion{
 			Type:        "deadline_risk",
 			Priority:    "high",
-			Title:       "Yaklaşan son tarih",
-			Description: fmt.Sprintf("'%s' görevi %d gün içinde bitiyor", task.Title, daysUntil),
-			Action:      fmt.Sprintf("gorev_guncelle id='%s' durum='devam_ediyor'", task.ID),
+			Title:       i18n.TWithLang(lang, "suggestions.deadlineSoonTitle"),
+			Description: i18n.TWithLang(lang, "suggestions.deadlineSoonDescription", map[string]interface{}{"Title": task.Title, "Days": daysUntil}),
+			Action:      aracCagrisi(constants.ToolGorevGuncelle, constants.ParamID, task.ID, constants.ParamStatus, constants.TaskStatusInProgress),
 			Context: map[string]interface{}{
 				"task_title": task.Title,
 				"task_id":    task.ID,

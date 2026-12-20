@@ -269,7 +269,7 @@ func TestMCPServerPerformance(t *testing.T) {
 
 	// Create some test data
 	for i := 0; i < 50; i++ {
-		_, err := isYonetici.GorevOlustur(context.Background(), fmt.Sprintf("Performance Test Görev %d", i), "", "orta", "", "", nil)
+		_, err := testinghelpers.StoreTask(context.Background(), isYonetici, fmt.Sprintf("Performance Test Görev %d", i), "", "orta", "", "", nil)
 		require.NoError(t, err)
 	}
 
@@ -351,7 +351,7 @@ func TestMCPServerLargeDataset(t *testing.T) {
 		require.NoError(t, err)
 
 		for i := 0; i < tasksPerProject; i++ {
-			_, err := isYonetici.GorevOlustur(context.Background(),
+			_, err := testinghelpers.StoreTask(context.Background(), isYonetici,
 				fmt.Sprintf("Görev %d-%d", p+1, i+1),
 				fmt.Sprintf("Bu görev %d. projenin %d. görevidir", p+1, i+1),
 				[]string{"dusuk", "orta", "yuksek"}[i%3],

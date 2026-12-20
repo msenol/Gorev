@@ -1,0 +1,25 @@
+name: Build the Web UI
+description: >-
+  Installs the dependencies of the Web UI and builds it into
+  gorev-mcpserver/cmd/gorev/web/dist, which the Go binary embeds and which is not in the
+  repository. Run it before any step which builds or tests the Go module
+inputs:
+  node-version:
+    description: The version of Node.js
+    required: false
+    default: '22'
+
+runs:
+  using: composite
+  steps:
+    - name: 🔧 Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: 🏗️ Build the Web UI
+      shell: bash
+      working-directory: ./gorev-web
+      run: |
+        npm install
+        npm run build

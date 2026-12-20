@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -241,6 +243,83 @@ func (vy *VeriYonetici) TemplateIDVeyaAliasIleGetir(ctx context.Context, idOrAli
 	return vy.TemplateAliasIleGetir(ctx, idOrAlias)
 }
 
+// YerTutuculariYerineKoy writes the values of the fields in place of their
+// placeholders in a template, in one pass: a value that holds the placeholder of
+// another field is written as it is, whatever order the fields come in
+func YerTutuculariYerineKoy(sablon string, degerler map[string]string) string {
+	return strings.NewReplacer(yerTutucuCiftleri(degerler)...).Replace(sablon)
+}
+
+// yerTutucuCiftleri lists, for strings.NewReplacer, the placeholder of every value of
+// the fields followed by the value which goes in its place
+func yerTutucuCiftleri(degerler map[string]string) []string {
+	ciftler := make([]string, 0, 2*len(degerler))
+	for name, value := range degerler {
+		ciftler = append(ciftler, "{{"+name+"}}", value)
+	}
+	return ciftler
+}
+
+// sablonunDegerleri checks the values of the fields of a template and completes them, and
+// answers a copy of the values. A field which is required has to be given and not blank,
+// and the fields which are missing are reported together. A field of type select takes one
+// of its options and a field of type date a date as YYYY-MM-DD. A field which is not
+// required takes its default when it is left out. The keys which are not fields of the
+// template, such as project_id, stay as they are
+func sablonunDegerleri(ctx context.Context, template *GorevTemplate, degerler map[string]string) (map[string]string, error) {
+	lang := i18n.FromContext(ctx)
+	degerler = maps.Clone(degerler)
+	if degerler == nil {
+		degerler = map[string]string{}
+	}
+
+	var eksikler []string
+	for _, alan := range template.Fields {
+		deger, verilmis := degerler[alan.Name]
+		switch {
+		case alan.Required:
+			if !verilmis || strings.TrimSpace(deger) == "" {
+				eksikler = append(eksikler, alan.Name)
+			}
+		case !verilmis && alan.Default != "":
+			degerler[alan.Name] = alan.Default
+		}
+	}
+	if len(eksikler) > 0 {
+		return nil, &TemplateValuesError{
+			Message:       i18n.TWithLang(lang, "error.requiredFieldsMissing", map[string]interface{}{"Fields": strings.Join(eksikler, ", ")}),
+			MissingFields: eksikler,
+		}
+	}
+
+	for _, alan := range template.Fields {
+		deger := degerler[alan.Name]
+		if alan.Type == "select" && len(alan.Options) > 0 && deger != "" && !slices.Contains(alan.Options, deger) {
+			return nil, &TemplateValuesError{Message: i18n.TInvalidValue(lang, alan.Name, deger, alan.Options)}
+		}
+		if alan.Type == "date" {
+			if _, err := tarihOku(ctx, deger); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	return degerler, nil
+}
+
+// tarihOku parses a date as YYYY-MM-DD and reports the mistake of a caller that gives it
+// in another form. An empty value is no date and no mistake: it answers nil
+func tarihOku(ctx context.Context, deger string) (*time.Time, error) {
+	if deger == "" {
+		return nil, nil
+	}
+	tarih, err := time.Parse(constants.DateFormatISO, deger)
+	if err != nil {
+		return nil, invalidInput(ctx, "error.invalidDateFormat", map[string]interface{}{"Error": err})
+	}
+	return &tarih, nil
+}
+
 // TemplatedenGorevOlustur template kullanarak görev oluşturur
 func (vy *VeriYonetici) TemplatedenGorevOlustur(ctx context.Context, templateID string, degerler map[string]string) (*Gorev, error) {
 	// Template'i ID veya alias ile getir
@@ -249,38 +328,32 @@ func (vy *VeriYonetici) TemplatedenGorevOlustur(ctx context.Context, templateID 
 		return nil, err
 	}
 
-	// Zorunlu alanları kontrol et
-	for _, alan := range template.Fields {
-		if alan.Required {
-			if _, ok := degerler[alan.Name]; !ok {
-				return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.requiredFieldMissing", map[string]interface{}{"Field": alan.Name}))
-			}
-		}
+	// The rules of the fields of a template hold here, whichever way a task is made from
+	// it, through a tool of the MCP server or through a route of the REST API
+	degerler, err = sablonunDegerleri(ctx, template, degerler)
+	if err != nil {
+		return nil, err
 	}
 
-	// Başlık oluştur
-	baslik := template.DefaultTitle
-	for key, value := range degerler {
-		baslik = strings.ReplaceAll(baslik, "{{"+key+"}}", value)
-	}
+	// The values go in place of the placeholders in one pass: a value which holds
+	// the placeholder of another field is written as it is, whatever order the
+	// fields come in
+	baslik := YerTutuculariYerineKoy(template.DefaultTitle, degerler)
+	aciklama := YerTutuculariYerineKoy(template.DescriptionTemplate, degerler)
 
-	// Açıklama oluştur
-	aciklama := template.DescriptionTemplate
-	for key, value := range degerler {
-		aciklama = strings.ReplaceAll(aciklama, "{{"+key+"}}", value)
-	}
-
-	// Varsayılan değerleri uygula
+	// A task takes one of the three priorities, and the middle one when none is given
 	oncelik := constants.PriorityMedium
-	if val, ok := degerler["priority"]; ok {
+	if val, ok := degerler["priority"]; ok && val != "" {
 		oncelik = val
 	}
+	if err := oncelikHatasi(ctx, oncelik); err != nil {
+		return nil, err
+	}
 
-	var sonTarih *time.Time
-	if val, ok := degerler["due_date"]; ok {
-		if t, err := time.Parse(constants.DateFormatISO, val); err == nil {
-			sonTarih = &t
-		}
+	// The due date of the task goes in the task, not in the text of the template
+	sonTarih, err := tarihOku(ctx, degerler["due_date"])
+	if err != nil {
+		return nil, err
 	}
 
 	// Etiketleri ayır

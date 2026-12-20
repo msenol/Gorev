@@ -133,6 +133,66 @@ suite('TaskDetailPanel Test Suite', () => {
       assert(panel.dispose.called);
       assert.strictEqual(vscode.window.createWebviewPanel.callCount, 2);
     });
+
+    test('shows the title and the description escaped', async () => {
+      const task = {
+        ...API_TASK,
+        id: 'markup',
+        title: '<b>Bold</b> & "co"',
+        description: "<script>alert('x')</script>",
+      };
+      mockAxios.onGet('/tasks/markup').reply(200, { success: true, data: task });
+      mockAxios
+        .onGet('/tasks/markup/hierarchy')
+        .reply(200, { success: true, data: { ...EMPTY_HIERARCHY, gorev: task } });
+      mockAxios.onGet('/tasks/markup/dependencies').reply(200, { success: true, data: [] });
+
+      await TaskDetailPanel.createOrShow(client, task, vscode.Uri.file(TestHelper.EXTENSION_ROOT));
+
+      const html = panel.webview.html;
+      assert(html.includes('&lt;b&gt;Bold&lt;/b&gt; &amp; &quot;co&quot;'));
+      assert(!html.includes('<b>Bold</b>'));
+      assert(html.includes('&lt;script&gt;alert(&#039;x&#039;)&lt;/script&gt;'));
+    });
+
+    test('counts the tasks of a dependency line: one task, or a number of them', async () => {
+      // A link: the target waits for the source
+      const link = (source, target) => ({
+        source_id: source,
+        target_id: target,
+        connection_type: 'depends_on',
+        source_title: 'First',
+        source_status: 'beklemede',
+      });
+
+      /** Opens a task whose dependencies answer holds the links, and returns what its stat lines say */
+      async function statLines(links) {
+        const task = { ...API_TASK, id: 'links' };
+        mockAxios.onGet('/tasks/links').reply(200, { success: true, data: task });
+        mockAxios
+          .onGet('/tasks/links/hierarchy')
+          .reply(200, { success: true, data: { ...EMPTY_HIERARCHY, gorev: task } });
+        mockAxios.onGet('/tasks/links/dependencies').reply(200, { success: true, data: links });
+        await TaskDetailPanel.createOrShow(
+          client,
+          task,
+          vscode.Uri.file(TestHelper.EXTENSION_ROOT)
+        );
+        return panel.webview.html
+          .match(/<span class="stat-value">[^<]*<\/span>/g)
+          .map((line) => line.replace(/<[^>]+>/g, ''));
+      }
+
+      // What this task waits for, and what waits for it
+      assert.deepStrictEqual(await statLines([link('t9', 'links')]), ['1 task']);
+      assert.deepStrictEqual(await statLines([link('t9', 'links'), link('t8', 'links')]), [
+        '2 tasks',
+      ]);
+      assert.deepStrictEqual(await statLines([link('links', 't9')]), ['1 task']);
+      assert.deepStrictEqual(await statLines([link('links', 't9'), link('links', 't8')]), [
+        '2 tasks',
+      ]);
+    });
   });
 
   suite('messages from the webview', () => {

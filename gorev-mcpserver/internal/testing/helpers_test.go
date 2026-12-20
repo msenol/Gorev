@@ -2,7 +2,14 @@ package testing
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
 	"testing"
+
+	"github.com/msenol/gorev/internal/i18n"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestDefaultTestDatabaseConfig(t *testing.T) {
@@ -188,4 +195,35 @@ func TestSetupTestDatabase_DefaultPath(t *testing.T) {
 	}
 
 	defer cleanup()
+}
+
+// TestUseTempHome pins that the home directory of the test is one of its own
+func TestUseTempHome(t *testing.T) {
+	home := UseTempHome(t)
+
+	assert.Equal(t, home, os.Getenv("HOME"))
+	assert.Equal(t, home, os.Getenv("USERPROFILE"))
+	info, err := os.Stat(home)
+	assert.NoError(t, err)
+	assert.True(t, info.IsDir())
+}
+
+// TestInTheLanguages pins that the check runs once per language of the bundles,
+// with the language of the process set to it
+func TestInTheLanguages(t *testing.T) {
+	var seen []string
+	InTheLanguages(t, func(t *testing.T) {
+		_, lang, _ := strings.Cut(t.Name(), "/")
+		assert.Equal(t, lang, i18n.GetCurrentLanguage(), "the language of the process is the one of the check")
+		seen = append(seen, lang)
+	})
+
+	assert.Equal(t, i18n.SupportedLanguages(), seen)
+}
+
+// TestCauseOf pins that CauseOf gives back the cause of the message it checks
+func TestCauseOf(t *testing.T) {
+	cause := errors.New("the cause")
+
+	assert.Same(t, cause, CauseOf(t, fmt.Errorf("the message: %w", cause), "the message"))
 }

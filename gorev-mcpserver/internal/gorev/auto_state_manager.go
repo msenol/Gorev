@@ -53,27 +53,15 @@ func (asm *AutoStateManager) AutoTransitionToInProgress(ctx context.Context, tas
 		return err
 	}
 
-	// Only transition if currently pending
-	if task.Status != constants.TaskStatusPending {
-		log.Printf("Task not in pending status, skipping auto-transition: taskID=%s, currentStatus=%s", taskID, task.Status)
-		return nil
-	}
-
-	// Check dependencies before transitioning
-	canStart, err := asm.checkDependenciesCompleted(ctx, taskID)
+	// A task which is not pending, or which waits for a task that is not completed, is
+	// left as it is: the rule of a change of status holds for an automatic start
+	basladi, err := otomatikBaslat(ctx, asm.veriYonetici, task)
 	if err != nil {
 		return err
 	}
-
-	if !canStart {
-		log.Printf("Task has incomplete dependencies, cannot auto-start: taskID=%s", taskID)
+	if !basladi {
+		log.Printf("Task not started by the automatic transition, taskID=%s, currentStatus=%s", taskID, task.Status)
 		return nil
-	}
-
-	// Transition to in-progress
-	err = asm.veriYonetici.GorevGuncelle(ctx, taskID, map[string]interface{}{"status": constants.TaskStatusInProgress})
-	if err != nil {
-		return err
 	}
 
 	// Record the interaction
@@ -276,22 +264,6 @@ func (asm *AutoStateManager) clearInactivityTimer(taskID string) {
 	}
 }
 
-// checkDependenciesCompleted checks if all dependencies for a task are completed
-func (asm *AutoStateManager) checkDependenciesCompleted(ctx context.Context, taskID string) (bool, error) {
-	dependencies, err := asm.veriYonetici.GorevBagimlilikGetir(ctx, taskID)
-	if err != nil {
-		return false, err
-	}
-
-	for _, dep := range dependencies {
-		if dep.Status != constants.TaskStatusCompleted {
-			return false, nil
-		}
-	}
-
-	return true, nil
-}
-
 // getSubtasks returns all subtasks for a given parent task
 func (asm *AutoStateManager) getSubtasks(ctx context.Context, parentID string) ([]*Gorev, error) {
 	// Query all tasks and filter by ParentID
@@ -459,7 +431,7 @@ func (asm *AutoStateManager) executeCreateAction(ctx context.Context, intent *Qu
 
 	// Record the creation
 	if asm.aiContextManager != nil {
-		if recErr := asm.aiContextManager.recordInteraction(ctx, taskID, "nlp_create", map[string]interface{}{
+		if recErr := asm.aiContextManager.recordInteraction(ctx, taskID, nlpIleOlusturma, map[string]interface{}{
 			"original_query":    intent.Raw,
 			"extracted_content": content,
 			"timestamp":         time.Now(),
@@ -499,6 +471,12 @@ func (asm *AutoStateManager) executeUpdateAction(ctx context.Context, intent *Qu
 		updateParams["priority"] = oncelik
 	}
 
+	if durum, ok := updateParams["status"].(string); ok {
+		if err := asm.gecisiKontrolEt(ctx, tasks, durum); err != nil {
+			return nil, err
+		}
+	}
+
 	for _, task := range tasks {
 		if err := asm.veriYonetici.GorevGuncelle(ctx, task.ID, updateParams); err != nil {
 			return nil, err
@@ -515,6 +493,10 @@ func (asm *AutoStateManager) executeCompleteAction(ctx context.Context, intent *
 		return nil, err
 	}
 
+	if err := asm.gecisiKontrolEt(ctx, tasks, constants.TaskStatusCompleted); err != nil {
+		return nil, err
+	}
+
 	for _, task := range tasks {
 		if err := asm.veriYonetici.GorevGuncelle(ctx, task.ID, map[string]interface{}{"status": constants.TaskStatusCompleted}); err != nil {
 			return nil, err
@@ -527,6 +509,22 @@ func (asm *AutoStateManager) executeCompleteAction(ctx context.Context, intent *
 	}
 
 	return &taskActionOutcome{Tasks: tasks, Unresolved: unresolved}, nil
+}
+
+// gecisiKontrolEt reports the mistake of the caller when the rule of a change of status
+// holds one of the tasks of a query back: the action of the query then writes nothing,
+// none of its tasks. The refusal is logged too, because a query which is not carried out
+// is answered as a search
+func (asm *AutoStateManager) gecisiKontrolEt(ctx context.Context, tasks []*Gorev, durum string) error {
+	for _, task := range tasks {
+		if err := durumGecisiniKontrolEt(ctx, asm.veriYonetici, task, durum); err != nil {
+			if IsInvalidInput(err) {
+				log.Printf("The query would move the task %s to %s: the rule of a change of status holds it back, %v", task.ID, durum, err)
+			}
+			return err
+		}
+	}
+	return nil
 }
 
 // executeDeleteAction deletes the tasks the references of the intent name

@@ -1,9 +1,9 @@
 package mcp
 
 import (
+	"fmt"
 	"testing"
 
-	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/i18n"
 	"github.com/stretchr/testify/assert"
@@ -16,7 +16,7 @@ func TestParameterValidator(t *testing.T) {
 	err := i18n.Initialize()
 	require.NoError(t, err)
 
-	validator := NewParameterValidator("tr")
+	validator := NewParameterValidator()
 
 	t.Run("ValidateRequiredString - success", func(t *testing.T) {
 		params := map[string]interface{}{
@@ -249,34 +249,6 @@ func TestTaskFormatter(t *testing.T) {
 	})
 }
 
-// TestErrorFormatter tests the ErrorFormatter helper functions
-func TestErrorFormatter(t *testing.T) {
-	// Setup i18n for testing
-	err := i18n.Initialize()
-	require.NoError(t, err)
-
-	formatter := NewErrorFormatter()
-
-	t.Run("FormatNotFoundError", func(t *testing.T) {
-		result := formatter.FormatNotFoundError("task", "550e8400-e29b-41d4-a716-446655440000")
-		assert.NotNil(t, result)
-		assert.IsType(t, &mcp.CallToolResult{}, result)
-	})
-
-	t.Run("FormatOperationError", func(t *testing.T) {
-		testErr := assert.AnError
-		result := formatter.FormatOperationError("gorev_olusturma", testErr)
-		assert.NotNil(t, result)
-		assert.IsType(t, &mcp.CallToolResult{}, result)
-	})
-
-	t.Run("FormatValidationError", func(t *testing.T) {
-		result := formatter.FormatValidationError("Invalid task parameters")
-		assert.NotNil(t, result)
-		assert.IsType(t, &mcp.CallToolResult{}, result)
-	})
-}
-
 // TestCommonValidators tests the CommonValidators helper functions
 func TestCommonValidators(t *testing.T) {
 	// Setup i18n for testing
@@ -288,7 +260,6 @@ func TestCommonValidators(t *testing.T) {
 	t.Run("NewCommonValidators", func(t *testing.T) {
 		assert.NotNil(t, validators)
 		assert.NotNil(t, validators.paramValidator)
-		assert.NotNil(t, validators.errorFormatter)
 	})
 
 	t.Run("ValidateTaskID - valid", func(t *testing.T) {
@@ -491,7 +462,6 @@ func TestToolHelpers(t *testing.T) {
 		assert.NotNil(t, helpers)
 		assert.NotNil(t, helpers.Validator)
 		assert.NotNil(t, helpers.Formatter)
-		assert.NotNil(t, helpers.ErrorFormatter)
 	})
 
 	t.Run("ToolHelpers integration", func(t *testing.T) {
@@ -578,4 +548,60 @@ func TestFormatterConsistency(t *testing.T) {
 		formattedTask := taskFormatter.FormatTaskBasic("Test Task", longID)
 		assert.Contains(t, formattedTask, shortID)
 	})
+}
+
+// TestValidateEnumWhenGiven pins the rule of an optional parameter of the schema that
+// the call may leave out but not give empty, nor with a value outside the schema
+func TestValidateEnumWhenGiven(t *testing.T) {
+	require.NoError(t, i18n.Initialize())
+	require.NoError(t, i18n.SetLanguage("en"))
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
+
+	validator := NewCommonValidators()
+	const refused = "invalid value for field 'status': '%s'. Valid values: beklemede, devam_ediyor"
+	tests := []struct {
+		name      string
+		params    map[string]interface{}
+		want      string
+		wantError string
+	}{
+		{name: "not given", params: map[string]interface{}{}},
+		{name: "given with a value of the schema", params: map[string]interface{}{"status": "devam_ediyor"}, want: "devam_ediyor"},
+		{name: "given empty", params: map[string]interface{}{"status": ""}, wantError: fmt.Sprintf(refused, "")},
+		{name: "given with a value outside the schema", params: map[string]interface{}{"status": "active"}, wantError: fmt.Sprintf(refused, "active")},
+		{name: "given with a number", params: map[string]interface{}{"status": 5.0}, wantError: fmt.Sprintf(refused, "5")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			value, result := validator.ValidateEnumWhenGiven(tt.params, "status", []string{"beklemede", "devam_ediyor"})
+			if tt.wantError == "" {
+				assert.Nil(t, result)
+				assert.Equal(t, tt.want, value)
+				return
+			}
+			require.NotNil(t, result)
+			assert.True(t, result.IsError)
+			assert.Equal(t, tt.wantError, getResultText(result))
+		})
+	}
+}
+
+// TestTheValidatorsFollowALanguageChangeOfTheProcess pins that a validator answers in
+// the language of the process at the call: the language can change after the validator
+// was made, as it does in a test, or in a process told another language
+func TestTheValidatorsFollowALanguageChangeOfTheProcess(t *testing.T) {
+	require.NoError(t, i18n.Initialize())
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
+
+	validator := NewCommonValidators()
+	for _, lang := range i18n.SupportedLanguages() {
+		require.NoError(t, i18n.SetLanguage(lang))
+		_, result := validator.ValidateTaskID(map[string]interface{}{})
+		require.NotNil(t, result)
+		assert.Equal(t, i18n.TRequiredParam(lang, "id"), getResultText(result), lang)
+
+		_, result = validator.ValidateEnum(map[string]interface{}{"status": "active"}, "status", constants.GetValidTaskStatuses(), false)
+		require.NotNil(t, result)
+		assert.Equal(t, i18n.TInvalidValue(lang, "status", "active", constants.GetValidTaskStatuses()), getResultText(result), lang)
+	}
 }

@@ -9,7 +9,12 @@ import (
 // VeriYoneticiInterface defines the data access interface
 type VeriYoneticiInterface interface {
 	GorevKaydet(ctx context.Context, gorev *Gorev) error
+	// GorevGetir answers the task that id names, by its full ID or by the start of its
+	// ID, with a *NotFoundError when there is none and a *InvalidInputError when the
+	// start names more than one
 	GorevGetir(ctx context.Context, id string) (*Gorev, error)
+	// GorevTamIDGetir answers the full ID of that task, with the same errors
+	GorevTamIDGetir(ctx context.Context, id string) (string, error)
 	GorevleriGetir(ctx context.Context, durum, sirala, filtre string) ([]*Gorev, error)
 	GorevGuncelle(ctx context.Context, taskID string, params interface{}) error
 	GorevSil(ctx context.Context, id string) error
@@ -25,6 +30,7 @@ type VeriYoneticiInterface interface {
 	BaglantiEkleYoksa(ctx context.Context, baglanti *Baglanti) error
 	BaglantiSil(ctx context.Context, kaynakID, hedefID string) error
 	BaglantilariGetir(ctx context.Context, gorevID string) ([]*Baglanti, error)
+	BaglantilariGorevlerleGetir(ctx context.Context, gorevID string) ([]*BaglantiDetay, error)
 	EngelleyenBaglantilar(ctx context.Context) ([]*Baglanti, error)
 	BulkBagimlilikSayilariGetir(gorevIDs []string) (map[string]int, error)
 	BulkTamamlanmamiaBagimlilikSayilariGetir(gorevIDs []string) (map[string]int, error)
@@ -44,7 +50,6 @@ type VeriYoneticiInterface interface {
 	UstGorevleriGetir(ctx context.Context, gorevID string) ([]*Gorev, error)
 	GorevHiyerarsiGetir(ctx context.Context, gorevID string) (*GorevHiyerarsi, error)
 	ParentIDGuncelle(ctx context.Context, gorevID, yeniParentID string) error
-	DaireBagimliligiKontrolEt(ctx context.Context, gorevID, hedefParentID string) (bool, error)
 	AltGorevOlustur(ctx context.Context, parentID, baslik, aciklama, oncelik, sonTarihStr string, etiketIsimleri []string) (*Gorev, error)
 
 	// AI Context Management methods

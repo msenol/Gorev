@@ -3,7 +3,9 @@ package gorev
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -52,47 +54,6 @@ func (iy *IsYonetici) addWorkspaceFilter(filters map[string]interface{}) map[str
 // VeriYonetici returns the data manager interface
 func (iy *IsYonetici) VeriYonetici() VeriYoneticiInterface {
 	return iy.veriYonetici
-}
-
-func (iy *IsYonetici) GorevOlustur(ctx context.Context, baslik, aciklama, oncelik, projeID, sonTarihStr string, etiketIsimleri []string) (*Gorev, error) {
-	var sonTarih *time.Time
-	if sonTarihStr != "" {
-		t, err := time.Parse("2006-01-02", sonTarihStr)
-		if err != nil {
-			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.invalidDateFormat", map[string]interface{}{"Error": err}))
-		}
-		sonTarih = &t
-	}
-
-	gorev := &Gorev{
-		ID:          uuid.New().String(),
-		Title:       baslik,
-		Description: aciklama,
-		Priority:    oncelik,
-		Status:      constants.TaskStatusPending,
-		ProjeID:     projeID,
-		WorkspaceID: iy.workspaceID, // Set workspace ID for centralized mode
-		CreatedAt:   time.Now(),
-		UpdatedAt:   time.Now(),
-		DueDate:     sonTarih,
-	}
-
-	if err := iy.veriYonetici.GorevKaydet(ctx, gorev); err != nil {
-		return nil, errors.New(i18n.TSaveFailed(i18n.FromContext(ctx), "task", err))
-	}
-
-	if len(etiketIsimleri) > 0 {
-		etiketler, err := iy.veriYonetici.EtiketleriGetirVeyaOlustur(ctx, etiketIsimleri)
-		if err != nil {
-			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.tagsProcessFailed", map[string]interface{}{"Error": err}))
-		}
-		if err := iy.veriYonetici.GorevEtiketleriniAyarla(ctx, gorev.ID, etiketler); err != nil {
-			return nil, errors.New(i18n.TSetFailed(i18n.FromContext(ctx), "task_tags", err))
-		}
-		gorev.Tags = etiketler
-	}
-
-	return gorev, nil
 }
 
 // bagimlilikSayilariniIsaretle fills the three counts of links of every task with three
@@ -147,58 +108,94 @@ func (iy *IsYonetici) GorevListele(ctx context.Context, filters map[string]inter
 	return gorevler, nil
 }
 
-func (iy *IsYonetici) GorevDurumGuncelle(ctx context.Context, id, durum string) error {
-	// Validate status values
-	validStatuses := constants.GetValidTaskStatuses()
-	isValidStatus := false
-	for _, validStatus := range validStatuses {
-		if durum == validStatus {
-			isValidStatus = true
-			break
+// GorevGuncelle writes the fields of a change in one update, for a task the caller has
+// read. A status among the fields takes the task through the rules of a change of status,
+// whichever way the change comes in, from a tool of the MCP server or from a route of the
+// REST API
+func (iy *IsYonetici) GorevGuncelle(ctx context.Context, gorev *Gorev, params map[string]interface{}) error {
+	if len(params) == 0 {
+		return nil // Nothing to change
+	}
+
+	if durum, verilmis := params["status"]; verilmis {
+		durumStr := fmt.Sprint(durum)
+		if err := durumHatasi(ctx, durumStr); err != nil {
+			return err
+		}
+		if err := durumGecisiniKontrolEt(ctx, iy.veriYonetici, gorev, durumStr); err != nil {
+			return err
 		}
 	}
-	if !isValidStatus {
-		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.invalidStatus", map[string]interface{}{"Status": durum, "ValidStatuses": validStatuses}))
-	}
 
+	params["updated_at"] = time.Now()
+	return iy.veriYonetici.GorevGuncelle(ctx, gorev.ID, params)
+}
+
+// GorevDurumGuncelle moves a task to a status through GorevGuncelle. The task is named
+// as every method names one, by a full or a short ID
+func (iy *IsYonetici) GorevDurumGuncelle(ctx context.Context, id, durum string) error {
 	gorev, err := iy.veriYonetici.GorevGetir(ctx, id)
 	if err != nil {
-		return errors.New(i18n.TEntityNotFound(i18n.FromContext(ctx), "task", err))
+		return err
 	}
+	return iy.GorevGuncelle(ctx, gorev, map[string]interface{}{"status": durum})
+}
 
+// durumGecisiniKontrolEt reports the mistake of the caller when a task cannot move to the
+// status: a task which waits for a task that is not completed does not start, and a task
+// with a subtask that is not completed does not complete. It is the rule of a change of a
+// status which a tool of the MCP server writes, a route of the REST API, an operation on
+// many tasks, a query of natural language or an automatic start. Two writers stand apart
+// by design: the transition of many tasks checks the links only when it is asked to, and
+// an import restores the statuses of its file
+func durumGecisiniKontrolEt(ctx context.Context, vy VeriYoneticiInterface, gorev *Gorev, durum string) error {
 	// Eğer görev "devam_ediyor" durumuna geçiyorsa, bağımlılıkları kontrol et
 	if durum == constants.TaskStatusInProgress && gorev.Status == constants.TaskStatusPending {
-		bagimli, tamamlanmamislar, err := iy.GorevBagimliMi(ctx, gorev.ID)
+		bekleyenler, err := tamamlanmamisBekleyenler(ctx, vy, gorev.ID)
 		if err != nil {
 			return errors.New(i18n.TCheckFailed(i18n.FromContext(ctx), "dependency", err))
 		}
-
-		if !bagimli {
-			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.taskCannotStartDependencies", map[string]interface{}{"Dependencies": tamamlanmamislar}))
+		if len(bekleyenler) > 0 {
+			return invalidInput(ctx, "error.taskCannotStartDependencies", map[string]interface{}{"Dependencies": basliklar(bekleyenler)})
 		}
 	}
 
 	// Eğer görev "tamamlandi" durumuna geçiyorsa, tüm alt görevlerin tamamlandığını kontrol et
 	if durum == constants.TaskStatusCompleted && gorev.Status != constants.TaskStatusCompleted {
-		altGorevler, err := iy.veriYonetici.AltGorevleriGetir(ctx, id)
+		altGorevler, err := vy.AltGorevleriGetir(ctx, gorev.ID)
 		if err != nil {
 			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.subtasksCheckFailed", map[string]interface{}{"Error": err}))
 		}
 
 		for _, altGorev := range altGorevler {
 			if altGorev.Status != constants.TaskStatusCompleted {
-				return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.taskCannotCompleteSubtasks"))
+				return invalidInput(ctx, "error.taskCannotCompleteSubtasks", nil)
 			}
 		}
 	}
 
-	gorev.Status = durum
-	gorev.UpdatedAt = time.Now()
+	return nil
+}
 
-	return iy.veriYonetici.GorevGuncelle(ctx, gorev.ID, map[string]interface{}{
-		"status":     durum,
-		"updated_at": time.Now(),
-	})
+// otomatikBaslat moves a task which is pending to in progress, unless the rule of a change
+// of status holds it back. Nothing answers an automatic start, so a task which waits for a
+// task that is not completed is left as it is. The second value says whether the task
+// started; an error says that its links could not be read, or that it could not be written
+func otomatikBaslat(ctx context.Context, vy VeriYoneticiInterface, gorev *Gorev) (bool, error) {
+	if gorev.Status != constants.TaskStatusPending {
+		return false, nil
+	}
+	if err := durumGecisiniKontrolEt(ctx, vy, gorev, constants.TaskStatusInProgress); err != nil {
+		if IsInvalidInput(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	if err := vy.GorevGuncelle(ctx, gorev.ID, map[string]interface{}{"status": constants.TaskStatusInProgress}); err != nil {
+		return false, err
+	}
+	gorev.Status = constants.TaskStatusInProgress
+	return true, nil
 }
 
 func (iy *IsYonetici) ProjeOlustur(ctx context.Context, isim, tanim string) (*Proje, error) {
@@ -218,12 +215,11 @@ func (iy *IsYonetici) ProjeOlustur(ctx context.Context, isim, tanim string) (*Pr
 	return proje, nil
 }
 
+// GorevGetir returns the task that id names: by its full ID, or by a short one, the
+// first constants.ShortIDLength or more characters of its ID when exactly one task has
+// them. A short ID that names more than one task is the mistake of the caller
 func (iy *IsYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, error) {
-	gorev, err := iy.veriYonetici.GorevGetir(ctx, id)
-	if err != nil {
-		return nil, errors.New(i18n.TEntityNotFound(i18n.FromContext(ctx), "task", err))
-	}
-	return gorev, nil
+	return iy.veriYonetici.GorevGetir(ctx, id)
 }
 
 func (iy *IsYonetici) ProjeGetir(ctx context.Context, id string) (*Proje, error) {
@@ -235,11 +231,14 @@ func (iy *IsYonetici) ProjeGetir(ctx context.Context, id string) (*Proje, error)
 }
 
 // GorevDuzenle updates the fields that were given. When the project is one of them, the
-// tasks below this one move to that project with it (see VeriYonetici.GorevGuncelle).
-func (iy *IsYonetici) GorevDuzenle(ctx context.Context, id, baslik, aciklama, oncelik, projeID, sonTarihStr string, baslikVar, aciklamaVar, oncelikVar, projeVar, sonTarihVar bool) error {
+// tasks below this one move to that project with it (see VeriYonetici.GorevGuncelle). It
+// answers the task, with the title the edit gives it when it gives one, and reports the
+// mistake of the caller for a priority or a date it cannot use
+func (iy *IsYonetici) GorevDuzenle(ctx context.Context, id, baslik, aciklama, oncelik, projeID, sonTarihStr string, baslikVar, aciklamaVar, oncelikVar, projeVar, sonTarihVar bool) (*Gorev, error) {
 	// Önce görevin var olduğunu kontrol et
-	if _, err := iy.veriYonetici.GorevGetir(ctx, id); err != nil {
-		return errors.New(i18n.TEntityNotFound(i18n.FromContext(ctx), "task", err))
+	gorev, err := iy.veriYonetici.GorevGetir(ctx, id)
+	if err != nil {
+		return nil, err
 	}
 
 	// Sadece belirtilen alanları güncelle
@@ -260,38 +259,45 @@ func (iy *IsYonetici) GorevDuzenle(ctx context.Context, id, baslik, aciklama, on
 		updateParams["project_id"] = projeID
 	}
 	if sonTarihVar {
-		if sonTarihStr == "" {
+		tarih, err := tarihOku(ctx, sonTarihStr)
+		if err != nil {
+			return nil, err
+		}
+		// An empty text clears the due date
+		if tarih == nil {
 			updateParams["due_date"] = nil
 		} else {
-			tarih, err := time.Parse(constants.DateFormatISO, sonTarihStr)
-			if err != nil {
-				return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.invalidDateFormat", map[string]interface{}{"Error": err}))
-			}
-			updateParams["due_date"] = tarih
+			updateParams["due_date"] = *tarih
 		}
 	}
 
-	return iy.veriYonetici.GorevGuncelle(ctx, id, updateParams)
+	if err := iy.veriYonetici.GorevGuncelle(ctx, gorev.ID, updateParams); err != nil {
+		return nil, err
+	}
+	if baslik, verilmis := updateParams["title"].(string); verilmis {
+		gorev.Title = baslik
+	}
+	return gorev, nil
 }
 
 func (iy *IsYonetici) GorevSil(ctx context.Context, id string) error {
 	// Önce görevin var olduğunu kontrol et
-	_, err := iy.veriYonetici.GorevGetir(ctx, id)
+	gorev, err := iy.veriYonetici.GorevGetir(ctx, id)
 	if err != nil {
-		return errors.New(i18n.TEntityNotFound(i18n.FromContext(ctx), "task", err))
+		return err
 	}
 
 	// Alt görevleri kontrol et
-	altGorevler, err := iy.veriYonetici.AltGorevleriGetir(ctx, id)
+	altGorevler, err := iy.veriYonetici.AltGorevleriGetir(ctx, gorev.ID)
 	if err != nil {
 		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.subtasksCheckFailed", map[string]interface{}{"Error": err}))
 	}
 
 	if len(altGorevler) > 0 {
-		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.taskHasSubtasksCannotDelete", map[string]interface{}{"Count": len(altGorevler)}))
+		return invalidInput(ctx, "error.taskHasSubtasksCannotDelete", map[string]interface{}{"Count": len(altGorevler)})
 	}
 
-	return iy.veriYonetici.GorevSil(ctx, id)
+	return iy.veriYonetici.GorevSil(ctx, gorev.ID)
 }
 
 func (iy *IsYonetici) ProjeListele(ctx context.Context) ([]*Proje, error) {
@@ -378,17 +384,18 @@ func (iy *IsYonetici) OzetAl(ctx context.Context) (*Ozet, error) {
 
 // GorevBagimlilikEkle links two tasks: the source task (kaynakID) is done first and the
 // target task (hedefID) waits for it when the type of the link holds it back. A link
-// the workspace holds already is left as it is. A task cannot wait for itself, nor for
-// a task that waits for it: such a link would close a circle in which no task could be
-// started.
+// the workspace holds already is left as it is. The type of the link has to be one the
+// server knows, a task cannot wait for itself, nor for a task that waits for it: such a
+// link would close a circle in which no task could be started. A link refused for one
+// of these reasons is the mistake of the caller, and nothing is stored.
 func (iy *IsYonetici) GorevBagimlilikEkle(ctx context.Context, kaynakID, hedefID, baglantiTipi string) (*Baglanti, error) {
 	kaynakGorev, err := iy.veriYonetici.GorevGetir(ctx, kaynakID)
 	if err != nil {
-		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.sourceTaskNotFound", map[string]interface{}{"Error": err}))
+		return nil, err
 	}
 	hedefGorev, err := iy.veriYonetici.GorevGetir(ctx, hedefID)
 	if err != nil {
-		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.targetTaskNotFound", map[string]interface{}{"Error": err}))
+		return nil, err
 	}
 
 	baglanti := &Baglanti{
@@ -443,16 +450,24 @@ type baglantiReddi struct {
 }
 
 // baglantilariEkle writes links in the order given, each with the checks a link has to
-// pass: a task cannot wait for itself, nor for a task that waits for it. A link the
-// workspace holds already is left as it is. The first value holds the links that were
-// refused, so that the others are written all the same. A link that fails to be written
-// ends the step with its error
+// pass: its type is one the server knows (constants.KnownDependencyTypes), a task
+// cannot wait for itself, nor for a task that waits for it. A link the workspace holds
+// already is left as it is, whatever its type. The first value holds the links that
+// were refused, so that the others are written all the same. A link that fails to be
+// written ends the step with its error
 func (iy *IsYonetici) baglantilariEkle(ctx context.Context, baglantilar []*Baglanti) ([]baglantiReddi, error) {
 	// The links that hold their target back are read once, when the first such link needs them
 	var grafik baglantiGrafigi
 
 	var reddedilen []baglantiReddi
 	for _, baglanti := range baglantilar {
+		if !constants.IsKnownDependencyType(baglanti.ConnectionType) {
+			reddedilen = append(reddedilen, baglantiReddi{baglanti, invalidInput(ctx, "error.invalidDependencyType", map[string]interface{}{
+				"Type":       baglanti.ConnectionType,
+				"ValidTypes": strings.Join(constants.KnownDependencyTypes(), ", "),
+			})})
+			continue
+		}
 		if baglanti.SourceID == baglanti.TargetID {
 			reddedilen = append(reddedilen, baglantiReddi{baglanti, invalidInput(ctx, "error.taskCannotDependOnItself", nil)})
 			continue
@@ -497,27 +512,46 @@ func (iy *IsYonetici) baglantiGrafigiYukle(ctx context.Context) (baglantiGrafigi
 	return grafik, nil
 }
 
-func (iy *IsYonetici) GorevBaglantilariGetir(ctx context.Context, gorevID string) ([]*Baglanti, error) {
-	return iy.veriYonetici.BaglantilariGetir(ctx, gorevID)
-}
-
 // GorevBagimliMi says whether a task can be started: every task it waits for is completed.
 // The second value lists the ones that are not. A link whose source task is gone is not
 // waited for.
 func (iy *IsYonetici) GorevBagimliMi(ctx context.Context, gorevID string) (bool, []string, error) {
-	bagimlilar, err := iy.veriYonetici.GorevBagimlilikGetir(ctx, gorevID)
+	bekleyenler, err := tamamlanmamisBekleyenler(ctx, iy.veriYonetici, gorevID)
 	if err != nil {
 		return false, nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.dependencyFetchFailed", map[string]interface{}{"Error": err}))
 	}
 
-	var tamamlanmamisBagimliliklar []string
-	for _, bagimli := range bagimlilar {
-		if bagimli.Status != constants.TaskStatusCompleted {
-			tamamlanmamisBagimliliklar = append(tamamlanmamisBagimliliklar, bagimli.Title)
-		}
+	tamamlanmamisBagimliliklar := basliklar(bekleyenler)
+	return len(tamamlanmamisBagimliliklar) == 0, tamamlanmamisBagimliliklar, nil
+}
+
+// basliklar lists the titles of tasks, for the message which names the tasks a task
+// waits for
+func basliklar(gorevler []*Gorev) []string {
+	var liste []string
+	for _, gorev := range gorevler {
+		liste = append(liste, gorev.Title)
+	}
+	return liste
+}
+
+// tamamlanmamisBekleyenler lists the tasks a task waits for which are not completed. An
+// empty list means that nothing holds the task back from starting. durumGecisiniKontrolEt
+// reads it for every start; the change of many tasks reads it when it is asked to check
+// the links
+func tamamlanmamisBekleyenler(ctx context.Context, vy VeriYoneticiInterface, taskID string) ([]*Gorev, error) {
+	baglilar, err := vy.GorevBagimlilikGetir(ctx, taskID)
+	if err != nil {
+		return nil, err
 	}
 
-	return len(tamamlanmamisBagimliliklar) == 0, tamamlanmamisBagimliliklar, nil
+	var bekleyenler []*Gorev
+	for _, bagli := range baglilar {
+		if bagli.Status != constants.TaskStatusCompleted {
+			bekleyenler = append(bekleyenler, bagli)
+		}
+	}
+	return bekleyenler, nil
 }
 
 // TemplateListele kullanılabilir template'leri listeler
@@ -542,16 +576,19 @@ func (iy *IsYonetici) AltGorevOlustur(ctx context.Context, parentID, baslik, aci
 	// Parent görevi kontrol et
 	parent, err := iy.veriYonetici.GorevGetir(ctx, parentID)
 	if err != nil {
-		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.parentTaskNotFound"))
+		return nil, err
 	}
 
-	var sonTarih *time.Time
-	if sonTarihStr != "" {
-		t, err := time.Parse("2006-01-02", sonTarihStr)
-		if err != nil {
-			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.invalidDateFormat", map[string]interface{}{"Error": err}))
-		}
-		sonTarih = &t
+	if oncelik == "" {
+		oncelik = constants.PriorityMedium
+	}
+	if err := oncelikHatasi(ctx, oncelik); err != nil {
+		return nil, err
+	}
+
+	sonTarih, err := tarihOku(ctx, sonTarihStr)
+	if err != nil {
+		return nil, err
 	}
 
 	gorev := &Gorev{
@@ -561,7 +598,7 @@ func (iy *IsYonetici) AltGorevOlustur(ctx context.Context, parentID, baslik, aci
 		Priority:    oncelik,
 		Status:      constants.TaskStatusPending,
 		ProjeID:     parent.ProjeID, // Alt görev aynı projede olmalı
-		ParentID:    parentID,
+		ParentID:    parent.ID,
 		WorkspaceID: iy.workspaceID, // Set workspace ID for centralized mode
 		CreatedAt:   time.Now(),
 		UpdatedAt:   time.Now(),
@@ -591,37 +628,35 @@ func (iy *IsYonetici) GorevUstDegistir(ctx context.Context, gorevID, yeniParentI
 	// Görevi kontrol et
 	gorev, err := iy.veriYonetici.GorevGetir(ctx, gorevID)
 	if err != nil {
-		return errors.New(i18n.TEntityNotFound(i18n.FromContext(ctx), "task", err))
+		return err
 	}
 
 	// Yeni parent varsa kontrol et
 	if yeniParentID != "" {
 		parent, err := iy.veriYonetici.GorevGetir(ctx, yeniParentID)
 		if err != nil {
-			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.parentTaskNotFound"))
-		}
-
-		// Circular dependency kontrolü
-		circular, err := iy.veriYonetici.DaireBagimliligiKontrolEt(ctx, gorevID, yeniParentID)
-		if err != nil {
-			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.circularDependencyCheckFailed", map[string]interface{}{"Error": err}))
-		}
-		if circular {
-			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.circularDependency"))
+			return err
 		}
 
 		// Alt görev ve üst görev aynı projede olmalı
 		if gorev.ProjeID != parent.ProjeID {
-			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.subtaskProjectMismatch"))
+			return invalidInput(ctx, "error.subtaskProjectMismatch", nil)
 		}
+		yeniParentID = parent.ID
 	}
 
-	return iy.veriYonetici.ParentIDGuncelle(ctx, gorevID, yeniParentID)
+	// ParentIDGuncelle refuses a parent under which the task would close a circle
+	return iy.veriYonetici.ParentIDGuncelle(ctx, gorev.ID, yeniParentID)
 }
 
-// GorevHiyerarsiGetir bir görevin tam hiyerarşi bilgilerini getirir
+// GorevHiyerarsiGetir bir görevin tam hiyerarşi bilgilerini getirir. The task is named
+// as every method names one, by a full or a short ID
 func (iy *IsYonetici) GorevHiyerarsiGetir(ctx context.Context, gorevID string) (*GorevHiyerarsi, error) {
-	return iy.veriYonetici.GorevHiyerarsiGetir(ctx, gorevID)
+	gorev, err := iy.veriYonetici.GorevGetir(ctx, gorevID)
+	if err != nil {
+		return nil, err
+	}
+	return iy.veriYonetici.GorevHiyerarsiGetir(ctx, gorev.ID)
 }
 
 // AltGorevleriGetir bir görevin doğrudan alt görevlerini getirir

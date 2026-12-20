@@ -2,13 +2,16 @@ package testing
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -112,4 +115,39 @@ func SetupTestEnvironmentWithConfig(t testing.TB, config *TestDatabaseConfig) (*
 	}
 
 	return isYonetici, cleanup
+}
+
+// UseTempHome puts what lives under the home directory, the lock file of the
+// daemon for one, under a directory of the test: not under the real one
+func UseTempHome(t testing.TB) string {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	return home
+}
+
+// InTheLanguages runs a check once per language of the bundles, with that
+// language as the one of the process: a message is checked in both
+func InTheLanguages(t *testing.T, check func(t *testing.T)) {
+	t.Helper()
+	require.NoError(t, i18n.Initialize())
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
+	for _, lang := range i18n.SupportedLanguages() {
+		t.Run(lang, func(t *testing.T) {
+			require.NoError(t, i18n.SetLanguage(lang))
+			check(t)
+		})
+	}
+}
+
+// CauseOf returns the cause behind a message: err must start with the message
+// and its colon, and what the message wraps is given back. A code path puts the
+// message, in the language of the process, in front of its cause; a test checks
+// the one and that the other stays reachable
+func CauseOf(t testing.TB, err error, message string) error {
+	t.Helper()
+	require.Error(t, err)
+	assert.Truef(t, strings.HasPrefix(err.Error(), message+": "), "%q does not start with %q", err.Error(), message+": ")
+	return errors.Unwrap(err)
 }

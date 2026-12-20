@@ -1,26 +1,49 @@
 # AI Context Management Guide
 
-**Version**: v0.16.0
-**Last Updated**: October 5, 2025
-**Feature Status**: Production Ready ✅
+**Applies to**: v0.18.0
+**Last Updated**: December 18, 2026
+
+How an AI assistant keeps its bearings in Gorev across a session: the task it works on, the tasks it
+dealt with, and what it did. All of it is one tool, `gorev_context`, with four actions.
 
 ---
 
 ## Overview
 
-Gorev's **AI Context Management** system helps AI assistants (Claude, Copilot, etc.) maintain conversation context when
-working with tasks. It tracks active tasks, recent interactions, and provides intelligent suggestions based on your
-workflow patterns.
+An assistant that manages tasks loses the thread quickly: a conversation names a task by its ID once,
+then never again. The **AI context** of a workspace remembers for it:
 
-### Key Features
+- the **active task**: the one the session works on now
+- the **recent tasks**: the last ten the session viewed or set active
+- the **interactions**: what the session did to which task
 
-- ✅ **Active Task Tracking**: Set and track the currently active task
-- ✅ **Automatic Status Updates**: Tasks move to "in_progress" when set as active
-- ✅ **Recent Task History**: Track last 20 accessed tasks
-- ✅ **Context Summary**: Session overview for AI assistants
-- ✅ **Batch Operations**: Update multiple tasks in one command
-- ✅ **Natural Language Queries**: Search tasks using conversational language
-- ✅ **Session Persistence**: Context survives server restarts
+The context belongs to the workspace, the way tasks do, and lives in the database, so it survives a
+restart of the server and is the same for every assistant that connects to the workspace.
+
+### What the Context Does on Its Own
+
+Two actions of the assistant change the status of a task without being asked:
+
+- Setting a task as active moves it from `beklemede` to `devam_ediyor`.
+- Viewing a task with `gorev_detay` does the same.
+
+This keeps the status in step with the work: a task the assistant looks at is a task being worked on. A
+task in any other status is left alone.
+
+### The Tool
+
+`gorev_context` with `action`:
+
+| Action       | What it does                                           | Parameters                       |
+|--------------|--------------------------------------------------------|----------------------------------|
+| `set_active` | Sets the active task and records that it was viewed    | `task_id` (required)             |
+| `get_active` | Shows the active task, or that there is none           |                                  |
+| `recent`     | Lists the tasks the session dealt with most recently   | `limit` (optional, default 5)    |
+| `summary`    | The active task, the working project, what the session did, what comes next and what blocks | |
+
+`task_id` is the full ID of the task, or its first eight characters when no other task shares them. The
+schemas are in the [MCP Tools Reference](../../api/MCP_TOOLS_REFERENCE.md); this guide shows how to reach
+a goal with them.
 
 ---
 
@@ -28,71 +51,56 @@ workflow patterns.
 
 ### Active Task
 
-The **active task** is the task you're currently working on. Setting a task as active:
+The active task is the one the session works on. `set_active` does five things, in this order:
 
-- Automatically updates status to `in_progress` (if currently `pending`)
-- Adds task to recent history
-- Provides AI assistant with focused context
-- Enables quick task switching
+1. Checks that the task exists; otherwise it answers that the task was not found and nothing changes.
+2. Makes the task the active task of the workspace.
+3. Puts the task at the front of the recent tasks.
+4. Records a `set_active` interaction.
+5. Moves the task from `beklemede` to `devam_ediyor`, when it is `beklemede`; a task in any other status
+   keeps it.
 
-**Example Workflow**:
+Then it records that the task was viewed, which adds a second interaction, `viewed`. The task is at the
+front of the recent tasks once.
 
-```text
-User: "Make task #42 active"
-→ Task #42 status: pending → in_progress
-→ Active task set to #42
-→ Added to recent history
+**What it does not do**: it does not complete the task that was active before, and it does not clear the
+active task. A new `set_active` replaces the active task; nothing else does.
 
-User: "What am I working on?"
-→ Shows active task #42 details
-```
+### Recent Tasks
 
-### Recent History
+The recent tasks are the last ten the session viewed or set active, the most recent first. `recent`
+lists them with their status, priority and project. A task that was deleted since is left out.
 
-**Recent history** tracks the last 20 tasks you've viewed or modified:
+`gorev_detay` adds a task to the recent tasks as well, so a session that only reads tasks still has a
+history.
 
-- Tasks are added when viewed, edited, or set as active
-- Most recent tasks appear first
-- Helps AI assistant understand your workflow
-- Used for context-aware suggestions
+### Interactions and the Session Summary
 
-### AI Context Session
+Every view, every `set_active` and every bulk update records an interaction with the task and the
+action. The `summary` action reads the last 50 of them and counts the `updated` ones: a `beklemede`
+task that moved to `devam_ediyor` because `gorev_detay` was called on it counts as updated. A task that
+moved because it was set active does not, since the view recorded after it finds it already in progress.
+The lines `Created` and `Completed` of the summary exist in the answer, but no tool records an
+interaction of those types today, so they stay at 0.
 
-An **AI context session** represents a conversation thread with an AI assistant:
+The summary also lists:
 
-- Started when first MCP tool is called
-- Tracks all tool invocations
-- Stores query patterns and preferences
-- Persists across server restarts (stored in database)
+- **Next Priorities**: at most five `beklemede` tasks of `yuksek` priority
+- **Blockers**: at most five `beklemede` tasks that wait for a task that is not completed
+
+The data models are in the [API Reference](../../api/reference.md#ai-context).
 
 ---
 
-## MCP Tools
+## Using the Tool
 
-### gorev_set_active
-
-Set a task as the active task and automatically update its status.
-
-**Parameters**:
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `task_id` | string | ✅ | UUID of task to activate |
-
-**Behavior**:
-
-1. Validates task exists
-2. If task status is `pending`, changes to `in_progress`
-3. Sets as active task
-4. Adds to recent history
-5. Updates last accessed timestamp
-
-**Example**:
+### set_active: Starting Work on a Task
 
 ```json
 {
-  "name": "gorev_set_active",
+  "name": "gorev_context",
   "arguments": {
+    "action": "set_active",
     "task_id": "550e8400-e29b-41d4-a716-446655440000"
   }
 }
@@ -101,77 +109,49 @@ Set a task as the active task and automatically update its status.
 **Response**:
 
 ```text
-✓ Aktif görev ayarlandı: API authentication implementasyonu
-  Durum güncellendi: beklemede → devam_ediyor
+✓ active task set: 550e8400-e29b-41d4-a716-446655440000
 ```
 
-**AI Assistant Usage**:
+The answer names the ID only. Call `gorev_detay` for the description when you need it.
 
-```text
-User: "I'm going to work on the authentication task now"
-AI: [Calls gorev_set_active with task_id]
-     "Great! I've set the authentication task as active and moved it to in-progress.
-     What would you like to work on first?"
-```
-
-### gorev_get_active
-
-Retrieve the currently active task.
-
-**Parameters**: None
-
-**Example**:
+### get_active: The Task Being Worked On
 
 ```json
 {
-  "name": "gorev_get_active",
-  "arguments": {}
+  "name": "gorev_context",
+  "arguments": {
+    "action": "get_active"
+  }
 }
 ```
 
-**Response**:
+**Response** (with `GOREV_LANG=en`):
 
 ```markdown
-## Aktif Görev
+# Active Task: API authentication implementation
 
-**Görev:** API authentication implementasyonu
-**ID:** 550e8400-e29b-41d4-a716-446655440000
-**Durum:** devam_ediyor
-**Öncelik:** yuksek
-**Proje:** E-ticaret Sitesi
+- **ID:** 550e8400-e29b-41d4-a716-446655440000
+- **Status:** In Progress
+- **Priority:** High
+- **Project:** 6ba7b810-9dad-11d1-80b4-00c04fd430c8
 
-### Açıklama
-JWT tabanlı authentication sistemi kur. Refresh token desteği olmalı.
-
-### Yapılacaklar
-- [ ] JWT library entegrasyonu
-- [ ] User authentication endpoint
-- [ ] Token refresh mekanizması
-- [ ] Rate limiting
+## 📝 Description
+JWT based authentication with refresh tokens.
 ```
 
-**No Active Task**:
+**No active task**:
 
 ```text
-Henüz aktif görev ayarlanmamış.
+No active task currently
 ```
 
-### gorev_recent
-
-List recently accessed tasks.
-
-**Parameters**:
-
-| Parameter | Type | Required | Default | Description |
-|-----------|------|----------|---------|-------------|
-| `limit` | number | ❌ | 5 | Maximum number of tasks to return |
-
-**Example**:
+### recent: The Tasks Dealt With
 
 ```json
 {
-  "name": "gorev_recent",
+  "name": "gorev_context",
   "arguments": {
+    "action": "recent",
     "limit": 10
   }
 }
@@ -180,787 +160,214 @@ List recently accessed tasks.
 **Response**:
 
 ```markdown
-## Son Görüntülenen Görevler
+## 📋 Recent Tasks
 
-1. **API authentication implementasyonu** (devam_ediyor)
-   ID: 550e8400-e29b-41d4-a716-446655440000
-   Son Erişim: 2 dakika önce
+### 1. API authentication implementation (ID: 550e8400-e29b-41d4-a716-446655440000)
+- **ID:** 550e8400-e29b-41d4-a716-446655440000
+- **Status:** In Progress
+- **Priority:** High
+- **Project:** 6ba7b810-9dad-11d1-80b4-00c04fd430c8
 
-2. **Veritabanı şeması tasarımı** (tamamlandi)
-   ID: 7c9e6679-7425-40de-944b-e07fc1f90ae7
-   Son Erişim: 15 dakika önce
-
-3. **README dosyasını güncelle** (beklemede)
-   ID: 9f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c
-   Son Erişim: 1 saat önce
+### 2. Database schema design (ID: 7c9e6679-7425-40de-944b-e07fc1f90ae7)
+- **ID:** 7c9e6679-7425-40de-944b-e07fc1f90ae7
+- **Status:** Completed
+- **Priority:** Medium
+- **Project:** 6ba7b810-9dad-11d1-80b4-00c04fd430c8
 ```
 
-### gorev_context_summary
-
-Get a summary of the current AI session context.
-
-**Parameters**: None
-
-**Example**:
-
-```json
-{
-  "name": "gorev_context_summary",
-  "arguments": {}
-}
-```
-
-**Response**:
-
-```markdown
-## AI Oturum Özeti
-
-### Aktif Görev
-- **API authentication implementasyonu** (devam_ediyor)
-- Öncelik: yuksek
-- Proje: E-ticaret Sitesi
-
-### Oturum İstatistikleri
-- Toplam Sorgu: 42
-- Oluşturulan Görev: 8
-- Güncellenen Görev: 15
-- Son Aktivite: 2 dakika önce
-
-### Son İşlemler
-1. Görev durumu güncellendi: #550e8400 → devam_ediyor
-2. Yeni görev oluşturuldu: "README dosyasını güncelle"
-3. Görev detayı görüntülendi: #7c9e6679
-4. Görev arama yapıldı: "authentication"
-5. Aktif görev değiştirildi
-
-### Çalışma Alanı
-- Aktif Proje: E-ticaret Sitesi
-- Toplam Görev: 23 (8 beklemede, 12 devam ediyor, 3 tamamlandı)
-```
-
-### gorev_batch_update
-
-Update multiple tasks in a single operation.
-
-**Parameters**:
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `updates` | array | ✅ | List of task updates |
-
-**Update Object**:
-
-```typescript
-{
-  id: string,           // Task UUID
-  durum?: string,       // Status: beklemede, devam_ediyor, tamamlandi
-  oncelik?: string,     // Priority: dusuk, orta, yuksek
-  baslik?: string,      // Title
-  aciklama?: string     // Description
-}
-```
-
-**Example**:
-
-```json
-{
-  "name": "gorev_batch_update",
-  "arguments": {
-    "updates": [
-      {
-        "id": "550e8400-e29b-41d4-a716-446655440000",
-        "durum": "tamamlandi"
-      },
-      {
-        "id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-        "oncelik": "yuksek"
-      },
-      {
-        "id": "9f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c",
-        "durum": "devam_ediyor",
-        "baslik": "API documentation (updated)"
-      }
-    ]
-  }
-}
-```
-
-**Response**:
+**Nothing recent**:
 
 ```text
-✓ Toplu güncelleme tamamlandı:
-  - 3 görev başarıyla güncellendi
-  - 0 görev hata aldı
-
-Güncellenen Görevler:
-  1. 550e8400... → durum: tamamlandi
-  2. 7c9e6679... → oncelik: yuksek
-  3. 9f1a2b3c... → durum: devam_ediyor, baslik: API documentation (updated)
+ℹ️ No task was interacted with recently.
 ```
 
-### gorev_nlp_query
-
-Search and filter tasks using natural language queries.
-
-**Parameters**:
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `query` | string | ✅ | Natural language query |
-
-**Example Queries**:
+### summary: The Session at a Glance
 
 ```json
 {
-  "name": "gorev_nlp_query",
+  "name": "gorev_context",
   "arguments": {
-    "query": "show me all high priority bugs in production"
+    "action": "summary"
   }
 }
 ```
-
-```json
-{
-  "name": "gorev_nlp_query",
-  "arguments": {
-    "query": "tasks I worked on this week"
-  }
-}
-```
-
-```json
-{
-  "name": "gorev_nlp_query",
-  "arguments": {
-    "query": "overdue tasks in the backend project"
-  }
-}
-```
-
-**NLP Processing**:
-
-The system extracts intent from natural language:
-
-| Query | Extracted Filters |
-|-------|------------------|
-| "high priority bugs" | priority=yuksek, tags=bug |
-| "this week" | date_range=last_7_days |
-| "in production" | environment=production |
-| "backend project" | project_name="backend" |
-| "overdue" | due_date < today |
 
 **Response**:
 
 ```markdown
-## Arama Sonuçları: "high priority bugs in production"
+## 🤖 AI Session Summary
 
-**Bulunan:** 3 görev
+### 🎯 Active Task
+**API authentication implementation** (ID: 550e8400-e29b-41d4-a716-446655440000)
+- **Status:** In Progress | **Priority:** High
 
-1. 🐛 Login butonu çalışmıyor (yuksek öncelik)
-   Proje: E-ticaret Sitesi
-   Durum: devam_ediyor
-   Ortam: production
+### 📁 Working Project
+**E-commerce Site**
 
-2. 🐛 API timeout hatası (yuksek öncelik)
-   Proje: Backend API
-   Durum: beklemede
-   Ortam: production
+### 📊 Session Statistics
+**Created:** 0
+**Updated:** 3
+**Completed:** 0
 
-3. 🐛 Memory leak in server (yuksek öncelik)
-   Proje: Infrastructure
-   Durum: devam_ediyor
-   Ortam: production
+### 🔥 Next Priorities
+- **Session expires early** (ID: d7f4e8b9-2a1c-4f5e-9d3b-8c1a2e3f4d5b)
+
+### 🚫 Blockers
+- **Frontend login form** (ID: 9f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c) - waiting on 1 dependencies
 ```
+
+The sections `Working Project`, `Next Priorities` and `Blockers` are left out when they are empty; without
+an active task the first section says `None`.
 
 ---
 
-## AI Assistant Workflows
+## Workflows
 
-### Workflow 1: Starting Work
+### Starting Work
 
-**User**: "I'm going to work on the authentication feature"
+**User**: "I'm going to work on the authentication feature."
 
-**AI Assistant Actions**:
+**Assistant**:
 
-1. Search for tasks matching "authentication"
-2. If multiple matches, ask user to clarify
-3. Call `gorev_set_active` with selected task
-4. Provide task summary and next steps
+1. Finds the task: `gorev_search` with `mode=nlp` and `query="authentication"`.
+2. When several match, asks which one.
+3. Calls `gorev_context` with `action=set_active` and the ID of the task.
+4. Calls `gorev_detay` for the description and the subtasks, and names the next step.
 
-**Example Conversation**:
+The task is now `devam_ediyor`, and every later "what am I working on" has an answer.
 
-```text
-User: "I'm going to work on the authentication feature"
+### Coming Back
 
-AI: I found 2 tasks related to authentication:
-    1. API authentication implementasyonu (pending)
-    2. Frontend login form (in progress)
+**User**: "What was I doing?"
 
-    Which one would you like to work on?
+**Assistant**:
 
-User: "The first one"
+1. Calls `gorev_context` with `action=get_active`.
+2. Calls `gorev_context` with `action=recent` to show what else was touched.
+3. Names the active task and its status.
 
-AI: [Calls gorev_set_active with task #1]
+### Finishing
 
-    Great! I've set "API authentication implementasyonu" as your active task.
+**User**: "Mark the three tasks I did this morning as completed."
 
-    Here's what needs to be done:
-    - JWT library entegrasyonu
-    - User authentication endpoint
-    - Token refresh mekanizması
-    - Rate limiting
+**Assistant**:
 
-    Would you like to start with the JWT integration?
-```
+1. Finds them with `gorev_context` `action=recent` or `gorev_listele` with `status=devam_ediyor`.
+2. Calls `gorev_bulk` with `operation=transition` and `data={"status": "tamamlandi"}` for the IDs. A task
+   whose move the server does not allow is refused and the answer names it; `force` skips that check, and
+   `check_dependencies=true` refuses a move to `devam_ediyor` while the task waits for one that is not
+   completed.
+3. Sets the next task as active with `gorev_context` `action=set_active`, when the user names one.
 
-### Workflow 2: Context Switching
+The active task stays the one that was set last, even when it is completed: `get_active` shows it with its
+status `tamamlandi` until another one is set.
 
-**User**: "What am I working on?"
-
-**AI Assistant Actions**:
-
-1. Call `gorev_get_active`
-2. Display active task details
-3. Show progress and next steps
-
-**Example**:
-
-```text
-User: "What am I working on?"
-
-AI: [Calls gorev_get_active]
-
-    You're currently working on "API authentication implementasyonu" (high priority).
-
-    Status: In Progress
-    Project: E-ticaret Sitesi
-
-    Todo items:
-    ✓ JWT library entegrasyonu (completed)
-    → User authentication endpoint (next up)
-    ○ Token refresh mekanizması
-    ○ Rate limiting
-
-    You've been working on this for 45 minutes.
-```
-
-### Workflow 3: Bulk Status Update
-
-**User**: "Mark all completed tasks from yesterday as done and archive them"
-
-**AI Assistant Actions**:
-
-1. Query tasks from yesterday with status "in_progress"
-2. Call `gorev_batch_update` to set all as "completed"
-3. Optionally export to archive
-
-**Example**:
-
-```text
-User: "Mark all tasks I finished yesterday as completed"
-
-AI: [Queries recent tasks]
-
-    I found 5 tasks you worked on yesterday:
-    1. Database schema design
-    2. User model implementation
-    3. API endpoint testing
-    4. Code review for PR #42
-    5. Documentation update
-
-    Should I mark all of these as completed?
-
-User: "Yes"
-
-AI: [Calls gorev_batch_update with 5 task IDs]
-
-    ✓ Updated 5 tasks to completed status.
-
-    Great work! You completed 5 tasks yesterday.
-    Your completion rate this week is 85%.
-```
-
-### Workflow 4: Smart Suggestions
+### What Next
 
 **User**: "What should I work on next?"
 
-**AI Assistant Actions**:
+**Assistant**:
 
-1. Call `gorev_context_summary` for session overview
-2. Analyze recent history and priorities
-3. Suggest next task based on:
-   - High priority tasks
-   - Blocked tasks becoming unblocked
-   - Tasks in same project as active task
-   - User's work patterns
-
-**Example**:
-
-```text
-User: "What should I work on next?"
-
-AI: [Calls gorev_context_summary and analyzes]
-
-    Based on your recent work on authentication, I recommend:
-
-    1. 🔥 Token refresh mekanizması (high priority, same project)
-       This continues your authentication work and unblocks
-       the frontend team.
-
-    2. ⚡ API endpoint testing (medium priority, dependency resolved)
-       The database schema is done, so you can now test
-       the endpoints you created.
-
-    3. 📝 API documentation (medium priority, quick win)
-       Estimated 30 minutes to document the new auth endpoints.
-
-    Which one would you like to tackle?
-```
+1. Calls `gorev_context` with `action=summary` for the active task, the next priorities and the blockers.
+2. Calls `gorev_suggestions` for what the workspace suggests: a task at risk of missing its due date, the
+   next action to take, a task similar to the active one and a template that fits. `limit` caps the
+   number and `types` keeps only some kinds, for example `["deadline_risk", "next_action"]`.
+3. Proposes a task from both, and sets it as active when the user agrees.
 
 ---
 
-## Database Schema
+## Related Tools
 
-### AI Interactions Table
+The context is one part of what an assistant uses to keep its bearings. These tools work with it:
 
-```sql
-CREATE TABLE ai_interactions (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  session_id TEXT NOT NULL,           -- Session UUID
-  tool_name TEXT NOT NULL,             -- MCP tool invoked
-  arguments TEXT,                      -- JSON arguments
-  result TEXT,                         -- Tool result
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  duration_ms INTEGER                  -- Execution time
-);
-
-CREATE INDEX idx_ai_session ON ai_interactions(session_id);
-CREATE INDEX idx_ai_timestamp ON ai_interactions(created_at);
-```
-
-### AI Context Table
-
-```sql
-CREATE TABLE ai_context (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  session_id TEXT UNIQUE NOT NULL,
-  active_task_id TEXT,                 -- Current active task UUID
-  last_query TEXT,                     -- Last NLP query
-  preferences TEXT,                    -- JSON user preferences
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
-  FOREIGN KEY (active_task_id) REFERENCES gorevler(id)
-);
-```
-
-### Recent Tasks Tracking
-
-```sql
--- Stored in ai_interactions table as tool calls
--- Reconstructed from:
-SELECT DISTINCT
-  json_extract(arguments, '$.task_id') as task_id,
-  MAX(created_at) as last_accessed
-FROM ai_interactions
-WHERE tool_name IN (
-  'gorev_detay',
-  'gorev_set_active',
-  'gorev_guncelle'
-)
-GROUP BY task_id
-ORDER BY last_accessed DESC
-LIMIT 20;
-```
-
----
-
-## Advanced Usage
-
-### Session Management
-
-**Start New Session**:
-
-```json
-{
-  "name": "gorev_context_summary",
-  "arguments": {}
-}
-```
-
-Creates new session if none exists.
-
-**Continue Existing Session**:
-Sessions are automatically continued when you restart the MCP server. Session ID is stored in database and restored on startup.
-
-**Clear Session**:
-
-```bash
-# CLI (planned feature)
-gorev session clear
-```
-
-### Context Persistence
-
-**Automatic Persistence**:
-
-- Active task: Saved to database immediately
-- Recent history: Updated on every task access
-- Session preferences: Stored in JSON blob
-
-**Manual Export**:
-
-```bash
-gorev export --include-ai-context --output backup.json
-```
-
-**Import Context**:
-
-```bash
-gorev import --input backup.json --restore-ai-context
-```
-
-### Multi-User Context (Future)
-
-**User-Specific Context** (planned for v0.17.0):
-
-```json
-{
-  "name": "gorev_set_active",
-  "arguments": {
-    "task_id": "550e8400...",
-    "user_id": "john@example.com"
-  }
-}
-```
-
-Allows multiple users to have separate active tasks and context.
+- `gorev_detay`: shows a task in full and records the view; a `beklemede` task moves to `devam_ediyor`.
+- `gorev_listele`: the tasks of the active project, or of every project with `all_projects=true`; a
+  `beklemede` task stays `beklemede` there, nothing is recorded.
+- `gorev_search` in the `nlp` mode: finds a task from a sentence, for example "high priority bugs due
+  this week"; the search is recorded in the search history, not in the context.
+- `gorev_bulk`: changes many tasks at once; the `update` operation records a `bulk_operation`
+  interaction for each task.
+- `gorev_suggestions`: suggestions for what to do next, built from the tasks of the workspace and the
+  active task.
+- `gorev_ai`: calls a provider configured for the project. `decompose` proposes subtasks for the active
+  task, `estimate` estimates a task from its title. It needs a configuration; see the reference.
 
 ---
 
 ## Best Practices
 
-### 1. Use Active Task Consistently
+### Set the Active Task When Work Starts
 
-**Good Workflow**:
+A session that sets the active task at the start of each piece of work has an answer to "what am I
+working on" at every moment, and the recent tasks tell the story of the day. Setting a task is cheap and
+reversible: the next `set_active` replaces it.
 
-```text
-Morning:
-  - Review task list
-  - Set active task: "Implement user authentication"
-  - Work on task
-  - Complete or pause
-  - Set next active task
+### Do Not Set a Task Active to Look at It
 
-Evening:
-  - Review completed tasks
-  - Update statuses
-  - Clear active task if done for the day
-```
+`set_active` moves a `beklemede` task to `devam_ediyor`. To read a task without starting it, there is no
+way around it today: `gorev_detay` does the same. Move the task back with `gorev_guncelle`
+`{"status": "beklemede"}` when it was looked at by mistake.
 
-**Avoid**:
+### Use the Summary at the Turn of a Session
 
-- Setting multiple tasks as active
-- Forgetting to clear active task when switching
-- Not updating active task when context switching
+A summary at the start of a session names the active task, what is urgent and what is blocked in one
+call, which is less than the three or four calls it replaces.
 
-### 2. Leverage Recent History
+### Trust the Context Over the Conversation
 
-Use recent history for:
-
-- Quick access to recently viewed tasks
-- Understanding your work patterns
-- Resuming interrupted work
-- Context-aware AI suggestions
-
-**AI Prompt Examples**:
-
-```text
-"Show me what I worked on yesterday"
-"Continue where I left off"
-"What tasks did I touch this week?"
-```
-
-### 3. Batch Updates for Efficiency
-
-Instead of updating tasks one by one:
-
-**Inefficient**:
-
-```bash
-gorev task update --id task1 --status completed
-gorev task update --id task2 --status completed
-gorev task update --id task3 --status completed
-```
-
-**Efficient**:
-
-```json
-{
-  "name": "gorev_batch_update",
-  "arguments": {
-    "updates": [
-      {"id": "task1", "durum": "tamamlandi"},
-      {"id": "task2", "durum": "tamamlandi"},
-      {"id": "task3", "durum": "tamamlandi"}
-    ]
-  }
-}
-```
-
-### 4. Descriptive NLP Queries
-
-**Good Queries**:
-
-```text
-"Show me high priority bugs in production"
-"Tasks I worked on this week"
-"Overdue tasks in the backend project"
-"Features ready for testing"
-```
-
-**Vague Queries**:
-
-```text
-"Show tasks"
-"What's there?"
-"My stuff"
-```
-
-### 5. Regular Context Summaries
-
-Check context summary periodically:
-
-```text
-"What's my context summary?"
-"How many tasks did I complete today?"
-"What am I working on across all projects?"
-```
-
-Helps maintain awareness of overall progress and priorities.
+The context is the same for every assistant on the workspace and survives a restart. When the
+conversation and the context disagree about the active task, the context is right.
 
 ---
 
-## Integration Examples
+## How It Is Stored
 
-### Claude Desktop
+Two tables of the workspace hold the context; the structs are in the
+[API Reference](../../api/reference.md#ai-context):
 
-**Typical Workflow**:
+- `ai_context`: one row per workspace with the active task and the list of the recent task IDs.
+- `ai_interactions`: one row per interaction with the task, the action and the time.
 
-```text
-User: "Good morning! What should I work on today?"
-
-Claude: [Calls gorev_context_summary]
-         Good morning! Here's your task overview:
-
-         Active Task: None (you finished yesterday's task)
-
-         High Priority Tasks (3):
-         1. API authentication (backend project)
-         2. Login UI (frontend project)
-         3. Database optimization (infrastructure)
-
-         Based on your recent work on backend features,
-         I recommend starting with "API authentication".
-
-         Shall I set it as your active task?
-
-User: "Yes, let's do that"
-
-Claude: [Calls gorev_set_active]
-        ✓ Set "API authentication" as active task.
-
-        This task involves:
-        - JWT library integration
-        - User authentication endpoint
-        - Token refresh mechanism
-
-        Would you like to start with JWT integration?
-```
-
-### VS Code with Copilot
-
-**Code Context Integration**:
-
-```typescript
-// Copilot sees active task context
-// and provides relevant suggestions
-
-// Active Task: "API authentication implementasyonu"
-
-// User types: "Create auth middleware"
-// Copilot suggests:
-
-import jwt from 'jsonwebtoken';
-import { Request, Response, NextFunction } from 'express';
-
-export const authMiddleware = (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  const token = req.headers.authorization?.split(' ')[1];
-
-  if (!token) {
-    return res.status(401).json({ error: 'No token provided' });
-  }
-
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET!);
-    req.user = decoded;
-    next();
-  } catch (error) {
-    return res.status(401).json({ error: 'Invalid token' });
-  }
-};
-```
-
-### Cursor with Gorev
-
-**Task-Aware Code Generation**:
-
-```text
-User: "Generate the user authentication endpoint"
-
-Cursor: [Reads active task context from Gorev]
-
-        Based on your task "API authentication implementasyonu",
-        here's the authentication endpoint:
-
-[Generates code with JWT, refresh tokens, rate limiting]
-```
-
----
-
-## Performance
-
-### Benchmarks
-
-| Operation | Time | Notes |
-|-----------|------|-------|
-| `gorev_set_active` | 8ms | Includes status update |
-| `gorev_get_active` | 3ms | Cached in memory |
-| `gorev_recent` (5 tasks) | 12ms | Database query |
-| `gorev_context_summary` | 25ms | Multiple queries aggregated |
-| `gorev_batch_update` (10 tasks) | 45ms | Transaction-based |
-| `gorev_nlp_query` | 180ms | NLP processing + search |
-
-### Optimization
-
-**Caching Strategy**:
-
-- Active task: Cached in memory, invalidated on update
-- Recent history: Cached for 60 seconds
-- Context summary: Cached for 30 seconds
-
-**Database Optimization**:
-
-- Indexes on `session_id`, `task_id`, `created_at`
-- Vacuum database monthly
-- Archive old sessions (> 90 days)
+`gorev_export` writes the interactions of the exported tasks when `include_ai_context` is `true`, and
+`gorev_import` adds them to the tasks it creates. An interaction is kept for a task that exists already,
+so a file can be imported again.
 
 ---
 
 ## Troubleshooting
 
-### Issue: Active Task Not Updating Status
+### The Active Task Is Not What I Expected
 
-**Symptoms**:
+Another assistant on the same workspace set a different task: the context is shared. `recent` shows
+which tasks were touched and when.
 
-- Task set as active but status stays "pending"
+### `recent` Is Empty
 
-**Solutions**:
+No task was viewed or set active in this workspace yet. `gorev_detay` on a task fills it.
 
-```bash
-# Check task current status
-gorev task show --id 550e8400...
+### A Task Moved to `devam_ediyor` on Its Own
 
-# Manually update if stuck
-gorev task update --id 550e8400... --status in_progress
+It was viewed or set active while `beklemede`. Move it back with `gorev_guncelle` when that was not
+wanted.
 
-# Verify active task
-gorev context active
-```
+### Checking Without an Assistant
 
-### Issue: Recent History Empty
-
-**Symptoms**:
-
-- `gorev_recent` returns no tasks
-
-**Solutions**:
+The command line calls the same tool:
 
 ```bash
-# Verify AI interactions are being logged
-sqlite3 .gorev/gorev.db "SELECT COUNT(*) FROM ai_interactions;"
-
-# Check table exists
-sqlite3 .gorev/gorev.db ".schema ai_interactions"
-
-# Rebuild history by viewing tasks
-gorev task list
-gorev task show --id <task-id>
+gorev mcp call gorev_context action=get_active
+gorev mcp call gorev_context action=recent limit=3
 ```
-
-### Issue: NLP Query Returns Unexpected Results
-
-**Symptoms**:
-
-- Query like "high priority bugs" returns unrelated tasks
-
-**Solutions**:
-
-- Use more specific queries: "high priority bugs tagged with 'security'"
-- Check tag spelling and priority values
-- Fall back to manual filters if NLP fails
-
----
-
-## API Reference
-
-### Context Endpoints
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/context/active` | GET | Get active task |
-| `/api/context/active` | POST | Set active task |
-| `/api/context/recent` | GET | List recent tasks |
-| `/api/context/summary` | GET | Get session summary |
-| `/api/context/batch-update` | POST | Batch update tasks |
-| `/api/context/nlp-query` | POST | Natural language search |
-
-**Example**:
-
-```bash
-curl -X POST http://localhost:5082/api/context/active \
-  -H "Content-Type: application/json" \
-  -H "X-Workspace-Id: 4a5d7c9b" \
-  -d '{"taskId": "550e8400-e29b-41d4-a716-446655440000"}'
-```
-
----
-
-## Future Enhancements
-
-### Planned Features (v0.17.0+)
-
-- [ ] **Multi-User Context**: Per-user active tasks and history
-- [ ] **Context Templates**: Predefined context patterns for workflows
-- [ ] **AI Learning**: ML-based task suggestions
-- [ ] **Voice Commands**: "Alexa, what's my active task?"
-- [ ] **Calendar Integration**: Sync with Google Calendar/Outlook
-- [ ] **Pomodoro Timer**: Time tracking for active task
-- [ ] **Context Switching Costs**: Measure productivity impact
-- [ ] **Team Context**: See what teammates are working on
 
 ---
 
 ## Additional Resources
 
-- **MCP Tools Reference**: [MCP Tools Guide](../../legacy/tr/mcp-araclari.md)
+- **MCP Tools Reference**: [MCP Tools Reference](../../api/MCP_TOOLS_REFERENCE.md)
+- **API Reference**: [API Reference](../../api/reference.md), the data models of the context
 - **Template System**: [Template Guide](template-system.md)
 - **Web UI Guide**: [Web UI Documentation](web-ui.md)
-- **GitHub Issues**: https://github.com/msenol/gorev/issues
+- **GitHub Issues**: <https://github.com/msenol/gorev/issues>
 
 ---
 

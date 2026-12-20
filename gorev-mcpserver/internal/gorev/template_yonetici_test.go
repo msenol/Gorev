@@ -3,9 +3,12 @@ package gorev
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/i18n"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -35,14 +38,17 @@ func TestTemplateOperationsSimple(t *testing.T) {
 		}
 
 		_, err = veriYonetici.TemplatedenGorevOlustur(context.Background(), bugTemplate.ID, degerler)
-		assert.Error(t, err)
-		// Check for i18n key (translation may not be loaded in test environment)
-		errMsg := err.Error()
-		if !strings.Contains(errMsg, "requiredFieldMissing") && !strings.Contains(errMsg, "zorunlu alan eksik") {
-			t.Logf("Got validation error: %s", errMsg)
-		} else {
-			t.Log("Required field validation working correctly")
+		require.Error(t, err)
+		// Every required field which is missing is named
+		var eksik *TemplateValuesError
+		require.ErrorAs(t, err, &eksik)
+		var zorunlu []string
+		for _, alan := range bugTemplate.Fields {
+			if alan.Required {
+				zorunlu = append(zorunlu, alan.Name)
+			}
 		}
+		assert.Equal(t, zorunlu, eksik.MissingFields)
 	})
 
 	t.Run("Non-existent Template", func(t *testing.T) {
@@ -153,4 +159,184 @@ func TestTemplateWithoutFieldsHasAnEmptyList(t *testing.T) {
 	require.NoError(t, vy.db.QueryRow(`SELECT fields, sample_values FROM gorev_templateleri WHERE id = ?`, created.ID).Scan(&fields, &sampleValues))
 	assert.Equal(t, "[]", fields)
 	assert.Equal(t, "{}", sampleValues)
+}
+
+// TestTemplateValuesGoInPlaceOnce checks that a value which holds the placeholder of
+// another field is written as it is, whatever order the fields come in: the values go
+// in place of the placeholders in one pass
+func TestTemplateValuesGoInPlaceOnce(t *testing.T) {
+	_ = i18n.Initialize()
+	ctx := context.Background()
+	vy := openFileVeriYonetici(t)
+	// A task from a template goes to the active project
+	proje, err := vy.ProjeOlustur(ctx, "Templates", "")
+	require.NoError(t, err)
+	require.NoError(t, vy.AktifProjeAyarla(ctx, proje.ID))
+
+	template := &GorevTemplate{
+		ID:                  "two-fields",
+		Name:                "Two fields",
+		Alias:               "two-fields",
+		Active:              true,
+		DefaultTitle:        "{{title}}",
+		DescriptionTemplate: "Title: {{title}}\nNotes: {{notes}}",
+		Fields: []TemplateAlan{
+			{Name: "title", Type: "text", Required: true},
+			{Name: "notes", Type: "text", Required: true},
+		},
+	}
+	require.NoError(t, vy.TemplateOlustur(ctx, template))
+
+	// The order of a map changes from one pass to the next: fifty tasks give both
+	// orders of the two fields
+	for i := 0; i < 50; i++ {
+		gorev, err := vy.TemplatedenGorevOlustur(ctx, template.ID, map[string]string{
+			"title": "A title",
+			"notes": "The title field is written {{title}} in the template",
+		})
+		require.NoError(t, err)
+		assert.Equal(t, "A title", gorev.Title)
+		assert.Equal(t, "Title: A title\nNotes: The title field is written {{title}} in the template", gorev.Description,
+			"the values go in place once, pass %d", i)
+	}
+}
+
+// TestTheFieldsOfATemplateKeepTheirRules checks that the rules of the fields of a
+// template hold in the data layer, for a tool of the MCP server and for a route of the
+// REST API alike: a required field is given and not blank, and the fields which are
+// missing are reported together; a select field takes one of its options and a date field
+// a date; a task takes one of the three priorities; and a field which is not required
+// takes its default. A value which breaks a rule is the mistake of the caller: nothing is
+// stored, and the values the caller gave are left as they are
+func TestTheFieldsOfATemplateKeepTheirRules(t *testing.T) {
+	_ = i18n.Initialize()
+	require.NoError(t, i18n.SetLanguage("en"))
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
+
+	ctx := context.Background()
+	vy := openFileVeriYonetici(t)
+	proje, err := vy.ProjeOlustur(ctx, "Templates", "")
+	require.NoError(t, err)
+	require.NoError(t, vy.AktifProjeAyarla(ctx, proje.ID))
+
+	template := &GorevTemplate{
+		ID:                  "with-rules",
+		Name:                "With rules",
+		Alias:               "with-rules",
+		Active:              true,
+		DefaultTitle:        "{{title}} [{{kind}}]",
+		DescriptionTemplate: "{{title}}: {{notes}}",
+		Fields: []TemplateAlan{
+			{Name: "title", Type: "text", Required: true},
+			{Name: "notes", Type: "text", Required: true},
+			{Name: "kind", Type: "select", Default: "first", Options: []string{"first", "second"}},
+			{Name: "day", Type: "date"},
+		},
+	}
+	require.NoError(t, vy.TemplateOlustur(ctx, template))
+
+	// The answer to every field given as it should be
+	tam := map[string]string{"title": "T", "notes": "N", "kind": "second", "due_date": "2026-12-31", "priority": "yuksek"}
+	eksikler := func(alanlar ...string) *TemplateValuesError {
+		return &TemplateValuesError{
+			Message:       "required fields missing: " + strings.Join(alanlar, ", "),
+			MissingFields: alanlar,
+		}
+	}
+	// The message of a date in another form names the date and the form
+	tarihHatasi := func(deger string) error {
+		_, err := time.Parse(constants.DateFormatISO, deger)
+		return invalidInput(ctx, "error.invalidDateFormat", map[string]interface{}{"Error": err})
+	}
+	tests := []struct {
+		name     string
+		degerler map[string]string
+		wantErr  error
+		// What the task takes when the values follow the rules
+		wantTitle   string
+		wantOncelik string
+		wantTarih   string
+	}{
+		{
+			name:        "every field is given",
+			degerler:    tam,
+			wantTitle:   "T [second]",
+			wantOncelik: constants.PriorityHigh,
+			wantTarih:   "2026-12-31",
+		},
+		{
+			name:        "a field which is not required takes its default",
+			degerler:    map[string]string{"title": "T", "notes": "N"},
+			wantTitle:   "T [first]",
+			wantOncelik: constants.PriorityMedium,
+		},
+		{
+			name:    "no values at all",
+			wantErr: eksikler("title", "notes"),
+		},
+		{
+			name:     "a required field which is blank",
+			degerler: map[string]string{"title": "  ", "notes": "N"},
+			wantErr:  eksikler("title"),
+		},
+		{
+			name:     "a select value outside the options of its field",
+			degerler: map[string]string{"title": "T", "notes": "N", "kind": "third"},
+			wantErr:  &TemplateValuesError{Message: "invalid value for field 'kind': 'third'. Valid values: first, second"},
+		},
+		{
+			name:     "a date field in another form",
+			degerler: map[string]string{"title": "T", "notes": "N", "day": "tomorrow"},
+			wantErr:  tarihHatasi("tomorrow"),
+		},
+		{
+			name:     "a due date in another form",
+			degerler: map[string]string{"title": "T", "notes": "N", "due_date": "31.12.2026"},
+			wantErr:  tarihHatasi("31.12.2026"),
+		},
+		{
+			name:     "a priority no task can have",
+			degerler: map[string]string{"title": "T", "notes": "N", "priority": "urgent"},
+			wantErr: &TemplateValuesError{
+				Message: i18n.TWithLang("en", "error.invalidPriority", map[string]interface{}{"Priority": "urgent", "ValidPriorities": "dusuk, orta, yuksek"}),
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gorevler, err := vy.GorevleriGetir(ctx, "", "", "")
+			require.NoError(t, err)
+			before := len(gorevler)
+
+			kopya := maps.Clone(tt.degerler)
+			task, err := vy.TemplatedenGorevOlustur(ctx, "with-rules", tt.degerler)
+
+			if tt.wantErr != nil {
+				require.EqualError(t, err, tt.wantErr.Error())
+				assert.True(t, IsInvalidInput(err), "the mistake is the caller's")
+			} else {
+				require.NoError(t, err)
+				assert.Equal(t, tt.wantTitle, task.Title)
+				assert.Equal(t, tt.wantOncelik, task.Priority)
+				if tt.wantTarih == "" {
+					assert.Nil(t, task.DueDate)
+				} else {
+					require.NotNil(t, task.DueDate)
+					assert.Equal(t, tt.wantTarih, task.DueDate.Format(constants.DateFormatISO))
+				}
+			}
+
+			// Only a task which follows the rules is stored
+			gorevler, err = vy.GorevleriGetir(ctx, "", "", "")
+			require.NoError(t, err)
+			eklenen := 0
+			if tt.wantErr == nil {
+				eklenen = 1
+			}
+			assert.Len(t, gorevler, before+eklenen)
+
+			// The values the caller gave are its own: the defaults go into a copy
+			assert.Equal(t, kopya, tt.degerler)
+		})
+	}
 }

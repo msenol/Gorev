@@ -11,6 +11,7 @@
  */
 
 import { test, expect, type APIRequestContext } from '@playwright/test';
+import { requiredFieldValues } from '../fixtures/test-workspace';
 
 // Test configuration
 const API_URL = process.env.API_URL || 'http://localhost:5082';
@@ -50,12 +51,7 @@ async function createTaskFromTemplate(
   expect(templates.length).toBeGreaterThan(0);
   const template = templates[0];
 
-  const values: Record<string, string> = {};
-  for (const field of template.fields) {
-    if (field.required) {
-      values[field.name] = uniqueName(field.name);
-    }
-  }
+  const values = requiredFieldValues(template, uniqueName);
 
   const response = await request.post(`${API_URL}/api/v1/tasks/from-template`, {
     data: { template_id: template.id, values, ...fields },
