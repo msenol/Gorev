@@ -1292,6 +1292,8 @@ func TestAnInteractionCountsInTheSummaryOfTheSession(t *testing.T) {
 		{name: "a task edited", action: constants.InteractionUpdated, context: "{}", want: oturumGuncelledi},
 		{name: "a task completed", action: constants.InteractionCompleted, want: oturumTamamladi},
 		{name: "a batch update", action: topluGuncelleme, context: "{}", want: oturumGuncelledi},
+		{name: "a batch update which completes the tasks", action: topluGuncelleme, context: `{"status":"tamamlandi","priority":"yuksek"}`, want: oturumTamamladi},
+		{name: "a batch update whose record cannot be read", action: topluGuncelleme, context: "not json", want: oturumGuncelledi},
 		{name: "a tag operation in bulk", action: topluEtiketIslemi, context: "{}", want: oturumGuncelledi},
 		{name: "a deletion in bulk", action: topluSilme, context: "{}", want: oturumDegisikligiYok},
 		{name: "a move back to pending in bulk", action: topluDurumDegisimi, context: `{"new_status":"beklemede","old_status":"devam_ediyor"}`, want: oturumGuncelledi},

@@ -1782,10 +1782,17 @@ func (h *Handlers) GorevUstDegistir(params map[string]interface{}) (*mcp.CallToo
 
 	newParentID, _ := params[constants.ParamNewParentID].(string)
 
-	err := h.isYonetici.GorevUstDegistir(ctx, taskID, newParentID)
+	// The task is named as every tool names one, by a full or a short ID, and the record
+	// of the move holds its full ID
+	tamID, err := h.isYonetici.VeriYonetici().GorevTamIDGetir(ctx, taskID)
 	if err != nil {
+		return islemHatasi(lang, "fetch", "task", err), nil
+	}
+
+	if err := h.isYonetici.GorevUstDegistir(ctx, taskID, newParentID); err != nil {
 		return islemHatasi(lang, "update", "task", err), nil
 	}
+	h.etkilesimKaydet(ctx, tamID, constants.InteractionUpdated)
 
 	if newParentID == "" {
 		return mcp.NewToolResultText(i18n.T("success.taskMovedToRoot")), nil

@@ -301,19 +301,27 @@ func (i *AIInteraction) oturumEylemi() oturumEylemi {
 		return oturumOlusturdu
 	case constants.InteractionCompleted:
 		return oturumTamamladi
-	case constants.InteractionUpdated, topluGuncelleme, topluEtiketIslemi:
+	case constants.InteractionUpdated, topluEtiketIslemi:
 		return oturumGuncelledi
-	case topluDurumDegisimi:
-		// The record holds the status the tasks moved to
-		var degisim struct {
-			NewStatus string `json:"new_status"`
-		}
-		if json.Unmarshal([]byte(i.Context), &degisim) == nil && degisim.NewStatus == constants.TaskStatusCompleted {
+	case topluGuncelleme, topluDurumDegisimi:
+		// The record of either names the status the tasks moved to
+		if topluTamamladi(i.Context) {
 			return oturumTamamladi
 		}
 		return oturumGuncelledi
 	}
 	return oturumDegisikligiYok
+}
+
+// topluTamamladi says whether a record of the batch processor names the status completed
+// under the key of its operation: the tasks were updated to it, or moved to it
+func topluTamamladi(kayit string) bool {
+	var degisim struct {
+		Status    string `json:"status"`
+		NewStatus string `json:"new_status"`
+	}
+	return json.Unmarshal([]byte(kayit), &degisim) == nil &&
+		(degisim.Status == constants.TaskStatusCompleted || degisim.NewStatus == constants.TaskStatusCompleted)
 }
 
 // Helper functions

@@ -564,15 +564,17 @@ func TestTheSummaryOfTheSessionCountsWhatTheToolsDid(t *testing.T) {
 	h := schemaEnvironment(t).Handlers
 
 	first := featureTask(t, h, featureTaskSpec{title: "First"})
-	featureTask(t, h, featureTaskSpec{title: "Second"})
+	second := featureTask(t, h, featureTaskSpec{title: "Second"})
 	answersText(t, h.GorevDuzenle, map[string]interface{}{"id": first, "priority": constants.PriorityHigh})
 	answersText(t, h.GorevGuncelle, map[string]interface{}{"id": first, "status": constants.TaskStatusCompleted})
+	// A task moved under another one is updated too
+	answersText(t, h.GorevHierarchy, map[string]interface{}{"action": "change_parent", "task_id": second, "parent_id": first})
 	// A view of a task which moves nowhere counts in none of the three
 	answersText(t, h.GorevDetay, map[string]interface{}{"id": first})
 
 	summary := answersText(t, h.GorevContextSummary, map[string]interface{}{"action": "summary"})
 	stats := bolumOf(summary, i18n.TWithLang("en", "messages.contextSessionStats", nil))
 	assert.Contains(t, stats, "**Created:** 2")
-	assert.Contains(t, stats, "**Updated:** 1")
+	assert.Contains(t, stats, "**Updated:** 2")
 	assert.Contains(t, stats, "**Completed:** 1")
 }
