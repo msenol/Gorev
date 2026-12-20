@@ -256,6 +256,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   API requires since the rules of the fields of a template hold in the data layer
 - The tests of the migrations and of the links share their setup, and the end-to-end tests share
   the values they give to the required fields of a template
+- The Go check of GitHub Actions builds the Web UI before it lints and tests, with
+  golangci-lint 2: it could not compile `cmd/gorev` on a fresh checkout, and ran version 1
+  of the linter against a configuration written for version 2. The version check reads a
+  Makefile with CRLF line endings, and the report of the documentation check is an
+  artifact, in place of a comment the job could not write
 
 ## [v0.18.0] - 2026-12-18
 
