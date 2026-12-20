@@ -626,6 +626,38 @@ func TestFileWatcher_UpdateTaskOnFileChange(t *testing.T) {
 	}
 }
 
+// TestFileWatcher_AFileChangeStartsATaskOnlyWhenNothingHoldsItBack checks that a change
+// of a watched file starts a task which is pending, and leaves it pending while it waits
+// for a task that is not completed: the rule of a change of status holds for an automatic
+// start
+func TestFileWatcher_AFileChangeStartsATaskOnlyWhenNothingHoldsItBack(t *testing.T) {
+	vy := NewMockVeriYonetici()
+	fw, err := NewFileWatcher(vy, DefaultFileWatcherConfig())
+	if err != nil {
+		t.Fatalf("Failed to create FileWatcher: %v", err)
+	}
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
+
+	first := &Gorev{ID: "first", Title: "First", Status: constants.TaskStatusPending, Priority: constants.PriorityMedium}
+	blocked := &Gorev{ID: "blocked", Title: "Waits for the first", Status: constants.TaskStatusPending, Priority: constants.PriorityMedium}
+	free := &Gorev{ID: "free", Title: "Waits for nothing", Status: constants.TaskStatusPending, Priority: constants.PriorityMedium}
+	for _, task := range []*Gorev{first, blocked, free} {
+		vy.gorevler[task.ID] = task
+	}
+	vy.baglantilar = append(vy.baglantilar, &Baglanti{
+		ID: "link", SourceID: first.ID, TargetID: blocked.ID, ConnectionType: constants.DependencyTypeDependsOn,
+	})
+
+	// A change of a file watched for a task which waits is no error: the task stays pending
+	change := FileChangeEvent{Path: "/path/to/file.go", Operation: "write", Timestamp: time.Now()}
+	require.NoError(t, fw.updateTaskOnFileChange(context.Background(), blocked.ID, change))
+	require.Equal(t, constants.TaskStatusPending, vy.gorevler[blocked.ID].Status)
+
+	// A task with nothing holding it back starts
+	require.NoError(t, fw.updateTaskOnFileChange(context.Background(), free.ID, change))
+	require.Equal(t, constants.TaskStatusInProgress, vy.gorevler[free.ID].Status)
+}
+
 // TestStopAndClose tests cleanup functionality
 func TestFileWatcher_StopAndClose(t *testing.T) {
 	vy := NewMockVeriYonetici()

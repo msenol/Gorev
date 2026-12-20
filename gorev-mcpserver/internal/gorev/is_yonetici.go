@@ -122,7 +122,7 @@ func (iy *IsYonetici) GorevGuncelle(ctx context.Context, gorev *Gorev, params ma
 		if err := durumHatasi(ctx, durumStr); err != nil {
 			return err
 		}
-		if err := iy.durumGecisiniKontrolEt(ctx, gorev, durumStr); err != nil {
+		if err := durumGecisiniKontrolEt(ctx, iy.veriYonetici, gorev, durumStr); err != nil {
 			return err
 		}
 	}
@@ -143,23 +143,26 @@ func (iy *IsYonetici) GorevDurumGuncelle(ctx context.Context, id, durum string) 
 
 // durumGecisiniKontrolEt reports the mistake of the caller when a task cannot move to the
 // status: a task which waits for a task that is not completed does not start, and a task
-// with a subtask that is not completed does not complete
-func (iy *IsYonetici) durumGecisiniKontrolEt(ctx context.Context, gorev *Gorev, durum string) error {
+// with a subtask that is not completed does not complete. It is the rule of a change of a
+// status which a tool of the MCP server writes, a route of the REST API, an operation on
+// many tasks, a query of natural language or an automatic start. Two writers stand apart
+// by design: the transition of many tasks checks the links only when it is asked to, and
+// an import restores the statuses of its file
+func durumGecisiniKontrolEt(ctx context.Context, vy VeriYoneticiInterface, gorev *Gorev, durum string) error {
 	// Eğer görev "devam_ediyor" durumuna geçiyorsa, bağımlılıkları kontrol et
 	if durum == constants.TaskStatusInProgress && gorev.Status == constants.TaskStatusPending {
-		baslayabilir, tamamlanmamislar, err := iy.GorevBagimliMi(ctx, gorev.ID)
+		bekleyenler, err := tamamlanmamisBekleyenler(ctx, vy, gorev.ID)
 		if err != nil {
 			return errors.New(i18n.TCheckFailed(i18n.FromContext(ctx), "dependency", err))
 		}
-
-		if !baslayabilir {
-			return invalidInput(ctx, "error.taskCannotStartDependencies", map[string]interface{}{"Dependencies": tamamlanmamislar})
+		if len(bekleyenler) > 0 {
+			return invalidInput(ctx, "error.taskCannotStartDependencies", map[string]interface{}{"Dependencies": basliklar(bekleyenler)})
 		}
 	}
 
 	// Eğer görev "tamamlandi" durumuna geçiyorsa, tüm alt görevlerin tamamlandığını kontrol et
 	if durum == constants.TaskStatusCompleted && gorev.Status != constants.TaskStatusCompleted {
-		altGorevler, err := iy.veriYonetici.AltGorevleriGetir(ctx, gorev.ID)
+		altGorevler, err := vy.AltGorevleriGetir(ctx, gorev.ID)
 		if err != nil {
 			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.subtasksCheckFailed", map[string]interface{}{"Error": err}))
 		}
@@ -172,6 +175,27 @@ func (iy *IsYonetici) durumGecisiniKontrolEt(ctx context.Context, gorev *Gorev, 
 	}
 
 	return nil
+}
+
+// otomatikBaslat moves a task which is pending to in progress, unless the rule of a change
+// of status holds it back. Nothing answers an automatic start, so a task which waits for a
+// task that is not completed is left as it is. The second value says whether the task
+// started; an error says that its links could not be read, or that it could not be written
+func otomatikBaslat(ctx context.Context, vy VeriYoneticiInterface, gorev *Gorev) (bool, error) {
+	if gorev.Status != constants.TaskStatusPending {
+		return false, nil
+	}
+	if err := durumGecisiniKontrolEt(ctx, vy, gorev, constants.TaskStatusInProgress); err != nil {
+		if IsInvalidInput(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	if err := vy.GorevGuncelle(ctx, gorev.ID, map[string]interface{}{"status": constants.TaskStatusInProgress}); err != nil {
+		return false, err
+	}
+	gorev.Status = constants.TaskStatusInProgress
+	return true, nil
 }
 
 func (iy *IsYonetici) ProjeOlustur(ctx context.Context, isim, tanim string) (*Proje, error) {
@@ -497,17 +521,24 @@ func (iy *IsYonetici) GorevBagimliMi(ctx context.Context, gorevID string) (bool,
 		return false, nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.dependencyFetchFailed", map[string]interface{}{"Error": err}))
 	}
 
-	var tamamlanmamisBagimliliklar []string
-	for _, bekleyen := range bekleyenler {
-		tamamlanmamisBagimliliklar = append(tamamlanmamisBagimliliklar, bekleyen.Title)
-	}
-
+	tamamlanmamisBagimliliklar := basliklar(bekleyenler)
 	return len(tamamlanmamisBagimliliklar) == 0, tamamlanmamisBagimliliklar, nil
 }
 
+// basliklar lists the titles of tasks, for the message which names the tasks a task
+// waits for
+func basliklar(gorevler []*Gorev) []string {
+	var liste []string
+	for _, gorev := range gorevler {
+		liste = append(liste, gorev.Title)
+	}
+	return liste
+}
+
 // tamamlanmamisBekleyenler lists the tasks a task waits for which are not completed. An
-// empty list means that nothing holds the task back from starting: it is the rule of a
-// change of status, wherever a status is written
+// empty list means that nothing holds the task back from starting. durumGecisiniKontrolEt
+// reads it for every start; the change of many tasks reads it when it is asked to check
+// the links
 func tamamlanmamisBekleyenler(ctx context.Context, vy VeriYoneticiInterface, taskID string) ([]*Gorev, error) {
 	baglilar, err := vy.GorevBagimlilikGetir(ctx, taskID)
 	if err != nil {

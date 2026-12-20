@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/fsnotify/fsnotify"
-	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/i18n"
 )
 
@@ -371,21 +370,15 @@ func (fw *FileWatcher) updateTaskOnFileChange(ctx context.Context, taskID string
 		log.Printf("Failed to record AI interaction for task %s: %v", taskID, err)
 	}
 
-	// Auto-update task status if configured
-	if fw.config.AutoUpdateStatus && gorev.Status == constants.TaskStatusPending {
-		// Transition to in-progress when files are modified
-		if event.Operation == "write" || event.Operation == "create" {
-			gorev.Status = constants.TaskStatusInProgress
-			gorev.UpdatedAt = time.Now()
-
-			// Update task status using interface-compatible parameters
-			updateParams := map[string]interface{}{
-				"status": constants.TaskStatusInProgress,
-			}
-			if err := fw.veriYonetici.GorevGuncelle(ctx, taskID, updateParams); err != nil {
-				return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.statusUpdateFailed", map[string]interface{}{"Error": err}))
-			}
-
+	// Auto-update task status if configured. The rule of a change of status holds for an
+	// automatic start too: a task which waits for a task that is not completed is left
+	// pending, and the change of the file is recorded above either way
+	if fw.config.AutoUpdateStatus && (event.Operation == "write" || event.Operation == "create") {
+		basladi, err := otomatikBaslat(ctx, fw.veriYonetici, gorev)
+		if err != nil {
+			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.statusUpdateFailed", map[string]interface{}{"Error": err}))
+		}
+		if basladi {
 			log.Printf("Auto-transitioned task %s to in-progress due to file changes", taskID)
 		}
 	}

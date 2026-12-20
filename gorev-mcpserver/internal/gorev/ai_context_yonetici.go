@@ -249,22 +249,14 @@ func (acy *AIContextYonetici) RecordTaskView(ctx context.Context, taskID string)
 // a change of status holds when a task is viewed or made the active one, as it holds for
 // a tool which changes the status
 func (acy *AIContextYonetici) beklemedeOlanGoreviBaslat(ctx context.Context, gorev *Gorev) error {
-	if gorev.Status != constants.TaskStatusPending {
-		return nil
-	}
-
-	bekleyenler, err := tamamlanmamisBekleyenler(ctx, acy.veriYonetici, gorev.ID)
+	basladi, err := otomatikBaslat(ctx, acy.veriYonetici, gorev)
 	if err != nil {
-		return errors.New(i18n.TCheckFailed(i18n.FromContext(ctx), "dependency", err))
-	}
-	if len(bekleyenler) > 0 {
-		return nil
-	}
-
-	gorev.Status = constants.TaskStatusInProgress
-	if err := acy.veriYonetici.GorevGuncelle(ctx, gorev.ID, map[string]interface{}{"status": constants.TaskStatusInProgress}); err != nil {
 		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.autoStatusUpdateFailed", map[string]interface{}{"Error": err}))
 	}
+	if !basladi {
+		return nil
+	}
+
 	// Record the state change
 	return acy.recordInteraction(ctx, gorev.ID, constants.InteractionUpdated, map[string]interface{}{
 		"auto_state_change": true,
@@ -455,6 +447,11 @@ func (acy *AIContextYonetici) BatchUpdate(ctx context.Context, updates []BatchUp
 					TaskID: update.ID,
 					Error:  i18n.TWithLang(i18n.FromContext(ctx), "error.invalidStatusBatch", map[string]interface{}{"Status": durum}),
 				})
+				continue
+			}
+			// The rules of a change of status hold for a task among many, as for one
+			if err := durumGecisiniKontrolEt(ctx, acy.veriYonetici, gorev, durum); err != nil {
+				result.Failed = append(result.Failed, BatchUpdateError{TaskID: gorev.ID, Error: err.Error()})
 				continue
 			}
 			updateFields["status"] = durum

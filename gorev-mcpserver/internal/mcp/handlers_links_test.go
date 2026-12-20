@@ -52,6 +52,14 @@ func setupLinksHandlers(t *testing.T) (*testinghelpers.SayanVeriYonetici, *gorev
 	return sayan, iy, sekil, handlers
 }
 
+// gorevDurumu reads the status a task has in the workspace
+func gorevDurumu(t *testing.T, vy gorev.VeriYoneticiInterface, ctx context.Context, id string) string {
+	t.Helper()
+	task, err := vy.GorevGetir(ctx, id)
+	require.NoError(t, err)
+	return task.Status
+}
+
 // TestGorevDetayListsTheLinksOfATaskWithTheirTasks checks the listing under the
 // dependencies header of gorev_detay: the tasks this one waits for, the tasks waiting
 // for it and the related tasks, and a task that is gone not listed. The links are read
@@ -116,11 +124,7 @@ func TestGorevDetayStartsAPendingTaskOnlyWhenNothingHoldsItBack(t *testing.T) {
 	sayan, iy, sekil, handlers := setupLinksHandlers(t)
 
 	ctx := context.Background()
-	durumu := func(id string) string {
-		task, err := sayan.GorevGetir(ctx, id)
-		require.NoError(t, err)
-		return task.Status
-	}
+	durumu := func(id string) string { return gorevDurumu(t, sayan, ctx, id) }
 	goruntule := func(id string) {
 		result, err := handlers.GorevDetay(map[string]interface{}{"id": id})
 		require.NoError(t, err)
@@ -139,4 +143,57 @@ func TestGorevDetayStartsAPendingTaskOnlyWhenNothingHoldsItBack(t *testing.T) {
 	require.NoError(t, iy.GorevDurumGuncelle(ctx, sekil.Onceki.ID, constants.TaskStatusCompleted))
 	goruntule(sekil.Orta.ID)
 	assert.Equal(t, constants.TaskStatusInProgress, durumu(sekil.Orta.ID))
+}
+
+// TestGorevBulkUpdateTakesTheRulesOfAChangeOfStatus checks the update operation of
+// gorev_bulk over a workspace database: a task with nothing holding it back starts and
+// completes, and a task which waits for a task that is not completed, or which has a
+// subtask that is not completed, stays as it was and is among the failed updates with the
+// reason of the rule, by its full ID
+func TestGorevBulkUpdateTakesTheRulesOfAChangeOfStatus(t *testing.T) {
+	sayan, iy, sekil, handlers := setupLinksHandlers(t)
+
+	ctx := context.Background()
+	// Son has a subtask which is not completed
+	_, err := iy.AltGorevOlustur(ctx, sekil.Son.ID, "Subtask", "", "", "", nil)
+	require.NoError(t, err)
+
+	guncelle := func(durum string, ids ...string) string {
+		liste := make([]interface{}, 0, len(ids))
+		for _, id := range ids {
+			liste = append(liste, id)
+		}
+		result, err := handlers.GorevBulk(map[string]interface{}{
+			"operation": "update",
+			"ids":       liste,
+			"data":      map[string]interface{}{"status": durum},
+		})
+		require.NoError(t, err)
+		require.False(t, result.IsError)
+		return getResultText(result)
+	}
+	durumu := func(id string) string { return gorevDurumu(t, sayan, ctx, id) }
+
+	// Onceki has no subtask and completes; Son has one and stays pending
+	metin := guncelle(constants.TaskStatusCompleted, sekil.Onceki.ID, sekil.Son.ID)
+	basarisizlar := bolumOf(metin, "### "+constants.EmojiStatusCompleted+" "+i18n.TWithLang("en", "messages.successfulUpdates", nil))
+	require.NotEmpty(t, basarisizlar)
+	assert.Contains(t, basarisizlar, "- "+sekil.Onceki.ID)
+	assert.NotContains(t, basarisizlar, sekil.Son.ID)
+	basarisizlar = bolumOf(metin, "### ❌ "+i18n.TWithLang("en", "messages.failedUpdates", nil))
+	require.NotEmpty(t, basarisizlar)
+	assert.Contains(t, basarisizlar, "- "+sekil.Son.ID+": "+i18n.TWithLang("en", "error.taskCannotCompleteSubtasks", nil))
+	assert.Equal(t, constants.TaskStatusCompleted, durumu(sekil.Onceki.ID))
+	assert.Equal(t, constants.TaskStatusPending, durumu(sekil.Son.ID))
+
+	// A start meets the other rule: Orta waits for Onceki, which is completed now, and
+	// starts; the next task waits for Orta and stays pending
+	metin = guncelle(constants.TaskStatusInProgress, sekil.Orta.ID, sekil.Son.ID)
+	basarisizlar = bolumOf(metin, "### ❌ "+i18n.TWithLang("en", "messages.failedUpdates", nil))
+	require.NotEmpty(t, basarisizlar)
+	assert.Contains(t, basarisizlar, "- "+sekil.Son.ID+": "+i18n.TWithLang("en", "error.taskCannotStartDependencies", map[string]interface{}{
+		"Dependencies": []string{sekil.Orta.Title},
+	}))
+	assert.Equal(t, constants.TaskStatusInProgress, durumu(sekil.Orta.ID))
+	assert.Equal(t, constants.TaskStatusPending, durumu(sekil.Son.ID))
 }

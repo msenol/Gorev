@@ -3,14 +3,17 @@ package gorev
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/msenol/gorev/internal/constants"
+	"github.com/msenol/gorev/internal/i18n"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 )
 
 // MockVeriYoneticiAI is a mock implementation of VeriYoneticiInterface for AI tests
@@ -58,6 +61,11 @@ func beklenenYokGorev(mockVY *MockVeriYoneticiAI, taskID string) {
 // beklenenBekleyenler makes the mock answer with the tasks the task waits for
 func beklenenBekleyenler(mockVY *MockVeriYoneticiAI, taskID string, bekleyenler ...*Gorev) {
 	mockVY.On("GorevBagimlilikGetir", taskID).Return(bekleyenler, nil)
+}
+
+// beklenenAltGorevler makes the mock answer with the subtasks of a task
+func beklenenAltGorevler(mockVY *MockVeriYoneticiAI, taskID string, altGorevler ...*Gorev) {
+	mockVY.On("AltGorevleriGetir", taskID).Return(altGorevler, nil)
 }
 
 func (m *MockVeriYoneticiAI) GorevKaydet(ctx context.Context, gorev *Gorev) error {
@@ -808,9 +816,11 @@ func TestBatchUpdate(t *testing.T) {
 
 	// Setup mock expectations
 	beklenenGorev(mockVeriYonetici, &Gorev{ID: "task-1", Status: "beklemede"})
+	beklenenBekleyenler(mockVeriYonetici, "task-1")
 	mockVeriYonetici.On("GorevGuncelle", "task-1", map[string]interface{}{"status": "devam_ediyor"}).Return(nil)
 
 	beklenenGorev(mockVeriYonetici, &Gorev{ID: "task-2", Status: "beklemede"})
+	beklenenAltGorevler(mockVeriYonetici, "task-2")
 	mockVeriYonetici.On("GorevGuncelle", "task-2", map[string]interface{}{"status": "tamamlandi"}).Return(nil)
 
 	beklenenYokGorev(mockVeriYonetici, "task-not-found")
@@ -829,6 +839,95 @@ func TestBatchUpdate(t *testing.T) {
 	assert.Equal(t, "task-not-found", result.Failed[0].TaskID)
 
 	mockVeriYonetici.AssertExpectations(t)
+}
+
+// TestBatchUpdateTakesTheRulesOfAChangeOfStatus checks that the update of many tasks
+// writes a status through the rules of a change of status, as the update of one task does:
+// a task which waits for a task that is not completed does not start, and a task with a
+// subtask that is not completed does not complete. Such a task is among the failed ones
+// with the reason, and nothing is written for it
+func TestBatchUpdateTakesTheRulesOfAChangeOfStatus(t *testing.T) {
+	require.NoError(t, i18n.Initialize())
+	ctx := i18n.WithLanguage(context.Background(), "en")
+	okunamadi := errors.New("database is locked")
+
+	tests := []struct {
+		name        string
+		gorev       *Gorev
+		hazirla     func(mockVY *MockVeriYoneticiAI)
+		durum       string
+		wantWritten bool
+		wantError   string
+	}{
+		{
+			name:  "a task which waits for a task that is not completed does not start",
+			gorev: &Gorev{ID: "task", Status: constants.TaskStatusPending},
+			hazirla: func(mockVY *MockVeriYoneticiAI) {
+				beklenenBekleyenler(mockVY, "task", &Gorev{ID: "first", Title: "The first task"})
+			},
+			durum: constants.TaskStatusInProgress,
+			wantError: i18n.TWithLang("en", "error.taskCannotStartDependencies", map[string]interface{}{
+				"Dependencies": []string{"The first task"},
+			}),
+		},
+		{
+			name:  "a task whose subtasks are completed completes",
+			gorev: &Gorev{ID: "task", Status: constants.TaskStatusInProgress},
+			hazirla: func(mockVY *MockVeriYoneticiAI) {
+				beklenenAltGorevler(mockVY, "task", &Gorev{ID: "sub", Status: constants.TaskStatusCompleted})
+			},
+			durum:       constants.TaskStatusCompleted,
+			wantWritten: true,
+		},
+		{
+			name:  "a task with a subtask that is not completed does not complete",
+			gorev: &Gorev{ID: "task", Status: constants.TaskStatusInProgress},
+			hazirla: func(mockVY *MockVeriYoneticiAI) {
+				beklenenAltGorevler(mockVY, "task", &Gorev{ID: "sub", Status: constants.TaskStatusPending})
+			},
+			durum:     constants.TaskStatusCompleted,
+			wantError: i18n.TWithLang("en", "error.taskCannotCompleteSubtasks", nil),
+		},
+		{
+			name:  "the subtasks could not be read",
+			gorev: &Gorev{ID: "task", Status: constants.TaskStatusInProgress},
+			hazirla: func(mockVY *MockVeriYoneticiAI) {
+				mockVY.On("AltGorevleriGetir", "task").Return(nil, okunamadi)
+			},
+			durum: constants.TaskStatusCompleted,
+			wantError: i18n.TWithLang("en", "error.subtasksCheckFailed", map[string]interface{}{
+				"Error": okunamadi,
+			}),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockVeriYonetici := new(MockVeriYoneticiAI)
+			acy := YeniAIContextYonetici(mockVeriYonetici)
+			setupBasicAIContextMocks(mockVeriYonetici)
+			beklenenGorev(mockVeriYonetici, tt.gorev)
+			tt.hazirla(mockVeriYonetici)
+			if tt.wantWritten {
+				mockVeriYonetici.On("GorevGuncelle", "task", map[string]interface{}{"status": tt.durum}).Return(nil)
+			}
+
+			result, err := acy.BatchUpdate(ctx, []BatchUpdate{{ID: "task", Updates: map[string]interface{}{"status": tt.durum}}})
+
+			require.NoError(t, err)
+			if tt.wantError == "" {
+				assert.Equal(t, []string{"task"}, result.Successful)
+				assert.Empty(t, result.Failed)
+			} else {
+				assert.Empty(t, result.Successful)
+				require.Len(t, result.Failed, 1)
+				assert.Equal(t, "task", result.Failed[0].TaskID)
+				assert.Equal(t, tt.wantError, result.Failed[0].Error)
+			}
+			// A task the rule holds back is not written
+			mockVeriYonetici.AssertExpectations(t)
+		})
+	}
 }
 
 // TestNLPQuery tests the NLPQuery functionality
