@@ -23,7 +23,7 @@ import (
 func TestTheRoutesKeepTheRulesOfTheBusinessLayer(t *testing.T) {
 	server, vy := setupTaskIDServer(t)
 	ctx := context.Background()
-	iy := gorev.YeniIsYonetici(vy)
+	iy := server.isYonetici
 
 	onceki, err := testinghelpers.StoreTask(ctx, iy, "Önceki görev", "", constants.PriorityMedium, "", "", nil)
 	require.NoError(t, err)
