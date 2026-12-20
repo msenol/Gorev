@@ -685,6 +685,11 @@ işlemlerinin yerini tek araçta, `operation` parametresiyle alır.
 `priority` (dusuk\|orta\|yuksek), `title` (boş olamaz), `description` ve `due_date` (YYYY-MM-DD). Başka adlı bir
 alan hiçbir şeyi değiştirmez; geçersiz bir değer her görev için başarısız sayılır.
 
+Alanlar arasında bir `status` varsa her görev, `gorev_guncelle`'deki durum geçişi kurallarından geçer:
+`beklemede` durumundaki bir görev, beklediği bir görev `tamamlandi` olana kadar `devam_ediyor` durumuna
+geçirilemez; alt görevlerinden biri `tamamlandi` değilken görev `tamamlandi` yapılamaz. Böyle bir görev,
+nedeniyle birlikte başarısızlar arasında sayılır; öteki görevler değişir.
+
 ```json
 {
   "name": "gorev_bulk",
@@ -918,6 +923,10 @@ Doğal dil sorgularını anlar:
 }
 ```
 
+Durumun değişmesini isteyen bir sorgu da `gorev_guncelle`'deki durum geçişi kurallarına uyar: bitmemiş bir
+görevi bekleyen görev başlatılmaz, bitmemiş alt görevi olan görev tamamlanmaz; o zaman sorgu hiçbir görevi
+değiştirmez ve bir arama olarak yanıtlanır.
+
 ### Mod: advanced
 
 Sorgu dizisindeki anahtar:değer örüntülerini çözer:
@@ -1063,6 +1072,9 @@ Bu araç parametre almaz.
 güncellemediği, bekleme süresi (debounce), en büyük dosya boyutu, izlenen uzantılar ve yok sayılan örüntüler.
 
 Dosya izleyici başlatılamadı: dört dosya izleme aracı da "kullanılamıyor" yanıtı verir.
+
+Durum güncellemesi açıkken (bkz. `gorev_file_watch_stats`), `beklemede` durumundaki bir görev
+`devam_ediyor` durumuna geçer; beklediği bir görev `tamamlandi` olmadıkça geçmez (`gorev_guncelle`'deki kural burada da geçerlidir).
 
 ### Örnek Kullanım
 

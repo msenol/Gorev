@@ -533,6 +533,11 @@ The fields of `data` depend on the operation.
 `priority` (dusuk|orta|yuksek), `title` (not empty), `description` and `due_date` (YYYY-MM-DD). A field of
 another name changes nothing; a value that is not valid fails for every task.
 
+A `status` among the fields takes every task through the rules of a change of status, the ones of
+`gorev_guncelle`: a task which waits for a task that is not completed is not started, and a task with a
+subtask that is not completed does not complete. Such a task is among the failed ones, with the reason;
+the other tasks are changed.
+
 ```json
 {
   "operation": "update",
@@ -760,6 +765,11 @@ Understands natural language queries:
 }
 ```
 
+A query which asks to change the status of tasks obeys the rules of a change of status, the ones of
+`gorev_guncelle`: a task which waits for a task that is not completed is not started, and a task with
+a subtask that is not completed does not complete. The query then changes none of the tasks and is
+answered as a search.
+
 **Mode: advanced**
 
 Supports query string parsing with key:value patterns:
@@ -815,6 +825,10 @@ so.
 ### FILE WATCHER TOOLS
 
 The four tools answer that the file watcher is unavailable when it could not be started.
+
+When a change updates the status of a task (see `gorev_file_watch_stats`), a task which is `beklemede`
+moves to `devam_ediyor`, unless it waits for a task that is not `tamamlandi`: the rule of a change of
+status holds (see `gorev_guncelle`).
 
 #### 19. gorev_file_watch_add
 
@@ -1171,6 +1185,11 @@ Reasoning: The form has three endpoints to adapt and a test suite to update.
 - **gorev_context**: the summary counts the tasks which the tools created, updated and
   completed. No tool recorded what it did, so the counts stayed at zero. An operation of
   `gorev_bulk` counts too
+- **gorev_bulk** (`update`) and the file watcher: a status is written through the rules of a change of
+  status, as `gorev_guncelle` writes it. A task which waits for a task that is not completed is not
+  started by a change of a watched file, by the update of many tasks or by a query of natural
+  language, and the update and a query do not complete a task with a subtask that is not completed;
+  all three wrote the status without the rules
 
 ### v0.18.0 (December 18, 2026) - The Documents Follow the Registry
 

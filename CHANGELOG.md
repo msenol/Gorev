@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it when exactly one task has them, in every tool and every route which takes the ID of a
   task. A start which more than one task has is refused, naming them; one which no task has is
   a task that is not found. What a tool writes and answers names the task by its full ID
+- The changelog of the VS Code extension has an entry for 0.18.0: it stopped at 0.16.1, and the
+  extension was not published in between
 
 ### Changed
 
@@ -101,6 +103,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `IsYonetici.GorevGuncelle` takes the task its caller has read
 - One rule decides whether a task may start wherever a status is written, and one function parses
   a date for the fields of a template, for the edit of a task and for a subtask
+- Every change of a status goes through one gate in the business layer, the automatic starts among
+  them; the second implementation of the update of many tasks, `BatchProcessor.ProcessBatchUpdate`,
+  which no tool called, is gone
+- The release workflows build the Web UI before the Go binaries, which embed it, so a tag
+  no longer fails at the build. The GitHub Release is made by `build-release.yml` only, with
+  the five binaries, `checksums.txt` and the notes of the version read from its section of this
+  changelog (`scripts/release-notes.sh`); `npm-publish.yml` no longer makes a second release
+  with a fixed text. A manual run of either workflow publishes nothing and keeps what it built
+  as artifacts. The npm package names its binary as its wrapper looks for it, and a version
+  which is on npm already is not published twice
+- The Web UI is built by one action for the three workflows which need it, and one script builds a
+  binary with its version, its build time and its commit. The npm package is built in one job, which
+  cross-compiles its five binaries, instead of five jobs which each built the Web UI
+- `server.json` names the npm package 0.18.0, as it names the server; it still said 0.16.3.
+  The version check of the documentation workflow reads that number too
 
 ### Fixed
 
@@ -206,6 +223,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a task card did, so a task which was not created from a template vanished without a word
 - `gorev_context`: the summary counts a task moved under another one as updated, and an update of
   `gorev_bulk` which completes the tasks as completed. Neither counted as it should
+- `gorev_bulk` (`update`), the file watcher and a query of natural language write a status through
+  the rules of a change of status, as `gorev_guncelle` does. A change of a watched file, the update of
+  many tasks and a query through `gorev_search` started a task which waits for a task that is not
+  completed, and the update and a query completed a task with a subtask that is not completed; such a
+  task stays as it was, and is among the failed ones with the reason
 
 ### Tests
 
