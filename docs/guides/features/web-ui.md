@@ -8,7 +8,8 @@
 
 ## Overview
 
-Gorev v0.16.0 introduces an **embedded web UI** - a modern React + TypeScript interface built directly into the Go binary. This provides a browser-based alternative to the VS Code extension and CLI, with zero configuration required.
+Gorev v0.16.0 introduces an **embedded web UI** - a modern React + TypeScript interface built directly into the Go
+binary. This provides a browser-based alternative to the VS Code extension and CLI, with zero configuration required.
 
 ### Key Features
 
@@ -38,7 +39,7 @@ gorev daemon --detach
 
 Open your browser and navigate to:
 
-```
+```text
 http://localhost:5082
 ```
 
@@ -99,7 +100,7 @@ graph LR
 
 **HTTP Headers**:
 
-```
+```http
 X-Workspace-Id: <sha256-hash>
 X-Workspace-Path: /path/to/workspace
 X-Workspace-Name: Project Name
@@ -249,25 +250,25 @@ The Web UI communicates with the Fiber-based REST API server:
 
 1. **Start API Server**:
 
-```bash
-cd gorev-mcpserver
-./gorev serve --api-port 5082 --debug
-```
+   ```bash
+   cd gorev-mcpserver
+   ./gorev serve --api-port 5082 --debug
+   ```
 
 2. **Start Dev Server** (separate terminal):
 
-```bash
-cd gorev-web
-npm install
-npm run dev
-```
+   ```bash
+   cd gorev-web
+   npm install
+   npm run dev
+   ```
 
 3. **Access**:
 
-```
-http://localhost:5001  # Dev server with hot reload
-http://localhost:5082  # Production embedded UI (from Go binary)
-```
+   ```text
+   http://localhost:5001  # Dev server with hot reload
+   http://localhost:5082  # Production embedded UI (from Go binary)
+   ```
 
 ### Development Workflow
 
@@ -283,7 +284,7 @@ http://localhost:5082  # Production embedded UI (from Go binary)
 
 ### Project Structure
 
-```
+```text
 gorev-web/
 ├── src/
 │   ├── api/
@@ -312,53 +313,53 @@ gorev-web/
 
 1. **Define TypeScript Type** (`src/types/index.ts`):
 
-```typescript
-export interface TaskComment {
-  id: string;
-  taskId: string;
-  content: string;
-  createdAt: string;
-}
-```
+   ```typescript
+   export interface TaskComment {
+     id: string;
+     taskId: string;
+     content: string;
+     createdAt: string;
+   }
+   ```
 
 2. **Add API Function** (`src/api/client.ts`):
 
-```typescript
-export const getTaskComments = async (taskId: string): Promise<TaskComment[]> => {
-  const { data } = await api.get(`/api/tasks/${taskId}/comments`);
-  return data.comments;
-};
-```
+   ```typescript
+   export const getTaskComments = async (taskId: string): Promise<TaskComment[]> => {
+     const { data } = await api.get(`/api/tasks/${taskId}/comments`);
+     return data.comments;
+   };
+   ```
 
 3. **Create React Query Hook** (`src/api/client.ts`):
 
-```typescript
-export const useTaskComments = (taskId: string) => {
-  return useQuery({
-    queryKey: ['task-comments', taskId],
-    queryFn: () => getTaskComments(taskId),
-    enabled: !!taskId,
-  });
-};
-```
+   ```typescript
+   export const useTaskComments = (taskId: string) => {
+     return useQuery({
+       queryKey: ['task-comments', taskId],
+       queryFn: () => getTaskComments(taskId),
+       enabled: !!taskId,
+     });
+   };
+   ```
 
 4. **Use in Component**:
 
-```typescript
-const TaskComments: React.FC<{ taskId: string }> = ({ taskId }) => {
-  const { data: comments, isLoading } = useTaskComments(taskId);
+   ```typescript
+   const TaskComments: React.FC<{ taskId: string }> = ({ taskId }) => {
+     const { data: comments, isLoading } = useTaskComments(taskId);
 
-  if (isLoading) return <div>Loading...</div>;
+     if (isLoading) return <div>Loading...</div>;
 
-  return (
-    <div>
-      {comments?.map(comment => (
-        <div key={comment.id}>{comment.content}</div>
-      ))}
-    </div>
-  );
-};
-```
+     return (
+       <div>
+         {comments?.map(comment => (
+           <div key={comment.id}>{comment.content}</div>
+         ))}
+       </div>
+     );
+   };
+   ```
 
 ---
 
@@ -679,7 +680,7 @@ Submit feature requests with:
 
 ## Additional Resources
 
-- **API Reference**: [REST API Documentation](../developer/api-reference.md)
+- **API Reference**: [REST API Documentation](../../api/rest-api-reference.md)
 - **Multi-Workspace Guide**: [Multi-Workspace Support](multi-workspace.md)
 - **Template System**: [Template System Guide](template-system.md)
 - **GitHub Repository**: https://github.com/msenol/gorev

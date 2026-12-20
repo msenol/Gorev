@@ -52,7 +52,7 @@ func TestGorevOlusturVeListele(t *testing.T) {
 
 	// Handler'ları oluştur
 	handlers := mcphandlers.YeniHandlers(isYonetici)
-	defer handlers.Close()
+	t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 	// Test projesi oluştur
 	proje, err := isYonetici.ProjeOlustur(context.Background(), "Test Projesi", "Test açıklaması")
@@ -124,7 +124,7 @@ func TestGorevDurumGuncelle(t *testing.T) {
 
 	// Handler'ları oluştur
 	handlers := mcphandlers.YeniHandlers(isYonetici)
-	defer handlers.Close()
+	t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 	// Önce bir görev oluştur
 	gorevObj, err := isYonetici.GorevOlustur(context.Background(), "Durum test görevi", "", "orta", "", "", nil)
@@ -157,7 +157,7 @@ func TestProjeOlustur(t *testing.T) {
 
 	// Handler'ları oluştur
 	handlers := mcphandlers.YeniHandlers(isYonetici)
-	defer handlers.Close()
+	t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 	// Create project
 	params := map[string]interface{}{
@@ -180,7 +180,7 @@ func TestOzetGoster(t *testing.T) {
 
 	// Handler'ları oluştur
 	handlers := mcphandlers.YeniHandlers(isYonetici)
-	defer handlers.Close()
+	t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 	// Test verisi oluştur
 	_, err := isYonetici.ProjeOlustur(context.Background(), "Proje 1", "")
@@ -216,7 +216,7 @@ func TestHataYonetimi(t *testing.T) {
 
 	// Handler'ları oluştur
 	handlers := mcphandlers.YeniHandlers(isYonetici)
-	defer handlers.Close()
+	t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 	// Varsayılan template'leri oluştur (idempotent)
 	err := isYonetici.VeriYonetici().VarsayilanTemplateleriOlustur(context.Background())
@@ -289,7 +289,7 @@ func TestGorevDetay(t *testing.T) {
 
 	// Handler'ları oluştur
 	handlers := mcphandlers.YeniHandlers(isYonetici)
-	defer handlers.Close()
+	t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 	// Test verisi oluştur
 	proje, err := isYonetici.ProjeOlustur(context.Background(), "Test Projesi", "Proje açıklaması")
@@ -334,7 +334,7 @@ func TestGorevDuzenle(t *testing.T) {
 
 	// Handler'ları oluştur
 	handlers := mcphandlers.YeniHandlers(isYonetici)
-	defer handlers.Close()
+	t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 	// Test görevi oluştur
 	gorevObj, err := isYonetici.GorevOlustur(context.Background(), "Eski Başlık", "Eski açıklama", "orta", "", "", nil)
@@ -370,7 +370,7 @@ func TestGorevSil(t *testing.T) {
 
 	// Handler'ları oluştur
 	handlers := mcphandlers.YeniHandlers(isYonetici)
-	defer handlers.Close()
+	t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 	// Test görevi oluştur
 	gorevObj, err := isYonetici.GorevOlustur(context.Background(), "Silinecek Görev", "", "orta", "", "", nil)
@@ -417,7 +417,7 @@ func TestProjeListele(t *testing.T) {
 
 	// Handler'ları oluştur
 	handlers := mcphandlers.YeniHandlers(isYonetici)
-	defer handlers.Close()
+	t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 	// Test projeleri oluştur
 	proje1, err := isYonetici.ProjeOlustur(context.Background(), "Proje 1", "İlk proje")
@@ -458,7 +458,7 @@ func TestProjeGorevleri(t *testing.T) {
 
 	// Handler'ları oluştur
 	handlers := mcphandlers.YeniHandlers(isYonetici)
-	defer handlers.Close()
+	t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 	// Test projesi ve görevleri oluştur
 	proje, err := isYonetici.ProjeOlustur(context.Background(), "Test Projesi", "")
@@ -510,7 +510,7 @@ func TestGorevBagimlilikEkle(t *testing.T) {
 
 	// Handler'ları oluştur
 	handlers := mcphandlers.YeniHandlers(isYonetici)
-	defer handlers.Close()
+	t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 	// İki test görevi oluştur
 	gorev1, err := isYonetici.GorevOlustur(context.Background(), "Kaynak Görev", "", "orta", "", "", nil)
@@ -529,7 +529,9 @@ func TestGorevBagimlilikEkle(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, result.IsError)
 	text := extractText(t, result)
-	assert.Contains(t, text, "✓ Bağımlılık eklendi")
+	assert.Contains(t, text, gorev2.ID, "the answer names the task that waits")
+	assert.Contains(t, text, gorev1.ID, "and the task that is done first")
+	assert.Contains(t, text, "engelliyor")
 
 	// Bağımlılığı doğrula
 	baglantilar, err := isYonetici.GorevBaglantilariGetir(context.Background(), gorev1.ID)

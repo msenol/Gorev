@@ -7,9 +7,11 @@
 
 ### NPM Binary Update Issue (CRITICAL)
 
-**Problem**: Users upgrading the NPM package from v0.16.1 or earlier were stuck on the v0.15.24 binary from September 2025, unable to access new features introduced in v0.16.0.
+**Problem**: Users upgrading the NPM package from v0.16.1 or earlier were stuck on the v0.15.24 binary from September
+2025, unable to access new features introduced in v0.16.0.
 
-**Root Cause**: The `postinstall.js` script had logic to "skip if binary already exists", which prevented binary updates during package upgrades.
+**Root Cause**: The `postinstall.js` script had logic to "skip if binary already exists", which prevented binary updates
+during package upgrades.
 
 **Impact**:
 
@@ -85,4 +87,5 @@ npm install -g @mehmetsenol/gorev-mcp-server@latest
 
 ## 🙏 Acknowledgments
 
-Special thanks to all users who reported the binary update issue. Your feedback is invaluable in making Gorev better for everyone!
+Special thanks to all users who reported the binary update issue. Your feedback is invaluable in making Gorev better for
+everyone!

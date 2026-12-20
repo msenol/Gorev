@@ -129,8 +129,8 @@ func callTool(t *testing.T, handlers *Handlers, toolName string, params map[stri
 		result, err = handlers.ProjeListele(params)
 	case "proje_gorevleri":
 		result, err = handlers.ProjeGorevleri(params)
-	case "proje_aktif_yap":
-		result, err = handlers.AktifProjeAyarla(params)
+	case "aktif_proje":
+		result, err = handlers.AktifProje(params)
 	case "aktif_proje_ayarla":
 		result, err = handlers.AktifProjeAyarla(params)
 	case "aktif_proje_goster":
@@ -191,7 +191,8 @@ func TestMCPHandlers_Integration(t *testing.T) {
 		require.NotEmpty(t, projectID, "Project ID should be extracted from result")
 
 		// 2. Set active project
-		result = callTool(t, handlers, "proje_aktif_yap", map[string]interface{}{
+		result = callTool(t, handlers, "aktif_proje", map[string]interface{}{
+			"action":     "set",
 			"project_id": projectID,
 		})
 		assert.False(t, result.IsError)
@@ -486,7 +487,8 @@ func TestMCPHandlers_ProjectManagement(t *testing.T) {
 		assert.Contains(t, contentText, "Proje B")
 
 		// Set active project
-		result = callTool(t, handlers, "proje_aktif_yap", map[string]interface{}{
+		result = callTool(t, handlers, "aktif_proje", map[string]interface{}{
+			"action":     "set",
 			"project_id": projectIDs[0],
 		})
 		assert.False(t, result.IsError)
@@ -513,7 +515,8 @@ func TestMCPHandlers_ProjectManagement(t *testing.T) {
 		assert.Contains(t, getResultText(result), "Project A Research")
 
 		// Switch active project
-		result = callTool(t, handlers, "proje_aktif_yap", map[string]interface{}{
+		result = callTool(t, handlers, "aktif_proje", map[string]interface{}{
+			"action":     "set",
 			"project_id": projectIDs[1],
 		})
 		assert.False(t, result.IsError)
@@ -756,9 +759,15 @@ func TestMCPHandlers_Performance(t *testing.T) {
 		listDuration := time.Since(start)
 		t.Logf("Listed %d tasks in %v", taskCount, listDuration)
 
-		// Verify performance is reasonable (adjust thresholds as needed)
-		assert.Less(t, createDuration, 10*time.Second, "Task creation took too long")
-		assert.Less(t, listDuration, 1*time.Second, "Task listing took too long")
+		// The budgets are a coarse guard against a gross regression, not a benchmark:
+		// they leave room for a machine that is busy with other work. The race detector
+		// slows the instrumented code down many times over, so they are scaled accordingly.
+		createBudget, listBudget := 10*time.Second, time.Second
+		if testinghelpers.RaceDetectorEnabled {
+			createBudget, listBudget = 100*time.Second, 10*time.Second
+		}
+		assert.Less(t, createDuration, createBudget, "Task creation took too long")
+		assert.Less(t, listDuration, listBudget, "Task listing took too long")
 	})
 }
 
@@ -766,7 +775,7 @@ func TestMCPHandlers_Performance(t *testing.T) {
 func TestTemplateHandlers(t *testing.T) {
 	// Initialize i18n system for tests
 	if !i18n.IsInitialized() {
-		err := i18n.Initialize(constants.DefaultTestLanguage)
+		err := i18n.Initialize()
 		if err != nil {
 			t.Logf("Warning: i18n initialization failed: %v", err)
 		}
@@ -1402,7 +1411,8 @@ func TestTemplateMandatoryWorkflow(t *testing.T) {
 		projectID := extractProjectIDFromText(projectText)
 		require.NotEmpty(t, projectID)
 
-		setActiveResult := callTool(t, handlers, "proje_aktif_yap", map[string]interface{}{
+		setActiveResult := callTool(t, handlers, "aktif_proje", map[string]interface{}{
+			"action":     "set",
 			"project_id": projectID,
 		})
 		assert.False(t, setActiveResult.IsError)

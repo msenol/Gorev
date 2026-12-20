@@ -81,7 +81,7 @@ func TestSeederSeedProjects(t *testing.T) {
 		defer cleanup()
 
 		// Initialize English i18n
-		err := i18n.Initialize("en")
+		err := i18n.Initialize()
 		require.NoError(t, err)
 
 		config := &SeederConfig{

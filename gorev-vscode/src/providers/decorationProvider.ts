@@ -1,313 +1,182 @@
 import * as vscode from 'vscode';
 import { Gorev, GorevDurum, GorevOncelik } from '../models/gorev';
-import { TaskTreeViewItem } from './enhancedGorevTreeProvider';
 import { COLORS } from '../utils/constants';
 import { t } from '../utils/l10n';
+import { dueDateBucket, daysUntilDue } from '../utils/date';
+
+/** The pie glyph of a quarter of completed subtasks, from empty to full */
+const PROGRESS_GLYPHS = ['○', '◔', '◑', '◕', '●'];
 
 /**
- * Task decoration provider for visual enhancements
+ * A task as the tree shows it: a letter of at most two characters (the
+ * workbench drops a longer badge together with its colour), a colour and
+ * a tooltip that says everything the badge stands for
  */
 export class TaskDecorationProvider implements vscode.FileDecorationProvider {
-    private _onDidChangeFileDecorations = new vscode.EventEmitter<vscode.Uri | vscode.Uri[]>();
-    readonly onDidChangeFileDecorations = this._onDidChangeFileDecorations.event;
+  private _onDidChangeFileDecorations = new vscode.EventEmitter<vscode.Uri | vscode.Uri[]>();
+  readonly onDidChangeFileDecorations = this._onDidChangeFileDecorations.event;
 
-    private decorations = new Map<string, vscode.FileDecoration>();
+  private decorations = new Map<string, vscode.FileDecoration>();
 
-    provideFileDecoration(uri: vscode.Uri): vscode.FileDecoration | undefined {
-        return this.decorations.get(uri.toString());
+  /** The uri a task has in the tree, the one its decoration is kept under */
+  static taskUri(taskId: string): vscode.Uri {
+    return vscode.Uri.parse(`gorev:task/${taskId}`);
+  }
+
+  provideFileDecoration(uri: vscode.Uri): vscode.FileDecoration | undefined {
+    return this.decorations.get(uri.toString());
+  }
+
+  /**
+   * Decorates a task: the tree item carries the uri of the task
+   */
+  updateTaskDecoration(task: Gorev): void {
+    const uri = TaskDecorationProvider.taskUri(task.id);
+
+    this.decorations.set(uri.toString(), this.createTaskDecoration(task));
+    this._onDidChangeFileDecorations.fire(uri);
+  }
+
+  /**
+   * The decoration of a task: one badge that names what most needs a look
+   * (overdue, due today, blocked by a dependency, due this week, the
+   * progress of its subtasks), the colour that goes with it or that of
+   * its priority, and a tooltip with every fact
+   */
+  private createTaskDecoration(task: Gorev): vscode.FileDecoration {
+    const tooltip: string[] = [];
+    const completed = task.durum === GorevDurum.Tamamlandi;
+
+    if (completed) {
+      tooltip.push(t('decoration.completed'));
+    } else if (task.durum === GorevDurum.DevamEdiyor) {
+      tooltip.push(t('decoration.inProgress'));
     }
 
-    /**
-     * Updates decoration for a task
-     */
-    updateTaskDecoration(task: Gorev, _treeItem: TaskTreeViewItem): void {
-        const decoration = this.createTaskDecoration(task);
-        const uri = this.getTaskUri(task);
-        
-        this.decorations.set(uri.toString(), decoration);
-        this._onDidChangeFileDecorations.fire(uri);
+    const priority = completed ? undefined : this.getPriority(task);
+    if (priority) {
+      tooltip.push(priority.tooltip);
     }
 
-    /**
-     * Creates decoration for a task based on its properties
-     */
-    private createTaskDecoration(task: Gorev): vscode.FileDecoration {
-        const badges: string[] = [];
-        let color: string | undefined;
-        let tooltip = '';
+    const due = completed ? undefined : this.getDueDate(task);
+    if (due) {
+      tooltip.push(due.tooltip);
+    }
 
-        // Status badge
-        const statusBadge = this.getStatusBadge(task);
-        if (statusBadge) {
-            badges.push(statusBadge.badge);
-            if (statusBadge.tooltip) {
-                tooltip += statusBadge.tooltip + '\n';
-            }
-        }
+    const dependency = this.getDependency(task);
+    if (dependency) {
+      tooltip.push(...dependency.tooltips);
+    }
 
-        // Priority badge
-        const priorityBadge = this.getPriorityBadge(task);
-        if (priorityBadge) {
-            badges.push(priorityBadge.badge);
-            color = priorityBadge.color;
-            if (priorityBadge.tooltip) {
-                tooltip += priorityBadge.tooltip + '\n';
-            }
-        }
+    const progress = this.getProgress(task);
+    if (progress) {
+      tooltip.push(progress.tooltip);
+    }
 
-        // Due date badge
-        const dueDateBadge = this.getDueDateBadge(task);
-        if (dueDateBadge) {
-            badges.push(dueDateBadge.badge);
-            if (!color && dueDateBadge.color) {
-                color = dueDateBadge.color;
-            }
-            if (dueDateBadge.tooltip) {
-                tooltip += dueDateBadge.tooltip + '\n';
-            }
-        }
+    // The badge is the first fact that needs a look; the colour is the one
+    // of that fact, else that of the priority
+    const badge = due?.badge ?? dependency?.badge ?? progress?.badge;
+    const color = due?.color ?? priority?.color;
 
-        // Dependency badge
-        const depBadge = this.getDependencyBadge(task);
-        if (depBadge) {
-            badges.push(depBadge.badge);
-            if (depBadge.tooltip) {
-                tooltip += depBadge.tooltip + '\n';
-            }
-        }
+    return {
+      badge,
+      color: color ? new vscode.ThemeColor(color) : undefined,
+      tooltip: tooltip.join('\n'),
+      propagate: false,
+    };
+  }
 
-        // Progress badge for parent tasks
-        const progressBadge = this.getProgressBadge(task);
-        if (progressBadge) {
-            badges.push(progressBadge.badge);
-            if (progressBadge.tooltip) {
-                tooltip += progressBadge.tooltip + '\n';
-            }
-        }
+  /**
+   * The priority of a task that is not completed
+   */
+  private getPriority(task: Gorev): { color: string; tooltip: string } | undefined {
+    switch (task.oncelik) {
+      case GorevOncelik.Yuksek:
+        return { color: COLORS.HIGH_PRIORITY, tooltip: t('decoration.highPriority') };
+      case GorevOncelik.Orta:
+        return { color: COLORS.MEDIUM_PRIORITY, tooltip: t('decoration.mediumPriority') };
+      case GorevOncelik.Dusuk:
+        return { color: COLORS.LOW_PRIORITY, tooltip: t('decoration.lowPriority') };
+    }
+  }
 
-        // Tag badges
-        const tagBadges = this.getTagBadges(task);
-        badges.push(...tagBadges);
+  /**
+   * When a task is due: a warning for a date that passed or is today, the
+   * days left within the week, nothing beyond
+   */
+  private getDueDate(task: Gorev): { badge?: string; color?: string; tooltip: string } | undefined {
+    if (!task.son_tarih) {
+      return undefined;
+    }
 
+    const days = daysUntilDue(task.son_tarih);
+    switch (dueDateBucket(task.son_tarih)) {
+      case 'overdue':
         return {
-            badge: badges.join(' '),
-            color: color ? new vscode.ThemeColor(color) : undefined,
-            tooltip: tooltip.trim(),
-            propagate: false
+          badge: '!',
+          color: 'errorForeground',
+          tooltip: t('decoration.daysOverdue', Math.abs(days)),
         };
-    }
-
-    /**
-     * Gets status badge based on task status
-     */
-    private getStatusBadge(task: Gorev): { badge: string; tooltip?: string } | undefined {
-        if (task.durum === GorevDurum.Tamamlandi) {
-            return { badge: '✓', tooltip: t('decoration.completed') };
-        }
-        if (task.durum === GorevDurum.DevamEdiyor) {
-            return { badge: '▶', tooltip: t('decoration.inProgress') };
-        }
-        return undefined;
-    }
-
-    /**
-     * Gets priority badge with appropriate icon and color
-     */
-    private getPriorityBadge(task: Gorev): { badge: string; color?: string; tooltip?: string } | undefined {
-        if (task.durum === GorevDurum.Tamamlandi) {
-            return undefined; // No priority badge for completed tasks
-        }
-
-        switch (task.oncelik) {
-            case GorevOncelik.Yuksek:
-                return { 
-                    badge: '🔥', 
-                    color: COLORS.HIGH_PRIORITY,
-                    tooltip: t('decoration.highPriority') 
-                };
-            case GorevOncelik.Orta:
-                return { 
-                    badge: '⚡', 
-                    color: COLORS.MEDIUM_PRIORITY,
-                    tooltip: t('decoration.mediumPriority') 
-                };
-            case GorevOncelik.Dusuk:
-                return { 
-                    badge: 'ℹ', 
-                    color: COLORS.LOW_PRIORITY,
-                    tooltip: t('decoration.lowPriority') 
-                };
-        }
-    }
-
-    /**
-     * Gets due date badge with color coding
-     */
-    private getDueDateBadge(task: Gorev): { badge: string; color?: string; tooltip?: string } | undefined {
-        if (!task.son_tarih || task.durum === GorevDurum.Tamamlandi) {
-            return undefined;
-        }
-
-        const dueDate = new Date(task.son_tarih);
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const tomorrow = new Date(today);
-        tomorrow.setDate(tomorrow.getDate() + 1);
-        const dayAfterTomorrow = new Date(tomorrow);
-        dayAfterTomorrow.setDate(dayAfterTomorrow.getDate() + 1);
-        const nextWeek = new Date(today);
-        nextWeek.setDate(nextWeek.getDate() + 7);
-
-        // Calculate days difference
-        const diffTime = dueDate.getTime() - today.getTime();
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-        if (dueDate < today) {
-            // Overdue
-            return { 
-                badge: `📅 ${t('decoration.daysOverdueShort', Math.abs(diffDays))}`, 
-                color: 'errorForeground',
-                tooltip: t('decoration.daysOverdue', Math.abs(diffDays))
-            };
-        } else if (dueDate >= today && dueDate < tomorrow) {
-            // Due today
-            return { 
-                badge: `📅 ${t('decoration.today')}`, 
-                color: 'warningForeground',
-                tooltip: t('decoration.dueToday')
-            };
-        } else if (dueDate >= tomorrow && dueDate < dayAfterTomorrow) {
-            // Due tomorrow
-            return { 
-                badge: `📅 ${t('decoration.tomorrow')}`, 
-                color: 'warningForeground',
-                tooltip: t('decoration.dueTomorrow')
-            };
-        } else if (dueDate < nextWeek) {
-            // Due this week
-            return { 
-                badge: `📅 ${t('decoration.daysShort', diffDays)}`, 
-                color: 'editorWarning.foreground',
-                tooltip: t('decoration.dueInDays', diffDays)
-            };
-        } else {
-            // Due later
-            const weeks = Math.floor(diffDays / 7);
-            if (weeks > 0) {
-                return { 
-                    badge: `📅 ${t('decoration.weeksShort', weeks)}`, 
-                    tooltip: t('decoration.dueInWeeks', weeks)
-                };
-            } else {
-                return { 
-                    badge: `📅 ${diffDays}g`, 
-                    tooltip: `${diffDays} gün içinde teslim` 
-                };
-            }
-        }
-    }
-
-    /**
-     * Gets dependency badge showing blocked/blocking status
-     */
-    private getDependencyBadge(task: Gorev): { badge: string; tooltip?: string } | undefined {
-        const badges: string[] = [];
-        const tooltips: string[] = [];
-
-        // Task has dependencies (blocked by other tasks)
-        if (task.bagimli_gorev_sayisi && task.bagimli_gorev_sayisi > 0) {
-            if (task.tamamlanmamis_bagimlilik_sayisi && task.tamamlanmamis_bagimlilik_sayisi > 0) {
-                // Has incomplete dependencies - blocked
-                badges.push(`🔒${task.tamamlanmamis_bagimlilik_sayisi}`);
-                tooltips.push(`${task.tamamlanmamis_bagimlilik_sayisi} tamamlanmamış bağımlılık`);
-            } else {
-                // All dependencies completed
-                badges.push(`🔓${task.bagimli_gorev_sayisi}`);
-                tooltips.push(`Tüm ${task.bagimli_gorev_sayisi} bağımlılık tamamlandı`);
-            }
-        }
-
-        // Other tasks depend on this (blocking others)
-        if (task.bu_goreve_bagimli_sayisi && task.bu_goreve_bagimli_sayisi > 0) {
-            badges.push(`🔗${task.bu_goreve_bagimli_sayisi}`);
-            tooltips.push(`${task.bu_goreve_bagimli_sayisi} görev bunu bekliyor`);
-        }
-
-        if (badges.length > 0) {
-            return {
-                badge: badges.join(' '),
-                tooltip: tooltips.join('\n')
-            };
-        }
-
-        return undefined;
-    }
-
-    /**
-     * Gets progress badge for parent tasks
-     */
-    private getProgressBadge(task: Gorev): { badge: string; tooltip?: string } | undefined {
-        if (!task.alt_gorevler || task.alt_gorevler.length === 0) {
-            return undefined;
-        }
-
-        const total = task.alt_gorevler.length;
-        const completed = task.alt_gorevler.filter(t => t.durum === GorevDurum.Tamamlandi).length;
-        const percentage = Math.round((completed / total) * 100);
-
-        // Use different icons based on progress
-        let icon: string;
-        if (percentage === 0) {
-            icon = '○';
-        } else if (percentage < 25) {
-            icon = '◔';
-        } else if (percentage < 50) {
-            icon = '◑';
-        } else if (percentage < 75) {
-            icon = '◕';
-        } else if (percentage < 100) {
-            icon = '◉';
-        } else {
-            icon = '●';
-        }
-
+      case 'today':
+        return { badge: '!', color: 'warningForeground', tooltip: t('decoration.dueToday') };
+      case 'tomorrow':
         return {
-            badge: `${icon} ${percentage}%`,
-            tooltip: `Alt görevler: ${completed}/${total} tamamlandı (${percentage}%)`
+          badge: t('decoration.daysShort', days),
+          tooltip: t('decoration.dueTomorrow'),
         };
+      case 'this-week':
+        return { badge: t('decoration.daysShort', days), tooltip: t('decoration.dueInDays', days) };
+      case 'later':
+        return { badge: undefined, tooltip: t('decoration.dueInDays', days) };
+    }
+  }
+
+  /**
+   * The dependencies of a task: locked while one it waits on is not
+   * completed, and the tasks that wait on it
+   */
+  private getDependency(
+    task: Gorev
+  ): { badge: string | undefined; tooltips: string[] } | undefined {
+    const tooltips: string[] = [];
+    const incomplete = task.tamamlanmamis_bagimlilik_sayisi ?? 0;
+    const dependencies = task.bagimli_gorev_sayisi ?? 0;
+    if (incomplete > 0) {
+      tooltips.push(t('decoration.incompleteDependencies', incomplete));
+    } else if (dependencies > 0) {
+      tooltips.push(t('decoration.allDependenciesCompleted', dependencies));
+    }
+    const waiting = task.bu_goreve_bagimli_sayisi ?? 0;
+    if (waiting > 0) {
+      tooltips.push(t('decoration.tasksWaiting', waiting));
+    }
+    if (tooltips.length === 0) {
+      return undefined;
+    }
+    return { badge: incomplete > 0 ? '🔒' : undefined, tooltips };
+  }
+
+  /**
+   * How far the subtasks of a task are, as a pie glyph
+   */
+  private getProgress(task: Gorev): { badge: string; tooltip: string } | undefined {
+    const subtasks = task.alt_gorevler ?? [];
+    if (subtasks.length === 0) {
+      return undefined;
     }
 
-    /**
-     * Gets tag badges as colored pills
-     */
-    private getTagBadges(task: Gorev): string[] {
-        if (!task.etiketler || task.etiketler.length === 0) {
-            return [];
-        }
+    const completed = subtasks.filter((subtask) => subtask.durum === GorevDurum.Tamamlandi).length;
+    const percentage = Math.round((completed / subtasks.length) * 100);
+    // The glyph of the quarter the share lies in; a full task the full one
+    const quarter = percentage === 100 ? PROGRESS_GLYPHS.length - 1 : Math.floor(percentage / 25);
 
-        // Return first 3 tags as badges
-        return task.etiketler.slice(0, 3).map(tag => `#${tag.isim}`);
-    }
+    return {
+      badge: PROGRESS_GLYPHS[quarter],
+      tooltip: t('decoration.subtasksProgress', completed, subtasks.length, percentage),
+    };
+  }
 
-    /**
-     * Creates a unique URI for a task
-     */
-    private getTaskUri(task: Gorev): vscode.Uri {
-        return vscode.Uri.parse(`gorev:task/${task.id}`);
-    }
-
-    /**
-     * Refreshes all decorations
-     */
-    refresh(): void {
-        this._onDidChangeFileDecorations.fire([...this.decorations.keys()].map(uri => vscode.Uri.parse(uri)));
-    }
-
-    /**
-     * Clears all decorations
-     */
-    clear(): void {
-        this.decorations.clear();
-        this.refresh();
-    }
+  dispose(): void {
+    this._onDidChangeFileDecorations.dispose();
+  }
 }

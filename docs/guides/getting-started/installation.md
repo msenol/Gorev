@@ -8,7 +8,8 @@ Complete installation instructions for Gorev on all platforms.
 ## 📋 Prerequisites
 
 - **Operating System**: Linux, macOS, Windows
-- **MCP Compatible Editor**: Claude Desktop, VS Code (with MCP extension), Windsurf, Cursor, Zed, or other MCP-supported editors
+- **MCP Compatible Editor**: Claude Desktop, VS Code (with MCP extension), Windsurf, Cursor, Zed, or other MCP-supported
+  editors
 - **Docker** (optional, for container deployment)
 
 ## 🚀 Quick Installation
@@ -286,7 +287,7 @@ gorev serve --test
 
 Restart your MCP editor and test with your AI assistant:
 
-```
+```text
 "Is Gorev working? Create a test task."
 ```
 

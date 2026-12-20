@@ -1,225 +1,83 @@
-# Gorev VS Code Extension Test Suite
+# Gorev VS Code Extension Tests
 
-This directory contains comprehensive tests for the Gorev VS Code extension, including unit tests, integration tests, and end-to-end tests.
+The tests load the compiled extension from `dist/` inside a headless VS Code and
+drive it through the real `vscode` API and the REST calls it makes to the server.
 
-## Test Structure
+## Structure
 
-```
+```text
 test/
-├── unit/                  # Unit tests for individual components
-│   ├── markdownParser.test.js
-│   ├── mcpClient.test.js
-│   └── treeProviders.test.js
-├── integration/           # Integration tests for extension features
-│   └── extension.test.js
-├── e2e/                  # End-to-end workflow tests
-│   └── workflow.test.js
-├── fixtures/             # Test data and mocks
-│   └── mockData.js
-├── utils/                # Test utilities
-│   └── testHelper.js
-├── suite/                # Test suite configuration
-│   └── index.js
-└── runTest.js           # Test runner entry point
+├── unit/                 # One *.test.js per extension module, run by npm test
+├── utils/
+│   ├── testHelper.js     # TestHelper: API client with an axios mock, stubs, fixtures
+│   └── fakeWebviewPanel.js # A webview panel that records what the extension posts
+├── integration/
+│   └── playwright/       # Browser tests against the web UI and the mock server
+├── index.js              # Loads every unit test file into mocha (tdd ui)
+└── runTest.js            # Starts the headless VS Code (@vscode/test-electron)
 ```
 
-## Running Tests
-
-### Prerequisites
-
-1. Install dependencies:
+## Running
 
 ```bash
-npm install
+npm test         # compiles, lints and runs every unit test
 ```
 
-2. Compile TypeScript:
+`npm test` compiles first because the tests load `dist/`; a module that cannot be
+loaded fails its test. The headless VS Code is downloaded on the first run and
+kept in `.vscode-test/`. On a machine without a display, run it under
+`xvfb-run -a npm test`.
 
-```bash
-npm run compile
-```
+The extension under test activates in the headless VS Code as well. The host
+runs it in `ExtensionMode.Test`, in which it registers its commands and views
+but starts no server, reaches none and shows no startup notification: the
+tests bring their own API clients. The runner waits for that activation to
+finish before the first test runs, because the tests stub the `vscode` API the
+activation registers with, and fails the run when it does not happen.
 
-3. Ensure the Gorev MCP server is built:
+The Playwright tests in `test/integration/playwright/` are not part of
+`npm test`; see the [Playwright README](integration/playwright/README.md) for
+the `npm run test:*` scripts that run them.
 
-```bash
-cd ../gorev-mcpserver
-make build
-```
+## Writing a test
 
-### Run All Tests
+Every test file follows the same shape:
 
-```bash
-npm test
-```
+- `new TestHelper()` creates a sinon sandbox that the teardown restores with
+  `helper.cleanup()`.
+- `helper.setupCommonStubs()` stubs the notifications, input boxes and quick
+  picks of `vscode.window`; `helper.stubExecuteCommand()`,
+  `helper.stubProgress()`, `helper.fakeStatusBarItems()` and
+  `helper.fakeProviders()` cover the other places a command reaches.
+- `helper.createMockAPIClient()` returns the real `ApiClient` with an
+  axios-mock-adapter; the test answers the REST calls the extension makes
+  (`mockAxios.onGet('/tasks/t1').reply(...)`) and asserts on
+  `mockAxios.history`, so that the test checks the request and not a mock.
+- Commands are not registered for real, because the extension itself activates
+  in the test host: `helper.captureCommands()` returns the callbacks by id, and
+  `helper.createMockContext()` a context rooted at `TestHelper.EXTENSION_ROOT`.
+- `helper.pickQuickPick(call, choose)` makes the nth quick pick of a test
+  resolve with an item and returns the items that were offered.
+- `TestHelper.ENGLISH` is the English message bundle: the expected message of
+  a key is `ENGLISH['key']`, with its `{0}` placeholders replaced by hand. The
+  runner initializes l10n once, so no test loads it.
+- `TestHelper.settle()` lets the work a timer started finish, such as the
+  refresh a debounced request of the refresh manager triggers.
+- `TestHelper.waitFor(condition, message)` waits, up to five seconds, for
+  what shows only in time and nothing lets a test await (a socket, a
+  process); it holds under fake timers.
+- `helper.fakeFileSystemWatchers()` replaces
+  `vscode.workspace.createFileSystemWatcher` with watchers that record the
+  handlers registered on them; `helper.mockApi(client)` answers the REST
+  calls of a client the extension made itself.
+- `createFakeWebviewPanel(sandbox)` replaces `vscode.window.createWebviewPanel`
+  with a panel whose `webview.html` and posted messages a test can read,
+  and whose listener disposals record their disposal.
 
-### Run Specific Test Suites
+Server answers use the English field names of the REST API
+(`title`, `status`, `priority`, `project_id`, `created_at`, `due_date`);
+`TestHelper.apiTask()` builds one. The extension maps them to its Turkish
+models (`baslik`, `durum`, `oncelik`, `proje_id`).
 
-```bash
-# Run only unit tests
-npm test -- --grep "unit"
-
-# Run only integration tests
-npm test -- --grep "integration"
-
-# Run only E2E tests
-npm test -- --grep "E2E"
-```
-
-### Run Tests in Watch Mode
-
-For development, you can run tests in watch mode:
-
-```bash
-npm run test-watch
-```
-
-## Test Categories
-
-### Unit Tests
-
-Unit tests focus on individual components in isolation:
-
-- **markdownParser.test.js**: Tests for parsing MCP markdown responses
-- **mcpClient.test.js**: Tests for MCP client functionality
-- **treeProviders.test.js**: Tests for tree view providers
-
-### Integration Tests
-
-Integration tests verify that different components work together:
-
-- **extension.test.js**: Tests extension activation, command registration, and basic workflows
-
-### End-to-End Tests
-
-E2E tests simulate real user workflows:
-
-- **workflow.test.js**: Complete task management workflows including server connection
-
-## Writing Tests
-
-### Using Test Helpers
-
-The `TestHelper` class provides utilities for common test scenarios:
-
-```javascript
-const TestHelper = require('../utils/testHelper');
-
-suite('My Test Suite', () => {
-  let helper;
-
-  setup(() => {
-    helper = new TestHelper();
-    helper.setupCommonStubs();
-  });
-
-  teardown(() => {
-    helper.cleanup();
-  });
-
-  test('should do something', async () => {
-    const mockClient = helper.createMockMCPClient();
-    helper.setupMockMCPClient(mockClient);
-    
-    // Your test logic here
-  });
-});
-```
-
-### Mock Data
-
-Use the mock data from `fixtures/mockData.js`:
-
-```javascript
-const { mockTasks, mockProjects, mockMCPResponses } = require('../fixtures/mockData');
-```
-
-### Testing Commands
-
-```javascript
-test('should execute command', async () => {
-  // Setup inputs
-  helper.setupTaskCreationInputs(helper.stubs, {
-    title: 'Test Task',
-    priority: 'yuksek'
-  });
-
-  // Execute command
-  await vscode.commands.executeCommand('gorev.createTask');
-
-  // Assert results
-  helper.assertNotification('Information', 'başarıyla oluşturuldu');
-});
-```
-
-## Debugging Tests
-
-1. Set breakpoints in test files
-2. Use VS Code's JavaScript Debug Terminal
-3. Run tests with `--inspect` flag:
-
-```bash
-node --inspect ./node_modules/.bin/mocha
-```
-
-## Coverage
-
-To generate coverage reports:
-
-```bash
-npm run test-coverage
-```
-
-Coverage reports will be generated in the `coverage/` directory.
-
-## Troubleshooting
-
-### Tests fail with "Extension not found"
-
-Make sure the extension is compiled and the manifest is correct:
-
-```bash
-npm run compile
-```
-
-### E2E tests fail with "Server not found"
-
-1. Build the Gorev server:
-
-```bash
-cd ../gorev-mcpserver
-make build
-```
-
-2. Update the server path in tests or VS Code settings
-
-### Timeout errors
-
-Increase timeout for slow operations:
-
-```javascript
-test('slow test', async function() {
-  this.timeout(10000); // 10 seconds
-  // test logic
-});
-```
-
-## Best Practices
-
-1. **Isolate tests**: Each test should be independent
-2. **Use mocks**: Mock external dependencies (VS Code API, MCP server)
-3. **Clean up**: Always restore stubs and clean up resources
-4. **Descriptive names**: Use clear test descriptions
-5. **Test edge cases**: Include error scenarios and edge cases
-
-## CI/CD Integration
-
-The test suite is designed to run in CI/CD pipelines:
-
-```yaml
-# Example GitHub Actions workflow
-- name: Run tests
-  run: |
-    npm install
-    npm run compile
-    npm test
-```
+A test that changes a configuration writes it to the global target: the test
+host has no workspace folder, so a workspace target fails there.

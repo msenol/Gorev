@@ -11,7 +11,7 @@
 
 1. [Overview](#-overview)
 2. [Testing Philosophy](#-testing-philosophy)
-3. [Test Suite Architecture](#-test-suite-architecture)
+3. [Test Suite Architecture](#%EF%B8%8F-test-suite-architecture)
 4. [New Test Files Analysis](#-new-test-files-analysis)
 5. [Testing Methodologies](#-testing-methodologies)
 6. [CI/CD Integration](#-cicd-integration)
@@ -23,7 +23,9 @@
 
 ## 📝 Overview
 
-Gorev v0.14.0 introduces a **comprehensive testing infrastructure expansion** with 8 new critical test suites, bringing total test coverage from 84.6% to **90%+**. This document outlines our testing strategy, methodologies, and best practices following **Rule 15 compliance** principles.
+Gorev v0.14.0 introduces a **comprehensive testing infrastructure expansion** with 8 new critical test suites, bringing
+total test coverage from 84.6% to **90%+**. This document outlines our testing strategy, methodologies, and best
+practices following **Rule 15 compliance** principles.
 
 ### 🎯 Testing Objectives
 
@@ -119,7 +121,7 @@ func TestDatabaseOperations(t *testing.T) {
 
 ### 📁 Directory Structure
 
-```
+```text
 gorev-mcpserver/
 ├── internal/
 │   ├── gorev/
@@ -1326,7 +1328,7 @@ func TestTaskManager_WithExternalAPI(t *testing.T) {
 
 #### 1. **Test File Structure**
 
-```
+```text
 internal/gorev/
 ├── task_manager.go
 ├── task_manager_test.go          # Core functionality tests
@@ -1429,7 +1431,7 @@ func seedTestDatabase(t *testing.T, db *Database) {
 
 **Symptoms**:
 
-```
+```text
 Test A passes when run alone
 Test A fails when run with Test B
 Random test failures in CI/CD
@@ -1465,7 +1467,7 @@ func TestTaskOperations(t *testing.T) {
 
 **Symptoms**:
 
-```
+```text
 go test -race -count=10 ./...
 WARNING: DATA RACE
 Read at 0x... by goroutine 2:
@@ -1519,7 +1521,7 @@ func TestConcurrentOperations(t *testing.T) {
 
 **Symptoms**:
 
-```
+```text
 Too many open files
 Database connection pool exhausted
 Memory usage continuously increasing
@@ -1675,7 +1677,9 @@ func TestSuiteWithSharedSetup(t *testing.T) {
 
 ## 🎯 Conclusion
 
-Gorev v0.14.0's testing strategy represents a **comprehensive approach to software quality assurance**, with significant emphasis on **Rule 15 compliance**, **DRY principles**, and **production readiness**. The addition of 8 new critical test suites provides:
+Gorev v0.14.0's testing strategy represents a **comprehensive approach to software quality assurance**, with significant
+emphasis on **Rule 15 compliance**, **DRY principles**, and **production readiness**. The addition of 8 new critical
+test suites provides:
 
 ### 🏆 Key Achievements
 

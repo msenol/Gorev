@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/msenol/gorev/internal/constants"
@@ -47,35 +49,7 @@ func createMCPListCommand() *cobra.Command {
 		Use:   "list",
 		Short: i18n.T("cli.list"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			// Get database and migrations paths
-			dbPath := getDatabasePath()
-			migrationsPath := getMigrationsPath()
-
-			if debugMode {
-				fmt.Fprintf(os.Stderr, "Debug: Using database: %s\n", dbPath)
-				fmt.Fprintf(os.Stderr, "Debug: Using migrations: %s\n", migrationsPath)
-			}
-
-			// Initialize managers
-			var veriYonetici *gorev.VeriYonetici
-			var err error
-			if migrationsPath == "embedded://migrations" {
-				// Use embedded migrations
-				migrationsFS, fsErr := getEmbeddedMigrationsFS()
-				if fsErr != nil {
-					return fmt.Errorf("failed to get embedded migrations: %w", fsErr)
-				}
-				veriYonetici, err = gorev.YeniVeriYoneticiWithEmbeddedMigrations(dbPath, migrationsFS)
-			} else {
-				// Fallback to filesystem migrations
-				veriYonetici, err = gorev.YeniVeriYonetici(dbPath, migrationsPath)
-			}
-			if err != nil {
-				return errors.New(i18n.T("error.dataManagerCreate", map[string]interface{}{"Error": err}))
-			}
-			defer func() { _ = veriYonetici.Kapat() }()
-
-			// Get registered tools
+			// The tools the registry registers: what the server answers to tools/list
 			tools := mcp.ListTools()
 
 			fmt.Println(i18n.T("display.availableTools"))
@@ -85,29 +59,15 @@ func createMCPListCommand() *cobra.Command {
 				fmt.Printf("\n%s\n", tool.Name)
 				fmt.Printf("  %s\n", i18n.T("display.toolDescription", map[string]interface{}{"Description": tool.Description}))
 
-				if tool.InputSchema != nil {
-					// Parse schema to show parameters
-					if props, ok := tool.InputSchema["properties"].(map[string]interface{}); ok {
-						fmt.Println("  Parametreler:")
-						for param, schema := range props {
-							if schemaMap, ok := schema.(map[string]interface{}); ok {
-								paramType := schemaMap["type"]
-								desc := schemaMap["description"]
-								fmt.Printf("    - %s (%v): %v\n", param, paramType, desc)
-							}
-						}
+				if len(tool.InputSchema.Properties) > 0 {
+					fmt.Println("  " + i18n.T("display.parameters") + ":")
+					for _, name := range slices.Sorted(maps.Keys(tool.InputSchema.Properties)) {
+						schema, _ := tool.InputSchema.Properties[name].(map[string]interface{})
+						fmt.Printf("    - %s (%v): %v\n", name, schema["type"], schema["description"])
 					}
-
-					if required, ok := tool.InputSchema["required"].([]interface{}); ok && len(required) > 0 {
-						fmt.Print("  Zorunlu: ")
-						for i, req := range required {
-							if i > 0 {
-								fmt.Print(", ")
-							}
-							fmt.Print(req)
-						}
-						fmt.Println()
-					}
+				}
+				if len(tool.InputSchema.Required) > 0 {
+					fmt.Println("  " + i18n.T("display.requiredParams") + ": " + strings.Join(tool.InputSchema.Required, ", "))
 				}
 			}
 
@@ -404,7 +364,7 @@ func callMCPTool(toolName string, params map[string]interface{}) error {
 			// Use reflection to get the Text field
 			// This works with any struct that has a Text field
 			contentValue := reflect.ValueOf(content)
-			if contentValue.Kind() == reflect.Ptr {
+			if contentValue.Kind() == reflect.Pointer {
 				contentValue = contentValue.Elem()
 			}
 

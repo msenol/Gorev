@@ -1,10 +1,14 @@
 # MCP Görev Yönetim Sistemi - AI Kullanıcı Perspektifi Analizi
 
-> **Dokümantasyon Amacı**: Bu doküman, MCP görev yönetim sisteminin AI kullanıcıları tarafından nasıl deneyimlendiğini, karşılaşılan zorlukları ve sistem iyileştirmeleri için önerileri detaylandırır. Başka bir AI'ın bu sistemi geliştirirken referans olarak kullanabileceği şekilde hazırlanmıştır.
+> **Dokümantasyon Amacı**: Bu doküman, MCP görev yönetim sisteminin AI kullanıcıları tarafından nasıl deneyimlendiğini,
+> karşılaşılan zorlukları ve sistem iyileştirmeleri için önerileri detaylandırır. Başka bir AI'ın bu sistemi
+> geliştirirken referans olarak kullanabileceği şekilde hazırlanmıştır.
 
 ## 📋 Executive Summary
 
-MCP görev yönetim sistemi, doğal dil işleme yetenekleri ve esnek yapısıyla AI kullanımına uygun bir sistem. Ancak, AI'ların daha efektif kullanabilmesi için context yönetimi, otomatik durum güncellemeleri ve görselleştirme araçları gibi alanlarda iyileştirmeler gerekiyor.
+MCP görev yönetim sistemi, doğal dil işleme yetenekleri ve esnek yapısıyla AI kullanımına uygun bir sistem. Ancak,
+AI'ların daha efektif kullanabilmesi için context yönetimi, otomatik durum güncellemeleri ve görselleştirme araçları
+gibi alanlarda iyileştirmeler gerekiyor.
 
 **Kritik Metrikler:**
 
@@ -52,7 +56,7 @@ API Komutları:
 
 **Sorun**: Uzun konuşmalarda hangi görev üzerinde çalışıldığının takibi
 
-```
+```text
 Örnek Senaryo:
 - AI: "123 ID'li görevi oluşturdum"
 - (10 mesaj sonra)
@@ -66,7 +70,7 @@ API Komutları:
 
 **Sorun**: Görev durumlarını güncellemeyi unutma
 
-```
+```text
 Tipik Akış:
 1. Görev oluştur → "beklemede"
 2. Görev üzerinde çalış → (durum güncelleme yok)
@@ -79,7 +83,7 @@ Tipik Akış:
 
 **Sorun**: Birden fazla ilişkili görevi tek tek güncelleme zorunluluğu
 
-```
+```text
 Mevcut:
 - Her görev için ayrı API çağrısı
 - ID'leri hatırlama zorluğu
@@ -90,7 +94,7 @@ Mevcut:
 
 **Sorun**: 147 görevin mental modelini oluşturma zorluğu
 
-```
+```text
 İhtiyaç:
 - Proje bazlı görev dağılımı
 - İlerleme görselleştirmesi
@@ -391,7 +395,9 @@ CREATE TABLE ai_interactions (
 
 ## 📝 Conclusion
 
-MCP görev yönetim sistemi, AI kullanıcılar için güçlü bir temel sunuyor. Önerilen iyileştirmelerle, sistem basit bir task tracker'dan AI-native bir proje yönetim platformuna dönüşebilir. Öncelikli olarak context yönetimi ve otomatik durum güncellemeleri ile başlanmalı, ardından daha gelişmiş AI özellikleri eklenmelidir.
+MCP görev yönetim sistemi, AI kullanıcılar için güçlü bir temel sunuyor. Önerilen iyileştirmelerle, sistem basit bir
+task tracker'dan AI-native bir proje yönetim platformuna dönüşebilir. Öncelikli olarak context yönetimi ve otomatik
+durum güncellemeleri ile başlanmalı, ardından daha gelişmiş AI özellikleri eklenmelidir.
 
 **Next Steps:**
 
@@ -403,4 +409,5 @@ MCP görev yönetim sistemi, AI kullanıcılar için güçlü bir temel sunuyor.
 
 ---
 
-*Bu doküman, başka bir AI tarafından MCP görev sistemini geliştirirken referans olarak kullanılmak üzere hazırlanmıştır. Güncellemeler ve geri bildirimler için lütfen katkıda bulunun.*
+*Bu doküman, başka bir AI tarafından MCP görev sistemini geliştirirken referans olarak kullanılmak üzere hazırlanmıştır.
+Güncellemeler ve geri bildirimler için lütfen katkıda bulunun.*

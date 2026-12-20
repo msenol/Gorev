@@ -122,7 +122,7 @@ sorgu := fmt.Sprintf("UPDATE gorevler SET %s WHERE id = ?", strings.Join(setPart
 - **Connection Management**: DB connections properly closed
 - **File Handle Safety**: defer file.Close() pattern
 - **Goroutine Cleanup**: Context cancellation
-- **Memory Efficiency**: -ldflags="-s -w" build optimization
+- **Memory Efficiency**: `-ldflags="-s -w"` build optimization
 
 #### 📊 Resource Cleanup Patterns
 
@@ -213,24 +213,24 @@ defer fw.watcher.Close()
 
 ### 📋 Orta Vadeli İyileştirmeler (1-2 Hafta)
 
-3. **Dependency Monitoring**:
+1. **Dependency Monitoring**:
    - Automated dependency scanning in CI/CD
    - Dependabot/Renovate bot setup
    - Security vulnerability alerts
 
-4. **Enhanced Logging**:
+2. **Enhanced Logging**:
    - Security-focused logging
    - Performance monitoring
    - Error tracking system
 
 ### 🔮 Uzun Vadeli İyileştirmeler (1-2 Ay)
 
-5. **Security Hardening**:
+1. **Security Hardening**:
    - Content Security Policy (CSP) for webviews
    - Additional input sanitization layers
    - Enhanced error handling
 
-6. **Performance Optimization**:
+2. **Performance Optimization**:
    - Database query optimization
    - Memory usage profiling
    - Bundle size optimization
@@ -274,7 +274,8 @@ defer fw.watcher.Close()
 
 ### 🟢 Güvenlik Durumu: **MÜKEMMEL**
 
-Gorev projesi güvenlik açısından **çok iyi durumda**. SQL injection, race conditions, ve memory leak'lere karşı güçlü koruma mekanizmaları mevcut.
+Gorev projesi güvenlik açısından **çok iyi durumda**. SQL injection, race conditions, ve memory leak'lere karşı güçlü
+koruma mekanizmaları mevcut.
 
 ### ⚡ Performance Durumu: **İYİ**
 

@@ -13,7 +13,7 @@
 2. [System Components](#-system-components)
 3. [Data Flow Architecture](#-data-flow-architecture)
 4. [NLP Processing Pipeline](#-nlp-processing-pipeline)
-5. [Resource Management](#-resource-management)
+5. [Resource Management](#%EF%B8%8F-resource-management)
 6. [Security Architecture](#-security-architecture)
 7. [Scalability Design](#-scalability-design)
 8. [Deployment Architecture](#-deployment-architecture)
@@ -23,7 +23,9 @@
 
 ## 🎯 Architecture Overview
 
-Gorev v0.14.0 represents a **major architectural evolution** focusing on **enterprise-grade reliability**, **intelligent natural language processing**, and **scalable resource management**. The system follows **microservice principles** while maintaining **monolithic deployment simplicity**.
+Gorev v0.14.0 represents a **major architectural evolution** focusing on **enterprise-grade reliability**, **intelligent
+natural language processing**, and **scalable resource management**. The system follows **microservice principles**
+while maintaining **monolithic deployment simplicity**.
 
 ### 🌟 Architectural Principles
 
@@ -1086,7 +1088,8 @@ groups:
 
 ## 🎯 Conclusion
 
-Gorev v0.14.0's architecture represents a **mature, production-ready system** that successfully balances **simplicity with sophistication**. The architecture's key strengths include:
+Gorev v0.14.0's architecture represents a **mature, production-ready system** that successfully balances **simplicity
+with sophistication**. The architecture's key strengths include:
 
 ### 🏆 Architectural Achievements
 
@@ -1116,7 +1119,7 @@ Gorev v0.14.0's architecture represents a **mature, production-ready system** th
 
 <div align="center">
 
-**[⬆ Back to Top](#-gorev-architecture-v20---system-design--component-interactions)**
+**[⬆ Back to Top](#%EF%B8%8F-gorev-architecture-v20---system-design--component-interactions)**
 
 Made with ❤️ by the Gorev Team | Enhanced by Claude (Anthropic)
 

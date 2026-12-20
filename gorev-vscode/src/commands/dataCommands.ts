@@ -6,6 +6,7 @@ import { ApiClient, ExportRequest } from '../api/client';
 import { CommandContext } from './index';
 import { COMMANDS } from '../utils/constants';
 import { Logger } from '../utils/logger';
+import { ProgressBudget } from '../utils/progress';
 import { ExportDialog } from '../ui/exportDialog';
 import { ImportWizard } from '../ui/importWizard';
 
@@ -40,9 +41,7 @@ export function registerDataCommands(
         await exportDialog.show();
       } catch (error) {
         Logger.error('Export data command failed', error);
-        vscode.window.showErrorMessage(
-          t('error.exportFailed', { error: String(error) })
-        );
+        vscode.window.showErrorMessage(t('error.exportFailed', { error: String(error) }));
       }
     })
   );
@@ -60,30 +59,31 @@ export function registerDataCommands(
         await importWizard.show();
       } catch (error) {
         Logger.error('Import data command failed', error);
-        vscode.window.showErrorMessage(
-          t('error.importFailed', { error: String(error) })
-        );
+        vscode.window.showErrorMessage(t('error.importFailed', { error: String(error) }));
       }
     })
   );
 
   // Export Current View Command - Exports filtered tasks from current view
   context.subscriptions.push(
-    vscode.commands.registerCommand(COMMANDS.EXPORT_CURRENT_VIEW, async (element?: vscode.TreeItem) => {
-      try {
-        if (!apiClient.isConnected()) {
-          vscode.window.showWarningMessage(t('connection.notConnected'));
-          return;
-        }
+    vscode.commands.registerCommand(
+      COMMANDS.EXPORT_CURRENT_VIEW,
+      async (element?: vscode.TreeItem) => {
+        try {
+          if (!apiClient.isConnected()) {
+            vscode.window.showWarningMessage(t('connection.notConnected'));
+            return;
+          }
 
-        await exportCurrentView(apiClient, providers, element);
-      } catch (error) {
-        Logger.error('Export current view command failed', error);
-        vscode.window.showErrorMessage(
-          t('error.exportCurrentViewFailed', { error: String(error) })
-        );
+          await exportCurrentView(apiClient, providers, element);
+        } catch (error) {
+          Logger.error('Export current view command failed', error);
+          vscode.window.showErrorMessage(
+            t('error.exportCurrentViewFailed', { error: String(error) })
+          );
+        }
       }
-    })
+    )
   );
 
   // Quick Export Command - One-click JSON export with default settings
@@ -98,9 +98,7 @@ export function registerDataCommands(
         await quickExport(apiClient);
       } catch (error) {
         Logger.error('Quick export command failed', error);
-        vscode.window.showErrorMessage(
-          t('error.quickExportFailed', { error: String(error) })
-        );
+        vscode.window.showErrorMessage(t('error.quickExportFailed', { error: String(error) }));
       }
     })
   );
@@ -123,9 +121,9 @@ async function exportCurrentView(
     filters: {
       'JSON Files': ['json'],
       'CSV Files': ['csv'],
-      'All Files': ['*']
+      'All Files': ['*'],
     },
-    title: t('export.selectLocation')
+    title: t('export.selectLocation'),
   });
 
   if (!saveUri) {
@@ -136,54 +134,63 @@ async function exportCurrentView(
   const format = path.extname(saveUri.fsPath).toLowerCase() === '.csv' ? 'csv' : 'json';
 
   // Show progress
-  await vscode.window.withProgress({
-    location: vscode.ProgressLocation.Notification,
-    title: t('export.inProgress'),
-    cancellable: false
-  }, async (progress) => {
-    progress.report({ increment: 10, message: t('export.preparing') });
+  await vscode.window.withProgress(
+    {
+      location: vscode.ProgressLocation.Notification,
+      title: t('export.inProgress'),
+      cancellable: false,
+    },
+    async (progress) => {
+      const budget = new ProgressBudget(progress, [
+        { message: t('export.preparing'), weight: 1 },
+        { message: t('export.exporting'), weight: 3 },
+        { message: t('export.completing'), weight: 5 },
+        { message: t('export.complete'), weight: 1 },
+      ]);
+      budget.next();
 
-    // Build export options based on current view context
-    const exportOptions: ExportOptions = {
-      output_path: saveUri.fsPath,
-      format: format,
-      include_completed: true,
-      include_dependencies: true,
-      include_templates: false,
-      include_ai_context: false
-    };
+      // Build export options based on current view context
+      const exportOptions: ExportOptions = {
+        output_path: saveUri.fsPath,
+        format: format,
+        include_completed: true,
+        include_dependencies: true,
+        include_templates: false,
+        include_ai_context: false,
+      };
 
-    // If exporting from a specific task/project context, add filters
-    if (element && element.contextValue && element.id) {
-      if (element.contextValue === 'project' || element.contextValue === 'project-active') {
-        exportOptions.project_filter = [element.id];
+      // If exporting from a specific task/project context, add filters
+      if (element && element.contextValue && element.id) {
+        if (element.contextValue === 'project' || element.contextValue === 'project-active') {
+          exportOptions.project_filter = [element.id];
+        }
+      }
+
+      budget.next();
+
+      // Call REST API export endpoint
+      const result = await apiClient.exportData(exportOptions as ExportRequest);
+
+      budget.next();
+
+      if (!result.success) {
+        throw new Error(result.message || 'Export failed');
+      }
+
+      budget.next();
+
+      // Show success message with option to open file
+      const openAction = t('export.openFile');
+      const action = await vscode.window.showInformationMessage(
+        t('export.success', { path: saveUri.fsPath }),
+        openAction
+      );
+
+      if (action === openAction) {
+        await vscode.commands.executeCommand('vscode.open', saveUri);
       }
     }
-
-    progress.report({ increment: 30, message: t('export.exporting') });
-
-    // Call REST API export endpoint
-    const result = await apiClient.exportData(exportOptions as ExportRequest);
-
-    progress.report({ increment: 80, message: t('export.completing') });
-
-    if (!result.success) {
-      throw new Error(result.message || 'Export failed');
-    }
-
-    progress.report({ increment: 100, message: t('export.complete') });
-
-    // Show success message with option to open file
-    const openAction = t('export.openFile');
-    const action = await vscode.window.showInformationMessage(
-      t('export.success', { path: saveUri.fsPath }),
-      openAction
-    );
-
-    if (action === openAction) {
-      await vscode.commands.executeCommand('vscode.open', saveUri);
-    }
-  });
+  );
 }
 
 /**
@@ -195,61 +202,72 @@ async function quickExport(apiClient: ApiClient): Promise<void> {
   // Generate default filename with timestamp
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-').split('T')[0];
   const defaultFileName = `gorev-quick-export-${timestamp}.json`;
-  
+
   // Use Downloads folder or workspace root
   const downloadsPath = path.join(os.homedir(), 'Downloads');
   const defaultPath = path.join(downloadsPath, defaultFileName);
 
   // Show progress
-  await vscode.window.withProgress({
-    location: vscode.ProgressLocation.Notification,
-    title: t('export.quickExporting'),
-    cancellable: false
-  }, async (progress) => {
-    progress.report({ increment: 20, message: t('export.preparing') });
+  await vscode.window.withProgress(
+    {
+      location: vscode.ProgressLocation.Notification,
+      title: t('export.quickExporting'),
+      cancellable: false,
+    },
+    async (progress) => {
+      const budget = new ProgressBudget(progress, [
+        { message: t('export.preparing'), weight: 2 },
+        { message: t('export.exporting'), weight: 5 },
+        { message: t('export.complete'), weight: 3 },
+      ]);
+      budget.next();
 
-    const exportOptions = {
-      output_path: defaultPath,
-      format: 'json',
-      include_completed: true,
-      include_dependencies: true,
-      include_templates: false,
-      include_ai_context: false
-    };
+      const exportOptions = {
+        output_path: defaultPath,
+        format: 'json',
+        include_completed: true,
+        include_dependencies: true,
+        include_templates: false,
+        include_ai_context: false,
+      };
 
-    progress.report({ increment: 50, message: t('export.exporting') });
+      budget.next();
 
-    // Call REST API export endpoint
-    const result = await apiClient.exportData(exportOptions as ExportRequest);
+      // Call REST API export endpoint
+      const result = await apiClient.exportData(exportOptions as ExportRequest);
 
-    if (!result.success) {
-      throw new Error(result.message || 'Quick export failed');
+      if (!result.success) {
+        throw new Error(result.message || 'Quick export failed');
+      }
+
+      budget.next();
+
+      // Show success notification
+      const openAction = t('export.openFile');
+      const openFolderAction = t('export.openFolder');
+
+      const action = await vscode.window.showInformationMessage(
+        t('export.quickSuccess', { filename: defaultFileName }),
+        openAction,
+        openFolderAction
+      );
+
+      if (action === openAction) {
+        await vscode.commands.executeCommand('vscode.open', vscode.Uri.file(defaultPath));
+      } else if (action === openFolderAction) {
+        await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(defaultPath));
+      }
     }
-
-    progress.report({ increment: 100, message: t('export.complete') });
-
-    // Show success notification
-    const openAction = t('export.openFile');
-    const openFolderAction = t('export.openFolder');
-    
-    const action = await vscode.window.showInformationMessage(
-      t('export.quickSuccess', { filename: defaultFileName }),
-      openAction,
-      openFolderAction
-    );
-
-    if (action === openAction) {
-      await vscode.commands.executeCommand('vscode.open', vscode.Uri.file(defaultPath));
-    } else if (action === openFolderAction) {
-      await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(defaultPath));
-    }
-  });
+  );
 }
 
 /**
  * Utility function to validate export options
  */
-export function validateExportOptions(options: ExportOptions): { isValid: boolean; errors: string[] } {
+export function validateExportOptions(options: ExportOptions): {
+  isValid: boolean;
+  errors: string[];
+} {
   const errors: string[] = [];
 
   if (!options.output_path) {
@@ -264,7 +282,7 @@ export function validateExportOptions(options: ExportOptions): { isValid: boolea
     if (options.date_range.from && options.date_range.to) {
       const fromDate = new Date(options.date_range.from);
       const toDate = new Date(options.date_range.to);
-      
+
       if (fromDate > toDate) {
         errors.push(t('validation.invalidDateRange'));
       }
@@ -273,14 +291,17 @@ export function validateExportOptions(options: ExportOptions): { isValid: boolea
 
   return {
     isValid: errors.length === 0,
-    errors
+    errors,
   };
 }
 
 /**
  * Utility function to estimate export size
  */
-export async function estimateExportSize(apiClient: ApiClient, _options: ExportOptions): Promise<string> {
+export async function estimateExportSize(
+  apiClient: ApiClient,
+  _options: ExportOptions
+): Promise<string> {
   try {
     // Get summary to estimate size using REST API
     const summaryResult = await apiClient.getSummary();
@@ -293,8 +314,8 @@ export async function estimateExportSize(apiClient: ApiClient, _options: ExportO
     const projectCount = summaryResult.data.projects || 0;
 
     // Rough estimation: ~500 bytes per task, ~200 bytes per project
-    const estimatedBytes = (taskCount * 500) + (projectCount * 200);
-    
+    const estimatedBytes = taskCount * 500 + projectCount * 200;
+
     if (estimatedBytes < 1024) {
       return `${estimatedBytes} bytes`;
     } else if (estimatedBytes < 1024 * 1024) {

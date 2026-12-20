@@ -6,10 +6,10 @@ import (
 
 func TestExtractJSON(t *testing.T) {
 	tests := []struct {
-		name        string
-		input       string
-		wantErr     bool
-		validate    func([]byte) error
+		name     string
+		input    string
+		wantErr  bool
+		validate func([]byte) error
 	}{
 		{
 			name:    "plain JSON - no markdown",
@@ -57,27 +57,27 @@ func TestExtractJSON(t *testing.T) {
 			},
 		},
 		{
-			name:    "Invalid JSON in code block",
-			input:   "```json\n{\"invalid\": }\n```",
-			wantErr: true,
+			name:     "Invalid JSON in code block",
+			input:    "```json\n{\"invalid\": }\n```",
+			wantErr:  true,
 			validate: nil,
 		},
 		{
-			name:    "Empty response",
-			input:   "",
-			wantErr: true,
+			name:     "Empty response",
+			input:    "",
+			wantErr:  true,
 			validate: nil,
 		},
 		{
-			name:    "Text with no JSON",
-			input:   "This is just plain text with no JSON at all.",
-			wantErr: true,
+			name:     "Text with no JSON",
+			input:    "This is just plain text with no JSON at all.",
+			wantErr:  true,
 			validate: nil,
 		},
 		{
-			name:    "Code block with non-JSON content",
-			input:   "```\nThis is not JSON\n```",
-			wantErr: true,
+			name:     "Code block with non-JSON content",
+			input:    "```\nThis is not JSON\n```",
+			wantErr:  true,
 			validate: nil,
 		},
 	}

@@ -80,6 +80,11 @@ func (m *MockVeriYoneticiAI) ProjeKaydet(ctx context.Context, proje *Proje) erro
 	return args.Error(0)
 }
 
+func (m *MockVeriYoneticiAI) ProjeGuncelle(ctx context.Context, proje *Proje) error {
+	args := m.Called(proje)
+	return args.Error(0)
+}
+
 func (m *MockVeriYoneticiAI) ProjeGetir(ctx context.Context, id string) (*Proje, error) {
 	args := m.Called(id)
 	if args.Get(0) == nil {
@@ -124,6 +129,11 @@ func (m *MockVeriYoneticiAI) BaglantiEkle(ctx context.Context, baglanti *Baglant
 	return args.Error(0)
 }
 
+func (m *MockVeriYoneticiAI) BaglantiEkleYoksa(ctx context.Context, baglanti *Baglanti) error {
+	args := m.Called(baglanti)
+	return args.Error(0)
+}
+
 func (m *MockVeriYoneticiAI) BaglantiSil(ctx context.Context, kaynakID, hedefID string) error {
 	args := m.Called(kaynakID, hedefID)
 	return args.Error(0)
@@ -131,6 +141,14 @@ func (m *MockVeriYoneticiAI) BaglantiSil(ctx context.Context, kaynakID, hedefID 
 
 func (m *MockVeriYoneticiAI) BaglantilariGetir(ctx context.Context, gorevID string) ([]*Baglanti, error) {
 	args := m.Called(gorevID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]*Baglanti), args.Error(1)
+}
+
+func (m *MockVeriYoneticiAI) EngelleyenBaglantilar(ctx context.Context) ([]*Baglanti, error) {
+	args := m.Called()
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
@@ -197,15 +215,6 @@ func (m *MockVeriYoneticiAI) AltGorevleriGetir(ctx context.Context, parentID str
 	}
 	return args.Get(0).([]*Gorev), args.Error(1)
 }
-
-func (m *MockVeriYoneticiAI) TumAltGorevleriGetir(ctx context.Context, parentID string) ([]*Gorev, error) {
-	args := m.Called(parentID)
-	if args.Get(0) == nil {
-		return nil, args.Error(1)
-	}
-	return args.Get(0).([]*Gorev), args.Error(1)
-}
-
 func (m *MockVeriYoneticiAI) UstGorevleriGetir(ctx context.Context, gorevID string) ([]*Gorev, error) {
 	args := m.Called(gorevID)
 	if args.Get(0) == nil {
@@ -237,8 +246,21 @@ func (m *MockVeriYoneticiAI) TemplateOlustur(ctx context.Context, template *Gore
 	return args.Error(0)
 }
 
+func (m *MockVeriYoneticiAI) TemplateGuncelle(ctx context.Context, template *GorevTemplate) error {
+	args := m.Called(template)
+	return args.Error(0)
+}
+
 func (m *MockVeriYoneticiAI) TemplateGetir(ctx context.Context, templateID string) (*GorevTemplate, error) {
 	args := m.Called(templateID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*GorevTemplate), args.Error(1)
+}
+
+func (m *MockVeriYoneticiAI) TemplateAliasVeDilIleGetir(ctx context.Context, alias, languageCode string) (*GorevTemplate, error) {
+	args := m.Called(alias, languageCode)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
@@ -291,7 +313,7 @@ func (m *MockVeriYoneticiAI) BulkBuGoreveBagimliSayilariGetir(gorevIDs []string)
 }
 
 // AI Context Management methods
-func (m *MockVeriYoneticiAI) AIContextGetir() (*AIContext, error) {
+func (m *MockVeriYoneticiAI) AIContextGetir(ctx context.Context) (*AIContext, error) {
 	args := m.Called()
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
@@ -299,17 +321,27 @@ func (m *MockVeriYoneticiAI) AIContextGetir() (*AIContext, error) {
 	return args.Get(0).(*AIContext), args.Error(1)
 }
 
-func (m *MockVeriYoneticiAI) AIContextKaydet(context *AIContext) error {
+func (m *MockVeriYoneticiAI) AIContextKaydet(ctx context.Context, context *AIContext) error {
 	args := m.Called(context)
 	return args.Error(0)
 }
 
-func (m *MockVeriYoneticiAI) AIInteractionKaydet(interaction *AIInteraction) error {
+func (m *MockVeriYoneticiAI) AIInteractionKaydet(ctx context.Context, interaction *AIInteraction) error {
 	args := m.Called(interaction)
 	return args.Error(0)
 }
 
-func (m *MockVeriYoneticiAI) AIInteractionlariGetir(limit int) ([]*AIInteraction, error) {
+func (m *MockVeriYoneticiAI) GorevAIInteraksiyonlariGetir(ctx context.Context, gorevIDleri []string) ([]*AIInteraction, error) {
+	args := m.Called(gorevIDleri)
+	return args.Get(0).([]*AIInteraction), args.Error(1)
+}
+
+func (m *MockVeriYoneticiAI) AIInteraksiyonlariEkle(ctx context.Context, interactions []*AIInteraction) error {
+	args := m.Called(interactions)
+	return args.Error(0)
+}
+
+func (m *MockVeriYoneticiAI) AIInteractionlariGetir(ctx context.Context, limit int) ([]*AIInteraction, error) {
 	args := m.Called(limit)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
@@ -317,7 +349,7 @@ func (m *MockVeriYoneticiAI) AIInteractionlariGetir(limit int) ([]*AIInteraction
 	return args.Get(0).([]*AIInteraction), args.Error(1)
 }
 
-func (m *MockVeriYoneticiAI) AITodayInteractionlariGetir() ([]*AIInteraction, error) {
+func (m *MockVeriYoneticiAI) AITodayInteractionlariGetir(ctx context.Context) ([]*AIInteraction, error) {
 	args := m.Called()
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
@@ -325,7 +357,7 @@ func (m *MockVeriYoneticiAI) AITodayInteractionlariGetir() ([]*AIInteraction, er
 	return args.Get(0).([]*AIInteraction), args.Error(1)
 }
 
-func (m *MockVeriYoneticiAI) AILastInteractionGuncelle(taskID string, timestamp time.Time) error {
+func (m *MockVeriYoneticiAI) AILastInteractionGuncelle(ctx context.Context, taskID string, timestamp time.Time) error {
 	args := m.Called(taskID, timestamp)
 	return args.Error(0)
 }
@@ -341,12 +373,12 @@ func (m *MockVeriYoneticiAI) AltGorevOlustur(ctx context.Context, parentID, basl
 	return args.Get(0).(*Gorev), args.Error(1)
 }
 
-func (m *MockVeriYoneticiAI) GorevDosyaYoluEkle(taskID string, path string) error {
+func (m *MockVeriYoneticiAI) GorevDosyaYoluEkle(ctx context.Context, taskID string, path string) error {
 	args := m.Called(taskID, path)
 	return args.Error(0)
 }
 
-func (m *MockVeriYoneticiAI) GorevDosyaYoluSil(taskID string, path string) error {
+func (m *MockVeriYoneticiAI) GorevDosyaYoluSil(ctx context.Context, taskID string, path string) error {
 	args := m.Called(taskID, path)
 	return args.Error(0)
 }
@@ -361,12 +393,12 @@ func (m *MockVeriYoneticiAI) DosyaYoluGorevleriGetir(path string) ([]string, err
 	return args.Get(0).([]string), args.Error(1)
 }
 
-func (m *MockVeriYoneticiAI) AIEtkilemasimKaydet(taskID string, interactionType, data, sessionID string) error {
+func (m *MockVeriYoneticiAI) AIEtkilemasimKaydet(ctx context.Context, taskID string, interactionType, data, sessionID string) error {
 	args := m.Called(taskID, interactionType, data, sessionID)
 	return args.Error(0)
 }
 
-func (m *MockVeriYoneticiAI) GorevSonAIEtkilesiminiGuncelle(taskID string, timestamp time.Time) error {
+func (m *MockVeriYoneticiAI) GorevSonAIEtkilesiminiGuncelle(ctx context.Context, taskID string, timestamp time.Time) error {
 	args := m.Called(taskID, timestamp)
 	return args.Error(0)
 }
@@ -391,9 +423,115 @@ func (m *MockVeriYoneticiAI) GorevBagimlilikGetir(ctx context.Context, taskID st
 	return args.Get(0).([]*Gorev), args.Error(1)
 }
 
+// AI Configuration methods
+
+func (m *MockVeriYoneticiAI) AISAProviderKaydet(ctx context.Context, projectID, provider, apiKey, model string, temperature float64, maxTokens int) error {
+	args := m.Called(projectID, provider, apiKey, model, temperature, maxTokens)
+	return args.Error(0)
+}
+
+func (m *MockVeriYoneticiAI) AISAProviderGetir(ctx context.Context, projectID string) (*AIProviderYap, error) {
+	args := m.Called(projectID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*AIProviderYap), args.Error(1)
+}
+
+func (m *MockVeriYoneticiAI) AISAConfigureKontrol(ctx context.Context, projectID string) bool {
+	args := m.Called(projectID)
+	return args.Bool(0)
+}
+
 func (m *MockVeriYoneticiAI) GetDB() (*sql.DB, error) {
 	args := m.Called()
 	return args.Get(0).(*sql.DB), args.Error(1)
+}
+
+func (m *MockVeriYoneticiAI) FilterProfileKaydet(ctx context.Context, workspaceID, name, description string, filters map[string]interface{}) (*FilterProfile, error) {
+	args := m.Called(workspaceID, name, description, filters)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*FilterProfile), args.Error(1)
+}
+
+func (m *MockVeriYoneticiAI) FilterProfileIDileGetir(ctx context.Context, workspaceID string, id int) (*FilterProfile, error) {
+	args := m.Called(workspaceID, id)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*FilterProfile), args.Error(1)
+}
+
+func (m *MockVeriYoneticiAI) FilterProfileIsimIleGetir(ctx context.Context, workspaceID, name string) (*FilterProfile, error) {
+	args := m.Called(workspaceID, name)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*FilterProfile), args.Error(1)
+}
+
+func (m *MockVeriYoneticiAI) FilterProfileleriGetir(ctx context.Context, workspaceID string) ([]*FilterProfile, error) {
+	args := m.Called(workspaceID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]*FilterProfile), args.Error(1)
+}
+
+func (m *MockVeriYoneticiAI) FilterProfileSil(ctx context.Context, workspaceID string, id int) error {
+	args := m.Called(workspaceID, id)
+	return args.Error(0)
+}
+
+func (m *MockVeriYoneticiAI) FilterProfileKullanildi(ctx context.Context, workspaceID string, id int) error {
+	args := m.Called(workspaceID, id)
+	return args.Error(0)
+}
+
+// TestMockVeriYoneticiAI_AISAProvider verifies the argument contract of the AI
+// configuration mock methods, so test expectations can be written against them.
+func TestMockVeriYoneticiAI_AISAProvider(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("not configured", func(t *testing.T) {
+		mockVY := &MockVeriYoneticiAI{}
+		mockVY.On("AISAProviderGetir", "proje-1").Return(nil, nil).Once()
+		mockVY.On("AISAConfigureKontrol", "proje-1").Return(false).Once()
+
+		config, err := mockVY.AISAProviderGetir(ctx, "proje-1")
+		assert.NoError(t, err)
+		assert.Nil(t, config)
+		assert.False(t, mockVY.AISAConfigureKontrol(ctx, "proje-1"))
+		mockVY.AssertExpectations(t)
+	})
+
+	t.Run("configured", func(t *testing.T) {
+		expected := &AIProviderYap{ProjectID: "proje-1", Provider: "openrouter", Model: "model-x"}
+		mockVY := &MockVeriYoneticiAI{}
+		mockVY.On("AISAProviderKaydet", "proje-1", "openrouter", "anahtar", "model-x", 0.5, 1024).Return(nil).Once()
+		mockVY.On("AISAProviderGetir", "proje-1").Return(expected, nil).Once()
+		mockVY.On("AISAConfigureKontrol", "proje-1").Return(true).Once()
+
+		assert.NoError(t, mockVY.AISAProviderKaydet(ctx, "proje-1", "openrouter", "anahtar", "model-x", 0.5, 1024))
+		config, err := mockVY.AISAProviderGetir(ctx, "proje-1")
+		assert.NoError(t, err)
+		assert.Same(t, expected, config)
+		assert.True(t, mockVY.AISAConfigureKontrol(ctx, "proje-1"))
+		mockVY.AssertExpectations(t)
+	})
+
+	t.Run("error", func(t *testing.T) {
+		expectedErr := assert.AnError
+		mockVY := &MockVeriYoneticiAI{}
+		mockVY.On("AISAProviderGetir", "proje-1").Return(nil, expectedErr).Once()
+
+		config, err := mockVY.AISAProviderGetir(ctx, "proje-1")
+		assert.Nil(t, config)
+		assert.ErrorIs(t, err, expectedErr)
+		mockVY.AssertExpectations(t)
+	})
 }
 
 // TestSetActiveTask tests the SetActiveTask functionality
@@ -987,7 +1125,7 @@ func TestAIContextRaceCondition(t *testing.T) {
 				}
 			case 2:
 				// GetContext (read operation)
-				_, err := acy.GetContext()
+				_, err := acy.GetContext(context.Background())
 				if err != nil {
 					errors <- fmt.Errorf("GetContext failed: %w", err)
 					return
@@ -1030,7 +1168,7 @@ func TestAIContextRaceCondition(t *testing.T) {
 	}
 
 	// Verify final state is consistent
-	aiContext, err := acy.GetContext()
+	aiContext, err := acy.GetContext(context.Background())
 	assert.NoError(t, err)
 	assert.NotNil(t, aiContext)
 
@@ -1042,4 +1180,17 @@ func TestAIContextRaceCondition(t *testing.T) {
 
 	t.Logf("Successfully completed %d concurrent operations across %d goroutines without race conditions",
 		numGoroutines*operationsPerGoroutine, numGoroutines)
+}
+
+func (m *MockVeriYoneticiAI) AramaGecmisiKaydet(ctx context.Context, workspaceID, query string, filters map[string]interface{}, resultCount int, executionTime time.Duration) error {
+	args := m.Called(workspaceID, query, filters, resultCount, executionTime)
+	return args.Error(0)
+}
+
+func (m *MockVeriYoneticiAI) AramaGecmisiGetir(ctx context.Context, workspaceID string, limit int) ([]*SearchHistoryEntry, error) {
+	args := m.Called(workspaceID, limit)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]*SearchHistoryEntry), args.Error(1)
 }

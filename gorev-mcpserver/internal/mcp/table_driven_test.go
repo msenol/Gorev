@@ -171,7 +171,7 @@ func TestFormatterTableDriven(t *testing.T) {
 		},
 	}
 
-	TableDrivenTest(t, "Formatter", testCases, func(t *testing.T, tc TestCase) {
+	runTableDrivenTest(t, "Formatter", testCases, func(t *testing.T, tc TestCase) {
 		var result interface{}
 
 		switch tc.Name {
@@ -199,8 +199,7 @@ func TestFormatterTableDriven(t *testing.T) {
 
 // TestI18nTableDriven demonstrates table-driven testing for i18n functionality
 func TestI18nTableDriven(t *testing.T) {
-	helper, cleanup := SetupI18nTest("tr")
-	defer cleanup()
+	helper := SetupI18nTest(t, "tr")
 
 	testCases := []struct {
 		Key         string
@@ -243,7 +242,9 @@ func TestI18nTableDriven(t *testing.T) {
 
 // TestI18nHelperFunctionsTableDriven tests DRY i18n helper functions
 func TestI18nHelperFunctionsTableDriven(t *testing.T) {
-	i18n.Initialize(constants.DefaultTestLanguage)
+	if err := i18n.Initialize(); err != nil {
+		t.Fatalf("Failed to initialize i18n: %v", err)
+	}
 
 	testCases := []TestCase{
 		{
@@ -278,7 +279,7 @@ func TestI18nHelperFunctionsTableDriven(t *testing.T) {
 		},
 	}
 
-	TableDrivenTest(t, "I18nHelpers", testCases, func(t *testing.T, tc TestCase) {
+	runTableDrivenTest(t, "I18nHelpers", testCases, func(t *testing.T, tc TestCase) {
 		var result string
 
 		switch tc.Name {
@@ -339,7 +340,7 @@ func TestToolHelpersTableDriven(t *testing.T) {
 		},
 	}
 
-	TableDrivenTest(t, "ToolHelpers", testCases, func(t *testing.T, tc TestCase) {
+	runTableDrivenTest(t, "ToolHelpers", testCases, func(t *testing.T, tc TestCase) {
 		switch tc.Name {
 		case "ValidatorExists":
 			AssertEqual(t, true, helpers.Validator != nil, "Validator should exist")
@@ -370,11 +371,15 @@ func TestToolHelpersTableDriven(t *testing.T) {
 
 // BenchmarkDRYPatterns benchmarks DRY patterns using table-driven approach
 func BenchmarkDRYPatterns(b *testing.B) {
+	// i18n is a process-wide singleton, so initializing it once covers every case
+	if err := i18n.Initialize(); err != nil {
+		b.Fatalf("Failed to initialize i18n: %v", err)
+	}
+
 	cases := []BenchmarkTestCase{
 		{
 			Name: "I18nHelpers",
 			Setup: func() interface{} {
-				i18n.Initialize(constants.DefaultTestLanguage)
 				return nil
 			},
 			Cleanup: func() {},
@@ -417,7 +422,6 @@ func BenchmarkDRYPatterns(b *testing.B) {
 		{
 			Name: "CombinedHelpers",
 			Setup: func() interface{} {
-				i18n.Initialize(constants.DefaultTestLanguage)
 				return NewToolHelpers()
 			},
 			Cleanup: func() {},
@@ -442,7 +446,7 @@ func BenchmarkDRYPatterns(b *testing.B) {
 		},
 	}
 
-	BenchmarkRunner(b, cases)
+	runBenchmarkCases(b, cases)
 }
 
 // TestDRYPatternsIntegration tests integration of all DRY patterns

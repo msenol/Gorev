@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -22,6 +23,18 @@ func NewParameterValidator(lang string) *ParameterValidator {
 // SetLanguage updates the language for the validator
 func (pv *ParameterValidator) SetLanguage(lang string) {
 	pv.lang = lang
+}
+
+// FirstStringParam gives the text of the first of the names the parameters hold. A
+// tool takes a parameter under the name of its schema and, for the callers of the
+// reference, under its Turkish name as well
+func FirstStringParam(params map[string]interface{}, names ...string) string {
+	for _, name := range names {
+		if value, ok := params[name].(string); ok && strings.TrimSpace(value) != "" {
+			return strings.TrimSpace(value)
+		}
+	}
+	return ""
 }
 
 // ValidateRequiredString validates a required string parameter
@@ -63,10 +76,17 @@ func (pv *ParameterValidator) ValidateEnum(params map[string]interface{}, paramN
 	return "", mcp.NewToolResultError(i18n.TInvalidValue(pv.lang, paramName, value, validValues))
 }
 
-// ValidateNumber validates a number parameter
+// ValidateNumber validates a number parameter: a positive number, as JSON and Go give it
 func (pv *ParameterValidator) ValidateNumber(params map[string]interface{}, paramName string, defaultValue int) int {
-	if value, ok := params[paramName].(float64); ok && value > 0 {
-		return int(value)
+	switch value := params[paramName].(type) {
+	case float64:
+		if value > 0 {
+			return int(value)
+		}
+	case int:
+		if value > 0 {
+			return value
+		}
 	}
 	return defaultValue
 }
@@ -151,7 +171,7 @@ func NewErrorFormatter() *ErrorFormatter {
 
 // FormatNotFoundError formats "not found" errors consistently
 func (ef *ErrorFormatter) FormatNotFoundError(entityType, id string) *mcp.CallToolResult {
-	return mcp.NewToolResultError(i18n.TEntityNotFoundByID("tr", entityType, id))
+	return mcp.NewToolResultError(i18n.TEntityNotFoundByID(i18n.FromContext(context.Background()), entityType, id))
 }
 
 // FormatOperationError formats operation errors consistently
@@ -165,50 +185,9 @@ func (ef *ErrorFormatter) FormatOperationError(operation string, err error) *mcp
 
 // FormatValidationError formats validation errors consistently
 func (ef *ErrorFormatter) FormatValidationError(message string) *mcp.CallToolResult {
-	return mcp.NewToolResultError(i18n.TValidation("tr", "validation_error", "", map[string]interface{}{
+	return mcp.NewToolResultError(i18n.TValidation(i18n.FromContext(context.Background()), "validation_error", "", map[string]interface{}{
 		"Message": message,
 	}))
-}
-
-// ResponseBuilder helps build consistent response formats
-type ResponseBuilder struct {
-	formatter *TaskFormatter
-}
-
-// NewResponseBuilder creates a new response builder
-func NewResponseBuilder() *ResponseBuilder {
-	return &ResponseBuilder{
-		formatter: NewTaskFormatter(),
-	}
-}
-
-// BuildMarkdownTaskDetail builds detailed task information in markdown
-func (rb *ResponseBuilder) BuildMarkdownTaskDetail(task interface{}) string {
-	// This would be implemented based on the Gorev struct
-	// For now, returning a placeholder
-	return "# Task Detail\n\nTask details would be formatted here."
-}
-
-// BuildTaskList builds a formatted task list
-func (rb *ResponseBuilder) BuildTaskList(tasks []interface{}, title string) string {
-	var result strings.Builder
-
-	if title != "" {
-		result.WriteString(fmt.Sprintf("## %s\n\n", title))
-	}
-
-	if len(tasks) == 0 {
-		result.WriteString(i18n.T("messages.no_tasks_found", nil) + "\n")
-		return result.String()
-	}
-
-	result.WriteString(i18n.T("messages.tasks_found_count", map[string]interface{}{
-		"Count": len(tasks),
-	}) + "\n\n")
-
-	// Task formatting would be implemented here based on task structure
-
-	return result.String()
 }
 
 // CommonValidators contains common validation logic
@@ -220,7 +199,8 @@ type CommonValidators struct {
 // NewCommonValidators creates a new common validators instance
 func NewCommonValidators() *CommonValidators {
 	return &CommonValidators{
-		paramValidator: NewParameterValidator("tr"), // Default to Turkish
+		// The validators answer in the language of the process
+		paramValidator: NewParameterValidator(i18n.FromContext(context.Background())),
 		errorFormatter: NewErrorFormatter(),
 	}
 }
@@ -298,19 +278,17 @@ func (cv *CommonValidators) ValidateOptionalString(params map[string]interface{}
 
 // ToolHelpers provides common functionality for handlers
 type ToolHelpers struct {
-	Validator       *CommonValidators
-	Formatter       *TaskFormatter
-	ErrorFormatter  *ErrorFormatter
-	ResponseBuilder *ResponseBuilder
+	Validator      *CommonValidators
+	Formatter      *TaskFormatter
+	ErrorFormatter *ErrorFormatter
 }
 
 // NewToolHelpers creates a new tool helpers instance
 func NewToolHelpers() *ToolHelpers {
 	return &ToolHelpers{
-		Validator:       NewCommonValidators(),
-		Formatter:       NewTaskFormatter(),
-		ErrorFormatter:  NewErrorFormatter(),
-		ResponseBuilder: NewResponseBuilder(),
+		Validator:      NewCommonValidators(),
+		Formatter:      NewTaskFormatter(),
+		ErrorFormatter: NewErrorFormatter(),
 	}
 }
 

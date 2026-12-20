@@ -60,12 +60,14 @@ open http://localhost:5082
 ## Web UI Testleri
 
 ### Test Ortamı
+
 - URL: http://localhost:5082
 - Sunucu: `./gorev serve` çalışıyor olmalı
 
 ### 1. Proje Yönetimi
 
 #### WEB-PROJ-001: Proje Listesini Görüntüle
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Web UI'ı aç | Dashboard yüklenir |
@@ -73,6 +75,7 @@ open http://localhost:5082
 | 3 | Her projenin yanındaki görev sayısını kontrol et | Görev sayıları doğru |
 
 #### WEB-PROJ-002: Proje Oluştur
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | "+" butonuna tıkla (proje bölümünde) | Proje oluşturma formu açılır |
@@ -81,6 +84,7 @@ open http://localhost:5082
 | 4 | "Kaydet" butonuna tıkla | Proje listesinde görünür |
 
 #### WEB-PROJ-003: Aktif Proje Değiştir
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Farklı bir projeye tıkla | Proje seçilir |
@@ -90,6 +94,7 @@ open http://localhost:5082
 ### 2. Görev CRUD İşlemleri
 
 #### WEB-TASK-001: Görev Listesini Görüntüle
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Bir proje seç | Görev listesi yüklenir |
@@ -97,6 +102,7 @@ open http://localhost:5082
 | 3 | Durum gruplarını kontrol et | Görevler duruma göre gruplandırılmış |
 
 #### WEB-TASK-002: Şablondan Görev Oluştur
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | "Yeni Görev" butonuna tıkla | Şablon seçim modalı açılır |
@@ -107,6 +113,7 @@ open http://localhost:5082
 | 6 | "Oluştur" butonuna tıkla | Görev listesinde görünür |
 
 #### WEB-TASK-003: Görev Durumunu Güncelle
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | "Beklemede" durumundaki bir görevi bul | Görev görünür |
@@ -115,6 +122,7 @@ open http://localhost:5082
 | 4 | Sayfayı yenile | Değişiklik kalıcı |
 
 #### WEB-TASK-004: Görev Önceliğini Güncelle
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Herhangi bir görevi bul | Görev görünür |
@@ -122,6 +130,7 @@ open http://localhost:5082
 | 3 | "yuksek" seç | Badge kırmızıya döner |
 
 #### WEB-TASK-005: Görev Sil
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Bir görevin "..." menüsüne tıkla | Menü açılır |
@@ -131,6 +140,7 @@ open http://localhost:5082
 ### 3. Alt Görevler
 
 #### WEB-SUB-001: Alt Görevleri Görüntüle
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Alt görevi olan bir görev bul | Genişletme ikonu görünür |
@@ -138,6 +148,7 @@ open http://localhost:5082
 | 3 | Alt görev durumlarını kontrol et | Renkli noktalar: yeşil=tamamlandı, mavi=devam, gri=beklemede |
 
 #### WEB-SUB-002: Alt Görev Oluştur
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Bir görevin menüsünü aç | Menü görünür |
@@ -148,6 +159,7 @@ open http://localhost:5082
 ### 4. Filtreleme ve Arama
 
 #### WEB-FILTER-001: Duruma Göre Filtrele
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Filtre dropdown'ını aç | Durum seçenekleri görünür |
@@ -155,12 +167,14 @@ open http://localhost:5082
 | 3 | Filtreyi temizle | Tüm görevler görünür |
 
 #### WEB-FILTER-002: Önceliğe Göre Filtrele
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Öncelik filtresini aç | Seçenekler: düşük, orta, yüksek |
 | 2 | "yuksek" seç | Sadece yüksek öncelikli görevler görünür |
 
 #### WEB-FILTER-003: Metin Ara
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Arama kutusuna "login" yaz | Sonuçlar filtrelenir |
@@ -169,6 +183,7 @@ open http://localhost:5082
 ### 5. Dil Değiştirme
 
 #### WEB-LANG-001: İngilizce'ye Geç
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Dil seçiciyi bul (genellikle sağ üst) | TR/EN seçenekleri |
@@ -180,6 +195,7 @@ open http://localhost:5082
 ## VS Code Extension Testleri
 
 ### Test Ortamı
+
 - VS Code kurulu ve açık
 - Gorev extension yüklü
 - `./gorev daemon --detach` çalışıyor
@@ -187,6 +203,7 @@ open http://localhost:5082
 ### 1. Bağlantı Testleri
 
 #### VSC-CONN-001: Otomatik Bağlantı
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Gorev daemon'u başlat | Daemon çalışır |
@@ -194,6 +211,7 @@ open http://localhost:5082
 | 3 | Durum çubuğunu kontrol et | Yeşil bağlantı göstergesi |
 
 #### VSC-CONN-002: Manuel Bağlantı
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Ctrl+Shift+P ile komut paletini aç | Palet açılır |
@@ -203,6 +221,7 @@ open http://localhost:5082
 ### 2. TreeView Testleri
 
 #### VSC-TREE-001: Görev TreeView'ı
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Gorev panelini aç | TreeView görünür |
@@ -210,12 +229,14 @@ open http://localhost:5082
 | 3 | Öncelik renklerini kontrol et | Kırmızı=yüksek, sarı=orta, yeşil=düşük |
 
 #### VSC-TREE-002: Proje TreeView'ı
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Projeler panelini aç | Proje listesi görünür |
 | 2 | Her projenin yanındaki sayıyı kontrol et | Görev sayıları doğru |
 
 #### VSC-TREE-003: Bağımlılık Badge'leri
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Bağımlılığı olan görevi bul | Badge görünür: "[link]3" |
@@ -224,6 +245,7 @@ open http://localhost:5082
 ### 3. Görev İşlemleri
 
 #### VSC-TASK-001: Şablondan Görev Oluştur
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Ctrl+Shift+G veya komut paleti | Şablon seçici açılır |
@@ -232,6 +254,7 @@ open http://localhost:5082
 | 4 | Tamamla | Görev TreeView'da görünür |
 
 #### VSC-TASK-002: Durum Güncelle (Sağ Tık)
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Bir göreve sağ tıkla | Context menu açılır |
@@ -239,6 +262,7 @@ open http://localhost:5082
 | 3 | Yeni durum seç | Görev güncellenir |
 
 #### VSC-TASK-003: Görev Detayını Görüntüle
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Bir göreve tıkla | Detay paneli açılır |
@@ -248,12 +272,14 @@ open http://localhost:5082
 ### 4. Klavye Kısayolları
 
 #### VSC-KB-001: Hızlı Görev Oluştur
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Ctrl+Shift+G tuşlarına bas | Şablon seçici açılır |
 | 2 | Şablon seç ve devam et | Görev oluşturma başlar |
 
 #### VSC-KB-002: Filtreleri Temizle
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Bazı filtreler uygula | Görevler filtrelenir |
@@ -262,6 +288,7 @@ open http://localhost:5082
 ### 5. Data Export/Import
 
 #### VSC-DATA-001: Veri Dışa Aktar
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Ctrl+Shift+P ile komut paletini aç | Palet açılır |
@@ -276,12 +303,14 @@ open http://localhost:5082
 ### 1. Temel CLI Komutları
 
 #### CLI-001: Version
+
 ```bash
 ./gorev version
 # Beklenen: Gorev v0.17.0, Build Time, Git Commit
 ```
 
 #### CLI-002: Init
+
 ```bash
 mkdir /tmp/test-workspace && cd /tmp/test-workspace
 ../gorev init
@@ -289,12 +318,14 @@ mkdir /tmp/test-workspace && cd /tmp/test-workspace
 ```
 
 #### CLI-003: Serve
+
 ```bash
 ./gorev serve --debug
 # Beklenen: Server başlar, Web UI http://localhost:5082'de açılır
 ```
 
 #### CLI-004: Daemon Mode
+
 ```bash
 ./gorev daemon --detach
 ./gorev daemon-status
@@ -305,18 +336,21 @@ mkdir /tmp/test-workspace && cd /tmp/test-workspace
 ### 2. Template Komutları
 
 #### CLI-TMPL-001: Template Listele
+
 ```bash
 ./gorev template list
 # Beklenen: Tüm şablonlar kategoriye göre listelenir
 ```
 
 #### CLI-TMPL-002: Template Göster
+
 ```bash
 ./gorev template show bug
 # Beklenen: Bug şablonunun detayları görünür
 ```
 
 #### CLI-TMPL-003: Template Aliases
+
 ```bash
 ./gorev template aliases
 # Beklenen: Kısa alias'lar listelenir (bug, feature, debt, etc.)
@@ -341,18 +375,21 @@ curl http://localhost:5082/api/v1/projects
 ## Çapraz Arayüz Testleri
 
 ### INT-SYNC-001: Web'den VS Code'a Senkronizasyon
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Web UI'da yeni görev oluştur | Görev kaydedilir |
 | 2 | VS Code'da TreeView'ı yenile | Yeni görev görünür |
 
 ### INT-SYNC-002: VS Code'dan Web'e Senkronizasyon
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | VS Code'da görev durumunu değiştir | Durum güncellenir |
 | 2 | Web UI'ı yenile | Değişiklik yansır |
 
 ### INT-SYNC-003: CLI'dan Arayüzlere
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | API ile görev oluştur (curl) | Görev kaydedilir |
@@ -365,6 +402,7 @@ curl http://localhost:5082/api/v1/projects
 ### 1. Boş Durumlar
 
 #### EDGE-EMPTY-001: Boş Veritabanı
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Yeni veritabanı oluştur | Boş DB |
@@ -374,12 +412,14 @@ curl http://localhost:5082/api/v1/projects
 ### 2. Uzun Metin
 
 #### EDGE-TEXT-001: Uzun Başlık
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | 500 karakterlik başlık gir | Kaydedilir |
 | 2 | Görev kartını kontrol et | Başlık kesilir/wrap edilir |
 
 #### EDGE-TEXT-002: Markdown İçerik
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Açıklamaya markdown gir | Kaydedilir |
@@ -388,12 +428,14 @@ curl http://localhost:5082/api/v1/projects
 ### 3. Özel Karakterler
 
 #### EDGE-CHAR-001: Unicode/Emoji
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Başlığa emoji ekle: "Test " | Kaydedilir |
 | 2 | Görev listesinde kontrol et | Emoji görünür |
 
 #### EDGE-CHAR-002: SQL Injection Denemesi
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Başlığa gir: `'; DROP TABLE gorevler; --` | Input sanitize edilir |
@@ -402,6 +444,7 @@ curl http://localhost:5082/api/v1/projects
 ### 4. Ağ Hataları
 
 #### EDGE-NET-001: Sunucu Kapalı
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Sunucuyu durdur | Sunucu kapanır |
@@ -411,12 +454,14 @@ curl http://localhost:5082/api/v1/projects
 ### 5. Validasyon Hataları
 
 #### EDGE-VAL-001: Boş Zorunlu Alan
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | Görev oluştur, başlığı boş bırak | Submit et |
 | 2 | Sonucu kontrol et | Validasyon hatası |
 
 #### EDGE-VAL-002: Döngüsel Bağımlılık
+
 | Adım | Eylem | Beklenen Sonuç |
 |------|-------|----------------|
 | 1 | A görevi B'ye bağımlı yap | Kaydedilir |

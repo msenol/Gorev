@@ -19,7 +19,9 @@ func HandleWebSocket(hub *Hub) fiber.Handler {
 
 		if workspaceID == "" {
 			log.Printf("[WebSocket Handler] ❌ Missing workspace_id, closing connection")
-			c.Close()
+			if err := c.Close(); err != nil {
+				log.Printf("[WebSocket Handler] Failed to close connection without workspace_id: %v", err)
+			}
 			return
 		}
 

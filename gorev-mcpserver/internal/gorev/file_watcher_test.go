@@ -6,11 +6,13 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/fsnotify/fsnotify"
 	"github.com/msenol/gorev/internal/constants"
+	"github.com/stretchr/testify/require"
 )
 
 // TestDefaultFileWatcherConfig tests the default configuration
@@ -63,7 +65,7 @@ func TestNewFileWatcher(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
-	defer fw.Close()
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	// Test that FileWatcher is properly initialized
 	if fw.veriYonetici != vy {
@@ -105,19 +107,15 @@ func TestFileWatcher_AddTaskPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
-	defer fw.Close()
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	// Create a temporary directory for testing
-	tempDir, err := os.MkdirTemp("", "filewatch_test")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tempDir)
+	tempDir := t.TempDir()
 
 	testFile := filepath.Join(tempDir, "test.go")
 
 	// Test adding a file path
-	err = fw.AddTaskPath("task-1", testFile)
+	err = fw.AddTaskPath(context.Background(), "task-1", testFile)
 	if err != nil {
 		t.Errorf("Failed to add task path: %v", err)
 	}
@@ -134,7 +132,7 @@ func TestFileWatcher_AddTaskPath(t *testing.T) {
 	fw.mu.RUnlock()
 
 	// Test adding multiple tasks to same path
-	err = fw.AddTaskPath("task-2", testFile)
+	err = fw.AddTaskPath(context.Background(), "task-2", testFile)
 	if err != nil {
 		t.Errorf("Failed to add second task to path: %v", err)
 	}
@@ -147,14 +145,14 @@ func TestFileWatcher_AddTaskPath(t *testing.T) {
 	fw.mu.RUnlock()
 
 	// Test adding directory path
-	err = fw.AddTaskPath("task-3", tempDir)
+	err = fw.AddTaskPath(context.Background(), "task-3", tempDir)
 	if err != nil {
 		t.Errorf("Failed to add directory path: %v", err)
 	}
 
 	// Test adding non-existent path (should not error)
 	nonExistentPath := filepath.Join(tempDir, "nonexistent.txt")
-	err = fw.AddTaskPath("task-4", nonExistentPath)
+	err = fw.AddTaskPath(context.Background(), "task-4", nonExistentPath)
 	if err != nil {
 		t.Errorf("Failed to add non-existent path: %v", err)
 	}
@@ -169,23 +167,19 @@ func TestFileWatcher_RemoveTaskPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
-	defer fw.Close()
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	// Create a temporary file for testing
-	tempDir, err := os.MkdirTemp("", "filewatch_test")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tempDir)
+	tempDir := t.TempDir()
 
 	testFile := filepath.Join(tempDir, "test.go")
 
 	// Add some tasks
-	fw.AddTaskPath("task-1", testFile)
-	fw.AddTaskPath("task-2", testFile)
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-1", testFile))
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-2", testFile))
 
 	// Remove one task
-	err = fw.RemoveTaskPath("task-1", testFile)
+	err = fw.RemoveTaskPath(context.Background(), "task-1", testFile)
 	if err != nil {
 		t.Errorf("Failed to remove task path: %v", err)
 	}
@@ -203,7 +197,7 @@ func TestFileWatcher_RemoveTaskPath(t *testing.T) {
 	fw.mu.RUnlock()
 
 	// Remove last task (should clean up path completely)
-	err = fw.RemoveTaskPath("task-2", testFile)
+	err = fw.RemoveTaskPath(context.Background(), "task-2", testFile)
 	if err != nil {
 		t.Errorf("Failed to remove last task from path: %v", err)
 	}
@@ -228,25 +222,21 @@ func TestFileWatcher_RemoveTask(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
-	defer fw.Close()
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	// Create temporary files for testing
-	tempDir, err := os.MkdirTemp("", "filewatch_test")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tempDir)
+	tempDir := t.TempDir()
 
 	testFile1 := filepath.Join(tempDir, "test1.go")
 	testFile2 := filepath.Join(tempDir, "test2.go")
 
 	// Add multiple paths for one task
-	fw.AddTaskPath("task-1", testFile1)
-	fw.AddTaskPath("task-1", testFile2)
-	fw.AddTaskPath("task-2", testFile1) // Another task using same path
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-1", testFile1))
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-1", testFile2))
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-2", testFile1)) // Another task using same path
 
 	// Remove all paths for task-1
-	err = fw.RemoveTask("task-1")
+	err = fw.RemoveTask(context.Background(), "task-1")
 	if err != nil {
 		t.Errorf("Failed to remove task: %v", err)
 	}
@@ -278,7 +268,7 @@ func TestFileWatcher_ShouldIgnore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
-	defer fw.Close()
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	testCases := []struct {
 		name           string
@@ -356,7 +346,7 @@ func TestFileWatcher_EventOpToString(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
-	defer fw.Close()
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	testCases := []struct {
 		op       fsnotify.Op
@@ -387,7 +377,7 @@ func TestFileWatcher_GetWatchedPaths(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
-	defer fw.Close()
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	// Initially should be empty
 	paths := fw.GetWatchedPaths()
@@ -396,11 +386,7 @@ func TestFileWatcher_GetWatchedPaths(t *testing.T) {
 	}
 
 	// Create temporary files for testing
-	tempDir, err := os.MkdirTemp("", "filewatch_test")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tempDir)
+	tempDir := t.TempDir()
 
 	testFile1 := filepath.Join(tempDir, "file1.go")
 	testFile2 := filepath.Join(tempDir, "file2.go")
@@ -414,9 +400,9 @@ func TestFileWatcher_GetWatchedPaths(t *testing.T) {
 	}
 
 	// Add some paths
-	fw.AddTaskPath("task-1", testFile1)
-	fw.AddTaskPath("task-2", testFile1)
-	fw.AddTaskPath("task-1", testFile2)
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-1", testFile1))
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-2", testFile1))
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-1", testFile2))
 
 	paths = fw.GetWatchedPaths()
 	if len(paths) != 2 {
@@ -450,7 +436,7 @@ func TestFileWatcher_GetTaskPaths(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
-	defer fw.Close()
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	// Test non-existent task
 	paths := fw.GetTaskPaths("non-existent")
@@ -459,11 +445,7 @@ func TestFileWatcher_GetTaskPaths(t *testing.T) {
 	}
 
 	// Create temporary files for testing
-	tempDir, err := os.MkdirTemp("", "filewatch_test")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tempDir)
+	tempDir := t.TempDir()
 
 	testFile1 := filepath.Join(tempDir, "file1.go")
 	testFile2 := filepath.Join(tempDir, "file2.go")
@@ -477,9 +459,9 @@ func TestFileWatcher_GetTaskPaths(t *testing.T) {
 	}
 
 	// Add paths for a task
-	fw.AddTaskPath("task-1", testFile1)
-	fw.AddTaskPath("task-1", testFile2)
-	fw.AddTaskPath("task-2", testFile3)
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-1", testFile1))
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-1", testFile2))
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-2", testFile3))
 
 	// Test task-1 paths
 	paths = fw.GetTaskPaths("task-1")
@@ -524,7 +506,7 @@ func TestFileWatcher_GetStats(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
-	defer fw.Close()
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	// Test initial stats
 	stats := fw.GetStats()
@@ -546,11 +528,7 @@ func TestFileWatcher_GetStats(t *testing.T) {
 	}
 
 	// Create temporary files for testing
-	tempDir, err := os.MkdirTemp("", "filewatch_test")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tempDir)
+	tempDir := t.TempDir()
 
 	testFile1 := filepath.Join(tempDir, "file1.go")
 	testFile2 := filepath.Join(tempDir, "file2.go")
@@ -563,9 +541,9 @@ func TestFileWatcher_GetStats(t *testing.T) {
 	}
 
 	// Add some paths and check updated stats
-	fw.AddTaskPath("task-1", testFile1)
-	fw.AddTaskPath("task-1", testFile2)
-	fw.AddTaskPath("task-2", testFile1)
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-1", testFile1))
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-1", testFile2))
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-2", testFile1))
 
 	stats = fw.GetStats()
 
@@ -587,7 +565,7 @@ func TestFileWatcher_UpdateTaskOnFileChange(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
-	defer fw.Close()
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	// Create test task
 	testTask := &Gorev{
@@ -658,8 +636,9 @@ func TestFileWatcher_StopAndClose(t *testing.T) {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
 
-	// Add some paths
-	fw.AddTaskPath("task-1", "/path/to/file.go")
+	// Add a path that exists, so the watcher really has something to watch
+	// (a missing parent directory makes AddTaskPath fail)
+	require.NoError(t, fw.AddTaskPath(context.Background(), "task-1", filepath.Join(t.TempDir(), "file.go")))
 
 	// Test Stop
 	err = fw.Stop()
@@ -679,6 +658,61 @@ func TestFileWatcher_StopAndClose(t *testing.T) {
 	}
 }
 
+// gorevGetirSayaci counts the task lookups the file watcher performs. The methods
+// the watcher does not call are inherited from MockVeriYonetici.
+type gorevGetirSayaci struct {
+	*MockVeriYonetici
+	gorevGetirCagri atomic.Int64
+}
+
+func (s *gorevGetirSayaci) GorevGetir(ctx context.Context, id string) (*Gorev, error) {
+	s.gorevGetirCagri.Add(1)
+	return s.MockVeriYonetici.GorevGetir(ctx, id)
+}
+
+// TestFileWatcher_StopDiscardsPendingEvents verifies that an event still waiting
+// for its debounce is dropped once the watcher has been stopped: a late callback
+// would keep using the task store after the watcher's owner shut it down.
+func TestFileWatcher_StopDiscardsPendingEvents(t *testing.T) {
+	setupTestI18n()
+
+	// The debounce has to outlast the time between the event being sent and the
+	// watcher being stopped, however busy the machine running the test is
+	const debounce = time.Second
+
+	vy := &gorevGetirSayaci{MockVeriYonetici: NewMockVeriYonetici()}
+	config := DefaultFileWatcherConfig()
+	config.DebounceDuration = debounce
+	fw, err := NewFileWatcher(vy, config)
+	if err != nil {
+		t.Fatalf("Failed to create FileWatcher: %v", err)
+	}
+
+	testFile := filepath.Join(t.TempDir(), "file.go")
+	if err := os.WriteFile(testFile, []byte("package main"), 0644); err != nil {
+		t.Fatalf("Failed to create test file: %v", err)
+	}
+	if err := fw.AddTaskPath(context.Background(), "task-1", testFile); err != nil {
+		t.Fatalf("Failed to add task path: %v", err)
+	}
+
+	// Deliver an event straight into the watcher, so it does not depend on when
+	// the operating system reports a file change, and stop at once. Whether the
+	// event loop reads the event before the stop or after it, the callback that
+	// waits for the debounce finds the watcher stopped
+	fw.watcher.Events <- fsnotify.Event{Name: testFile, Op: fsnotify.Write}
+	if err := fw.Stop(); err != nil {
+		t.Fatalf("Stop() failed: %v", err)
+	}
+
+	// Wait for the moment the callback would have been called at
+	time.Sleep(debounce + 100*time.Millisecond)
+
+	if sayac := vy.gorevGetirCagri.Load(); sayac != 0 {
+		t.Errorf("Stop() should discard pending events, but the watcher looked up a task %d time(s) afterwards", sayac)
+	}
+}
+
 // TestIsDirectory tests directory detection
 func TestFileWatcher_IsDirectory(t *testing.T) {
 	vy := NewMockVeriYonetici()
@@ -688,14 +722,10 @@ func TestFileWatcher_IsDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
-	defer fw.Close()
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	// Create a temporary directory for testing real paths
-	tempDir, err := os.MkdirTemp("", "filewatch_test")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tempDir)
+	tempDir := t.TempDir()
 
 	// Create a test file
 	testFile := filepath.Join(tempDir, "test.go")
@@ -787,14 +817,10 @@ func TestFileWatcher_ConcurrentOperations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create FileWatcher: %v", err)
 	}
-	defer fw.Close()
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	// Create temporary directory for testing
-	tempDir, err := os.MkdirTemp("", "filewatch_test")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tempDir)
+	tempDir := t.TempDir()
 
 	// Test concurrent adds and removes
 	var wg sync.WaitGroup
@@ -816,7 +842,7 @@ func TestFileWatcher_ConcurrentOperations(t *testing.T) {
 			defer wg.Done()
 			taskID := fmt.Sprintf("task-%d", id)
 			path := testFiles[id]
-			err := fw.AddTaskPath(taskID, path)
+			err := fw.AddTaskPath(context.Background(), taskID, path)
 			if err != nil {
 				t.Errorf("Concurrent AddTaskPath failed: %v", err)
 			}
@@ -851,7 +877,7 @@ func TestFileWatcher_ConcurrentOperations(t *testing.T) {
 		go func(id int) {
 			defer wg.Done()
 			taskID := fmt.Sprintf("task-%d", id)
-			err := fw.RemoveTask(taskID)
+			err := fw.RemoveTask(context.Background(), taskID)
 			if err != nil {
 				t.Errorf("Concurrent RemoveTask failed: %v", err)
 			}

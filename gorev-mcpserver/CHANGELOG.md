@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **AI JSON Parsing** (Rule 15 & DRY compliant fix):
   - Created `internal/ai/response_cleaner.go` with single `extractJSON()` function
-  - Fixed markdown code block parsing for AI responses (`````json ... `````)
+  - Fixed markdown code block parsing for AI responses (`````json ...`````)
   - Updated 3 methods to use shared function: `DecomposeTask()`, `AnalyzeProject()`, `EstimateTime()`
   - Added comprehensive unit tests (8 test cases, all edge cases covered)
   - Eliminates code duplication and provides single source of truth for JSON parsing
@@ -27,26 +27,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### BREAKING CHANGES ⚠️
 
-This is a **major refactoring release** that renames all database column names and API field names from Turkish to English. Domain terminology (`gorevler`, `projeler`) remains Turkish as per project convention.
+This is a **major refactoring release** that renames all database column names and API field names from Turkish to
+English. Domain terminology (`gorevler`, `projeler`) remains Turkish as per project convention.
 
-**⚠️ IMPORTANT**: This release includes **automatic database migration (000011)** that will run when you first start Gorev v0.17.0. Your data will be preserved, but the schema will be updated.
+**⚠️ IMPORTANT**: This release includes **automatic database migration (000011)** that will run when you first start
+ Gorev v0.17.0. Your data will be preserved, but the schema will be updated.
 
 ### Changed
 
 #### Database Schema (Migration 000011)
-- **gorevler table**: `baslik` → `title`, `aciklama` → `description`, `durum` → `status`, `oncelik` → `priority`, `proje_id` → `project_id`, `olusturma_tarih` → `created_at`, `guncelleme_tarih` → `updated_at`, `son_tarih` → `due_date`
-- **projeler table**: `isim` → `name`, `tanim` → `definition`, `olusturma_tarih` → `created_at`, `guncelleme_tarih` → `updated_at`
-- **etiketler table**: `isim` → `name`
-- **gorev_etiketleri table**: `gorev_id` → `task_id`, `etiket_id` → `tag_id`
-- **baglantilar table**: `kaynak_id` → `source_id`, `hedef_id` → `target_id`, `baglanti_tip` → `connection_type`
-- **gorev_templateleri table**: `isim` → `name`, `tanim` → `definition`, `varsayilan_baslik` → `default_title`, `aciklama_template` → `description_template`, `ornek_degerler` → `sample_values`, `kategori` → `category`, `aktif` → `active`, `alanlar` → `fields`
-- **ai_interactions table**: `gorev_id` → `task_id`
-- **aktif_proje table**: `proje_id` → `project_id`
-- **gorevler_fts table**: Rebuilt with new column names (`task_id`, `title`, `description`, `tags`)
-- **gorev_hiyerarsi view**: Recreated with all new English column names
+
+- **`gorevler` table**: `baslik` → `title`, `aciklama` → `description`, `durum` → `status`, `oncelik` → `priority`,
+  `proje_id` → `project_id`, `olusturma_tarih` → `created_at`, `guncelleme_tarih` → `updated_at`, `son_tarih` →
+  `due_date`
+- **`projeler` table**: `isim` → `name`, `tanim` → `definition`, `olusturma_tarih` → `created_at`, `guncelleme_tarih` →
+  `updated_at`
+- **`etiketler` table**: `isim` → `name`
+- **`gorev_etiketleri` table**: `gorev_id` → `task_id`, `etiket_id` → `tag_id`
+- **`baglantilar` table**: `kaynak_id` → `source_id`, `hedef_id` → `target_id`, `baglanti_tip` → `connection_type`
+- **`gorev_templateleri` table**: `isim` → `name`, `tanim` → `definition`, `varsayilan_baslik` → `default_title`,
+  `aciklama_template` → `description_template`, `ornek_degerler` → `sample_values`, `kategori` → `category`, `aktif` →
+  `active`, `alanlar` → `fields`
+- **`ai_interactions` table**: `gorev_id` → `task_id`
+- **`aktif_proje` table**: `proje_id` → `project_id`
+- **`gorevler_fts` table**: Rebuilt with new column names (`task_id`, `title`, `description`, `tags`)
+- **`gorev_hiyerarsi` view**: Recreated with all new English column names
 
 #### Go Backend (55+ files)
-- **Core Models** (`modeller.go`): All struct field JSON tags updated to English
+
+- **Core Models** (`modeller.go`): All `struct` field JSON tags updated to English
   - `Gorev`: `Title`, `Description`, `Status`, `Priority`, `ProjectID`, `ParentID`, `CreatedAt`, `UpdatedAt`, `DueDate`
   - `Proje`: `Name`, `Definition`, `CreatedAt`, `UpdatedAt`
   - `Etiket`: `Name`
@@ -61,12 +70,14 @@ This is a **major refactoring release** that renames all database column names a
   - `{{oncelik}}` → `{{priority}}`
 
 #### TypeScript Frontend (20 files)
+
 - **API Types** (`types/api.ts`, `interfaces/gorev.ts`): All interfaces updated
 - **API Client** (`api.ts`): All request/response structures updated
 - **UI Components**: All data access updated to use English field names
 - **React Query Hooks**: Query key and data structures updated
 
 #### Documentation (25+ files)
+
 - All API documentation updated with new field names
 - MCP Tools Reference updated
 - README files updated across all modules
@@ -87,6 +98,7 @@ This is a **major refactoring release** that renames all database column names a
 ### Migration Notes
 
 **Users upgrading from v0.16.x should**:
+
 1. **Backup your database** before upgrading (`.gorev/gorev.db`)
 2. Read `docs/MIGRATION_GUIDE_v0.17.md` for detailed migration instructions
 3. Update any custom scripts/tools that reference old field names

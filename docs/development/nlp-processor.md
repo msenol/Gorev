@@ -10,7 +10,7 @@
 ## 📋 Table of Contents
 
 1. [Overview](#-overview)
-2. [Architecture](#-architecture)  
+2. [Architecture](#%EF%B8%8F-architecture)  
 3. [API Reference](#-api-reference)
 4. [Integration Guide](#-integration-guide)
 5. [Performance & Benchmarks](#-performance--benchmarks)
@@ -22,7 +22,9 @@
 
 ## 📝 Overview
 
-The **NLP Processor** is Gorev's advanced natural language processing engine designed to interpret human language queries and convert them into actionable task management operations. It provides intelligent understanding of user intents across multiple languages with context-aware parameter extraction.
+The **NLP Processor** is Gorev's advanced natural language processing engine designed to interpret human language
+queries and convert them into actionable task management operations. It provides intelligent understanding of user
+intents across multiple languages with context-aware parameter extraction.
 
 ### 🎯 Key Capabilities
 
@@ -48,7 +50,7 @@ The **NLP Processor** is Gorev's advanced natural language processing engine des
 
 ### 🧩 Core Components
 
-```
+```text
 ┌─────────────────┐    ┌──────────────────┐    ┌─────────────────┐
 │   Query Input   │───▶│  NLP Processor   │───▶│  MCP Handlers   │
 │                 │    │                  │    │                 │
@@ -471,7 +473,7 @@ The NLP Processor maintains **95% test coverage** across all functionality with 
 
 ### 🏗️ Test Structure
 
-```
+```text
 internal/gorev/
 ├── nlp_processor_test.go              # Main test suite
 ├── nlp_processor_benchmark_test.go    # Performance benchmarks  
@@ -782,7 +784,7 @@ intent.Confidence = 0.3 // Too low for reliable processing
 
 **Symptoms**:
 
-```
+```text
 Query: "yeni task oluştur"
 Detected: English (should be Turkish)
 ```
@@ -820,7 +822,7 @@ func (nlp *NLPProcessor) handleMixedLanguage(query string) (*QueryIntent, error)
 
 **Symptoms**:
 
-```
+```text
 "tomorrow deadline" → No time range detected
 "yarın son tarih"   → TimeRange is nil
 ```
@@ -856,7 +858,7 @@ func (nlp *NLPProcessor) parseTimeExpressions(query string) *TimeRange {
 
 **Symptoms**:
 
-```
+```text
 Memory usage: 50MB+ per processor instance
 Garbage collection: Frequent GC pauses
 ```
@@ -929,7 +931,9 @@ go run cmd/nlp-test/main.go -benchmark -queries 1000
 
 ## 🎯 Conclusion
 
-The NLP Processor represents a significant advancement in Gorev's natural language understanding capabilities. With comprehensive bilingual support, high-performance processing, and robust error handling, it provides a solid foundation for AI-powered task management.
+The NLP Processor represents a significant advancement in Gorev's natural language understanding capabilities. With
+comprehensive bilingual support, high-performance processing, and robust error handling, it provides a solid foundation
+for AI-powered task management.
 
 ### 🚀 Next Steps
 
@@ -955,9 +959,3 @@ The NLP Processor represents a significant advancement in Gorev's natural langua
 Made with ❤️ by the Gorev Team | Enhanced by Claude (Anthropic)
 
 </div>
-
----
-
-<function_calls>
-<invoke name="mark_todo_as_done">
-<parameter name="todo_ids">["3b24005e-b9ed-4313-b5d2-a86898bf0eb3"]

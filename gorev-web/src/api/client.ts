@@ -79,6 +79,7 @@ export const getTasks = async (filters?: TaskFilter): Promise<ApiResponse<Task[]
   if (filters?.priority) params.append('priority', filters.priority);
   if (filters?.proje_id) params.append('proje_id', filters.proje_id);
   if (filters?.tag) params.append('tag', filters.tag);
+  if (filters?.search) params.append('search', filters.search);
 
   const { data } = await api.get(`/tasks?${params.toString()}`);
   return data;

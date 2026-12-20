@@ -8,6 +8,7 @@ import { FilterToolbar } from '../ui/filterToolbar';
 import { COMMANDS } from '../utils/constants';
 import { Logger } from '../utils/logger';
 import { t } from '../utils/l10n';
+import { escapeHtml, truncate } from '../utils/html';
 import { registerGorevCommands } from './gorevCommands';
 import { registerProjeCommands } from './projeCommands';
 import { registerTemplateCommands } from './templateCommands';
@@ -15,7 +16,6 @@ import { registerEnhancedGorevCommands } from './enhancedGorevCommands';
 import { registerInlineEditCommands } from './inlineEditCommands';
 import { registerFilterCommands } from './filterCommands';
 import { registerDataCommands } from './dataCommands';
-import { registerDatabaseCommands } from './databaseCommands';
 
 export interface CommandContext {
   gorevTreeProvider: EnhancedGorevTreeProvider;
@@ -37,8 +37,7 @@ export function registerCommands(
   registerEnhancedGorevCommands(context, apiClient, providers);
   registerInlineEditCommands(context, apiClient, providers);
   registerDataCommands(context, apiClient, providers);
-  registerDatabaseCommands(context, apiClient, providers);
-  
+
   if (providers.filterToolbar) {
     registerFilterCommands(context, apiClient, providers);
   }
@@ -50,7 +49,7 @@ export function registerCommands(
     vscode.commands.registerCommand(COMMANDS.SHOW_SUMMARY, async () => {
       try {
         if (!apiClient.isConnected()) {
-          vscode.window.showWarningMessage('Not connected to Gorev server');
+          vscode.window.showWarningMessage(t('connection.notConnected'));
           return;
         }
 
@@ -58,13 +57,13 @@ export function registerCommands(
         const response = await apiClient.getSummary();
 
         if (!response.success || !response.data) {
-          vscode.window.showErrorMessage('Failed to get summary from server');
+          vscode.window.showErrorMessage(t('error.summaryFailed'));
           return;
         }
 
         const summaryPanel = vscode.window.createWebviewPanel(
           'gorevSummary',
-          'Gorev Summary',
+          t('summary.panelTitle'),
           vscode.ViewColumn.One,
           {}
         );
@@ -74,9 +73,9 @@ export function registerCommands(
       } catch (error) {
         if (error instanceof ApiError) {
           Logger.error(`[ShowSummary] API Error ${error.statusCode}:`, error.apiError);
-          vscode.window.showErrorMessage(`Failed to show summary: ${error.apiError}`);
+          vscode.window.showErrorMessage(t('error.showSummaryFailed', error.apiError));
         } else {
-          vscode.window.showErrorMessage(`Failed to show summary: ${error}`);
+          vscode.window.showErrorMessage(t('error.showSummaryFailed', String(error)));
         }
       }
     })
@@ -88,7 +87,7 @@ export function registerCommands(
       try {
         await connectToServer(apiClient, providers);
       } catch (error) {
-        vscode.window.showErrorMessage(`Failed to connect: ${error}`);
+        vscode.window.showErrorMessage(t('error.connectFailed', String(error)));
       }
     })
   );
@@ -98,7 +97,7 @@ export function registerCommands(
     vscode.commands.registerCommand(COMMANDS.DISCONNECT, () => {
       apiClient.disconnect();
       providers.statusBarManager.setDisconnected();
-      vscode.window.showInformationMessage('Disconnected from Gorev server');
+      vscode.window.showInformationMessage(t('connection.disconnected'));
     })
   );
 }
@@ -116,7 +115,7 @@ async function connectToServer(client: ApiClient, providers: CommandContext): Pr
     await providers.projeTreeProvider.refresh();
     await providers.templateTreeProvider.refresh();
 
-    vscode.window.showInformationMessage('Connected to Gorev server');
+    vscode.window.showInformationMessage(t('connection.connected'));
   } catch (error) {
     providers.statusBarManager.setDisconnected();
     throw error;
@@ -154,11 +153,11 @@ function getSummaryHtml(data: SummaryData): string {
   const totalProjects = data.total_projects || 0;
   const totalTemplates = data.total_templates || 0;
   const completionRate = Math.round(data.completion_rate || 0);
-  
+
   const statusCounts = data.status_counts || { pending: 0, in_progress: 0, completed: 0 };
   const priorityCounts = data.priority_counts || { high: 0, medium: 0, low: 0 };
   const dueDateSummary = data.due_date_summary || { overdue: 0, due_today: 0, due_this_week: 0 };
-  
+
   const activeProject = data.active_project;
   const highPriorityTasks = data.high_priority_tasks || [];
   const recentTasks = data.recent_tasks || [];
@@ -174,17 +173,26 @@ function getSummaryHtml(data: SummaryData): string {
     if (!tasks || tasks.length === 0) {
       return `<div class="empty-state">${emptyMessage}</div>`;
     }
-    return tasks.map(task => `
+    return tasks
+      .map(
+        (task) => `
       <div class="task-item">
-        <span class="task-status ${task.status}">${getStatusIcon(task.status)}</span>
+        <span class="task-status ${escapeHtml(task.status)}">${getStatusIcon(task.status)}</span>
         <span class="task-title">${escapeHtml(task.title || task.baslik || 'Untitled')}</span>
-        <span class="task-priority ${task.priority}">${getPriorityBadge(task.priority)}</span>
+        <span class="task-priority ${escapeHtml(task.priority || '')}">${getPriorityBadge(task.priority)}</span>
       </div>
-    `).join('');
+    `
+      )
+      .join('');
   };
 
   const now = new Date();
-  const dateStr = now.toLocaleDateString('tr-TR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  const dateStr = now.toLocaleDateString('tr-TR', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
 
   return `<!DOCTYPE html>
 <html>
@@ -689,15 +697,19 @@ function getSummaryHtml(data: SummaryData): string {
                     <span class="icon">🎯</span>
                     <h2>${t('summary.activeProject')}</h2>
                 </div>
-                ${activeProject ? `
+                ${
+                  activeProject
+                    ? `
                 <div class="active-project">
                     <span class="project-icon">📂</span>
                     <div>
                         <div class="project-name">${escapeHtml(activeProject.name)}</div>
-                        ${activeProject.definition ? `<div class="project-desc">${escapeHtml(activeProject.definition).substring(0, 100)}...</div>` : ''}
+                        ${activeProject.definition ? `<div class="project-desc">${escapeHtml(truncate(activeProject.definition, 100))}</div>` : ''}
                     </div>
                 </div>
-                ` : `<div class="empty-state">${t('summary.noActiveProject')}</div>`}
+                `
+                    : `<div class="empty-state">${t('summary.noActiveProject')}</div>`
+                }
             </div>
         </div>
         
@@ -759,13 +771,4 @@ function getPriorityBadge(priority: string): string {
     default:
       return t('summary.low');
   }
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
 }

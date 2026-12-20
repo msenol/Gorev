@@ -15,14 +15,14 @@ Bu rehber, Gorev VS Code Extension'ı kullanmaya başlamanız için gereken tüm
 ### Ön Gereksinimler
 
 1. **VS Code**: Version 1.95.0 veya üzeri
-2. **Gorev MCP Server**: [Kurulum rehberi](../../../docs/kurulum.md)
+2. **Gorev MCP Server**: [Kurulum rehberi](../../../docs/guides/getting-started/installation.md)
 3. **Node.js**: Extension development için (opsiyonel)
 
 ### Extension Kurulum Seçenekleri
 
 #### 1. Marketplace'den (Yakında)
 
-```
+```text
 1. VS Code'u açın
 2. Extensions paneline gidin (Ctrl+Shift+X)
 3. "Gorev Task Orchestrator" arayın
@@ -251,11 +251,11 @@ Detaylı hata ayıklama için:
 
 1. Settings'de debug'ı açın:
 
-```json
-{
-  "gorev.debug": true
-}
-```
+   ```json
+   {
+     "gorev.debug": true
+   }
+   ```
 
 2. Output panelini kontrol edin:
    - View → Output
@@ -268,7 +268,7 @@ Detaylı hata ayıklama için:
 ## Sonraki Adımlar
 
 - [Komut Referansı](../api/commands.md) - Tüm komutların detaylı açıklaması
-- [API Dokümantasyonu](../api/README.md) - Extension API'si
+- [API Dokümantasyonu](../api/commands.md) - Extension API'si
 - [Ana Dokümantasyon](../../../README.md) - Proje genel bilgileri
 
 ## Yardım ve Destek

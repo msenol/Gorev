@@ -3,6 +3,7 @@ import { t } from '../utils/l10n';
 import { ApiClient } from '../api/client';
 import { CommandContext } from './index';
 import { COMMANDS } from '../utils/constants';
+import { stepShare } from '../utils/progress';
 import { GorevDurum, GorevOncelik } from '../models/common';
 import { GroupingStrategy, SortingCriteria, TaskFilter } from '../models/treeModels';
 import { EnhancedGorevTreeProvider } from '../providers/enhancedGorevTreeProvider';
@@ -304,7 +305,7 @@ export function registerEnhancedGorevCommands(
   context.subscriptions.push(
     vscode.commands.registerCommand(COMMANDS.BULK_UPDATE_STATUS, async () => {
       const selectedTasks = treeProvider.getSelectedTasks();
-      
+
       if (selectedTasks.length === 0) {
         vscode.window.showWarningMessage(t('bulk.noTasksSelected'));
         return;
@@ -324,23 +325,19 @@ export function registerEnhancedGorevCommands(
       if (!newStatus) return;
 
       try {
-        vscode.window.withProgress(
+        await vscode.window.withProgress(
           {
             location: vscode.ProgressLocation.Notification,
             title: t('bulk.updatingTasks'),
             cancellable: false,
           },
           async (progress) => {
-            let completed = 0;
-            for (const task of selectedTasks) {
+            const increment = stepShare(selectedTasks.length);
+            for (const [index, task] of selectedTasks.entries()) {
               await apiClient.updateTask(task.id, {
                 durum: newStatus.value,
               });
-              completed++;
-              progress.report({
-                increment: (completed / selectedTasks.length) * 100,
-                message: `${completed}/${selectedTasks.length}`,
-              });
+              progress.report({ increment, message: `${index + 1}/${selectedTasks.length}` });
             }
           }
         );
@@ -360,7 +357,7 @@ export function registerEnhancedGorevCommands(
   context.subscriptions.push(
     vscode.commands.registerCommand(COMMANDS.BULK_DELETE, async () => {
       const selectedTasks = treeProvider.getSelectedTasks();
-      
+
       if (selectedTasks.length === 0) {
         vscode.window.showWarningMessage(t('bulk.noTasksSelected'));
         return;
@@ -375,21 +372,17 @@ export function registerEnhancedGorevCommands(
       if (confirm !== t('confirm.yes')) return;
 
       try {
-        vscode.window.withProgress(
+        await vscode.window.withProgress(
           {
             location: vscode.ProgressLocation.Notification,
             title: t('bulk.deletingTasks'),
             cancellable: false,
           },
           async (progress) => {
-            let completed = 0;
-            for (const task of selectedTasks) {
+            const increment = stepShare(selectedTasks.length);
+            for (const [index, task] of selectedTasks.entries()) {
               await apiClient.deleteTask(task.id);
-              completed++;
-              progress.report({
-                increment: (completed / selectedTasks.length) * 100,
-                message: `${completed}/${selectedTasks.length}`,
-              });
+              progress.report({ increment, message: `${index + 1}/${selectedTasks.length}` });
             }
           }
         );

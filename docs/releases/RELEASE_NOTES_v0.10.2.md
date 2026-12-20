@@ -6,7 +6,9 @@
 
 ## 📋 Overview
 
-This release includes significant improvements to the MCP debug system, enhanced documentation, and comprehensive test data seeding capabilities. The focus has been on improving developer experience with better debugging tools and fixing critical pagination issues.
+This release includes significant improvements to the MCP debug system, enhanced documentation, and comprehensive test
+data seeding capabilities. The focus has been on improving developer experience with better debugging tools and fixing
+critical pagination issues.
 
 ## 🆕 New Features
 

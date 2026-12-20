@@ -3,10 +3,12 @@ package api
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"sync"
 	"time"
 
@@ -88,7 +90,7 @@ func (wm *WorkspaceManager) initCentralizedDB() error {
 
 // RegisterWorkspaceByID registers a workspace by ID only (for centralized mode)
 // This is used when no local path is available (Docker, remote)
-func (wm *WorkspaceManager) RegisterWorkspaceByID(workspaceID string, name string) (*WorkspaceContext, error) {
+func (wm *WorkspaceManager) RegisterWorkspaceByID(ctx context.Context, workspaceID string, name string) (*WorkspaceContext, error) {
 	if !config.IsCentralizedMode() {
 		return nil, fmt.Errorf("RegisterWorkspaceByID is only available in centralized mode")
 	}
@@ -103,7 +105,7 @@ func (wm *WorkspaceManager) RegisterWorkspaceByID(workspaceID string, name strin
 
 	// Check if workspace already registered
 	if ws, exists := wm.workspaces[workspaceID]; exists {
-		ws.LastAccessed = time.Now()
+		ws.Touch()
 		return ws, nil
 	}
 
@@ -136,9 +138,9 @@ func (wm *WorkspaceManager) RegisterWorkspaceByID(workspaceID string, name strin
 		VeriYonetici: wm.centralizedDB, // Shared DB
 		IsYonetici:   isYonetici,
 		EventEmitter: eventEmitter,
-		LastAccessed: time.Now(),
 		CreatedAt:    time.Now(),
-		TaskCount:    taskCount,
+		lastAccessed: time.Now(),
+		taskCount:    taskCount,
 	}
 
 	wm.workspaces[workspaceID] = workspace
@@ -146,16 +148,16 @@ func (wm *WorkspaceManager) RegisterWorkspaceByID(workspaceID string, name strin
 }
 
 // RegisterWorkspace registers a new workspace or returns existing one
-func (wm *WorkspaceManager) RegisterWorkspace(path string, name string) (*WorkspaceContext, error) {
+func (wm *WorkspaceManager) RegisterWorkspace(ctx context.Context, path string, name string) (*WorkspaceContext, error) {
 	// Clean and validate path
 	absPath, err := filepath.Abs(path)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.invalidWorkspacePath", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.invalidWorkspacePath", map[string]interface{}{"Error": err}))
 	}
 
 	// Check if path exists
 	if _, err := os.Stat(absPath); os.IsNotExist(err) {
-		return nil, fmt.Errorf(i18n.T("error.workspacePathNotExist", map[string]interface{}{"Path": absPath}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.workspacePathNotExist", map[string]interface{}{"Path": absPath}))
 	}
 
 	// Generate workspace ID from path
@@ -167,7 +169,7 @@ func (wm *WorkspaceManager) RegisterWorkspace(path string, name string) (*Worksp
 	// Check if workspace already registered
 	if ws, exists := wm.workspaces[workspaceID]; exists {
 		// Update last accessed time
-		ws.LastAccessed = time.Now()
+		ws.Touch()
 		return ws, nil
 	}
 
@@ -182,7 +184,7 @@ func (wm *WorkspaceManager) RegisterWorkspace(path string, name string) (*Worksp
 	// Ensure .gorev directory exists
 	gorevDir := filepath.Dir(dbPath)
 	if err := os.MkdirAll(gorevDir, 0755); err != nil {
-		return nil, fmt.Errorf(i18n.T("error.gorevDirCreateFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.gorevDirCreateFailed", map[string]interface{}{"Error": err}))
 	}
 
 	// Create event emitter for real-time updates BEFORE initializing database
@@ -214,7 +216,7 @@ func (wm *WorkspaceManager) RegisterWorkspace(path string, name string) (*Worksp
 	}
 
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.workspaceDbInitFailed", map[string]interface{}{"Name": name, "Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.workspaceDbInitFailed", map[string]interface{}{"Name": name, "Error": err}))
 	}
 
 	// Initialize business logic manager
@@ -232,9 +234,9 @@ func (wm *WorkspaceManager) RegisterWorkspace(path string, name string) (*Worksp
 		VeriYonetici: veriYonetici,
 		IsYonetici:   isYonetici,
 		EventEmitter: eventEmitter,
-		LastAccessed: time.Now(),
 		CreatedAt:    time.Now(),
-		TaskCount:    taskCount,
+		lastAccessed: time.Now(),
+		taskCount:    taskCount,
 	}
 
 	wm.workspaces[workspaceID] = workspace
@@ -243,31 +245,31 @@ func (wm *WorkspaceManager) RegisterWorkspace(path string, name string) (*Worksp
 
 // GetWorkspace retrieves a workspace by ID
 // Returns any to satisfy middleware.WorkspaceGetter interface
-func (wm *WorkspaceManager) GetWorkspace(workspaceID string) (any, error) {
+func (wm *WorkspaceManager) GetWorkspace(ctx context.Context, workspaceID string) (any, error) {
 	wm.mu.RLock()
 	defer wm.mu.RUnlock()
 
 	workspace, exists := wm.workspaces[workspaceID]
 	if !exists {
-		return nil, fmt.Errorf(i18n.T("error.workspaceNotFound", map[string]interface{}{"ID": workspaceID}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.workspaceNotFound", map[string]interface{}{"ID": workspaceID}))
 	}
 
 	// Update last accessed time
-	workspace.LastAccessed = time.Now()
+	workspace.Touch()
 	return workspace, nil
 }
 
 // GetWorkspaceContext retrieves a workspace by ID and returns the concrete type
 // Use this when you need the full WorkspaceContext struct
-func (wm *WorkspaceManager) GetWorkspaceContext(workspaceID string) (*WorkspaceContext, error) {
-	workspace, err := wm.GetWorkspace(workspaceID)
+func (wm *WorkspaceManager) GetWorkspaceContext(ctx context.Context, workspaceID string) (*WorkspaceContext, error) {
+	workspace, err := wm.GetWorkspace(ctx, workspaceID)
 	if err != nil {
 		return nil, err
 	}
 	if ws, ok := workspace.(*WorkspaceContext); ok {
 		return ws, nil
 	}
-	return nil, fmt.Errorf(i18n.T("error.unexpectedWorkspaceType"))
+	return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.unexpectedWorkspaceType"))
 }
 
 // ListWorkspaces returns all registered workspaces
@@ -280,23 +282,32 @@ func (wm *WorkspaceManager) ListWorkspaces() []*WorkspaceContext {
 		workspaces = append(workspaces, ws)
 	}
 
+	// Map order is random: list workspaces in registration order so that callers,
+	// including the /api/workspaces response, get a stable result
+	sort.Slice(workspaces, func(i, j int) bool {
+		if workspaces[i].CreatedAt.Equal(workspaces[j].CreatedAt) {
+			return workspaces[i].ID < workspaces[j].ID
+		}
+		return workspaces[i].CreatedAt.Before(workspaces[j].CreatedAt)
+	})
+
 	return workspaces
 }
 
 // UnregisterWorkspace removes a workspace and closes its database connection
-func (wm *WorkspaceManager) UnregisterWorkspace(workspaceID string) error {
+func (wm *WorkspaceManager) UnregisterWorkspace(ctx context.Context, workspaceID string) error {
 	wm.mu.Lock()
 	defer wm.mu.Unlock()
 
 	workspace, exists := wm.workspaces[workspaceID]
 	if !exists {
-		return fmt.Errorf(i18n.T("error.workspaceNotFound", map[string]interface{}{"ID": workspaceID}))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.workspaceNotFound", map[string]interface{}{"ID": workspaceID}))
 	}
 
 	// Close database connection
 	if workspace.VeriYonetici != nil {
 		if err := workspace.VeriYonetici.Kapat(); err != nil {
-			return fmt.Errorf(i18n.T("error.dbCloseFailed", map[string]interface{}{"Error": err}))
+			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.dbCloseFailed", map[string]interface{}{"Error": err}))
 		}
 	}
 
@@ -305,8 +316,8 @@ func (wm *WorkspaceManager) UnregisterWorkspace(workspaceID string) error {
 }
 
 // UpdateTaskCount updates the cached task count for a workspace
-func (wm *WorkspaceManager) UpdateTaskCount(workspaceID string) error {
-	workspace, err := wm.GetWorkspaceContext(workspaceID)
+func (wm *WorkspaceManager) UpdateTaskCount(ctx context.Context, workspaceID string) error {
+	workspace, err := wm.GetWorkspaceContext(ctx, workspaceID)
 	if err != nil {
 		return err
 	}
@@ -316,9 +327,7 @@ func (wm *WorkspaceManager) UpdateTaskCount(workspaceID string) error {
 		return err
 	}
 
-	wm.mu.Lock()
-	workspace.TaskCount = taskCount
-	wm.mu.Unlock()
+	workspace.SetTaskCount(taskCount)
 
 	return nil
 }
@@ -330,7 +339,7 @@ func (wm *WorkspaceManager) Cleanup(maxAge time.Duration) error {
 
 	now := time.Now()
 	for id, ws := range wm.workspaces {
-		if now.Sub(ws.LastAccessed) > maxAge {
+		if now.Sub(ws.LastAccessed()) > maxAge {
 			// Close database connection
 			if ws.VeriYonetici != nil {
 				_ = ws.VeriYonetici.Kapat()
@@ -347,11 +356,11 @@ func (wm *WorkspaceManager) CloseAll() error {
 	wm.mu.Lock()
 	defer wm.mu.Unlock()
 
-	var errors []error
+	var closeErrors []error
 	for id, ws := range wm.workspaces {
 		if ws.VeriYonetici != nil {
 			if err := ws.VeriYonetici.Kapat(); err != nil {
-				errors = append(errors, fmt.Errorf(i18n.T("error.workspaceCloseFailed", map[string]interface{}{"ID": id, "Error": err})))
+				closeErrors = append(closeErrors, errors.New(i18n.T("error.workspaceCloseFailed", map[string]interface{}{"ID": id, "Error": err})))
 			}
 		}
 	}
@@ -359,8 +368,8 @@ func (wm *WorkspaceManager) CloseAll() error {
 	// Clear workspace map
 	wm.workspaces = make(map[string]*WorkspaceContext)
 
-	if len(errors) > 0 {
-		return fmt.Errorf(i18n.T("error.workspacesCloseFailed", map[string]interface{}{"Errors": errors}))
+	if len(closeErrors) > 0 {
+		return errors.New(i18n.T("error.workspacesCloseFailed", map[string]interface{}{"Errors": closeErrors}))
 	}
 
 	return nil

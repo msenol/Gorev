@@ -67,7 +67,7 @@
 
 #### Development (13+ files)
 
-- ✅ docs/development/TASKS.md - Contains checked TODOs about yourusername placeholders
+- ✅ docs/development/TASKS.md - Contains checked TODOs about `yourusername` placeholders
 - ✅ docs/development/ROADMAP.md
 - ✅ docs/development/contributing.md - Contains TODO placeholders
 - ✅ docs/development/documentation_update_v0.16.0.md
@@ -79,10 +79,10 @@
 #### Turkish Documentation (7 files)
 
 - ✅ docs/tr/README.md
-- ✅ docs/tr/kullanim.md
+- ✅ `docs/tr/kullanim.md`
 - ✅ docs/tr/kurulum.md
-- ✅ docs/tr/mcp-araclari-ai.md - 41 aktif MCP tool + 1 deprecated
-- ✅ docs/tr/mcp-araclari.md
+- ✅ `docs/tr/mcp-araclari-ai.md` - 41 aktif MCP tool + 1 deprecated
+- ✅ `docs/tr/mcp-araclari.md`
 - ✅ docs/tr/ornekler.md
 - ✅ docs/tr/vscode-extension-kurulum.md
 
@@ -148,7 +148,7 @@
 
 ## 📋 MCP Tools Documentation
 
-### Turkish Documentation (docs/tr/mcp-araclari.md)
+### Turkish Documentation (`docs/tr/mcp-araclari.md`)
 
 - ✅ **Tool Count**: 41 active tools + 1 deprecated (gorev_olustur)
 - ✅ **Categories**: 10 categories properly organized
@@ -189,7 +189,7 @@
 
 The following files contain TODO or placeholder references (marked as completed in TASKS.md):
 
-- docs/development/TASKS.md - Contains checklist of resolved yourusername placeholders
+- docs/development/TASKS.md - Contains checklist of resolved `yourusername` placeholders
 - docs/development/contributing.md - May contain TODO items
 - docs/development/ROADMAP.md - May contain TODO items
 - docs/releases/history.md - Historical reference
@@ -436,7 +436,8 @@ The following files contain TODO or placeholder references (marked as completed 
 
 ## 🏁 Conclusion
 
-The Gorev project maintains **excellent documentation standards** with a score of **8.8/10**. The documentation is comprehensive, well-organized, and up-to-date with the v0.16.0 release.
+The Gorev project maintains **excellent documentation standards** with a score of **8.8/10**. The documentation is
+comprehensive, well-organized, and up-to-date with the v0.16.0 release.
 
 ### Key Achievements
 

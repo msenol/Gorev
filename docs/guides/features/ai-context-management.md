@@ -8,7 +8,9 @@
 
 ## Overview
 
-Gorev's **AI Context Management** system helps AI assistants (Claude, Copilot, etc.) maintain conversation context when working with tasks. It tracks active tasks, recent interactions, and provides intelligent suggestions based on your workflow patterns.
+Gorev's **AI Context Management** system helps AI assistants (Claude, Copilot, etc.) maintain conversation context when
+working with tasks. It tracks active tasks, recent interactions, and provides intelligent suggestions based on your
+workflow patterns.
 
 ### Key Features
 
@@ -35,7 +37,7 @@ The **active task** is the task you're currently working on. Setting a task as a
 
 **Example Workflow**:
 
-```
+```text
 User: "Make task #42 active"
 → Task #42 status: pending → in_progress
 → Active task set to #42
@@ -98,14 +100,14 @@ Set a task as the active task and automatically update its status.
 
 **Response**:
 
-```
+```text
 ✓ Aktif görev ayarlandı: API authentication implementasyonu
   Durum güncellendi: beklemede → devam_ediyor
 ```
 
 **AI Assistant Usage**:
 
-```
+```text
 User: "I'm going to work on the authentication task now"
 AI: [Calls gorev_set_active with task_id]
      "Great! I've set the authentication task as active and moved it to in-progress.
@@ -150,7 +152,7 @@ JWT tabanlı authentication sistemi kur. Refresh token desteği olmalı.
 
 **No Active Task**:
 
-```
+```text
 Henüz aktif görev ayarlanmamış.
 ```
 
@@ -285,7 +287,7 @@ Update multiple tasks in a single operation.
 
 **Response**:
 
-```
+```text
 ✓ Toplu güncelleme tamamlandı:
   - 3 görev başarıyla güncellendi
   - 0 görev hata aldı
@@ -387,7 +389,7 @@ The system extracts intent from natural language:
 
 **Example Conversation**:
 
-```
+```text
 User: "I'm going to work on the authentication feature"
 
 AI: I found 2 tasks related to authentication:
@@ -423,7 +425,7 @@ AI: [Calls gorev_set_active with task #1]
 
 **Example**:
 
-```
+```text
 User: "What am I working on?"
 
 AI: [Calls gorev_get_active]
@@ -454,7 +456,7 @@ AI: [Calls gorev_get_active]
 
 **Example**:
 
-```
+```text
 User: "Mark all tasks I finished yesterday as completed"
 
 AI: [Queries recent tasks]
@@ -494,7 +496,7 @@ AI: [Calls gorev_batch_update with 5 task IDs]
 
 **Example**:
 
-```
+```text
 User: "What should I work on next?"
 
 AI: [Calls gorev_context_summary and analyzes]
@@ -642,7 +644,7 @@ Allows multiple users to have separate active tasks and context.
 
 **Good Workflow**:
 
-```
+```text
 Morning:
   - Review task list
   - Set active task: "Implement user authentication"
@@ -673,7 +675,7 @@ Use recent history for:
 
 **AI Prompt Examples**:
 
-```
+```text
 "Show me what I worked on yesterday"
 "Continue where I left off"
 "What tasks did I touch this week?"
@@ -685,7 +687,7 @@ Instead of updating tasks one by one:
 
 **Inefficient**:
 
-```
+```bash
 gorev task update --id task1 --status completed
 gorev task update --id task2 --status completed
 gorev task update --id task3 --status completed
@@ -710,7 +712,7 @@ gorev task update --id task3 --status completed
 
 **Good Queries**:
 
-```
+```text
 "Show me high priority bugs in production"
 "Tasks I worked on this week"
 "Overdue tasks in the backend project"
@@ -719,7 +721,7 @@ gorev task update --id task3 --status completed
 
 **Vague Queries**:
 
-```
+```text
 "Show tasks"
 "What's there?"
 "My stuff"
@@ -729,7 +731,7 @@ gorev task update --id task3 --status completed
 
 Check context summary periodically:
 
-```
+```text
 "What's my context summary?"
 "How many tasks did I complete today?"
 "What am I working on across all projects?"
@@ -745,7 +747,7 @@ Helps maintain awareness of overall progress and priorities.
 
 **Typical Workflow**:
 
-```
+```text
 User: "Good morning! What should I work on today?"
 
 Claude: [Calls gorev_context_summary]
@@ -817,7 +819,7 @@ export const authMiddleware = (
 
 **Task-Aware Code Generation**:
 
-```
+```text
 User: "Generate the user authentication endpoint"
 
 Cursor: [Reads active task context from Gorev]

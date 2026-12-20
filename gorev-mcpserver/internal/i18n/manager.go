@@ -1,64 +1,38 @@
 package i18n
 
 import (
-	"encoding/json"
-	"fmt"
+	"context"
 	"os"
 	"path/filepath"
 
 	"github.com/nicksnyder/go-i18n/v2/i18n"
-	"golang.org/x/text/language"
 )
 
+// Manager holds the bundle of the loaded locale files and the message IDs they
+// carry. Localizers are created per request; the manager itself has no language.
 type Manager struct {
 	bundle *i18n.Bundle
-	// Note: localizer removed - we create per-request localizers for multi-client support
+	ids    map[string]bool // the message IDs of every loaded locale file
 }
 
 var globalManager *Manager
 
-// Initialize sets up the i18n system with the specified language
-func Initialize(lang string) error {
-	// Try embedded locales first for better reliability
-	err := initializeWithEmbedded(lang)
-	if err == nil {
-		return nil
-	}
-
-	// Fallback to original initialization for backward compatibility
-	bundle := i18n.NewBundle(language.Turkish) // Default language is Turkish
-	bundle.RegisterUnmarshalFunc("json", json.Unmarshal)
-
-	loadSuccess := false
-
-	// Load Turkish translations (default) - using flattened format for go-i18n compatibility
-	trPath := getLocaleFilePath("tr_flat.json")
-	if _, err := os.Stat(trPath); err == nil {
-		_, err = bundle.LoadMessageFile(trPath)
-		if err == nil {
-			loadSuccess = true
+// newManager builds the manager from a bundle and the locale files loaded into it
+func newManager(bundle *i18n.Bundle, files ...*i18n.MessageFile) *Manager {
+	ids := make(map[string]bool)
+	for _, file := range files {
+		for _, message := range file.Messages {
+			ids[message.ID] = true
 		}
 	}
+	return &Manager{bundle: bundle, ids: ids}
+}
 
-	// Load English translations - using flattened format for go-i18n compatibility
-	enPath := getLocaleFilePath("en_flat.json")
-	if _, err := os.Stat(enPath); err == nil {
-		_, err = bundle.LoadMessageFile(enPath)
-		if err == nil {
-			loadSuccess = true
-		}
-	}
-
-	if !loadSuccess {
-		return fmt.Errorf("failed to load any translations from filesystem and embedded fallback failed: %w", err)
-	}
-
-	// Store bundle only (localizers created per-request)
-	globalManager = &Manager{
-		bundle: bundle,
-	}
-
-	return nil
+// Initialize loads the locale files, from the filesystem when they are there and
+// from the embedded copy otherwise. The language of a message is not set here: it
+// is the one FromContext names, per message.
+func Initialize() error {
+	return initializeWithEmbedded()
 }
 
 // TWithLang translates a message key with specified language and optional template data
@@ -90,44 +64,30 @@ func TWithLang(lang string, messageID string, templateData ...map[string]interfa
 	return msg
 }
 
-// T translates a message key with optional template data
-// Backward compatible function - uses default Turkish language
-// New code should prefer TWithLang() for explicit language control
+// T translates a message key with optional template data in the language of the
+// process, the one FromContext names for a context without a language. Code that
+// answers a request uses TWithLang(FromContext(ctx), ...) instead.
 func T(messageID string, templateData ...map[string]interface{}) string {
-	return TWithLang("tr", messageID, templateData...)
+	return TWithLang(FromContext(context.Background()), messageID, templateData...)
 }
 
-// SetLanguage changes the current language
-// Deprecated: This function is kept for backward compatibility only
-// New code should use TWithLang() for per-request language control
-func SetLanguage(lang string) error {
-	if globalManager == nil {
-		return fmt.Errorf("i18n manager not initialized")
-	}
-	// Note: No-op in new architecture (per-request localizers)
-	// Kept for backward compatibility
-	return nil
-}
-
-// GetCurrentLanguage returns the default language code
-// Deprecated: In multi-client architecture, language is per-request
-// This returns the system default only
+// GetCurrentLanguage returns the language of the process, the one T translates in
 func GetCurrentLanguage() string {
-	return "tr" // System default
+	return FromContext(context.Background())
 }
 
 // createLocalizerForLanguage creates a localizer for the specified language
 // This is a helper function used by TWithLang for per-request localization
 func createLocalizerForLanguage(bundle *i18n.Bundle, lang string) *i18n.Localizer {
 	// Validate and normalize language
-	if lang != "en" && lang != "tr" {
-		lang = "tr" // Default to Turkish for unsupported languages
+	if lang != "en" && lang != DefaultLanguage {
+		lang = DefaultLanguage // Default for unsupported languages
 	}
 
 	if lang == "en" {
-		return i18n.NewLocalizer(bundle, "en", "tr") // English with Turkish fallback
+		return i18n.NewLocalizer(bundle, "en", DefaultLanguage) // English with Turkish fallback
 	}
-	return i18n.NewLocalizer(bundle, "tr") // Turkish
+	return i18n.NewLocalizer(bundle, DefaultLanguage) // Turkish
 }
 
 // getLocaleFilePath returns the absolute path to a locale file

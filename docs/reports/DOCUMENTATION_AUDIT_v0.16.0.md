@@ -6,7 +6,8 @@
 
 ## Executive Summary
 
-This audit was conducted to ensure all project documentation is consistent, up-to-date, and accurately reflects the new Web UI module added in v0.16.0.
+This audit was conducted to ensure all project documentation is consistent, up-to-date, and accurately reflects the new
+Web UI module added in v0.16.0.
 
 ### Key Findings
 
@@ -121,7 +122,7 @@ This audit was conducted to ensure all project documentation is consistent, up-t
 
 **Valid References:**
 
-- ✅ @docs/tr/mcp-araclari.md (exists)
+- ✅ @`docs/tr/mcp-araclari.md` (exists)
 - ✅ @docs/development/TASKS.md (exists)
 - ✅ @docs/guides/user/vscode-data-export-import.md (exists)
 
@@ -217,36 +218,36 @@ This audit was conducted to ensure all project documentation is consistent, up-t
 
 ### Important (Before v0.17.0)
 
-5. **Create Web UI Developer Guide**
+1. **Create Web UI Developer Guide**
    - `docs/guides/dev/web-ui-development.md`
    - Component architecture
    - State management patterns
    - API integration guide
 
-6. **Document REST API Endpoints**
+2. **Document REST API Endpoints**
    - `docs/api/rest-api-reference.md`
    - All endpoints with examples
    - Request/response schemas
    - Error codes
 
-7. **Create Architecture Diagram**
+3. **Create Architecture Diagram**
    - Show all three modules
    - Data flow
    - Communication patterns
 
 ### Nice to Have
 
-8. **User Guide for Web UI**
+1. **User Guide for Web UI**
    - Screenshot walkthrough
    - Feature guide
    - Comparison with VS Code extension
 
-9. **Deployment Guide**
+2. **Deployment Guide**
    - Production deployment steps
    - Docker setup
    - Environment configuration
 
-10. **Troubleshooting Guide**
+3. **Troubleshooting Guide**
     - Common Web UI issues
     - Browser compatibility
     - Network debugging

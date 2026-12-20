@@ -84,6 +84,7 @@ Edit `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) o
 > "Create a new task for implementing user authentication"
 
 **Claude will:**
+
 1. Use `templateden_gorev_olustur` tool
 2. Select appropriate template (`feature`)
 3. Create task with proper structure
@@ -207,7 +208,8 @@ BUG_ID="abc123"
 npx gorev update $BUG_ID --durum devam_ediyor
 
 # Add investigation notes
-npx gorev update $BUG_ID --aciklama "Found issue in payment processor timeout setting. Default is 10s, needs to be 30s for large transactions."
+npx gorev update $BUG_ID --aciklama "Found issue in payment processor timeout setting. Default is 10s, \
+needs to be 30s for large transactions."
 
 # Mark as fixed
 npx gorev update $BUG_ID --durum tamamlandi
@@ -607,7 +609,7 @@ After these quick start examples, explore:
 
 - [**Full Interactive Demos**](./interactive-demos.md) - More complex workflows
 - [**API Integration Guide**](../api/integration-examples.md) - Production-ready clients
-- [**MCP Tools Reference**](../MCP_TOOLS_REFERENCE.md) - All 24 tools documented
+- [**MCP Tools Reference**](../api/MCP_TOOLS_REFERENCE.md) - All 24 tools documented
 - [**Architecture Docs**](../architecture/daemon-architecture.md) - System internals
 
 ---

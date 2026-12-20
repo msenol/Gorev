@@ -299,7 +299,9 @@ func TestConcurrentI18nAccess(t *testing.T) {
 	config := ConcurrencyTestConfig{
 		Name: "ConcurrentI18nAccess",
 		Setup: func() interface{} {
-			_ = i18n.Initialize(constants.DefaultTestLanguage)
+			if err := i18n.Initialize(); err != nil {
+				t.Fatalf("Failed to initialize i18n: %v", err)
+			}
 			return nil
 		},
 		Cleanup: func() {},
@@ -503,7 +505,9 @@ func TestConcurrentDRYPatterns(t *testing.T) {
 	config := ConcurrencyTestConfig{
 		Name: "ConcurrentDRYPatterns",
 		Setup: func() interface{} {
-			i18n.Initialize(constants.DefaultTestLanguage)
+			if err := i18n.Initialize(); err != nil {
+				t.Fatalf("Failed to initialize i18n: %v", err)
+			}
 			return NewToolHelpers()
 		},
 		Cleanup: func() {},

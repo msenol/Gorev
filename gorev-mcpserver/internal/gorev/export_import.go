@@ -2,12 +2,16 @@ package gorev
 
 import (
 	"context"
+	"database/sql"
+	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"log"
+	"io"
 	"os"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -82,7 +86,6 @@ type ExportOptions struct {
 	ProjectFilter       []string   `json:"project_filter,omitempty"`
 	IncludeCompleted    bool       `json:"include_completed"`
 	IncludeDependencies bool       `json:"include_dependencies"`
-	IncludeMetadata     bool       `json:"include_metadata"`
 	IncludeAIContext    bool       `json:"include_ai_context"`
 	IncludeTemplates    bool       `json:"include_templates"`
 }
@@ -90,11 +93,34 @@ type ExportOptions struct {
 // ImportOptions contains options for data import
 type ImportOptions struct {
 	FilePath           string            `json:"file_path"`
-	ImportMode         string            `json:"import_mode"`         // merge, replace
+	ImportMode         string            `json:"import_mode"`         // merge
 	ConflictResolution string            `json:"conflict_resolution"` // skip, overwrite, prompt
 	PreserveIDs        bool              `json:"preserve_ids"`
 	ProjectMapping     map[string]string `json:"project_mapping,omitempty"`
 	DryRun             bool              `json:"dry_run"`
+}
+
+// DefaultExportOptions returns the options of an export for which only the path was
+// given: JSON with the completed tasks and the dependencies, without the templates
+// and without the AI context. The MCP tool and the REST API both start from them.
+func DefaultExportOptions(outputPath string) ExportOptions {
+	return ExportOptions{
+		Format:              "json",
+		OutputPath:          outputPath,
+		IncludeCompleted:    true,
+		IncludeDependencies: true,
+	}
+}
+
+// DefaultImportOptions returns the options of an import for which only the path was
+// given: the file is merged into the workspace and a task that exists already is
+// skipped. The MCP tool and the REST API both start from them.
+func DefaultImportOptions(filePath string) ImportOptions {
+	return ImportOptions{
+		FilePath:           filePath,
+		ImportMode:         "merge",
+		ConflictResolution: "skip",
+	}
 }
 
 // DateRange represents a date range for filtering
@@ -105,16 +131,18 @@ type DateRange struct {
 
 // ConflictResolution represents conflicts during import
 type ConflictResolution struct {
-	Type       string      `json:"type"` // task, project, tag, template
+	Type       string      `json:"type"` // project, template, task
 	Existing   interface{} `json:"existing"`
 	Incoming   interface{} `json:"incoming"`
-	Resolution string      `json:"resolution"` // skip, overwrite, rename
+	Resolution string      `json:"resolution"` // skip, overwrite, prompt
 	NewValue   interface{} `json:"new_value,omitempty"`
 }
 
 // ImportResult contains the result of an import operation
 type ImportResult struct {
 	Success           bool                 `json:"success"`
+	TotalTasks        int                  `json:"total_tasks"`    // tasks in the file
+	TotalProjects     int                  `json:"total_projects"` // projects in the file
 	ImportedTasks     int                  `json:"imported_tasks"`
 	ImportedProjects  int                  `json:"imported_projects"`
 	ImportedTags      int                  `json:"imported_tags"`
@@ -127,12 +155,11 @@ type ImportResult struct {
 // ExportData exports data from the database according to the given options
 func (iy *IsYonetici) ExportData(ctx context.Context, options ExportOptions) (*ExportFormat, error) {
 	if iy.veriYonetici == nil {
-		return nil, fmt.Errorf(i18n.T("error.dataManagerNotInitialized", nil))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.dataManagerNotInitialized", nil))
 	}
 
-	// Validate export data options (no file path required)
-	if err := iy.validateExportDataOptions(options); err != nil {
-		return nil, fmt.Errorf(i18n.T("error.invalidExportOptions", map[string]interface{}{"Error": err}))
+	if err := iy.validateExportDataOptions(ctx, options); err != nil {
+		return nil, err
 	}
 
 	exportData := &ExportFormat{
@@ -142,14 +169,14 @@ func (iy *IsYonetici) ExportData(ctx context.Context, options ExportOptions) (*E
 			GorevVersion:    "v0.11.1",
 			DatabaseVersion: "1.9", // Current migration version
 			ExportedBy:      "gorev_export",
-			Description:     i18n.T("export.generatedDescription", nil),
+			Description:     i18n.TWithLang(i18n.FromContext(ctx), "export.generatedDescription", nil),
 		},
 	}
 
 	// Export projects using IsYonetici method
 	projects, err := iy.ProjeListele(ctx)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.failedToExportProjects", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.failedToExportProjects", map[string]interface{}{"Error": err}))
 	}
 
 	// Filter projects if specified
@@ -179,20 +206,11 @@ func (iy *IsYonetici) ExportData(ctx context.Context, options ExportOptions) (*E
 	// Export tasks with filters
 	filters := make(map[string]interface{})
 
-	// Apply project filter
-	if len(options.ProjectFilter) > 0 {
-		// Will be filtered below since GorevListele doesn't support multiple project filter
-	}
-
-	// Apply date range filter
-	if options.DateRange != nil {
-		// Note: Current GorevListele doesn't support date range, will filter after retrieval
-	}
-
-	// Get all tasks first
+	// Get all tasks first: GorevListele supports neither several projects nor a date
+	// range, so both filters are applied below
 	allTasks, err := iy.veriYonetici.GorevListele(ctx, filters)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.failedToExportTasks", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.failedToExportTasks", map[string]interface{}{"Error": err}))
 	}
 
 	// Filter tasks based on options
@@ -246,7 +264,7 @@ func (iy *IsYonetici) ExportData(ctx context.Context, options ExportOptions) (*E
 	// Export task-tag associations
 	taskTags, err := iy.exportTaskTagAssociations(ctx, filteredTasks)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.failedToExportTaskTags", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.failedToExportTaskTags", map[string]interface{}{"Error": err}))
 	}
 	exportData.TaskTags = taskTags
 
@@ -254,7 +272,7 @@ func (iy *IsYonetici) ExportData(ctx context.Context, options ExportOptions) (*E
 	if options.IncludeDependencies {
 		dependencies, err := iy.exportTaskDependencies(ctx, filteredTasks)
 		if err != nil {
-			return nil, fmt.Errorf(i18n.T("error.failedToExportDependencies", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.failedToExportDependencies", map[string]interface{}{"Error": err}))
 		}
 		exportData.Dependencies = dependencies
 	}
@@ -263,7 +281,7 @@ func (iy *IsYonetici) ExportData(ctx context.Context, options ExportOptions) (*E
 	if options.IncludeTemplates {
 		templates, err := iy.veriYonetici.TemplateListele(ctx, "")
 		if err != nil {
-			return nil, fmt.Errorf(i18n.T("error.failedToExportTemplates", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.failedToExportTemplates", map[string]interface{}{"Error": err}))
 		}
 		exportData.Templates = templates
 	}
@@ -272,12 +290,9 @@ func (iy *IsYonetici) ExportData(ctx context.Context, options ExportOptions) (*E
 	if options.IncludeAIContext {
 		aiContext, err := iy.exportAIContext(ctx, filteredTasks)
 		if err != nil {
-			// Log warning but continue with export - AI context is optional
-			fmt.Printf("Warning: AI context export failed: %v\n", err)
-			exportData.AIContext = []*AIInteraction{}
-		} else {
-			exportData.AIContext = aiContext
+			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.failedToExportAIContext", map[string]interface{}{"Error": err}))
 		}
+		exportData.AIContext = aiContext
 	}
 
 	return exportData, nil
@@ -285,169 +300,114 @@ func (iy *IsYonetici) ExportData(ctx context.Context, options ExportOptions) (*E
 
 // SaveExportToFile saves export data to a file
 func (iy *IsYonetici) SaveExportToFile(ctx context.Context, exportData *ExportFormat, options ExportOptions) error {
-	// Validate export file options
-	if err := iy.validateExportFileOptions(options); err != nil {
-		return fmt.Errorf(i18n.T("error.invalidExportOptions", map[string]interface{}{"Error": err}))
+	if err := iy.validateExportFileOptions(ctx, options); err != nil {
+		return err
 	}
 
 	// Normalize output path (expand ~ and resolve relative paths)
 	outputPath, err := NormalizePath(options.OutputPath)
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.invalidOutputPath", map[string]interface{}{"Error": err}))
+		return invalidInput(ctx, "error.invalidOutputPath", map[string]interface{}{"Error": err})
 	}
 
 	// Ensure output directory exists
 	outputDir := filepath.Dir(outputPath)
 	if err := os.MkdirAll(outputDir, 0755); err != nil {
-		return fmt.Errorf(i18n.T("error.failedToCreateDirectory", map[string]interface{}{"Path": outputDir, "Error": err}))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.failedToCreateDirectory", map[string]interface{}{"Path": outputDir, "Error": err}))
 	}
 
 	switch options.Format {
 	case "json", "":
-		return iy.saveAsJSON(exportData, outputPath)
+		return iy.saveAsJSON(ctx, exportData, outputPath)
 	case "csv":
-		return iy.saveAsCSV(exportData, outputPath)
+		return iy.saveAsCSV(ctx, exportData, outputPath)
 	default:
-		return fmt.Errorf(i18n.T("error.unsupportedExportFormat", map[string]interface{}{"Format": options.Format}))
+		return invalidInput(ctx, "error.unsupportedExportFormat", map[string]interface{}{"Format": options.Format})
 	}
 }
 
-// saveAsJSON saves export data as JSON
-func (iy *IsYonetici) saveAsJSON(exportData *ExportFormat, outputPath string) error {
-	file, err := os.Create(outputPath)
+// saveExportFile writes the export to the path through a file staged next to it:
+// a failed export leaves what was at the path, and nothing reads half of a file. A
+// writer says itself what it could not write.
+func (iy *IsYonetici) saveExportFile(ctx context.Context, outputPath string, write func(io.Writer) error) error {
+	file, err := stageFile(outputPath)
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.failedToCreateFile", map[string]interface{}{"Path": outputPath, "Error": err}))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.failedToCreateFile", map[string]interface{}{"Path": outputPath, "Error": err}))
 	}
-	defer func() {
-		if cerr := file.Close(); cerr != nil {
-			fmt.Printf("Warning: failed to close file %s: %v\n", outputPath, cerr)
-		}
-	}()
 
-	encoder := json.NewEncoder(file)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(exportData); err != nil {
-		return fmt.Errorf(i18n.T("error.failedToEncodeJSON", map[string]interface{}{"Error": err}))
+	if err := file.close(write(file)); err != nil {
+		file.discard()
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.failedToWriteFile", map[string]interface{}{"Path": outputPath, "Error": err}))
+	}
+	if err := file.commit(); err != nil {
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.failedToSaveFile", map[string]interface{}{"Path": outputPath, "Error": err}))
 	}
 
 	return nil
 }
 
-// saveAsCSV saves export data as CSV (simplified format)
-func (iy *IsYonetici) saveAsCSV(exportData *ExportFormat, outputPath string) error {
-	file, err := os.Create(outputPath)
-	if err != nil {
-		return fmt.Errorf(i18n.T("error.failedToCreateFile", map[string]interface{}{"Path": outputPath, "Error": err}))
-	}
-	defer func() {
-		if cerr := file.Close(); cerr != nil {
-			fmt.Printf("Warning: failed to close file %s: %v\n", outputPath, cerr)
-		}
-	}()
+// saveAsJSON saves export data as JSON
+func (iy *IsYonetici) saveAsJSON(ctx context.Context, exportData *ExportFormat, outputPath string) error {
+	return iy.saveExportFile(ctx, outputPath, func(w io.Writer) error {
+		encoder := json.NewEncoder(w)
+		encoder.SetIndent("", "  ")
+		return encoder.Encode(exportData)
+	})
+}
 
-	// Write CSV header
-	header := "ID,Title,Description,Status,Priority,Project,Created,Updated,Tags\n"
-	if _, err := file.WriteString(header); err != nil {
-		return fmt.Errorf(i18n.T("error.failedToWriteFile", map[string]interface{}{"Error": err}))
-	}
+// csvColumns is the header of a CSV export
+var csvColumns = []string{"ID", "Title", "Description", "Status", "Priority", "Project", "Created", "Updated", "Tags"}
 
-	// Create project name map
+// csvRows is the export as rows for a spreadsheet: one row per task, with the name
+// of its project and the names of its tags in alphabetical order, separated by a
+// semicolon
+func csvRows(exportData *ExportFormat) [][]string {
 	projectNames := make(map[string]string)
 	for _, project := range exportData.Projects {
 		projectNames[project.ID] = project.Name
 	}
-
-	// Create task tag map
-	taskTagMap := make(map[string][]string)
-	for _, taskTag := range exportData.TaskTags {
-		taskTagMap[taskTag.TaskID] = append(taskTagMap[taskTag.TaskID], taskTag.TagID)
-	}
-
-	// Create tag name map
 	tagNames := make(map[string]string)
 	for _, tag := range exportData.Tags {
 		tagNames[tag.ID] = tag.Name
 	}
+	tagIDsOf := make(map[string][]string)
+	for _, taskTag := range exportData.TaskTags {
+		tagIDsOf[taskTag.TaskID] = append(tagIDsOf[taskTag.TaskID], taskTag.TagID)
+	}
 
-	// Write task data
+	rows := [][]string{csvColumns}
 	for _, task := range exportData.Tasks {
-		projectName := ""
-		if task.ProjeID != "" {
-			projectName = projectNames[task.ProjeID]
+		names := make([]string, 0, len(tagIDsOf[task.ID]))
+		for _, tagID := range tagIDsOf[task.ID] {
+			names = append(names, tagNames[tagID])
 		}
+		slices.Sort(names)
 
-		// Build tags string
-		taskTagNames := []string{}
-		for _, tagID := range taskTagMap[task.ID] {
-			if tagName, exists := tagNames[tagID]; exists {
-				taskTagNames = append(taskTagNames, tagName)
-			}
-		}
-		tagsStr := ""
-		if len(taskTagNames) > 0 {
-			tagsStr = "\"" + fmt.Sprintf("%v", taskTagNames) + "\""
-		}
-
-		// Escape CSV values
-		title := escapeCSVValue(task.Title)
-		description := escapeCSVValue(task.Description)
-
-		line := fmt.Sprintf("%s,%s,%s,%s,%s,%s,%s,%s,%s\n",
-			task.ID,
-			title,
-			description,
-			task.Status,
-			task.Priority,
-			escapeCSVValue(projectName),
-			task.CreatedAt.Format(time.RFC3339),
-			task.UpdatedAt.Format(time.RFC3339),
-			tagsStr,
-		)
-
-		if _, err := file.WriteString(line); err != nil {
-			return fmt.Errorf(i18n.T("error.failedToWriteFile", map[string]interface{}{"Error": err}))
-		}
+		rows = append(rows, []string{
+			task.ID, task.Title, task.Description, task.Status, task.Priority,
+			projectNames[task.ProjeID],
+			task.CreatedAt.Format(time.RFC3339), task.UpdatedAt.Format(time.RFC3339),
+			strings.Join(names, ";"),
+		})
 	}
 
-	return nil
+	return rows
 }
 
-// escapeCSVValue escapes a string value for CSV
-func escapeCSVValue(value string) string {
-	if value == "" {
-		return ""
-	}
-	// If value contains comma, quote, or newline, wrap in quotes and escape internal quotes
-	needsQuoting := false
-	for _, char := range value {
-		if char == ',' || char == '"' || char == '\n' || char == '\r' {
-			needsQuoting = true
-			break
-		}
-	}
-
-	if needsQuoting {
-		// Escape internal quotes by doubling them
-		escaped := ""
-		for _, char := range value {
-			if char == '"' {
-				escaped += "\"\""
-			} else {
-				escaped += string(char)
-			}
-		}
-		return "\"" + escaped + "\""
-	}
-
-	return value
+// saveAsCSV saves the tasks of the export as CSV
+func (iy *IsYonetici) saveAsCSV(ctx context.Context, exportData *ExportFormat, outputPath string) error {
+	return iy.saveExportFile(ctx, outputPath, func(w io.Writer) error {
+		return csv.NewWriter(w).WriteAll(csvRows(exportData))
+	})
 }
 
-// validateExportDataOptions validates export data options (no file path required)
-func (iy *IsYonetici) validateExportDataOptions(options ExportOptions) error {
+// validateExportDataOptions rejects the options of the data of an export that
+// cannot be worked with
+func (iy *IsYonetici) validateExportDataOptions(ctx context.Context, options ExportOptions) error {
 	if options.DateRange != nil {
 		if options.DateRange.From != nil && options.DateRange.To != nil {
 			if options.DateRange.From.After(*options.DateRange.To) {
-				return fmt.Errorf(i18n.T("error.invalidDateRange", nil))
+				return invalidInput(ctx, "error.invalidDateRange", nil)
 			}
 		}
 	}
@@ -455,17 +415,18 @@ func (iy *IsYonetici) validateExportDataOptions(options ExportOptions) error {
 	return nil
 }
 
-// validateExportFileOptions validates export file options (requires output path)
-func (iy *IsYonetici) validateExportFileOptions(options ExportOptions) error {
+// validateExportFileOptions rejects the options of an export that cannot be worked
+// with: the data of it, and the file it is written to
+func (iy *IsYonetici) validateExportFileOptions(ctx context.Context, options ExportOptions) error {
 	if options.OutputPath == "" {
-		return fmt.Errorf(i18n.T("error.outputPathRequired", nil))
+		return invalidInput(ctx, "error.outputPathRequired", nil)
 	}
 
 	if options.Format != "" && options.Format != "json" && options.Format != "csv" {
-		return fmt.Errorf(i18n.T("error.invalidFormat", map[string]interface{}{"Format": options.Format}))
+		return invalidInput(ctx, "error.invalidFormat", map[string]interface{}{"Format": options.Format})
 	}
 
-	return iy.validateExportDataOptions(options)
+	return iy.validateExportDataOptions(ctx, options)
 }
 
 // exportTaskTagAssociations exports task-tag associations
@@ -504,194 +465,340 @@ func (iy *IsYonetici) exportTaskDependencies(ctx context.Context, tasks []*Gorev
 		dependencies = append(dependencies, taskDeps...)
 	}
 
-	// Filter dependencies to only include those between exported tasks
+	// Filter dependencies to only include those between exported tasks. The lookup
+	// of a task returns every link that names it, so a link between two exported
+	// tasks came back twice: it is kept once.
 	filteredDependencies := []*Baglanti{}
+	seen := make(map[string]bool)
 	for _, dep := range dependencies {
-		if taskIDMap[dep.SourceID] && taskIDMap[dep.TargetID] {
-			filteredDependencies = append(filteredDependencies, dep)
+		if seen[dep.ID] || !taskIDMap[dep.SourceID] || !taskIDMap[dep.TargetID] {
+			continue
 		}
+		seen[dep.ID] = true
+		filteredDependencies = append(filteredDependencies, dep)
 	}
 
 	return filteredDependencies, nil
 }
 
-// exportAIContext exports AI context data
+// exportAIContext lists the AI interactions about the exported tasks
 func (iy *IsYonetici) exportAIContext(ctx context.Context, tasks []*Gorev) ([]*AIInteraction, error) {
-	// Create a map of task IDs for filtering
-	taskIDMap := make(map[string]bool)
-	for _, task := range tasks {
-		taskIDMap[task.ID] = true
+	gorevIDleri := make([]string, len(tasks))
+	for i, task := range tasks {
+		gorevIDleri[i] = task.ID
 	}
 
-	// This would require implementing GetAIInteractions in AIContextYonetici
-	// For now, return empty slice
-	return []*AIInteraction{}, nil
+	return iy.veriYonetici.GorevAIInteraksiyonlariGetir(ctx, gorevIDleri)
 }
 
 // ImportData imports data from a file according to the given options
 func (iy *IsYonetici) ImportData(ctx context.Context, options ImportOptions) (*ImportResult, error) {
 	if iy.veriYonetici == nil {
-		return nil, fmt.Errorf(i18n.T("error.dataManagerNotInitialized", nil))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.dataManagerNotInitialized", nil))
 	}
 
-	// Validate import options
-	if err := iy.validateImportOptions(options); err != nil {
-		return nil, fmt.Errorf(i18n.T("error.invalidImportOptions", map[string]interface{}{"Error": err}))
+	if err := iy.validateImportOptions(ctx, options); err != nil {
+		return nil, err
 	}
 
-	// Load import data
-	importData, err := iy.loadImportData(options.FilePath)
+	importData, err := iy.loadImportData(ctx, options.FilePath)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.failedToLoadImportData", map[string]interface{}{"Error": err}))
+		return nil, err
 	}
 
-	// Validate import data structure
-	if err := iy.validateImportData(importData); err != nil {
-		return nil, fmt.Errorf(i18n.T("error.invalidImportData", map[string]interface{}{"Error": err}))
+	if err := iy.validateImportData(ctx, importData); err != nil {
+		return nil, err
 	}
 
 	result := &ImportResult{
-		Success:   true,
-		Conflicts: []ConflictResolution{},
-		Errors:    []string{},
-		Warnings:  []string{},
+		Success:       true,
+		TotalTasks:    len(importData.Tasks),
+		TotalProjects: len(importData.Projects),
+		Conflicts:     []ConflictResolution{},
+		Errors:        []string{},
+		Warnings:      []string{},
 	}
 
-	// If dry run, analyze conflicts without making changes
+	// The ID in the workspace of every record in the file
+	plan, err := iy.importPlani(ctx, importData, options)
+	if err != nil {
+		return nil, err
+	}
+
+	// A dry run reports what an import would run into; it changes nothing
 	if options.DryRun {
-		conflicts, err := iy.analyzeImportConflicts(ctx, importData, options)
+		conflicts, err := iy.analyzeImportConflicts(ctx, importData, options, plan)
 		if err != nil {
-			return nil, fmt.Errorf(i18n.T("error.failedToAnalyzeConflicts", map[string]interface{}{"Error": err}))
+			return nil, err
 		}
 		result.Conflicts = conflicts
 		return result, nil
 	}
 
-	// Note: Currently no transaction support in veriYonetici, will implement without transaction
-	// This is acceptable for import as most operations are already atomic at DB level
+	// The data manager offers no way to run its methods in one transaction (each of
+	// them writes on the pooled connection it gets, and some open a transaction of
+	// their own), so the import runs step by step: a step that fails is reported in
+	// result.Errors and leaves what the steps before it wrote.
 
-	// Import in order: Projects -> Tags -> Templates -> Tasks -> Dependencies -> AI Context
+	// In the order of the references between the records: a task names its project,
+	// a task-tag link names its task and its tag, a dependency names its two tasks.
+	// A step that fails is named in the language of the request
+	mesaj := func(key string, err error) string {
+		return i18n.TWithLang(i18n.FromContext(ctx), key, map[string]interface{}{"Error": err})
+	}
 
-	// Import projects
-	if len(importData.Projects) > 0 {
-		imported, conflicts, err := iy.importProjects(ctx, importData.Projects, options)
+	imported, conflicts, err := iy.importProjects(ctx, importData.Projects, options, plan)
+	if err != nil {
+		result.Errors = append(result.Errors, mesaj("import.projectsFailed", err))
+		result.Success = false
+	} else {
+		result.ImportedProjects = imported
+		result.Conflicts = append(result.Conflicts, conflicts...)
+	}
+
+	imported, err = iy.importTags(ctx, importData.Tags, plan)
+	if err != nil {
+		result.Errors = append(result.Errors, mesaj("import.tagsFailed", err))
+		result.Success = false
+	} else {
+		result.ImportedTags = imported
+	}
+
+	imported, conflicts, err = iy.importTemplates(ctx, importData.Templates, options, plan)
+	if err != nil {
+		result.Errors = append(result.Errors, mesaj("import.templatesFailed", err))
+		result.Success = false
+	} else {
+		result.ImportedTemplates = imported
+		result.Conflicts = append(result.Conflicts, conflicts...)
+	}
+
+	// The tasks the import created and the ones it overwrote: the file defines their tags
+	olusturulan, uzerineYazilan, conflicts, gorevHatasi := iy.importTasks(ctx, importData.Tasks, options, plan)
+	if gorevHatasi != nil {
+		result.Errors = append(result.Errors, mesaj("import.tasksFailed", gorevHatasi))
+		result.Success = false
+	} else {
+		result.Conflicts = append(result.Conflicts, conflicts...)
+	}
+	result.ImportedTasks = len(olusturulan) + len(uzerineYazilan)
+
+	// A step after the tasks that fails is reported, the rest of the import stands
+	if err := iy.importTaskTagAssociations(ctx, importData.TaskTags, plan, olusturulan, uzerineYazilan); err != nil {
+		result.Warnings = append(result.Warnings, mesaj("import.taskTagsFailed", err))
+	}
+
+	// A dependency names two tasks of the file and an AI interaction names one: both
+	// are written once all of the tasks are in the workspace
+	if gorevHatasi == nil {
+		uyarilar, err := iy.importDependencies(ctx, importData.Dependencies, plan)
 		if err != nil {
-			result.Errors = append(result.Errors, fmt.Sprintf("Projects: %v", err))
-			result.Success = false
-		} else {
-			result.ImportedProjects = imported
-			result.Conflicts = append(result.Conflicts, conflicts...)
+			result.Warnings = append(result.Warnings, mesaj("import.dependenciesFailed", err))
 		}
-	}
-
-	// Import tags
-	if len(importData.Tags) > 0 {
-		imported, conflicts, err := iy.importTags(ctx, importData.Tags, options)
-		if err != nil {
-			result.Errors = append(result.Errors, fmt.Sprintf("Tags: %v", err))
-			result.Success = false
-		} else {
-			result.ImportedTags = imported
-			result.Conflicts = append(result.Conflicts, conflicts...)
-		}
-	}
-
-	// Import templates
-	if len(importData.Templates) > 0 {
-		imported, conflicts, err := iy.importTemplates(ctx, importData.Templates, options)
-		if err != nil {
-			result.Errors = append(result.Errors, fmt.Sprintf("Templates: %v", err))
-			result.Success = false
-		} else {
-			result.ImportedTemplates = imported
-			result.Conflicts = append(result.Conflicts, conflicts...)
-		}
-	}
-
-	// Import tasks
-	if len(importData.Tasks) > 0 {
-		imported, conflicts, err := iy.importTasks(ctx, importData.Tasks, options)
-		if err != nil {
-			result.Errors = append(result.Errors, fmt.Sprintf("Tasks: %v", err))
-			result.Success = false
-		} else {
-			result.ImportedTasks = imported
-			result.Conflicts = append(result.Conflicts, conflicts...)
-		}
-	}
-
-	// Import task-tag associations
-	if len(importData.TaskTags) > 0 {
-		if err := iy.importTaskTagAssociations(ctx, importData.TaskTags, options); err != nil {
-			result.Warnings = append(result.Warnings, fmt.Sprintf("Task-Tag associations: %v", err))
-		}
-	}
-
-	// Import dependencies
-	if len(importData.Dependencies) > 0 {
-		if err := iy.importDependencies(ctx, importData.Dependencies, options); err != nil {
-			result.Warnings = append(result.Warnings, fmt.Sprintf("Dependencies: %v", err))
+		result.Warnings = append(result.Warnings, uyarilar...)
+		if err := iy.importAIContext(ctx, importData.AIContext, plan, olusturulan); err != nil {
+			result.Warnings = append(result.Warnings, mesaj("import.aiContextFailed", err))
 		}
 	}
 
 	return result, nil
 }
 
-// loadImportData loads and parses import data from file
-func (iy *IsYonetici) loadImportData(filePath string) (*ExportFormat, error) {
+// planKimlik is the ID a record of the file has in the workspace. An ID that the
+// import generated cannot be in the workspace already.
+type planKimlik struct {
+	id   string
+	yeni bool
+}
+
+// importPlan holds, by the ID a record has in the file, the record in the workspace
+// it stands for: every project, template and task by its ID, and every tag by the
+// tag of the workspace with the same name.
+type importPlan struct {
+	projects  map[string]planKimlik
+	templates map[string]planKimlik
+	tasks     map[string]planKimlik
+	tags      map[string]*Etiket
+}
+
+// tabanID returns the ID in the workspace of the template that a template of the
+// file names as its base: the base under the ID it got in the workspace when the
+// file holds it, else the base of the template in the workspace that the template
+// matched by alias, else none.
+func (p *importPlan) tabanID(base *string, eslesen *GorevTemplate) *string {
+	if base == nil {
+		return nil
+	}
+	if kimlik, ok := p.templates[*base]; ok {
+		return &kimlik.id
+	}
+	if eslesen != nil {
+		return eslesen.BaseTemplateID
+	}
+	return nil
+}
+
+// idInWorkspace is the ID a record of the file gets when the workspace has no such
+// record: its own when the IDs are preserved, a new one otherwise
+func idInWorkspace(id string, options ImportOptions) string {
+	if options.PreserveIDs {
+		return id
+	}
+	return uuid.New().String()
+}
+
+// importPlani gives every project, template and task in the file its ID in the
+// workspace, chosen before anything is written so that a task can name its parent.
+// A template is known by its alias in its language: the database allows one template
+// per alias and language, so a template the workspace has under the same alias,
+// active or not, takes the ID of that one. A template without an alias takes the ID
+// idInWorkspace gives it. The tags are added to the plan as they are matched by name.
+func (iy *IsYonetici) importPlani(ctx context.Context, importData *ExportFormat, options ImportOptions) (*importPlan, error) {
+	plan := &importPlan{
+		projects:  make(map[string]planKimlik, len(importData.Projects)),
+		templates: make(map[string]planKimlik, len(importData.Templates)),
+		tasks:     make(map[string]planKimlik, len(importData.Tasks)),
+		tags:      make(map[string]*Etiket, len(importData.Tags)),
+	}
+	kimlik := func(id string) planKimlik {
+		return planKimlik{id: idInWorkspace(id, options), yeni: !options.PreserveIDs}
+	}
+	for _, project := range importData.Projects {
+		plan.projects[project.ID] = kimlik(project.ID)
+	}
+	for _, task := range importData.Tasks {
+		plan.tasks[task.ID] = kimlik(task.ID)
+	}
+	for _, template := range importData.Templates {
+		id := kimlik(template.ID)
+		if template.Alias != "" {
+			existing, err := iy.veriYonetici.TemplateAliasVeDilIleGetir(ctx, template.Alias, template.LanguageCode)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return nil, err
+			}
+			if existing != nil {
+				id = planKimlik{id: existing.ID}
+			}
+		}
+		plan.templates[template.ID] = id
+	}
+
+	return plan, nil
+}
+
+// mevcutKayitlar looks every record of the file up in the workspace under the ID the
+// plan gives it, except the IDs the import generated, which cannot be there. It
+// returns, by the ID the record has in the file, the records that exist already. A
+// lookup that fails for another reason than a missing record is returned.
+func mevcutKayitlar[T any](ctx context.Context, ids map[string]planKimlik, getir func(context.Context, string) (*T, error)) (map[string]*T, error) {
+	mevcut := make(map[string]*T, len(ids))
+	for fileID, kimlik := range ids {
+		if kimlik.yeni {
+			continue
+		}
+		existing, err := getir(ctx, kimlik.id)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+		if existing != nil {
+			mevcut[fileID] = existing
+		}
+	}
+
+	return mevcut, nil
+}
+
+// cakismaKarari says what happens to a record of the file that exists in the
+// workspace already, as the conflict resolution of the options says: it is
+// overwritten, skipped, or reported for a decision.
+func cakismaKarari(tur string, existing, incoming interface{}, options ImportOptions) ConflictResolution {
+	cakisma := ConflictResolution{Type: tur, Existing: existing, Incoming: incoming}
+
+	switch options.ConflictResolution {
+	case "overwrite":
+		cakisma.Resolution = "overwrite"
+		cakisma.NewValue = incoming
+	case "prompt":
+		cakisma.Resolution = "prompt"
+	default:
+		cakisma.Resolution = "skip"
+	}
+
+	return cakisma
+}
+
+// cakismalari lists the records of the file that exist in the workspace already,
+// each with what an import would do with it
+func cakismalari[T any](ctx context.Context, kayitlar []*T, ids map[string]planKimlik, idOf func(*T) string, tur string, options ImportOptions, getir func(context.Context, string) (*T, error)) ([]ConflictResolution, error) {
+	mevcut, err := mevcutKayitlar(ctx, ids, getir)
+	if err != nil {
+		return nil, err
+	}
+
+	conflicts := make([]ConflictResolution, 0, len(mevcut))
+	for _, kayit := range kayitlar {
+		if existing, ok := mevcut[idOf(kayit)]; ok {
+			conflicts = append(conflicts, cakismaKarari(tur, existing, kayit, options))
+		}
+	}
+
+	return conflicts, nil
+}
+
+// loadImportData loads and parses the import file. A file that is not there and a
+// file that is not JSON are the fault of the caller, like the options are.
+func (iy *IsYonetici) loadImportData(ctx context.Context, filePath string) (*ExportFormat, error) {
 	// Normalize input path (expand ~ and resolve relative paths)
 	normalizedPath, err := NormalizePath(filePath)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.invalidFilePath", map[string]interface{}{"Error": err}))
+		return nil, invalidInput(ctx, "error.invalidFilePath", map[string]interface{}{"Error": err})
 	}
 
 	file, err := os.Open(normalizedPath)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.failedToOpenFile", map[string]interface{}{"Path": normalizedPath, "Error": err}))
-	}
-	defer func() {
-		if cerr := file.Close(); cerr != nil {
-			fmt.Printf("Warning: failed to close file %s: %v\n", normalizedPath, cerr)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, invalidInput(ctx, "error.fileNotFound", map[string]interface{}{"Path": normalizedPath})
 		}
-	}()
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.failedToOpenFile", map[string]interface{}{"Path": normalizedPath, "Error": err}))
+	}
+	// A file that was only read loses nothing by a failed close
+	defer func() { _ = file.Close() }()
 
 	var importData ExportFormat
 	decoder := json.NewDecoder(file)
 	if err := decoder.Decode(&importData); err != nil {
-		return nil, fmt.Errorf(i18n.T("error.failedToDecodeJSON", map[string]interface{}{"Error": err}))
+		return nil, invalidInput(ctx, "error.failedToDecodeJSON", map[string]interface{}{"Error": err})
 	}
 
 	return &importData, nil
 }
 
-// validateImportOptions validates import options
-func (iy *IsYonetici) validateImportOptions(options ImportOptions) error {
+// validateImportOptions rejects the options an import cannot work with
+func (iy *IsYonetici) validateImportOptions(ctx context.Context, options ImportOptions) error {
 	if options.FilePath == "" {
-		return fmt.Errorf(i18n.T("error.filePathRequired", nil))
+		return invalidInput(ctx, "error.filePathRequired", nil)
 	}
 
-	if _, err := os.Stat(options.FilePath); os.IsNotExist(err) {
-		return fmt.Errorf(i18n.T("error.fileNotFound", map[string]interface{}{"Path": options.FilePath}))
-	}
-
-	if options.ImportMode != "" && options.ImportMode != "merge" && options.ImportMode != "replace" {
-		return fmt.Errorf(i18n.T("error.invalidImportMode", map[string]interface{}{"Mode": options.ImportMode}))
+	// Merging is the only mode an import has: an import never replaces the data of
+	// the workspace
+	if options.ImportMode != "" && options.ImportMode != "merge" {
+		return invalidInput(ctx, "error.invalidImportMode", map[string]interface{}{"Mode": options.ImportMode})
 	}
 
 	if options.ConflictResolution != "" &&
 		options.ConflictResolution != "skip" &&
 		options.ConflictResolution != "overwrite" &&
 		options.ConflictResolution != "prompt" {
-		return fmt.Errorf(i18n.T("error.invalidConflictResolution", map[string]interface{}{"Resolution": options.ConflictResolution}))
+		return invalidInput(ctx, "error.invalidConflictResolution", map[string]interface{}{"Resolution": options.ConflictResolution})
 	}
 
 	return nil
 }
 
 // validateImportData validates the structure of import data
-func (iy *IsYonetici) validateImportData(importData *ExportFormat) error {
+func (iy *IsYonetici) validateImportData(ctx context.Context, importData *ExportFormat) error {
 	if importData.Version == "" {
-		return fmt.Errorf(i18n.T("error.missingVersion", nil))
+		return invalidInput(ctx, "error.missingVersion", nil)
 	}
 
 	// Validate that all task project references exist in projects list
@@ -702,8 +809,8 @@ func (iy *IsYonetici) validateImportData(importData *ExportFormat) error {
 
 	for _, task := range importData.Tasks {
 		if task.ProjeID != "" && !projectIDMap[task.ProjeID] {
-			return fmt.Errorf(i18n.T("error.invalidTaskProjectReference",
-				map[string]interface{}{"TaskID": task.ID, "ProjectID": task.ProjeID}))
+			return invalidInput(ctx, "error.invalidTaskProjectReference",
+				map[string]interface{}{"TaskID": task.ID, "ProjectID": task.ProjeID})
 		}
 	}
 
@@ -720,122 +827,85 @@ func (iy *IsYonetici) validateImportData(importData *ExportFormat) error {
 
 	for _, taskTag := range importData.TaskTags {
 		if !taskIDMap[taskTag.TaskID] {
-			return fmt.Errorf(i18n.T("error.invalidTaskTagTaskReference",
-				map[string]interface{}{"TaskID": taskTag.TaskID}))
+			return invalidInput(ctx, "error.invalidTaskTagTaskReference",
+				map[string]interface{}{"TaskID": taskTag.TaskID})
 		}
 		if !tagIDMap[taskTag.TagID] {
-			return fmt.Errorf(i18n.T("error.invalidTaskTagTagReference",
-				map[string]interface{}{"TagID": taskTag.TagID}))
+			return invalidInput(ctx, "error.invalidTaskTagTagReference",
+				map[string]interface{}{"TagID": taskTag.TagID})
 		}
 	}
 
 	// Validate dependencies
 	for _, dep := range importData.Dependencies {
 		if !taskIDMap[dep.SourceID] {
-			return fmt.Errorf(i18n.T("error.invalidDependencySourceReference",
-				map[string]interface{}{"SourceID": dep.SourceID}))
+			return invalidInput(ctx, "error.invalidDependencySourceReference",
+				map[string]interface{}{"SourceID": dep.SourceID})
 		}
 		if !taskIDMap[dep.TargetID] {
-			return fmt.Errorf(i18n.T("error.invalidDependencyTargetReference",
-				map[string]interface{}{"TargetID": dep.TargetID}))
+			return invalidInput(ctx, "error.invalidDependencyTargetReference",
+				map[string]interface{}{"TargetID": dep.TargetID})
+		}
+	}
+
+	// Validate that the AI interactions are about tasks of the file
+	for _, interaction := range importData.AIContext {
+		if !taskIDMap[interaction.GorevID] {
+			return invalidInput(ctx, "error.invalidAIContextTaskReference",
+				map[string]interface{}{"TaskID": interaction.GorevID})
 		}
 	}
 
 	return nil
 }
 
-// analyzeImportConflicts analyzes potential conflicts without importing
-func (iy *IsYonetici) analyzeImportConflicts(ctx context.Context, importData *ExportFormat, options ImportOptions) ([]ConflictResolution, error) {
-	conflicts := []ConflictResolution{}
-
-	// Check project conflicts
-	for _, project := range importData.Projects {
-		existing, err := iy.veriYonetici.ProjeGetir(ctx, project.ID)
-		if err == nil && existing != nil {
-			conflicts = append(conflicts, ConflictResolution{
-				Type:       "project",
-				Existing:   existing,
-				Incoming:   project,
-				Resolution: options.ConflictResolution,
-			})
-		}
+// analyzeImportConflicts reports what an import would run into: every project,
+// template and task of the file that exists in the workspace already, with what
+// would happen to it. Nothing is written.
+func (iy *IsYonetici) analyzeImportConflicts(ctx context.Context, importData *ExportFormat, options ImportOptions, plan *importPlan) ([]ConflictResolution, error) {
+	projeler, err := cakismalari(ctx, importData.Projects, plan.projects, func(project *Proje) string { return project.ID }, "project", options, iy.veriYonetici.ProjeGetir)
+	if err != nil {
+		return nil, err
+	}
+	sablonlar, err := cakismalari(ctx, importData.Templates, plan.templates, func(template *GorevTemplate) string { return template.ID }, "template", options, iy.veriYonetici.TemplateGetir)
+	if err != nil {
+		return nil, err
+	}
+	gorevler, err := cakismalari(ctx, importData.Tasks, plan.tasks, func(task *Gorev) string { return task.ID }, "task", options, iy.veriYonetici.GorevGetir)
+	if err != nil {
+		return nil, err
 	}
 
-	// Check task conflicts
-	for _, task := range importData.Tasks {
-		existing, err := iy.veriYonetici.GorevGetir(ctx, task.ID)
-		if err == nil && existing != nil {
-			conflicts = append(conflicts, ConflictResolution{
-				Type:       "task",
-				Existing:   existing,
-				Incoming:   task,
-				Resolution: options.ConflictResolution,
-			})
-		}
-	}
-
-	// Check tag conflicts by name (using existing tags from the system)
-	// Note: Since there's no EtiketGetirIsimile method, we'll need to get all tags and compare
-	// This will be implemented when we create missing methods
-
-	return conflicts, nil
+	return append(append(projeler, sablonlar...), gorevler...), nil
 }
 
-// importProjects imports project data
-func (iy *IsYonetici) importProjects(ctx context.Context, projects []*Proje, options ImportOptions) (int, []ConflictResolution, error) {
-	imported := 0
-	conflicts := []ConflictResolution{}
+// importProjects imports the projects of the file under the IDs the plan gives
+// them. A project that exists already is overwritten, skipped or reported for a
+// decision, as the conflict resolution says.
+func (iy *IsYonetici) importProjects(ctx context.Context, projects []*Proje, options ImportOptions, plan *importPlan) (int, []ConflictResolution, error) {
+	mevcut, err := mevcutKayitlar(ctx, plan.projects, iy.veriYonetici.ProjeGetir)
+	if err != nil {
+		return 0, nil, err
+	}
 
+	imported, conflicts := 0, []ConflictResolution{}
 	for _, project := range projects {
-		projectID := project.ID
+		existing := mevcut[project.ID]
+		project.ID = plan.projects[project.ID].id
+		// The project belongs to the workspace that imports it, not to the one of the file
+		project.WorkspaceID = iy.workspaceID
 
-		// Generate new ID if not preserving IDs
-		if !options.PreserveIDs {
-			projectID = uuid.New().String()
-		}
-
-		// Check for conflicts
-		existing, err := iy.veriYonetici.ProjeGetir(ctx, projectID)
-		if err == nil && existing != nil {
-			// Handle conflict
-			switch options.ConflictResolution {
-			case "skip", "":
-				conflicts = append(conflicts, ConflictResolution{
-					Type:       "project",
-					Existing:   existing,
-					Incoming:   project,
-					Resolution: "skip",
-				})
-				continue
-			case "overwrite":
-				// Update existing project using ProjeKaydet (since ProjeGuncelle doesn't exist)
-				project.ID = projectID
-				if err := iy.veriYonetici.ProjeKaydet(ctx, project); err != nil {
-					return imported, conflicts, err
-				}
-				conflicts = append(conflicts, ConflictResolution{
-					Type:       "project",
-					Existing:   existing,
-					Incoming:   project,
-					Resolution: "overwrite",
-					NewValue:   project,
-				})
-			case "prompt":
-				// Return conflict for user resolution
-				conflicts = append(conflicts, ConflictResolution{
-					Type:       "project",
-					Existing:   existing,
-					Incoming:   project,
-					Resolution: "prompt",
-				})
+		if existing != nil {
+			cakisma := cakismaKarari("project", existing, project, options)
+			conflicts = append(conflicts, cakisma)
+			if cakisma.Resolution != "overwrite" {
 				continue
 			}
-		} else {
-			// No conflict, create new project
-			project.ID = projectID
-			if err := iy.veriYonetici.ProjeKaydet(ctx, project); err != nil {
+			if err := iy.veriYonetici.ProjeGuncelle(ctx, project); err != nil {
 				return imported, conflicts, err
 			}
+		} else if err := iy.veriYonetici.ProjeKaydet(ctx, project); err != nil {
+			return imported, conflicts, err
 		}
 
 		imported++
@@ -844,83 +914,67 @@ func (iy *IsYonetici) importProjects(ctx context.Context, projects []*Proje, opt
 	return imported, conflicts, nil
 }
 
-// importTags imports tag data
-func (iy *IsYonetici) importTags(ctx context.Context, tags []*Etiket, options ImportOptions) (int, []ConflictResolution, error) {
-	imported := 0
-	conflicts := []ConflictResolution{}
+// importTags matches every tag of the file by its name, creating the tag when the
+// workspace has no tag with that name, and records the tag in the workspace in the
+// plan. A tag has nothing but its name, so a tag that exists already is the tag of
+// the file: there is nothing to skip or to overwrite. A tag without a name cannot
+// be matched and gets no entry in the plan.
+func (iy *IsYonetici) importTags(ctx context.Context, tags []*Etiket, plan *importPlan) (int, error) {
+	if len(tags) == 0 {
+		return 0, nil
+	}
 
+	isimler := make([]string, 0, len(tags))
 	for _, tag := range tags {
-		// Create or get existing tags using EtiketleriGetirVeyaOlustur
-		// This method already handles duplicates by name
-		tagNames := []string{tag.Name}
-		createdTags, err := iy.veriYonetici.EtiketleriGetirVeyaOlustur(ctx, tagNames)
-		if err != nil {
-			return imported, conflicts, err
-		}
+		isimler = append(isimler, tag.Name)
+	}
+	olusan, err := iy.veriYonetici.EtiketleriGetirVeyaOlustur(ctx, isimler)
+	if err != nil {
+		return 0, err
+	}
+	byName := make(map[string]*Etiket, len(olusan))
+	for _, etiket := range olusan {
+		byName[etiket.Name] = etiket
+	}
 
-		// If tag was created or found, count as imported
-		if len(createdTags) > 0 {
+	imported := 0
+	for _, tag := range tags {
+		if etiket := byName[strings.TrimSpace(tag.Name)]; etiket != nil {
+			plan.tags[tag.ID] = etiket
 			imported++
 		}
 	}
 
-	return imported, conflicts, nil
+	return imported, nil
 }
 
-// importTemplates imports template data
-func (iy *IsYonetici) importTemplates(ctx context.Context, templates []*GorevTemplate, options ImportOptions) (int, []ConflictResolution, error) {
-	imported := 0
-	conflicts := []ConflictResolution{}
+// importTemplates imports the templates of the file under the IDs the plan gives
+// them. A template that exists already is overwritten, skipped or reported for a
+// decision, as the conflict resolution says.
+func (iy *IsYonetici) importTemplates(ctx context.Context, templates []*GorevTemplate, options ImportOptions, plan *importPlan) (int, []ConflictResolution, error) {
+	mevcut, err := mevcutKayitlar(ctx, plan.templates, iy.veriYonetici.TemplateGetir)
+	if err != nil {
+		return 0, nil, err
+	}
 
+	imported, conflicts := 0, []ConflictResolution{}
 	for _, template := range templates {
-		templateID := template.ID
+		existing := mevcut[template.ID]
+		// A template names its base under the ID it got in the workspace
+		template.BaseTemplateID = plan.tabanID(template.BaseTemplateID, existing)
+		template.ID = plan.templates[template.ID].id
 
-		// Generate new ID if not preserving IDs
-		if !options.PreserveIDs {
-			templateID = uuid.New().String()
-		}
-
-		// Check for conflicts by ID (no TemplateGetirIsimile available)
-		existing, err := iy.veriYonetici.TemplateGetir(ctx, templateID)
-
-		if err == nil && existing != nil {
-			// Handle conflict
-			switch options.ConflictResolution {
-			case "skip", "":
-				conflicts = append(conflicts, ConflictResolution{
-					Type:       "template",
-					Existing:   existing,
-					Incoming:   template,
-					Resolution: "skip",
-				})
-				continue
-			case "overwrite":
-				template.ID = existing.ID // Use existing ID
-				if err := iy.veriYonetici.TemplateOlustur(ctx, template); err != nil {
-					return imported, conflicts, err
-				}
-				conflicts = append(conflicts, ConflictResolution{
-					Type:       "template",
-					Existing:   existing,
-					Incoming:   template,
-					Resolution: "overwrite",
-					NewValue:   template,
-				})
-			case "prompt":
-				conflicts = append(conflicts, ConflictResolution{
-					Type:       "template",
-					Existing:   existing,
-					Incoming:   template,
-					Resolution: "prompt",
-				})
+		if existing != nil {
+			cakisma := cakismaKarari("template", existing, template, options)
+			conflicts = append(conflicts, cakisma)
+			if cakisma.Resolution != "overwrite" {
 				continue
 			}
-		} else {
-			// No conflict, create new template
-			template.ID = templateID
-			if err := iy.veriYonetici.TemplateOlustur(ctx, template); err != nil {
+			if err := iy.veriYonetici.TemplateGuncelle(ctx, template); err != nil {
 				return imported, conflicts, err
 			}
+		} else if err := iy.veriYonetici.TemplateOlustur(ctx, template); err != nil {
+			return imported, conflicts, err
 		}
 
 		imported++
@@ -929,138 +983,193 @@ func (iy *IsYonetici) importTemplates(ctx context.Context, templates []*GorevTem
 	return imported, conflicts, nil
 }
 
-// importTasks imports task data
-func (iy *IsYonetici) importTasks(ctx context.Context, tasks []*Gorev, options ImportOptions) (int, []ConflictResolution, error) {
-	imported := 0
-	conflicts := []ConflictResolution{}
+// referansYoksaNULL returns the value an update gives a column that names a record
+// when there is no record to name: NULL, which the database accepts, where an
+// empty string would be checked against the table the column refers to
+func referansYoksaNULL(id string) interface{} {
+	if id == "" {
+		return nil
+	}
+	return id
+}
 
+// ustGorevleriOnce returns the tasks with every task after its parent in the
+// file: the database requires the parent of a task to exist when the task is
+// written, and an export lists the newest task first, which is the subtask.
+// Tasks that are not subtasks of each other keep their order.
+func ustGorevleriOnce(tasks []*Gorev) []*Gorev {
+	byID := make(map[string]*Gorev, len(tasks))
 	for _, task := range tasks {
-		taskID := task.ID
+		byID[task.ID] = task
+	}
 
-		// Generate new ID if not preserving IDs
-		if !options.PreserveIDs {
-			taskID = uuid.New().String()
+	sirali := make([]*Gorev, 0, len(tasks))
+	eklendi := make(map[string]bool, len(tasks))
+	var ekle func(task *Gorev)
+	ekle = func(task *Gorev) {
+		if eklendi[task.ID] {
+			return
 		}
+		eklendi[task.ID] = true
+		if parent, ok := byID[task.ParentID]; ok {
+			ekle(parent)
+		}
+		sirali = append(sirali, task)
+	}
+	for _, task := range tasks {
+		ekle(task)
+	}
 
-		// Map project ID if project mapping is provided
-		if task.ProjeID != "" && options.ProjectMapping != nil {
-			if newProjectID, exists := options.ProjectMapping[task.ProjeID]; exists {
-				task.ProjeID = newProjectID
+	return sirali
+}
+
+// importTasks imports the tasks of the file under the IDs the plan gives them. It
+// returns the tasks it created and the tasks it overwrote, by their ID in the
+// workspace. A task names its project and its parent under the ID they got in the
+// workspace; an entry of the project mapping of the options wins over the project
+// of the file. A task that exists already is overwritten, skipped or reported for
+// a decision, as the conflict resolution says.
+func (iy *IsYonetici) importTasks(ctx context.Context, tasks []*Gorev, options ImportOptions, plan *importPlan) ([]string, []string, []ConflictResolution, error) {
+	mevcut, err := mevcutKayitlar(ctx, plan.tasks, iy.veriYonetici.GorevGetir)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+
+	olusturulan, uzerineYazilan := []string{}, []string{}
+	conflicts := []ConflictResolution{}
+	for _, task := range ustGorevleriOnce(tasks) {
+		existing := mevcut[task.ID]
+		task.ID = plan.tasks[task.ID].id
+		// The task belongs to the workspace that imports it, not to the one of the file
+		task.WorkspaceID = iy.workspaceID
+
+		if task.ProjeID != "" {
+			if mapped, ok := options.ProjectMapping[task.ProjeID]; ok {
+				task.ProjeID = mapped
+			} else if kimlik, ok := plan.projects[task.ProjeID]; ok {
+				task.ProjeID = kimlik.id
 			}
 		}
+		if parent, ok := plan.tasks[task.ParentID]; ok {
+			task.ParentID = parent.id
+		}
 
-		// Check for conflicts (both by ID and potentially by title for better duplicate detection)
-		existing, err := iy.veriYonetici.GorevGetir(ctx, taskID)
-		if err == nil && existing != nil {
-			log.Printf("Import: Found existing task with ID %s, applying conflict resolution: %s", taskID, options.ConflictResolution)
-			// Handle conflict
-			switch options.ConflictResolution {
-			case "skip", "":
-				conflicts = append(conflicts, ConflictResolution{
-					Type:       "task",
-					Existing:   existing,
-					Incoming:   task,
-					Resolution: "skip",
-				})
-				continue
-			case "overwrite":
-				task.ID = taskID
-				if err := iy.veriYonetici.GorevGuncelle(ctx, taskID, map[string]interface{}{
-					"title":       task.Title,
-					"description": task.Description,
-					"status":      task.Status,
-					"priority":    task.Priority,
-					"project_id":  task.ProjeID,
-					"due_date":    task.DueDate,
-				}); err != nil {
-					return imported, conflicts, err
-				}
-				conflicts = append(conflicts, ConflictResolution{
-					Type:       "task",
-					Existing:   existing,
-					Incoming:   task,
-					Resolution: "overwrite",
-					NewValue:   task,
-				})
-			case "prompt":
-				conflicts = append(conflicts, ConflictResolution{
-					Type:       "task",
-					Existing:   existing,
-					Incoming:   task,
-					Resolution: "prompt",
-				})
+		if existing != nil {
+			cakisma := cakismaKarari("task", existing, task, options)
+			conflicts = append(conflicts, cakisma)
+			if cakisma.Resolution != "overwrite" {
 				continue
 			}
-		} else {
-			// No conflict, create new task using GorevOlustur with params map
-			task.ID = taskID
-			params := map[string]interface{}{
-				"id":          taskID,
+			if err := iy.veriYonetici.GorevGuncelle(ctx, task.ID, map[string]interface{}{
 				"title":       task.Title,
 				"description": task.Description,
 				"status":      task.Status,
 				"priority":    task.Priority,
-				"project_id":  task.ProjeID,
-				"parent_id":   task.ParentID,
+				"project_id":  referansYoksaNULL(task.ProjeID),
+				"parent_id":   referansYoksaNULL(task.ParentID),
 				"due_date":    task.DueDate,
+			}); err != nil {
+				return olusturulan, uzerineYazilan, conflicts, err
 			}
-			if _, err := iy.veriYonetici.GorevOlustur(ctx, params); err != nil {
-				log.Printf("Import: Failed to create new task %s: %v", taskID, err)
-				return imported, conflicts, err
-			}
-			log.Printf("Import: Successfully created new task %s", taskID)
+			uzerineYazilan = append(uzerineYazilan, task.ID)
+		} else if err := iy.veriYonetici.GorevKaydet(ctx, task); err != nil {
+			return olusturulan, uzerineYazilan, conflicts, err
+		} else {
+			olusturulan = append(olusturulan, task.ID)
 		}
-
-		imported++
 	}
 
-	return imported, conflicts, nil
+	return olusturulan, uzerineYazilan, conflicts, nil
 }
 
-// importTaskTagAssociations imports task-tag associations
-func (iy *IsYonetici) importTaskTagAssociations(ctx context.Context, taskTags []TaskTagAssociation, options ImportOptions) error {
+// importTaskTagAssociations gives every task the import created or overwrote the
+// tags the file links it to, and no others. A task the import skipped keeps its
+// tags.
+func (iy *IsYonetici) importTaskTagAssociations(ctx context.Context, taskTags []TaskTagAssociation, plan *importPlan, olusturulan, uzerineYazilan []string) error {
+	etiketler := make(map[string][]*Etiket, len(taskTags))
 	for _, taskTag := range taskTags {
-		// Verify task exists
-		task, err := iy.veriYonetici.GorevGetir(ctx, taskTag.TaskID)
-		if err != nil || task == nil {
-			continue // Skip if task doesn't exist
+		etiket := plan.tags[taskTag.TagID]
+		if etiket == nil {
+			continue // a tag without a name (see importTags)
 		}
+		taskID := plan.tasks[taskTag.TaskID].id
+		etiketler[taskID] = append(etiketler[taskID], etiket)
+	}
 
-		// Get all tags for the task and add the association using GorevEtiketleriniAyarla
-		// This is a simplified approach - we'd need the actual tag by ID
-		// For now, skip tag associations as we don't have a direct method to add individual tags
-		log.Printf("Note: Task-tag association skipped for task %s - requires tag lookup by ID", taskTag.TaskID)
+	// A task that was overwritten may have tags the file does not give it
+	for _, taskID := range uzerineYazilan {
+		if err := iy.veriYonetici.GorevEtiketleriniAyarla(ctx, taskID, etiketler[taskID]); err != nil {
+			return err
+		}
+	}
+	// A task the import created has no tags: it is written only when the file gives it any
+	for _, taskID := range olusturulan {
+		if len(etiketler[taskID]) == 0 {
+			continue
+		}
+		if err := iy.veriYonetici.GorevEtiketleriniAyarla(ctx, taskID, etiketler[taskID]); err != nil {
+			return err
+		}
 	}
 
 	return nil
 }
 
-// importDependencies imports task dependencies
-func (iy *IsYonetici) importDependencies(ctx context.Context, dependencies []*Baglanti, options ImportOptions) error {
-	for _, dep := range dependencies {
-		// Verify both tasks exist
-		source, err := iy.veriYonetici.GorevGetir(ctx, dep.SourceID)
-		if err != nil || source == nil {
-			continue // Skip if source task doesn't exist
-		}
-
-		target, err := iy.veriYonetici.GorevGetir(ctx, dep.TargetID)
-		if err != nil || target == nil {
-			continue // Skip if target task doesn't exist
-		}
-
-		// Create dependency using BaglantiEkle
-		newDep := &Baglanti{
-			ID:             uuid.New().String(),
-			SourceID:       dep.SourceID,
-			TargetID:       dep.TargetID,
-			ConnectionType: dep.ConnectionType,
-		}
-		if err := iy.veriYonetici.BaglantiEkle(ctx, newDep); err != nil {
-			// Log warning but continue
-			log.Printf("Warning: Failed to create dependency from %s to %s: %v", dep.SourceID, dep.TargetID, err)
-		}
+// importAIContext gives the tasks the import created the AI interactions the file
+// holds about them, under the IDs the tasks got in the workspace and with the
+// timestamps of the file. A task the import skipped or overwrote keeps its history as
+// it is, so that a file can be imported again.
+func (iy *IsYonetici) importAIContext(ctx context.Context, interactions []*AIInteraction, plan *importPlan, olusturulan []string) error {
+	olusturulmus := make(map[string]bool, len(olusturulan))
+	for _, taskID := range olusturulan {
+		olusturulmus[taskID] = true
 	}
 
-	return nil
+	var yeni []*AIInteraction
+	for _, interaction := range interactions {
+		taskID := plan.tasks[interaction.GorevID].id
+		if !olusturulmus[taskID] {
+			continue
+		}
+		yeni = append(yeni, &AIInteraction{
+			GorevID:    taskID,
+			ActionType: interaction.ActionType,
+			Context:    interaction.Context,
+			Timestamp:  interaction.Timestamp,
+		})
+	}
+
+	return iy.veriYonetici.AIInteraksiyonlariEkle(ctx, yeni)
+}
+
+// importDependencies adds the dependencies between the tasks of the file, under the IDs
+// the tasks got in the workspace, the way a link made one by one is added. A dependency
+// that exists already is left as it is, so that a file can be imported again. One a task
+// cannot wait for, because it would wait for itself or for a task that waits for it, is
+// refused while the others are written: the first value holds a warning that names them
+func (iy *IsYonetici) importDependencies(ctx context.Context, dependencies []*Baglanti, plan *importPlan) ([]string, error) {
+	baglantilar := make([]*Baglanti, 0, len(dependencies))
+	for _, dep := range dependencies {
+		baglantilar = append(baglantilar, &Baglanti{
+			ID:             uuid.New().String(),
+			SourceID:       plan.tasks[dep.SourceID].id,
+			TargetID:       plan.tasks[dep.TargetID].id,
+			ConnectionType: dep.ConnectionType,
+		})
+	}
+
+	reddedilen, err := iy.baglantilariEkle(ctx, baglantilar)
+	if err != nil || len(reddedilen) == 0 {
+		return nil, err
+	}
+
+	adlar := make([]string, 0, len(reddedilen))
+	for _, redd := range reddedilen {
+		adlar = append(adlar, redd.baglanti.SourceID+" → "+redd.baglanti.TargetID)
+	}
+
+	return []string{i18n.TWithLang(i18n.FromContext(ctx), "import.dependenciesRefused", map[string]interface{}{
+		"Count": len(reddedilen),
+		"Links": strings.Join(adlar, ", "),
+	})}, nil
 }

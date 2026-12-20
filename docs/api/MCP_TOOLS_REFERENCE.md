@@ -1,6 +1,6 @@
 # MCP Tools Reference - v0.17.0
 
-Complete reference for **26 optimized MCP tools** (unified from 41 in v0.16.0).
+Complete reference for the **27 MCP tools** the registry registers: 11 core, 7 unified, 4 file watcher and 5 special.
 
 **Last Updated**: December 24, 2025
 
@@ -20,48 +20,49 @@ Essential operations for task management, templates, projects, and dependencies.
 
 #### Templates (2)
 
-6. `template_listele` - List available templates
-7. `templateden_gorev_olustur` - Create task from template
+1. `template_listele` - List available templates
+2. `templateden_gorev_olustur` - Create task from template
 
 #### Projects (3)
 
-8. `proje_listele` - List all projects
-9. `proje_olustur` - Create new project
-10. `proje_gorevleri` - List tasks in project
+1. `proje_listele` - List all projects
+2. `proje_olustur` - Create new project
+3. `proje_gorevleri` - List tasks in project
 
 #### Dependencies (1)
 
-11. `gorev_bagimlilik_ekle` - Add task dependency relationship
+1. `gorev_bagimlilik_ekle` - Add task dependency relationship
 
 ### UNIFIED TOOLS (7)
 
 Consolidated handlers that replace multiple specialized tools through action-based routing.
 
-12. `aktif_proje` - Active project management (set|get|clear)
-13. `gorev_bulk` - Bulk operations (transition|tag|update)
-14. `gorev_hierarchy` - Task hierarchy operations (create_subtask|change_parent|show)
-15. `gorev_filter_profile` - Filter profile management (save|load|list|delete)
-16. `gorev_ide` - IDE extension management (detect|install|uninstall|status|update)
-17. `gorev_context` - AI context management (set_active|get_active|recent|summary)
-18. `gorev_search` - Task search (nlp|advanced|history)
+1. `aktif_proje` - Active project management (set|get|clear)
+2. `gorev_bulk` - Bulk operations (transition|tag|update)
+3. `gorev_hierarchy` - Task hierarchy operations (create_subtask|change_parent|show)
+4. `gorev_filter_profile` - Filter profile management (save|load|list|delete)
+5. `gorev_ide` - IDE extension management (detect|install|uninstall|status|update)
+6. `gorev_context` - AI context management (set_active|get_active|recent|summary)
+7. `gorev_search` - Task search (nlp|advanced|history)
 
 ### FILE WATCHER TOOLS (4)
 
 Individual tools for file watching operations.
 
-19. `gorev_file_watch_add` - Add file path to watch
-20. `gorev_file_watch_remove` - Remove file path from watch
-21. `gorev_file_watch_list` - List active file watches
-22. `gorev_file_watch_stats` - Show file watch statistics
+1. `gorev_file_watch_add` - Add file path to watch
+2. `gorev_file_watch_remove` - Remove file path from watch
+3. `gorev_file_watch_list` - List active file watches
+4. `gorev_file_watch_stats` - Show file watch statistics
 
-### SPECIAL TOOLS (4)
+### SPECIAL TOOLS (5)
 
 Advanced features for summaries, data management, and AI-powered operations.
 
-23. `ozet_goster` - Show workspace summary with HTML dashboard
-24. `gorev_suggestions` - Get AI-powered task suggestions
-25. `gorev_export` - Export tasks to various formats
-26. `gorev_import` - Import tasks from external sources
+1. `ozet_goster` - Show workspace summary with HTML dashboard
+2. `gorev_suggestions` - Get AI-powered task suggestions
+3. `gorev_export` - Write the tasks of the workspace to a JSON or CSV file
+4. `gorev_import` - Read an export file into the workspace
+5. `gorev_ai` - AI operations (configure|chat|suggest|analyze|decompose|search|estimate)
 
 > **Template Aliases**: `bug`, `feature`, `research`, `refactor`, `test`, `doc`
 
@@ -113,7 +114,8 @@ Advanced features for summaries, data management, and AI-powered operations.
 - Due date with countdown/overdue indicators
 - Tags and project association
 - Subtasks and hierarchy information
-- Dependencies (blocked by, blocking)
+- Links: the tasks this task waits for (with their status), the tasks waiting for it, the
+  tasks related to it (see `gorev_bagimlilik_ekle`)
 - Creation and update timestamps
 
 **Example**:
@@ -329,18 +331,32 @@ Advanced features for summaries, data management, and AI-powered operations.
 
 #### 11. gorev_bagimlilik_ekle
 
-**Purpose**: Create a dependency relationship between tasks
+**Purpose**: Link two tasks: the task `bagli_gorev_id` is done first, the task `gorev_id`
+waits for it
 
 **Parameters**:
 
-- `gorev_id` (required): Task that depends on another
-- `bagli_gorev_id` (required): Task that must be completed first
-- `baglanti_tipi` (optional): Dependency type (blocker|depends_on) - default: depends_on
+- `gorev_id` (required): the task that waits for another. The schema of the tool names it
+  `target_id`
+- `bagli_gorev_id` (required): the task that has to be completed first. The schema names it
+  `source_id`
+- `baglanti_tipi` (optional): the type of the link, named `connection_type` in the schema:
+  `depends_on` (the default), `related`, `iliskili` or `blocker`
 
-**Validation**:
+**What a link means**: the source task (`bagli_gorev_id`) is done first and the target task
+(`gorev_id`) waits for it. A link of type `related` or `iliskili` only says that the two tasks
+have to do with each other: it holds nothing back. A link of any other type holds the target
+back, it cannot move to `devam_ediyor` until the source is `tamamlandi`. The rule is the same
+for the types written before this version (`onceki`, `bagimli`, `blocks`): only an `onceki`
+link held its target back then, now every link but a relation does.
 
-- Prevents circular dependencies
-- Checks both tasks exist
+**Answers**: `✓ <target> now waits for <source> (<type>)`, or `✓ <source> and <target> are
+linked (<type>)` for a relation
+
+**Errors**: a task that would wait for itself; a link that would close a circle, in which no
+task could be started (a relation is not followed when a circle is looked for); a task the
+workspace does not have. Nothing is stored. A link the workspace holds already is left as it
+is and answers like the first time.
 
 **Example**:
 
@@ -512,13 +528,32 @@ Accepts both `operation` and `tag_operation` parameter names (flexible)
 
 #### 15. gorev_filter_profile
 
-**Purpose**: Manage filter profiles (save/load search filters)
+**Purpose**: Save, load, list or delete the filter profiles of the workspace. A profile is a set of search filters
+stored under a name in the `filter_profiles` table, scoped to the workspace the way tasks are: a profile saved in
+one workspace is not listed in another.
 
 **Parameters**:
 
 - `action` (required): "save" | "load" | "list" | "delete"
-- `name` (required for save/load/delete): Profile name
-- `filters` (required for save): Filter object to save
+- `name` (required for save): the name of the profile. A profile of that name in the workspace is updated in
+  place; otherwise a profile is created
+- `filters` (required for save): the filters the profile holds. These are the filters `gorev_search` applies, each
+  a text: `durum` (beklemede, devam_ediyor, tamamlandi, iptal), `oncelik` (dusuk, orta, yuksek), `proje_id`,
+  `etiket`, `son_tarih` (today, tomorrow, this_week, overdue, upcoming, no_date). At least one filter is required
+- `description` (optional for save): a description of the profile
+- `profile_id` (load, delete): the ID of the profile
+- `profile_name` (load, delete): the name of the profile, instead of `profile_id`. A text that is a number names the ID
+
+**Answers**:
+
+- `save` and `load`: the profile with its ID, its name, its description, its filters as a JSON object that
+  `gorev_search` takes as `filters` with `mode=advanced`, and how often it was loaded. `load` counts the use
+- `list`: the profiles of the workspace by name, each with the same details
+- `delete`: the name and the ID of the profile that was deleted
+
+**Errors**: a profile the workspace does not have is not found; filters that `gorev_search` does not accept (an
+unknown key, a value that is not a text, a status, a priority or a due date filter that does not exist) are the
+caller's mistake and nothing is stored.
 
 **Example**:
 
@@ -527,89 +562,48 @@ Accepts both `operation` and `tag_operation` parameter names (flexible)
 {
   "action": "save",
   "name": "my-urgent-tasks",
+  "description": "What has to be done first",
   "filters": {
-    "durum": "devam_ediyor",
-    "oncelik": "yuksek",
-    "filtre": "acil"
+    "durum": "beklemede",
+    "oncelik": "yuksek"
   }
 }
 
-// Load filter profile
+// Load filter profile by ID, or by name
 {
   "action": "load",
-  "name": "my-urgent-tasks"
+  "profile_id": "5"
 }
-```
-
----
-
-#### 17. gorev_file_watch_add
-
-**Purpose**: Add a file path to watch for automatic task creation
-
-**Parameters**:
-
-- `file_path` (required): Path to file to watch
-- `gorev_id` (optional): Task ID to link to this file
-
-**Example**:
-
-```json
 {
-  "file_path": "/path/to/project/tasks.md",
-  "gorev_id": "abc12345"
+  "action": "load",
+  "profile_name": "my-urgent-tasks"
 }
-```
 
----
-
-#### 18. gorev_file_watch_remove
-
-**Purpose**: Remove a file path from watching
-
-**Parameters**:
-
-- `file_path` (required): Path to file to remove from watch
-
-**Example**:
-
-```json
+// Delete filter profile
 {
-  "file_path": "/path/to/project/tasks.md"
+  "action": "delete",
+  "profile_name": "my-urgent-tasks"
 }
 ```
 
----
+**Answer of a load**:
 
-#### 19. gorev_file_watch_list
+```text
+✅ Filtre profili yüklendi: my-urgent-tasks (ID: 5)
 
-**Purpose**: List all active file watches
-
-**Parameters**: None required
-
-**Example**:
-
-```json
-{}
+- **ID:** 5
+- **Ad:** my-urgent-tasks
+- **Açıklama:** What has to be done first
+- **Filtreler:** {"durum":"beklemede","oncelik":"yuksek"}
+- **Kullanım sayısı:** 1
+💡 **Kullanım:** `gorev_search` ile `mode=advanced` ve `filters={"durum":"beklemede","oncelik":"yuksek"}`
 ```
 
----
-
-#### 20. gorev_file_watch_stats
-
-**Purpose**: Show file watch statistics and activity
-
-**Parameters**: None required
-
-**Example**:
-
-```json
-{}
-```
+The answer follows the language of the process (`GOREV_LANG`, `--lang`).
 
 ---
 
-#### 17. gorev_ide
+#### 16. gorev_ide
 
 **Purpose**: Manage IDE extensions (VS Code extension management)
 
@@ -629,7 +623,7 @@ Accepts both `operation` and `tag_operation` parameter names (flexible)
 
 ---
 
-#### 18. gorev_context
+#### 17. gorev_context
 
 **Purpose**: AI context management for active task tracking
 
@@ -649,14 +643,17 @@ Accepts both `operation` and `tag_operation` parameter names (flexible)
 
 ---
 
-#### 19. gorev_search
+#### 18. gorev_search
 
 **Purpose**: Search tasks using NLP, advanced filters, or history
 
 **Parameters**:
 
 - `mode` (required): "nlp" | "advanced" | "history"
-- `query` or `arama_metni` (required): Search query
+- `query`: the search query (nlp and advanced modes)
+- `filters`: the filters of the advanced mode, each a text: `durum`, `oncelik`, `proje_id`, `etiket`, `son_tarih`
+  (the values of `gorev_filter_profile` hold exactly these)
+- `limit`: how many searches the history mode shows (default: 20, max: 100)
 
 **Mode: nlp** (Natural Language Processing)
 
@@ -676,7 +673,7 @@ Supports query string parsing with key:value patterns:
 ```json
 {
   "mode": "advanced",
-  "query": "durum:devam_ediyor oncelik:yuksek tags:frontend"
+  "query": "durum:devam_ediyor oncelik:yuksek etiket:frontend"
 }
 ```
 
@@ -687,7 +684,7 @@ Automatically parsed to:
   "filters": {
     "durum": "devam_ediyor",
     "oncelik": "yuksek",
-    "tags": "frontend"
+    "etiket": "frontend"
   }
 }
 ```
@@ -703,21 +700,103 @@ Additional parameters for advanced mode:
 
 **Mode: history**
 
-Show recent search queries:
+Answers with the searches that were made in the workspace through this tool, in any mode, the most recent
+first: the query, how many results it had, how long it took, when it was made and, when it had filters, the
+filters. The searches are stored in the `search_history` table under the workspace the way tasks are: a search
+made in one workspace is not in the history of another. Nothing is made up: with no search made, the answer says
+so.
 
 ```json
 {
-  "mode": "history"
+  "mode": "history",
+  "limit": 5
 }
+```
+
+**Answer**:
+
+```text
+## 🕘 Arama Geçmişi (2)
+
+1. 'release notes' — 1 sonuç, 5 ms, 2026-12-17 18:29
+2. 'login' — 3 sonuç, 12 ms, 2026-12-17 18:28, filtreler: {"durum":"beklemede"}
 ```
 
 **Performance**: 6-67ms with FTS5 full-text search and relevance scoring
 
 ---
 
+### FILE WATCHER TOOLS
+
+#### 19. gorev_file_watch_add
+
+**Purpose**: Add a file path to watch for automatic task creation
+
+**Parameters**:
+
+- `file_path` (required): Path to file to watch
+- `gorev_id` (optional): Task ID to link to this file
+
+**Example**:
+
+```json
+{
+  "file_path": "/path/to/project/tasks.md",
+  "gorev_id": "abc12345"
+}
+```
+
+---
+
+#### 20. gorev_file_watch_remove
+
+**Purpose**: Remove a file path from watching
+
+**Parameters**:
+
+- `file_path` (required): Path to file to remove from watch
+
+**Example**:
+
+```json
+{
+  "file_path": "/path/to/project/tasks.md"
+}
+```
+
+---
+
+#### 21. gorev_file_watch_list
+
+**Purpose**: List all active file watches
+
+**Parameters**: None required
+
+**Example**:
+
+```json
+{}
+```
+
+---
+
+#### 22. gorev_file_watch_stats
+
+**Purpose**: Show file watch statistics and activity
+
+**Parameters**: None required
+
+**Example**:
+
+```json
+{}
+```
+
+---
+
 ### SPECIAL TOOLS
 
-#### 20. ozet_goster
+#### 23. ozet_goster
 
 **Purpose**: Show workspace summary with HTML dashboard
 
@@ -733,7 +812,7 @@ Show recent search queries:
 
 ---
 
-#### 21. gorev_suggestions
+#### 24. gorev_suggestions
 
 **Purpose**: Get AI-powered task suggestions
 
@@ -750,45 +829,181 @@ Show recent search queries:
 
 ---
 
-#### 22. gorev_export
+#### 25. gorev_export
 
-**Purpose**: Export tasks to various formats
+**Purpose**: Write the tasks of the workspace to a file on the machine the server runs on.
+A JSON file is what `gorev_import` reads. A CSV file holds one row per task, for a
+spreadsheet.
 
 **Parameters**:
 
-- `format` (required): "json" | "markdown" | "csv"
-- `proje_id` (optional): Export specific project only
+- `output_path` (required): Path of the file to write. A missing directory is created
+- `format` (optional): "json" (default) | "csv"
+- `include_completed` (optional): boolean (default: `true`)
+- `include_dependencies` (optional): boolean (default: `true`). The links between the exported
+  tasks
+- `include_templates` (optional): boolean (default: `false`). The templates of the workspace,
+  in a JSON file only
+- `include_ai_context` (optional): boolean (default: `false`). The AI interactions about the
+  exported tasks, in a JSON file only
+- `project_filter` (optional): Array of project IDs. Only the tasks of these projects
+- `date_range` (optional): `{ "from", "to" }` as RFC 3339 date-times. Only the tasks created
+  in the range
+
+A JSON file holds the projects, the tasks, their tags and tag links, the dependencies between
+the tasks, and the templates and the AI context that were asked for. A CSV file has the
+columns `ID`, `Title`, `Description`, `Status`, `Priority`, `Project`, `Created`, `Updated`
+and `Tags`, with the tags separated by `;`.
+
+The file is written under a temporary name next to its path and put in place once it is
+whole, so a failed export leaves the file that was there. The new file is readable by its
+owner only.
+
+**Output**: The path of the file and how many tasks, projects, tags and templates it holds
 
 **Example**:
 
 ```json
 {
-  "format": "markdown"
+  "output_path": "/home/user/gorev-backup.json",
+  "include_templates": true
 }
 ```
 
 ---
 
-#### 23. gorev_import
+#### 26. gorev_import
 
-**Purpose**: Import tasks from external sources
+**Purpose**: Read a file written by `gorev_export` into the workspace
 
 **Parameters**:
 
-- `data` (required): Import data object
-- `format` (optional): Source format hint
+- `file_path` (required): Path of a JSON export file on the machine the server runs on
+- `import_mode` (optional): "merge" (default), the only mode. An import never replaces the
+  data of the workspace
+- `conflict_resolution` (optional): "skip" (default) | "overwrite" | "prompt", see below
+- `preserve_ids` (optional): boolean (default: `false`). Keep the IDs of the file. Without it
+  everything in the file gets new IDs, and the references between the records follow
+- `dry_run` (optional): boolean (default: `false`). Report what the file holds and what
+  exists already, and change nothing
+- `project_mapping` (optional): Object. For a project ID of the file, the ID of a project of
+  the workspace that its tasks go to
+
+A conflict is a project, a template or a task of the file that exists in the workspace
+already. `skip` and `prompt` keep what exists, `overwrite` replaces it with the version of
+the file. The answer lists every conflict with its resolution. A template is known by its
+alias and its language, so the default templates can be imported into a workspace that has
+them.
+
+A dry run reports the conflicts the import would run into, with the IDs the import would
+give.
+
+The AI interactions of the file (see `include_ai_context` of `gorev_export`) are added for
+the tasks the import creates, with their timestamps. A task that exists already keeps its
+own, whatever the resolution of its conflict, so that a file can be imported again.
+
+The links of the file go through the checks of `gorev_bagimlilik_ekle`: one that would make
+a task wait for itself, or for a task that waits for it, is not imported while the others
+are, and `warnings` names the ones that were not.
 
 **Example**:
 
 ```json
 {
-  "data": {
-    "tasks": [
-      {"baslik": "Task 1", "oncelik": "yuksek"},
-      {"baslik": "Task 2", "oncelik": "orta"}
-    ]
-  }
+  "file_path": "/home/user/gorev-backup.json",
+  "conflict_resolution": "overwrite",
+  "dry_run": true
 }
+```
+
+---
+
+#### 27. gorev_ai
+
+**Purpose**: Call an AI provider configured for a project. One tool with seven actions:
+`configure`, `chat`, `suggest`, `analyze`, `decompose`, `search` and `estimate`.
+
+**Parameters**:
+
+- `action` (required): one of the seven actions
+- `project_id` (optional): the project the action works on; the active project when omitted
+- `provider` (configure): `openrouter` or `anannas`
+- `api_key` (configure): the key of the provider
+- `model` (configure, optional): the model identifier, `openai/gpt-4o-mini` by default
+- `temperature` (configure, optional): 0.7 by default
+- `max_tokens` (configure, optional): 2000 by default
+- `message` (chat): the message to send
+- `max_results` (suggest, optional): 10 by default
+- `context` (suggest, optional): text the suggestions take into account
+- `task_id` (decompose): the task to split
+- `max_depth` (decompose, optional): 3 by default
+- `title` (estimate): the title of the task to estimate
+- `description`, `tags` (estimate, optional): what the estimate is based on
+- `query` (search): the search text
+- `limit` (search, optional): 10 by default
+
+**Actions**:
+
+- `configure` registers the provider in the running process, which checks the provider, the
+  key and the network, then stores the provider, the key and the model for the project in
+  the database. The answer names the project, the provider and the model. A provider the
+  process cannot register answers with the error of the provider, and nothing is stored.
+- `chat` sends the message to the provider and answers with the reply of the model.
+- `suggest` answers with the suggestions of the model for the project: a numbered list
+  of titles with their descriptions, or that there are none.
+- `analyze` sends the task counts of the project to the model and answers with its
+  analysis: the risk level, the critical path, the risk factors, the bottlenecks and the
+  recommendations.
+- `decompose` sends the task to the model and answers with the subtasks it proposes:
+  a numbered list with the description, the estimated hours and the dependencies of each,
+  or that the task could not be decomposed.
+- `search` runs the full-text search of `gorev_search` on the query. Without a
+  configuration the answer says so in its header; with one it adds the description of
+  every result. The search is recorded in the history of `gorev_search`.
+- `estimate` answers with the estimated hours of a task described by its title,
+  description and tags, with the confidence and the reasoning of the model.
+
+**Configuration**: `chat`, `suggest`, `analyze`, `decompose` and `estimate` need a
+configuration for the project. A process holds the configurations it registered itself,
+so each action loads the one of the database first. A project without one answers
+`AI is not configured for this project. Call gorev_ai with action=configure first.`
+A saved configuration the process cannot register answers with the error of the provider,
+and `search` goes on without it. A parameter an action needs and the request does not give
+is named in the answer. The answers follow the language of the process (`GOREV_LANG`,
+`--lang`).
+
+**Example**:
+
+```json
+// Configure the active project
+{
+  "action": "configure",
+  "provider": "openrouter",
+  "api_key": "sk-or-..."
+}
+
+// Decompose a task
+{
+  "action": "decompose",
+  "task_id": "abc12345",
+  "max_depth": 2
+}
+
+// Estimate a task that does not exist yet
+{
+  "action": "estimate",
+  "title": "Migrate the login form to the new API",
+  "tags": ["backend", "auth"]
+}
+```
+
+**Answer of an estimate**:
+
+```text
+Time estimation for 'Migrate the login form to the new API':
+Estimated: 3.5 hours
+Confidence: 72%
+Reasoning: The form has three endpoints to adapt and a test suite to update.
 ```
 
 ---
@@ -812,7 +1027,7 @@ Show recent search queries:
 
 ### v0.16.0 (October 3, 2025) - Tool Unification
 
-- Reduced from 45 tools to 26 optimized unified tools
+- Reduced from 45 tools to 26 tools; the 27th, `gorev_ai`, followed in v0.18.0
 - 8 unified handlers with action-based routing
 - Improved maintainability and consistency
 
@@ -827,4 +1042,5 @@ Show recent search queries:
 
 ---
 
-**Note**: This documentation reflects the current v0.17.0 implementation. All tools are production-ready with 100% test success rate.
+**Note**: This documentation reflects the current v0.17.0 implementation. All tools are production-ready with 100% test
+success rate.

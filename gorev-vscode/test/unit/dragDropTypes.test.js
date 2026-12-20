@@ -1,30 +1,24 @@
 const assert = require('assert');
-const TestHelper = require('../utils/testHelper');
+const { DragDataType, DropTargetType } = require('../../dist/utils/dragDropTypes');
 
 suite('DragDropTypes Test Suite', () => {
-  let helper;
-  let module;
+  test('DragDataType holds one mime type per kind of dragged data', () => {
+    const mimeTypes = Object.values(DragDataType);
 
-  setup(() => {
-    helper = new TestHelper();
-
-    try {
-      module = require('../../out/utils/dragDropTypes');
-    } catch (error) {
-      module = null;
-    }
+    assert.deepStrictEqual(mimeTypes, [
+      'application/vnd.gorev.task',
+      'application/vnd.gorev.tasks',
+    ]);
+    assert.strictEqual(new Set(mimeTypes).size, mimeTypes.length);
   });
 
-  teardown(() => {
-    helper.cleanup();
-  });
-
-  test('should load utility module', () => {
-    assert(module !== undefined, 'Utility module should be defined');
-  });
-
-  test('should export utility functions', () => {
-    if (!module) return;
-    assert(typeof module === 'object' || typeof module === 'function');
+  test('DropTargetType names the places a task can be dropped on', () => {
+    assert.deepStrictEqual(Object.values(DropTargetType), [
+      'status-group',
+      'priority-group',
+      'project-group',
+      'task',
+      'empty-area',
+    ]);
   });
 });

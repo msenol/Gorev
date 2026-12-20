@@ -2,9 +2,11 @@
 
 Gorev'in sağladığı 48 MCP tool'unun detaylı açıklaması.
 
-> ⚠️ **BREAKING CHANGE (v0.10.0)**: `gorev_olustur` artık kullanılamaz! Template kullanımı zorunludur. Detaylar için [templateden_gorev_olustur](#templateden_gorev_olustur) bölümüne bakın.
-
-> **Not**: AI Context Management araçları için [AI MCP Araçları Dokümantasyonu](../../tr/mcp-araclari-ai.md)'na bakın.
+> ⚠️ **BREAKING CHANGE (v0.10.0)**: `gorev_olustur` artık kullanılamaz! Template kullanımı zorunludur. Detaylar için
+> [templateden_gorev_olustur](#templateden_gorev_olustur) bölümüne bakın.
+>
+> **Not**: AI Context Management araçları için [AI MCP Araçları Dokümantasyonu](../features/ai-context-management.md)'na
+> bakın.
 
 ## 📋 Araç Listesi
 
@@ -20,38 +22,36 @@ Gorev'in sağladığı 48 MCP tool'unun detaylı açıklaması.
 
 ### Subtask Yönetimi (v0.8.0+)
 
-8. [gorev_altgorev_olustur](#gorev_altgorev_olustur) - Alt görev oluşturma
-9. [gorev_ust_degistir](#gorev_ust_degistir) - Görevin üst görevini değiştirme
-10. [gorev_hiyerarsi_goster](#gorev_hiyerarsi_goster) - Görev hiyerarşisini gösterme
+1. [gorev_altgorev_olustur](#gorev_altgorev_olustur) - Alt görev oluşturma
+2. [gorev_ust_degistir](#gorev_ust_degistir) - Görevin üst görevini değiştirme
+3. [gorev_hiyerarsi_goster](#gorev_hiyerarsi_goster) - Görev hiyerarşisini gösterme
 
 ### Görev Şablonları
 
-11. [template_listele](#template_listele) - Görev şablonlarını listeleme
-12. [templateden_gorev_olustur](#templateden_gorev_olustur) - Şablondan görev oluşturma
+1. [template_listele](#template_listele) - Görev şablonlarını listeleme
+2. [templateden_gorev_olustur](#templateden_gorev_olustur) - Şablondan görev oluşturma
 
 ### Proje Yönetimi
 
-13. [proje_olustur](#proje_olustur) - Yeni proje oluşturma
-14. [proje_listele](#proje_listele) - Tüm projeleri listeleme
-15. [proje_gorevleri](#proje_gorevleri) - Bir projenin görevlerini listeleme
-16. [proje_aktif_yap](#proje_aktif_yap) - Projeyi aktif olarak ayarlama
-17. [aktif_proje_goster](#aktif_proje_goster) - Aktif projeyi görüntüleme
-18. [aktif_proje_kaldir](#aktif_proje_kaldir) - Aktif proje ayarını kaldırma
+1. [proje_olustur](#proje_olustur) - Yeni proje oluşturma
+2. [proje_listele](#proje_listele) - Tüm projeleri listeleme
+3. [proje_gorevleri](#proje_gorevleri) - Bir projenin görevlerini listeleme
+4. [aktif_proje](#aktif_proje) - Aktif projeyi ayarlama, görüntüleme ve kaldırma
 
 ### Raporlama
 
-19. [ozet_goster](#ozet_goster) - Sistem özeti görüntüleme
+1. [ozet_goster](#ozet_goster) - Sistem özeti görüntüleme
 
 ### AI Context Management (v0.9.0+)
 
-20. [gorev_set_active](#ai-araçları) - Aktif görevi ayarlama ve otomatik durum yönetimi
-21. [gorev_get_active](#ai-araçları) - Aktif görevi görüntüleme
-22. [gorev_recent](#ai-araçları) - Son görüntülenen görevleri listeleme
-23. [gorev_context_summary](#ai-araçları) - AI oturum özeti
-24. [gorev_batch_update](#ai-araçları) - Toplu görev güncelleme
-25. [gorev_nlp_query](#ai-araçları) - Doğal dil ile görev arama
+1. [gorev_set_active](#ai-context-management-v090) - Aktif görevi ayarlama ve otomatik durum yönetimi
+2. [gorev_get_active](#ai-context-management-v090) - Aktif görevi görüntüleme
+3. [gorev_recent](#ai-context-management-v090) - Son görüntülenen görevleri listeleme
+4. [gorev_context_summary](#ai-context-management-v090) - AI oturum özeti
+5. [gorev_batch_update](#ai-context-management-v090) - Toplu görev güncelleme
+6. [gorev_nlp_query](#ai-context-management-v090) - Doğal dil ile görev arama
 
-> **Detaylı bilgi için**: [AI MCP Araçları Dokümantasyonu](../../tr/mcp-araclari-ai.md)
+> **Detaylı bilgi için**: [AI MCP Araçları Dokümantasyonu](../features/ai-context-management.md)
 
 ---
 
@@ -121,7 +121,7 @@ Artık [templateden_gorev_olustur](#templateden_gorev_olustur) kullanın. Bu dah
 {
   "content": [{
     "type": "text",
-    "text": "✓ Görev oluşturuldu: API authentication implementasyonu (ID: 550e8400-e29b-41d4-a716-446655440000)\n  Proje: E-ticaret Sitesi"
+    "text": "✓ Görev oluşturuldu: API authentication implementasyonu (ID: 550e8400-e29b-41d4-a716-446655440000)"
   }]
 }
 ```
@@ -583,28 +583,54 @@ Bu araç parametre almaz.
 
 ---
 
-## proje_aktif_yap
+## aktif_proje
 
-Bir projeyi aktif proje olarak ayarlar. Aktif proje ayarlandığında, `templateden_gorev_olustur` ve `gorev_listele` komutları varsayılan olarak bu projeyi kullanır.
+Aktif projeyi yönetir: ayarlar, gösterir veya kaldırır. `aktif_proje_ayarla`, `aktif_proje_goster` ve
+`aktif_proje_kaldir` araçlarının yerini tek araçta, `action` parametresiyle alır.
+
+Aktif proje ayarlandığında, `templateden_gorev_olustur` ve `gorev_listele` komutları varsayılan olarak bu projeyi
+kullanır. Aktif proje ayarı kaldırıldığında görev oluşturma ve listeleme işlemleri tüm projeler üzerinde çalışır.
 
 ### Parametreler
 
 | Parametre | Tip | Zorunlu | Açıklama |
 |-----------|-----|---------|----------|
-| `proje_id` | string | ✅ | Aktif yapılacak proje ID'si |
+| `action` | string | ✅ | `set`, `get` veya `clear` |
+| `project_id` | string | `set` için | Aktif yapılacak proje ID'si (`proje_id` da kabul edilir) |
 
 ### Örnek Kullanım
 
 ```json
 {
-  "name": "proje_aktif_yap",
+  "name": "aktif_proje",
   "arguments": {
-    "proje_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+    "action": "set",
+    "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+  }
+}
+```
+
+```json
+{
+  "name": "aktif_proje",
+  "arguments": {
+    "action": "get"
+  }
+}
+```
+
+```json
+{
+  "name": "aktif_proje",
+  "arguments": {
+    "action": "clear"
   }
 }
 ```
 
 ### Yanıt
+
+`set`:
 
 ```json
 {
@@ -615,26 +641,7 @@ Bir projeyi aktif proje olarak ayarlar. Aktif proje ayarlandığında, `template
 }
 ```
 
----
-
-## aktif_proje_goster
-
-Mevcut aktif projeyi ve detaylarını gösterir.
-
-### Parametreler
-
-Bu araç parametre almaz.
-
-### Örnek Kullanım
-
-```json
-{
-  "name": "aktif_proje_goster",
-  "arguments": {}
-}
-```
-
-### Yanıt
+`get`:
 
 ```markdown
 ## Aktif Proje
@@ -647,30 +654,11 @@ Bu araç parametre almaz.
 
 Aktif proje yoksa:
 
-```
+```text
 Henüz aktif proje ayarlanmamış.
 ```
 
----
-
-## aktif_proje_kaldir
-
-Aktif proje ayarını kaldırır. Bu işlemden sonra görev oluşturma ve listeleme işlemleri tüm projeler üzerinde çalışır.
-
-### Parametreler
-
-Bu araç parametre almaz.
-
-### Örnek Kullanım
-
-```json
-{
-  "name": "aktif_proje_kaldir",
-  "arguments": {}
-}
-```
-
-### Yanıt
+`clear`:
 
 ```json
 {
@@ -710,9 +698,36 @@ Kullanılabilir görev şablonlarını listeler. Şablonlar görev oluşturmayı
 {
   "content": [{
     "type": "text",
-    "text": "## 📋 Görev Template'leri\n\n### Teknik\n\n#### Bug Raporu\n- **ID:** `39f28dbd-10f3-454c-8b35-52ae6b7ea391`\n- **Açıklama:** Yazılım hatası bildirimi için detaylı template\n- **Başlık Şablonu:** `🐛 [{{modul}}] {{baslik}}`\n- **Alanlar:**\n  - `baslik` (text) *(zorunlu)*\n  - `aciklama` (text) *(zorunlu)*\n  - `modul` (text) *(zorunlu)*\n  - `ortam` (select) *(zorunlu)* - seçenekler: development, staging, production\n  - `adimlar` (text) *(zorunlu)*\n  - `beklenen` (text) *(zorunlu)*\n  - `mevcut` (text) *(zorunlu)*\n  - `ekler` (text)\n  - `cozum` (text)\n  - `oncelik` (select) *(zorunlu)* - varsayılan: orta - seçenekler: dusuk, orta, yuksek\n  - `etiketler` (text) - varsayılan: bug\n\n💡 **Kullanım:** `templateden_gorev_olustur` komutunu template ID'si ve alan değerleriyle kullanın."
+    "text": "## 📋 Görev Template'leri\n\n### Teknik\n\n#### Bug Raporu\n- **ID:** `39f28dbd-...`\n..."
   }]
 }
+```
+
+`text` alanının tamamı:
+
+```text
+## 📋 Görev Template'leri
+
+### Teknik
+
+#### Bug Raporu
+- **ID:** `39f28dbd-10f3-454c-8b35-52ae6b7ea391`
+- **Açıklama:** Yazılım hatası bildirimi için detaylı template
+- **Başlık Şablonu:** `🐛 [{{modul}}] {{baslik}}`
+- **Alanlar:**
+  - `baslik` (text) *(zorunlu)*
+  - `aciklama` (text) *(zorunlu)*
+  - `modul` (text) *(zorunlu)*
+  - `ortam` (select) *(zorunlu)* - seçenekler: development, staging, production
+  - `adimlar` (text) *(zorunlu)*
+  - `beklenen` (text) *(zorunlu)*
+  - `mevcut` (text) *(zorunlu)*
+  - `ekler` (text)
+  - `cozum` (text)
+  - `oncelik` (select) *(zorunlu)* - varsayılan: orta - seçenekler: dusuk, orta, yuksek
+  - `etiketler` (text) - varsayılan: bug
+
+💡 **Kullanım:** `templateden_gorev_olustur` komutunu template ID'si ve alan değerleriyle kullanın.
 ```
 
 ---
@@ -765,15 +780,20 @@ Seçilen şablonu kullanarak özelleştirilmiş bir görev oluşturur.
 
 ## gorev_bagimlilik_ekle
 
-Görevler arası bağımlılık oluşturur. Bir görevin başka bir göreve bağımlı olmasını sağlar.
+Görevler arası bağlantı kurar: `source_id` önce tamamlanması gereken görev, `target_id` onu bekleyen
+görevdir. `source_id` yerine `bagli_gorev_id`, `target_id` yerine `gorev_id`, `connection_type` yerine
+`baglanti_tipi` de kullanılabilir.
 
 ### Parametreler
 
 | Parametre | Tip | Zorunlu | Açıklama |
 |-----------|-----|---------|----------|
-| `kaynak_id` | string | ✅ | Önce tamamlanması gereken görevin ID'si |
-| `hedef_id` | string | ✅ | Bağımlı görevin ID'si |
-| `baglanti_tipi` | string | ✅ | Bağlantı tipi (genellikle "onceki") |
+| `source_id` | string | ✅ | Önce tamamlanması gereken görevin ID'si (`bagli_gorev_id`) |
+| `target_id` | string | ✅ | Bekleyen görevin ID'si (`gorev_id`) |
+| `connection_type` | string | - | Bağlantı türü: `depends_on` (varsayılan), `related`, `iliskili`, `blocker` (`baglanti_tipi`) |
+
+`related` ve `iliskili` yalnızca iki görevin ilgili olduğunu söyler, hiçbir şeyi bekletmez. Diğer her
+tür, `target_id` görevini `source_id` tamamlanana kadar bekletir.
 
 ### Örnek Kullanım
 
@@ -781,9 +801,9 @@ Görevler arası bağımlılık oluşturur. Bir görevin başka bir göreve bağ
 {
   "name": "gorev_bagimlilik_ekle",
   "arguments": {
-    "kaynak_id": "550e8400-e29b-41d4-a716-446655440000",
-    "hedef_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-    "baglanti_tipi": "onceki"
+    "source_id": "550e8400-e29b-41d4-a716-446655440000",
+    "target_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+    "connection_type": "depends_on"
   }
 }
 ```
@@ -794,12 +814,15 @@ Görevler arası bağımlılık oluşturur. Bir görevin başka bir göreve bağ
 {
   "content": [{
     "type": "text",
-    "text": "✓ Bağımlılık eklendi: 550e8400-e29b-41d4-a716-446655440000 -> 7c9e6679-7425-40de-944b-e07fc1f90ae7 (onceki)"
+    "text": "✓ 7c9e6679-7425-40de-944b-e07fc1f90ae7 artık 550e8400-e29b-41d4-a716-446655440000 için bekliyor (depends_on)"
   }]
 }
 ```
 
-**Not:** Bağımlılık eklendikten sonra, hedef görev "devam_ediyor" durumuna geçmek için kaynak görevin "tamamlandi" durumunda olması gerekir.
+**Not:** Bağımlılık eklendikten sonra, bekleyen görev "devam_ediyor" durumuna geçmek için önce
+tamamlanması gereken görevin "tamamlandi" durumunda olması gerekir. Bir görev kendisi için, ya da
+kendisini bekleyen bir görev için bekleyemez: böyle bir bağlantı bir daire kapatır ve reddedilir.
+Çalışma alanında bulunan bir bağlantı ikinci kez eklenmez.
 
 ---
 
@@ -807,10 +830,10 @@ Görevler arası bağımlılık oluşturur. Bir görevin başka bir göreve bağ
 
 ### Planlanan Araçlar
 
-1. <s>**gorev_bagla** - Görevler arası bağımlılık oluşturma</s> ✅ Eklendi (gorev_bagimlilik_ekle)
+1. ~~**gorev_bagla** - Görevler arası bağımlılık oluşturma~~ ✅ Eklendi (gorev_bagimlilik_ekle)
 2. **gorev_ara** - Görevlerde arama yapma
 3. **gorev_filtrele** - Çoklu kriterlere göre filtreleme
-4. <s>**gorev_etiketle** - Görevlere etiket ekleme</s> ✅ Eklendi (gorev_olustur ile)
+4. ~~**gorev_etiketle** - Görevlere etiket ekleme~~ ✅ Eklendi (gorev_olustur ile)
 5. **gorev_not_ekle** - Göreve not/yorum ekleme
 6. **proje_sil** - Proje silme (görevleriyle birlikte)
 7. **rapor_olustur** - Detaylı proje raporları
@@ -836,7 +859,7 @@ Yeni araç önerileri için [GitHub Issues](https://github.com/msenol/gorev/issu
 
 Önerilen durum geçiş sırası:
 
-```
+```text
 beklemede → devam_ediyor → tamamlandi
 ```
 
@@ -956,5 +979,5 @@ Bir görevin tüm hiyerarşisini (üst görevler ve alt görevler) gösterir.
 ## 📚 İlgili Dokümantasyon
 
 - [Kullanım Kılavuzu](usage.md) - Pratik kullanım örnekleri
-- [Örnekler](../../tr/ornekler.md) - Gerçek dünya senaryoları
+- [Örnekler](../../examples/quick-start-examples.md) - Gerçek dünya senaryoları
 - [API Referansı](../../api/reference.md) - Programatik erişim

@@ -2,7 +2,8 @@
 
 ## Overview
 
-The TestDataSeeder currently uses the deprecated `gorev_olustur` command directly. We need to convert it to use the `templateden_gorev_olustur` command with appropriate templates.
+The TestDataSeeder currently uses the deprecated `gorev_olustur` command directly. We need to convert it to use the
+`templateden_gorev_olustur` command with appropriate templates.
 
 ## Available Templates
 
@@ -10,27 +11,28 @@ The TestDataSeeder currently uses the deprecated `gorev_olustur` command directl
 
 1. **Bug Raporu** (ID: 4dd56a2a-caf4-472c-8c0f-276bc8a1f880)
    - For bug reports and issues
-   - Fields: baslik, aciklama, modul, ortam, adimlar, beklenen, mevcut, ekler, cozum, oncelik, etiketler
+   - Fields: `baslik`, `aciklama`, `modul`, `ortam`, `adimlar`, `beklenen`, `mevcut`, `ekler`, `cozum`, `oncelik`, `etiketler`
 
 2. **Özellik İsteği** (ID: 6b083358-9c4d-4f4e-b041-9288c05a1bb7)
    - For feature requests
-   - Fields: baslik, aciklama, amac, kullanicilar, kriterler, ui_ux, ilgili, efor, oncelik, etiketler
+   - Fields: `baslik`, `aciklama`, `amac`, `kullanicilar`, `kriterler`, `ui_ux`, `ilgili`, `efor`, `oncelik`, `etiketler`
 
 3. **Teknik Borç** (ID: 69e2b237-7c2e-4459-9d46-ea6c05aba39a)
    - For technical debt and refactoring
-   - Fields: baslik, aciklama, alan, dosyalar, neden, analiz, cozum, riskler, iyilestirmeler, sure, oncelik, etiketler
+   - Fields: `baslik`, `aciklama`, `alan`, `dosyalar`, `neden`, `analiz`, `cozum`, `riskler`,
+     `iyilestirmeler`, `sure`, `oncelik`, `etiketler`
 
 4. **Araştırma Görevi** (ID: 13f04fe2-b5b6-4fd6-8684-5eca5dc2770d)
    - For research tasks
-   - Fields: konu, amac, sorular, kaynaklar, alternatifler, kriterler, son_tarih, oncelik, etiketler
+   - Fields: `konu`, `amac`, `sorular`, `kaynaklar`, `alternatifler`, `kriterler`, `son_tarih`, `oncelik`, `etiketler`
 
 ### New Templates (Need to be added to DB)
 
-5. **Bug Raporu v2** - Enhanced bug report
-6. **Spike Araştırma** - Time-boxed research
-7. **Performans Sorunu** - Performance issues
-8. **Güvenlik Düzeltmesi** - Security fixes
-9. **Refactoring** - Code quality improvements
+1. **Bug Raporu v2** - Enhanced bug report
+2. **Spike Araştırma** - Time-boxed research
+3. **Performans Sorunu** - Performance issues
+4. **Güvenlik Düzeltmesi** - Security fixes
+5. **Refactoring** - Code quality improvements
 
 ## Task Mapping Strategy
 
@@ -173,7 +175,8 @@ await this.mcpClient.callTool('templateden_gorev_olustur', {
 
 ## Notes
 
-1. **Project Assignment**: Templates don't include proje_id. After creating a task from template, use `gorev_duzenle` to assign to project.
+1. **Project Assignment**: Templates don't include proje_id. After creating a task from template, use `gorev_duzenle` to
+   assign to project.
 2. **Due Dates**: Only some templates have son_tarih field. For others, use `gorev_duzenle` after creation.
 3. **Priority Mapping**: Convert GorevOncelik enum values to lowercase strings (yuksek, orta, dusuk).
 4. **Field Defaults**: Provide sensible defaults for required template fields that aren't in original task data.

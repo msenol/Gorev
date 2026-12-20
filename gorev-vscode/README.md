@@ -1,8 +1,8 @@
 # Gorev - Advanced Task Management & AI Integration for VS Code
 
-<p align="center">
+<div align="center">
   <img src="media/icon.png" alt="Gorev Logo" width="128" height="128">
-</p>
+</div>
 
 <div align="center">
 
@@ -13,13 +13,17 @@
 [![Rating](https://img.shields.io/visual-studio-marketplace/r/mehmetsenol.gorev-vscode?style=for-the-badge)](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
-**The ultimate task management powerhouse with 24 optimized MCP tools (unified from 45), unlimited hierarchy, and seamless AI assistant integration**
+**The ultimate task management powerhouse with 24 optimized MCP tools (unified from 45), unlimited hierarchy, and
+ seamless AI assistant integration**
 
-> 🎉 **NEW in v0.16.3**: Critical MCP Tool Fixes! 100% success rate for bulk operations, enhanced search query parsing, and VS Code dependency indicator fixes.
-
-> 🚀 **v0.16.2**: Automatic Server Startup! Zero-configuration - extension now starts server automatically. No manual commands needed!
-
-> 🔧 **v0.16.0**: Complete REST API Migration! Type-safe JSON responses, enhanced error handling, and Web UI integration. No more markdown parsing - direct API communication for 3x better performance!
+> 🎉 **NEW in v0.16.3**: Critical MCP Tool Fixes! 100% success rate for bulk operations, enhanced search query parsing,
+> and VS Code dependency indicator fixes.
+>
+> 🚀 **v0.16.2**: Automatic Server Startup! Zero-configuration - extension now starts server automatically. No manual
+> commands needed!
+>
+> 🔧 **v0.16.0**: Complete REST API Migration! Type-safe JSON responses, enhanced error handling, and Web UI
+> integration. No more markdown parsing - direct API communication for 3x better performance!
 
 </div>
 
@@ -48,6 +52,7 @@ The easiest way to get started - no binary installation required:
 4. **Start Working**: Create projects and tasks immediately!
 
 **How it works:**
+
 - Extension detects if Gorev daemon is running (checks `~/.gorev-daemon/.lock`)
 - If not running, automatically starts daemon in background
 - Daemon serves multiple clients (VS Code + Claude/Cursor/Windsurf simultaneously)
@@ -107,7 +112,7 @@ Works seamlessly with all MCP-compatible AI assistants:
 
 Talk to your AI assistant naturally:
 
-```
+```text
 🗨️ "Create a new high-priority task for implementing dark mode"
 🗨️ "Show me all overdue tasks with dependencies"
 🗨️ "Mark task #42 as completed and update dependencies"
@@ -141,7 +146,7 @@ Talk to your AI assistant naturally:
 
 ### Hierarchy Examples
 
-```
+```text
 📁 Project: E-commerce Platform
 ├── 🚀 User Authentication System (75% complete)
 │   ├── ✅ JWT Middleware Setup
@@ -600,7 +605,7 @@ Built-in analytics for project insights:
 
 ### Getting Started Workflow
 
-```
+```text
 1. 📦 Install Extension → Search "Gorev" in VS Code marketplace
 2. 🚀 Auto-Setup → Extension automatically configures NPX mode
 3. 📁 Create Project → "Web Application Development"
@@ -614,7 +619,7 @@ Built-in analytics for project insights:
 
 ### AI Assistant Workflow
 
-```
+```text
 🤖 "Hey Claude, I need help organizing my project tasks"
 🗨️ "Create a bug report task for the login form validation issue"
    → Creates structured bug report with severity, steps, environment
@@ -628,7 +633,7 @@ Built-in analytics for project insights:
 
 ### Advanced Search Examples
 
-```
+```text
 🔍 "authentication bug high"     → Fuzzy search across titles/descriptions
 🔍 "status:pending priority:high" → Structured filter query
 🔍 "project:WebApp overdue"       → Project-specific overdue tasks
@@ -640,7 +645,7 @@ Built-in analytics for project insights:
 
 ### Method 1: VS Code Marketplace (Recommended)
 
-```
+```text
 1. Open VS Code
 2. Go to Extensions (Ctrl+Shift+X)
 3. Search for "Gorev"
@@ -747,9 +752,11 @@ Enable debug logging for troubleshooting:
 ### Documentation
 
 - 📖 [Main Repository](https://github.com/msenol/Gorev) - Complete source code and docs
-- 🔧 [MCP Tools Reference](https://github.com/msenol/Gorev/blob/main/docs/api/MCP_TOOLS_REFERENCE.md) - All 24 optimized tools documented
+- 🔧 [MCP Tools Reference](https://github.com/msenol/Gorev/blob/main/docs/api/MCP_TOOLS_REFERENCE.md) - All 24 optimized
+  tools documented
 - 📋 [Installation Guide](https://github.com/msenol/Gorev/blob/main/README.en.md#-installation) - Binary setup instructions
-- 🎯 [VS Code Extension Guide](https://github.com/msenol/Gorev/blob/main/docs/user-guide/vscode-extension.md) - Advanced usage
+- 🎯 [VS Code Extension Guide](https://github.com/msenol/Gorev/blob/main/docs/user-guide/vscode-extension.md) - Advanced
+  usage
 
 ### Community & Support
 

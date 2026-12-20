@@ -309,7 +309,7 @@ Gelişmiş etiket yönetimi.
 
 ## 🔧 Teknik İyileştirmeler
 
-#### 15. **Performance Optimizations**
+### 15. **Performance Optimizations**
 
 Büyük veri setleri için optimizasyon.
 
@@ -321,7 +321,7 @@ Büyük veri setleri için optimizasyon.
 - Debounced operations
 - Background refresh
 
-#### 16. **Enhanced Error Handling**
+### 16. **Enhanced Error Handling**
 
 Kullanıcı dostu hata yönetimi.
 
@@ -332,7 +332,7 @@ Kullanıcı dostu hata yönetimi.
 - Error notifications with actions
 - Debug information collection
 
-#### 17. **Notification System**
+### 17. **Notification System**
 
 Akıllı bildirim sistemi.
 
@@ -346,7 +346,7 @@ Akıllı bildirim sistemi.
 
 ## 📦 Deployment & Documentation
 
-#### 18. **VS Code Marketplace Preparation**
+### 18. **VS Code Marketplace Preparation**
 
 Extension yayınlama hazırlığı.
 
@@ -445,7 +445,7 @@ Extension yayınlama hazırlığı.
 
 ### Önemli İyileştirmeler (Öncelik 2 - Bu Hafta)
 
-- [x] docs/mcp-araclari.md: Güncelleme tarihi düzeltme (16 Jan 2024 → 28 June 2025)
+- [x] `docs/mcp-araclari.md`: Güncelleme tarihi düzeltme (16 Jan 2024 → 28 June 2025)
 - [x] Tüm dokümanlara versiyon bilgisi ekleme (v0.7.0-beta.1 için geçerlidir notu)
 - [x] Tüm dokümanlara "Son Güncelleme: tarih" başlığı ekleme
 - [x] GitHub repository URL'lerinin gerçek değerlerle güncellenmesi (gorev/gorev olarak güncellendi)

@@ -80,10 +80,10 @@ export class MockServer {
       let tasks = Array.from(this.tasks.values());
 
       if (project_id) {
-        tasks = tasks.filter(t => t.project_id === project_id);
+        tasks = tasks.filter((t) => t.project_id === project_id);
       }
       if (status) {
-        tasks = tasks.filter(t => t.status === status);
+        tasks = tasks.filter((t) => t.status === status);
       }
 
       const paginated = tasks.slice(Number(offset), Number(offset) + Number(limit));
@@ -92,7 +92,7 @@ export class MockServer {
         data: paginated,
         total: tasks.length,
         limit: Number(limit),
-        offset: Number(offset)
+        offset: Number(offset),
       });
     });
 
@@ -105,7 +105,9 @@ export class MockServer {
     });
 
     this.app.post('/api/v1/tasks/from-template', (req: Request, res: Response) => {
-      const task = this.createTask(req.body);
+      // Like the real API, the template values go by "values" or by "degerler"
+      const { values, degerler } = req.body;
+      const task = this.createTask(values ?? degerler ?? {});
       this.tasks.set(task.id, task);
       res.json({ success: true, data: task });
     });
@@ -131,7 +133,7 @@ export class MockServer {
     // Subtasks
     this.app.get('/api/v1/tasks/:id/subtasks', (req: Request, res: Response) => {
       const parentId = req.params.id;
-      const subtasks = Array.from(this.tasks.values()).filter(t => t.parent_id === parentId);
+      const subtasks = Array.from(this.tasks.values()).filter((t) => t.parent_id === parentId);
       res.json({ success: true, data: subtasks });
     });
 
@@ -143,9 +145,9 @@ export class MockServer {
 
     // Projects API
     this.app.get('/api/v1/projects', (req: Request, res: Response) => {
-      const projects = Array.from(this.projects.values()).map(p => ({
+      const projects = Array.from(this.projects.values()).map((p) => ({
         ...p,
-        task_count: Array.from(this.tasks.values()).filter(t => t.project_id === p.id).length
+        task_count: Array.from(this.tasks.values()).filter((t) => t.project_id === p.id).length,
       }));
       res.json({ success: true, data: projects });
     });
@@ -157,7 +159,7 @@ export class MockServer {
     });
 
     this.app.get('/api/v1/projects/:id/tasks', (req: Request, res: Response) => {
-      const tasks = Array.from(this.tasks.values()).filter(t => t.project_id === req.params.id);
+      const tasks = Array.from(this.tasks.values()).filter((t) => t.project_id === req.params.id);
       res.json({ success: true, data: tasks });
     });
 
@@ -174,8 +176,14 @@ export class MockServer {
             fields: [
               { key: 'title', label: 'Title', required: true },
               { key: 'description', label: 'Description', required: true },
-              { key: 'severity', label: 'Severity', required: true, type: 'select', options: ['low', 'medium', 'high'] }
-            ]
+              {
+                key: 'severity',
+                label: 'Severity',
+                required: true,
+                type: 'select',
+                options: ['low', 'medium', 'high'],
+              },
+            ],
           },
           {
             id: 'feature',
@@ -185,10 +193,16 @@ export class MockServer {
             fields: [
               { key: 'title', label: 'Title', required: true },
               { key: 'description', label: 'Description', required: true },
-              { key: 'type', label: 'Type', required: true, type: 'select', options: ['enhancement', 'new_feature', 'improvement'] }
-            ]
-          }
-        ]
+              {
+                key: 'type',
+                label: 'Type',
+                required: true,
+                type: 'select',
+                options: ['enhancement', 'new_feature', 'improvement'],
+              },
+            ],
+          },
+        ],
       });
     });
 
@@ -199,11 +213,11 @@ export class MockServer {
         success: true,
         data: {
           total_tasks: tasks.length,
-          pending_tasks: tasks.filter(t => t.status === 'pending').length,
-          in_progress_tasks: tasks.filter(t => t.status === 'in_progress').length,
-          completed_tasks: tasks.filter(t => t.status === 'completed').length,
-          total_projects: this.projects.size
-        }
+          pending_tasks: tasks.filter((t) => t.status === 'pending').length,
+          in_progress_tasks: tasks.filter((t) => t.status === 'in_progress').length,
+          completed_tasks: tasks.filter((t) => t.status === 'completed').length,
+          total_projects: this.projects.size,
+        },
       });
     });
   }
@@ -213,7 +227,7 @@ export class MockServer {
     const project = this.createProject({
       name: 'Test Project',
       description: 'A test project for UI testing',
-      workspace_id: 'test-workspace'
+      workspace_id: 'test-workspace',
     });
     this.projects.set(project.id, project);
 
@@ -224,7 +238,7 @@ export class MockServer {
       status: 'completed',
       priority: 'high',
       project_id: project.id,
-      workspace_id: 'test-workspace'
+      workspace_id: 'test-workspace',
     });
     this.tasks.set(task1.id, task1);
 
@@ -234,7 +248,7 @@ export class MockServer {
       status: 'in_progress',
       priority: 'high',
       project_id: project.id,
-      workspace_id: 'test-workspace'
+      workspace_id: 'test-workspace',
     });
     this.tasks.set(task2.id, task2);
 
@@ -244,7 +258,7 @@ export class MockServer {
       status: 'pending',
       priority: 'medium',
       project_id: project.id,
-      workspace_id: 'test-workspace'
+      workspace_id: 'test-workspace',
     });
     this.tasks.set(task3.id, task3);
 
@@ -255,7 +269,7 @@ export class MockServer {
       status: 'in_progress',
       priority: 'high',
       parent_id: task2.id,
-      workspace_id: 'test-workspace'
+      workspace_id: 'test-workspace',
     });
     this.tasks.set(subtask.id, subtask);
   }
@@ -276,7 +290,7 @@ export class MockServer {
       workspace_id: data.workspace_id || 'test-workspace',
       dependency_count: 0,
       uncompleted_dependency_count: 0,
-      dependent_on_this_count: 0
+      dependent_on_this_count: 0,
     };
   }
 
@@ -287,7 +301,7 @@ export class MockServer {
       description: data.description || '',
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
-      workspace_id: data.workspace_id || 'test-workspace'
+      workspace_id: data.workspace_id || 'test-workspace',
     };
   }
 

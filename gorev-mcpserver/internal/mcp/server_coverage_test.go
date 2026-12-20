@@ -31,8 +31,8 @@ func TestServeSunucu(t *testing.T) {
 	assert.NotNil(t, mcpServer)
 
 	// The actual ServeSunucu function would block waiting for stdio input
-	// So we'll just verify it's callable with the right type
-	var serveFn func(*server.MCPServer) error = ServeSunucu
+	// So we'll just verify it exists and is not nil
+	var serveFn = ServeSunucu
 	assert.NotNil(t, serveFn)
 }
 
@@ -72,99 +72,30 @@ func TestNewServer(t *testing.T) {
 	assert.NotNil(t, nilServer) // This line may not be reached if it panics
 }
 
-// Test for ListTools
+// TestListTools pins that the list is the one the registry registers: what the
+// server answers to tools/list, with every tool described and with its schema
 func TestListTools(t *testing.T) {
-	// Call ListTools
+	env := SetupTestEnvironment(t)
+	t.Cleanup(func() { _ = env.DataManager.Kapat() })
+	s := server.NewMCPServer("test", "1.0.0")
+	NewToolRegistry(env.Handlers).RegisterAllTools(s)
+	registered := registeredTools(t, s)
+
 	tools := ListTools()
-
-	// Verify we get a list of tools
-	assert.NotEmpty(t, tools)
-
-	// Expected tool names
-	expectedTools := []string{
-		"gorev_listele",
-		"gorev_detay",
-		"gorev_guncelle",
-		"gorev_duzenle",
-		"gorev_sil",
-		"gorev_bagimlilik_ekle",
-		"gorev_altgorev_olustur",
-		"gorev_ust_degistir",
-		"gorev_hiyerarsi_goster",
-		"proje_olustur",
-		"proje_listele",
-		"proje_gorevleri",
-		"proje_aktif_yap",
-		"aktif_proje_goster",
-		"aktif_proje_kaldir",
-		"ozet_goster",
-		"template_listele",
-		"templateden_gorev_olustur",
-		"gorev_set_active",
-		"gorev_get_active",
-		"gorev_recent",
-		"gorev_context_summary",
-		"gorev_batch_update",
-		"gorev_nlp_query",
-		"gorev_intelligent_create",
-		"gorev_file_watch_add",
-		"gorev_file_watch_remove",
-		"gorev_file_watch_list",
-		"gorev_file_watch_stats",
-		"gorev_export",
-		"gorev_import",
-	}
-
-	// Create a map for easier lookup
-	toolMap := make(map[string]bool)
+	require.Len(t, tools, len(registered))
 	for _, tool := range tools {
-		toolMap[tool.Name] = true
-		assert.NotEmpty(t, tool.Description, "Tool %s should have a description", tool.Name)
+		assert.Equal(t, registered[tool.Name], tool, "%s is registered as listed", tool.Name)
+		assert.NotEmpty(t, tool.Description, "%s is described", tool.Name)
+		assert.Equal(t, "object", tool.InputSchema.Type, "%s has a schema", tool.Name)
 	}
 
-	// Verify all expected tools are present
-	for _, expectedTool := range expectedTools {
-		assert.True(t, toolMap[expectedTool], "Expected tool %s not found", expectedTool)
+	// The tools that replaced the ones of v0.16.0 are the ones listed
+	for _, name := range []string{"gorev_altgorev_olustur", "gorev_batch_update", "gorev_set_active", "gorev_nlp_query", "gorev_search_history"} {
+		assert.NotContains(t, registered, name)
 	}
-
-	// Verify we have exactly the expected number of tools
-	assert.Equal(t, len(expectedTools), len(tools))
-
-	// Verify tool properties
-	for _, tool := range tools {
-		assert.NotEmpty(t, tool.Name)
-		assert.NotEmpty(t, tool.Description)
-		// InputSchema is currently nil for all tools in the hardcoded list
-		assert.Nil(t, tool.InputSchema)
+	for _, name := range []string{"gorev_hierarchy", "aktif_proje", "gorev_bulk", "gorev_context", "gorev_search", "gorev_filter_profile", "gorev_file_watch_add"} {
+		assert.Contains(t, registered, name)
 	}
-}
-
-// Test edge cases for the Tool struct
-func TestToolStruct(t *testing.T) {
-	// Test creating a Tool
-	tool := Tool{
-		Name:        "test_tool",
-		Description: "Test tool description",
-		InputSchema: map[string]interface{}{
-			"type": "object",
-			"properties": map[string]interface{}{
-				"param1": map[string]interface{}{
-					"type":     "string",
-					"aciklama": "First parameter",
-				},
-			},
-		},
-	}
-
-	assert.Equal(t, "test_tool", tool.Name)
-	assert.Equal(t, "Test tool description", tool.Description)
-	assert.NotNil(t, tool.InputSchema)
-
-	// Test with empty tool
-	emptyTool := Tool{}
-	assert.Empty(t, emptyTool.Name)
-	assert.Empty(t, emptyTool.Description)
-	assert.Nil(t, emptyTool.InputSchema)
 }
 
 // Test YeniMCPSunucu with various conditions

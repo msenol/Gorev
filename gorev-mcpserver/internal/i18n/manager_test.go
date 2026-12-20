@@ -1,89 +1,63 @@
 package i18n
 
 import (
+	"context"
 	"testing"
 
-	"github.com/msenol/gorev/internal/constants"
 	"github.com/stretchr/testify/assert"
 )
 
+// TestInitialize pins that Initialize loads the bundles whatever the language of
+// the process is: the language is not an argument of the loading
 func TestInitialize(t *testing.T) {
-	tests := []struct {
-		name     string
-		language string
-		wantErr  bool
-	}{
-		{
-			name:     "Turkish initialization",
-			language: "tr",
-			wantErr:  false,
-		},
-		{
-			name:     "English initialization",
-			language: "en",
-			wantErr:  false,
-		},
-		{
-			name:     "Invalid language fallback to Turkish",
-			language: "invalid",
-			wantErr:  false,
-		},
-	}
+	t.Setenv(LanguageEnv, "")
+	t.Setenv("LANG", "")
+	assert.NoError(t, Initialize())
+	assert.True(t, IsInitialized())
+	assert.Contains(t, T("common.validation.required", map[string]interface{}{"Param": "x"}), "gerekli")
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			err := Initialize(tt.language)
-			if tt.wantErr {
-				assert.Error(t, err)
-			} else {
-				assert.NoError(t, err)
-			}
-		})
-	}
+	t.Setenv(LanguageEnv, "en")
+	assert.Contains(t, T("common.validation.required", map[string]interface{}{"Param": "x"}), "required")
 }
 
+// TestSetLanguage pins that the language of the process is checked: a supported one
+// is set, anything else is refused
 func TestSetLanguage(t *testing.T) {
-	// Initialize first
-	err := Initialize(constants.DefaultTestLanguage)
-	assert.NoError(t, err)
+	assert.NoError(t, Initialize())
 
-	tests := []struct {
-		name     string
-		language string
-		wantErr  bool
-	}{
-		{
-			name:     "Switch to English",
-			language: "en",
-			wantErr:  false,
-		},
-		{
-			name:     "Switch to Turkish",
-			language: "tr",
-			wantErr:  false,
-		},
-		{
-			name:     "Invalid language",
-			language: "invalid",
-			wantErr:  false, // Should not error, just fallback
-		},
-	}
+	assert.NoError(t, SetLanguage("en"))
+	assert.Equal(t, "en", GetCurrentLanguage())
+	assert.NoError(t, SetLanguage("tr"))
+	assert.Equal(t, "tr", GetCurrentLanguage())
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			err := SetLanguage(tt.language)
-			if tt.wantErr {
-				assert.Error(t, err)
-			} else {
-				assert.NoError(t, err)
-			}
-		})
-	}
+	err := SetLanguage("invalid")
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "unsupported language")
+	assert.Equal(t, "tr", GetCurrentLanguage(), "a refused language changes nothing")
+
+	// An empty language leaves it to the environment
+	t.Setenv(LanguageEnv, "en")
+	assert.NoError(t, SetLanguage(""))
+	assert.Equal(t, "en", GetCurrentLanguage())
+	t.Cleanup(func() { _ = SetLanguage("") })
+}
+
+// TestSetLanguageDoesNotNeedTheBundles pins that the language of the process can
+// be set before the bundles are loaded
+func TestSetLanguageDoesNotNeedTheBundles(t *testing.T) {
+	originalManager := globalManager
+	globalManager = nil
+	defer func() { globalManager = originalManager }()
+
+	assert.NoError(t, SetLanguage("en"))
+	assert.Equal(t, "key", T("key"))
+	assert.Equal(t, "en", GetCurrentLanguage())
+	assert.NoError(t, SetLanguage("tr"))
 }
 
 func TestT(t *testing.T) {
 	// Initialize with Turkish
-	err := Initialize(constants.DefaultTestLanguage)
+	err := Initialize()
 	assert.NoError(t, err)
 
 	tests := []struct {
@@ -130,33 +104,26 @@ func TestT(t *testing.T) {
 }
 
 func TestTWithLanguageSwitching(t *testing.T) {
-	// Start with Turkish
-	err := Initialize(constants.DefaultTestLanguage)
-	assert.NoError(t, err)
+	assert.NoError(t, Initialize())
+	t.Cleanup(func() { _ = SetLanguage("") })
 
+	assert.NoError(t, SetLanguage("tr"))
 	turkishResult := T("common.validation.not_found", map[string]interface{}{"Entity": "görev", "Error": "test"})
-	assert.NotEmpty(t, turkishResult)
 
 	// Switch to English
-	err = SetLanguage("en")
-	assert.NoError(t, err)
-
+	assert.NoError(t, SetLanguage("en"))
 	englishResult := T("common.validation.not_found", map[string]interface{}{"Entity": "görev", "Error": "test"})
-	assert.NotEmpty(t, englishResult)
 
-	// Results should be different (unless the key doesn't exist in translations)
-	// We can't assert they're different since some keys might have same translation
-	// But we can assert both are non-empty
-	assert.NotEmpty(t, turkishResult)
-	assert.NotEmpty(t, englishResult)
+	assert.Contains(t, turkishResult, "bulunamadı")
+	assert.Contains(t, englishResult, "not found")
 }
 
 func TestMultipleInitializations(t *testing.T) {
 	// Test that multiple initializations don't cause issues
-	err1 := Initialize(constants.DefaultTestLanguage)
+	err1 := Initialize()
 	assert.NoError(t, err1)
 
-	err2 := Initialize("en")
+	err2 := Initialize()
 	assert.NoError(t, err2)
 
 	// Should be able to translate after multiple initializations
@@ -167,13 +134,102 @@ func TestMultipleInitializations(t *testing.T) {
 // Test additional manager.go functions not covered by existing tests
 
 func TestGetCurrentLanguage(t *testing.T) {
-	// Note: GetCurrentLanguage is deprecated in new architecture
-	// It always returns "tr" (system default) regardless of per-request languages
-	err := Initialize("en")
-	assert.NoError(t, err)
+	// GetCurrentLanguage names the language of the process; a language stored in a
+	// context does not change it
+	assert.NoError(t, Initialize())
+	t.Cleanup(func() { _ = SetLanguage("") })
+	t.Setenv(LanguageEnv, "")
 
-	result := GetCurrentLanguage()
-	assert.Equal(t, "tr", result, "GetCurrentLanguage should return system default 'tr' (deprecated function)")
+	assert.Equal(t, "tr", GetCurrentLanguage())
+	assert.NoError(t, SetLanguage("en"))
+	assert.Equal(t, "en", GetCurrentLanguage())
+	assert.Equal(t, "en", FromContext(context.Background()), "the process names the language when the context does not")
+	assert.Equal(t, "tr", FromContext(WithLanguage(context.Background(), "tr")))
+}
+
+// TestFromContext pins the one rule for the language: the context, then the
+// language the process set, then the environment, then Turkish.
+func TestFromContext(t *testing.T) {
+	assert.NoError(t, Initialize())
+	t.Cleanup(func() { _ = SetLanguage("") })
+
+	t.Run("Turkish when nothing names a language", func(t *testing.T) {
+		_ = SetLanguage("")
+		t.Setenv(LanguageEnv, "")
+		t.Setenv("LANG", "")
+		assert.Equal(t, "tr", FromContext(context.Background()))
+	})
+
+	t.Run("the context names the language", func(t *testing.T) {
+		_ = SetLanguage("")
+		t.Setenv(LanguageEnv, "")
+		assert.Equal(t, "en", FromContext(WithLanguage(context.Background(), "en")))
+	})
+
+	t.Run("the environment names the language when the context does not", func(t *testing.T) {
+		_ = SetLanguage("")
+		t.Setenv(LanguageEnv, "en")
+		assert.Equal(t, "en", FromContext(context.Background()))
+		assert.Equal(t, "tr", FromContext(WithLanguage(context.Background(), "tr")))
+	})
+
+	t.Run("the language the process set comes before the environment", func(t *testing.T) {
+		assert.NoError(t, SetLanguage("en"))
+		t.Setenv(LanguageEnv, "tr")
+		assert.Equal(t, "en", FromContext(context.Background()))
+		assert.NoError(t, SetLanguage(""))
+		assert.Equal(t, "tr", FromContext(context.Background()), "an empty language leaves it to the environment")
+	})
+}
+
+// TestTFollowsTheProcessLanguage pins that T translates in the language of the
+// process, which GOREV_LANG names until the process sets one
+func TestTFollowsTheProcessLanguage(t *testing.T) {
+	assert.NoError(t, Initialize())
+	t.Cleanup(func() { _ = SetLanguage("") })
+	_ = SetLanguage("")
+
+	data := map[string]interface{}{"Entity": "task", "Error": "test"}
+	t.Setenv(LanguageEnv, "en")
+	assert.Contains(t, T("common.validation.not_found", data), "not found")
+	assert.Equal(t, "en", GetCurrentLanguage())
+
+	t.Setenv(LanguageEnv, "tr")
+	assert.Contains(t, T("common.validation.not_found", data), "bulunamadı")
+	assert.Equal(t, "tr", GetCurrentLanguage())
+
+	// A language the process set is the one T follows, over the environment
+	t.Setenv(LanguageEnv, "tr")
+	assert.NoError(t, SetLanguage("en"))
+	assert.Contains(t, T("common.validation.not_found", data), "not found")
+}
+
+// TestDetectLanguage pins the order of the detection: GOREV_LANG, then the prefix
+// of LANG, then Turkish; a LANG too short to hold a language is not one
+func TestDetectLanguage(t *testing.T) {
+	tests := []struct {
+		name string
+		env  string
+		lang string
+		want string
+	}{
+		{name: "nothing", want: "tr"},
+		{name: "GOREV_LANG", env: "en", want: "en"},
+		{name: "a GOREV_LANG the bundles lack falls through to LANG", env: "fr", lang: "en_US.UTF-8", want: "en"},
+		{name: "GOREV_LANG comes before LANG", env: "tr", lang: "en_US.UTF-8", want: "tr"},
+		{name: "LANG by its prefix", lang: "tr_TR.UTF-8", want: "tr"},
+		{name: "LANG with a language only", lang: "en", want: "en"},
+		{name: "a LANG the bundles lack", lang: "de_DE.UTF-8", want: "tr"},
+		{name: "a one-letter LANG does not panic", lang: "e", want: "tr"},
+		{name: "a two-letter LANG the bundles lack", lang: "fr", want: "tr"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv(LanguageEnv, tt.env)
+			t.Setenv("LANG", tt.lang)
+			assert.Equal(t, tt.want, DetectLanguage())
+		})
+	}
 }
 
 func TestIsInitialized(t *testing.T) {
@@ -185,7 +241,7 @@ func TestIsInitialized(t *testing.T) {
 	assert.False(t, IsInitialized())
 
 	// Test initialized state
-	err := Initialize("tr")
+	err := Initialize()
 	assert.NoError(t, err)
 	assert.True(t, IsInitialized())
 
@@ -204,23 +260,11 @@ func TestTWithUninitializedManager(t *testing.T) {
 	assert.Equal(t, "test.key", result)
 }
 
-func TestSetLanguageWithUninitializedManager(t *testing.T) {
-	// Reset global manager to simulate uninitialized state
-	originalManager := globalManager
-	globalManager = nil
-	defer func() { globalManager = originalManager }()
-
-	// Should return error when manager is not initialized
-	err := SetLanguage("en")
-	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "i18n manager not initialized")
-}
-
 // New tests for TWithLang (per-request language support)
 
 func TestTWithLang(t *testing.T) {
 	// Initialize with Turkish
-	err := Initialize("tr")
+	err := Initialize()
 	assert.NoError(t, err)
 
 	tests := []struct {
@@ -271,7 +315,7 @@ func TestTWithLang(t *testing.T) {
 
 func TestTWithLangConcurrentAccess(t *testing.T) {
 	// Initialize
-	err := Initialize("tr")
+	err := Initialize()
 	assert.NoError(t, err)
 
 	// Test concurrent access with different languages
@@ -311,7 +355,7 @@ func TestTWithLangConcurrentAccess(t *testing.T) {
 }
 
 func TestTWithLangTemplateData(t *testing.T) {
-	err := Initialize("tr")
+	err := Initialize()
 	assert.NoError(t, err)
 
 	tests := []struct {
@@ -348,13 +392,14 @@ func TestTWithLangTemplateData(t *testing.T) {
 }
 
 func TestTBackwardCompatibility(t *testing.T) {
-	// Test that T() still works and defaults to Turkish
-	err := Initialize("en") // Initialize with English
+	// Initialize does not choose a language; T follows the process, which is
+	// Turkish when GOREV_LANG is unset
+	err := Initialize()
 	assert.NoError(t, err)
+	t.Setenv(LanguageEnv, "")
 
-	// T() should still return Turkish (backward compatible)
 	result := T("common.validation.not_found", map[string]interface{}{"Entity": "görev", "Error": "test"})
-	assert.Contains(t, result, "bulunamadı", "T() should default to Turkish for backward compatibility")
+	assert.Contains(t, result, "bulunamadı", "T() should answer in Turkish when GOREV_LANG is unset")
 }
 
 func TestGetCurrentLanguageWithUninitializedManager(t *testing.T) {
@@ -368,44 +413,20 @@ func TestGetCurrentLanguageWithUninitializedManager(t *testing.T) {
 	assert.Equal(t, "tr", result)
 }
 
+// TestInitializeWithEmbeddedFallback pins that the bundles load from the embedded
+// copy, whatever the language of the process
 func TestInitializeWithEmbeddedFallback(t *testing.T) {
-	// Test initialization with embedded locales
-	// This tests the initializeWithEmbedded function indirectly
-	tests := []struct {
-		name string
-		lang string
-	}{
-		{
-			name: "Initialize with Turkish embedded",
-			lang: "tr",
-		},
-		{
-			name: "Initialize with English embedded",
-			lang: "en",
-		},
-		{
-			name: "Initialize with invalid lang (fallback to Turkish)",
-			lang: "invalid",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			err := Initialize(tt.lang)
-			assert.NoError(t, err)
-			assert.True(t, IsInitialized())
-
-			// Test that we can translate basic keys
-			result := T("error.noArguments", nil)
-			assert.NotEmpty(t, result)
-		})
-	}
+	t.Setenv(LanguageEnv, "en")
+	assert.NoError(t, Initialize())
+	assert.True(t, IsInitialized())
+	assert.NotEmpty(t, T("error.noArguments", nil))
 }
 
 func TestEmbeddedLocaleData(t *testing.T) {
 	// Test that embedded locale data is valid JSON and contains expected keys
-	err := Initialize("tr")
-	assert.NoError(t, err)
+	assert.NoError(t, Initialize())
+	t.Cleanup(func() { _ = SetLanguage("") })
+	assert.NoError(t, SetLanguage("tr"))
 
 	// Test Turkish embedded keys - using keys that exist in mock
 	trResult := T("tools.params.descriptions.gorev_id", nil)
@@ -414,8 +435,7 @@ func TestEmbeddedLocaleData(t *testing.T) {
 	assert.Contains(t, trResult, "ID")                                 // Translation contains ID
 
 	// Switch to English and test
-	err = SetLanguage("en")
-	assert.NoError(t, err)
+	assert.NoError(t, SetLanguage("en"))
 
 	enResult := T("tools.params.descriptions.gorev_id", nil)
 	assert.NotEmpty(t, enResult)
@@ -424,10 +444,10 @@ func TestEmbeddedLocaleData(t *testing.T) {
 }
 
 func TestHasKey(t *testing.T) {
-	err := Initialize("tr")
+	err := Initialize()
 	assert.NoError(t, err)
 
-	// Test the HasKey function by checking actual embedded keys
+	// HasKey knows the keys of the loaded locale files
 	tests := []struct {
 		name     string
 		key      string
@@ -436,12 +456,12 @@ func TestHasKey(t *testing.T) {
 		{
 			name:     "Known parameter key",
 			key:      "tools.params.descriptions.gorev_id",
-			expected: true, // This is in the HasKey mock
+			expected: true,
 		},
 		{
 			name:     "Another known key",
 			key:      "tools.params.descriptions.template_id",
-			expected: true, // This should also be in the mock
+			expected: true,
 		},
 		{
 			name:     "Non-existing key",

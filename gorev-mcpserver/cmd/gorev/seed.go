@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"os"
@@ -58,11 +59,9 @@ Use --minimal for quick tests with only 3 tasks.`,
 
 // runSeedTestData executes the seed operation
 func runSeedTestData() error {
-	// Initialize i18n
-	if seedLang != "" {
-		if err := i18n.Initialize(seedLang); err != nil {
-			return fmt.Errorf("failed to initialize i18n: %w", err)
-		}
+	// Load the messages; the language of the messages is the one of the process
+	if err := i18n.Initialize(); err != nil {
+		return fmt.Errorf("failed to initialize i18n: %w", err)
 	}
 
 	// Find or create database
@@ -92,7 +91,7 @@ func runSeedTestData() error {
 	defer func() { _ = veriYonetici.Kapat() }()
 
 	// Create default templates if not exist
-	if err := veriYonetici.VarsayilanTemplateleriOlustur(nil); err != nil {
+	if err := veriYonetici.VarsayilanTemplateleriOlustur(context.Background()); err != nil {
 		log.Printf("Warning: failed to create default templates: %v", err)
 	}
 
@@ -110,7 +109,7 @@ func runSeedTestData() error {
 
 	// Check if data already exists
 	if !seedForce {
-		existingTasks, err := isYonetici.GorevListele(nil, nil)
+		existingTasks, err := isYonetici.GorevListele(context.Background(), nil)
 		if err == nil && len(existingTasks) > 0 {
 			return fmt.Errorf("database already contains %d tasks. Use --force to overwrite", len(existingTasks))
 		}
@@ -129,7 +128,7 @@ func runSeedTestData() error {
 
 	// Print summary
 	fmt.Printf("\n✅ Seeding completed successfully!\n")
-	fmt.Printf(result.Summary())
+	fmt.Print(result.Summary())
 
 	// Print project details
 	fmt.Printf("\n📁 Projects created:\n")

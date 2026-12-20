@@ -6,13 +6,14 @@
 
 ## 📋 Overview
 
-The Gorev Web UI is a modern React application that provides a browser-based interface for task management. It's built with TypeScript, uses Vite for fast development, and is embedded into the Go binary for zero-configuration deployment.
+The Gorev Web UI is a modern React application that provides a browser-based interface for task management. It's built
+with TypeScript, uses Vite for fast development, and is embedded into the Go binary for zero-configuration deployment.
 
 ## 🏗️ Architecture
 
 ### Module Structure
 
-```
+```text
 gorev-web/
 ├── src/
 │   ├── api/
@@ -347,7 +348,8 @@ The built web UI is embedded using Go's `embed` package:
 var webFS embed.FS
 ```
 
-This allows zero-configuration deployment - users just run `npx @mehmetsenol/gorev-mcp-server serve` and the Web UI is automatically available at `http://localhost:5082`.
+This allows zero-configuration deployment - users just run `npx @mehmetsenol/gorev-mcp-server serve` and the Web UI is
+automatically available at `http://localhost:5082`.
 
 ## 🧪 Testing
 
@@ -392,7 +394,7 @@ console.log(`🌍 MCP server language changed to: ${lang}`);
 
 **1. API Connection Failed**
 
-```
+```text
 Error: Failed to fetch
 ```
 
@@ -400,7 +402,7 @@ Error: Failed to fetch
 
 **2. CORS Error**
 
-```
+```text
 Access to fetch at 'http://localhost:5082' from origin 'http://localhost:5001' has been blocked by CORS policy
 ```
 
@@ -408,7 +410,7 @@ Access to fetch at 'http://localhost:5082' from origin 'http://localhost:5001' h
 
 **3. Build Errors**
 
-```
+```text
 Error: Cannot find module '@tanstack/react-query'
 ```
 

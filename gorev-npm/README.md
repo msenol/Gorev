@@ -11,6 +11,7 @@
 ## ✨ What's New in v0.16.3
 
 **Daemon Architecture** - Revolutionary background process with multi-client support:
+
 - 🔄 **Single daemon** serves all MCP clients (Claude, Cursor, Windsurf)
 - 🚀 **Auto-start** on first MCP connection - zero manual setup
 - 🔒 **Lock file** mechanism ensures single instance
@@ -18,6 +19,7 @@
 - ⚡ **30% faster** startup, 15-20% memory reduction
 
 **Upgrade is automatic** - NPM package now includes version-aware binary checking:
+
 - Fresh install: Uses bundled binaries (offline support)
 - Upgrade: Automatically downloads new binaries
 - Best of both worlds: Offline + reliable upgrades
@@ -66,7 +68,8 @@ Add to your `mcp.json` configuration file:
 
 ### Claude Desktop
 
-Add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) or `%APPDATA%/Claude/claude_desktop_config.json` (Windows):
+Add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) or
+`%APPDATA%/Claude/claude_desktop_config.json` (Windows):
 
 ```json
 {
@@ -86,7 +89,9 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS)
 
 ### VS Code
 
-**Recommended**: Install the official [Gorev VS Code Extension](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode) for best experience.
+**Recommended**: Install the official
+ [Gorev VS Code Extension](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode) for best
+ experience.
 
 **Alternative** (MCP Extension): Add to `.vscode/mcp.json`:
 

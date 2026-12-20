@@ -227,10 +227,10 @@ npx @mehmetsenol/gorev-mcp-server --version
 
 1. **Initialize workspace**:
 
-```bash
-cd /path/to/your/project
-npx @mehmetsenol/gorev-mcp-server init
-```
+   ```bash
+   cd /path/to/your/project
+   npx @mehmetsenol/gorev-mcp-server init
+   ```
 
 2. **Create MCP config** (see examples above for your IDE)
 
@@ -244,15 +244,15 @@ npx @mehmetsenol/gorev-mcp-server init
 
 Use these commands in your AI assistant:
 
-```
+```text
 List all my projects
 ```
 
-```
+```text
 Show me available task templates
 ```
 
-```
+```text
 Create a new project called "Test Project"
 ```
 
@@ -278,7 +278,7 @@ Gorev provides **41 MCP tools** across 10 categories:
 - **File Watching**: 4 tools
 - **Reporting**: 1 tool
 
-**Full documentation**: See [MCP Tools Reference](../tr/mcp-araclari.md)
+**Full documentation**: See [MCP Tools Reference](../api/MCP_TOOLS_REFERENCE.md)
 
 ---
 
@@ -297,7 +297,7 @@ Quick shortcuts for common task templates:
 
 **Usage example**:
 
-```
+```text
 Create a bug task using the bug template for login issue
 ```
 
@@ -309,9 +309,9 @@ Create a bug task using the bug template for login issue
 
 1. **Check NPM installation**:
 
-```bash
-npx @mehmetsenol/gorev-mcp-server --version
-```
+   ```bash
+   npx @mehmetsenol/gorev-mcp-server --version
+   ```
 
 2. **Verify config syntax** (JSON must be valid)
 
@@ -323,9 +323,9 @@ npx @mehmetsenol/gorev-mcp-server --version
 
 1. **Initialize workspace**:
 
-```bash
-npx @mehmetsenol/gorev-mcp-server init
-```
+   ```bash
+   npx @mehmetsenol/gorev-mcp-server init
+   ```
 
 2. **Check GOREV_DB_PATH** if using custom path
 
@@ -402,7 +402,7 @@ Create workspace-specific config:
 
 When MCP server is running, Web UI is available at:
 
-```
+```text
 http://localhost:5082
 ```
 
@@ -427,7 +427,7 @@ Features:
 
 ## Additional Resources
 
-- **MCP Tools Reference**: [docs/legacy/tr/mcp-araclari.md](../legacy/tr/mcp-araclari.md)
+- **MCP Tools Reference**: [`docs/legacy/tr/mcp-araclari.md`](../legacy/tr/mcp-araclari.md)
 - **NPM Package**: [npmjs.com/package/@mehmetsenol/gorev-mcp-server](https://www.npmjs.com/package/@mehmetsenol/gorev-mcp-server)
 - **GitHub Repository**: [github.com/msenol/gorev](https://github.com/msenol/gorev)
 - **VS Code Extension Guide**: [docs/guides/user/vscode-data-export-import.md](../guides/user/vscode-data-export-import.md)

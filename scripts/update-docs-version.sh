@@ -116,8 +116,7 @@ update_documentation_versions() {
 
     # Files to update with their patterns
     declare -A FILES_TO_UPDATE=(
-        ["docs/tr/kullanim.md"]="s/v[0-9]\+\.[0-9]\+\.[0-9]\++/v$NEW_VERSION+/g|Version validation"
-        ["docs/tr/kurulum.md"]="s/v[0-9]\+\.[0-9]\+\.[0-9]\++/v$NEW_VERSION+/g|Version validation"
+        ["docs/guides/user/usage.md"]="s/v[0-9]\+\.[0-9]\+\.[0-9]\++/v$NEW_VERSION+/g|Version validation"
         ["docs/api/api-referans.md"]="s/v[0-9]\+\.[0-9]\+\.[0-9]\++/v$NEW_VERSION+/g|API version"
         ["docs/development/gelistirme.md"]="s/v[0-9]\+\.[0-9]\+\.[0-9]\+/v$NEW_VERSION/g|Development guide version"
         ["docs/development/testing-strategy.md"]="s/v[0-9]\+\.[0-9]\+\.[0-9]\+/v$NEW_VERSION/g|Testing strategy version"
@@ -125,7 +124,6 @@ update_documentation_versions() {
         ["docs/guides/getting-started/installation.md"]="s/v[0-9]\+\.[0-9]\+\.[0-9]\++/v$NEW_VERSION+/g|Installation guide version"
         ["docs/api/reference.md"]="s/v[0-9]\+\.[0-9]\+\.[0-9]\++/v$NEW_VERSION+/g|API reference version"
         ["docs/README.md"]="s/v[0-9]\+\.[0-9]\+\.[0-9]\+/v$NEW_VERSION/g|Documentation README version"
-        ["docs/tr/README.md"]="s/v[0-9]\+\.[0-9]\+\.[0-9]\+/v$NEW_VERSION/g|Turkish README version"
         ["package.json"]="s/\"version\":\s*\"[0-9]\+\.[0-9]\+\.[0-9]\+\"/\"version\": \"$NEW_VERSION\"/g|Package.json version"
     )
 
@@ -136,7 +134,7 @@ update_documentation_versions() {
 
         if [[ -f "$file" ]]; then
             if grep -qE "v?[0-9]+\.[0-9]+\.[0-9]+\+?" "$file"; then
-                update_version_in_file "$file" "v[0-9]\+\.[0-9]\+\.[0-9]\+" "s/$sed_pattern" "$description"
+                update_version_in_file "$file" "v[0-9]\+\.[0-9]\+\.[0-9]\+" "$sed_pattern" "$description"
                 updated_files+=("$file")
             fi
         fi
@@ -144,7 +142,6 @@ update_documentation_versions() {
 
     # Update installation commands with specific version
     local install_files=(
-        "docs/tr/kurulum.md"
         "docs/guides/getting-started/installation.md"
     )
 

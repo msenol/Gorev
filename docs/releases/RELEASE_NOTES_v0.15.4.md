@@ -5,7 +5,9 @@
 
 ## 🌟 Overview
 
-Release v0.15.4 introduces the revolutionary NPX Easy Installation System, making Gorev accessible to users without complex installation procedures. This release includes a complete NPM package distribution system, VS Code extension NPX integration, and comprehensive CI/CD automation for seamless user experience.
+Release v0.15.4 introduces the revolutionary NPX Easy Installation System, making Gorev accessible to users without
+complex installation procedures. This release includes a complete NPM package distribution system, VS Code extension NPX
+integration, and comprehensive CI/CD automation for seamless user experience.
 
 ## 🚀 What's New
 
@@ -39,7 +41,7 @@ Release v0.15.4 introduces the revolutionary NPX Easy Installation System, makin
 ### NPM Package (gorev-npm) - NEW MODULE
 
 - **Version**: 0.15.4
-- **Package**: @mehmetsenol/gorev-mcp-server@0.15.4
+- **Package**: `@mehmetsenol/gorev-mcp-server@0.15.4`
 - **Files**:
   - `package.json`: NPM package configuration with cross-platform support
   - `index.js`: Platform detection and binary wrapper with stdio passthrough
@@ -265,14 +267,14 @@ unzip gorev-v0.15.4-windows-amd64.zip
 
 ## 🤝 Contributing
 
-We welcome contributions! Please see our [contributing guidelines](../docs/development/contributing.md) for more information.
+We welcome contributions! Please see our [contributing guidelines](../development/contributing.md) for more information.
 
 ## 📞 Support
 
 For issues and questions:
 
 - **GitHub Issues**: [Create an issue](https://github.com/msenol/Gorev/issues)
-- **Documentation**: [Full documentation](../docs/README.md)
+- **Documentation**: [Full documentation](../README.md)
 - **Community**: Join our community discussions
 
 ---

@@ -11,7 +11,7 @@ module.exports = [
       parserOptions: {
         ecmaVersion: 'latest',
         sourceType: 'module',
-        project: './tsconfig.json'
+        project: './tsconfig.json',
       },
       globals: {
         console: 'readonly',
@@ -22,11 +22,11 @@ module.exports = [
         module: 'readonly',
         require: 'readonly',
         exports: 'readonly',
-        global: 'readonly'
-      }
+        global: 'readonly',
+      },
     },
     plugins: {
-      '@typescript-eslint': tsPlugin
+      '@typescript-eslint': tsPlugin,
     },
     rules: {
       // Basic ESLint rules
@@ -38,7 +38,7 @@ module.exports = [
       'no-undef': 'off', // TypeScript handles this
       'no-case-declarations': 'warn',
       'no-useless-catch': 'warn',
-      
+
       // TypeScript-specific rules
       '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
       '@typescript-eslint/no-explicit-any': 'warn',
@@ -58,8 +58,8 @@ module.exports = [
       '@typescript-eslint/no-misused-new': 'warn',
       '@typescript-eslint/no-require-imports': 'warn',
       '@typescript-eslint/prefer-for-of': 'warn',
-      '@typescript-eslint/prefer-function-type': 'warn'
-    }
+      '@typescript-eslint/prefer-function-type': 'warn',
+    },
   },
   {
     files: ['**/*.js'],
@@ -75,16 +75,16 @@ module.exports = [
         module: 'readonly',
         require: 'readonly',
         exports: 'readonly',
-        global: 'readonly'
-      }
+        global: 'readonly',
+      },
     },
     rules: {
       'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       'no-console': 'warn',
       'no-debugger': 'warn',
       'prefer-const': 'error',
-      'no-var': 'error'
-    }
+      'no-var': 'error',
+    },
   },
   {
     files: ['test/**/*.js'],
@@ -101,12 +101,12 @@ module.exports = [
         suite: 'readonly',
         test: 'readonly',
         setup: 'readonly',
-        teardown: 'readonly'
-      }
+        teardown: 'readonly',
+      },
     },
     rules: {
       'no-console': 'off',
-      '@typescript-eslint/no-explicit-any': 'off'
-    }
-  }
+      '@typescript-eslint/no-explicit-any': 'off',
+    },
+  },
 ];

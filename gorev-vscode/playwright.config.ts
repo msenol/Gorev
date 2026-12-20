@@ -5,12 +5,16 @@ import { defineConfig, devices } from '@playwright/test';
  *
  * Test categories:
  * - API tests: Test API endpoints with mock server (fast, isolated)
- * - E2E tests: Test Web UI with real server (comprehensive, integration)
+ * - E2E tests: Test REST API and Web UI against the real server
+ *
+ * The E2E tests need a running Gorev server: `gorev serve` serves both the REST
+ * API and the embedded Web UI on http://localhost:5082. Set API_URL to test
+ * another server; the Web UI is expected on the same origin as the API.
  *
  * Run commands:
- * - npm run test:api    - Run API tests with mock server
- * - npm run test:ui     - Run all UI tests
- * - SKIP_WEB_SERVER=true npx playwright test e2e/ - Run E2E with real server
+ * - npm run test:api      - Run API tests with mock server
+ * - npm run test:ui       - Run all UI tests
+ * - npm run test:e2e      - Run API and Web UI tests against the real server
  *
  * @see https://playwright.dev/docs/test-configuration
  */
@@ -28,7 +32,7 @@ export default defineConfig({
   reporter: [
     ['html'],
     ['json', { outputFile: 'test-results/results.json' }],
-    ['junit', { outputFile: 'test-results/results.xml' }]
+    ['junit', { outputFile: 'test-results/results.xml' }],
   ],
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
@@ -82,12 +86,4 @@ export default defineConfig({
     //   use: { ...devices['Desktop Chrome'], channel: 'chrome' },
     // },
   ],
-
-  /* Run your local dev server before starting the tests - only for UI tests */
-  webServer: process.env.SKIP_WEB_SERVER ? undefined : {
-    command: 'npx http-server ../gorev-web/dist -p 5001 -c-1',
-    url: 'http://localhost:5001',
-    reuseExistingServer: !process.env.CI,
-    timeout: 120 * 1000,
-  },
 });

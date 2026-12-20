@@ -1,7 +1,10 @@
 {
   "ignorePatterns": [
     {
-      "pattern": "^https://github.com/msenol/Gorev/(issues|discussions|releases|blob|tree)"
+      "pattern": "^#-"
+    },
+    {
+      "pattern": "^https://github.com/msenol/[Gg]orev/(issues|discussions|releases|blob|tree)"
     },
     {
       "pattern": "^https://marketplace.visualstudio.com"

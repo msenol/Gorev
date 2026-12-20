@@ -7,7 +7,7 @@ Gorev'in teknik mimarisi ve tasarım kararları.
 
 ## 🏗️ Genel Mimari
 
-```
+```text
 ┌─────────────────┐     ┌─────────────────┐
 │  Claude Desktop │     │   Claude Code   │
 │       /Code     │     │                 │
@@ -36,7 +36,7 @@ Gorev'in teknik mimarisi ve tasarım kararları.
 
 ## 📁 Proje Yapısı
 
-```
+```text
 gorev/
 ├── cmd/
 │   └── gorev/
@@ -200,11 +200,11 @@ CREATE TABLE baglantilar (
 
 ### 3. SOLID Prensipleri
 
-- **S**ingle Responsibility
-- **O**pen/Closed
-- **L**iskov Substitution
-- **I**nterface Segregation
-- **D**ependency Inversion
+- **Single** Responsibility
+- **Open**/Closed
+- **Liskov** Substitution
+- **Interface** Segregation
+- **Dependency** Inversion
 
 ### 4. Go İdiomları
 
@@ -351,7 +351,7 @@ A significant refactoring was completed to eliminate code smells and improve mai
 
 #### File Structure Changes
 
-```
+```text
 internal/mcp/
 ├── handlers.go           # 2,362 lines (reduced from 3,060)
 ├── tool_registry.go      # 570 lines (NEW)

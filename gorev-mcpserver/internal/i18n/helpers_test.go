@@ -10,7 +10,7 @@ import (
 
 func TestTCommon(t *testing.T) {
 	// Initialize i18n first
-	err := Initialize("tr")
+	err := Initialize()
 	assert.NoError(t, err)
 
 	tests := []struct {
@@ -48,7 +48,7 @@ func TestTCommon(t *testing.T) {
 }
 
 func TestTParam(t *testing.T) {
-	err := Initialize("tr")
+	err := Initialize()
 	assert.NoError(t, err)
 
 	tests := []struct {
@@ -82,7 +82,7 @@ func TestTParam(t *testing.T) {
 }
 
 func TestTValidation(t *testing.T) {
-	err := Initialize("tr")
+	err := Initialize()
 	assert.NoError(t, err)
 
 	tests := []struct {
@@ -97,21 +97,21 @@ func TestTValidation(t *testing.T) {
 			validationType: "required",
 			param:          "gorev_id",
 			extra:          nil,
-			expected:       "validation.required", // Returns key if not found
+			expected:       "gorev_id parametresi gerekli", // common.validation.required
 		},
 		{
 			name:           "Invalid validation with extra data",
 			validationType: "invalid",
 			param:          "status",
 			extra:          map[string]interface{}{"Values": "pending, completed"},
-			expected:       "validation.invalid",
+			expected:       "common.validation.invalid", // No such pattern: the key comes back
 		},
 		{
 			name:           "Empty validation type",
 			validationType: "",
 			param:          "test",
 			extra:          nil,
-			expected:       "validation.",
+			expected:       "common.validation.",
 		},
 	}
 
@@ -124,7 +124,7 @@ func TestTValidation(t *testing.T) {
 }
 
 func TestBuildFieldDescription(t *testing.T) {
-	err := Initialize("tr")
+	err := Initialize()
 	assert.NoError(t, err)
 
 	tests := []struct {
@@ -159,7 +159,7 @@ func TestBuildFieldDescription(t *testing.T) {
 }
 
 func TestBuildIDDescription(t *testing.T) {
-	err := Initialize("tr")
+	err := Initialize()
 	assert.NoError(t, err)
 
 	tests := []struct {
@@ -191,7 +191,7 @@ func TestBuildIDDescription(t *testing.T) {
 }
 
 func TestBuildPaginationDescription(t *testing.T) {
-	err := Initialize("tr")
+	err := Initialize()
 	assert.NoError(t, err)
 
 	tests := []struct {
@@ -229,7 +229,7 @@ func TestBuildPaginationDescription(t *testing.T) {
 }
 
 func TestBuildPrefixedDescription(t *testing.T) {
-	err := Initialize("tr")
+	err := Initialize()
 	assert.NoError(t, err)
 
 	tests := []struct {
@@ -267,7 +267,7 @@ func TestBuildPrefixedDescription(t *testing.T) {
 }
 
 func TestGetCommonSuffix(t *testing.T) {
-	err := Initialize("tr")
+	err := Initialize()
 	assert.NoError(t, err)
 
 	tests := []struct {
@@ -303,7 +303,7 @@ func TestGetCommonSuffix(t *testing.T) {
 // Test uncovered helper functions for improved coverage
 
 func TestUncoveredHelpers(t *testing.T) {
-	err := Initialize("tr")
+	err := Initialize()
 	assert.NoError(t, err)
 
 	// GetEntityName
@@ -392,7 +392,7 @@ func TestUncoveredHelpers(t *testing.T) {
 
 // TestTStatus tests all status value handling
 func TestTStatus(t *testing.T) {
-	err := Initialize("tr")
+	err := Initialize()
 	assert.NoError(t, err)
 
 	tests := []struct {
@@ -436,7 +436,7 @@ func TestTStatus(t *testing.T) {
 
 // TestTPriority tests all priority value handling
 func TestTPriority(t *testing.T) {
-	err := Initialize("tr")
+	err := Initialize()
 	assert.NoError(t, err)
 
 	tests := []struct {

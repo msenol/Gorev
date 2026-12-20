@@ -137,7 +137,7 @@ Gorev provides 25+ MCP tools for comprehensive task management:
 
 - `proje_olustur` - Create new project
 - `proje_listele` - List projects
-- `proje_aktif_yap` - Set active project
+- `aktif_proje` - Manage the active project (set, get, clear)
 - `proje_detay` - Get project details
 
 #### Advanced Features

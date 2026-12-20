@@ -2,10 +2,12 @@ package gorev
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/msenol/gorev/internal/constants"
+	"github.com/msenol/gorev/internal/i18n"
 )
 
 // TestYeniAutoStateManager tests the AutoStateManager constructor
@@ -705,4 +707,397 @@ func TestAutoStateManager_ProcessNaturalLanguageQuery(t *testing.T) {
 			}
 		})
 	}
+}
+
+// newReferencedTasks puts three tasks in the mock, named by the digits the NLP
+// parser reads as IDs and by their titles
+func newReferencedTasks(vy *MockVeriYonetici) map[string]*Gorev {
+	tasks := map[string]*Gorev{
+		"1": {ID: "1", Title: "Write documentation", Status: constants.TaskStatusPending, CreatedAt: time.Now()},
+		"2": {ID: "2", Title: "Fix login", Status: constants.TaskStatusPending, CreatedAt: time.Now()},
+		"3": {ID: "3", Title: "Deploy", Status: constants.TaskStatusPending, CreatedAt: time.Now()},
+	}
+	for id, task := range tasks {
+		vy.gorevler[id] = task
+	}
+	return tasks
+}
+
+// intentWith builds an intent of the action that names the references
+func intentWith(action string, refs ...string) *QueryIntent {
+	intent := &QueryIntent{
+		Action:     action,
+		Filters:    map[string]interface{}{},
+		Parameters: map[string]interface{}{},
+		Confidence: 1,
+		Raw:        action,
+	}
+	if len(refs) > 0 {
+		intent.Parameters["task_references"] = refs
+	}
+	return intent
+}
+
+// outcomeOf reads the outcome of an action from what executeAction returned
+func outcomeOf(t *testing.T, result interface{}) *taskActionOutcome {
+	t.Helper()
+	outcome, ok := result.(*taskActionOutcome)
+	if !ok {
+		t.Fatalf("expected a *taskActionOutcome, got %T", result)
+	}
+	return outcome
+}
+
+func TestAutoStateManager_ActionsApplyToEveryReferencedTask(t *testing.T) {
+	setupTestI18n()
+	ctx := i18n.WithLanguage(context.Background(), "en")
+
+	tests := []struct {
+		name       string
+		action     string
+		refs       []string
+		check      func(t *testing.T, vy *MockVeriYonetici, outcome *taskActionOutcome)
+		unresolved []string
+	}{
+		{
+			name:   "complete applies to every task the references name",
+			action: "complete",
+			refs:   []string{"id:1", "id:2", "title:Deploy"},
+			check: func(t *testing.T, vy *MockVeriYonetici, outcome *taskActionOutcome) {
+				for _, id := range []string{"1", "2", "3"} {
+					if vy.gorevler[id].Status != constants.TaskStatusCompleted {
+						t.Errorf("task %s was not completed, status %q", id, vy.gorevler[id].Status)
+					}
+				}
+				if len(outcome.Tasks) != 3 {
+					t.Errorf("expected 3 tasks in the outcome, got %d", len(outcome.Tasks))
+				}
+			},
+		},
+		{
+			name:   "delete applies to every task the references name",
+			action: "delete",
+			refs:   []string{"id:1", "id:2", "id:3"},
+			check: func(t *testing.T, vy *MockVeriYonetici, outcome *taskActionOutcome) {
+				if len(vy.gorevler) != 0 {
+					t.Errorf("expected every task deleted, %d left", len(vy.gorevler))
+				}
+			},
+		},
+		{
+			name:   "update applies to every task the references name",
+			action: "update",
+			refs:   []string{"id:1", "id:2"},
+			check: func(t *testing.T, vy *MockVeriYonetici, outcome *taskActionOutcome) {
+				for _, id := range []string{"1", "2"} {
+					if vy.gorevler[id].Priority != constants.PriorityHigh {
+						t.Errorf("task %s was not updated, priority %q", id, vy.gorevler[id].Priority)
+					}
+				}
+				if vy.gorevler["3"].Priority == constants.PriorityHigh {
+					t.Error("task 3 was not referenced but was updated")
+				}
+			},
+		},
+		{
+			name:   "status shows every task the references name",
+			action: "status",
+			refs:   []string{"id:1", "id:3"},
+			check: func(t *testing.T, vy *MockVeriYonetici, outcome *taskActionOutcome) {
+				if len(outcome.Tasks) != 2 || outcome.Tasks[0].ID != "1" || outcome.Tasks[1].ID != "3" {
+					t.Errorf("expected tasks 1 and 3, got %v", outcome.Tasks)
+				}
+			},
+		},
+		{
+			name:       "a reference that names no task is reported next to the ones that did",
+			action:     "complete",
+			refs:       []string{"id:1", "id:nope", "title:No such task", "id:2"},
+			unresolved: []string{"id:nope", "title:No such task"},
+			check: func(t *testing.T, vy *MockVeriYonetici, outcome *taskActionOutcome) {
+				if len(outcome.Tasks) != 2 {
+					t.Errorf("expected 2 tasks in the outcome, got %d", len(outcome.Tasks))
+				}
+				if vy.gorevler["2"].Status != constants.TaskStatusCompleted {
+					t.Error("task 2 was not completed after an unresolved reference")
+				}
+			},
+		},
+		{
+			name:   "a task that several references name gets the action once",
+			action: "delete",
+			refs:   []string{"id:1", "title:Write documentation", "recent:1"},
+			check: func(t *testing.T, vy *MockVeriYonetici, outcome *taskActionOutcome) {
+				if _, exists := vy.gorevler["1"]; exists {
+					t.Error("task 1 was not deleted")
+				}
+			},
+		},
+		{
+			name:   "a title matches without regard to case",
+			action: "complete",
+			refs:   []string{"title:FIX login"},
+			check: func(t *testing.T, vy *MockVeriYonetici, outcome *taskActionOutcome) {
+				if vy.gorevler["2"].Status != constants.TaskStatusCompleted {
+					t.Error("task 2 was not completed through its title in another case")
+				}
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			vy := NewMockVeriYonetici()
+			newReferencedTasks(vy)
+			asm := YeniAutoStateManager(vy)
+
+			intent := intentWith(tc.action, tc.refs...)
+			intent.Filters["oncelik"] = constants.PriorityHigh
+			result, err := asm.executeAction(ctx, intent)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			outcome := outcomeOf(t, result)
+
+			if len(outcome.Unresolved) != len(tc.unresolved) {
+				t.Fatalf("expected %d unresolved references, got %v", len(tc.unresolved), outcome.Unresolved)
+			}
+			for i, ref := range tc.unresolved {
+				if outcome.Unresolved[i].Reference != ref {
+					t.Errorf("unresolved %d: expected %q, got %q", i, ref, outcome.Unresolved[i].Reference)
+				}
+				if outcome.Unresolved[i].Reason == "" {
+					t.Errorf("unresolved %q has no reason", ref)
+				}
+			}
+			tc.check(t, vy, outcome)
+		})
+	}
+}
+
+func TestAutoStateManager_ActionsWithoutReference(t *testing.T) {
+	setupTestI18n()
+	ctx := i18n.WithLanguage(context.Background(), "en")
+
+	tests := []struct {
+		action string
+		reason string
+	}{
+		{"update", "task reference required for update"},
+		{"complete", "task reference required for completion"},
+		{"delete", "task reference required for deletion"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.action, func(t *testing.T) {
+			vy := NewMockVeriYonetici()
+			newReferencedTasks(vy)
+			asm := YeniAutoStateManager(vy)
+
+			result, err := asm.executeAction(ctx, intentWith(tc.action))
+			if err == nil {
+				t.Fatal("expected an error for a query without a reference")
+			}
+			if err.Error() != tc.reason {
+				t.Errorf("expected %q, got %q", tc.reason, err.Error())
+			}
+			if result != nil {
+				t.Errorf("expected no result, got %v", result)
+			}
+			for id, task := range vy.gorevler {
+				if task.Status != constants.TaskStatusPending {
+					t.Errorf("task %s changed status without a reference", id)
+				}
+			}
+		})
+	}
+
+	t.Run("status without a reference shows the workspace", func(t *testing.T) {
+		vy := NewMockVeriYonetici()
+		newReferencedTasks(vy)
+		asm := YeniAutoStateManager(vy)
+
+		result, err := asm.executeAction(ctx, intentWith("status"))
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		tasks, ok := result.([]*Gorev)
+		if !ok || len(tasks) != 3 {
+			t.Errorf("expected the 3 tasks of the workspace, got %v", result)
+		}
+	})
+}
+
+func TestAutoStateManager_RecentReference(t *testing.T) {
+	setupTestI18n()
+	ctx := i18n.WithLanguage(context.Background(), "en")
+
+	t.Run("names the most recent tasks", func(t *testing.T) {
+		vy := NewMockVeriYonetici()
+		asm := YeniAutoStateManager(vy)
+		vy.gorevler["1"] = &Gorev{ID: "1", Title: "Only task", Status: constants.TaskStatusPending}
+
+		result, err := asm.executeAction(ctx, intentWith("status", "recent:1"))
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		outcome := outcomeOf(t, result)
+		if len(outcome.Tasks) != 1 || outcome.Tasks[0].ID != "1" || len(outcome.Unresolved) != 0 {
+			t.Errorf("expected the only task, got %v", outcome)
+		}
+	})
+
+	t.Run("names no task in an empty workspace", func(t *testing.T) {
+		vy := NewMockVeriYonetici()
+		asm := YeniAutoStateManager(vy)
+
+		result, err := asm.executeAction(ctx, intentWith("status", "recent:1"))
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		outcome := outcomeOf(t, result)
+		if len(outcome.Tasks) != 0 || len(outcome.Unresolved) != 1 || outcome.Unresolved[0].Reason != "no recent tasks found" {
+			t.Errorf("expected the reference to be unresolved, got %v", outcome)
+		}
+	})
+}
+
+func TestAutoStateManager_FailedLookupAppliesNothing(t *testing.T) {
+	ctx := i18n.WithLanguage(context.Background(), "en")
+	vy := NewMockVeriYonetici()
+	newReferencedTasks(vy)
+	asm := YeniAutoStateManager(vy)
+	vy.shouldFailGorevListele = true
+
+	result, err := asm.executeAction(ctx, intentWith("complete", "id:1", "title:Fix login"))
+	if err == nil || err.Error() != "mock error: gorev listele failed" {
+		t.Fatalf("expected the lookup error, got %v", err)
+	}
+	if result != nil {
+		t.Errorf("expected no result, got %v", result)
+	}
+	for id, task := range vy.gorevler {
+		if task.Status != constants.TaskStatusPending {
+			t.Errorf("task %s was completed although a lookup failed", id)
+		}
+	}
+}
+
+func TestAutoStateManager_ProcessNaturalLanguageQueryReportsReferences(t *testing.T) {
+	setupTestI18n()
+	vy := NewMockVeriYonetici()
+	newReferencedTasks(vy)
+	asm := YeniAutoStateManager(vy)
+
+	result, err := asm.ProcessNaturalLanguageQuery(i18n.WithLanguage(context.Background(), "tr"), "complete task #1 ve #2 ve #7", "tr")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	response := result.(map[string]interface{})
+	outcome := outcomeOf(t, response["result"])
+	if len(outcome.Tasks) != 2 || len(outcome.Unresolved) != 1 || outcome.Unresolved[0].Reference != "id:7" {
+		t.Fatalf("expected tasks 1 and 2 done and 7 unresolved, got %v", outcome)
+	}
+
+	text := response["response"].(string)
+	for _, expected := range []string{"Görev tamamlandı: Write documentation", "Görev tamamlandı: Fix login", "7"} {
+		if !strings.Contains(text, expected) {
+			t.Errorf("expected the response to mention %q, got %q", expected, text)
+		}
+	}
+	if vy.gorevler["3"].Status == constants.TaskStatusCompleted {
+		t.Error("task 3 was not referenced and must stay as it was")
+	}
+}
+
+func TestAutoStateManager_ListActionAppliesTheFiltersOfTheQuery(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("keeps the tasks of the status and the priority asked for", func(t *testing.T) {
+		vy := NewMockVeriYonetici()
+		newReferencedTasks(vy)
+		vy.gorevler["1"].Status = constants.TaskStatusInProgress
+		vy.gorevler["2"].Priority = constants.PriorityHigh
+		vy.gorevler["3"].Status = constants.TaskStatusInProgress
+		vy.gorevler["3"].Priority = constants.PriorityHigh
+		asm := YeniAutoStateManager(vy)
+
+		intent := intentWith("list")
+		intent.Filters["durum"] = constants.TaskStatusInProgress
+		intent.Filters["oncelik"] = constants.PriorityHigh
+		result, err := asm.executeAction(ctx, intent)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		tasks := result.([]*Gorev)
+		if len(tasks) != 1 || tasks[0].ID != "3" {
+			t.Errorf("expected task 3 only, got %v", tasks)
+		}
+	})
+
+	t.Run("keeps the tasks created in the time range", func(t *testing.T) {
+		vy := NewMockVeriYonetici()
+		asm := YeniAutoStateManager(vy)
+		now := time.Now()
+		vy.gorevler["old"] = &Gorev{ID: "old", Title: "Old", Status: constants.TaskStatusPending, CreatedAt: now.AddDate(0, 0, -2)}
+		vy.gorevler["new"] = &Gorev{ID: "new", Title: "New", Status: constants.TaskStatusPending, CreatedAt: now}
+
+		intent := intentWith("list")
+		start := now.AddDate(0, 0, -1)
+		intent.TimeRange = &TimeRange{Start: &start}
+		result, err := asm.executeAction(ctx, intent)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		tasks := result.([]*Gorev)
+		if len(tasks) != 1 || tasks[0].ID != "new" {
+			t.Errorf("expected the task of today only, got %v", tasks)
+		}
+	})
+}
+
+func TestAutoStateManager_CreateAndWriteThePriorityOfTheQuery(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("a created task gets the priority asked for", func(t *testing.T) {
+		vy := NewMockVeriYonetici()
+		asm := YeniAutoStateManager(vy)
+
+		intent := intentWith("create")
+		intent.Raw = "create task Fix login"
+		intent.Filters["oncelik"] = constants.PriorityHigh
+		result, err := asm.executeAction(ctx, intent)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if result != "Fix login" {
+			t.Errorf("expected the title of the new task, got %v", result)
+		}
+		if len(vy.gorevler) != 1 {
+			t.Fatalf("expected one task, got %d", len(vy.gorevler))
+		}
+		for _, task := range vy.gorevler {
+			if task.Priority != constants.PriorityHigh {
+				t.Errorf("expected the priority of the query, got %q", task.Priority)
+			}
+		}
+	})
+
+	t.Run("the status and the priority of the query are written to the tasks", func(t *testing.T) {
+		vy := NewMockVeriYonetici()
+		newReferencedTasks(vy)
+		asm := YeniAutoStateManager(vy)
+
+		intent := intentWith("update", "id:1", "id:3")
+		intent.Raw = "update task"
+		intent.Filters["durum"] = constants.TaskStatusInProgress
+		intent.Filters["oncelik"] = constants.PriorityLow
+		if _, err := asm.executeAction(ctx, intent); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		for _, id := range []string{"1", "3"} {
+			if vy.gorevler[id].Status != constants.TaskStatusInProgress || vy.gorevler[id].Priority != constants.PriorityLow {
+				t.Errorf("task %s: expected %s/%s, got %s/%s", id, constants.TaskStatusInProgress, constants.PriorityLow, vy.gorevler[id].Status, vy.gorevler[id].Priority)
+			}
+		}
+	})
 }

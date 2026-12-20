@@ -60,7 +60,6 @@ const (
 	ToolProjeOlustur            = "proje_olustur"
 	ToolProjeListele            = "proje_listele"
 	ToolProjeGorevleri          = "proje_gorevleri"
-	ToolProjeAktifYap           = "proje_aktif_yap"
 	ToolAktifProjeGoster        = "aktif_proje_goster"
 	ToolAktifProjeKaldir        = "aktif_proje_kaldir"
 	ToolTemplateListele         = "template_listele"

@@ -219,7 +219,7 @@ Migrate VS Code extension from MCP (stdio/markdown) to REST API (HTTP/JSON) for:
 
 ### Before (MCP)
 
-```
+```text
 VS Code Extension
   ↓ stdio
 MCPClient (spawn process)
@@ -231,7 +231,7 @@ TreeView Providers
 
 ### After (REST API)
 
-```
+```text
 VS Code Extension
   ↓ HTTP
 GorevApiClient (fetch)
@@ -318,7 +318,7 @@ TreeView Providers
 - [REST API Reference](../api/rest-api-reference.md)
 - [VS Code Migration Guide](vscode-api-migration.md)
 - [Web UI Development Guide](web-ui-development.md)
-- [MCP Tools Reference](../tr/mcp-araclari.md)
+- [MCP Tools Reference](../api/MCP_TOOLS_REFERENCE.md)
 
 ## 🤝 Contributors
 

@@ -3,7 +3,6 @@ package gorev
 import (
 	"context"
 	"fmt"
-	"os"
 	"testing"
 	"time"
 
@@ -41,7 +40,7 @@ func TestYeniVeriYonetici(t *testing.T) {
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
-			defer vy.Kapat()
+			t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
 		})
 	}
 }
@@ -51,7 +50,7 @@ func TestVeriYonetici_GorevKaydet(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
-	defer vy.Kapat()
+	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
 
 	// Create a test project for FK relationship testing
 	testProje, err := vy.ProjeOlustur(context.Background(), "Test Proje", "Test project for FK testing")
@@ -140,7 +139,7 @@ func TestVeriYonetici_GorevGetir(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
-	defer vy.Kapat()
+	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
 
 	// Insert test data
 	testGorev := &Gorev{
@@ -206,7 +205,7 @@ func TestVeriYonetici_GorevleriGetir(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
-	defer vy.Kapat()
+	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
 
 	// Insert test data
 	testGorevler := []*Gorev{
@@ -301,7 +300,7 @@ func TestVeriYonetici_GorevGuncelle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
-	defer vy.Kapat()
+	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
 
 	// Create a test project for FK relationship testing
 	testProje, err := vy.ProjeOlustur(context.Background(), "Test Proje", "Test project for FK testing")
@@ -400,7 +399,7 @@ func TestVeriYonetici_GorevSil(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
-	defer vy.Kapat()
+	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
 
 	// Insert test data
 	testGorev := &Gorev{
@@ -465,7 +464,7 @@ func TestVeriYonetici_ProjeKaydet(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
-	defer vy.Kapat()
+	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
 
 	testCases := []struct {
 		name    string
@@ -526,7 +525,7 @@ func TestVeriYonetici_ProjeGetir(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
-	defer vy.Kapat()
+	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
 
 	// Insert test data
 	testProje := &Proje{
@@ -590,7 +589,7 @@ func TestVeriYonetici_ProjeleriGetir(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
-	defer vy.Kapat()
+	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
 
 	// Insert test data
 	testProjeler := []*Proje{
@@ -645,7 +644,7 @@ func TestVeriYonetici_ProjeGorevleriGetir(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
-	defer vy.Kapat()
+	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
 
 	// Insert test projects
 	testProje := &Proje{
@@ -789,17 +788,7 @@ func TestVeriYonetici_Kapat(t *testing.T) {
 func TestVeriYonetici_ConcurrentAccess(t *testing.T) {
 	// Use a temporary file database for concurrent access testing
 	// as :memory: databases don't support true concurrency in SQLite
-	tempDB := fmt.Sprintf("/tmp/test_concurrent_%d.db", time.Now().UnixNano())
-	defer func() {
-		// Clean up temp file
-		os.Remove(tempDB)
-	}()
-
-	vy, err := YeniVeriYonetici(tempDB, "file://../../internal/veri/migrations")
-	if err != nil {
-		t.Fatalf("failed to create VeriYonetici: %v", err)
-	}
-	defer vy.Kapat()
+	vy := openFileVeriYonetici(t)
 
 	// Test concurrent writes
 	done := make(chan error, 10)
@@ -848,7 +837,7 @@ func TestVeriYonetici_SQLInjection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
-	defer vy.Kapat()
+	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
 
 	// Try SQL injection in various fields
 	maliciousGorev := &Gorev{
@@ -901,7 +890,7 @@ func TestVeriYonetici_NullHandling(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
-	defer vy.Kapat()
+	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
 
 	// Insert task without project (NULL proje_id)
 	gorevWithoutProject := &Gorev{
@@ -951,15 +940,10 @@ func TestVeriYonetici_NullHandling(t *testing.T) {
 	}
 }
 
-// Helper function to compare times (ignoring nanoseconds)
-func timesEqual(t1, t2 time.Time) bool {
-	return t1.Unix() == t2.Unix()
-}
-
 func TestVeriYonetici_Etiketleme(t *testing.T) {
 	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
 	require.NoError(t, err)
-	defer vy.Kapat()
+	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
 
 	// Görev oluştur
 	gorev := &Gorev{
@@ -1025,7 +1009,7 @@ func TestVeriYonetici_BulkDependencyCounts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
-	defer vy.Kapat()
+	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
 
 	// Create test tasks
 	tasks := []*Gorev{
@@ -1199,7 +1183,7 @@ func BenchmarkVeriYonetici_GorevKaydet(b *testing.B) {
 	if err != nil {
 		b.Fatalf("failed to create VeriYonetici: %v", err)
 	}
-	defer vy.Kapat()
+	b.Cleanup(func() { require.NoError(b, vy.Kapat()) })
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
@@ -1224,7 +1208,7 @@ func BenchmarkVeriYonetici_GorevleriGetir(b *testing.B) {
 	if err != nil {
 		b.Fatalf("failed to create VeriYonetici: %v", err)
 	}
-	defer vy.Kapat()
+	b.Cleanup(func() { require.NoError(b, vy.Kapat()) })
 
 	// Pre-populate with some tasks
 	for i := 0; i < 100; i++ {
@@ -1236,7 +1220,7 @@ func BenchmarkVeriYonetici_GorevleriGetir(b *testing.B) {
 			CreatedAt: time.Now(),
 			UpdatedAt: time.Now(),
 		}
-		vy.GorevKaydet(context.Background(), gorev)
+		require.NoError(b, vy.GorevKaydet(context.Background(), gorev))
 	}
 
 	b.ResetTimer()
@@ -1253,7 +1237,7 @@ func BenchmarkVeriYonetici_ProjeKaydet(b *testing.B) {
 	if err != nil {
 		b.Fatalf("failed to create VeriYonetici: %v", err)
 	}
-	defer vy.Kapat()
+	b.Cleanup(func() { require.NoError(b, vy.Kapat()) })
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
@@ -1276,7 +1260,7 @@ func BenchmarkVeriYonetici_GorevGuncelle(b *testing.B) {
 	if err != nil {
 		b.Fatalf("failed to create VeriYonetici: %v", err)
 	}
-	defer vy.Kapat()
+	b.Cleanup(func() { require.NoError(b, vy.Kapat()) })
 
 	// Create a task to update
 	gorev := &Gorev{
@@ -1309,9 +1293,9 @@ func BenchmarkVeriYonetici_GorevGuncelle(b *testing.B) {
 			b.Fatalf("failed to create task: %v", err)
 		}
 
-		// Then update it
+		// Then update it. The keys name the columns of the table
 		params := map[string]interface{}{
-			"durum": "devam_ediyor",
+			"status": "devam_ediyor",
 		}
 		err = vy.GorevGuncelle(context.Background(), taskID, params)
 		if err != nil {
@@ -1327,14 +1311,7 @@ func TestVeriYonetici_HighConcurrencyAccess(t *testing.T) {
 	}
 
 	// Use temporary file for true concurrency testing
-	tempDB := fmt.Sprintf("/tmp/test_high_concurrent_%d.db", time.Now().UnixNano())
-	defer os.Remove(tempDB)
-
-	vy, err := YeniVeriYonetici(tempDB, "file://../../internal/veri/migrations")
-	if err != nil {
-		t.Fatalf("failed to create VeriYonetici: %v", err)
-	}
-	defer vy.Kapat()
+	vy := openFileVeriYonetici(t)
 
 	// Test with high concurrency (100 goroutines)
 	concurrentOps := 100
@@ -1403,14 +1380,7 @@ func TestVeriYonetici_MixedOperationsConcurrency(t *testing.T) {
 	}
 
 	// Use temporary file for true concurrency testing
-	tempDB := fmt.Sprintf("/tmp/test_mixed_concurrent_%d.db", time.Now().UnixNano())
-	defer os.Remove(tempDB)
-
-	vy, err := YeniVeriYonetici(tempDB, "file://../../internal/veri/migrations")
-	if err != nil {
-		t.Fatalf("failed to create VeriYonetici: %v", err)
-	}
-	defer vy.Kapat()
+	vy := openFileVeriYonetici(t)
 
 	// Create some initial data
 	for i := 0; i < 20; i++ {
@@ -1420,7 +1390,7 @@ func TestVeriYonetici_MixedOperationsConcurrency(t *testing.T) {
 			CreatedAt: time.Now(),
 			UpdatedAt: time.Now(),
 		}
-		vy.ProjeKaydet(context.Background(), proje)
+		require.NoError(t, vy.ProjeKaydet(context.Background(), proje))
 	}
 
 	// Test concurrent mixed operations
@@ -1506,14 +1476,7 @@ func TestVeriYonetici_ConnectionPoolStress(t *testing.T) {
 	}
 
 	// Use temporary file for connection pool testing
-	tempDB := fmt.Sprintf("/tmp/test_pool_stress_%d.db", time.Now().UnixNano())
-	defer os.Remove(tempDB)
-
-	vy, err := YeniVeriYonetici(tempDB, "file://../../internal/veri/migrations")
-	if err != nil {
-		t.Fatalf("failed to create VeriYonetici: %v", err)
-	}
-	defer vy.Kapat()
+	vy := openFileVeriYonetici(t)
 
 	// Realistic connection pool test
 	// Reduced from 1000 to 20 goroutines for realistic SQLite concurrent write scenario
@@ -1602,14 +1565,7 @@ func TestVeriYonetici_LongRunningConcurrency(t *testing.T) {
 		t.Skip("Skipping long running concurrency test")
 	}
 
-	tempDB := fmt.Sprintf("/tmp/test_long_running_%d.db", time.Now().UnixNano())
-	defer os.Remove(tempDB)
-
-	vy, err := YeniVeriYonetici(tempDB, "file://../../internal/veri/migrations")
-	if err != nil {
-		t.Fatalf("failed to create VeriYonetici: %v", err)
-	}
-	defer vy.Kapat()
+	vy := openFileVeriYonetici(t)
 
 	// Run concurrent operations for 5 seconds
 	duration := 5 * time.Second

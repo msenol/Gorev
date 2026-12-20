@@ -67,9 +67,9 @@ Ensure all required fields are present:
 }
 ```
 
-### Create/Update .vscodeignore
+### Create/Update `.vscodeignore`
 
-```
+```gitignore
 .vscode/**
 .vscode-test/**
 src/**
@@ -121,7 +121,7 @@ vsce publish 0.3.0
 
 Your extension will be available at:
 
-```
+```text
 https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode
 ```
 
@@ -201,7 +201,7 @@ Before publishing, ensure:
 - [ ] package.json has all required fields
 - [ ] Icon is PNG format (128x128 or 256x256)
 - [ ] README is professional and complete
-- [ ] .vscodeignore excludes unnecessary files
+- [ ] `.vscodeignore` excludes unnecessary files
 - [ ] Extension tested locally
 - [ ] Version number updated
 - [ ] CHANGELOG.md updated

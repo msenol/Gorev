@@ -15,37 +15,28 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// setupBasicTestServer creates a test server with in-memory database
-func setupBasicTestServer(t *testing.T) (*APIServer, func()) {
-	// Initialize i18n
-	err := i18n.Initialize("en")
-	if err != nil {
-		// Already initialized, that's fine
-	}
+// newInMemoryTestServer creates a server on an in-memory database and closes the
+// database when the test ends. The database is handed out to tests that store data.
+func newInMemoryTestServer(t *testing.T) (*APIServer, *gorev.VeriYonetici) {
+	t.Helper()
+	require.NoError(t, i18n.Initialize())
 
-	// Create VeriYonetici with in-memory database
 	veriYonetici, err := gorev.YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
 	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, veriYonetici.Kapat()) })
 
-	// Create IsYonetici
-	isYonetici := gorev.YeniIsYonetici(veriYonetici)
+	return NewAPIServer("8080", gorev.YeniIsYonetici(veriYonetici)), veriYonetici
+}
 
-	// Create API server
-	server := NewAPIServer("8080", isYonetici)
-
-	cleanup := func() {
-		if veriYonetici != nil {
-			veriYonetici.Kapat()
-		}
-	}
-
-	return server, cleanup
+// setupBasicTestServer creates a test server with in-memory database
+func setupBasicTestServer(t *testing.T) *APIServer {
+	server, _ := newInMemoryTestServer(t)
+	return server
 }
 
 // TestAPIServerCreation tests basic server creation
 func TestAPIServerCreation(t *testing.T) {
-	server, cleanup := setupBasicTestServer(t)
-	defer cleanup()
+	server := setupBasicTestServer(t)
 
 	assert.NotNil(t, server)
 	assert.NotNil(t, server.app)
@@ -55,8 +46,7 @@ func TestAPIServerCreation(t *testing.T) {
 
 // TestHealthCheckAPI tests the health check endpoint
 func TestHealthCheckAPI(t *testing.T) {
-	server, cleanup := setupBasicTestServer(t)
-	defer cleanup()
+	server := setupBasicTestServer(t)
 
 	req := httptest.NewRequest("GET", "/api/v1/health", nil)
 	resp, err := server.app.Test(req)
@@ -75,8 +65,7 @@ func TestHealthCheckAPI(t *testing.T) {
 
 // TestProjectsEndpoint tests projects API
 func TestProjectsEndpoint(t *testing.T) {
-	server, cleanup := setupBasicTestServer(t)
-	defer cleanup()
+	server := setupBasicTestServer(t)
 
 	// List projects (should work)
 	t.Run("ListProjects", func(t *testing.T) {
@@ -107,8 +96,7 @@ func TestProjectsEndpoint(t *testing.T) {
 
 // TestTasksEndpoint tests tasks API
 func TestTasksEndpoint(t *testing.T) {
-	server, cleanup := setupBasicTestServer(t)
-	defer cleanup()
+	server := setupBasicTestServer(t)
 
 	// List tasks
 	t.Run("ListTasks", func(t *testing.T) {
@@ -122,8 +110,7 @@ func TestTasksEndpoint(t *testing.T) {
 
 // TestTemplatesEndpoint tests templates API
 func TestTemplatesEndpoint(t *testing.T) {
-	server, cleanup := setupBasicTestServer(t)
-	defer cleanup()
+	server := setupBasicTestServer(t)
 
 	req := httptest.NewRequest("GET", "/api/v1/templates", nil)
 	resp, err := server.app.Test(req)
@@ -134,8 +121,7 @@ func TestTemplatesEndpoint(t *testing.T) {
 
 // TestSummaryAPI tests summary endpoint
 func TestSummaryAPI(t *testing.T) {
-	server, cleanup := setupBasicTestServer(t)
-	defer cleanup()
+	server := setupBasicTestServer(t)
 
 	req := httptest.NewRequest("GET", "/api/v1/summary", nil)
 	resp, err := server.app.Test(req)
@@ -146,8 +132,7 @@ func TestSummaryAPI(t *testing.T) {
 
 // TestCORSSetup tests CORS headers
 func TestCORSSetup(t *testing.T) {
-	server, cleanup := setupBasicTestServer(t)
-	defer cleanup()
+	server := setupBasicTestServer(t)
 
 	req := httptest.NewRequest("GET", "/api/v1/health", nil)
 	req.Header.Set("Origin", "http://localhost:5001")
@@ -161,8 +146,7 @@ func TestCORSSetup(t *testing.T) {
 
 // TestServerGracefulShutdown tests shutdown
 func TestServerGracefulShutdown(t *testing.T) {
-	server, cleanup := setupBasicTestServer(t)
-	defer cleanup()
+	server := setupBasicTestServer(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -173,21 +157,9 @@ func TestServerGracefulShutdown(t *testing.T) {
 
 // TestServerApp tests App() method
 func TestServerApp(t *testing.T) {
-	server, cleanup := setupBasicTestServer(t)
-	defer cleanup()
+	server := setupBasicTestServer(t)
 
 	app := server.App()
 	assert.NotNil(t, app)
 	assert.Equal(t, server.app, app)
-}
-
-// TestSetHandlers tests SetHandlers method
-func TestSetHandlers(t *testing.T) {
-	server, cleanup := setupBasicTestServer(t)
-	defer cleanup()
-
-	mockHandlers := struct{}{}
-	server.SetHandlers(mockHandlers)
-
-	assert.NotNil(t, server.handlers)
 }

@@ -6,7 +6,9 @@
 
 ## 🎯 Overview
 
-Version 0.16.0 is a **major architectural milestone** that modernizes the Gorev VS Code extension by migrating from MCP protocol (stdio + markdown parsing) to REST API (HTTP + JSON). This release also includes the previously released Web UI and REST API server.
+Version 0.16.0 is a **major architectural milestone** that modernizes the Gorev VS Code extension by migrating from MCP
+protocol (stdio + markdown parsing) to REST API (HTTP + JSON). This release also includes the previously released Web UI
+and REST API server.
 
 **Key Achievements:**
 
@@ -200,7 +202,8 @@ Total new documentation: ~2,100 lines
 
 ## 🙏 Acknowledgments
 
-This release represents a significant architectural improvement that sets the foundation for future enhancements. The migration was completed with:
+This release represents a significant architectural improvement that sets the foundation for future enhancements. The
+migration was completed with:
 
 - **Zero Technical Debt**: No workarounds or quick fixes (Rule 15 compliance)
 - **Comprehensive Testing**: Production-ready quality assurance
@@ -239,11 +242,13 @@ cd gorev-mcpserver
 
 - **GitHub Issues**: https://github.com/msenol/gorev/issues
 - **Documentation**: https://github.com/msenol/gorev/tree/main/docs
-- **MCP Tools Reference**: docs/tr/mcp-araclari.md
+- **MCP Tools Reference**: `docs/tr/mcp-araclari.md`
 
 ## 🎉 Conclusion
 
-v0.16.0 is a **production-ready release** that modernizes the Gorev architecture while maintaining 100% backward compatibility. The migration from MCP to REST API improves performance, reliability, and developer experience without disrupting existing workflows.
+v0.16.0 is a **production-ready release** that modernizes the Gorev architecture while maintaining 100% backward
+compatibility. The migration from MCP to REST API improves performance, reliability, and developer experience without
+disrupting existing workflows.
 
 **Status**: ✅ **Ready for Release**
 **Quality**: Production-ready with comprehensive testing

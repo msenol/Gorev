@@ -15,9 +15,9 @@ import (
 // AIService manages AI operations across providers with graceful fallback
 // Implements Rule 15 compliance - never degrades existing functionality
 type AIService struct {
-	registry       *providers.Registry
-	promptManager  *PromptManager
-	logger         *slog.Logger
+	registry      *providers.Registry
+	promptManager *PromptManager
+	logger        *slog.Logger
 }
 
 // NewAIService creates a new AI service
@@ -111,7 +111,7 @@ func (s *AIService) GetConfig(ctx context.Context, projectID string) (*ProjectAI
 		ProjectID: projectID,
 		Provider:  info.Name,
 		// API key is not returned for security
-		Model:     "openai/gpt-4o-mini", // Would be retrieved from DB
+		Model: "openai/gpt-4o-mini", // Would be retrieved from DB
 	}, nil
 }
 
@@ -250,8 +250,8 @@ func (s *AIService) SemanticSearch(ctx context.Context, projectID, query string,
 	// TODO: Implement semantic search with embeddings
 	// For now, return empty result
 	return &SearchResult{
-		Total:   0,
-		Results: []SearchMatch{},
+		Total:    0,
+		Results:  []SearchMatch{},
 		Strategy: "semantic",
 	}, nil
 }
@@ -409,11 +409,11 @@ type SubtaskSuggestion struct {
 
 // ProjectAnalysisResult represents AI-powered project analytics
 type ProjectAnalysisResult struct {
-	CriticalPath   []string `json:"critical_path"`
-	RiskLevel      string   `json:"risk_level"`
-	RiskFactors    []string `json:"risk_factors"`
+	CriticalPath    []string `json:"critical_path"`
+	RiskLevel       string   `json:"risk_level"`
+	RiskFactors     []string `json:"risk_factors"`
 	Recommendations []string `json:"recommendations"`
-	Bottlenecks    []string `json:"bottlenecks"`
+	Bottlenecks     []string `json:"bottlenecks"`
 }
 
 // Errors

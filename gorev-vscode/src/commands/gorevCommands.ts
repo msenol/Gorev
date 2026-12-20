@@ -37,7 +37,7 @@ export function registerGorevCommands(
       try {
         await providers.gorevTreeProvider.refresh();
       } catch (error) {
-        vscode.window.showErrorMessage(t('error.refreshTasks') + `: ${error}`);
+        vscode.window.showErrorMessage(t('error.refreshTasks', String(error)));
       }
     })
   );
@@ -47,13 +47,9 @@ export function registerGorevCommands(
     vscode.commands.registerCommand(COMMANDS.SHOW_TASK_DETAIL, async (item: GorevTreeItem) => {
       try {
         // Use the new TaskDetailPanel
-        await TaskDetailPanel.createOrShow(
-          apiClient,
-          item.task,
-          context.extensionUri
-        );
+        await TaskDetailPanel.createOrShow(apiClient, item.task, context.extensionUri);
       } catch (error) {
-        vscode.window.showErrorMessage(t('error.showTaskDetail') + `: ${error}`);
+        vscode.window.showErrorMessage(t('error.showTaskDetail', String(error)));
       }
     })
   );
@@ -85,9 +81,9 @@ export function registerGorevCommands(
       } catch (error) {
         if (error instanceof ApiError) {
           Logger.error(`[UpdateTaskStatus] API Error ${error.statusCode}:`, error.apiError);
-          vscode.window.showErrorMessage(t('error.updateTaskStatus') + `: ${error.apiError}`);
+          vscode.window.showErrorMessage(t('error.updateTaskStatus', error.apiError));
         } else {
-          vscode.window.showErrorMessage(t('error.updateTaskStatus') + `: ${error}`);
+          vscode.window.showErrorMessage(t('error.updateTaskStatus', String(error)));
         }
       }
     })
@@ -113,9 +109,9 @@ export function registerGorevCommands(
       } catch (error) {
         if (error instanceof ApiError) {
           Logger.error(`[DeleteTask] API Error ${error.statusCode}:`, error.apiError);
-          vscode.window.showErrorMessage(t('error.deleteTask') + `: ${error.apiError}`);
+          vscode.window.showErrorMessage(t('error.deleteTask', error.apiError));
         } else {
-          vscode.window.showErrorMessage(t('error.deleteTask') + `: ${error}`);
+          vscode.window.showErrorMessage(t('error.deleteTask', String(error)));
         }
       }
     })
@@ -168,9 +164,9 @@ export function registerGorevCommands(
       } catch (error) {
         if (error instanceof ApiError) {
           Logger.error(`[CreateSubtask] API Error ${error.statusCode}:`, error.apiError);
-          vscode.window.showErrorMessage(t('error.createSubtask') + `: ${error.apiError}`);
+          vscode.window.showErrorMessage(t('error.createSubtask', error.apiError));
         } else {
-          vscode.window.showErrorMessage(t('error.createSubtask') + `: ${error}`);
+          vscode.window.showErrorMessage(t('error.createSubtask', String(error)));
         }
       }
     })
@@ -178,141 +174,151 @@ export function registerGorevCommands(
 
   // Change Parent
   context.subscriptions.push(
-    vscode.commands.registerCommand(COMMANDS.CHANGE_PARENT, async (item: GorevTreeItem | { task: Gorev }) => {
-      try {
-        // Support both GorevTreeItem (from tree view) and { task: Gorev } (from task detail panel)
-        const task = 'task' in item ? item.task : item;
-        
-        // Use REST API to get all tasks
-        const response = await apiClient.getTasks({
-          tum_projeler: true,
-        });
+    vscode.commands.registerCommand(
+      COMMANDS.CHANGE_PARENT,
+      async (item: GorevTreeItem | { task: Gorev }) => {
+        try {
+          // Support both GorevTreeItem (from tree view) and { task: Gorev } (from task detail panel)
+          const task = 'task' in item ? item.task : item;
 
-        if (!response.success || !response.data) {
-          throw new Error(t('error.fetchTasks'));
-        }
+          // Use REST API to get all tasks
+          const response = await apiClient.getTasks({
+            tum_projeler: true,
+          });
 
-        // Filter out current task and show only tasks from the same project
-        // (parent and child must be in the same project)
-        const availableTasks = response.data.filter(taskItem => 
-          taskItem.id !== task.id && 
-          taskItem.proje_id === task.proje_id
-        );
-
-        const parentChoice = await vscode.window.showQuickPick(
-          [
-            { label: t('parent.noParent'), value: null },
-            ...availableTasks.map(taskItem => ({ label: taskItem.baslik, value: taskItem.id }))
-          ],
-          {
-            placeHolder: t('input.selectParentTask'),
+          if (!response.success || !response.data) {
+            throw new Error(t('error.fetchTasks'));
           }
-        );
 
-        if (!parentChoice) return;
+          // Filter out current task and show only tasks from the same project
+          // (parent and child must be in the same project)
+          const availableTasks = response.data.filter(
+            (taskItem) => taskItem.id !== task.id && taskItem.proje_id === task.proje_id
+          );
 
-        // Use REST API to change parent
-        await apiClient.changeParent(task.id, parentChoice.value || '');
+          const parentChoice = await vscode.window.showQuickPick(
+            [
+              { label: t('parent.noParent'), value: null },
+              ...availableTasks.map((taskItem) => ({ label: taskItem.baslik, value: taskItem.id })),
+            ],
+            {
+              placeHolder: t('input.selectParentTask'),
+            }
+          );
 
-        vscode.window.showInformationMessage(t('success.parentChanged'));
-        await providers.gorevTreeProvider.refresh();
-        
-        // Refresh task detail panel if open
-        await TaskDetailPanel.refreshIfOpen(task.id);
-      } catch (error) {
-        if (error instanceof ApiError) {
-          Logger.error(`[ChangeParent] API Error ${error.statusCode}:`, error.apiError);
-          vscode.window.showErrorMessage(t('error.changeParent') + `: ${error.apiError}`);
-        } else {
-          vscode.window.showErrorMessage(t('error.changeParent') + `: ${error}`);
+          if (!parentChoice) return;
+
+          // Use REST API to change parent
+          await apiClient.changeParent(task.id, parentChoice.value || '');
+
+          vscode.window.showInformationMessage(t('success.parentChanged'));
+          await providers.gorevTreeProvider.refresh();
+
+          // Refresh task detail panel if open
+          await TaskDetailPanel.refreshIfOpen(task.id);
+        } catch (error) {
+          if (error instanceof ApiError) {
+            Logger.error(`[ChangeParent] API Error ${error.statusCode}:`, error.apiError);
+            vscode.window.showErrorMessage(t('error.changeParent', error.apiError));
+          } else {
+            vscode.window.showErrorMessage(t('error.changeParent', String(error)));
+          }
         }
       }
-    })
+    )
   );
 
   // Remove Parent (make root task)
   context.subscriptions.push(
-    vscode.commands.registerCommand(COMMANDS.REMOVE_PARENT, async (item: GorevTreeItem | { task: Gorev }) => {
-      try {
-        // Support both GorevTreeItem (from tree view) and { task: Gorev } (from task detail panel)
-        const task = 'task' in item ? item.task : item;
-        
-        // Use REST API to remove parent (empty string makes it root)
-        await apiClient.changeParent(task.id, '');
+    vscode.commands.registerCommand(
+      COMMANDS.REMOVE_PARENT,
+      async (item: GorevTreeItem | { task: Gorev }) => {
+        try {
+          // Support both GorevTreeItem (from tree view) and { task: Gorev } (from task detail panel)
+          const task = 'task' in item ? item.task : item;
 
-        vscode.window.showInformationMessage(t('success.taskIsRootNow'));
-        await providers.gorevTreeProvider.refresh();
-        
-        // Refresh task detail panel if open
-        await TaskDetailPanel.refreshIfOpen(task.id);
-      } catch (error) {
-        if (error instanceof ApiError) {
-          Logger.error(`[RemoveParent] API Error ${error.statusCode}:`, error.apiError);
-          vscode.window.showErrorMessage(t('error.removeParent') + `: ${error.apiError}`);
-        } else {
-          vscode.window.showErrorMessage(t('error.removeParent') + `: ${error}`);
+          // Use REST API to remove parent (empty string makes it root)
+          await apiClient.changeParent(task.id, '');
+
+          vscode.window.showInformationMessage(t('success.taskIsRootNow'));
+          await providers.gorevTreeProvider.refresh();
+
+          // Refresh task detail panel if open
+          await TaskDetailPanel.refreshIfOpen(task.id);
+        } catch (error) {
+          if (error instanceof ApiError) {
+            Logger.error(`[RemoveParent] API Error ${error.statusCode}:`, error.apiError);
+            vscode.window.showErrorMessage(t('error.removeParent', error.apiError));
+          } else {
+            vscode.window.showErrorMessage(t('error.removeParent', String(error)));
+          }
         }
       }
-    })
+    )
   );
 
   // Add Dependency
   context.subscriptions.push(
-    vscode.commands.registerCommand(COMMANDS.ADD_DEPENDENCY, async (item: GorevTreeItem | { task: Gorev }) => {
-      try {
-        // Support both GorevTreeItem (from tree view) and { task: Gorev } (from task detail panel)
-        const task = 'task' in item ? item.task : item;
-        
-        // Use REST API to get all tasks
-        const response = await apiClient.getTasks({
-          tum_projeler: true,
-        });
+    vscode.commands.registerCommand(
+      COMMANDS.ADD_DEPENDENCY,
+      async (item: GorevTreeItem | { task: Gorev }) => {
+        try {
+          // Support both GorevTreeItem (from tree view) and { task: Gorev } (from task detail panel)
+          const task = 'task' in item ? item.task : item;
 
-        if (!response.success || !response.data) {
-          throw new Error(t('error.fetchTasks'));
-        }
+          // Use REST API to get all tasks
+          const response = await apiClient.getTasks({
+            tum_projeler: true,
+          });
 
-        // Filter out current task
-        const availableTasks = response.data.filter(t => t.id !== task.id);
-
-        if (availableTasks.length === 0) {
-          vscode.window.showInformationMessage(t('info.noTasksForDependency'));
-          return;
-        }
-
-        // Create quick pick items with status icons
-        const quickPickItems = availableTasks.map(taskItem => ({
-          label: `${taskItem.durum === 'tamamlandi' ? '✓' : taskItem.durum === 'devam_ediyor' ? '▶' : '○'} ${taskItem.baslik}`,
-          description: taskItem.durum === 'tamamlandi' ? t('status.completed') : taskItem.durum === 'devam_ediyor' ? t('status.inProgress') : t('status.pending'),
-          value: taskItem.id
-        }));
-
-        const selectedTask = await vscode.window.showQuickPick(
-          quickPickItems,
-          {
-            placeHolder: t('input.selectDependency', task.baslik),
+          if (!response.success || !response.data) {
+            throw new Error(t('error.fetchTasks'));
           }
-        );
 
-        if (!selectedTask) return;
+          // Filter out current task
+          const availableTasks = response.data.filter((t) => t.id !== task.id);
 
-        // Use REST API to add dependency
-        await apiClient.addDependency(task.id, {
-          kaynak_id: selectedTask.value,
-          baglanti_tipi: 'bagimli', // depends on
-        });
+          if (availableTasks.length === 0) {
+            vscode.window.showInformationMessage(t('info.noTasksForDependency'));
+            return;
+          }
 
-        vscode.window.showInformationMessage(t('success.dependencyAdded'));
-        await providers.gorevTreeProvider.refresh();
-      } catch (error) {
-        if (error instanceof ApiError) {
-          Logger.error(`[AddDependency] API Error ${error.statusCode}:`, error.apiError);
-          vscode.window.showErrorMessage(t('error.addDependency') + `: ${error.apiError}`);
-        } else {
-          vscode.window.showErrorMessage(t('error.addDependency') + `: ${error}`);
+          // Create quick pick items with status icons
+          const quickPickItems = availableTasks.map((taskItem) => ({
+            label: `${taskItem.durum === 'tamamlandi' ? '✓' : taskItem.durum === 'devam_ediyor' ? '▶' : '○'} ${taskItem.baslik}`,
+            description:
+              taskItem.durum === 'tamamlandi'
+                ? t('status.completed')
+                : taskItem.durum === 'devam_ediyor'
+                  ? t('status.inProgress')
+                  : t('status.pending'),
+            value: taskItem.id,
+          }));
+
+          const selectedTask = await vscode.window.showQuickPick(quickPickItems, {
+            placeHolder: t('input.selectDependency', task.baslik),
+          });
+
+          if (!selectedTask) return;
+
+          // The task waits for the chosen one: the server makes the task of the
+          // route wait for `kaynak_id`
+          await apiClient.addDependency(task.id, {
+            kaynak_id: selectedTask.value,
+            baglanti_tipi: 'depends_on',
+          });
+
+          vscode.window.showInformationMessage(t('success.dependencyAdded'));
+          await providers.gorevTreeProvider.refresh();
+        } catch (error) {
+          if (error instanceof ApiError) {
+            Logger.error(`[AddDependency] API Error ${error.statusCode}:`, error.apiError);
+            vscode.window.showErrorMessage(t('error.addDependency', error.apiError));
+          } else {
+            vscode.window.showErrorMessage(t('error.addDependency', String(error)));
+          }
         }
       }
-    })
+    )
   );
-
 }

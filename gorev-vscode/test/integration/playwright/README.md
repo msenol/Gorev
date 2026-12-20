@@ -1,6 +1,7 @@
 # Playwright UI Testing Suite
 
-This directory contains comprehensive UI testing for the Gorev VS Code Extension using Playwright. These tests verify actual UI functionality, not just extension loading.
+This directory contains comprehensive UI testing for the Gorev VS Code Extension using Playwright. These tests verify
+actual UI functionality, not just extension loading.
 
 ## Overview
 
@@ -21,25 +22,33 @@ npm install
 npx playwright install chromium
 ```
 
+The `test:workflow` and `test:e2e` suites run against the real server: `gorev serve`
+serves both the REST API and the embedded Web UI on http://localhost:5082. The API
+integration and VS Code extension suites only need the mock server.
+
 ## Test Structure
 
-```
+```text
 test/integration/playwright/
 ├── README.md                 # This file
 ├── mock-server.ts            # Mock API server for testing
-├── api-integration.spec.ts   # API endpoint tests
-├── task-workflow.spec.ts     # UI workflow tests
-└── playwright.config.ts      # Playwright configuration
+├── api-integration.spec.ts   # API endpoint tests against the mock server
+├── vscode-extension.spec.ts  # API usage of the extension against the mock server
+├── task-workflow.spec.ts     # Web UI workflows against the real server
+├── e2e/                      # API and Web UI tests against the real server
+└── page-objects/             # Page objects of the Web UI
 ```
 
 ## Running Tests
 
 ### All Tests
+
 ```bash
 npm run test:ui
 ```
 
 ### Specific Test Suites
+
 ```bash
 # API integration tests only
 npm run test:api
@@ -49,6 +58,7 @@ npm run test:workflow
 ```
 
 ### Debug Modes
+
 ```bash
 # Run with browser visible (headed mode)
 npm run test:ui:headed
@@ -58,6 +68,7 @@ npm run test:ui:debug
 ```
 
 ### Individual Test Files
+
 ```bash
 npx playwright test api-integration.spec.ts
 npx playwright test task-workflow.spec.ts
@@ -68,6 +79,7 @@ npx playwright test task-workflow.spec.ts
 ### 1. API Integration Tests
 
 These tests verify the REST API endpoints work correctly:
+
 - ✅ Health check endpoint
 - ✅ Task CRUD operations (Create, Read, Update, Delete)
 - ✅ Subtask operations
@@ -83,6 +95,7 @@ These tests verify the REST API endpoints work correctly:
 ### 2. Task Workflow Tests
 
 These tests simulate real user interactions:
+
 - ✅ Load tasks from API and display in tree view
 - ✅ Filter tasks by project
 - ✅ Create new task from template
@@ -91,7 +104,7 @@ These tests simulate real user interactions:
 - ✅ Display subtasks hierarchy
 - ✅ Delete task
 - ✅ Search tasks by title
-- ✅ Refresh task list
+- ✅ Load tasks created outside the page on reload
 - ✅ Task priority display
 - ✅ Task statistics in sidebar
 
@@ -101,7 +114,7 @@ These tests simulate real user interactions:
 
 The `mock-server.ts` provides a lightweight Express.js server that mimics the Gorev API:
 
-- **Port**: 5083 (configurable)
+- **Port**: assigned automatically, so that suites can run in parallel
 - **Endpoints**: All major API endpoints
 - **Test Data**: Pre-populated with sample tasks and projects
 - **In-Memory Storage**: Changes are lost on server restart
@@ -110,6 +123,7 @@ The `mock-server.ts` provides a lightweight Express.js server that mimics the Go
 ### Mock Data
 
 The server includes:
+
 - 1 test project
 - 3 tasks (1 completed, 1 in progress, 1 pending)
 - 1 subtask
@@ -123,7 +137,7 @@ The server includes:
 import { test, expect } from '@playwright/test';
 
 test('should display task title', async ({ page }) => {
-  await page.goto('http://localhost:5001');
+  await page.goto('http://localhost:5082');
   await expect(page.locator('text=Task Title')).toBeVisible();
 });
 ```
@@ -134,17 +148,14 @@ test('should display task title', async ({ page }) => {
 import { test, expect } from '@playwright/test';
 
 test('should create new task', async ({ page }) => {
-  const response = await page.request.post('http://localhost:5083/api/v1/tasks/from-template', {
+  const response = await page.request.post('http://localhost:5082/api/v1/tasks/from-template', {
     data: {
-      template_id: 'bug-report',
-      values: {
-        title: 'Test Bug',
-        description: 'Test description'
-      }
+      template_id: '<id of a template>',
+      values: { /* a value for every required field of the template */ }
     }
   });
 
-  expect(response.status()).toBe(200);
+  expect(response.status()).toBe(201);
   const data = await response.json();
   expect(data.success).toBe(true);
 });
@@ -156,11 +167,11 @@ test('should create new task', async ({ page }) => {
 import { test, expect } from '@playwright/test';
 
 test('should edit task', async ({ page }) => {
-  await page.goto('http://localhost:5001');
+  await page.goto('http://localhost:5082');
 
-  // Right-click on task
+  // Open the menu of a task
   const taskItem = page.locator('[data-testid="task-item"]').first();
-  await taskItem.click({ button: 'right' });
+  await taskItem.getByTestId('task-menu-button').click();
 
   // Click edit
   await page.locator('[data-testid="menu-item-edit"]').click();
@@ -186,7 +197,7 @@ To make tests more resilient, use `data-testid` attributes in the Web UI:
 <button data-testid="create-task-button">Create Task</button>
 <div data-testid="task-item">
   <span data-testid="task-title">Task Title</span>
-  <span data-testid="status-badge">pending</span>
+  <span data-testid="priority-badge">Orta</span>
 </div>
 
 <!-- Avoid -->
@@ -201,7 +212,8 @@ To make tests more resilient, use `data-testid` attributes in the Web UI:
 ### playwright.config.ts
 
 Key settings:
-- **baseURL**: http://localhost:5001 (Web UI dev server)
+
+- **baseURL**: http://localhost:5082 (the Gorev server, which serves the REST API and the embedded Web UI)
 - **retries**: 2 (on CI)
 - **workers**: Parallel test execution
 - **reporters**: HTML, JSON, JUnit
@@ -214,13 +226,14 @@ Key settings:
 # CI mode (disable parallel tests, more retries)
 CI=true npm run test:ui
 
-# Custom port for mock server
-MOCK_PORT=5083 npm run test:api
+# Point the real-server suites at another server
+API_URL=http://localhost:5083 npm run test:e2e
 ```
 
 ## Continuous Integration
 
 Tests are designed to run in CI:
+
 - Headless browser mode
 - Automatic retries on failure
 - Screenshot/video on failure
@@ -245,17 +258,21 @@ Example GitHub Actions step:
 ## Debugging
 
 ### Using Playwright Inspector
+
 ```bash
 npm run test:ui:debug
 ```
 
 ### Using Browser Developer Tools
+
 ```bash
 npm run test:ui:headed
 ```
+
 Then right-click and "Inspect" in the Chromium window.
 
 ### Check Test Output
+
 ```bash
 # View HTML report
 open playwright-report/index.html
@@ -265,14 +282,16 @@ cat test-results/results.json
 ```
 
 ### Screenshot on Failure
+
 Screenshots are automatically saved to `test-results/` when tests fail.
 
 ### Video on Failure
+
 Videos are automatically recorded and saved to `test-results/` when tests fail.
 
 ## Best Practices
 
-1. **Use data-testid attributes** for reliable element selection
+1. **Use `data-testid` attributes** for reliable element selection
 2. **Test user workflows**, not just individual components
 3. **Mock external dependencies** (API, database)
 4. **Clean up test data** in `afterEach` or `afterAll` hooks
@@ -284,6 +303,7 @@ Videos are automatically recorded and saved to `test-results/` when tests fail.
 ## Common Patterns
 
 ### Waiting for Elements
+
 ```typescript
 // Wait for element to be visible
 await expect(page.locator('[data-testid="task-list"]')).toBeVisible({ timeout: 10000 });
@@ -293,6 +313,7 @@ await expect(page.locator('[data-testid="task-count"]')).toContainText('3');
 ```
 
 ### Handling Dialogs
+
 ```typescript
 // Handle browser dialog (confirm, alert, prompt)
 page.on('dialog', dialog => dialog.accept());
@@ -305,6 +326,7 @@ page.on('dialog', dialog => {
 ```
 
 ### Mocking API Responses
+
 ```typescript
 // Intercept and mock API calls
 await page.route('**/api/v1/tasks', route => {
@@ -315,14 +337,16 @@ await page.route('**/api/v1/tasks', route => {
 ```
 
 ### Testing with MockServer
+
 ```typescript
 import MockServer from './mock-server';
 
 let mockServer: MockServer;
 
 test.beforeAll(async () => {
-  mockServer = new MockServer(5083);
+  mockServer = new MockServer(); // The port is assigned automatically
   await mockServer.start();
+  const port = mockServer.getPort();
 });
 
 test.afterAll(async () => {
@@ -332,27 +356,30 @@ test.afterAll(async () => {
 
 ## Limitations
 
-1. **VS Code Extension**: These tests focus on the Web UI. For VS Code extension UI testing, use `@vscode/test-electron` (already in the project).
+1. **VS Code Extension**: These tests focus on the Web UI. For VS Code extension UI testing, use `@vscode/test-electron`
+   (already in the project).
 2. **Browser Support**: Tests run on Chromium, Firefox, and WebKit. Some features may need browser-specific handling.
 3. **Real-time Updates**: Mock server doesn't support WebSocket connections. Test real-time features with actual Gorev server.
 
 ## Troubleshooting
 
 ### Port Already in Use
-```bash
-# Kill process on port 5001
-lsof -ti:5001 | xargs kill
 
-# Or use different port
-PORT=5002 npm run test:serve
+The real-server suites expect the Gorev server on port 5082. Either free the port
+for `gorev serve`, or point the suites at a server on another port:
+
+```bash
+API_URL=http://localhost:5083 npm run test:e2e
 ```
 
 ### Playwright Browser Not Installed
+
 ```bash
 npx playwright install chromium
 ```
 
 ### Tests Timing Out
+
 ```typescript
 // Increase timeout for slow operations
 test('slow test', async ({ page }) => {
@@ -362,6 +389,7 @@ test('slow test', async ({ page }) => {
 ```
 
 ### Element Not Found
+
 ```typescript
 // Wait for element before interacting
 await page.waitForSelector('[data-testid="task-item"]');
@@ -378,6 +406,7 @@ await page.click('[data-testid="task-item"]');
 ## Contributing
 
 When adding new tests:
+
 1. Follow the naming convention: `{feature}.spec.ts`
 2. Use descriptive test names that explain what is being tested
 3. Group related tests with `test.describe()`
@@ -393,6 +422,7 @@ When adding new tests:
 - **Error Scenarios**: 80%+ coverage
 
 Current status:
+
 - ✅ API Integration: 20 tests
 - ✅ Task Workflows: 12 tests
 - 🔄 Total Coverage: 32 tests (growing)

@@ -25,16 +25,3 @@ export interface Timestamp {
   olusturma_tarihi: string;
   guncelleme_tarihi: string;
 }
-
-export interface MCPError {
-  code: number;
-  message: string;
-  data?: unknown;
-}
-
-export interface MCPToolResult {
-  content: string;
-  isError: boolean;
-}
-
-export type BaglantiTip = 'engelliyor' | 'iliskili' | 'depends_on';

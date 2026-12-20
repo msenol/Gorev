@@ -720,9 +720,9 @@ async with stdio_client(server_params) as (read, write):
 ## See Also
 
 - [API Integration Guide](../api/integration-examples.md) - Complete API reference
-- [MCP Tools Reference](../MCP_TOOLS_REFERENCE.md) - All 24 MCP tools
+- [MCP Tools Reference](../api/MCP_TOOLS_REFERENCE.md) - All 24 MCP tools
 - [Architecture Diagrams](../architecture/sequence-diagrams.md) - System flow diagrams
-- [CLI Reference](../cli-reference.md) - Command-line usage
+- [CLI Reference](../api/reference.md#cli-commands) - Command-line usage
 
 ---
 

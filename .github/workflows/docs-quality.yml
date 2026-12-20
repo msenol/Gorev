@@ -9,18 +9,21 @@ on:
       - '.markdownlint.json'
       - 'cspell.json'
       - 'package.json'
+      - 'package-lock.json'
+  # Every pull request, whichever branch it is opened against: a pull request can be
+  # stacked on another one
   pull_request:
-    branches: [ main, develop ]
     paths:
       - 'docs/**'
       - '*.md'
       - '.markdownlint.json'
       - 'cspell.json'
       - 'package.json'
+      - 'package-lock.json'
   workflow_dispatch:
 
 env:
-  NODE_VERSION: '18'
+  NODE_VERSION: '22'
 
 jobs:
   lint-markdown:
@@ -78,7 +81,7 @@ jobs:
         # Only check critical external links to avoid rate limiting
         echo "Checking critical external links..."
         npx markdown-link-check README.md --config .github/link-check-config.json || true
-        npx markdown-link-check docs/tr/README.md --config .github/link-check-config.json || true
+        npx markdown-link-check docs/README.md --config .github/link-check-config.json || true
 
   spell-check:
     name: Spell Check
@@ -127,15 +130,16 @@ jobs:
         CHANGELOG_VERSION=""
 
         if [ -f "gorev-mcpserver/Makefile" ]; then
-          MAKEFILE_VERSION=$(grep "^VERSION" gorev-mcpserver/Makefile | cut -d'=' -f2 | tr -d ' ' | tr -d 'v')
+          # The Makefile has CRLF line endings: its carriage return goes with the spaces
+          MAKEFILE_VERSION=$(grep "^VERSION" gorev-mcpserver/Makefile | cut -d'=' -f2 | tr -d ' \rv')
         fi
 
         if [ -f "gorev-npm/package.json" ]; then
-          PACKAGE_JSON_VERSION=$(grep '"version"' gorev-npm/package.json | cut -d'"' -f4)
+          PACKAGE_JSON_VERSION=$(grep -m1 '"version"' gorev-npm/package.json | cut -d'"' -f4)
         fi
 
         if [ -f "server.json" ]; then
-          SERVER_JSON_VERSION=$(grep '"version"' server.json | cut -d'"' -f4)
+          SERVER_JSON_VERSION=$(grep -m1 '"version"' server.json | cut -d'"' -f4)
         fi
 
         if [ -f "CHANGELOG.md" ]; then
@@ -187,9 +191,9 @@ jobs:
           "README.md"
           "CHANGELOG.md"
           "LICENSE"
-          "docs/tr/kurulum.md"
-          "docs/tr/kullanim.md"
-          "docs/tr/mcp-araclari.md"
+          "docs/guides/getting-started/installation.md"
+          "docs/guides/user/usage.md"
+          "docs/api/MCP_TOOLS_REFERENCE.md"
           "docs/api/api-referans.md"
           "docs/development/gelistirme.md"
           ".markdownlint.json"
@@ -294,17 +298,3 @@ jobs:
         path: quality-report.md
         retention-days: 30
 
-    - name: Comment on PR (if applicable)
-      if: github.event_name == 'pull_request'
-      uses: actions/github-script@v7
-      with:
-        script: |
-          const fs = require('fs');
-          const report = fs.readFileSync('quality-report.md', 'utf8');
-
-          github.rest.issues.createComment({
-            issue_number: context.issue.number,
-            owner: context.repo.owner,
-            repo: context.repo.repo,
-            body: report
-          });

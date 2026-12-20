@@ -71,7 +71,7 @@ go test ./...
 #### GoLand/IntelliJ
 
 - Go Modules support: Enable
-- GOROOT: System Go installation
+- `GOROOT`: System Go installation
 - Run gofmt on save: Enable
 
 ## Project Structure
@@ -445,70 +445,70 @@ func TestXXX(t *testing.T) {
 
 1. **Define the tool schema** in `internal/mcp/tool_registry.go`:
 
-```go
-{
-    Name: "gorev_my_new_tool",
-    Description: "My new tool description",
-    InputSchema: map[string]interface{}{
-        "type": "object",
-        "properties": map[string]interface{}{
-            "param1": map[string]interface{}{
-                "type":        "string",
-                "description": "Parameter description",
-            },
-        },
-        "required": []interface{}{"param1"},
-    },
-}
-```
+   ```go
+   {
+       Name: "gorev_my_new_tool",
+       Description: "My new tool description",
+       InputSchema: map[string]interface{}{
+           "type": "object",
+           "properties": map[string]interface{}{
+               "param1": map[string]interface{}{
+                   "type":        "string",
+                   "description": "Parameter description",
+               },
+           },
+           "required": []interface{}{"param1"},
+       },
+   }
+   ```
 
 2. **Implement the handler** in `internal/mcp/handlers.go`:
 
-```go
-func (h *MCPHandlers) MyNewTool(args map[string]interface{}) (*mcp.CallToolResult, error) {
-    // 1. Extract and validate parameters
-    param1, ok := args["param1"].(string)
-    if !ok || param1 == "" {
-        return mcp.NewToolResultError("param1 gerekli"), nil
-    }
+   ```go
+   func (h *MCPHandlers) MyNewTool(args map[string]interface{}) (*mcp.CallToolResult, error) {
+       // 1. Extract and validate parameters
+       param1, ok := args["param1"].(string)
+       if !ok || param1 == "" {
+           return mcp.NewToolResultError("param1 gerekli"), nil
+       }
 
-    // 2. Call business logic
-    result, err := h.isYonetici.DoSomething(param1)
-    if err != nil {
-        return mcp.NewToolResultError(fmt.Sprintf("Hata: %v", err)), nil
-    }
+       // 2. Call business logic
+       result, err := h.isYonetici.DoSomething(param1)
+       if err != nil {
+           return mcp.NewToolResultError(fmt.Sprintf("Hata: %v", err)), nil
+       }
 
-    // 3. Format response
-    output := fmt.Sprintf("✓ İşlem başarılı: %s", result)
-    return mcp.NewToolResultText(output), nil
-}
-```
+       // 3. Format response
+       output := fmt.Sprintf("✓ İşlem başarılı: %s", result)
+       return mcp.NewToolResultText(output), nil
+   }
+   ```
 
 3. **Add tests** in `internal/mcp/handlers_test.go`:
 
-```go
-func TestMyNewTool(t *testing.T) {
-    handlers := setupTestHandlers(t)
+   ```go
+   func TestMyNewTool(t *testing.T) {
+       handlers := setupTestHandlers(t)
 
-    args := map[string]interface{}{
-        "param1": "test-value",
-    }
+       args := map[string]interface{}{
+           "param1": "test-value",
+       }
 
-    result, err := handlers.MyNewTool(args)
-    require.NoError(t, err)
-    require.Contains(t, result.Content[0].Text, "başarılı")
-}
-```
+       result, err := handlers.MyNewTool(args)
+       require.NoError(t, err)
+       require.Contains(t, result.Content[0].Text, "başarılı")
+   }
+   ```
 
-4. **Update documentation** in `docs/tr/mcp-araclari.md` and `docs/api/MCP_TOOLS_REFERENCE.md`
+4. **Update documentation** in `docs/api/MCP_TOOLS_REFERENCE.md`
 
 5. **Run tests and verify**:
 
-```bash
-make test
-make build
-./gorev serve --test
-```
+   ```bash
+   make test
+   make build
+   ./gorev serve --test
+   ```
 
 ### Scenario 2: Fixing a Bug
 
@@ -516,59 +516,59 @@ make build
 
 1. **Reproduce the bug**:
 
-```bash
-# Create a failing test first
-func TestGorevDurumGuncelle(t *testing.T) {
-    // Setup
-    handlers := setupTestHandlers(t)
-    gorev := createTestGorev(t, handlers)
+   ```bash
+   # Create a failing test first
+   func TestGorevDurumGuncelle(t *testing.T) {
+       // Setup
+       handlers := setupTestHandlers(t)
+       gorev := createTestGorev(t, handlers)
 
-    // Execute
-    args := map[string]interface{}{
-        "id": gorev.ID,
-        "durum": "tamamlandi",
-    }
-    result, err := handlers.GorevGuncelle(args)
+       // Execute
+       args := map[string]interface{}{
+           "id": gorev.ID,
+           "durum": "tamamlandi",
+       }
+       result, err := handlers.GorevGuncelle(args)
 
-    // Verify
-    require.NoError(t, err)
-    updated := getGorev(t, handlers, gorev.ID)
-    assert.Equal(t, "tamamlandi", updated.Durum)
-}
-```
+       // Verify
+       require.NoError(t, err)
+       updated := getGorev(t, handlers, gorev.ID)
+       assert.Equal(t, "tamamlandi", updated.Durum)
+   }
+   ```
 
 2. **Identify root cause**:
 
-```bash
-# Run with debug logging
-./gorev serve --debug
+   ```bash
+   # Run with debug logging
+   ./gorev serve --debug
 
-# Or add debug prints
-log.Printf("DEBUG: Updating task %d to status %s", id, durum)
-```
+   # Or add debug prints
+   log.Printf("DEBUG: Updating task %d to status %s", id, durum)
+   ```
 
 3. **Implement fix**:
 
-```go
-func (v *veriYonetici) GorevGuncelle(id int, durum string) error {
-    // BEFORE (wrong):
-    // _, err := v.db.Exec("UPDATE gorevler SET durum = ?", durum)
+   ```go
+   func (v *veriYonetici) GorevGuncelle(id int, durum string) error {
+       // BEFORE (wrong):
+       // _, err := v.db.Exec("UPDATE gorevler SET durum = ?", durum)
 
-    // AFTER (correct):
-    _, err := v.db.Exec(
-        "UPDATE gorevler SET durum = ?, guncelleme_tarih = CURRENT_TIMESTAMP WHERE id = ?",
-        durum, id,
-    )
-    return err
-}
-```
+       // AFTER (correct):
+       _, err := v.db.Exec(
+           "UPDATE gorevler SET durum = ?, guncelleme_tarih = CURRENT_TIMESTAMP WHERE id = ?",
+           durum, id,
+       )
+       return err
+   }
+   ```
 
 4. **Verify fix**:
 
-```bash
-make test
-# All tests should pass now
-```
+   ```bash
+   make test
+   # All tests should pass now
+   ```
 
 5. **Document the fix** in CHANGELOG.md
 
@@ -578,50 +578,53 @@ make test
 
 1. **Create migration file**:
 
-```bash
-# File: migrations/000011_add_task_priority_level.up.sql
-ALTER TABLE gorevler ADD COLUMN priority_level INTEGER DEFAULT 0;
-CREATE INDEX idx_gorevler_priority_level ON gorevler(priority_level);
-```
+   ```bash
+   # File: gorev-mcpserver/internal/veri/migrations/000011_add_task_priority_level.up.sql
+   ALTER TABLE gorevler ADD COLUMN priority_level INTEGER DEFAULT 0;
+   CREATE INDEX idx_gorevler_priority_level ON gorevler(priority_level);
+   ```
 
-```bash
-# File: migrations/000011_add_task_priority_level.down.sql
-DROP INDEX IF EXISTS idx_gorevler_priority_level;
-ALTER TABLE gorevler DROP COLUMN priority_level;
-```
+   ```bash
+   # File: gorev-mcpserver/internal/veri/migrations/000011_add_task_priority_level.down.sql
+   DROP INDEX IF EXISTS idx_gorevler_priority_level;
+   ALTER TABLE gorevler DROP COLUMN priority_level;
+   ```
+
+   This directory is the only copy of the migrations. `internal/veri/embed.go` embeds it into the server and its tests,
+   so nothing else needs to be updated for a new migration.
 
 2. **Update data model** in `internal/gorev/modeller.go`:
 
-```go
-type Gorev struct {
-    // ... existing fields
-    PriorityLevel int `json:"priority_level,omitempty"`
-}
-```
+   ```go
+   type Gorev struct {
+       // ... existing fields
+       PriorityLevel int `json:"priority_level,omitempty"`
+   }
+   ```
 
 3. **Update data access layer** in `internal/gorev/veri_yonetici.go`:
 
-```go
-func (v *veriYonetici) GorevOlustur(gorev *Gorev) (*Gorev, error) {
-    result, err := v.db.Exec(`
-        INSERT INTO gorevler (baslik, aciklama, priority_level)
-        VALUES (?, ?, ?)
-    `, gorev.Baslik, gorev.Aciklama, gorev.PriorityLevel)
-    // ...
-}
-```
+   ```go
+   func (v *veriYonetici) GorevOlustur(gorev *Gorev) (*Gorev, error) {
+       result, err := v.db.Exec(`
+           INSERT INTO gorevler (baslik, aciklama, priority_level)
+           VALUES (?, ?, ?)
+       `, gorev.Baslik, gorev.Aciklama, gorev.PriorityLevel)
+       // ...
+   }
+   ```
 
 4. **Test migration**:
 
-```bash
-# Test up migration
-make build
-./gorev serve --test
+   ```bash
+   # Test up migration
+   make build
+   ./gorev serve --test
 
-# Test down migration
-./gorev migrate down
-./gorev migrate up
-```
+   # Test down migration
+   ./gorev migrate down
+   ./gorev migrate up
+   ```
 
 5. **Update documentation and examples**
 
@@ -741,6 +744,10 @@ git commit -m "feat: add my feature"
 # 6. Push and create PR
 git push origin feature/my-feature
 ```
+
+`make lint` has to pass without a finding. A `//nolint` comment or a disabled check hides a
+problem instead of fixing it. `.golangci.yml` removes the output caps of golangci-lint, so
+the list it prints is complete: with the default caps it showed 100 of 673 findings.
 
 ### Testing Workflow
 

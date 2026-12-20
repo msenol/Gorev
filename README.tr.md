@@ -4,15 +4,17 @@
 
 > ⚠️ **UYARI: AKTİF GELİŞTİRME** ⚠️
 >
-> Bu proje şu anda **aktif geliştirme** altındadır. Sık sık breaking changes, API değişiklikleri ve özellik güncellemeleri olabilir. Üretim ortamlarında dikkatli kullanın.
+> Bu proje şu anda **aktif geliştirme** altındadır. Sık sık breaking changes, API değişiklikleri ve özellik
+> güncellemeleri olabilir. Üretim ortamlarında dikkatli kullanın.
 >
-> **Last Updated:** November 27, 2025 | **Version:** v0.17.0
+> **Last Updated:** December 17, 2026 | **Version:** v0.18.0
 
-[🇺🇸 English](README.en.md) | [🇹🇷 Türkçe](README.md)
+[🇺🇸 English](README.md) | [🇹🇷 Türkçe](README.tr.md)
 
-> 🎉 **YENİ v0.17.0**: MCP araç parametre dönüşümü düzeltmeleri + %100 test başarısı! [Yeniliklere Bak](#-v0163-yenilikleri)
-
-> ⚠️ **BREAKING CHANGE (v0.10.0)**: `gorev_olustur` tool artık kullanılmıyor! Template kullanımı zorunlu hale getirildi. [Detaylar](#breaking-change-template-zorunluluğu)
+> 🎉 **YENİ v0.17.0**: MCP araç parametre dönüşümü düzeltmeleri + %100 test başarısı! [Yeniliklere Bak](#-v0170-yenilikleri)
+>
+> ⚠️ **BREAKING CHANGE (v0.10.0)**: `gorev_olustur` tool artık kullanılmıyor! Template kullanımı zorunlu hale getirildi.
+> [Detaylar](#-breaking-change-template-zorunluluğu)
 
 ![Go Version](https://img.shields.io/badge/Go-1.23+-00ADD8?style=flat-square&logo=go)
 ![MCP](https://img.shields.io/badge/MCP-Compatible-4A154B?style=flat-square&logo=anthropic)
@@ -20,25 +22,34 @@
 ![Test Coverage](https://img.shields.io/badge/Coverage-71%25-yellow?style=flat-square)
 ![Platform](https://img.shields.io/badge/Platform-Linux%20|%20macOS%20|%20Windows-blue?style=flat-square)
 
-**Modern task management system with Turkish support, designed for MCP-compatible AI assistants (Claude, VS Code, Windsurf, Cursor)**
+**Modern task management system with Turkish support, designed for MCP-compatible AI assistants (Claude, VS Code,
+ Windsurf, Cursor)**
 
-[Özellikler](#-özellikler) • [Kurulum](#-kurulum) • [Kullanım](#-kullanım) • [Dokümantasyon](#-dokümantasyon) • [Katkıda Bulunma](#-katkıda-bulunma)
+[Özellikler](#-özellikler) • [Kurulum](#-kurulum) • [Kullanım](#-kullanım) • [Dokümantasyon](#-dokümantasyon) •
+[Katkıda Bulunma](#katkıda-bulunma)
 
 </div>
 
 ## 🌍 English Summary
 
-**Gorev** is a powerful **Model Context Protocol (MCP)** server written in Go that provides task management capabilities to AI assistants (Claude, VS Code, Windsurf, Cursor). It features unlimited subtask hierarchy, dependency management, tagging system, and templates for structured task creation.
+**Gorev** is a powerful **Model Context Protocol (MCP)** server written in Go that provides task management capabilities
+ to AI assistants (Claude, VS Code, Windsurf, Cursor). It features unlimited subtask hierarchy, dependency management,
+ tagging system, and templates for structured task creation.
 
-**Key Features**: Natural language task creation, project organization, due date tracking, AI context management, enhanced NLP processing, advanced search & filtering with FTS5, 24 optimized MCP tools (unified from 45), and optional VS Code extension with rich visual interface.
+**Key Features**: Natural language task creation, project organization, due date tracking, AI context management,
+ enhanced NLP processing, advanced search & filtering with FTS5, 27 MCP tools (11 core, 7 unified,
+ 4 file watcher and 5 special), and optional VS Code extension with rich visual interface.
 
-**Quick Start**: [Installation Guide](README.en.md#-installation) | [VS Code Extension](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode)
+**Quick Start**: [Installation Guide](README.md#-installation) | [VS Code Extension](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode)
 
 ---
 
 ## 🎯 Gorev Nedir
 
-Gorev, **Model Context Protocol (MCP)** standardını kullanarak MCP uyumlu tüm AI editörler (Claude Desktop, VS Code, Windsurf, Cursor, Zed vb.) ile doğal dilde iletişim kurabilen, Go dilinde yazılmış güçlü bir görev yönetim sunucusudur. Proje yönetimi, görev takibi ve organizasyon ihtiyaçlarınızı AI asistanlarının yetenekleriyle birleştirerek verimliliğinizi artırır.
+Gorev, **Model Context Protocol (MCP)** standardını kullanarak MCP uyumlu tüm AI editörler (Claude Desktop, VS Code,
+Windsurf, Cursor, Zed vb.) ile doğal dilde iletişim kurabilen, Go dilinde yazılmış güçlü bir görev yönetim sunucusudur.
+Proje yönetimi, görev takibi ve organizasyon ihtiyaçlarınızı AI asistanlarının yetenekleriyle birleştirerek
+verimliliğinizi artırır.
 
 ### 🏗️ Üç Modüllü Yapı
 
@@ -49,7 +60,9 @@ Gorev, **Model Context Protocol (MCP)** standardını kullanarak MCP uyumlu tüm
 2. **gorev-vscode** - VS Code extension'ı (opsiyonel görsel arayüz)
 3. **gorev-web** - React + TypeScript kaynak kodu (development)
 
-MCP protokolü sayesinde server'a herhangi bir MCP uyumlu editörden bağlanabilirsiniz. Web arayüzü `npx @mehmetsenol/gorev-mcp-server serve` komutuyla otomatik olarak http://localhost:5082 adresinde hazır olur. VS Code extension'ı ise IDE içinde zengin görsel deneyim sunar.
+MCP protokolü sayesinde server'a herhangi bir MCP uyumlu editörden bağlanabilirsiniz. Web arayüzü
+`npx @mehmetsenol/gorev-mcp-server serve` komutuyla otomatik olarak http://localhost:5082 adresinde hazır olur. VS Code
+extension'ı ise IDE içinde zengin görsel deneyim sunar.
 
 ### 🔌 Daemon Mimarisi (v0.16.0+)
 
@@ -223,7 +236,8 @@ Detaylı teknik özellikler için [Daemon Mimari Dokümantasyonu](docs/architect
 
 ### 🚀 NPM ile Kolay Kurulum (Önerilen!)
 
-> ⚠️ **Windows Kullanıcıları**: NPM kullanımı için Node.js kurulumu gereklidir. [Node.js indirin](https://nodejs.org/) ve yükledikten sonra sistemi yeniden başlatın.
+> ⚠️ **Windows Kullanıcıları**: NPM kullanımı için Node.js kurulumu gereklidir. [Node.js indirin](https://nodejs.org/)
+> ve yükledikten sonra sistemi yeniden başlatın.
 
 #### Global Kurulum
 
@@ -316,7 +330,7 @@ Eğer `ENOENT: spawn npx` hatası alıyorsanız:
    ```
 
 2. **Node.js kurulumunu yapın:**
-   - [Node.js websitesinden](https://nodejs.org/) LTS sürümü indirin
+   - [Node.js web sitesinden](https://nodejs.org/) LTS sürümü indirin
    - Installer'ı çalıştırırken "Add to PATH" seçeneğini işaretleyin
    - Kurulum sonrası bilgisayarı yeniden başlatın
 
@@ -371,7 +385,8 @@ $env:VERSION="v0.15.4"; irm https://raw.githubusercontent.com/msenol/Gorev/main/
 ```powershell
 # PowerShell (Admin olarak çalıştırın)
 New-Item -ItemType Directory -Force -Path "C:\Program Files\gorev"
-Invoke-WebRequest -Uri "https://github.com/msenol/gorev/releases/latest/download/gorev-windows-amd64.exe" -OutFile "C:\Program Files\gorev\gorev.exe"
+Invoke-WebRequest -Uri "https://github.com/msenol/gorev/releases/latest/download/gorev-windows-amd64.exe" `
+  -OutFile "C:\Program Files\gorev\gorev.exe"
 [Environment]::SetEnvironmentVariable("Path", $env:Path + ";C:\Program Files\gorev", [EnvironmentVariableTarget]::Machine)
 
 # GOREV_ROOT ayarla
@@ -544,7 +559,7 @@ Cursor'da MCP entegrasyonu için:
 
 ### AI Asistan ile Örnek Komutlar (v0.14.0 Enhanced NLP)
 
-```
+```text
 "Yeni bir görev oluştur: API dokümantasyonu yazılacak yarın deadline ile"
 "Bu hafta için yüksek öncelikli görevleri göster"
 "Bug etiketli açık görevleri listele"
@@ -620,12 +635,13 @@ Detaylı dokümantasyon için [docs/](docs/) klasörüne bakın:
 - 💻 [Katkı Kılavuzu](CONTRIBUTING.md) - Nasıl katkıda bulunulur
 - 🗺️ [Yol Haritası](ROADMAP.md) - Geliştirme planları
 - 📚 [Geliştirme Geçmişi](docs/development/TASKS.md) - Proje geçmişi
-- 🚀 **[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode)** - Extension'ı indir
+- 🚀 **[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode)** -
+  Extension'ı indir
 
 ### AI Assistant Documentation
 
 - 🤖 [CLAUDE.md](CLAUDE.md) - Turkish AI assistant guidance
-- 🌍 [CLAUDE.en.md](CLAUDE.en.md) - English AI assistant guidance
+- 🌍 [AGENTS.md](AGENTS.md) - English AI assistant guidance
 - 📋 [MCP Tools Reference](docs/api/MCP_TOOLS_REFERENCE.md) - Detailed MCP tool documentation
 - 📚 [Development History](docs/development/TASKS.md) - Complete project history
 
@@ -633,7 +649,7 @@ Detaylı dokümantasyon için [docs/](docs/) klasörüne bakın:
 
 ### Proje Yapısı
 
-```
+```text
 gorev/
 ├── gorev-mcpserver/        # MCP Server (Go)
 │   ├── cmd/gorev/         # CLI ve server entry point
@@ -652,7 +668,7 @@ gorev/
 
 ### Bileşen Etkileşimi
 
-```
+```text
 ┌───────────────┐     ┌───────────────┐     ┌────────────────┐
 │ Claude/Cursor │     │   VS Code     │     │ VS Code + Gorev│
 │               │     │ + MCP Plugin  │     │   Extension    │
@@ -676,7 +692,7 @@ gorev/
 
 - Go 1.23+
 - Make (opsiyonel)
-- golangci-lint (kod kalitesi için)
+- `golangci-lint` (kod kalitesi için)
 
 ### Komutlar
 

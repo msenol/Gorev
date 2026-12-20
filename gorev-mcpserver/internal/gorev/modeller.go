@@ -1,6 +1,10 @@
 package gorev
 
-import "time"
+import (
+	"time"
+
+	"github.com/msenol/gorev/internal/constants"
+)
 
 // Gorev temel görev yapısı (task structure)
 type Gorev struct {
@@ -65,7 +69,9 @@ type Ozet struct {
 	LowPriorityTasks    int `json:"low_priority_tasks"`
 }
 
-// Baglanti görevler arası bağlantı (connection between tasks)
+// Baglanti is a link between two tasks. The source task is done first and the target
+// task waits for it, unless the type of the link is a relation, which only says that
+// the two tasks have to do with each other
 type Baglanti struct {
 	ID             string `json:"id"`
 	SourceID       string `json:"source_id"`
@@ -73,7 +79,22 @@ type Baglanti struct {
 	ConnectionType string `json:"connection_type"`
 }
 
-// GorevTemplate görev oluşturma şablonu (task creation template)
+// BekletirMi says whether the link holds its target back: every link but a relation does
+func (b *Baglanti) BekletirMi() bool {
+	return !constants.IsRelationDependency(b.ConnectionType)
+}
+
+// DigerTarafi returns the task of the link that is not the given one. The given task
+// has to be at one end of the link
+func (b *Baglanti) DigerTarafi(gorevID string) string {
+	if b.SourceID == gorevID {
+		return b.TargetID
+	}
+	return b.SourceID
+}
+
+// GorevTemplate görev oluşturma şablonu (task creation template). Its Fields and
+// SampleValues are never nil: a template without them has an empty list and an empty map.
 type GorevTemplate struct {
 	ID                  string            `json:"id"`
 	Name                string            `json:"name"`
@@ -110,16 +131,8 @@ type GorevHiyerarsi struct {
 	ProgressPercentage float64  `json:"progress_percentage"`
 }
 
-// Note: AIInteraction, AIContext, and FilterProfile structs are defined in their respective manager files
-// to avoid circular dependencies and maintain clear ownership
-
-// SearchHistory arama geçmişi (search history)
-type SearchHistory struct {
-	ID        string    `json:"id"`
-	Query     string    `json:"query"`
-	Results   int       `json:"results"`
-	Timestamp time.Time `json:"timestamp"`
-}
+// Note: AIInteraction and AIContext are defined in ai_context_yonetici.go, where
+// their tables are read and written
 
 // FileWatch dosya izleme kaydı (file watch record)
 type FileWatch struct {

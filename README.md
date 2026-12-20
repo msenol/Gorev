@@ -4,13 +4,14 @@
 
 > ⚠️ **WARNING: HEAVY DEVELOPMENT** ⚠️
 >
-> This project is currently under **active development**. Breaking changes, API modifications, and feature updates may occur frequently. Use with caution in production environments.
+> This project is currently under **active development**. Breaking changes, API modifications, and feature updates may
+> occur frequently. Use with caution in production environments.
 >
-> **Last Updated:** November 28, 2025 | **Version:** v0.17.0
+> **Last Updated:** December 17, 2026 | **Version:** v0.18.0
 
 [🇺🇸 English](README.md) | [🇹🇷 Türkçe](README.tr.md)
 
-> 🎉 **NEW in v0.17.0**: MCP tool parameter transformation fixes + 100% test success! [See What's New](#-whats-new-in-v0163)
+> 🎉 **NEW in v0.17.0**: MCP tool parameter transformation fixes + 100% test success! [See What's New](#-whats-new-in-v0170)
 
 ![Go Version](https://img.shields.io/badge/Go-1.23+-00ADD8?style=flat-square&logo=go)
 ![MCP](https://img.shields.io/badge/MCP-Compatible-4A154B?style=flat-square&logo=anthropic)
@@ -18,15 +19,18 @@
 ![Test Coverage](https://img.shields.io/badge/Coverage-75%25-yellow?style=flat-square)
 ![Platform](https://img.shields.io/badge/Platform-Linux%20|%20macOS%20|%20Windows-blue?style=flat-square)
 
-**Modern task management system with Turkish support, designed for MCP-compatible AI assistants (Claude, VS Code, Windsurf, Cursor)**
+**Modern task management system with Turkish support, designed for MCP-compatible AI assistants (Claude, VS Code,
+ Windsurf, Cursor)**
 
-[Features](#-features) • [Installation](#-installation) • [Usage](#-usage) • [Documentation](#-documentation) • [Contributing](#-contributing)
+[Features](#-features) • [Installation](#-installation) • [Usage](#-usage) • [Documentation](#-documentation) • [Contributing](CONTRIBUTING.md)
 
 </div>
 
 ## 🎯 What is Gorev
 
-Gorev is a powerful **Model Context Protocol (MCP)** server written in Go that provides task management capabilities to all MCP-compatible AI editors (Claude Desktop, VS Code, Windsurf, Cursor, Zed, etc.). It combines project management, task tracking, and organization needs with the power of AI assistants to boost your productivity.
+Gorev is a powerful **Model Context Protocol (MCP)** server written in Go that provides task management capabilities to
+all MCP-compatible AI editors (Claude Desktop, VS Code, Windsurf, Cursor, Zed, etc.). It combines project management,
+task tracking, and organization needs with the power of AI assistants to boost your productivity.
 
 ### 🏗️ Three-Module Architecture
 
@@ -37,7 +41,9 @@ Gorev is a powerful **Model Context Protocol (MCP)** server written in Go that p
 2. **gorev-vscode** - VS Code extension (optional visual interface)
 3. **gorev-web** - React + TypeScript source code (development)
 
-Thanks to the MCP protocol, you can connect to the server from any MCP-compatible editor. The **daemon automatically starts** on first MCP connection, and the Web UI becomes available at http://localhost:5082. The VS Code extension provides a rich IDE-integrated experience with automatic daemon management.
+Thanks to the MCP protocol, you can connect to the server from any MCP-compatible editor. The **daemon automatically
+starts** on first MCP connection, and the Web UI becomes available at http://localhost:5082. The VS Code extension
+provides a rich IDE-integrated experience with automatic daemon management.
 
 ### 🔌 Daemon Architecture (v0.16.0+)
 
@@ -80,7 +86,7 @@ graph TB
 
         subgraph "Protocol Layers"
             MCP[MCP Proxy<br/>stdio]
-            REST[REST API<br/>Fiber - 23 endpoints]
+            REST[REST API<br/>Fiber - 37 endpoints]
             WS[WebSocket<br/>Real-time events]
         end
 
@@ -120,7 +126,7 @@ graph TB
 **Architecture Components:**
 
 - **Lock File**: `~/.gorev-daemon/.lock` contains PID, port, version, and daemon URL
-- **REST API Server**: 23 endpoints for VS Code extension (Fiber framework)
+- **REST API Server**: 37 endpoints for the VS Code extension and the Web UI (Fiber framework)
 - **MCP Proxy**: Forwards stdio MCP protocol requests to internal handlers
 - **WebSocket Server**: Real-time event broadcasting for task updates
 - **Workspace Manager**: Multi-workspace support with SHA256-based IDs
@@ -289,7 +295,8 @@ See [Daemon Architecture Documentation](docs/architecture/daemon-architecture.md
 
 ### 🚀 NPM Quick Setup (Recommended!)
 
-> ⚠️ **Windows Users**: NPM requires Node.js installation. [Download Node.js](https://nodejs.org/) and restart your system after installation.
+> ⚠️ **Windows Users**: NPM requires Node.js installation. [Download Node.js](https://nodejs.org/) and restart your
+> system after installation.
 
 #### Global Installation
 
@@ -450,7 +457,7 @@ code --install-extension mehmetsenol.gorev-vscode
 
 ### AI Assistant Example Commands
 
-```
+```text
 "Create a new task: Write API documentation"
 "List urgent tasks"
 "Show tasks tagged with bug"
@@ -513,7 +520,8 @@ For detailed documentation, see the [docs/](docs/) folder:
 
 ### Reference
 
-- 🛠️ [MCP Tools Reference](docs/api/MCP_TOOLS_REFERENCE.md) - Complete reference for 24 optimized MCP tools (unified from 45)
+- 🛠️ [MCP Tools Reference](docs/api/MCP_TOOLS_REFERENCE.md) - Complete reference for the 27 MCP tools
+  (11 core, 7 unified, 4 file watcher and 5 special)
 - 🔧 [MCP Configuration Examples](docs/guides/mcp-config-examples.md) - IDE setup guides
 - 📖 [Usage Guide](docs/guides/user/usage.md) - Detailed usage examples
 - 🎨 [VS Code Extension](docs/guides/user/vscode-extension.md) - Extension documentation
@@ -527,7 +535,7 @@ For detailed documentation, see the [docs/](docs/) folder:
 
 ### AI Assistant Documentation
 
-- 🌍 [CLAUDE.en.md](CLAUDE.en.md) - English AI assistant guidance
+- 🌍 [AGENTS.md](AGENTS.md) - English AI assistant guidance
 - 🤖 [CLAUDE.md](CLAUDE.md) - Turkish AI assistant guidance
 - 📋 [MCP Tools Reference](docs/api/MCP_TOOLS_REFERENCE.md) - Detailed MCP tool documentation
 - 📚 [Development History](docs/development/TASKS.md) - Complete project history
@@ -536,7 +544,7 @@ For detailed documentation, see the [docs/](docs/) folder:
 
 ### Project Structure
 
-```
+```text
 gorev/
 ├── gorev-mcpserver/        # MCP Server (Go)
 │   ├── cmd/gorev/         # CLI and server entry point
@@ -559,7 +567,7 @@ gorev/
 
 - Go 1.23+
 - Make (optional)
-- golangci-lint (for code quality)
+- `golangci-lint` (for code quality)
 
 ### Commands
 
@@ -585,7 +593,7 @@ make docker-build
 
 ## 📊 Project Status
 
-- **Version**: v0.17.0 🚀
+- **Version**: v0.18.0 🚀
 - **Test Coverage**: 75%+ (Comprehensive test coverage with ongoing improvements)
 - **Go Version**: 1.23+
 - **MCP SDK**: mark3labs/mcp-go v0.6.0
@@ -606,19 +614,20 @@ This project is licensed under the [MIT License](LICENSE).
 
 ## 🚨 Breaking Change: Template Requirement
 
-**Starting from v0.10.0**, the `gorev_olustur` tool has been removed. All task creation must now use the template system for better structure and consistency.
+**Starting from v0.10.0**, the `gorev_olustur` tool has been removed. All task creation must now use the template system
+ for better structure and consistency.
 
 ### Migration Guide
 
 **Before (v0.9.x and earlier):**
 
-```
+```text
 Create a new task: Fix login bug
 ```
 
 **After (v0.10.0+):**
 
-```
+```text
 Use bug-report template to create: Fix login bug
 ```
 
@@ -630,7 +639,7 @@ Available templates:
 - `meeting` - Meeting planning and notes
 - `research` - Research and investigation tasks
 
-For more details, see [MCP Tools Documentation](docs/user-guide/mcp-tools.md#gorev_template_olustur).
+For more details, see [MCP Tools Documentation](docs/guides/user/mcp-tools.md).
 
 ---
 

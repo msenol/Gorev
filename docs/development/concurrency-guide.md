@@ -1,6 +1,7 @@
 # Concurrency Development Guide
 
-This guide provides practical guidance for developers working with concurrent programming patterns in the Gorev project. It covers established patterns, development workflows, and testing strategies specific to the Gorev codebase.
+This guide provides practical guidance for developers working with concurrent programming patterns in the Gorev project.
+It covers established patterns, development workflows, and testing strategies specific to the Gorev codebase.
 
 ## Table of Contents
 
@@ -646,7 +647,9 @@ The AI Context Manager thread-safety implementation exemplifies Rule 15 complian
 
 ## Conclusion
 
-Concurrent programming in Gorev follows established patterns that prioritize correctness, maintainability, and performance. The AI Context Manager implementation in v0.11.1 serves as the reference implementation for thread-safety patterns in the project.
+Concurrent programming in Gorev follows established patterns that prioritize correctness, maintainability, and
+performance. The AI Context Manager implementation in v0.11.1 serves as the reference implementation for thread-safety
+patterns in the project.
 
 Key principles:
 
@@ -656,4 +659,5 @@ Key principles:
 4. **Document concurrent behavior** clearly
 5. **Monitor performance** and optimize when necessary
 
-For specific questions about implementing concurrent features, refer to the `AIContextYonetici` implementation and this guide's patterns.
+For specific questions about implementing concurrent features, refer to the `AIContextYonetici` implementation and this
+guide's patterns.

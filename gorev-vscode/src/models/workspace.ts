@@ -35,12 +35,3 @@ export interface WorkspaceContext {
   workspacePath: string;
   workspaceName: string;
 }
-
-/**
- * Interface for workspace-aware operations
- */
-export interface WorkspaceAware {
-  getWorkspaceContext(): WorkspaceContext | undefined;
-  setWorkspaceContext(context: WorkspaceContext): void;
-  clearWorkspaceContext(): void;
-}

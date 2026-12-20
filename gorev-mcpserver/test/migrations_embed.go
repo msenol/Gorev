@@ -1,21 +1,13 @@
 package test
 
 import (
-	"embed"
 	"io/fs"
+
+	"github.com/msenol/gorev/internal/veri"
 )
 
-// Embed migrations directory into test binary
-// This ensures integration tests can always access migrations
-//
-//go:embed migrations
-var embeddedMigrations embed.FS
-
-// getEmbeddedMigrationsFS returns the embedded migrations filesystem
+// getEmbeddedMigrationsFS returns the migrations embedded in the test binary. This
+// ensures integration tests can always access migrations.
 func getEmbeddedMigrationsFS() (fs.FS, error) {
-	migrationsFS, err := fs.Sub(embeddedMigrations, "migrations")
-	if err != nil {
-		return nil, err
-	}
-	return migrationsFS, nil
+	return veri.MigrationsFS()
 }

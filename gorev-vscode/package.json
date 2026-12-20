@@ -2,7 +2,7 @@
   "name": "gorev-vscode",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "publisher": "mehmetsenol",
   "icon": "media/icon.png",
   "engines": {
@@ -438,14 +438,7 @@
         "gorev.performance.enableMonitoring": {
           "type": "boolean",
           "default": true,
-          "description": "Enable performance monitoring and metrics collection"
-        },
-        "gorev.performance.maxMetricsPerOperation": {
-          "type": "number",
-          "default": 100,
-          "minimum": 10,
-          "maximum": 1000,
-          "description": "Maximum number of metrics to keep per operation type"
+          "description": "Time the operations of the extension in the log and warn about the ones that take longer than a second"
         }
       }
     },
@@ -782,6 +775,41 @@
         "title": "%command.quickExport%",
         "category": "Gorev",
         "icon": "$(export)"
+      },
+      {
+        "command": "gorev.ai.showPanel",
+        "title": "Show AI Panel",
+        "category": "Gorev AI"
+      },
+      {
+        "command": "gorev.ai.togglePanel",
+        "title": "Toggle AI Panel",
+        "category": "Gorev AI"
+      },
+      {
+        "command": "gorev.ai.configure",
+        "title": "Configure AI",
+        "category": "Gorev AI"
+      },
+      {
+        "command": "gorev.ai.chat",
+        "title": "AI Chat",
+        "category": "Gorev AI"
+      },
+      {
+        "command": "gorev.ai.analyzeProject",
+        "title": "Analyze Project with AI",
+        "category": "Gorev AI"
+      },
+      {
+        "command": "gorev.ai.estimateTask",
+        "title": "Estimate Task Time",
+        "category": "Gorev AI"
+      },
+      {
+        "command": "gorev.mcp.call",
+        "title": "%command.mcpCall%",
+        "category": "Gorev"
       }
     ],
     "viewsContainers": {
@@ -1032,6 +1060,10 @@
         {
           "command": "gorev.debug.clearTestData",
           "when": "gorev.connected && debugMode"
+        },
+        {
+          "command": "gorev.mcp.call",
+          "when": "false"
         }
       ]
     },
@@ -1096,21 +1128,17 @@
     "vscode:prepublish": "npm run compile",
     "compile": "node_modules/typescript/bin/tsc -p ./",
     "watch": "node_modules/typescript/bin/tsc -watch -p ./",
-    "pretest": "npm run compile && npm run lint",
+    "format": "prettier --write .",
     "lint": "eslint src --ext ts",
-    "test": "node ./test/runTest.js",
-    "test-watch": "npm run compile && node ./test/runTest.js --watch",
-    "test-coverage": "node test-coverage.js",
-    "coverage": "node test-coverage.js",
+    "test": "npm run compile && npm run lint && node ./test/runTest.js",
     "test:ui": "playwright test",
     "test:ui:headed": "playwright test --headed",
     "test:ui:debug": "playwright test --debug",
-    "test:api": "SKIP_WEB_SERVER=true playwright test api-integration.spec.ts",
+    "test:api": "playwright test api-integration.spec.ts",
     "test:workflow": "playwright test task-workflow.spec.ts",
-    "test:e2e": "SKIP_WEB_SERVER=true playwright test e2e/",
-    "test:e2e:api": "SKIP_WEB_SERVER=true playwright test e2e/api-e2e.spec.ts",
+    "test:e2e": "playwright test e2e/",
+    "test:e2e:api": "playwright test e2e/api-e2e.spec.ts",
     "test:e2e:ui": "playwright test e2e/web-ui.spec.ts",
-    "test:serve": "http-server ../gorev-web/dist -p 5001 -c-1",
     "package": "vsce package",
     "publish": "vsce publish"
   },
@@ -1132,11 +1160,11 @@
     "express": "^5.1.0",
     "glob": "^10.3.10",
     "mocha": "^10.2.0",
+    "prettier": "^3.10.3",
     "sinon": "^17.0.1",
     "typescript": "^5.8.3"
   },
   "dependencies": {
-    "@types/axios": "^0.9.36",
     "@types/ws": "^8.18.1",
     "@vscode/l10n": "^0.0.18",
     "axios": "^1.12.2",

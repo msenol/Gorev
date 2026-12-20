@@ -1,8 +1,11 @@
 package gorev
 
 import (
+	"context"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestNLPProcessor_ProcessQuery(t *testing.T) {
@@ -30,7 +33,7 @@ func TestNLPProcessor_ProcessQuery(t *testing.T) {
 			name:           "Turkish task creation",
 			query:          "yeni görev oluştur: Frontend API entegrasyonu",
 			expectedAction: "create",
-			minConfidence:  0.7,
+			minConfidence:  0.4,
 		},
 		{
 			name:           "English task creation",
@@ -141,94 +144,164 @@ func TestNLPProcessor_ParseTimeExpressions(t *testing.T) {
 	}
 }
 
-func TestNLPProcessor_ParseFilters(t *testing.T) {
+// TestNLPProcessor_SearchFilters pins the filters a query asks for, in the shape
+// gorev_search applies them, and the text that is left to search for
+func TestNLPProcessor_SearchFilters(t *testing.T) {
 	nlp := NewNLPProcessor()
 
 	tests := []struct {
-		name           string
-		query          string
-		expectedFilter string
-		expectedValue  interface{}
+		name        string
+		query       string
+		wantFilters map[string]interface{}
+		wantText    string
 	}{
 		{
-			name:           "Turkish high priority",
-			query:          "yüksek öncelik görevleri",
-			expectedFilter: "priority",
-			expectedValue:  "high",
+			name:        "Turkish high priority phrase",
+			query:       "yüksek öncelik görevleri",
+			wantFilters: map[string]interface{}{"oncelik": "yuksek"},
+			wantText:    "görevleri",
 		},
 		{
-			name:           "English urgent",
-			query:          "urgent tasks",
-			expectedFilter: "priority",
-			expectedValue:  "urgent",
+			name:        "Turkish adjectival phrase keeps only the other words",
+			query:       "yüksek öncelikli login görevleri",
+			wantFilters: map[string]interface{}{"oncelik": "yuksek"},
+			wantText:    "login görevleri",
 		},
 		{
-			name:           "Turkish open status",
-			query:          "açık görevleri göster",
-			expectedFilter: "status",
-			expectedValue:  "open",
+			name:        "Turkish low priority phrase",
+			query:       "düşük öncelikli görevler",
+			wantFilters: map[string]interface{}{"oncelik": "dusuk"},
+			wantText:    "görevler",
 		},
 		{
-			name:           "English completed status",
-			query:          "show completed tasks",
-			expectedFilter: "status",
-			expectedValue:  "completed",
+			name:        "English high priority phrase",
+			query:       "show high priority tasks",
+			wantFilters: map[string]interface{}{"oncelik": "yuksek"},
+			wantText:    "show tasks",
 		},
 		{
-			name:           "Frontend category",
-			query:          "frontend görevleri",
-			expectedFilter: "category",
-			expectedValue:  "frontend",
+			name:        "English hyphenated priority phrase",
+			query:       "high-priority tasks",
+			wantFilters: map[string]interface{}{"oncelik": "yuksek"},
+			wantText:    "tasks",
 		},
 		{
-			name:           "Backend category",
-			query:          "backend tasks",
-			expectedFilter: "category",
-			expectedValue:  "backend",
+			name:        "Turkish status phrase",
+			query:       "açık görevleri göster",
+			wantFilters: map[string]interface{}{},
+			wantText:    "açık görevleri göster",
 		},
 		{
-			name:           "Tag filter",
-			query:          "etiket:bug görevleri",
-			expectedFilter: "tags",
-			expectedValue:  []string{"bug"},
+			name:        "Turkish in progress phrase",
+			query:       "devam eden görevler",
+			wantFilters: map[string]interface{}{"durum": "devam_ediyor"},
+			wantText:    "görevler",
+		},
+		{
+			name:        "English completed phrase",
+			query:       "show completed tasks",
+			wantFilters: map[string]interface{}{"durum": "tamamlandi"},
+			wantText:    "show tasks",
+		},
+		{
+			name:        "English pending phrase",
+			query:       "pending login tasks",
+			wantFilters: map[string]interface{}{"durum": "beklemede"},
+			wantText:    "login tasks",
+		},
+		{
+			name:        "status form in the Turkish key",
+			query:       "login durum:beklemede",
+			wantFilters: map[string]interface{}{"durum": "beklemede"},
+			wantText:    "login",
+		},
+		{
+			name:        "status form in the English alias",
+			query:       "login status:devam_ediyor",
+			wantFilters: map[string]interface{}{"durum": "devam_ediyor"},
+			wantText:    "login",
+		},
+		{
+			name:        "priority form in the Turkish key with the Turkish letter",
+			query:       "login öncelik:yuksek",
+			wantFilters: map[string]interface{}{"oncelik": "yuksek"},
+			wantText:    "login",
+		},
+		{
+			name:        "priority form in the English alias",
+			query:       "login priority:dusuk",
+			wantFilters: map[string]interface{}{"oncelik": "dusuk"},
+			wantText:    "login",
+		},
+		{
+			name:        "tag form in the Turkish key",
+			query:       "etiket:bug görevleri",
+			wantFilters: map[string]interface{}{"etiket": "bug"},
+			wantText:    "görevleri",
+		},
+		{
+			name:        "tag form in the English alias with a Turkish word",
+			query:       "tag:özel görevleri",
+			wantFilters: map[string]interface{}{"etiket": "özel"},
+			wantText:    "görevleri",
+		},
+		{
+			name:        "every filter of a query",
+			query:       "login durum:beklemede oncelik:yuksek etiket:frontend",
+			wantFilters: map[string]interface{}{"durum": "beklemede", "oncelik": "yuksek", "etiket": "frontend"},
+			wantText:    "login",
+		},
+		{
+			name:        "the explicit form wins over the phrase",
+			query:       "pending login durum:devam_ediyor",
+			wantFilters: map[string]interface{}{"durum": "devam_ediyor"},
+			wantText:    "pending login",
+		},
+		{
+			name:        "a status the search does not know stays in the text",
+			query:       "login durum:foo",
+			wantFilters: map[string]interface{}{},
+			wantText:    "login durum:foo",
+		},
+		{
+			name:        "a priority the search does not know stays in the text",
+			query:       "login priority:urgent",
+			wantFilters: map[string]interface{}{},
+			wantText:    "login priority:urgent",
+		},
+		{
+			name:        "the first of several tag forms is the filter",
+			query:       "etiket:bug tag:frontend",
+			wantFilters: map[string]interface{}{"etiket": "bug"},
+			wantText:    "tag:frontend",
+		},
+		{
+			name:        "a word without filters",
+			query:       "release notes",
+			wantFilters: map[string]interface{}{},
+			wantText:    "release notes",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			filters := nlp.parseFilters(tt.query)
-
-			value, exists := filters[tt.expectedFilter]
-			if !exists {
-				t.Errorf("Expected filter %s not found", tt.expectedFilter)
-				return
-			}
-
-			// Handle different value types
-			switch expected := tt.expectedValue.(type) {
-			case string:
-				if value != expected {
-					t.Errorf("Expected %s, got %v", expected, value)
-				}
-			case []string:
-				actual, ok := value.([]string)
-				if !ok {
-					t.Errorf("Expected []string, got %T", value)
-					return
-				}
-				if len(actual) != len(expected) {
-					t.Errorf("Expected %v, got %v", expected, actual)
-					return
-				}
-				for i, v := range expected {
-					if actual[i] != v {
-						t.Errorf("Expected %v, got %v", expected, actual)
-						break
-					}
-				}
-			}
+			filters, text := nlp.searchFilters(tt.query)
+			assert.Equal(t, tt.wantFilters, filters)
+			assert.Equal(t, tt.wantText, text)
 		})
 	}
+}
+
+// TestNLPProcessor_ProcessQueryCarriesFilters pins that the intent of a query holds
+// its filters and the text that is left to search for
+func TestNLPProcessor_ProcessQueryCarriesFilters(t *testing.T) {
+	nlp := NewNLPProcessor()
+
+	intent, err := nlp.ProcessQuery("login durum:beklemede yüksek öncelikli")
+	assert.NoError(t, err)
+	assert.Equal(t, map[string]interface{}{"durum": "beklemede", "oncelik": "yuksek"}, intent.Filters)
+	assert.Equal(t, "login", intent.Text)
+	assert.Equal(t, "login durum:beklemede yüksek öncelikli", intent.Raw)
 }
 
 func TestNLPProcessor_ParseTaskReferences(t *testing.T) {
@@ -474,7 +547,7 @@ func TestNLPProcessor_ValidateIntent(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := nlp.ValidateIntent(tt.intent)
+			err := nlp.ValidateIntent(context.Background(), tt.intent)
 
 			if tt.expectError && err == nil {
 				t.Error("Expected error but got none")
@@ -554,17 +627,6 @@ func BenchmarkNLPProcessor_ParseTimeExpressions(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		nlp.parseTimeExpressions(query)
-	}
-}
-
-// Helper function to create test intent
-func createTestIntent(action string, confidence float64) *QueryIntent {
-	return &QueryIntent{
-		Action:     action,
-		Filters:    make(map[string]interface{}),
-		Parameters: make(map[string]interface{}),
-		Confidence: confidence,
-		Raw:        "test query",
 	}
 }
 

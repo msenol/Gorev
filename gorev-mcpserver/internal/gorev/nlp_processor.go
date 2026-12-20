@@ -1,10 +1,12 @@
 package gorev
 
 import (
-	"encoding/json"
+	"context"
+	"errors"
 	"fmt"
 	"log"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -32,6 +34,8 @@ type QueryIntent struct {
 	TimeRange  *TimeRange             `json:"time_range,omitempty"`
 	Confidence float64                `json:"confidence"`
 	Raw        string                 `json:"raw"`
+	// Text is the query without the filter forms and phrases that became Filters
+	Text string `json:"text"`
 }
 
 // TimeRange represents a parsed time range
@@ -66,11 +70,9 @@ func (nlp *NLPProcessor) ProcessQuery(query string) (*QueryIntent, error) {
 		intent.Confidence += constants.ConfidenceWeightHigh
 	}
 
-	// Parse filters and tags
-	if filters := nlp.parseFilters(normalized); len(filters) > 0 {
-		for k, v := range filters {
-			intent.Filters[k] = v
-		}
+	// Parse the filters of the query; what is left of it is the text to search for
+	intent.Filters, intent.Text = nlp.searchFilters(normalized)
+	if len(intent.Filters) > 0 {
 		intent.Confidence += constants.ConfidenceWeightMedium
 	}
 
@@ -244,72 +246,97 @@ func (nlp *NLPProcessor) parseTimeExpressions(query string) *TimeRange {
 	return nil
 }
 
-// parseFilters extracts filtering criteria
-func (nlp *NLPProcessor) parseFilters(query string) map[string]interface{} {
-	filters := make(map[string]interface{})
+// searchFilterKeys names the key:value forms of the gorev_search filters that a query
+// carries: the key gorev_search knows and the English word a client writes instead
+var searchFilterKeys = map[string]string{
+	"durum":    "durum",
+	"status":   "durum",
+	"oncelik":  "oncelik",
+	"öncelik":  "oncelik",
+	"priority": "oncelik",
+	"etiket":   "etiket",
+	"tag":      "etiket",
+}
 
-	// Tag filters
-	tagRegex := regexp.MustCompile(`(?:etiket:|tag:)(\w+)`)
-	if matches := tagRegex.FindAllStringSubmatch(query, -1); len(matches) > 0 {
-		var tags []string
-		for _, match := range matches {
-			if len(match) > 1 {
-				tags = append(tags, match[1])
+// searchFilterExpression matches the key:value forms of searchFilterKeys in a query
+var searchFilterExpression = regexp.MustCompile(`(?:^|\s)(durum|status|oncelik|öncelik|priority|etiket|tag):([\p{L}\p{N}_]+)`)
+
+// searchFilterPhrases are the phrases of a query, in Turkish and in English, that ask
+// for one status or one priority, with the gorev_search filter and value each one is
+var searchFilterPhrases = []struct {
+	filter string
+	phrase string
+	value  string
+}{
+	{"oncelik", "yüksek öncelik", constants.PriorityHigh},
+	{"oncelik", "high priority", constants.PriorityHigh},
+	{"oncelik", "high-priority", constants.PriorityHigh},
+	{"oncelik", "orta öncelik", constants.PriorityMedium},
+	{"oncelik", "medium priority", constants.PriorityMedium},
+	{"oncelik", "düşük öncelik", constants.PriorityLow},
+	{"oncelik", "low priority", constants.PriorityLow},
+	{"oncelik", "low-priority", constants.PriorityLow},
+	{"durum", "bekleyen", constants.TaskStatusPending},
+	{"durum", "pending", constants.TaskStatusPending},
+	{"durum", "devam eden", constants.TaskStatusInProgress},
+	{"durum", "in progress", constants.TaskStatusInProgress},
+	{"durum", "in-progress", constants.TaskStatusInProgress},
+	{"durum", "tamamlanan", constants.TaskStatusCompleted},
+	{"durum", "completed", constants.TaskStatusCompleted},
+	{"durum", "iptal edilen", constants.TaskStatusCancelled},
+	{"durum", "cancelled", constants.TaskStatusCancelled},
+	{"durum", "canceled", constants.TaskStatusCancelled},
+}
+
+// searchFilterPhrase matches the phrases of searchFilterPhrases in a query, with the
+// Turkish suffix that turns them into an adjective (yüksek öncelikli görevler)
+var searchFilterPhrase = regexp.MustCompile(`(` + strings.Join(phrasePatterns(), "|") + `)(?:l[ıiuü])?`)
+
+// phrasePatterns lists the phrases of searchFilterPhrases for a regular expression
+func phrasePatterns() []string {
+	patterns := make([]string, 0, len(searchFilterPhrases))
+	for _, entry := range searchFilterPhrases {
+		patterns = append(patterns, regexp.QuoteMeta(entry.phrase))
+	}
+	return patterns
+}
+
+// searchFilters reads the filters of gorev_search that a query asks for, in the shape
+// the search applies them, and the text that is left of the query without them: the
+// key:value forms and the phrases that name one status or one priority. A status or a
+// priority counts only when the search knows it as one, and the first form of a
+// filter is the one applied; a form that does not count stays in the text
+func (nlp *NLPProcessor) searchFilters(query string) (map[string]interface{}, string) {
+	filters := make(map[string]interface{})
+	text := query
+
+	for _, match := range searchFilterExpression.FindAllStringSubmatch(query, -1) {
+		filter := searchFilterKeys[match[1]]
+		value := match[2]
+		// A tag is any word; a status and a priority are among the values of the search
+		if values := searchFilterSpecs[filter].values; values != nil && !slices.Contains(values, value) {
+			continue
+		}
+		if _, exists := filters[filter]; exists {
+			continue
+		}
+		filters[filter] = value
+		text = strings.Replace(text, match[0], " ", 1)
+	}
+
+	for _, match := range searchFilterPhrase.FindAllStringSubmatch(query, -1) {
+		for _, entry := range searchFilterPhrases {
+			if entry.phrase == match[1] {
+				if _, exists := filters[entry.filter]; !exists {
+					filters[entry.filter] = entry.value
+					text = strings.Replace(text, match[0], " ", 1)
+				}
+				break
 			}
 		}
-		if len(tags) > 0 {
-			filters["tags"] = tags
-		}
 	}
 
-	// Priority filters
-	priorityPatterns := map[string]string{
-		"yüksek öncelik": "high",
-		"high priority":  "high",
-		"acil":           "urgent",
-		"urgent":         "urgent",
-		"düşük öncelik":  "low",
-		"low priority":   "low",
-	}
-
-	for pattern, priority := range priorityPatterns {
-		if strings.Contains(query, pattern) {
-			filters["priority"] = priority
-			break
-		}
-	}
-
-	// Status filters
-	statusPatterns := map[string]string{
-		"açık":        "open",
-		"open":        "open",
-		"tamamlanan":  "completed",
-		"completed":   "completed",
-		"devam eden":  "in_progress",
-		"in progress": "in_progress",
-		"bekleyen":    "pending",
-		"pending":     "pending",
-	}
-
-	for pattern, status := range statusPatterns {
-		if strings.Contains(query, pattern) {
-			filters["status"] = status
-			break
-		}
-	}
-
-	// Category filters
-	if strings.Contains(query, "frontend") || strings.Contains(query, "ön yüz") {
-		filters["category"] = "frontend"
-	} else if strings.Contains(query, "backend") || strings.Contains(query, "arka plan") {
-		filters["category"] = "backend"
-	} else if strings.Contains(query, "bug") || strings.Contains(query, "hata") {
-		filters["category"] = "bug"
-	} else if strings.Contains(query, "feature") || strings.Contains(query, "özellik") {
-		filters["category"] = "feature"
-	}
-
-	return filters
+	return filters, strings.Join(strings.Fields(text), " ")
 }
 
 // parseTaskReferences extracts references to specific tasks
@@ -391,6 +418,7 @@ func (nlp *NLPProcessor) FormatResponse(action string, results interface{}, lang
 			"update_success":   "Görev güncellendi: %s",
 			"complete_success": "Görev tamamlandı: %s",
 			"delete_success":   "Görev silindi: %s",
+			"status_success":   "Görev: %s (%s)",
 			"error":            "İşlem sırasında hata oluştu: %s",
 		},
 		"en": {
@@ -400,6 +428,7 @@ func (nlp *NLPProcessor) FormatResponse(action string, results interface{}, lang
 			"update_success":   "Task updated: %s",
 			"complete_success": "Task completed: %s",
 			"delete_success":   "Task deleted: %s",
+			"status_success":   "Task: %s (%s)",
 			"error":            "Error occurred during operation: %s",
 		},
 	}
@@ -410,21 +439,12 @@ func (nlp *NLPProcessor) FormatResponse(action string, results interface{}, lang
 	}
 
 	switch action {
-	case "list":
-		if results == nil {
+	case "list", "search":
+		tasks, _ := results.([]*Gorev)
+		if len(tasks) == 0 {
 			return template["list_empty"]
 		}
-		// Assume results is a slice
-		if tasksJson, ok := results.([]byte); ok {
-			var tasks []interface{}
-			if err := json.Unmarshal(tasksJson, &tasks); err == nil {
-				if len(tasks) == 0 {
-					return template["list_empty"]
-				}
-				return fmt.Sprintf(template["list_found"], len(tasks))
-			}
-		}
-		return template["list_empty"]
+		return fmt.Sprintf(template["list_found"], len(tasks))
 
 	case "create":
 		if title, ok := results.(string); ok {
@@ -432,23 +452,21 @@ func (nlp *NLPProcessor) FormatResponse(action string, results interface{}, lang
 		}
 		return template["create_success"]
 
-	case "update":
-		if title, ok := results.(string); ok {
-			return fmt.Sprintf(template["update_success"], title)
+	case "update", "complete", "delete":
+		outcome, _ := results.(*taskActionOutcome)
+		lines := make([]string, 0, len(outcome.Tasks)+len(outcome.Unresolved))
+		for _, task := range outcome.Tasks {
+			lines = append(lines, fmt.Sprintf(template[action+"_success"], task.Title))
 		}
-		return template["update_success"]
+		return joinOutcome(lines, outcome)
 
-	case "complete":
-		if title, ok := results.(string); ok {
-			return fmt.Sprintf(template["complete_success"], title)
+	case "status":
+		outcome, _ := results.(*taskActionOutcome)
+		lines := make([]string, 0, len(outcome.Tasks)+len(outcome.Unresolved))
+		for _, task := range outcome.Tasks {
+			lines = append(lines, fmt.Sprintf(template["status_success"], task.Title, task.Status))
 		}
-		return template["complete_success"]
-
-	case "delete":
-		if title, ok := results.(string); ok {
-			return fmt.Sprintf(template["delete_success"], title)
-		}
-		return template["delete_success"]
+		return joinOutcome(lines, outcome)
 
 	default:
 		if err, ok := results.(error); ok {
@@ -458,14 +476,23 @@ func (nlp *NLPProcessor) FormatResponse(action string, results interface{}, lang
 	}
 }
 
+// joinOutcome adds one line per reference that named no task to the lines of an
+// action's outcome, so that nothing the query asked for goes unmentioned
+func joinOutcome(lines []string, outcome *taskActionOutcome) string {
+	for _, unresolved := range outcome.Unresolved {
+		lines = append(lines, unresolved.Reason)
+	}
+	return strings.Join(lines, "\n")
+}
+
 // ValidateIntent checks if the parsed intent is actionable
-func (nlp *NLPProcessor) ValidateIntent(intent *QueryIntent) error {
+func (nlp *NLPProcessor) ValidateIntent(ctx context.Context, intent *QueryIntent) error {
 	if intent.Confidence < constants.ConfidenceThreshold {
-		return fmt.Errorf(i18n.T("error.queryConfidenceTooLow", map[string]interface{}{"Confidence": fmt.Sprintf("%.2f", intent.Confidence), "Query": intent.Raw}))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.queryConfidenceTooLow", map[string]interface{}{"Confidence": fmt.Sprintf("%.2f", intent.Confidence), "Query": intent.Raw}))
 	}
 
 	if intent.Action == "" {
-		return fmt.Errorf(i18n.T("error.noActionIdentified", map[string]interface{}{"Query": intent.Raw}))
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.noActionIdentified", map[string]interface{}{"Query": intent.Raw}))
 	}
 
 	// Validate action-specific requirements
@@ -474,12 +501,12 @@ func (nlp *NLPProcessor) ValidateIntent(intent *QueryIntent) error {
 		// Create actions should have some content indication
 		if !strings.Contains(strings.ToLower(intent.Raw), "görev") &&
 			!strings.Contains(strings.ToLower(intent.Raw), "task") {
-			return fmt.Errorf(i18n.T("error.createActionRequiresContent"))
+			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.createActionRequiresContent"))
 		}
 	case "update", "complete", "delete":
 		// These actions need task reference
 		if refs, ok := intent.Parameters["task_references"]; !ok || len(refs.([]string)) == 0 {
-			return fmt.Errorf(i18n.T("error.actionRequiresTaskReference", map[string]interface{}{"Action": intent.Action}))
+			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.actionRequiresTaskReference", map[string]interface{}{"Action": intent.Action}))
 		}
 	}
 

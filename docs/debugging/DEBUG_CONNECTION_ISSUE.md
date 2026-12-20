@@ -2,11 +2,14 @@
 
 ## Problem Summary
 
-The VS Code extension cannot reliably connect to the MCP server. Based on the logs, the connection initially works (we see successful API calls) but then starts timing out with "Request timeout" errors.
+The VS Code extension cannot reliably connect to the MCP server. Based on the logs, the connection initially works (we
+see successful API calls) but then starts timing out with "Request timeout" errors.
 
 ## Root Cause
 
-The MCP server is using `log.Printf()` statements that output to stderr, which interferes with the MCP protocol communication. The MCP protocol expects clean JSON-RPC messages on stdin/stdout, but these log messages are contaminating the communication channel.
+The MCP server is using `log.Printf()` statements that output to stderr, which interferes with the MCP protocol
+communication. The MCP protocol expects clean JSON-RPC messages on stdin/stdout, but these log messages are
+contaminating the communication channel.
 
 ### Evidence from logs
 
@@ -17,7 +20,7 @@ The MCP server is using `log.Printf()` statements that output to stderr, which i
 
 2. When running the server manually:
 
-   ```
+   ```text
    2025/07/09 21:55:03 Migration öncesi veritabanı versiyonu: 6, dirty: false
    2025/07/09 21:55:03 Migration sonrası veritabanı versiyonu: 6, dirty: false
    2025/07/09 21:55:03 Veritabanı başarıyla migrate edildi.
@@ -32,86 +35,86 @@ The MCP server is using `log.Printf()` statements that output to stderr, which i
 
 1. **Create a patch to disable logging in veri_yonetici.go:**
 
-```bash
-# Create a backup
-cp gorev-mcpserver/internal/gorev/veri_yonetici.go gorev-mcpserver/internal/gorev/veri_yonetici.go.backup
+   ```bash
+   # Create a backup
+   cp gorev-mcpserver/internal/gorev/veri_yonetici.go gorev-mcpserver/internal/gorev/veri_yonetici.go.backup
 
-# Comment out all log statements
-sed -i 's/log\.Printf/\/\/log.Printf/g' gorev-mcpserver/internal/gorev/veri_yonetici.go
-sed -i 's/log\.Println/\/\/log.Println/g' gorev-mcpserver/internal/gorev/veri_yonetici.go
-```
+   # Comment out all log statements
+   sed -i 's/log\.Printf/\/\/log.Printf/g' gorev-mcpserver/internal/gorev/veri_yonetici.go
+   sed -i 's/log\.Println/\/\/log.Println/g' gorev-mcpserver/internal/gorev/veri_yonetici.go
+   ```
 
 2. **Remove the startup message in main.go:**
 Edit `/mnt/f/Development/Projects/Gorev/gorev-mcpserver/cmd/gorev/main.go` and comment out line 233:
 
-```go
-// fmt.Fprintln(os.Stderr, "Gorev MCP sunucusu başlatılıyor...")
-```
+   ```go
+   // fmt.Fprintln(os.Stderr, "Gorev MCP sunucusu başlatılıyor...")
+   ```
 
 3. **Rebuild the server:**
 
-```bash
-cd gorev-mcpserver
-make build
-```
+   ```bash
+   cd gorev-mcpserver
+   make build
+   ```
 
 ### Alternative Approach: File-based Logging (Not Implemented)
 
 1. **Create a logger that writes to a file instead of stderr:**
 
-Create `/mnt/f/Development/Projects/Gorev/gorev-mcpserver/internal/gorev/logger.go`:
+   Create `/mnt/f/Development/Projects/Gorev/gorev-mcpserver/internal/gorev/logger.go`:
 
-```go
-package gorev
+   ```go
+   package gorev
 
-import (
-    "log"
-    "os"
-    "path/filepath"
-)
+   import (
+       "log"
+       "os"
+       "path/filepath"
+   )
 
-var fileLogger *log.Logger
+   var fileLogger *log.Logger
 
-func init() {
-    // Create logs directory
-    logDir := filepath.Join(os.TempDir(), "gorev-logs")
-    os.MkdirAll(logDir, 0755)
+   func init() {
+       // Create logs directory
+       logDir := filepath.Join(os.TempDir(), "gorev-logs")
+       os.MkdirAll(logDir, 0755)
     
-    // Open log file
-    logFile, err := os.OpenFile(
-        filepath.Join(logDir, "gorev-mcp.log"),
-        os.O_CREATE|os.O_WRONLY|os.O_APPEND,
-        0666,
-    )
-    if err != nil {
-        // If we can't create a log file, create a no-op logger
-        fileLogger = log.New(os.NewFile(0, os.DevNull), "", 0)
-        return
-    }
+       // Open log file
+       logFile, err := os.OpenFile(
+           filepath.Join(logDir, "gorev-mcp.log"),
+           os.O_CREATE|os.O_WRONLY|os.O_APPEND,
+           0666,
+       )
+       if err != nil {
+           // If we can't create a log file, create a no-op logger
+           fileLogger = log.New(os.NewFile(0, os.DevNull), "", 0)
+           return
+       }
     
-    fileLogger = log.New(logFile, "", log.LstdFlags)
-}
+       fileLogger = log.New(logFile, "", log.LstdFlags)
+   }
 
-func LogPrintf(format string, v ...interface{}) {
-    if fileLogger != nil {
-        fileLogger.Printf(format, v...)
-    }
-}
+   func LogPrintf(format string, v ...interface{}) {
+       if fileLogger != nil {
+           fileLogger.Printf(format, v...)
+       }
+   }
 
-func LogPrintln(v ...interface{}) {
-    if fileLogger != nil {
-        fileLogger.Println(v...)
-    }
-}
-```
+   func LogPrintln(v ...interface{}) {
+       if fileLogger != nil {
+           fileLogger.Println(v...)
+       }
+   }
+   ```
 
 2. **Replace all log calls in veri_yonetici.go:**
 
-```bash
-# In veri_yonetici.go, replace:
-# log.Printf -> LogPrintf
-# log.Println -> LogPrintln
-```
+   ```bash
+   # In veri_yonetici.go, replace:
+   # log.Printf -> LogPrintf
+   # log.Println -> LogPrintln
+   ```
 
 ### Option 3: Environment Variable Control
 
@@ -133,17 +136,17 @@ After applying the fix:
 
 1. **Rebuild the server:**
 
-```bash
-cd gorev-mcpserver
-make build
-```
+   ```bash
+   cd gorev-mcpserver
+   make build
+   ```
 
 2. **Test manually:**
 
-```bash
-# Should produce NO output to stderr except for JSON-RPC messages
-echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}' | ./build/gorev serve
-```
+   ```bash
+   # Should produce NO output to stderr except for JSON-RPC messages
+   echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}' | ./build/gorev serve
+   ```
 
 3. **Test in VS Code:**
 
@@ -154,7 +157,8 @@ echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}
 ## Additional Recommendations
 
 1. **Update VS Code extension timeout:**
-   In `/mnt/f/Development/Projects/Gorev/gorev-vscode/src/mcp/client.ts`, consider increasing the timeout from 10 seconds to 30 seconds:
+   In `/mnt/f/Development/Projects/Gorev/gorev-vscode/src/mcp/client.ts`, consider increasing the timeout from 10
+   seconds to 30 seconds:
 
    ```typescript
    }, 30000); // 30 second timeout

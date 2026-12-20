@@ -4,6 +4,7 @@ import * as path from 'path';
 import * as os from 'os';
 import { ApiClient, ExportRequest } from '../api/client';
 import { Logger } from '../utils/logger';
+import { ProgressBudget } from '../utils/progress';
 import { validateExportOptions, estimateExportSize } from '../commands/dataCommands';
 
 /**
@@ -31,15 +32,15 @@ export class ExportDialog {
         enableScripts: true,
         localResourceRoots: [
           vscode.Uri.joinPath(this.context.extensionUri, 'media'),
-          vscode.Uri.joinPath(this.context.extensionUri, 'dist')
-        ]
+          vscode.Uri.joinPath(this.context.extensionUri, 'dist'),
+        ],
       }
     );
 
     // Set panel icon
     this.panel.iconPath = {
       light: vscode.Uri.joinPath(this.context.extensionUri, 'media', 'export-light.svg'),
-      dark: vscode.Uri.joinPath(this.context.extensionUri, 'media', 'export-dark.svg')
+      dark: vscode.Uri.joinPath(this.context.extensionUri, 'media', 'export-dark.svg'),
     };
 
     // Handle messages from webview
@@ -104,28 +105,19 @@ export class ExportDialog {
     }
   }
 
+  /** Loads projects and tags for the filters; both log their own failures */
   private async loadInitialData(): Promise<void> {
     if (!this.panel) return;
 
-    try {
-      // Load projects and tags for filter options
-      await this.loadProjects();
-      await this.loadTags();
+    await this.loadProjects();
+    await this.loadTags();
 
-      // Set default output path
-      const defaultPath = this.getDefaultOutputPath();
-      this.panel.webview.postMessage({
-        command: 'setDefaultPath',
-        path: defaultPath
-      });
-
-    } catch (error) {
-      Logger.error('Failed to load initial export dialog data', error);
-      this.panel.webview.postMessage({
-        command: 'showError',
-        message: t('error.loadFailed', { error: String(error) })
-      });
-    }
+    // Set default output path
+    const defaultPath = this.getDefaultOutputPath();
+    this.panel.webview.postMessage({
+      command: 'setDefaultPath',
+      path: defaultPath,
+    });
   }
 
   private async loadProjects(): Promise<void> {
@@ -139,9 +131,8 @@ export class ExportDialog {
 
       this.panel.webview.postMessage({
         command: 'setProjects',
-        projects: result.data
+        projects: result.data,
       });
-
     } catch (error) {
       Logger.error('Failed to load projects for export dialog', error);
     }
@@ -150,18 +141,13 @@ export class ExportDialog {
   private async loadTags(): Promise<void> {
     if (!this.panel) return;
 
-    try {
-      // TODO: Replace with REST API getTags() when available
-      // For now, using empty array - tags will be available when REST endpoint is added
-      const tags: string[] = [];
-      this.panel.webview.postMessage({
-        command: 'setTags',
-        tags: tags
-      });
-
-    } catch (error) {
-      Logger.error('Failed to load tags for export dialog', error);
-    }
+    // TODO: Replace with REST API getTags() when available
+    // For now, using empty array - tags will be available when REST endpoint is added
+    const tags: string[] = [];
+    this.panel.webview.postMessage({
+      command: 'setTags',
+      tags: tags,
+    });
   }
 
   private async validateExportOptions(options: Record<string, unknown>): Promise<void> {
@@ -171,22 +157,22 @@ export class ExportDialog {
     this.panel.webview.postMessage({
       command: 'validationResult',
       isValid: validation.isValid,
-      errors: validation.errors
+      errors: validation.errors,
     });
   }
 
   private async estimateExportSize(options: Record<string, unknown>): Promise<void> {
     if (!this.panel) return;
 
-    try {
-      const sizeEstimate = await estimateExportSize(this.apiClient, options as Partial<ExportRequest>);
-      this.panel.webview.postMessage({
-        command: 'sizeEstimate',
-        size: sizeEstimate
-      });
-    } catch (error) {
-      Logger.error('Failed to estimate export size', error);
-    }
+    // The helper answers "Unknown" itself when the summary cannot be read
+    const sizeEstimate = await estimateExportSize(
+      this.apiClient,
+      options as Partial<ExportRequest>
+    );
+    this.panel.webview.postMessage({
+      command: 'sizeEstimate',
+      size: sizeEstimate,
+    });
   }
 
   private async selectOutputPath(format: string): Promise<void> {
@@ -195,20 +181,23 @@ export class ExportDialog {
     const defaultFileName = `gorev-export-${new Date().toISOString().split('T')[0]}.${format}`;
     const saveUri = await vscode.window.showSaveDialog({
       defaultUri: vscode.Uri.file(path.join(vscode.workspace.rootPath || '', defaultFileName)),
-      filters: format === 'csv' ? {
-        'CSV Files': ['csv'],
-        'All Files': ['*']
-      } : {
-        'JSON Files': ['json'],
-        'All Files': ['*']
-      },
-      title: t('export.selectLocation')
+      filters:
+        format === 'csv'
+          ? {
+              'CSV Files': ['csv'],
+              'All Files': ['*'],
+            }
+          : {
+              'JSON Files': ['json'],
+              'All Files': ['*'],
+            },
+      title: t('export.selectLocation'),
     });
 
     if (saveUri) {
       this.panel.webview.postMessage({
         command: 'setOutputPath',
-        path: saveUri.fsPath
+        path: saveUri.fsPath,
       });
     }
   }
@@ -219,75 +208,86 @@ export class ExportDialog {
     try {
       // Show progress in webview
       this.panel.webview.postMessage({
-        command: 'exportStarted'
+        command: 'exportStarted',
       });
 
       // Perform export with progress updates
-      await vscode.window.withProgress({
-        location: vscode.ProgressLocation.Notification,
-        title: t('export.inProgress'),
-        cancellable: false
-      }, async (progress) => {
-        progress.report({ increment: 10, message: t('export.preparing') });
+      await vscode.window.withProgress(
+        {
+          location: vscode.ProgressLocation.Notification,
+          title: t('export.inProgress'),
+          cancellable: false,
+        },
+        async (progress) => {
+          const budget = new ProgressBudget(progress, [
+            { message: t('export.preparing'), weight: 1 },
+            { message: t('export.completing'), weight: 8 },
+            { message: t('export.complete'), weight: 1 },
+          ]);
+          budget.next();
 
-        // Call REST API export endpoint
-        const result = await this.apiClient.exportData(options as unknown as ExportRequest);
+          // Call REST API export endpoint
+          const result = await this.apiClient.exportData(options as unknown as ExportRequest);
 
-        progress.report({ increment: 90, message: t('export.completing') });
+          budget.next();
 
-        if (!result.success) {
-          throw new Error(result.message || 'Export failed');
+          if (!result.success) {
+            throw new Error(result.message || 'Export failed');
+          }
+
+          budget.next();
+
+          // Notify webview of success
+          const exportReq = options as unknown as ExportRequest;
+          this.panel?.webview.postMessage({
+            command: 'exportCompleted',
+            path: exportReq.output_path,
+          });
+
+          // Show success message with action buttons
+          const openAction = t('export.openFile');
+          const openFolderAction = t('export.openFolder');
+
+          const action = await vscode.window.showInformationMessage(
+            t('export.success', { path: exportReq.output_path }),
+            openAction,
+            openFolderAction
+          );
+
+          if (action === openAction) {
+            await vscode.commands.executeCommand(
+              'vscode.open',
+              vscode.Uri.file(exportReq.output_path)
+            );
+          } else if (action === openFolderAction) {
+            await vscode.commands.executeCommand(
+              'revealFileInOS',
+              vscode.Uri.file(exportReq.output_path)
+            );
+          }
+
+          // Close dialog after successful export
+          setTimeout(() => {
+            this.panel?.dispose();
+          }, 2000);
         }
-
-        progress.report({ increment: 100, message: t('export.complete') });
-
-        // Notify webview of success
-        const exportReq = options as unknown as ExportRequest;
-        this.panel?.webview.postMessage({
-          command: 'exportCompleted',
-          path: exportReq.output_path
-        });
-
-        // Show success message with action buttons
-        const openAction = t('export.openFile');
-        const openFolderAction = t('export.openFolder');
-
-        const action = await vscode.window.showInformationMessage(
-          t('export.success', { path: exportReq.output_path }),
-          openAction,
-          openFolderAction
-        );
-
-        if (action === openAction) {
-          await vscode.commands.executeCommand('vscode.open', vscode.Uri.file(exportReq.output_path));
-        } else if (action === openFolderAction) {
-          await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(exportReq.output_path));
-        }
-
-        // Close dialog after successful export
-        setTimeout(() => {
-          this.panel?.dispose();
-        }, 2000);
-      });
-
+      );
     } catch (error) {
       Logger.error('Export failed', error);
-      
+
       this.panel.webview.postMessage({
         command: 'exportFailed',
-        error: String(error)
+        error: String(error),
       });
 
-      vscode.window.showErrorMessage(
-        t('error.exportFailed', { error: String(error) })
-      );
+      vscode.window.showErrorMessage(t('error.exportFailed', { error: String(error) }));
     }
   }
 
   private getDefaultOutputPath(): string {
     const timestamp = new Date().toISOString().split('T')[0];
     const defaultFileName = `gorev-export-${timestamp}.json`;
-    
+
     if (vscode.workspace.rootPath) {
       return path.join(vscode.workspace.rootPath, defaultFileName);
     } else {
@@ -296,47 +296,9 @@ export class ExportDialog {
     }
   }
 
-  private parseProjectList(text: string): {id: string, name: string, isActive: boolean}[] {
-    const projects: {id: string, name: string, isActive: boolean}[] = [];
-    const lines = text.split('\n');
-    
-    for (const line of lines) {
-      // Parse project lines with format: "- Project Name (ID: xxx) ✅"
-      const match = line.match(/^\s*-\s*(.+?)\s*\(ID:\s*([^)]+)\)\s*(✅)?/);
-      if (match) {
-        projects.push({
-          id: match[2].trim(),
-          name: match[1].trim(),
-          isActive: !!match[3]
-        });
-      }
-    }
-    
-    return projects;
-  }
-
-  private parseTagsFromSummary(text: string): string[] {
-    const tags: string[] = [];
-    
-    // Look for tag patterns in summary text
-    const tagMatches = text.match(/etiket[^:]*:\s*([^.\n]+)/gi);
-    if (tagMatches) {
-      for (const match of tagMatches) {
-        const tagList = match.split(':')[1];
-        if (tagList) {
-          const individualTags = tagList.split(',').map(t => t.trim()).filter(t => t);
-          tags.push(...individualTags);
-        }
-      }
-    }
-    
-    // Remove duplicates and return
-    return [...new Set(tags)];
-  }
-
   private getWebviewContent(): string {
     const nonce = this.getNonce();
-    
+
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -721,10 +683,6 @@ export class ExportDialog {
                 case 'exportFailed':
                     showExportResult(false, null, message.error);
                     break;
-                    
-                case 'showError':
-                    showError(message.message);
-                    break;
             }
         });
 
@@ -923,12 +881,6 @@ export class ExportDialog {
                 exportBtn.textContent = '${t('export.retry')}';
             }
             
-            resultDiv.style.display = 'block';
-        }
-
-        function showError(message) {
-            const resultDiv = document.getElementById('exportResult');
-            resultDiv.innerHTML = '<div class="error">' + message + '</div>';
             resultDiv.style.display = 'block';
         }
 

@@ -15,10 +15,10 @@ import (
 
 // MockProvider is a mock AI provider for testing
 type MockProvider struct {
-	name       string
+	name         string
 	providerType providers.ProviderType
-	shouldFail bool
-	delay      time.Duration
+	shouldFail   bool
+	delay        time.Duration
 }
 
 func (m *MockProvider) Name() string {
@@ -171,11 +171,10 @@ func toLower(s string) string {
 // contains checks if a string contains a substring (case-insensitive)
 func contains(s, substr string) bool {
 	return len(s) >= len(substr) &&
-		   (s == substr ||
-		    len(s) > len(substr) && (
-		       s[:len(substr)] == substr ||
-		       s[len(s)-len(substr):] == substr ||
-		       containsMiddle(s, substr)))
+		(s == substr ||
+			len(s) > len(substr) && (s[:len(substr)] == substr ||
+				s[len(s)-len(substr):] == substr ||
+				containsMiddle(s, substr)))
 }
 
 func containsMiddle(s, substr string) bool {

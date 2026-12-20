@@ -6,7 +6,7 @@ This roadmap outlines the planned development path for the Gorev task management
 
 ### High Priority
 
-#### 1. 🔍 Test Coverage Improvement (Target 95%) - Geçici olarak durdurldu
+#### 1. 🔍 Test Coverage Improvement (Target 95%) - Geçici olarak durduruldu
 
 **Status:** Pending  
 **Description:** Expand test suite for both modules to achieve 95% coverage and implement E2E testing.
@@ -27,7 +27,8 @@ This roadmap outlines the planned development path for the Gorev task management
 #### 2. ✅ Advanced Search and Filtering System
 
 **Status:** Completed (17 Sep 2025) - v0.15.0
-**Description:** Production-ready full-text search with natural language support, multi-filter combinations, and saved filter profiles.
+**Description:** Production-ready full-text search with natural language support, multi-filter combinations, and saved
+filter profiles.
 
 **Final Implementation - Rule 15 Compliant:**
 
@@ -84,7 +85,8 @@ This roadmap outlines the planned development path for the Gorev task management
 #### 5. ✅ AI Context Management & Automation System
 
 **Status:** Completed - Phase 1 & 2 (13 Sep 2025) - v0.14.0
-**Description:** Smart context management and automation system optimized for AI users, addressing the critical issue of 0% active tasks and improving AI-human collaboration.
+**Description:** Smart context management and automation system optimized for AI users, addressing the critical issue of
+0% active tasks and improving AI-human collaboration.
 
 **Core Problems Addressed:**
 
@@ -332,7 +334,7 @@ This roadmap outlines the planned development path for the Gorev task management
 
 ## 🤝 Contributing
 
-We welcome contributions! Check our [development guide](docs/development/) for details on:
+We welcome contributions! Check our [development guide](contributing.md) for details on:
 
 - Setting up development environment
 - Testing procedures

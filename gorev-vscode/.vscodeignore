@@ -8,11 +8,13 @@ test-workspace/**
 # Source files (dist is used)
 src/**
 **/*.ts
-!**/*.d.ts
+!dist/**/*.d.ts
+!node_modules/**/*.d.ts
 **/*.map
 
 # Config files
 .gitignore
+.prettierignore
 .prettierrc.json
 .eslintrc.json
 eslint.config.js
@@ -23,7 +25,6 @@ playwright.config.ts
 # Build/dev scripts
 *.sh
 debug-vscode-tasks.js
-test-coverage.js
 
 # Documentation (keep only README and CHANGELOG)
 DEBUG_GUIDE.md
@@ -39,7 +40,6 @@ docs/TESTING_*.md
 docs/architecture/**
 
 # Coverage and test artifacts
-coverage-report.json
 coverage/**
 .nyc_output/**
 

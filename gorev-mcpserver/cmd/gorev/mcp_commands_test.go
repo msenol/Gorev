@@ -9,52 +9,15 @@ import (
 
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/i18n"
+	"github.com/msenol/gorev/internal/mcp"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
-
-// Test helper to capture stdout/stderr
-func captureOutput(f func()) (string, string) {
-	oldStdout := os.Stdout
-	oldStderr := os.Stderr
-
-	rOut, wOut, _ := os.Pipe()
-	rErr, wErr, _ := os.Pipe()
-
-	os.Stdout = wOut
-	os.Stderr = wErr
-
-	outChan := make(chan string)
-	errChan := make(chan string)
-
-	go func() {
-		var buf strings.Builder
-		_, _ = io.Copy(&buf, rOut)
-		outChan <- buf.String()
-	}()
-
-	go func() {
-		var buf strings.Builder
-		_, _ = io.Copy(&buf, rErr)
-		errChan <- buf.String()
-	}()
-
-	f()
-
-	_ = wOut.Close()
-	_ = wErr.Close()
-	os.Stdout = oldStdout
-	os.Stderr = oldStderr
-
-	stdout := <-outChan
-	stderr := <-errChan
-
-	return stdout, stderr
-}
 
 // Setup test environment
 func setupTestEnvironment(t *testing.T) {
 	// Initialize i18n for tests
-	i18n.Initialize(constants.DefaultTestLanguage)
+	require.NoError(t, i18n.Initialize())
 }
 
 // Test the main MCP command creation
@@ -415,4 +378,49 @@ func TestTemplateBasedTaskCreationCLIIntegration(t *testing.T) {
 	assert.Equal(t, "CLI Test Task", parsed["baslik"])
 	assert.Equal(t, "Created via CLI", parsed["aciklama"])
 	assert.Equal(t, "yuksek", parsed["oncelik"])
+}
+
+// captureStdout returns what fn printed to the standard output
+func captureStdout(t *testing.T, fn func()) string {
+	t.Helper()
+
+	original := os.Stdout
+	reader, writer, err := os.Pipe()
+	require.NoError(t, err)
+	os.Stdout = writer
+	defer func() { os.Stdout = original }()
+
+	done := make(chan string)
+	go func() {
+		printed, _ := io.ReadAll(reader)
+		done <- string(printed)
+	}()
+
+	fn()
+	require.NoError(t, writer.Close())
+	os.Stdout = original
+	return <-done
+}
+
+// TestMCPListCommandListsTheRegisteredTools pins that the command line lists the
+// tools that exist, the ones the registry registers, and none of the tools that
+// were replaced
+func TestMCPListCommandListsTheRegisteredTools(t *testing.T) {
+	_ = i18n.Initialize()
+	cmd := createMCPListCommand()
+
+	printed := captureStdout(t, func() {
+		require.NoError(t, cmd.RunE(cmd, nil))
+	})
+
+	tools := mcp.ListTools()
+	require.NotEmpty(t, tools)
+	for _, tool := range tools {
+		assert.Contains(t, printed, "\n"+tool.Name+"\n", tool.Name)
+	}
+	assert.NotContains(t, printed, "gorev_altgorev_olustur")
+	assert.Contains(t, printed, "Kullanılabilir MCP Araçları:")
+	assert.Contains(t, printed, "  Parametreler:")
+	assert.Contains(t, printed, "    - id (string): Görevin benzersiz ID'si")
+	assert.Contains(t, printed, "  Zorunlu: id")
 }

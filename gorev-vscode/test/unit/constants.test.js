@@ -1,30 +1,35 @@
 const assert = require('assert');
-const TestHelper = require('../utils/testHelper');
+const { COMMANDS, COLORS } = require('../../dist/utils/constants');
+const packageJson = require('../../package.json');
+
+const contributes = packageJson.contributes;
+
+function referencedCommands() {
+  const references = [...Object.values(contributes.menus).flat(), ...contributes.keybindings];
+  return [...new Set(references.map((entry) => entry.command.split('$')[0]))];
+}
 
 suite('Constants Test Suite', () => {
-  let helper;
-  let module;
+  suite('COMMANDS', () => {
+    test('every command id is unique and belongs to the extension', () => {
+      const ids = Object.values(COMMANDS);
 
-  setup(() => {
-    helper = new TestHelper();
+      assert.strictEqual(new Set(ids).size, ids.length);
+      ids.forEach((id) => assert(id.startsWith('gorev.'), `${id} is not a gorev command`));
+    });
 
-    try {
-      module = require('../../out/utils/constants');
-    } catch (error) {
-      module = null;
-    }
+    test('every command the menus and keybindings refer to is declared in the manifest', () => {
+      const declared = contributes.commands.map((command) => command.command);
+
+      referencedCommands().forEach((id) => assert(declared.includes(id), `${id} is not declared`));
+    });
   });
 
-  teardown(() => {
-    helper.cleanup();
-  });
+  suite('COLORS', () => {
+    test('are the colors the manifest contributes', () => {
+      const declared = contributes.colors.map((color) => color.id).sort();
 
-  test('should load utility module', () => {
-    assert(module !== undefined, 'Utility module should be defined');
-  });
-
-  test('should export utility functions', () => {
-    if (!module) return;
-    assert(typeof module === 'object' || typeof module === 'function');
+      assert.deepStrictEqual([...new Set(Object.values(COLORS))].sort(), declared);
+    });
   });
 });

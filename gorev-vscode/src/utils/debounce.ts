@@ -3,18 +3,24 @@
  * Prevents rapid successive calls to expensive operations
  */
 
-export interface DebounceOptions {
-    delay?: number;
-    immediate?: boolean;
-    maxWait?: number;
+interface DebounceOptions {
+  delay?: number;
+  immediate?: boolean;
+  maxWait?: number;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export interface DebouncedFunction<T extends (...args: any[]) => any> {
-    (...args: Parameters<T>): Promise<ReturnType<T>>;
-    cancel(): void;
-    flush(): Promise<ReturnType<T> | undefined>;
-    pending(): boolean;
+export interface DebouncedFunction<T extends (...args: never[]) => unknown> {
+  (...args: Parameters<T>): Promise<ReturnType<T>>;
+  cancel(): void;
+  flush(): Promise<ReturnType<T> | undefined>;
+  pending(): boolean;
+}
+
+/** The promise of a call that has not run yet, and how to settle it */
+interface PendingCall<T> {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+  reject: (reason: unknown) => void;
 }
 
 /**
@@ -22,219 +28,212 @@ export interface DebouncedFunction<T extends (...args: any[]) => any> {
  * @param func Function to debounce
  * @param options Debounce configuration
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function debounce<T extends (...args: any[]) => any>(
-    func: T,
-    options: DebounceOptions = {}
+function debounce<T extends (...args: never[]) => unknown>(
+  func: T,
+  options: DebounceOptions = {}
 ): DebouncedFunction<T> {
-    const { delay = 500, immediate = false, maxWait } = options;
+  const { delay = 500, immediate = false, maxWait } = options;
 
-    let timeoutId: NodeJS.Timeout | undefined;
-    let maxTimeoutId: NodeJS.Timeout | undefined;
-    let lastCallTime: number | undefined;
-    let lastArgs: Parameters<T> | undefined;
-    let result: ReturnType<T> | undefined;
-    let isInvoking = false;
+  let timeoutId: NodeJS.Timeout | undefined;
+  let maxTimeoutId: NodeJS.Timeout | undefined;
+  let lastCallTime: number | undefined;
+  let lastInvokeTime: number | undefined;
+  let lastArgs: Parameters<T> | undefined;
+  let result: ReturnType<T> | undefined;
+  let isInvoking = false;
 
-    // Promise tracking for async support
-    let resolvePromise: ((value: ReturnType<T>) => void) | undefined;
-    let rejectPromise: ((reason: unknown) => void) | undefined;
-    let activePromise: Promise<ReturnType<T>> | undefined;
+  // The call waiting for the trailing edge, and the promise it will settle
+  let waiting: PendingCall<ReturnType<T>> | undefined;
 
-    function shouldInvoke(time: number): boolean {
-        if (lastCallTime === undefined) return true;
-        if (time - lastCallTime >= delay) return true;
-        if (maxWait !== undefined && time - lastCallTime >= maxWait) return true;
-        return false;
+  function shouldInvoke(time: number): boolean {
+    if (lastCallTime === undefined) return true;
+    if (time - lastCallTime >= delay) return true;
+    // maxWait counts from the last invocation, so a steady stream of calls
+    // cannot postpone the trailing edge forever
+    if (maxWait !== undefined && lastInvokeTime !== undefined && time - lastInvokeTime >= maxWait) {
+      return true;
+    }
+    return false;
+  }
+
+  /** Settles the call that is waiting, if any, and forgets it */
+  function settleWaiting(settle: (call: PendingCall<ReturnType<T>>) => void): void {
+    if (waiting) {
+      settle(waiting);
+    }
+    waiting = undefined;
+  }
+
+  function invokeFunc(): ReturnType<T> {
+    const args = lastArgs || ([] as unknown as Parameters<T>);
+    lastArgs = undefined;
+    lastInvokeTime = Date.now();
+    isInvoking = true;
+
+    try {
+      result = func.apply(null, args) as ReturnType<T>;
+      isInvoking = false;
+      return result as ReturnType<T>;
+    } catch (error) {
+      isInvoking = false;
+      throw error;
+    }
+  }
+
+  /** Starts a cycle: the leading edge of a call that runs now */
+  function startCycle(): void {
+    lastCallTime = Date.now();
+    lastInvokeTime = lastCallTime;
+
+    if (maxWait !== undefined) {
+      maxTimeoutId = setTimeout(timerExpired, maxWait);
+    }
+  }
+
+  function timerExpired(): void {
+    const time = Date.now();
+    if (shouldInvoke(time)) {
+      trailingEdge();
+    } else {
+      timeoutId = setTimeout(timerExpired, delay - (time - (lastCallTime || 0)));
+    }
+  }
+
+  function trailingEdge(): void {
+    timeoutId = undefined;
+
+    if (lastArgs) {
+      try {
+        settleWaiting((call) => call.resolve(invokeFunc()));
+      } catch (error) {
+        settleWaiting((call) => call.reject(error));
+      }
     }
 
-    function invokeFunc(): ReturnType<T> {
-        const args = lastArgs || ([] as unknown as Parameters<T>);
-        lastArgs = undefined;
-        isInvoking = true;
+    lastCallTime = undefined;
+    if (maxTimeoutId) {
+      clearTimeout(maxTimeoutId);
+      maxTimeoutId = undefined;
+    }
+  }
 
+  function cancel(): void {
+    if (timeoutId) {
+      clearTimeout(timeoutId);
+      timeoutId = undefined;
+    }
+    if (maxTimeoutId) {
+      clearTimeout(maxTimeoutId);
+      maxTimeoutId = undefined;
+    }
+
+    settleWaiting((call) => call.reject(new Error('Debounced function cancelled')));
+
+    lastCallTime = undefined;
+    lastArgs = undefined;
+    isInvoking = false;
+  }
+
+  async function flush(): Promise<ReturnType<T> | undefined> {
+    if (timeoutId) {
+      clearTimeout(timeoutId);
+      timeoutId = undefined;
+
+      if (lastArgs) {
         try {
-            result = func.apply(null, args) as ReturnType<T>;
-            isInvoking = false;
-            return result as ReturnType<T>;
+          const result = invokeFunc();
+          settleWaiting((call) => call.resolve(result));
+          return result;
         } catch (error) {
-            isInvoking = false;
-            throw error;
+          settleWaiting((call) => call.reject(error));
+          throw error;
         }
+      }
+    }
+    return result;
+  }
+
+  function pending(): boolean {
+    return timeoutId !== undefined || isInvoking;
+  }
+
+  function debounced(...args: Parameters<T>): Promise<ReturnType<T>> {
+    const time = Date.now();
+    const isInvokeNow = shouldInvoke(time);
+
+    lastArgs = args;
+    lastCallTime = time;
+
+    // Calls during the wait share the promise of the call that is waiting
+    if (waiting && !isInvokeNow) {
+      return waiting.promise;
     }
 
-    function leadingEdge(): ReturnType<T> | undefined {
-        lastCallTime = Date.now();
+    // The promise of this call, settled once the function has run for it
+    let resolve!: (value: ReturnType<T>) => void;
+    let reject!: (reason: unknown) => void;
+    const promise = new Promise<ReturnType<T>>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    waiting = { promise, resolve, reject };
 
-        if (maxWait !== undefined) {
-            maxTimeoutId = setTimeout(timerExpired, maxWait);
-        }
-
-        return immediate ? invokeFunc() : result;
-    }
-
-    function timerExpired(): void {
-        const time = Date.now();
-        if (shouldInvoke(time)) {
-            trailingEdge();
+    if (isInvokeNow) {
+      if (timeoutId === undefined) {
+        startCycle();
+        if (immediate) {
+          // The call has run: settle with its result, which is undefined
+          // for a function that returns nothing
+          try {
+            settleWaiting((call) => call.resolve(invokeFunc()));
+          } catch (error) {
+            settleWaiting((call) => call.reject(error));
+          }
         } else {
-            timeoutId = setTimeout(timerExpired, delay - (time - (lastCallTime || 0)));
+          // For non-immediate mode, we need to wait for trailing edge
+          timeoutId = setTimeout(timerExpired, delay);
         }
+      }
+    } else {
+      timeoutId = setTimeout(timerExpired, delay);
     }
 
-    function trailingEdge(): void {
-        timeoutId = undefined;
+    return promise;
+  }
 
-        if (lastArgs) {
-            try {
-                const invokeResult = invokeFunc();
-                if (resolvePromise) {
-                    resolvePromise(invokeResult);
-                    resolvePromise = undefined;
-                    rejectPromise = undefined;
-                    activePromise = undefined;
-                }
-            } catch (error) {
-                if (rejectPromise) {
-                    rejectPromise(error);
-                    resolvePromise = undefined;
-                    rejectPromise = undefined;
-                    activePromise = undefined;
-                }
-            }
-        }
+  debounced.cancel = cancel;
+  debounced.flush = flush;
+  debounced.pending = pending;
 
-        lastCallTime = undefined;
-        if (maxTimeoutId) {
-            clearTimeout(maxTimeoutId);
-            maxTimeoutId = undefined;
-        }
-    }
-
-    function cancel(): void {
-        if (timeoutId) {
-            clearTimeout(timeoutId);
-            timeoutId = undefined;
-        }
-        if (maxTimeoutId) {
-            clearTimeout(maxTimeoutId);
-            maxTimeoutId = undefined;
-        }
-
-        if (rejectPromise) {
-            rejectPromise(new Error('Debounced function cancelled'));
-            resolvePromise = undefined;
-            rejectPromise = undefined;
-            activePromise = undefined;
-        }
-
-        lastCallTime = undefined;
-        lastArgs = undefined;
-        isInvoking = false;
-    }
-
-    async function flush(): Promise<ReturnType<T> | undefined> {
-        if (timeoutId) {
-            clearTimeout(timeoutId);
-            timeoutId = undefined;
-
-            if (lastArgs) {
-                return invokeFunc();
-            }
-        }
-        return result;
-    }
-
-    function pending(): boolean {
-        return timeoutId !== undefined || isInvoking;
-    }
-
-    function debounced(...args: Parameters<T>): Promise<ReturnType<T>> {
-        const time = Date.now();
-        const isInvokeNow = shouldInvoke(time);
-
-        lastArgs = args;
-        lastCallTime = time;
-
-        // Return existing promise if one is active
-        if (activePromise && !isInvokeNow) {
-            return activePromise;
-        }
-
-        // Create new promise for this invocation
-        activePromise = new Promise<ReturnType<T>>((resolve, reject) => {
-            resolvePromise = resolve;
-            rejectPromise = reject;
-        });
-
-        if (isInvokeNow) {
-            if (timeoutId === undefined) {
-                try {
-                    const invokeResult = leadingEdge();
-                    if (!immediate && resolvePromise) {
-                        // For non-immediate mode, we need to wait for trailing edge
-                        timeoutId = setTimeout(timerExpired, delay);
-                    } else if (immediate) {
-                        // Immediate mode - resolve right away
-                        if (resolvePromise && invokeResult !== undefined) {
-                            resolvePromise(invokeResult);
-                            resolvePromise = undefined;
-                            rejectPromise = undefined;
-                            activePromise = undefined;
-                        }
-                    }
-                } catch (error) {
-                    if (rejectPromise) {
-                        rejectPromise(error);
-                        resolvePromise = undefined;
-                        rejectPromise = undefined;
-                        activePromise = undefined;
-                    }
-                }
-            }
-        } else {
-            timeoutId = setTimeout(timerExpired, delay);
-        }
-
-        // activePromise is always set at line 165, safe to assert
-        return activePromise as Promise<ReturnType<T>>;
-    }
-
-    debounced.cancel = cancel;
-    debounced.flush = flush;
-    debounced.pending = pending;
-
-    return debounced;
+  return debounced;
 }
 
 /**
  * Specialized debounce for refresh operations
  * Optimized for tree view refreshes with sensible defaults
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function debounceRefresh<T extends (...args: any[]) => any>(
-    func: T,
-    delay = 500
+export function debounceRefresh<T extends (...args: never[]) => unknown>(
+  func: T,
+  delay = 500
 ): DebouncedFunction<T> {
-    return debounce(func, {
-        delay,
-        immediate: false,
-        maxWait: delay * 3 // Ensure execution within 3x delay at most
-    });
+  return debounce(func, {
+    delay,
+    immediate: false,
+    maxWait: delay * 3, // Ensure execution within 3x delay at most
+  });
 }
 
 /**
  * Specialized debounce for configuration changes
  * Uses immediate execution to provide responsive UI feedback
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function debounceConfig<T extends (...args: any[]) => any>(
-    func: T,
-    delay = 100
+export function debounceConfig<T extends (...args: never[]) => unknown>(
+  func: T,
+  delay = 100
 ): DebouncedFunction<T> {
-    return debounce(func, {
-        delay,
-        immediate: true,
-        maxWait: delay * 2
-    });
+  return debounce(func, {
+    delay,
+    immediate: true,
+    maxWait: delay * 2,
+  });
 }

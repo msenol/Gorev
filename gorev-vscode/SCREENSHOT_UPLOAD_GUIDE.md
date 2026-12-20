@@ -50,7 +50,7 @@ npx vsce publish
 
 ### TreeView Screenshot
 
-```
+```text
 Gorev
 ├── 📁 Tasks
 │   ├── 🔵 Devam Ediyor (3)
@@ -109,4 +109,5 @@ Marketplace'te güncellemenin görünmesi 5-15 dakika sürebilir.
 
 ## 📌 Not
 
-Screenshot'lar olmadan da extension yayınlanabilir. Screenshot'ları sonradan da ekleyebilirsiniz. Her güncelleme için version numarasını artırmayı unutmayın!
+Screenshot'lar olmadan da extension yayınlanabilir. Screenshot'ları sonradan da ekleyebilirsiniz. Her güncelleme için
+version numarasını artırmayı unutmayın!

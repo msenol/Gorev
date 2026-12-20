@@ -8,17 +8,18 @@
 
 ## 📋 İçindekiler
 
-- [Genel Bakış](#genel-bakış)
-- [Authentication & Setup](#authentication--setup)
-- [MCP Tools Reference](#mcp-tools-reference)
-- [Error Handling](#error-handling)
-- [Response Formats](#response-formats)
-- [Rate Limiting](#rate-limiting)
+- [Genel Bakış](#-genel-bakış)
+- [Authentication & Setup](#-authentication--setup)
+- [MCP Tools Reference](#%EF%B8%8F-mcp-tools-reference)
+- [Error Handling](#-error-handling)
+- [Response Formats](#-response-formats)
+- [Rate Limiting](#-rate-limiting)
 - [Best Practices](#best-practices)
 
 ## 🔍 Genel Bakış
 
-Gorev MCP Server, Model Context Protocol (MCP) standardını kullanarak AI asistanlarına kapsamlı görev yönetimi yetenekleri sağlar. Server 41+ aktif MCP tool ile zengin bir API sunar.
+Gorev MCP Server, Model Context Protocol (MCP) standardını kullanarak AI asistanlarına kapsamlı görev yönetimi
+yetenekleri sağlar. Server 41+ aktif MCP tool ile zengin bir API sunar.
 
 ### Desteklenen Protokoller
 
@@ -29,7 +30,7 @@ Gorev MCP Server, Model Context Protocol (MCP) standardını kullanarak AI asist
 
 ### Server Endpoint
 
-```
+```bash
 npx @mehmetsenol/gorev-mcp-server@latest
 ```
 
@@ -371,34 +372,34 @@ interface GorevNlpQueryParams {
 
 1. **Always handle errors gracefully**
 
-```typescript
-try {
-  const result = await mcp.call("gorev_listele", params);
-} catch (error) {
-  if (error.code === "task_not_found") {
-    // Handle missing task
-  } else {
-    // Handle other errors
-  }
-}
-```
+   ```typescript
+   try {
+     const result = await mcp.call("gorev_listele", params);
+   } catch (error) {
+     if (error.code === "task_not_found") {
+       // Handle missing task
+     } else {
+       // Handle other errors
+     }
+   }
+   ```
 
 2. **Check parameter validity before calling**
 
-```typescript
-if (!isValidUUID(taskId)) {
-  throw new Error("Invalid task ID format");
-}
-```
+   ```typescript
+   if (!isValidUUID(taskId)) {
+     throw new Error("Invalid task ID format");
+   }
+   ```
 
 3. **Use dry_run for destructive operations**
 
-```typescript
-// Test import first
-await mcp.call("gorev_import", { ...params, dry_run: true });
-// Then do actual import
-await mcp.call("gorev_import", params);
-```
+   ```typescript
+   // Test import first
+   await mcp.call("gorev_import", { ...params, dry_run: true });
+   // Then do actual import
+   await mcp.call("gorev_import", params);
+   ```
 
 ## 📊 Response Formats
 
@@ -486,7 +487,7 @@ Some tools return structured data for programmatic use:
 
 ## 📚 Related Documentation
 
-- **[MCP Tools Turkish Reference](../tr/mcp-araclari.md)** - Detailed Turkish documentation
+- **[MCP Tools Reference](MCP_TOOLS_REFERENCE.md)** - Detailed tool documentation
 - **[Usage Guide](../guides/user/usage.md)** - Basic usage patterns
 - **[Architecture Guide](../architecture/technical-specification-v2.md)** - System architecture
 - **[Development Guide](../development/contributing.md)** - Contributing guidelines

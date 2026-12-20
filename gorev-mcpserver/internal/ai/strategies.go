@@ -35,10 +35,10 @@ type Suggestion struct {
 type SuggestionType string
 
 const (
-	SuggestionTypeStartTask     SuggestionType = "start_task"
-	SuggestionTypeCompleteTask  SuggestionType = "complete_task"
-	SuggestionTypeCreateTask    SuggestionType = "create_task"
-	SuggestionTypeReviewTask    SuggestionType = "review_task"
+	SuggestionTypeStartTask    SuggestionType = "start_task"
+	SuggestionTypeCompleteTask SuggestionType = "complete_task"
+	SuggestionTypeCreateTask   SuggestionType = "create_task"
+	SuggestionTypeReviewTask   SuggestionType = "review_task"
 )
 
 // AISuggestionStrategy uses AI to generate suggestions
@@ -107,17 +107,17 @@ type SearchInput struct {
 
 // SearchResult represents search results
 type SearchResult struct {
-	Total    int              `json:"total"`
-	Results  []SearchMatch    `json:"results"`
-	Strategy string           `json:"strategy"` // "semantic" or "fts"
+	Total    int           `json:"total"`
+	Results  []SearchMatch `json:"results"`
+	Strategy string        `json:"strategy"` // "semantic" or "fts"
 }
 
 // SearchMatch represents a single search result
 type SearchMatch struct {
-	TaskID        string  `json:"task_id"`
-	Title         string  `json:"title"`
+	TaskID         string  `json:"task_id"`
+	Title          string  `json:"title"`
 	RelevanceScore float64 `json:"relevance_score"`
-	Highlight     string  `json:"highlight,omitempty"`
+	Highlight      string  `json:"highlight,omitempty"`
 }
 
 // SemanticSearchStrategy uses AI for semantic search
@@ -177,11 +177,11 @@ type EstimationStrategy interface {
 
 // EstimationInput represents input for time estimation
 type EstimationInput struct {
-	TaskID     string
-	Title      string
-	Desc       string
-	Tags       []string
-	ProjectID  string
+	TaskID    string
+	Title     string
+	Desc      string
+	Tags      []string
+	ProjectID string
 }
 
 // EstimationResult represents time estimation result

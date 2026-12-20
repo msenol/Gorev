@@ -6,7 +6,9 @@ Modern React + TypeScript web interface for Gorev task management system.
 
 ## 📋 Overview
 
-Gorev Web UI is a browser-based interface that provides full access to your Gorev task management system. It offers an intuitive, modern interface for managing tasks, projects, templates, and dependencies without requiring any IDE or extension installation.
+Gorev Web UI is a browser-based interface that provides full access to your Gorev task management system. It offers an
+intuitive, modern interface for managing tasks, projects, templates, and dependencies without requiring any IDE or
+extension installation.
 
 ## ✨ Features
 
@@ -114,7 +116,7 @@ make build
 
 ### Project Structure
 
-```
+```text
 gorev-web/
 ├── src/
 │   ├── api/

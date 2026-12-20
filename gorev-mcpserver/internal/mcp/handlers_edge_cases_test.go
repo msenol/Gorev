@@ -303,7 +303,7 @@ func TestGorevOlustur_EdgeCases(t *testing.T) {
 			{"Single tag", "important", false},
 			{"Multiple tags", "important,urgent,bug", false},
 			{"Tags with spaces", "important, urgent, bug", false},
-			{"Duplicate tags", "important,urgent,important,urgent", true}, // Duplicate tags should cause error
+			{"Duplicate tags", "important,urgent,important,urgent", false}, // A tag given twice is one link
 			{"Tags with special chars", "important!,urgent@,#bug", false},
 			{"Very long tag", strings.Repeat("a", constants.TestStringMedium), false},
 		}
@@ -580,7 +580,8 @@ func TestConcurrency_EdgeCases(t *testing.T) {
 				defer wg.Done()
 
 				projectID := projectIDs[index%3]
-				result := callTool(t, handlers, "proje_aktif_yap", map[string]interface{}{
+				result := callTool(t, handlers, "aktif_proje", map[string]interface{}{
+					"action":     "set",
 					"project_id": projectID,
 				})
 
@@ -884,7 +885,7 @@ func TestErrorPropagation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		file.Close()
+		require.NoError(t, file.Close())
 
 		// Make it read-only
 		if err := os.Chmod(dbPath, 0444); err != nil {
@@ -908,7 +909,7 @@ func TestErrorPropagation(t *testing.T) {
 			}
 			return
 		}
-		defer veriYonetici.Kapat()
+		t.Cleanup(func() { require.NoError(t, veriYonetici.Kapat()) })
 
 		// If we reach here, migration somehow succeeded, which is unexpected
 		t.Errorf("Expected migration to fail with read-only database, but it succeeded")

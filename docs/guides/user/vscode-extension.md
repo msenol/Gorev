@@ -20,7 +20,8 @@ Gorev VS Code Extension, MCP server'a görsel arayüz sağlayan TypeScript taban
 
 ## Genel Bakış
 
-Gorev VS Code Extension, kullanıcıların VS Code içinden doğrudan görev yönetimi yapmasını sağlar. MCP protokolü üzerinden Gorev server'a bağlanarak zengin bir kullanıcı deneyimi sunar.
+Gorev VS Code Extension, kullanıcıların VS Code içinden doğrudan görev yönetimi yapmasını sağlar. MCP protokolü
+üzerinden Gorev server'a bağlanarak zengin bir kullanıcı deneyimi sunar.
 
 ### Temel Özellikler
 
@@ -40,7 +41,7 @@ Gorev VS Code Extension, kullanıcıların VS Code içinden doğrudan görev yö
 
 ### Genel Yapı
 
-```
+```text
 ┌─────────────────────────────────────────┐
 │           VS Code Extension             │
 ├─────────────────────────────────────────┤
@@ -209,7 +210,7 @@ Task'a sağ tıklayıp **Add Dependency** seçeneği ile:
 
 ### 🚀 Marketplace'den Kurulum (Önerilen)
 
-```
+```text
 1. VS Code Extensions panelini aç (Ctrl+Shift+X)
 2. "Gorev" ara
 3. "Gorev - Task Management for AI Assistants" seç
@@ -488,7 +489,7 @@ suite('Extension Test Suite', () => {
 
 Output panelinde "Gorev" kanalını seçerek detaylı logları görüntüleyebilirsiniz:
 
-```
+```text
 [Gorev] Connecting to MCP server...
 [Gorev] Server path: /usr/local/bin/gorev
 [Gorev] Connection established

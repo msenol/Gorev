@@ -13,7 +13,6 @@ export class ProjeTreeProvider implements vscode.TreeDataProvider<ProjeTreeItem>
   private projects: Proje[] = [];
   private activeProjectId: string | null = null;
 
-
   constructor(private apiClient: ApiClient) {
     // Initialize API client
   }
@@ -36,8 +35,8 @@ export class ProjeTreeProvider implements vscode.TreeDataProvider<ProjeTreeItem>
       try {
         await this.loadProjects();
         await this.loadActiveProject();
-        const items = this.projects.map((project) => 
-          new ProjeTreeItem(project, project.id === this.activeProjectId)
+        const items = this.projects.map(
+          (project) => new ProjeTreeItem(project, project.id === this.activeProjectId)
         );
         Logger.debug(`[ProjeTreeProvider] Returning ${items.length} project items`);
         return items;
@@ -79,7 +78,7 @@ export class ProjeTreeProvider implements vscode.TreeDataProvider<ProjeTreeItem>
       }
 
       // Convert API Project[] to internal Proje[] model
-      this.projects = response.data.map(project => this.convertProjectToProje(project));
+      this.projects = response.data.map((project) => this.convertProjectToProje(project));
 
       Logger.info(`[ProjeTreeProvider] Loaded ${this.projects.length} projects`);
     } catch (error) {
@@ -133,17 +132,17 @@ export class ProjeTreeProvider implements vscode.TreeDataProvider<ProjeTreeItem>
       // These would need to be fetched separately or added to API response
     };
   }
-
 }
 
 export class ProjeTreeItem extends vscode.TreeItem {
   constructor(
     public readonly project: Proje,
     public readonly isActive = false,
-    public readonly collapsibleState: vscode.TreeItemCollapsibleState = vscode.TreeItemCollapsibleState.None
+    public readonly collapsibleState: vscode.TreeItemCollapsibleState = vscode
+      .TreeItemCollapsibleState.None
   ) {
     super(project.isim, collapsibleState);
-    
+
     this.tooltip = this.getTooltip();
     this.description = this.getDescription();
     this.iconPath = this.getIcon();
@@ -157,7 +156,7 @@ export class ProjeTreeItem extends vscode.TreeItem {
       '',
       t('projectTree.totalTasks', (this.project.gorev_sayisi || 0).toString()),
     ];
-    
+
     if (this.project.tamamlanan_sayisi !== undefined) {
       lines.push(t('projectTree.completed', this.project.tamamlanan_sayisi.toString()));
     }
@@ -167,29 +166,29 @@ export class ProjeTreeItem extends vscode.TreeItem {
     if (this.project.bekleyen_sayisi !== undefined) {
       lines.push(t('projectTree.pending', this.project.bekleyen_sayisi.toString()));
     }
-    
+
     if (this.isActive) {
       lines.push('', t('projectTree.activeProject'));
     }
-    
+
     return lines.join('\n');
   }
 
   private getDescription(): string {
     const parts = [];
-    
+
     if (this.isActive) {
       parts.push(t('projectTree.active'));
     }
-    
+
     const taskCount = this.project.gorev_sayisi || 0;
     parts.push(t('projectTree.tasks', taskCount.toString()));
-    
+
     if (this.project.tamamlanan_sayisi !== undefined && taskCount > 0) {
       const percentage = Math.round((this.project.tamamlanan_sayisi / taskCount) * 100);
       parts.push(t('projectTree.percentDone', percentage.toString()));
     }
-    
+
     return parts.join(' • ');
   }
 

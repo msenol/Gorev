@@ -3,14 +3,15 @@ package gorev
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
+	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/i18n"
 )
 
@@ -59,16 +60,6 @@ type SearchResponse struct {
 	Suggestions []string       `json:"suggestions"`
 }
 
-// SearchHistoryEntry represents a search history record
-type SearchHistoryEntry struct {
-	ID              int       `json:"id"`
-	Query           string    `json:"query"`
-	Filters         string    `json:"filters"`
-	ResultCount     int       `json:"result_count"`
-	ExecutionTimeMs int       `json:"execution_time_ms"`
-	CreatedAt       time.Time `json:"created_at"`
-}
-
 // NewSearchEngine creates a new search engine instance
 func NewSearchEngine(vy VeriYoneticiInterface, db *sql.DB) *SearchEngine {
 	return &SearchEngine{
@@ -78,173 +69,8 @@ func NewSearchEngine(vy VeriYoneticiInterface, db *sql.DB) *SearchEngine {
 	}
 }
 
-// Initialize sets up the search engine (creates search tables etc.)
-func (se *SearchEngine) Initialize() error {
-	// Search tables should be created by migrations
-	// This is a no-op method for compatibility
-	return nil
-}
-
-// PerformSearch performs a search with the given query and filters
-func (se *SearchEngine) PerformSearch(query string, filters SearchFilters) (*SearchResponse, error) {
-	startTime := time.Now()
-
-	// Build the SQL query based on filters
-	sqlQuery := `
-		SELECT g.id, g.title, g.description, g.status, g.priority, g.project_id,
-		       g.parent_id, g.created_at, g.updated_at, g.due_date
-		FROM gorevler g
-		LEFT JOIN projeler p ON g.project_id = p.id
-		WHERE 1=1
-	`
-
-	var args []interface{}
-	argIndex := 0
-
-	// Add text search if query provided
-	if query != "" {
-		sqlQuery += " AND (g.title LIKE ? OR g.description LIKE ?)"
-		likeQuery := "%" + query + "%"
-		args = append(args, likeQuery, likeQuery)
-		argIndex += 2
-	}
-
-	// Add status filter
-	if len(filters.Status) > 0 {
-		placeholders := make([]string, len(filters.Status))
-		for i, status := range filters.Status {
-			placeholders[i] = "?"
-			args = append(args, status)
-		}
-		sqlQuery += " AND g.status IN (" + strings.Join(placeholders, ",") + ")"
-	}
-
-	// Add priority filter
-	if len(filters.Priority) > 0 {
-		placeholders := make([]string, len(filters.Priority))
-		for i, priority := range filters.Priority {
-			placeholders[i] = "?"
-			args = append(args, priority)
-		}
-		sqlQuery += " AND g.priority IN (" + strings.Join(placeholders, ",") + ")"
-	}
-
-	// Add project filter
-	if len(filters.ProjectIDs) > 0 {
-		placeholders := make([]string, len(filters.ProjectIDs))
-		for i, projectID := range filters.ProjectIDs {
-			placeholders[i] = "?"
-			args = append(args, projectID)
-		}
-		sqlQuery += " AND g.project_id IN (" + strings.Join(placeholders, ",") + ")"
-	}
-
-	// Add date filters
-	if filters.CreatedAfter != "" {
-		sqlQuery += " AND g.created_at >= ?"
-		args = append(args, filters.CreatedAfter)
-	}
-
-	if filters.CreatedBefore != "" {
-		sqlQuery += " AND g.created_at <= ?"
-		args = append(args, filters.CreatedBefore)
-	}
-
-	if filters.DueAfter != "" {
-		sqlQuery += " AND g.due_date >= ?"
-		args = append(args, filters.DueAfter)
-	}
-
-	if filters.DueBefore != "" {
-		sqlQuery += " AND g.due_date <= ?"
-		args = append(args, filters.DueBefore)
-	}
-
-	// Order by relevance (title matches first, then description matches)
-	if query != "" {
-		sqlQuery += ` ORDER BY
-			CASE
-				WHEN g.title LIKE ? THEN 1
-				WHEN g.description LIKE ? THEN 2
-				ELSE 3
-			END, g.updated_at DESC`
-		likeQuery := "%" + query + "%"
-		args = append(args, likeQuery, likeQuery)
-	} else {
-		sqlQuery += " ORDER BY g.updated_at DESC"
-	}
-
-	// Execute query
-	rows, err := se.db.Query(sqlQuery, args...)
-	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.searchQueryFailed", map[string]interface{}{"Error": err}))
-	}
-	defer rows.Close()
-
-	var tasks []*Gorev
-	for rows.Next() {
-		gorev := &Gorev{}
-		var sonTarih sql.NullTime
-		var parentID sql.NullString
-		var projeID sql.NullString
-
-		err := rows.Scan(
-			&gorev.ID,
-			&gorev.Title,
-			&gorev.Description,
-			&gorev.Status,
-			&gorev.Priority,
-			&projeID,
-			&parentID,
-			&gorev.CreatedAt,
-			&gorev.UpdatedAt,
-			&sonTarih,
-		)
-		if err != nil {
-			return nil, fmt.Errorf(i18n.T("error.searchScanFailed", map[string]interface{}{"Error": err}))
-		}
-
-		if projeID.Valid {
-			gorev.ProjeID = projeID.String
-		}
-
-		if parentID.Valid {
-			gorev.ParentID = parentID.String
-		}
-
-		if sonTarih.Valid {
-			gorev.DueDate = &sonTarih.Time
-		}
-
-		tasks = append(tasks, gorev)
-	}
-
-	queryTime := time.Since(startTime)
-
-	// Convert tasks to search results
-	var results []SearchResult
-	for _, task := range tasks {
-		results = append(results, SearchResult{
-			Task:           task,
-			RelevanceScore: 1.0, // Simple scoring for now
-			MatchType:      "like",
-			MatchedFields:  []string{"baslik", "aciklama"},
-		})
-	}
-
-	response := &SearchResponse{
-		Results:     results,
-		TotalCount:  len(tasks),
-		QueryTime:   queryTime,
-		UsedFuzzy:   false,      // For now, fuzzy search not implemented
-		Suggestions: []string{}, // For now, no suggestions
-	}
-
-	return response, nil
-}
-
 // Search performs advanced search with FTS5 and fuzzy matching support
-func (se *SearchEngine) Search(options SearchOptions) (*SearchResponse, error) {
+func (se *SearchEngine) Search(ctx context.Context, options SearchOptions) (*SearchResponse, error) {
 	startTime := time.Now()
 
 	// Set default options
@@ -262,6 +88,11 @@ func (se *SearchEngine) Search(options SearchOptions) (*SearchResponse, error) {
 	usedFuzzy := false
 	originalQuery := options.Query
 
+	// The filters of the NLP processor join the ones of the caller
+	if options.Filters == nil {
+		options.Filters = make(map[string]interface{})
+	}
+
 	// Process query with NLP for enhanced filtering and suggestions
 	var nlpIntent *QueryIntent
 	if strings.TrimSpace(options.Query) != "" {
@@ -275,28 +106,26 @@ func (se *SearchEngine) Search(options SearchOptions) (*SearchResponse, error) {
 				}
 			}
 
-			// Extract clean search terms (remove filter expressions)
-			cleanQuery := se.extractCleanSearchTerms(options.Query, intent)
-			if cleanQuery != "" {
-				options.Query = cleanQuery
-			}
+			// The filters of the query are applied to the results; the text that is
+			// left of the query without them is the one searched
+			options.Query = intent.Text
 		}
 	}
 
 	// Try FTS5 search first if query is provided
 	if strings.TrimSpace(options.Query) != "" {
-		ftsResults, err := se.performFTSSearch(options)
+		ftsResults, err := se.performFTSSearch(ctx, options)
 		if err != nil {
-			log.Printf("%s", i18n.T("error.ftsSearchFailed", map[string]interface{}{"Error": err}))
+			log.Printf("%s", i18n.TWithLang(i18n.FromContext(ctx), "error.ftsSearchFailed", map[string]interface{}{"Error": err}))
 		} else {
 			results = append(results, ftsResults...)
 		}
 
 		// If FTS didn't return enough results and fuzzy is enabled, try fuzzy search
 		if len(results) < options.MaxResults/2 && options.UseFuzzySearch {
-			fuzzyResults, err := se.performFuzzySearch(context.Background(), options)
+			fuzzyResults, err := se.performFuzzySearch(ctx, options)
 			if err != nil {
-				log.Printf("%s", i18n.T("error.fuzzySearchFailed", map[string]interface{}{"Error": err}))
+				log.Printf("%s", i18n.TWithLang(i18n.FromContext(ctx), "error.fuzzySearchFailed", map[string]interface{}{"Error": err}))
 			} else {
 				results = append(results, fuzzyResults...)
 				usedFuzzy = true
@@ -308,11 +137,11 @@ func (se *SearchEngine) Search(options SearchOptions) (*SearchResponse, error) {
 	if len(options.Filters) > 0 {
 		if len(results) == 0 {
 			// No text search, just filter all tasks
-			allTasks, err := se.veriYonetici.GorevListele(context.Background(), map[string]interface{}{
+			allTasks, err := se.veriYonetici.GorevListele(ctx, map[string]interface{}{
 				"limit": 1000,
 			})
 			if err != nil {
-				return nil, fmt.Errorf(i18n.T("error.tasksRetrieveFailed", map[string]interface{}{"Error": err}))
+				return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.tasksRetrieveFailed", map[string]interface{}{"Error": err}))
 			}
 
 			for _, task := range allTasks {
@@ -337,10 +166,7 @@ func (se *SearchEngine) Search(options SearchOptions) (*SearchResponse, error) {
 		results = results[:options.MaxResults]
 	}
 
-	// Record search history
-	se.recordSearchHistory(options, len(results), time.Since(startTime))
-
-	// Generate suggestions based on NLP analysis and search history
+	// Generate suggestions based on NLP analysis
 	suggestions := se.generateSuggestions(originalQuery, nlpIntent, results)
 
 	return &SearchResponse{
@@ -353,64 +179,81 @@ func (se *SearchEngine) Search(options SearchOptions) (*SearchResponse, error) {
 }
 
 // performFTSSearch executes FTS5 full-text search
-func (se *SearchEngine) performFTSSearch(options SearchOptions) ([]SearchResult, error) {
+func (se *SearchEngine) performFTSSearch(ctx context.Context, options SearchOptions) ([]SearchResult, error) {
 	query := se.prepareFTSQuery(options.Query)
 	if query == "" {
 		return nil, nil
 	}
 
+	// SQLite only knows the MATCH column of an FTS5 table under the name of the
+	// table itself, so the table goes without an alias here. The table carries the
+	// ID of its task, which is a steadier key than the row numbers of two tables.
 	sqlQuery := `
 		SELECT g.id, g.title, g.description, g.status, g.priority, g.due_date,
 		       g.created_at, g.updated_at, g.project_id, g.parent_id,
 		       COALESCE(p.name, '') as proje_adi,
-		       fts.rank
-		FROM gorevler_fts fts
-		JOIN gorevler g ON fts.rowid = g.rowid
+		       gorevler_fts.rank
+		FROM gorevler_fts
+		JOIN gorevler g ON g.id = gorevler_fts.task_id
 		LEFT JOIN projeler p ON g.project_id = p.id
-		WHERE fts MATCH ?
-		ORDER BY fts.rank
+		WHERE gorevler_fts MATCH ?
+		ORDER BY gorevler_fts.rank
 		LIMIT ?
 	`
 
 	rows, err := se.db.Query(sqlQuery, query, options.MaxResults)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.ftsSearchFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ftsSearchFailed", map[string]interface{}{"Error": err}))
 	}
-	defer rows.Close()
+	defer releaseCursor(rows)
 
-	var results []SearchResult
+	// The hits are collected before their tags are looked up: a lookup needs a
+	// pooled connection of its own and must not run under this open cursor.
+	// ftsHit is a matched task together with the rank FTS5 gave it.
+	type ftsHit struct {
+		task Gorev
+		rank float64
+	}
+
+	var hits []ftsHit
 	for rows.Next() {
-		var task Gorev
-		var projeAdi string
-		var rank float64
+		var hit ftsHit
+		// A task without a project or a parent stores NULL there
+		var projeID, parentID sql.NullString
 
 		err := rows.Scan(
-			&task.ID, &task.Title, &task.Description, &task.Status, &task.Priority,
-			&task.DueDate, &task.CreatedAt, &task.UpdatedAt,
-			&task.ProjeID, &task.ParentID, &projeAdi, &rank,
+			&hit.task.ID, &hit.task.Title, &hit.task.Description, &hit.task.Status, &hit.task.Priority,
+			&hit.task.DueDate, &hit.task.CreatedAt, &hit.task.UpdatedAt,
+			&projeID, &parentID, &hit.task.ProjeName, &hit.rank,
 		)
 		if err != nil {
-			log.Printf("%s", i18n.T("error.scanResultFailed", map[string]interface{}{"Error": err}))
-			continue
+			// A row that cannot be read points at a defect. Returning it beats
+			// handing out a search result that silently lacks tasks.
+			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.scanResultFailed", map[string]interface{}{"Error": err}))
 		}
+		hit.task.ProjeID = projeID.String
+		hit.task.ParentID = parentID.String
+		hits = append(hits, hit)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ftsSearchFailed", map[string]interface{}{"Error": err}))
+	}
 
-		// Load tags - first get the task details which includes tags
-		taskDetail, err := se.veriYonetici.GorevDetay(context.Background(), task.ID)
+	var results []SearchResult
+	for _, hit := range hits {
+		task := hit.task
+
+		// Load the tags of the task
+		taskDetail, err := se.veriYonetici.GorevDetay(ctx, task.ID)
 		if err == nil && taskDetail != nil {
 			task.Tags = taskDetail.Tags
 		}
 
-		// Calculate relevance score based on FTS rank
-		relevanceScore := se.calculateFTSRelevance(rank, options.Query, &task)
-
-		// Determine matched fields
-		matchedFields := se.getMatchedFields(options.Query, &task)
-
 		results = append(results, SearchResult{
 			Task:           &task,
-			RelevanceScore: relevanceScore,
+			RelevanceScore: se.calculateFTSRelevance(hit.rank, options.Query, &task),
 			MatchType:      "fts",
-			MatchedFields:  matchedFields,
+			MatchedFields:  se.getMatchedFields(options.Query, &task),
 		})
 	}
 
@@ -420,11 +263,11 @@ func (se *SearchEngine) performFTSSearch(options SearchOptions) ([]SearchResult,
 // performFuzzySearch executes fuzzy string matching
 func (se *SearchEngine) performFuzzySearch(ctx context.Context, options SearchOptions) ([]SearchResult, error) {
 	// Get all tasks for fuzzy matching
-	allTasks, err := se.veriYonetici.GorevListele(context.Background(), map[string]interface{}{
+	allTasks, err := se.veriYonetici.GorevListele(ctx, map[string]interface{}{
 		"limit": 1000,
 	})
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.tasksRetrieveFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.tasksRetrieveFailed", map[string]interface{}{"Error": err}))
 	}
 
 	var results []SearchResult
@@ -436,7 +279,7 @@ func (se *SearchEngine) performFuzzySearch(ctx context.Context, options SearchOp
 		descScore := se.calculateLevenshteinSimilarity(query, strings.ToLower(task.Description))
 
 		// Get tag names for fuzzy matching
-		taskDetail, _ := se.veriYonetici.GorevDetay(context.Background(), task.ID)
+		taskDetail, _ := se.veriYonetici.GorevDetay(ctx, task.ID)
 		var tagNames []string
 		if taskDetail != nil && taskDetail.Tags != nil {
 			for _, etiket := range taskDetail.Tags {
@@ -558,28 +401,37 @@ func min(a, b, c int) int {
 	return c
 }
 
-// prepareFTSQuery prepares the query for FTS5 search
+// prepareFTSQuery turns the query into an FTS5 expression: every run of letters and
+// digits becomes a prefix term, and the terms are OR-ed. The rest of the query is
+// dropped, because FTS5 would read it as syntax: an operator such as NEAR, a column
+// filter such as "title:", or brackets.
 func (se *SearchEngine) prepareFTSQuery(query string) string {
-	query = strings.TrimSpace(query)
-	if query == "" {
-		return ""
-	}
-
-	// Split into words and add wildcard matching
-	words := strings.Fields(query)
-	var ftsTerms []string
-
-	for _, word := range words {
-		// Remove special characters that might break FTS
-		cleaned := strings.Trim(word, `"'*()[]{}`)
-		if len(cleaned) > 0 {
-			// Add wildcard for partial matching
-			ftsTerms = append(ftsTerms, cleaned+"*")
+	var terms []string
+	for _, word := range strings.Fields(query) {
+		for _, term := range searchTerms(word) {
+			terms = append(terms, term+"*")
 		}
 	}
 
 	// Join with OR for broad matching
-	return strings.Join(ftsTerms, " OR ")
+	return strings.Join(terms, " OR ")
+}
+
+// searchTerms returns the runs of letters and digits of a word, leaving out the
+// operators of FTS5: as search terms they would only match the word itself. A
+// combining mark belongs to its letter, as it does for the tokenizer of FTS5.
+func searchTerms(word string) []string {
+	switch strings.ToUpper(word) {
+	case "AND", "OR", "NOT", "NEAR":
+		return nil
+	}
+
+	return strings.FieldsFunc(word, isNotPartOfATerm)
+}
+
+// isNotPartOfATerm reports whether the rune ends a run of a word
+func isNotPartOfATerm(r rune) bool {
+	return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsMark(r)
 }
 
 // calculateFTSRelevance calculates relevance score for FTS results
@@ -636,7 +488,7 @@ func (se *SearchEngine) applyFilters(results []SearchResult, filters map[string]
 	var filtered []SearchResult
 
 	for _, result := range results {
-		if se.matchesFilters(result.Task, filters) {
+		if matchesFilters(result.Task, filters) {
 			filtered = append(filtered, result)
 		}
 	}
@@ -644,54 +496,55 @@ func (se *SearchEngine) applyFilters(results []SearchResult, filters map[string]
 	return filtered
 }
 
-// matchesFilters checks if a task matches the given filters
-func (se *SearchEngine) matchesFilters(task *Gorev, filters map[string]interface{}) bool {
+// searchFilterSpec is one filter that gorev_search applies: the values it takes
+// when they are enumerated, and whether a task matches a value
+type searchFilterSpec struct {
+	values  []string
+	matches func(task *Gorev, value string) bool
+}
+
+// searchFilterSpecs names every filter that gorev_search applies and that a filter
+// profile stores, in the shape a client sends them: the value of each is a text.
+// This is the one place the filters are defined: matchesFilters applies them and
+// ValidateSearchFilters checks them.
+var searchFilterSpecs = map[string]searchFilterSpec{
+	"durum": {
+		values:  constants.GetValidTaskStatuses(),
+		matches: func(task *Gorev, value string) bool { return task.Status == value },
+	},
+	"oncelik": {
+		values:  constants.GetValidPriorities(),
+		matches: func(task *Gorev, value string) bool { return task.Priority == value },
+	},
+	"proje_id":  {matches: func(task *Gorev, value string) bool { return task.ProjeID == value }},
+	"son_tarih": {values: validDueDateFilters, matches: func(task *Gorev, value string) bool { return matchesDueDateFilter(task.DueDate, value) }},
+	"etiket":    {matches: func(task *Gorev, value string) bool { return hasEtiket(task, value) }},
+}
+
+// validDueDateFilters are the values of the son_tarih filter: the day the due date
+// falls on, and no_date for a task without one
+var validDueDateFilters = []string{"today", "tomorrow", "this_week", "overdue", "upcoming", "no_date"}
+
+// matchesFilters reports whether the task matches every filter that the search
+// knows, as a client sends them and as the NLP processor reads them from a query. A
+// filter of another name and a value that is not a text are not applied.
+func matchesFilters(task *Gorev, filters map[string]interface{}) bool {
 	for key, value := range filters {
-		switch key {
-		case "durum":
-			if valueStr, ok := value.(string); ok && task.Status != valueStr {
-				return false
-			}
-		case "oncelik":
-			if valueStr, ok := value.(string); ok && task.Priority != valueStr {
-				return false
-			}
-		case "proje_id":
-			if valueStr, ok := value.(string); ok {
-				if task.ProjeID == "" && valueStr != "" {
-					return false
-				}
-				if task.ProjeID != "" && task.ProjeID != valueStr {
-					return false
-				}
-			}
-		case "son_tarih":
-			if valueStr, ok := value.(string); ok {
-				if !se.matchesDateFilter(task.DueDate, valueStr) {
-					return false
-				}
-			}
-		case "etiket":
-			if valueStr, ok := value.(string); ok {
-				found := false
-				for _, tag := range task.Tags {
-					if tag.Name == valueStr {
-						found = true
-						break
-					}
-				}
-				if !found {
-					return false
-				}
-			}
+		spec, known := searchFilterSpecs[key]
+		if !known {
+			continue
+		}
+		text, isText := value.(string)
+		if isText && !spec.matches(task, text) {
+			return false
 		}
 	}
 
 	return true
 }
 
-// matchesDateFilter checks if a date matches the given filter
-func (se *SearchEngine) matchesDateFilter(taskDate *time.Time, filter string) bool {
+// matchesDueDateFilter checks if a date matches the given filter
+func matchesDueDateFilter(taskDate *time.Time, filter string) bool {
 	if taskDate == nil {
 		return filter == "no_date"
 	}
@@ -700,6 +553,8 @@ func (se *SearchEngine) matchesDateFilter(taskDate *time.Time, filter string) bo
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 
 	switch filter {
+	case "no_date":
+		return false
 	case "today":
 		return taskDate.Format("2006-01-02") == today.Format("2006-01-02")
 	case "tomorrow":
@@ -780,24 +635,6 @@ func (se *SearchEngine) removeDuplicates(results []SearchResult) []SearchResult 
 	return unique
 }
 
-// recordSearchHistory records search queries for analytics
-func (se *SearchEngine) recordSearchHistory(options SearchOptions, resultCount int, executionTime time.Duration) {
-	if se.db == nil {
-		return
-	}
-
-	filtersJSON, _ := json.Marshal(options.Filters)
-
-	_, err := se.db.Exec(`
-		INSERT INTO search_history (query, filters, result_count, execution_time_ms)
-		VALUES (?, ?, ?, ?)
-	`, options.Query, string(filtersJSON), resultCount, int(executionTime.Milliseconds()))
-
-	if err != nil {
-		log.Printf("%s", i18n.T("error.searchHistoryFailed", map[string]interface{}{"Error": err}))
-	}
-}
-
 // generateSuggestions generates smart search suggestions based on NLP analysis and context
 func (se *SearchEngine) generateSuggestions(originalQuery string, nlpIntent *QueryIntent, results []SearchResult) []string {
 	var suggestions []string
@@ -825,32 +662,6 @@ func (se *SearchEngine) generateSuggestions(originalQuery string, nlpIntent *Que
 	}
 
 	return suggestions
-}
-
-// extractCleanSearchTerms removes filter expressions from query to get clean search terms
-func (se *SearchEngine) extractCleanSearchTerms(query string, intent *QueryIntent) string {
-	if intent == nil {
-		return query
-	}
-
-	cleaned := query
-
-	// Remove tag expressions (etiket:value, tag:value)
-	tagRegex := regexp.MustCompile(`\b(etiket|tag):\w+\b`)
-	cleaned = tagRegex.ReplaceAllString(cleaned, "")
-
-	// Remove status expressions (durum:value, status:value)
-	statusRegex := regexp.MustCompile(`\b(durum|status):\w+\b`)
-	cleaned = statusRegex.ReplaceAllString(cleaned, "")
-
-	// Remove priority expressions (öncelik:value, priority:value)
-	priorityRegex := regexp.MustCompile(`\b(öncelik|priority):\w+\b`)
-	cleaned = priorityRegex.ReplaceAllString(cleaned, "")
-
-	// Clean up extra spaces
-	cleaned = regexp.MustCompile(`\s+`).ReplaceAllString(strings.TrimSpace(cleaned), " ")
-
-	return cleaned
 }
 
 // generateNoResultsSuggestions provides alternative queries when no results found

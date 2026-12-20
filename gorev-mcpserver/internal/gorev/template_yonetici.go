@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"strings"
 	"time"
 
@@ -13,105 +13,180 @@ import (
 	"github.com/msenol/gorev/internal/i18n"
 )
 
-// TemplateOlustur yeni bir görev template'i oluşturur
-func (vy *VeriYonetici) TemplateOlustur(ctx context.Context, template *GorevTemplate) error {
-	template.ID = uuid.New().String()
+// sablonDili returns the language of a template: a template without a language is
+// Turkish
+func sablonDili(languageCode string) string {
+	if languageCode == "" {
+		return "tr"
+	}
+	return languageCode
+}
 
-	// Alanları JSON'a çevir
+// sablonKoleksiyonlari gives a template the empty list and the empty map that a template
+// without fields or without sample values has, in place. A template holds `[]` and `{}`
+// and answers the same, never null, whatever its columns hold.
+func sablonKoleksiyonlari(template *GorevTemplate) {
+	if template.Fields == nil {
+		template.Fields = []TemplateAlan{}
+	}
+	if template.SampleValues == nil {
+		template.SampleValues = map[string]string{}
+	}
+}
+
+// templateDegerleri encodes the two JSON columns of a template and fills what a
+// template leaves open with its defaults: its language is Turkish, a template without a
+// base template is the base of its own group, and a template without fields or sample
+// values has an empty list and an empty map. The template is changed in place, so the
+// defaults are part of it afterwards.
+func templateDegerleri(ctx context.Context, template *GorevTemplate) (alanlar, ornekDegerler string, err error) {
+	sablonKoleksiyonlari(template)
+
 	alanlarJSON, err := json.Marshal(template.Fields)
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.fieldsJsonFailed", map[string]interface{}{"Error": err}))
+		return "", "", errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.fieldsJsonFailed", map[string]interface{}{"Error": err}))
 	}
 
-	// Örnek değerleri JSON'a çevir
 	ornekDegerlerJSON, err := json.Marshal(template.SampleValues)
 	if err != nil {
-		return fmt.Errorf(i18n.T("error.exampleValuesJsonFailed", map[string]interface{}{"Error": err}))
+		return "", "", errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.exampleValuesJsonFailed", map[string]interface{}{"Error": err}))
+	}
+
+	template.LanguageCode = sablonDili(template.LanguageCode)
+	if template.BaseTemplateID == nil {
+		template.BaseTemplateID = &template.ID
+	}
+
+	return string(alanlarJSON), string(ornekDegerlerJSON), nil
+}
+
+// TemplateOlustur stores a template under its ID; a template without one gets a new ID
+func (vy *VeriYonetici) TemplateOlustur(ctx context.Context, template *GorevTemplate) error {
+	if template.ID == "" {
+		template.ID = uuid.New().String()
+	}
+
+	alanlar, ornekDegerler, err := templateDegerleri(ctx, template)
+	if err != nil {
+		return err
 	}
 
 	sorgu := `INSERT INTO gorev_templateleri
 		(id, name, definition, alias, default_title, description_template, fields, sample_values, category, active, language_code, base_template_id)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
-	// Ensure required fields have defaults
-	languageCode := template.LanguageCode
-	if languageCode == "" {
-		languageCode = "tr"
-	}
-
-	baseTemplateID := template.BaseTemplateID
-	if baseTemplateID == nil {
-		baseTemplateID = &template.ID
-	}
-
 	_, err = vy.db.Exec(sorgu, template.ID, template.Name, template.Definition, template.Alias,
 		template.DefaultTitle, template.DescriptionTemplate,
-		string(alanlarJSON), string(ornekDegerlerJSON), template.Category, template.Active,
-		languageCode, baseTemplateID)
+		alanlar, ornekDegerler, template.Category, template.Active,
+		template.LanguageCode, template.BaseTemplateID)
 
 	if err != nil {
-		return fmt.Errorf(i18n.TCreateFailed(i18n.FromContext(ctx), "template", err))
+		return errors.New(i18n.TCreateFailed(i18n.FromContext(ctx), "template", err))
 	}
 
 	return nil
 }
 
+// TemplateGuncelle updates a template with the given one; its ID stays as it is
+func (vy *VeriYonetici) TemplateGuncelle(ctx context.Context, template *GorevTemplate) error {
+	alanlar, ornekDegerler, err := templateDegerleri(ctx, template)
+	if err != nil {
+		return err
+	}
+
+	sorgu := `UPDATE gorev_templateleri
+		SET name = ?, definition = ?, alias = ?, default_title = ?, description_template = ?,
+			fields = ?, sample_values = ?, category = ?, active = ?, language_code = ?, base_template_id = ?
+		WHERE id = ?`
+
+	_, err = vy.db.Exec(sorgu, template.Name, template.Definition, template.Alias,
+		template.DefaultTitle, template.DescriptionTemplate,
+		alanlar, ornekDegerler, template.Category, template.Active,
+		template.LanguageCode, template.BaseTemplateID, template.ID)
+
+	if err != nil {
+		return errors.New(i18n.TUpdateFailed(i18n.FromContext(ctx), "template", err))
+	}
+
+	return nil
+}
+
+// templateSorgusu lists every column of a template
+const templateSorgusu = `SELECT id, name, definition, alias, default_title, description_template,
+	fields, sample_values, category, active, language_code, base_template_id
+	FROM gorev_templateleri`
+
+// rowScanner is what a single row and the rows of a query have in common
+type rowScanner interface {
+	Scan(dest ...any) error
+}
+
+// templateOku reads the template of the row. A row that selects no template is
+// reported with notFound; a row that cannot be read with the error of the read.
+func templateOku(ctx context.Context, row rowScanner, notFound error) (*GorevTemplate, error) {
+	template := &GorevTemplate{}
+	var alanlarJSON, ornekDegerlerJSON string
+
+	err := row.Scan(
+		&template.ID, &template.Name, &template.Definition, &template.Alias,
+		&template.DefaultTitle, &template.DescriptionTemplate,
+		&alanlarJSON, &ornekDegerlerJSON, &template.Category, &template.Active,
+		&template.LanguageCode, &template.BaseTemplateID)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return nil, notFound
+	case err != nil:
+		return nil, errors.New(i18n.TFetchFailed(i18n.FromContext(ctx), "template", err))
+	}
+
+	// Alanları parse et
+	if err := json.Unmarshal([]byte(alanlarJSON), &template.Fields); err != nil {
+		return nil, errors.New(i18n.TParseFailed(i18n.FromContext(ctx), "fields", err))
+	}
+
+	// Örnek değerleri parse et
+	if err := json.Unmarshal([]byte(ornekDegerlerJSON), &template.SampleValues); err != nil {
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.exampleValuesParseFailed", map[string]interface{}{"Error": err}))
+	}
+
+	// A row that holds null is a template without them
+	sablonKoleksiyonlari(template)
+
+	return template, nil
+}
+
 // TemplateListele tüm active template'leri listeler (language-aware)
 func (vy *VeriYonetici) TemplateListele(ctx context.Context, category string) ([]*GorevTemplate, error) {
 	lang := i18n.FromContext(ctx)
-	if lang == "" {
-		lang = "tr"
-	}
 
 	var sorgu string
 	var args []interface{}
 
 	if category != "" {
-		sorgu = `SELECT id, name, definition, alias, default_title, description_template,
-				fields, sample_values, category, active, language_code, base_template_id
-				FROM gorev_templateleri WHERE active = 1 AND category = ? AND language_code = ? ORDER BY name`
+		sorgu = templateSorgusu + " WHERE active = 1 AND category = ? AND language_code = ? ORDER BY name"
 		args = append(args, category, lang)
 	} else {
-		sorgu = `SELECT id, name, definition, alias, default_title, description_template,
-				fields, sample_values, category, active, language_code, base_template_id
-				FROM gorev_templateleri WHERE active = 1 AND language_code = ? ORDER BY category, name`
+		sorgu = templateSorgusu + " WHERE active = 1 AND language_code = ? ORDER BY category, name"
 		args = append(args, lang)
 	}
 
 	rows, err := vy.db.Query(sorgu, args...)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.TListFailed(i18n.FromContext(ctx), "template", err))
+		return nil, errors.New(i18n.TListFailed(i18n.FromContext(ctx), "template", err))
 	}
-	defer func() {
-		if err := rows.Close(); err != nil {
-			fmt.Printf("Warning: rows.Close failed: %v\n", err)
-		}
-	}()
+	defer releaseCursor(rows)
 
 	var templates []*GorevTemplate
 	for rows.Next() {
-		template := &GorevTemplate{}
-		var alanlarJSON, ornekDegerlerJSON string
-
-		err := rows.Scan(&template.ID, &template.Name, &template.Definition, &template.Alias,
-			&template.DefaultTitle, &template.DescriptionTemplate,
-			&alanlarJSON, &ornekDegerlerJSON, &template.Category, &template.Active,
-			&template.LanguageCode, &template.BaseTemplateID)
+		template, err := templateOku(ctx, rows, sql.ErrNoRows)
 		if err != nil {
-			return nil, fmt.Errorf(i18n.T("error.templateReadFailed", map[string]interface{}{"Error": err}))
-		}
-
-		// Alanları parse et
-		if err := json.Unmarshal([]byte(alanlarJSON), &template.Fields); err != nil {
-			return nil, fmt.Errorf(i18n.TParseFailed(i18n.FromContext(ctx), "fields", err))
-		}
-
-		// Örnek değerleri parse et
-		if err := json.Unmarshal([]byte(ornekDegerlerJSON), &template.SampleValues); err != nil {
-			return nil, fmt.Errorf(i18n.T("error.exampleValuesParseFailed", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.templateReadFailed", map[string]interface{}{"Error": err}))
 		}
 
 		templates = append(templates, template)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.templateReadFailed", map[string]interface{}{"Error": err}))
 	}
 
 	return templates, nil
@@ -119,74 +194,36 @@ func (vy *VeriYonetici) TemplateListele(ctx context.Context, category string) ([
 
 // TemplateGetir belirli bir template'i getirir
 func (vy *VeriYonetici) TemplateGetir(ctx context.Context, templateID string) (*GorevTemplate, error) {
-	template := &GorevTemplate{}
-	var alanlarJSON, ornekDegerlerJSON string
-
-	sorgu := `SELECT id, name, definition, alias, default_title, description_template,
-			fields, sample_values, category, active, language_code, base_template_id
-			FROM gorev_templateleri WHERE id = ?`
-
-	err := vy.db.QueryRow(sorgu, templateID).Scan(
-		&template.ID, &template.Name, &template.Definition, &template.Alias,
-		&template.DefaultTitle, &template.DescriptionTemplate,
-		&alanlarJSON, &ornekDegerlerJSON, &template.Category, &template.Active,
-		&template.LanguageCode, &template.BaseTemplateID)
-
+	template, err := templateOku(ctx, vy.db.QueryRow(templateSorgusu+" WHERE id = ?", templateID),
+		&NotFoundError{Message: i18n.TWithLang(i18n.FromContext(ctx), "error.templateNotFoundId", map[string]interface{}{"Id": templateID})})
 	if err != nil {
-		if err == sql.ErrNoRows {
-			return nil, fmt.Errorf(i18n.T("error.templateNotFoundId", map[string]interface{}{"Id": templateID}))
-		}
-		return nil, fmt.Errorf(i18n.TFetchFailed(i18n.FromContext(ctx), "template", err))
-	}
-
-	// Alanları parse et
-	if err := json.Unmarshal([]byte(alanlarJSON), &template.Fields); err != nil {
-		return nil, fmt.Errorf(i18n.TParseFailed(i18n.FromContext(ctx), "fields", err))
-	}
-
-	// Örnek değerleri parse et
-	if err := json.Unmarshal([]byte(ornekDegerlerJSON), &template.SampleValues); err != nil {
-		return nil, fmt.Errorf(i18n.T("error.exampleValuesParseFailed", map[string]interface{}{"Error": err}))
+		return nil, err
 	}
 
 	return template, nil
 }
 
-// TemplateAliasIleGetir alias ile template getirir (language-aware)
-func (vy *VeriYonetici) TemplateAliasIleGetir(ctx context.Context, alias string) (*GorevTemplate, error) {
-	lang := i18n.FromContext(ctx)
-	if lang == "" {
-		lang = "tr"
-	}
-
-	template := &GorevTemplate{}
-	var alanlarJSON, ornekDegerlerJSON string
-
-	sorgu := `SELECT id, name, definition, alias, default_title, description_template,
-			fields, sample_values, category, active, language_code, base_template_id
-			FROM gorev_templateleri WHERE alias = ? AND active = 1 AND language_code = ?`
-
-	err := vy.db.QueryRow(sorgu, alias, lang).Scan(
-		&template.ID, &template.Name, &template.Definition, &template.Alias,
-		&template.DefaultTitle, &template.DescriptionTemplate,
-		&alanlarJSON, &ornekDegerlerJSON, &template.Category, &template.Active,
-		&template.LanguageCode, &template.BaseTemplateID)
-
+// TemplateAliasVeDilIleGetir returns the template with the alias in the language,
+// active or not: the database allows one such template. A template without a
+// language is Turkish.
+func (vy *VeriYonetici) TemplateAliasVeDilIleGetir(ctx context.Context, alias, languageCode string) (*GorevTemplate, error) {
+	template, err := templateOku(ctx, vy.db.QueryRow(templateSorgusu+" WHERE alias = ? AND language_code = ?", alias, sablonDili(languageCode)),
+		&NotFoundError{Message: i18n.TWithLang(i18n.FromContext(ctx), "error.templateNotFoundAlias", map[string]interface{}{"Alias": alias})})
 	if err != nil {
-		if err == sql.ErrNoRows {
-			return nil, fmt.Errorf(i18n.T("error.templateNotFoundAlias", map[string]interface{}{"Alias": alias}))
-		}
-		return nil, fmt.Errorf(i18n.TFetchFailed(i18n.FromContext(ctx), "template", err))
+		return nil, err
 	}
 
-	// Alanları parse et
-	if err := json.Unmarshal([]byte(alanlarJSON), &template.Fields); err != nil {
-		return nil, fmt.Errorf(i18n.TParseFailed(i18n.FromContext(ctx), "fields", err))
-	}
+	return template, nil
+}
 
-	// Örnek değerleri parse et
-	if err := json.Unmarshal([]byte(ornekDegerlerJSON), &template.SampleValues); err != nil {
-		return nil, fmt.Errorf(i18n.T("error.exampleValuesParseFailed", map[string]interface{}{"Error": err}))
+// TemplateAliasIleGetir alias ile aktif template getirir (language-aware)
+func (vy *VeriYonetici) TemplateAliasIleGetir(ctx context.Context, alias string) (*GorevTemplate, error) {
+	template, err := vy.TemplateAliasVeDilIleGetir(ctx, alias, i18n.FromContext(ctx))
+	if err != nil {
+		return nil, err
+	}
+	if !template.Active {
+		return nil, &NotFoundError{Message: i18n.TWithLang(i18n.FromContext(ctx), "error.templateNotFoundAlias", map[string]interface{}{"Alias": alias})}
 	}
 
 	return template, nil
@@ -216,7 +253,7 @@ func (vy *VeriYonetici) TemplatedenGorevOlustur(ctx context.Context, templateID 
 	for _, alan := range template.Fields {
 		if alan.Required {
 			if _, ok := degerler[alan.Name]; !ok {
-				return nil, fmt.Errorf(i18n.T("error.requiredFieldMissing", map[string]interface{}{"Field": alan.Name}))
+				return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.requiredFieldMissing", map[string]interface{}{"Field": alan.Name}))
 			}
 		}
 	}
@@ -278,10 +315,10 @@ func (vy *VeriYonetici) TemplatedenGorevOlustur(ctx context.Context, templateID 
 		// Aktif projeyi kullan
 		aktifProjeID, err := vy.AktifProjeGetir(ctx)
 		if err != nil {
-			return nil, fmt.Errorf(i18n.T("error.activeProjectFetchFailed", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.activeProjectFetchFailed", map[string]interface{}{"Error": err}))
 		}
 		if aktifProjeID == "" {
-			return nil, fmt.Errorf(i18n.T("error.noActiveProjectSet"))
+			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.noActiveProjectSet"))
 		}
 		gorev.ProjeID = aktifProjeID
 	}
@@ -295,25 +332,41 @@ func (vy *VeriYonetici) TemplatedenGorevOlustur(ctx context.Context, templateID 
 	// Görevi kaydet
 	err = vy.GorevKaydet(ctx, gorev)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("error.taskSaveFromTemplateFailed", map[string]interface{}{"Error": err}))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.taskSaveFromTemplateFailed", map[string]interface{}{"Error": err}))
 	}
 
 	// Etiketleri ayarla
 	if len(etiketler) > 0 {
 		etiketNesneleri, err := vy.EtiketleriGetirVeyaOlustur(ctx, etiketler)
 		if err != nil {
-			return nil, fmt.Errorf(i18n.T("error.tagsCreateFromTemplateFailed", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.tagsCreateFromTemplateFailed", map[string]interface{}{"Error": err}))
 		}
 
 		err = vy.GorevEtiketleriniAyarla(ctx, gorev.ID, etiketNesneleri)
 		if err != nil {
-			return nil, fmt.Errorf(i18n.T("error.taskTagsSetFromTemplateFailed", map[string]interface{}{"Error": err}))
+			return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.taskTagsSetFromTemplateFailed", map[string]interface{}{"Error": err}))
 		}
 
 		gorev.Tags = etiketNesneleri
 	}
 
 	return gorev, nil
+}
+
+// varsayilanSablonuOlustur stores a default template when the workspace has no
+// template with its alias in its language, active or not: the database allows one.
+func (vy *VeriYonetici) varsayilanSablonuOlustur(ctx context.Context, template *GorevTemplate) error {
+	_, err := vy.TemplateAliasVeDilIleGetir(ctx, template.Alias, template.LanguageCode)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		if err := vy.TemplateOlustur(ctx, template); err != nil {
+			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.defaultTemplateCreateFailed", map[string]interface{}{"Template": template.Name, "Error": err}))
+		}
+	case err != nil:
+		return err
+	}
+
+	return nil
 }
 
 // VarsayilanTemplateleriOlustur varsayılan template'leri TR/EN çifti olarak oluşturur
@@ -1202,36 +1255,19 @@ func (vy *VeriYonetici) VarsayilanTemplateleriOlustur(ctx context.Context) error
 		},
 	}
 
-	// Create templates for each language
+	// Create templates for each language, when the workspace has none with the alias
 	for _, group := range templateGroups {
-		// Set base_template_id for TR version
 		group.TR.BaseTemplateID = &group.BaseTemplateID
 		group.TR.LanguageCode = "tr"
-		group.TR.ID = uuid.New().String()
-
-		// Check if Turkish version exists
-		ctxTR := i18n.WithLanguage(ctx, "tr")
-		existingTR, err := vy.TemplateAliasIleGetir(ctxTR, group.TR.Alias)
-		if err != nil || existingTR == nil {
-			// Create Turkish version
-			if err := vy.TemplateOlustur(ctxTR, group.TR); err != nil {
-				return fmt.Errorf(i18n.T("error.defaultTemplateCreateFailed", map[string]interface{}{"Template": group.TR.Name, "Error": err}))
-			}
+		if err := vy.varsayilanSablonuOlustur(i18n.WithLanguage(ctx, "tr"), group.TR); err != nil {
+			return err
 		}
 
-		// Create English version if defined
 		if group.EN != nil {
 			group.EN.BaseTemplateID = &group.BaseTemplateID
 			group.EN.LanguageCode = "en"
-			group.EN.ID = uuid.New().String()
-
-			ctxEN := i18n.WithLanguage(ctx, "en")
-			existingEN, err := vy.TemplateAliasIleGetir(ctxEN, group.EN.Alias)
-			if err != nil || existingEN == nil {
-				// Create English version
-				if err := vy.TemplateOlustur(ctxEN, group.EN); err != nil {
-					return fmt.Errorf(i18n.T("error.defaultTemplateCreateFailed", map[string]interface{}{"Template": group.EN.Name, "Error": err}))
-				}
+			if err := vy.varsayilanSablonuOlustur(i18n.WithLanguage(ctx, "en"), group.EN); err != nil {
+				return err
 			}
 		}
 	}

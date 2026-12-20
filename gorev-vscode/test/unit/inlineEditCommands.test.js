@@ -1,60 +1,249 @@
 const assert = require('assert');
-const sinon = require('sinon');
 const vscode = require('vscode');
 const TestHelper = require('../utils/testHelper');
+
+const ENGLISH = TestHelper.ENGLISH;
+
+const { COMMANDS } = require('../../dist/utils/constants');
+const { registerInlineEditCommands } = require('../../dist/commands/inlineEditCommands');
+const { GorevTreeItem } = require('../../dist/providers/gorevTreeProvider');
+
+function treeItem(id = 't1', baslik = 'Release notes') {
+  return new GorevTreeItem(
+    TestHelper.gorev(id, { baslik, proje_id: 'p1', son_tarih: '2026-06-30' })
+  );
+}
 
 suite('InlineEditCommands Test Suite', () => {
   let helper;
   let sandbox;
-  let mockApiClient;
+  let client;
   let mockAxios;
-  let stubs;
-  let mockContext;
-  let mockProviders;
+  let providers;
+  let tree;
+  let commands;
 
-  setup(() => {
+  setup(async () => {
     helper = new TestHelper();
     sandbox = helper.sandbox;
+    helper.setupCommonStubs();
+    helper.stubExecuteCommand();
 
-    const result = helper.createMockAPIClient();
-    mockApiClient = result.client;
-    mockAxios = result.mockAxios;
-    helper.setupMockAPIClient(mockAxios);
+    ({ client, mockAxios } = helper.createMockAPIClient());
 
-    stubs = helper.setupCommonStubs();
-    mockContext = helper.createMockContext();
-
-    mockProviders = {
-      gorevTreeProvider: { refresh: sandbox.stub() },
-      projeTreeProvider: { refresh: sandbox.stub() },
-      templateTreeProvider: { refresh: sandbox.stub() }
-    };
-
-    sandbox.stub(mockApiClient, 'isConnected').returns(true);
+    commands = helper.captureCommands();
+    providers = helper.fakeProviders();
+    tree = providers.gorevTreeProvider;
+    registerInlineEditCommands(helper.createMockContext(), client, providers);
   });
 
   teardown(() => {
     helper.cleanup();
   });
 
-  test('should register inline edit commands', () => {
-    try {
-      const module = require('../../out/commands/inlineEditCommands');
-      if (module && module.registerInlineEditCommands) {
-        module.registerInlineEditCommands(mockContext, mockApiClient, mockProviders);
-        assert(mockContext.subscriptions.length > 0);
-      }
-    } catch (error) {
-      // Module not compiled
-      assert(true);
+  suite('registration', () => {
+    test('registers the inline edit commands', () => {
+      assert.deepStrictEqual(
+        [...commands.keys()].sort(),
+        [
+          COMMANDS.EDIT_TASK_TITLE,
+          COMMANDS.QUICK_STATUS_CHANGE,
+          COMMANDS.QUICK_PRIORITY_CHANGE,
+          COMMANDS.QUICK_DATE_CHANGE,
+          COMMANDS.DETAILED_EDIT,
+        ].sort()
+      );
+    });
+  });
+
+  suite('editTaskTitle', () => {
+    test('saves the new title and refreshes the tree', async () => {
+      mockAxios.onPut('/tasks/t1').reply(200, { success: true });
+      helper.stubs.showInputBox.onFirstCall().resolves('New title');
+
+      await commands.get(COMMANDS.EDIT_TASK_TITLE)(treeItem());
+
+      assert.strictEqual(helper.stubs.showInputBox.firstCall.args[0].value, 'Release notes');
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put'), [
+        ['/tasks/t1', { baslik: 'New title' }],
+      ]);
+      assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
+        [ENGLISH['inlineEdit.taskTitleUpdated']],
+      ]);
+      assert(tree.refresh.calledOnce);
+    });
+
+    test('saves nothing when the title is not changed', async () => {
+      helper.stubs.showInputBox.onFirstCall().resolves('Release notes');
+
+      await commands.get(COMMANDS.EDIT_TASK_TITLE)(treeItem());
+
+      assert.strictEqual(mockAxios.history.put.length, 0);
+      assert(helper.stubs.showInformationMessage.notCalled);
+      assert(tree.refresh.calledOnce);
+    });
+
+    test('saves nothing when the input is dismissed', async () => {
+      helper.stubs.showInputBox.onFirstCall().resolves(undefined);
+
+      await commands.get(COMMANDS.EDIT_TASK_TITLE)(treeItem());
+
+      assert.strictEqual(mockAxios.history.put.length, 0);
+    });
+
+    test('edits the single selected task when no item is given', async () => {
+      mockAxios.onPut('/tasks/t9').reply(200, { success: true });
+      tree.getSelectedTasks.returns([{ id: 't9', baslik: 'Selected' }]);
+      helper.stubs.showInputBox.onFirstCall().resolves('Renamed');
+
+      await commands.get(COMMANDS.EDIT_TASK_TITLE)();
+
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put'), [
+        ['/tasks/t9', { baslik: 'Renamed' }],
+      ]);
+    });
+
+    for (const [selected, name] of [
+      [[], 'none'],
+      [[{ id: 'a' }, { id: 'b' }], 'two'],
+    ]) {
+      test(`asks to select a task when ${name} is selected and no item is given`, async () => {
+        tree.getSelectedTasks.returns(selected);
+
+        await commands.get(COMMANDS.EDIT_TASK_TITLE)();
+
+        assert.deepStrictEqual(helper.stubs.showWarningMessage.args, [
+          [ENGLISH['inlineEdit.selectTaskToEdit']],
+        ]);
+        assert(helper.stubs.showInputBox.notCalled);
+        assert(tree.refresh.notCalled);
+      });
     }
   });
 
-  test('should handle inline editing', () => {
-    mockAxios.onPut(/\/tasks\/[^/]+$/).reply(200, {
-      success: true
+  suite('quickStatusChange', () => {
+    test('saves the chosen status and refreshes both trees', async () => {
+      mockAxios.onPut('/tasks/t1').reply(200, { success: true });
+      helper.stubs.showQuickPick.onFirstCall().resolves({ value: 'tamamlandi' });
+
+      await commands.get(COMMANDS.QUICK_STATUS_CHANGE)(treeItem());
+
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put'), [
+        ['/tasks/t1', { durum: 'tamamlandi' }],
+      ]);
+      assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
+        [ENGLISH['inlineEdit.taskStatusUpdated']],
+      ]);
+      assert.deepStrictEqual(helper.stubs.executeCommand.args, [['gorev.refreshTasks']]);
+      assert(tree.refresh.calledOnce);
+      assert(providers.projeTreeProvider.refresh.calledOnce);
     });
 
-    assert(true);
+    test('refreshes the two trees at the same time', async () => {
+      mockAxios.onPut('/tasks/t1').reply(200, { success: true });
+      helper.stubs.showQuickPick.onFirstCall().resolves({ value: 'tamamlandi' });
+      let finishTaskTree;
+      tree.refresh.returns(
+        new Promise((resolve) => {
+          finishTaskTree = resolve;
+        })
+      );
+
+      const changing = commands.get(COMMANDS.QUICK_STATUS_CHANGE)(treeItem());
+      await TestHelper.settle();
+
+      // The project tree does not wait for the task tree to finish
+      assert(tree.refresh.calledOnce);
+      assert(providers.projeTreeProvider.refresh.calledOnce);
+
+      finishTaskTree();
+      await changing;
+    });
+
+    test('refreshes both trees when the pick is dismissed', async () => {
+      helper.stubs.showQuickPick.onFirstCall().resolves(undefined);
+
+      await commands.get(COMMANDS.QUICK_STATUS_CHANGE)(treeItem());
+
+      assert.strictEqual(mockAxios.history.put.length, 0);
+      assert(tree.refresh.calledOnce);
+      assert(providers.projeTreeProvider.refresh.calledOnce);
+    });
+  });
+
+  suite('quickPriorityChange', () => {
+    test('saves the chosen priority and refreshes the tree', async () => {
+      mockAxios.onPut('/tasks/t1').reply(200, { success: true });
+      helper.stubs.showQuickPick.onFirstCall().resolves({ value: 'yuksek' });
+
+      await commands.get(COMMANDS.QUICK_PRIORITY_CHANGE)(treeItem());
+
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put'), [
+        ['/tasks/t1', { oncelik: 'yuksek' }],
+      ]);
+      assert.deepStrictEqual(helper.stubs.showInformationMessage.args, [
+        [ENGLISH['inlineEdit.taskPriorityUpdated']],
+      ]);
+      assert(tree.refresh.calledOnce);
+    });
+  });
+
+  suite('quickDateChange', () => {
+    test('saves the entered due date and refreshes the tree', async () => {
+      mockAxios.onPut('/tasks/t1').reply(200, { success: true });
+      helper.stubs.showInputBox.onFirstCall().resolves('2026-07-01');
+
+      await commands.get(COMMANDS.QUICK_DATE_CHANGE)(treeItem());
+
+      assert.strictEqual(helper.stubs.showInputBox.firstCall.args[0].value, '2026-06-30');
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put'), [
+        ['/tasks/t1', { son_tarih: '2026-07-01' }],
+      ]);
+      assert(tree.refresh.calledOnce);
+    });
+  });
+
+  suite('detailedEdit', () => {
+    test('edits the title when that is chosen', async () => {
+      mockAxios.onPut('/tasks/t1').reply(200, { success: true });
+      helper.stubs.showQuickPick.onFirstCall().resolves({ label: 'Title', action: 'title' });
+      helper.stubs.showInputBox.onFirstCall().resolves('New title');
+
+      await commands.get(COMMANDS.DETAILED_EDIT)(treeItem());
+
+      assert.deepStrictEqual(TestHelper.sent(mockAxios, 'put'), [
+        ['/tasks/t1', { baslik: 'New title' }],
+      ]);
+      assert(tree.refresh.calledOnce);
+    });
+
+    test('refreshes the tree when nothing is chosen', async () => {
+      helper.stubs.showQuickPick.onFirstCall().resolves(undefined);
+
+      await commands.get(COMMANDS.DETAILED_EDIT)(treeItem());
+
+      assert.strictEqual(mockAxios.history.put.length, 0);
+      assert(tree.refresh.calledOnce);
+    });
+  });
+
+  suite('without a task', () => {
+    for (const commandId of [
+      COMMANDS.QUICK_STATUS_CHANGE,
+      COMMANDS.QUICK_PRIORITY_CHANGE,
+      COMMANDS.QUICK_DATE_CHANGE,
+      COMMANDS.DETAILED_EDIT,
+    ]) {
+      test(`${commandId} asks to select a task`, async () => {
+        await commands.get(commandId)();
+
+        assert.deepStrictEqual(helper.stubs.showWarningMessage.args, [
+          [ENGLISH['inlineEdit.selectTask']],
+        ]);
+        assert(helper.stubs.showQuickPick.notCalled);
+        assert(helper.stubs.showInputBox.notCalled);
+        assert(tree.refresh.notCalled);
+      });
+    }
   });
 });

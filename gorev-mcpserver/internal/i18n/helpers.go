@@ -3,12 +3,22 @@ package i18n
 import (
 	"context"
 	"fmt"
+	"os"
+	"slices"
 	"strings"
+	"sync/atomic"
 
 	"github.com/msenol/gorev/internal/constants"
 )
 
 // ==================== CONTEXT HELPERS ====================
+
+// DefaultLanguage is the language used when neither the context nor the process
+// names one.
+const DefaultLanguage = "tr"
+
+// LanguageEnv is the environment variable that sets the language of the process.
+const LanguageEnv = "GOREV_LANG"
 
 // contextKey is a private type for context keys to avoid collisions
 type contextKey string
@@ -24,17 +34,64 @@ func WithLanguage(ctx context.Context, lang string) context.Context {
 	return context.WithValue(ctx, languageKey, lang)
 }
 
-// FromContext extracts the language from context, defaulting to Turkish
+// processLanguage is the language a process set for itself with SetLanguage: the
+// one of its --lang flag or of a request to change it. Until a process sets one it
+// is unset, and the environment names the language.
+var processLanguage atomic.Value
+
+// SupportedLanguages names the languages the bundles hold, in the order a message
+// lists them. IsSupported, the --lang flag and the language endpoint all read it
+func SupportedLanguages() []string {
+	return []string{"tr", "en"}
+}
+
+// IsSupported says whether the bundles hold the language
+func IsSupported(lang string) bool {
+	return slices.Contains(SupportedLanguages(), lang)
+}
+
+// FromContext returns the language of a message: the one stored in the context,
+// else the one the process set, else the one of the environment (DetectLanguage).
+// It is the one rule for the language; TWithLang and T build on it.
 func FromContext(ctx context.Context) string {
-	if ctx == nil {
-		return "tr"
+	if ctx != nil {
+		if lang, ok := ctx.Value(languageKey).(string); ok && lang != "" {
+			return lang
+		}
 	}
 
-	if lang, ok := ctx.Value(languageKey).(string); ok && lang != "" {
+	if lang, ok := processLanguage.Load().(string); ok && lang != "" {
 		return lang
 	}
 
-	return "tr"
+	return DetectLanguage()
+}
+
+// DetectLanguage names the language of the environment, in the documented order:
+// GOREV_LANG when it names a supported language, else the LANG environment
+// variable by its prefix, else DefaultLanguage. A LANG of one letter or none is
+// not a language and names nothing.
+func DetectLanguage() string {
+	if lang := os.Getenv(LanguageEnv); IsSupported(lang) {
+		return lang
+	}
+	if lang := os.Getenv("LANG"); len(lang) >= 2 && IsSupported(lang[:2]) {
+		return lang[:2]
+	}
+	return DefaultLanguage
+}
+
+// SetLanguage sets the language of the process: the one T translates in and
+// FromContext answers for a context that carries none. It is the language of the
+// --lang flag and of a request to change the language at run time. An empty
+// language leaves it to the environment again; one the bundles do not hold is an
+// error.
+func SetLanguage(lang string) error {
+	if lang != "" && !IsSupported(lang) {
+		return fmt.Errorf("unsupported language %q: supported languages are %s", lang, strings.Join(SupportedLanguages(), ", "))
+	}
+	processLanguage.Store(lang)
+	return nil
 }
 
 // ==================== DRY i18n helper functions ====================
@@ -62,20 +119,18 @@ func TParam(lang string, paramName string) string {
 	return paramName + " parameter"
 }
 
-// TValidation gets validation message using DRY patterns
+// TValidation gets a validation message of the common patterns
 func TValidation(lang string, validationType string, param string, extra map[string]interface{}) string {
 	data := map[string]interface{}{
 		"Param": param,
 	}
 
 	// Merge extra data if provided
-	if extra != nil {
-		for k, v := range extra {
-			data[k] = v
-		}
+	for k, v := range extra {
+		data[k] = v
 	}
 
-	return TWithLang(lang, "validation."+validationType, data)
+	return TCommon(lang, "validation."+validationType, data)
 }
 
 // BuildFieldDescription builds field description using common patterns
@@ -129,46 +184,9 @@ func GetCommonSuffix(lang string, suffixType string) string {
 	return TCommon(lang, "suffixes."+suffixType, nil)
 }
 
-// HasKey checks if a translation key exists (mock implementation for now)
+// HasKey says whether a loaded locale has the message key; TParam chooses with it
 func HasKey(key string) bool {
-	// This would check if the key exists in the translation bundle
-	// For now, we'll use simple heuristics based on our known structure
-
-	commonParams := map[string]bool{
-		"tools.params.descriptions.id_field":       true,
-		"tools.params.descriptions.task_id":        true,
-		"tools.params.descriptions.parent_id":      true,
-		"tools.params.descriptions.gorev_id":       true,
-		"tools.params.descriptions.proje_id":       true,
-		"tools.params.descriptions.template_id":    true,
-		"tools.params.descriptions.durum":          true,
-		"tools.params.descriptions.baslik":         true,
-		"tools.params.descriptions.aciklama":       true,
-		"tools.params.descriptions.oncelik":        true,
-		"tools.params.descriptions.son_tarih":      true,
-		"tools.params.descriptions.onay":           true,
-		"tools.params.descriptions.durum_filter":   true,
-		"tools.params.descriptions.sirala":         true,
-		"tools.params.descriptions.filtre":         true,
-		"tools.params.descriptions.etiket":         true,
-		"tools.params.descriptions.tum_projeler":   true,
-		"tools.params.descriptions.limit":          true,
-		"tools.params.descriptions.offset":         true,
-		"tools.params.descriptions.isim":           true,
-		"tools.params.descriptions.tanim":          true,
-		"tools.params.descriptions.kategori":       true,
-		"tools.params.descriptions.degerler":       true,
-		"tools.params.descriptions.file_path":      true,
-		"tools.params.descriptions.baglanti_tipi":  true,
-		"tools.params.descriptions.query":          true,
-		"tools.params.descriptions.updates":        true,
-		"tools.params.descriptions.etiketler":      true,
-		"tools.params.descriptions.kaynak_id":      true,
-		"tools.params.descriptions.hedef_id":       true,
-		"tools.params.descriptions.yeni_parent_id": true,
-	}
-
-	return commonParams[key]
+	return globalManager != nil && globalManager.ids[key]
 }
 
 // GetEntityName gets entity name in current language
@@ -254,10 +272,8 @@ func TSuccess(lang string, operation, entity string, details map[string]interfac
 	}
 
 	// Merge details if provided
-	if details != nil {
-		for k, v := range details {
-			data[k] = v
-		}
+	for k, v := range details {
+		data[k] = v
 	}
 
 	return TCommon(lang, "success."+operation, data)
@@ -268,7 +284,9 @@ func TInvalidValue(lang string, param, value string, validValues []string) strin
 	return TCommon(lang, "validation.invalid_value", map[string]interface{}{
 		"Param": param,
 		"Value": value,
-	}) + " Geçerli değerler: " + strings.Join(validValues, ", ")
+	}) + ". " + TCommon(lang, "validation.valid_values", map[string]interface{}{
+		"Values": strings.Join(validValues, ", "),
+	})
 }
 
 // TInvalidStatus formats invalid status messages

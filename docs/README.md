@@ -3,13 +3,14 @@
 **Version:** v0.16.0
 **Last Updated:** October 5, 2025
 **Primary Language:** English
-**Secondary Language:** Turkish (see [Legacy Documentation](#legacy-documentation))
+**Secondary Language:** Turkish (see [Legacy Documentation](#secondary-language-turkish))
 
 ---
 
 ## 📖 Overview
 
-Welcome to the Gorev documentation! Gorev is a modern task management system designed for AI assistants (Claude, VS Code, Windsurf, Cursor) with MCP (Model Context Protocol) integration.
+Welcome to the Gorev documentation! Gorev is a modern task management system designed for AI assistants (Claude, VS
+Code, Windsurf, Cursor) with MCP (Model Context Protocol) integration.
 
 **Key Features:**
 
@@ -130,14 +131,13 @@ Legacy Turkish documentation has been preserved in the `legacy/tr/` directory:
 
 **AI Assistant Instructions:**
 
-- [CLAUDE.en.md](../CLAUDE.en.md) - English
-- [CLAUDE.md](../CLAUDE.md) - Turkish
+- [CLAUDE.md](../CLAUDE.md) - English
 
 ---
 
 ## 📦 Documentation Structure
 
-```
+```text
 docs/
 ├── README.md                          # This file - Documentation index
 ├── guides/                            # User guides (English)

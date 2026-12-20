@@ -20,12 +20,10 @@ import { spawn, ChildProcess } from 'child_process';
 import { EventEmitter } from 'events';
 import { ApiClient } from '../api/client';
 import { Logger } from '../utils/logger';
-import {
-  WorkspaceContext,
-  WorkspaceInfo
-} from '../models/workspace';
+import { t } from '../utils/l10n';
+import { WorkspaceContext, WorkspaceInfo } from '../models/workspace';
 
-export interface ServerStatus {
+interface ServerStatus {
   connected: boolean;
   workspaceRegistered: boolean;
   lastHealthCheck?: Date;
@@ -62,7 +60,9 @@ export class UnifiedServerManager extends EventEmitter {
       if (this.localServerPath) {
         Logger.info(`[UnifiedServerManager] Local server path: ${this.localServerPath}`);
       } else {
-        Logger.warn('[UnifiedServerManager] Local mode enabled but gorev.serverPath not configured, falling back to npm package');
+        Logger.warn(
+          '[UnifiedServerManager] Local mode enabled but gorev.serverPath not configured, falling back to npm package'
+        );
       }
     }
 
@@ -72,7 +72,7 @@ export class UnifiedServerManager extends EventEmitter {
     // Initialize server status
     this.serverStatus = {
       connected: false,
-      workspaceRegistered: false
+      workspaceRegistered: false,
     };
 
     // Listen to API client events
@@ -136,7 +136,6 @@ export class UnifiedServerManager extends EventEmitter {
 
       // Emit initialized event
       this.emit('initialized', this.serverStatus);
-
     } catch (error) {
       Logger.error('[UnifiedServerManager] Initialization failed:', error);
       this.serverStatus.connected = false;
@@ -165,14 +164,16 @@ export class UnifiedServerManager extends EventEmitter {
       if (workspaceId) {
         Logger.info(`[UnifiedServerManager] Using saved workspaceId: ${workspaceId}`);
       } else {
-        Logger.info(`[UnifiedServerManager] No saved workspaceId, will register new workspace: ${workspaceName}`);
+        Logger.info(
+          `[UnifiedServerManager] No saved workspaceId, will register new workspace: ${workspaceName}`
+        );
       }
 
       // Step 2: Call workspace registration endpoint
       const response = await this.apiClient.registerWorkspace({
         path: workspacePath,
         name: workspaceName,
-        workspace_id: workspaceId // Use saved ID or let server generate one
+        workspace_id: workspaceId, // Use saved ID or let server generate one
       });
 
       if (!response.success) {
@@ -185,27 +186,30 @@ export class UnifiedServerManager extends EventEmitter {
       // Step 3: Save workspaceId to workspace settings if this is a new registration
       if (isNewWorkspace && finalWorkspaceId) {
         await this.saveWorkspaceId(finalWorkspaceId);
-        Logger.info(`[UnifiedServerManager] Saved new workspaceId to workspace settings: ${finalWorkspaceId}`);
+        Logger.info(
+          `[UnifiedServerManager] Saved new workspaceId to workspace settings: ${finalWorkspaceId}`
+        );
       }
 
       // Set workspace context
       this.workspaceContext = {
         workspaceId: finalWorkspaceId,
         workspacePath: workspaceInfo.path || workspacePath,
-        workspaceName: workspaceInfo.name || workspaceName
+        workspaceName: workspaceInfo.name || workspaceName,
       };
 
       // Inject workspace headers into API client
       this.apiClient.setWorkspaceHeaders(this.workspaceContext);
 
       this.serverStatus.workspaceRegistered = true;
-      Logger.info(`[UnifiedServerManager] Workspace registered successfully: ID=${this.workspaceContext.workspaceId}`);
+      Logger.info(
+        `[UnifiedServerManager] Workspace registered successfully: ID=${this.workspaceContext.workspaceId}`
+      );
 
       // Emit workspace registered event
       this.emit('workspaceRegistered', workspaceInfo);
 
       return workspaceInfo;
-
     } catch (error) {
       Logger.error('[UnifiedServerManager] Workspace registration failed:', error);
       this.serverStatus.workspaceRegistered = false;
@@ -286,7 +290,9 @@ export class UnifiedServerManager extends EventEmitter {
       const clientCount = await this.getActiveClientCount();
       // VS Code itself counts as 1 client, so >1 means other clients exist
       if (clientCount > 1) {
-        Logger.info(`[UnifiedServerManager] ${clientCount - 1} other client(s) active, not stopping server`);
+        Logger.info(
+          `[UnifiedServerManager] ${clientCount - 1} other client(s) active, not stopping server`
+        );
         return false;
       }
       // No other clients, safe to stop
@@ -376,10 +382,11 @@ export class UnifiedServerManager extends EventEmitter {
       return false;
     }
 
-    // Then verify health endpoint responds correctly
+    // Then see whether the health endpoint answers at all: a server that is
+    // still starting is running, and must not be started a second time
     try {
-      const response = await this.apiClient.checkHealth();
-      return response !== undefined;
+      await this.apiClient.checkHealth();
+      return true;
     } catch (error) {
       Logger.debug('[UnifiedServerManager] Health check failed, server not running:', error);
       return false;
@@ -420,21 +427,20 @@ export class UnifiedServerManager extends EventEmitter {
     // Handle remote mode - don't start server, expect it to be running
     if (this.connectionMode === 'remote') {
       Logger.warn('[UnifiedServerManager] Remote mode enabled - server should be started manually');
-      vscode.window.showWarningMessage(
-        'Gorev: Remote mode enabled. Please ensure the Gorev server is running on the remote host.',
-        'OK'
-      );
+      vscode.window.showWarningMessage(t('server.remoteModeEnabled'), t('server.ok'));
       return;
     }
 
     return new Promise((resolve, reject) => {
       try {
         Logger.info('[UnifiedServerManager] Starting Gorev server...');
-        vscode.window.showInformationMessage('Gorev: Starting server...', 'Show Logs').then((selection) => {
-          if (selection === 'Show Logs') {
-            vscode.commands.executeCommand('workbench.action.output.show');
-          }
-        });
+        vscode.window
+          .showInformationMessage(t('server.starting'), t('server.showLogs'))
+          .then((selection) => {
+            if (selection === t('server.showLogs')) {
+              vscode.commands.executeCommand('workbench.action.output.show');
+            }
+          });
 
         // Determine command and args based on connection mode
         let command: string;
@@ -485,18 +491,20 @@ export class UnifiedServerManager extends EventEmitter {
         // Set environment variables for server process
         const env = {
           ...process.env,
-          GOREV_DB_PATH: dbPath
+          GOREV_DB_PATH: dbPath,
         };
 
         Logger.info(`[UnifiedServerManager] Database path: ${dbPath}`);
-        Logger.info(`[UnifiedServerManager] Running command: ${command} ${args.join(' ')} (port: ${this.apiPort})`);
+        Logger.info(
+          `[UnifiedServerManager] Running command: ${command} ${args.join(' ')} (port: ${this.apiPort})`
+        );
 
         let errorOutput = '';
 
         this.serverProcess = spawn(command, args, {
           stdio: ['pipe', 'pipe', 'pipe'],
           shell: useShell,
-          env: env
+          env: env,
         });
 
         // Log server output and detect errors
@@ -525,11 +533,15 @@ export class UnifiedServerManager extends EventEmitter {
         this.serverProcess.on('error', (error) => {
           Logger.error('[UnifiedServerManager] Server process spawn error:', error);
           this.showStartError(error);
+          // Nothing runs that a later dispose could stop
+          this.serverProcess = undefined;
           reject(new Error(`Failed to start server: ${error.message}`));
         });
 
         this.serverProcess.on('exit', (code, signal) => {
-          Logger.info(`[UnifiedServerManager] Server process exited with code ${code}, signal ${signal}`);
+          Logger.info(
+            `[UnifiedServerManager] Server process exited with code ${code}, signal ${signal}`
+          );
           if (code !== 0 && code !== null) {
             const errorMsg = errorOutput || 'Unknown error';
             Logger.error(`[UnifiedServerManager] Server startup failed: ${errorMsg}`);
@@ -547,17 +559,21 @@ export class UnifiedServerManager extends EventEmitter {
             reject(new Error('Server process terminated immediately after spawn'));
           }
         }, 2000);
-
       } catch (error) {
         Logger.error('[UnifiedServerManager] Failed to start server:', error);
-        vscode.window.showErrorMessage(
-          `Gorev: Failed to start server. ${error instanceof Error ? error.message : 'Unknown error'}`,
-          'Show Logs'
-        ).then((selection) => {
-          if (selection === 'Show Logs') {
-            vscode.commands.executeCommand('workbench.action.output.show');
-          }
-        });
+        vscode.window
+          .showErrorMessage(
+            t(
+              'server.startFailed',
+              error instanceof Error ? error.message : t('server.unknownError')
+            ),
+            t('server.showLogs')
+          )
+          .then((selection) => {
+            if (selection === t('server.showLogs')) {
+              vscode.commands.executeCommand('workbench.action.output.show');
+            }
+          });
         reject(error);
       }
     });
@@ -567,31 +583,26 @@ export class UnifiedServerManager extends EventEmitter {
    * Show error message when server fails to start
    */
   private showStartError(error: Error): void {
-    let message = `Gorev: Failed to start server. ${error.message}.`;
-    let actions: string[] = ['Show Logs'];
+    const [messageKey, actionKey] =
+      this.connectionMode === 'local'
+        ? (['server.startFailedLocal', 'server.configure'] as const)
+        : this.connectionMode === 'docker'
+          ? (['server.startFailedDocker', 'server.dockerInfo'] as const)
+          : (['server.startFailedPackage', 'server.installPackage'] as const);
 
-    if (this.connectionMode === 'local') {
-      message += ' Please configure gorev.serverPath or ensure gorev is in PATH.';
-      actions.push('Configure');
-    } else if (this.connectionMode === 'docker') {
-      message += ' Please ensure Docker and docker-compose are installed.';
-      actions.push('Docker Info');
-    } else {
-      message += ' Please ensure @mehmetsenol/gorev-mcp-server is installed.';
-      actions.push('Install Package');
-    }
-
-    vscode.window.showErrorMessage(message, ...actions).then((selection) => {
-      if (selection === 'Show Logs') {
-        vscode.commands.executeCommand('workbench.action.output.show');
-      } else if (selection === 'Install Package') {
-        vscode.window.showInformationMessage('Run: npm install -g @mehmetsenol/gorev-mcp-server');
-      } else if (selection === 'Configure') {
-        vscode.commands.executeCommand('workbench.action.openSettings', 'gorev.serverPath');
-      } else if (selection === 'Docker Info') {
-        vscode.window.showInformationMessage('Install Docker from: https://docs.docker.com/get-docker/');
-      }
-    });
+    vscode.window
+      .showErrorMessage(t(messageKey, error.message), t('server.showLogs'), t(actionKey))
+      .then((selection) => {
+        if (selection === t('server.showLogs')) {
+          vscode.commands.executeCommand('workbench.action.output.show');
+        } else if (selection === t('server.installPackage')) {
+          vscode.window.showInformationMessage(t('server.installCommand'));
+        } else if (selection === t('server.configure')) {
+          vscode.commands.executeCommand('workbench.action.openSettings', 'gorev.serverPath');
+        } else if (selection === t('server.dockerInfo')) {
+          vscode.window.showInformationMessage(t('server.installDockerFrom'));
+        }
+      });
   }
 
   /**
@@ -600,32 +611,29 @@ export class UnifiedServerManager extends EventEmitter {
   private handleStartupError(errorMsg: string): void {
     if (errorMsg.includes('not found') || errorMsg.includes('ENOENT')) {
       if (this.connectionMode === 'local') {
-        vscode.window.showErrorMessage(
-          'Gorev: Local binary not found. Please configure gorev.serverPath in settings.',
-          'Open Settings'
-        ).then((selection) => {
-          if (selection === 'Open Settings') {
-            vscode.commands.executeCommand('workbench.action.openSettings', 'gorev.serverPath');
-          }
-        });
+        vscode.window
+          .showErrorMessage(t('server.localBinaryNotFound'), t('server.openSettings'))
+          .then((selection) => {
+            if (selection === t('server.openSettings')) {
+              vscode.commands.executeCommand('workbench.action.openSettings', 'gorev.serverPath');
+            }
+          });
       } else if (this.connectionMode === 'docker') {
-        vscode.window.showErrorMessage(
-          'Gorev: Docker or docker-compose not found. Please install Docker.',
-          'Docker Install'
-        ).then((selection) => {
-          if (selection === 'Docker Install') {
-            vscode.env.openExternal(vscode.Uri.parse('https://docs.docker.com/get-docker/'));
-          }
-        });
+        vscode.window
+          .showErrorMessage(t('server.dockerNotFound'), t('server.dockerInstall'))
+          .then((selection) => {
+            if (selection === t('server.dockerInstall')) {
+              vscode.env.openExternal(vscode.Uri.parse('https://docs.docker.com/get-docker/'));
+            }
+          });
       } else {
-        vscode.window.showErrorMessage(
-          'Gorev: Server package not found. Please install it first.',
-          'Install Instructions'
-        ).then((selection) => {
-          if (selection === 'Install Instructions') {
-            vscode.window.showInformationMessage('Run: npm install -g @mehmetsenol/gorev-mcp-server');
-          }
-        });
+        vscode.window
+          .showErrorMessage(t('server.packageNotFound'), t('server.installInstructions'))
+          .then((selection) => {
+            if (selection === t('server.installInstructions')) {
+              vscode.window.showInformationMessage(t('server.installCommand'));
+            }
+          });
       }
     }
   }
@@ -644,7 +652,7 @@ export class UnifiedServerManager extends EventEmitter {
       }
 
       // Wait before next check
-      await new Promise(resolve => setTimeout(resolve, this.PORT_CHECK_RETRY_INTERVAL));
+      await new Promise((resolve) => setTimeout(resolve, this.PORT_CHECK_RETRY_INTERVAL));
     }
 
     throw new Error(`Server failed to start within ${this.SERVER_START_TIMEOUT}ms timeout`);
@@ -662,7 +670,9 @@ export class UnifiedServerManager extends EventEmitter {
       Logger.info('[UnifiedServerManager] Stopping Gorev server...');
 
       const timeout = setTimeout(() => {
-        if (this.serverProcess && !this.serverProcess.killed) {
+        // The reference is cleared once the process exited; `killed` only says
+        // that a signal was sent, which the SIGTERM above already did
+        if (this.serverProcess) {
           Logger.warn('[UnifiedServerManager] Server did not stop gracefully, forcing kill');
           this.serverProcess.kill('SIGKILL');
         }

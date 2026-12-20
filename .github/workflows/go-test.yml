@@ -5,14 +5,15 @@ on:
     branches: [ main, develop ]
     paths:
       - 'gorev-mcpserver/**'
-      - 'go.mod'
-      - 'go.sum'
+      - 'gorev-web/**'
+      - '.github/workflows/go-test.yml'
+  # Every pull request, whichever branch it is opened against: a pull request can be
+  # stacked on another one
   pull_request:
-    branches: [ main, develop ]
     paths:
       - 'gorev-mcpserver/**'
-      - 'go.mod'
-      - 'go.sum'
+      - 'gorev-web/**'
+      - '.github/workflows/go-test.yml'
   workflow_dispatch:
 
 jobs:
@@ -26,6 +27,16 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+
+    # The binary embeds the Web UI (cmd/gorev/web_embed.go), and its build is not in the
+    # repository: it exists only once it is made, as make build makes it first
+    - name: Build the Web UI
+      working-directory: ./gorev-web
+      run: npm install && npm run build
+
     - name: Set up Go
       uses: actions/setup-go@v4
       with:
@@ -38,20 +49,21 @@ jobs:
     - name: Verify dependencies
       run: go mod verify
 
+    # The configuration of the linter (.golangci.yml) is written for its version 2
     - name: Run golangci-lint
-      uses: golangci/golangci-lint-action@v3
+      uses: golangci/golangci-lint-action@v8
       with:
-        version: latest
+        version: v2.16.0
         working-directory: gorev-mcpserver
-        args: --timeout=5m
 
+    # One package at a time. The three largest take ten to twelve minutes each under the
+    # race detector
     - name: Run tests
-      run: go test -v -race -coverprofile=coverage.txt -covermode=atomic ./...
+      run: go test -race -p 1 -coverprofile=coverage.txt -covermode=atomic -timeout 60m ./...
 
-    - name: Upload coverage to Codecov
-      uses: codecov/codecov-action@v3
+    - name: Keep the coverage profile with the run
+      uses: actions/upload-artifact@v4
       with:
-        file: ./gorev-mcpserver/coverage.txt
-        flags: unittests
-        name: codecov-umbrella
-        fail_ci_if_error: false
+        name: coverage
+        path: gorev-mcpserver/coverage.txt
+        retention-days: 14

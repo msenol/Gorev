@@ -5,7 +5,9 @@
 
 ## 🌟 Overview
 
-Release v0.15.3 addresses critical VS Code extension issues related to dependency visualization and provides essential compilation fixes. This release ensures that task dependencies are properly displayed in the VS Code extension and resolves build issues for improved development experience.
+Release v0.15.3 addresses critical VS Code extension issues related to dependency visualization and provides essential
+compilation fixes. This release ensures that task dependencies are properly displayed in the VS Code extension and
+resolves build issues for improved development experience.
 
 ## 🚀 What's New
 
@@ -188,19 +190,19 @@ unzip gorev-v0.15.3-windows-amd64.zip
 
 ## 🤝 Contributing
 
-We welcome contributions! Please see our [contributing guidelines](../docs/development/contributing.md) for more information.
+We welcome contributions! Please see our [contributing guidelines](../development/contributing.md) for more information.
 
 ## 📞 Support
 
 For issues and questions:
 
 - **GitHub Issues**: [Create an issue](https://github.com/msenol/Gorev/issues)
-- **Documentation**: [Full documentation](../docs/README.md)
+- **Documentation**: [Full documentation](../README.md)
 - **Community**: Join our community discussions
 
 ---
 
-**Previous Release**: [v0.15.2](./RELEASE_NOTES_v0.15.2.md)
+**Previous Release**: v0.15.2
 **Next Release**: [v0.15.4](./RELEASE_NOTES_v0.15.4.md)
 
 *Last Updated: September 18, 2025*

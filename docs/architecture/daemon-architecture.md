@@ -22,7 +22,9 @@
 
 ## Overview
 
-Since v0.16.0, Gorev MCP Server operates as a **background daemon process**, providing persistent task management infrastructure with multi-client support. This architecture enables multiple AI assistants (Claude, VS Code, Windsurf, Cursor) to connect simultaneously while maintaining data consistency and real-time synchronization.
+Since v0.16.0, Gorev MCP Server operates as a **background daemon process**, providing persistent task management
+infrastructure with multi-client support. This architecture enables multiple AI assistants (Claude, VS Code, Windsurf,
+Cursor) to connect simultaneously while maintaining data consistency and real-time synchronization.
 
 ### Key Benefits
 
@@ -98,7 +100,7 @@ graph TB
 
 ### Process Flow Diagram
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────────┐
 │                      Gorev Daemon Process                        │
 │                         (Port 5082)                              │
@@ -328,7 +330,7 @@ The MCP proxy allows **multiple MCP clients** (Claude Code, Windsurf, Cursor) to
 
 ### Architecture
 
-```
+```text
 ┌─────────────┐       ┌─────────────┐       ┌─────────────┐
 │ Client 1    │       │ Client 2    │       │ Client 3    │
 │ (Claude)    │       │ (Windsurf)  │       │ (Cursor)    │
@@ -945,11 +947,11 @@ curl http://localhost:5082/api/health/ws | jq
 
 ## References
 
-- [Main README - Daemon Architecture Section](../../README.md#daemon-architecture)
+- [Main README - Daemon Architecture Section](../../README.md#-daemon-architecture-v0160)
 - [v0.16.3 Release Notes](../releases/RELEASE_NOTES_v0.16.3.md)
 - [MCP Tools Reference](../api/MCP_TOOLS_REFERENCE.md)
 - [VS Code Extension README](../../gorev-vscode/README.md)
-- [WebSocket Protocol Spec](./websocket-protocol.md) *(planned)*
+- WebSocket Protocol Spec *(planned)*
 
 ---
 

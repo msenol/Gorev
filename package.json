@@ -15,9 +15,10 @@
     "quality:fix": "npm run lint:md:fix"
   },
   "devDependencies": {
-    "markdownlint-cli": "^0.37.0",
+    "@cspell/dict-tr-tr": "^3.0.9",
+    "cspell": "^7.3.8",
     "markdown-link-check": "^3.11.2",
-    "cspell": "^7.3.8"
+    "markdownlint-cli": "^0.37.0"
   },
   "keywords": [
     "documentation",

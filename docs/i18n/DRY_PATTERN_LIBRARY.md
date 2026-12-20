@@ -8,7 +8,8 @@
 
 ## Executive Summary
 
-This document provides practical migration patterns using the **existing** i18n infrastructure in Gorev. All helper functions and translation keys referenced here **already exist** in:
+This document provides practical migration patterns using the **existing** i18n infrastructure in Gorev. All helper
+functions and translation keys referenced here **already exist** in:
 
 - `internal/i18n/helpers.go` (531 lines, 40+ functions)
 - `internal/i18n/locales/tr.json` (lines 314-509, complete `common.*` hierarchy)
@@ -55,6 +56,7 @@ import "github.com/msenol/gorev/internal/i18n"
 ### 1. Validation Helpers (lines 176-272)
 
 #### `TRequiredParam(param string) string`
+
 **Translation Key**: `common.validation.required`
 **Turkish**: `"{{.Param}} parametresi gerekli"`
 **English**: `"{{.Param}} parameter required"`
@@ -68,6 +70,7 @@ return mcp.NewToolResultError(i18n.TRequiredParam("gorev_id"))
 ```
 
 #### `TRequiredArray(param string) string`
+
 **Translation Key**: `common.validation.required_array`
 **Turkish**: `"{{.Param}} gerekli ve dizi olmalı"`
 
@@ -80,6 +83,7 @@ return mcp.NewToolResultError(i18n.TRequiredArray("etiketler"))
 ```
 
 #### `TRequiredObject(param string) string`
+
 **Translation Key**: `common.validation.required_object`
 **Turkish**: `"{{.Param}} gerekli ve obje olmalı"`
 
@@ -92,6 +96,7 @@ return mcp.NewToolResultError(i18n.TRequiredObject("updates"))
 ```
 
 #### `TEntityNotFound(entity string, err error) string`
+
 **Translation Key**: `common.validation.not_found`
 **Turkish**: `"{{.Entity}} bulunamadı: {{.Error}}"`
 
@@ -104,6 +109,7 @@ return mcp.NewToolResultError(i18n.TEntityNotFound("task", err))
 ```
 
 #### `TEntityNotFoundByID(entity, id string) string`
+
 **Translation Key**: `common.validation.not_found_id`
 **Turkish**: `"{{.Entity}} bulunamadı (ID: {{.Id}})"`
 
@@ -116,18 +122,22 @@ return mcp.NewToolResultError(i18n.TEntityNotFoundByID("project", id))
 ```
 
 #### `TInvalidValue(param, value string, validValues []string) string`
+
 **Translation Key**: `common.validation.invalid_value`
 **Turkish**: `"{{.Param}} için geçersiz değer: '{{.Value}}' Geçerli değerler: ..."`
 
 ```go
 // BEFORE
-return mcp.NewToolResultError(fmt.Sprintf("durum için geçersiz değer: '%s'. Geçerli değerler: beklemede, devam-ediyor, tamamlandı", status))
+return mcp.NewToolResultError(fmt.Sprintf(
+    "durum için geçersiz değer: '%s'. Geçerli değerler: beklemede, devam-ediyor, tamamlandı",
+    status))
 
 // AFTER
 return mcp.NewToolResultError(i18n.TInvalidValue("durum", status, validStatuses))
 ```
 
 #### `TInvalidStatus(status string, validStatuses []string) string`
+
 **Translation Key**: `common.validation.invalid_status`
 
 ```go
@@ -139,6 +149,7 @@ return mcp.NewToolResultError(i18n.TInvalidStatus(status, constants.AllTaskStatu
 ```
 
 #### `TInvalidPriority(priority string) string`
+
 **Translation Key**: `common.validation.invalid_priority`
 
 ```go
@@ -150,6 +161,7 @@ return mcp.NewToolResultError(i18n.TInvalidPriority(priority))
 ```
 
 #### `TInvalidDate(dateValue string) string`
+
 **Translation Key**: `common.validation.invalid_date`
 
 ```go
@@ -163,9 +175,11 @@ return mcp.NewToolResultError(i18n.TInvalidDate(date))
 ### 2. Operation Failure Helpers (lines 275-345)
 
 #### `TOperationFailed(operation, entity string, err error) string`
+
 **Generic helper** - rarely used directly, use specific helpers below instead.
 
 #### `TCreateFailed(entity string, err error) string`
+
 **Translation Key**: `common.operations.create_failed`
 
 ```go
@@ -177,6 +191,7 @@ return mcp.NewToolResultError(i18n.TCreateFailed("task", err))
 ```
 
 #### `TUpdateFailed(entity string, err error) string`
+
 **Translation Key**: `common.operations.update_failed`
 
 ```go
@@ -188,6 +203,7 @@ return mcp.NewToolResultError(i18n.TUpdateFailed("project", err))
 ```
 
 #### `TDeleteFailed(entity string, err error) string`
+
 **Translation Key**: `common.operations.delete_failed`
 
 ```go
@@ -199,6 +215,7 @@ return mcp.NewToolResultError(i18n.TDeleteFailed("task", err))
 ```
 
 #### `TFetchFailed(entity string, err error) string`
+
 **Translation Key**: `common.operations.fetch_failed`
 
 ```go
@@ -210,6 +227,7 @@ return mcp.NewToolResultError(i18n.TFetchFailed("task", err))
 ```
 
 #### `TSaveFailed(entity string, err error) string`
+
 **Translation Key**: `common.operations.save_failed`
 
 ```go
@@ -221,6 +239,7 @@ return mcp.NewToolResultError(i18n.TSaveFailed("active_project", err))
 ```
 
 #### `TAddFailed(entity string, err error) string`
+
 **Translation Key**: `common.operations.add_failed`
 
 ```go
@@ -232,6 +251,7 @@ return mcp.NewToolResultError(i18n.TAddFailed("dependency", err))
 ```
 
 #### `TRemoveFailed(entity string, err error) string`
+
 **Translation Key**: `common.operations.remove_failed`
 
 ```go
@@ -243,6 +263,7 @@ return mcp.NewToolResultError(i18n.TRemoveFailed("active_project", err))
 ```
 
 #### `TListFailed(entity string, err error) string`
+
 **Translation Key**: `common.operations.list_failed`
 
 ```go
@@ -254,6 +275,7 @@ return mcp.NewToolResultError(i18n.TListFailed("project", err))
 ```
 
 #### `TEditFailed(entity string, err error) string`
+
 **Translation Key**: `common.operations.edit_failed`
 
 ```go
@@ -265,6 +287,7 @@ return mcp.NewToolResultError(i18n.TEditFailed("task", err))
 ```
 
 #### `TQueryFailed(entity string, err error) string`
+
 **Translation Key**: `common.operations.query_failed`
 
 ```go
@@ -276,6 +299,7 @@ return mcp.NewToolResultError(i18n.TQueryFailed("nlp_query", err))
 ```
 
 #### `TParseFailed(entity string, err error) string`
+
 **Translation Key**: `common.operations.parse_failed`
 
 ```go
@@ -289,6 +313,7 @@ return mcp.NewToolResultError(i18n.TParseFailed("json", err))
 ### 3. Success Message Helpers (lines 348-392)
 
 #### `TCreated(entity, title, id string) string`
+
 **Translation Key**: `common.success.created`
 **Turkish**: `"✓ {{.Entity}} oluşturuldu: {{.Title}} (ID: {{.Id}})"`
 
@@ -301,6 +326,7 @@ return mcp.NewToolResultText(i18n.TCreated("task", title, id))
 ```
 
 #### `TUpdated(entity, details string) string`
+
 **Translation Key**: `common.success.updated`
 
 ```go
@@ -312,6 +338,7 @@ return mcp.NewToolResultText(i18n.TUpdated("task", details))
 ```
 
 #### `TDeleted(entity, title, id string) string`
+
 **Translation Key**: `common.success.deleted`
 
 ```go
@@ -323,6 +350,7 @@ return mcp.NewToolResultText(i18n.TDeleted("task", title, id))
 ```
 
 #### `TSet(entity, details string) string`
+
 **Translation Key**: `common.success.set`
 
 ```go
@@ -334,6 +362,7 @@ return mcp.NewToolResultText(i18n.TSet("active_project", name))
 ```
 
 #### `TRemoved(entity string) string`
+
 **Translation Key**: `common.success.removed`
 
 ```go
@@ -345,6 +374,7 @@ return mcp.NewToolResultText(i18n.TRemoved("active_project"))
 ```
 
 #### `TAdded(entity, details string) string`
+
 **Translation Key**: `common.success.added`
 
 ```go
@@ -356,6 +386,7 @@ return mcp.NewToolResultText(i18n.TAdded("dependency", targetTitle))
 ```
 
 #### `TEdited(entity, title string) string`
+
 **Translation Key**: `common.success.edited`
 
 ```go
@@ -369,6 +400,7 @@ return mcp.NewToolResultText(i18n.TEdited("task", title))
 ### 4. Status/Priority Translation Helpers (lines 504-531)
 
 #### `TStatus(status string) string`
+
 **Translation Keys**: `status.pending`, `status.in_progress`, `status.completed`, `status.cancelled`
 
 ```go
@@ -385,6 +417,7 @@ statusText := i18n.TStatus(status)
 ```
 
 #### `TPriority(priority string) string`
+
 **Translation Keys**: `priority.low`, `priority.medium`, `priority.high`
 
 ```go
@@ -403,6 +436,7 @@ priorityText := i18n.TPriority(priority)
 ### 5. Markdown Formatting Helpers (lines 454-499)
 
 #### `TLabel(labelKey string) string`
+
 **Translation Key**: `common.labels.{{labelKey}}`
 
 ```go
@@ -414,6 +448,7 @@ output += i18n.TMarkdownLabel("title", task.Title)
 ```
 
 #### `TMarkdownLabel(labelKey string, value interface{}) string`
+
 Returns: `"**Label:** value"`
 
 ```go
@@ -425,6 +460,7 @@ i18n.TMarkdownLabel("status", status)
 ```
 
 #### `TMarkdownHeader(level int, labelKey string) string`
+
 Returns: `"## Label"` (level controls number of #)
 
 ```go
@@ -436,6 +472,7 @@ i18n.TMarkdownHeader(3, "subtasks")
 ```
 
 #### `TCount(labelKey string, count int) string`
+
 Returns: `"**Label:** count"`
 
 ```go
@@ -453,6 +490,7 @@ i18n.TCount("total", count)
 ### Pattern 1: Simple Parameter Validation
 
 **Before**:
+
 ```go
 if gorevID == "" {
     return mcp.NewToolResultError("gorev_id parametresi gerekli")
@@ -460,6 +498,7 @@ if gorevID == "" {
 ```
 
 **After**:
+
 ```go
 if gorevID == "" {
     return mcp.NewToolResultError(i18n.TRequiredParam("gorev_id"))
@@ -469,6 +508,7 @@ if gorevID == "" {
 ### Pattern 2: Entity Not Found with Error Context
 
 **Before**:
+
 ```go
 gorev, err := gorevStore.GetByID(gorevID)
 if err != nil {
@@ -477,6 +517,7 @@ if err != nil {
 ```
 
 **After**:
+
 ```go
 gorev, err := gorevStore.GetByID(gorevID)
 if err != nil {
@@ -487,6 +528,7 @@ if err != nil {
 ### Pattern 3: CRUD Operation Failures
 
 **Before**:
+
 ```go
 if err := gorevStore.Create(yeniGorev); err != nil {
     return mcp.NewToolResultError("görev oluşturulamadı: " + err.Error())
@@ -494,6 +536,7 @@ if err := gorevStore.Create(yeniGorev); err != nil {
 ```
 
 **After**:
+
 ```go
 if err := gorevStore.Create(yeniGorev); err != nil {
     return mcp.NewToolResultError(i18n.TCreateFailed("task", err))
@@ -503,12 +546,14 @@ if err := gorevStore.Create(yeniGorev); err != nil {
 ### Pattern 4: Success Messages
 
 **Before**:
+
 ```go
 return mcp.NewToolResultText(fmt.Sprintf("✓ Görev oluşturuldu: %s (ID: %s)",
     yeniGorev.Title, yeniGorev.ID))
 ```
 
 **After**:
+
 ```go
 return mcp.NewToolResultText(i18n.TCreated("task", yeniGorev.Title, yeniGorev.ID))
 ```
@@ -516,6 +561,7 @@ return mcp.NewToolResultText(i18n.TCreated("task", yeniGorev.Title, yeniGorev.ID
 ### Pattern 5: Invalid Value with Valid Options
 
 **Before**:
+
 ```go
 validStatuses := []string{"beklemede", "devam-ediyor", "tamamlandı"}
 if !contains(validStatuses, status) {
@@ -526,6 +572,7 @@ if !contains(validStatuses, status) {
 ```
 
 **After**:
+
 ```go
 validStatuses := []string{"beklemede", "devam-ediyor", "tamamlandı"}
 if !contains(validStatuses, status) {
@@ -536,6 +583,7 @@ if !contains(validStatuses, status) {
 ### Pattern 6: Complex Validation (Multiple Required Params)
 
 **Before**:
+
 ```go
 if durum == "" && oncelik == "" {
     return mcp.NewToolResultError("durum veya oncelik parametresi gerekli")
@@ -543,6 +591,7 @@ if durum == "" && oncelik == "" {
 ```
 
 **After** (Option 1 - Custom message still needed):
+
 ```go
 if durum == "" && oncelik == "" {
     // This specific pattern needs a dedicated key in tr.json:
@@ -553,6 +602,7 @@ if durum == "" && oncelik == "" {
 ```
 
 **After** (Option 2 - Separate checks, better UX):
+
 ```go
 // Better: Guide user to provide specific param
 params := []string{}
@@ -571,6 +621,7 @@ if len(params) > 0 {
 ### Pattern 7: Markdown Output with Labels
 
 **Before**:
+
 ```go
 output := "### Görev Detayları\n\n"
 output += fmt.Sprintf("**Başlık:** %s\n", gorev.Title)
@@ -579,6 +630,7 @@ output += fmt.Sprintf("**Öncelik:** %s\n", gorev.Priority)
 ```
 
 **After**:
+
 ```go
 output := i18n.TMarkdownHeader(3, "task_details") + "\n\n"
 output += i18n.TMarkdownLabel("title", gorev.Title) + "\n"
@@ -606,6 +658,7 @@ When using helper functions, pass these entity identifiers (they map to `common.
 | NLP Query | `"nlp_query"` | `NLP sorgusu` | `NLP query` |
 
 **Usage Example**:
+
 ```go
 // For task operations
 i18n.TCreateFailed("task", err)           // "görev oluşturulamadı: ..."
@@ -620,6 +673,7 @@ i18n.TUpdateFailed("template", err)       // "template güncellenemedi: ..."
 ### Example 1: handlers.go:632 - Remove Active Project
 
 **BEFORE**:
+
 ```go
 func (h *Handler) handleAktifProjeKaldir(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
     // ... workspace loading ...
@@ -633,6 +687,7 @@ func (h *Handler) handleAktifProjeKaldir(ctx context.Context, request mcp.CallTo
 ```
 
 **AFTER**:
+
 ```go
 func (h *Handler) handleAktifProjeKaldir(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
     // ... workspace loading ...
@@ -652,8 +707,10 @@ func (h *Handler) handleAktifProjeKaldir(ctx context.Context, request mcp.CallTo
 ### Example 2: handlers.go:652 - Bulk Update Validation
 
 **BEFORE**:
+
 ```go
-func (h *Handler) handleGorevGuncellemeTopluca(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (h *Handler) handleGorevGuncellemeTopluca(ctx context.Context,
+    request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
     // ... argument parsing ...
 
     durum := getString(updates, "durum")
@@ -675,8 +732,10 @@ func (h *Handler) handleGorevGuncellemeTopluca(ctx context.Context, request mcp.
 ```
 
 **AFTER**:
+
 ```go
-func (h *Handler) handleGorevGuncellemeTopluca(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (h *Handler) handleGorevGuncellemeTopluca(ctx context.Context,
+    request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
     // ... argument parsing ...
 
     durum := getString(updates, "durum")
@@ -704,6 +763,7 @@ func (h *Handler) handleGorevGuncellemeTopluca(ctx context.Context, request mcp.
 ### Example 3: handlers.go:873 - Edit Task Complex Validation
 
 **BEFORE**:
+
 ```go
 func (h *Handler) handleGorevDuzenle(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
     // ... argument parsing ...
@@ -711,7 +771,8 @@ func (h *Handler) handleGorevDuzenle(ctx context.Context, request mcp.CallToolRe
     if baslik == "" && aciklama == "" && durum == "" && oncelik == "" &&
        sonTarih == "" && len(etiketlerArray) == 0 && yeniParentID == "" {
         return mcp.NewToolResultError(
-            "en az bir düzenleme alanı belirtilmeli (baslik, aciklama, durum, oncelik, son_tarih, etiketler, yeni_parent_id)"), nil
+            "en az bir düzenleme alanı belirtilmeli (baslik, aciklama, durum, oncelik, " +
+                "son_tarih, etiketler, yeni_parent_id)"), nil
     }
 
     // ... fetch task ...
@@ -740,6 +801,7 @@ func (h *Handler) handleGorevDuzenle(ctx context.Context, request mcp.CallToolRe
 ```
 
 **AFTER**:
+
 ```go
 func (h *Handler) handleGorevDuzenle(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
     // ... argument parsing ...
@@ -784,6 +846,7 @@ func (h *Handler) handleGorevDuzenle(ctx context.Context, request mcp.CallToolRe
 ### Example 4: Complex Markdown Output
 
 **BEFORE** (typical summary output):
+
 ```go
 func formatTaskSummary(gorev *modeller.Gorev) string {
     output := "### Görev Detayları\n\n"
@@ -809,6 +872,7 @@ func formatTaskSummary(gorev *modeller.Gorev) string {
 ```
 
 **AFTER**:
+
 ```go
 func formatTaskSummary(gorev *modeller.Gorev) string {
     output := i18n.TMarkdownHeader(3, "task_details") + "\n\n"
@@ -842,6 +906,7 @@ func formatTaskSummary(gorev *modeller.Gorev) string {
 ### ❌ Mistake 1: Creating New Translation Keys Instead of Using Helpers
 
 **DON'T DO THIS**:
+
 ```go
 // Creating new specific keys for every variation
 return mcp.NewToolResultError(i18n.T("errors.task_not_found", nil))
@@ -850,6 +915,7 @@ return mcp.NewToolResultError(i18n.T("errors.template_not_found", nil))
 ```
 
 **DO THIS INSTEAD**:
+
 ```go
 // Use the generic helper with entity parameter
 return mcp.NewToolResultError(i18n.TEntityNotFound("task", err))
@@ -864,6 +930,7 @@ return mcp.NewToolResultError(i18n.TEntityNotFound("template", err))
 ### ❌ Mistake 2: Ignoring Error Context
 
 **DON'T DO THIS**:
+
 ```go
 if err != nil {
     return mcp.NewToolResultError(i18n.T("errors.generic_failure", nil))
@@ -871,6 +938,7 @@ if err != nil {
 ```
 
 **DO THIS INSTEAD**:
+
 ```go
 if err != nil {
     return mcp.NewToolResultError(i18n.TCreateFailed("task", err))
@@ -884,11 +952,13 @@ if err != nil {
 ### ❌ Mistake 3: Hardcoding Entity Names in English
 
 **DON'T DO THIS**:
+
 ```go
 return mcp.NewToolResultError(i18n.TEntityNotFound("Görev", err)) // Hardcoded Turkish
 ```
 
 **DO THIS INSTEAD**:
+
 ```go
 return mcp.NewToolResultError(i18n.TEntityNotFound("task", err)) // Key identifier
 ```
@@ -900,6 +970,7 @@ return mcp.NewToolResultError(i18n.TEntityNotFound("task", err)) // Key identifi
 ### ❌ Mistake 4: Mixing Direct T() Calls with Helpers
 
 **DON'T DO THIS** (inconsistent):
+
 ```go
 if gorevID == "" {
     return mcp.NewToolResultError(i18n.T("common.validation.required",
@@ -908,6 +979,7 @@ if gorevID == "" {
 ```
 
 **DO THIS INSTEAD** (consistent):
+
 ```go
 if gorevID == "" {
     return mcp.NewToolResultError(i18n.TRequiredParam("gorev_id"))
@@ -921,11 +993,13 @@ if gorevID == "" {
 ### ❌ Mistake 5: Not Using Status/Priority Helpers in Output
 
 **DON'T DO THIS**:
+
 ```go
 output += fmt.Sprintf("**Durum:** %s\n", gorev.Status) // "beklemede" (raw value)
 ```
 
 **DO THIS INSTEAD**:
+
 ```go
 output += i18n.TMarkdownLabel("status", i18n.TStatus(gorev.Status)) // "Beklemede" (localized)
 ```
@@ -937,6 +1011,7 @@ output += i18n.TMarkdownLabel("status", i18n.TStatus(gorev.Status)) // "Beklemed
 ### ❌ Mistake 6: Duplicating Label Strings
 
 **DON'T DO THIS**:
+
 ```go
 output += "**Başlık:** " + gorev.Title + "\n"
 output += "**Açıklama:** " + gorev.Description + "\n"
@@ -944,6 +1019,7 @@ output += "**Durum:** " + gorev.Status + "\n"
 ```
 
 **DO THIS INSTEAD**:
+
 ```go
 output += i18n.TMarkdownLabel("title", gorev.Title) + "\n"
 output += i18n.TMarkdownLabel("description", gorev.Description) + "\n"
@@ -957,6 +1033,7 @@ output += i18n.TMarkdownLabel("status", i18n.TStatus(gorev.Status)) + "\n"
 ### ❌ Mistake 7: Creating Single-Use Translation Keys
 
 **DON'T ADD THIS to tr.json**:
+
 ```json
 {
   "tools": {
@@ -971,6 +1048,7 @@ output += i18n.TMarkdownLabel("status", i18n.TStatus(gorev.Status)) + "\n"
 ```
 
 **USE EXISTING KEY INSTEAD**:
+
 ```json
 {
   "common": {

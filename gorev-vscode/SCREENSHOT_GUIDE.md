@@ -43,34 +43,34 @@
 1. Take screenshots and save them in `images/screenshots/`
 2. Update `package.json`:
 
-```json
-{
-  "galleryBanner": {
-    "color": "#2A2A2A",
-    "theme": "dark"
-  },
-  "screenshots": [
-    {
-      "path": "images/screenshots/screenshot-1-treeview.png"
-    },
-    {
-      "path": "images/screenshots/screenshot-2-task-detail.png"
-    },
-    {
-      "path": "images/screenshots/screenshot-3-filters.png"
-    },
-    {
-      "path": "images/screenshots/screenshot-4-commands.png"
-    },
-    {
-      "path": "images/screenshots/screenshot-5-statusbar.png"
-    },
-    {
-      "path": "images/screenshots/screenshot-6-dark-theme.png"
-    }
-  ]
-}
-```
+   ```json
+   {
+     "galleryBanner": {
+       "color": "#2A2A2A",
+       "theme": "dark"
+     },
+     "screenshots": [
+       {
+         "path": "images/screenshots/screenshot-1-treeview.png"
+       },
+       {
+         "path": "images/screenshots/screenshot-2-task-detail.png"
+       },
+       {
+         "path": "images/screenshots/screenshot-3-filters.png"
+       },
+       {
+         "path": "images/screenshots/screenshot-4-commands.png"
+       },
+       {
+         "path": "images/screenshots/screenshot-5-statusbar.png"
+       },
+       {
+         "path": "images/screenshots/screenshot-6-dark-theme.png"
+       }
+     ]
+   }
+   ```
 
 3. Update version to 0.3.6
 4. Run `vsce publish`
@@ -88,7 +88,7 @@
 
 ## Example Task Content for Screenshots
 
-```
+```text
 Projeler:
 - E-ticaret Sitesi (Aktif)
 - Mobil Uygulama v2.0

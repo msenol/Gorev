@@ -14,7 +14,7 @@ import (
 func TestAltGorevOperations(t *testing.T) {
 	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
 	require.NoError(t, err)
-	defer vy.Kapat()
+	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
 
 	// Proje oluştur
 	proje := &Proje{
@@ -211,7 +211,7 @@ func TestIsYonetici_AltGorevOperations(t *testing.T) {
 
 		assert.Error(t, err)
 		assert.Nil(t, altGorev)
-		assert.Contains(t, err.Error(), "parentTaskNotFound")
+		assert.Contains(t, err.Error(), "üst görev bulunamadı")
 	})
 
 	t.Run("Change Parent Task", func(t *testing.T) {

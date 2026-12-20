@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,7 +17,7 @@ import (
 // setupTestI18n initializes the i18n system for tests
 func setupTestI18n() {
 	// Initialize i18n with Turkish (default) for tests
-	_ = i18n.Initialize(constants.DefaultTestLanguage)
+	_ = i18n.Initialize()
 }
 
 // MockVeriYonetici is a mock implementation of VeriYonetici for testing
@@ -34,6 +35,9 @@ type MockVeriYonetici struct {
 	allTasks          []*Gorev
 	tags              map[string]*Etiket
 
+	// AI Configuration specific data for tests (keyed by project ID)
+	aiProviderConfigs map[string]*AIProviderYap
+
 	// Control behavior
 	shouldFailGorevKaydet    bool
 	shouldFailGorevGetir     bool
@@ -50,11 +54,11 @@ type MockVeriYonetici struct {
 	errorToReturn            error
 
 	// Additional mock data for coverage tests
-	templates          []*GorevTemplate
-	etiketler          map[string]*Etiket
-	shouldFailTemplate bool
-	shouldFailEtiket   bool
-	bulkCountsData     map[string]int
+	etiketler map[string]*Etiket
+
+	// Filter profiles and the searches made, by workspace
+	filterProfiles map[string][]*FilterProfile
+	searchHistory  map[string][]*SearchHistoryEntry
 }
 
 // Test additional IsYonetici functions for better coverage
@@ -207,18 +211,20 @@ func TestIsYonetici_GorevListele_EmptyList(t *testing.T) {
 func TestIsYonetici_GorevListele_WithBulkDependencies(t *testing.T) {
 	setupTestI18n()
 
-	// Create test tasks
-	task1 := &Gorev{ID: "task1", Title: "Task 1"}
-	task2 := &Gorev{ID: "task2", Title: "Task 2"}
-
+	// task1 depends on two tasks of which one is completed; task2 depends on task1
 	mockVeri := &MockVeriYonetici{
 		gorevler: map[string]*Gorev{
-			"task1": task1,
-			"task2": task2,
+			"task1":       {ID: "task1", Title: "Task 1", Status: constants.TaskStatusPending},
+			"task2":       {ID: "task2", Title: "Task 2", Status: constants.TaskStatusPending},
+			"prereq-done": {ID: "prereq-done", Title: "Completed prerequisite", Status: constants.TaskStatusCompleted},
+			"prereq-open": {ID: "prereq-open", Title: "Open prerequisite", Status: constants.TaskStatusPending},
 		},
-		bulkCountsData: map[string]int{
-			"task1": 2,
-			"task2": 1,
+		baglantilar: []*Baglanti{
+			// A link means that its target task depends on its source task;
+			// the mock derives the dependency counts from these links
+			{ID: "b1", SourceID: "prereq-done", TargetID: "task1", ConnectionType: "onceki"},
+			{ID: "b2", SourceID: "prereq-open", TargetID: "task1", ConnectionType: "onceki"},
+			{ID: "b3", SourceID: "task1", TargetID: "task2", ConnectionType: "onceki"},
 		},
 	}
 
@@ -226,19 +232,34 @@ func TestIsYonetici_GorevListele_WithBulkDependencies(t *testing.T) {
 
 	filters := make(map[string]interface{})
 	gorevler, err := iy.GorevListele(context.Background(), filters)
-
 	if err != nil {
-		t.Errorf("Unexpected error: %v", err)
+		t.Fatalf("GorevListele failed: %v", err)
 	}
 
-	if len(gorevler) != 2 {
-		t.Errorf("Expected 2 tasks, got %d", len(gorevler))
+	// Every task of the store is listed with the counts derived from the links
+	type counts struct {
+		dependencies, uncompleted, dependents int
+	}
+	expectedCounts := map[string]counts{
+		"task1":       {dependencies: 2, uncompleted: 1, dependents: 1},
+		"task2":       {dependencies: 1, uncompleted: 1, dependents: 0},
+		"prereq-done": {dependencies: 0, uncompleted: 0, dependents: 1},
+		"prereq-open": {dependencies: 0, uncompleted: 0, dependents: 1},
 	}
 
-	// Check that bulk dependency counts were set
+	if len(gorevler) != len(expectedCounts) {
+		t.Errorf("Expected %d tasks, got %d", len(expectedCounts), len(gorevler))
+	}
+
 	for _, gorev := range gorevler {
-		if gorev.DependencyCount == 0 && gorev.UncompletedDependencyCount == 0 && gorev.DependentOnThisCount == 0 {
-			// This is expected when mock doesn't return counts, but the function should still work
+		expected, known := expectedCounts[gorev.ID]
+		if !known {
+			t.Errorf("Unexpected task %s in the list", gorev.ID)
+			continue
+		}
+		got := counts{gorev.DependencyCount, gorev.UncompletedDependencyCount, gorev.DependentOnThisCount}
+		if got != expected {
+			t.Errorf("%s: got %+v, want %+v", gorev.ID, got, expected)
 		}
 	}
 }
@@ -525,7 +546,7 @@ func (m *MockVeriYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, e
 	}
 	gorev, ok := m.gorevler[id]
 	if !ok {
-		return nil, errors.New(i18n.TEntityNotFound("tr", "task", errors.New("not found")))
+		return nil, &NotFoundError{Message: i18n.TEntityNotFound("tr", "task", errors.New("not found"))}
 	}
 	return gorev, nil
 }
@@ -615,6 +636,11 @@ func (m *MockVeriYonetici) ProjeKaydet(ctx context.Context, proje *Proje) error 
 	if m.shouldFailProjeKaydet {
 		return errors.New("mock error: proje kaydet failed")
 	}
+	m.projeler[proje.ID] = proje
+	return nil
+}
+
+func (m *MockVeriYonetici) ProjeGuncelle(ctx context.Context, proje *Proje) error {
 	m.projeler[proje.ID] = proje
 	return nil
 }
@@ -767,6 +793,19 @@ func (m *MockVeriYonetici) BaglantiEkle(ctx context.Context, baglanti *Baglanti)
 	return nil
 }
 
+func (m *MockVeriYonetici) BaglantiEkleYoksa(ctx context.Context, baglanti *Baglanti) error {
+	if m.shouldFailBaglantiEkle {
+		return errors.New("mock error: baglanti ekle failed")
+	}
+	for _, varolan := range m.baglantilar {
+		if varolan.SourceID == baglanti.SourceID && varolan.TargetID == baglanti.TargetID && varolan.ConnectionType == baglanti.ConnectionType {
+			return nil
+		}
+	}
+	m.baglantilar = append(m.baglantilar, baglanti)
+	return nil
+}
+
 func (m *MockVeriYonetici) BaglantiSil(ctx context.Context, kaynakID, hedefID string) error {
 	for i, b := range m.baglantilar {
 		if b.SourceID == kaynakID && b.TargetID == hedefID {
@@ -787,8 +826,22 @@ func (m *MockVeriYonetici) BaglantilariGetir(ctx context.Context, gorevID string
 	return result, nil
 }
 
+func (m *MockVeriYonetici) EngelleyenBaglantilar(ctx context.Context) ([]*Baglanti, error) {
+	var result []*Baglanti
+	for _, b := range m.baglantilar {
+		if !constants.IsRelationDependency(b.ConnectionType) {
+			result = append(result, b)
+		}
+	}
+	return result, nil
+}
+
 // Template mock methods
 func (m *MockVeriYonetici) TemplateOlustur(ctx context.Context, template *GorevTemplate) error {
+	return nil
+}
+
+func (m *MockVeriYonetici) TemplateGuncelle(ctx context.Context, template *GorevTemplate) error {
 	return nil
 }
 
@@ -797,6 +850,10 @@ func (m *MockVeriYonetici) TemplateListele(ctx context.Context, kategori string)
 }
 
 func (m *MockVeriYonetici) TemplateGetir(ctx context.Context, templateID string) (*GorevTemplate, error) {
+	return &GorevTemplate{}, nil
+}
+
+func (m *MockVeriYonetici) TemplateAliasVeDilIleGetir(ctx context.Context, alias, languageCode string) (*GorevTemplate, error) {
 	return &GorevTemplate{}, nil
 }
 
@@ -824,11 +881,6 @@ func (m *MockVeriYonetici) AltGorevleriGetir(ctx context.Context, parentID strin
 		}
 	}
 	return result, nil
-}
-
-func (m *MockVeriYonetici) TumAltGorevleriGetir(ctx context.Context, parentID string) ([]*Gorev, error) {
-	// Simplified implementation for testing
-	return m.AltGorevleriGetir(ctx, parentID)
 }
 
 func (m *MockVeriYonetici) UstGorevleriGetir(ctx context.Context, gorevID string) ([]*Gorev, error) {
@@ -877,14 +929,14 @@ func (m *MockVeriYonetici) DaireBagimliligiKontrolEt(ctx context.Context, gorevI
 }
 
 // AI Context Management methods
-func (m *MockVeriYonetici) AIContextGetir() (*AIContext, error) {
+func (m *MockVeriYonetici) AIContextGetir(ctx context.Context) (*AIContext, error) {
 	if m.shouldReturnError {
 		return nil, m.errorToReturn
 	}
 	return m.aiContext, nil
 }
 
-func (m *MockVeriYonetici) AIContextKaydet(context *AIContext) error {
+func (m *MockVeriYonetici) AIContextKaydet(ctx context.Context, context *AIContext) error {
 	if m.shouldReturnError {
 		return m.errorToReturn
 	}
@@ -892,7 +944,7 @@ func (m *MockVeriYonetici) AIContextKaydet(context *AIContext) error {
 	return nil
 }
 
-func (m *MockVeriYonetici) AIInteractionKaydet(interaction *AIInteraction) error {
+func (m *MockVeriYonetici) AIInteractionKaydet(ctx context.Context, interaction *AIInteraction) error {
 	if m.shouldReturnError {
 		return m.errorToReturn
 	}
@@ -900,7 +952,31 @@ func (m *MockVeriYonetici) AIInteractionKaydet(interaction *AIInteraction) error
 	return nil
 }
 
-func (m *MockVeriYonetici) AIInteractionlariGetir(limit int) ([]*AIInteraction, error) {
+func (m *MockVeriYonetici) GorevAIInteraksiyonlariGetir(ctx context.Context, gorevIDleri []string) ([]*AIInteraction, error) {
+	if m.shouldReturnError {
+		return nil, m.errorToReturn
+	}
+
+	var interactions []*AIInteraction
+	for _, interaction := range m.interactions {
+		if slices.Contains(gorevIDleri, interaction.GorevID) {
+			interactions = append(interactions, interaction)
+		}
+	}
+
+	return interactions, nil
+}
+
+func (m *MockVeriYonetici) AIInteraksiyonlariEkle(ctx context.Context, interactions []*AIInteraction) error {
+	if m.shouldReturnError {
+		return m.errorToReturn
+	}
+	m.interactions = append(m.interactions, interactions...)
+
+	return nil
+}
+
+func (m *MockVeriYonetici) AIInteractionlariGetir(ctx context.Context, limit int) ([]*AIInteraction, error) {
 	if m.shouldReturnError {
 		return nil, m.errorToReturn
 	}
@@ -910,14 +986,14 @@ func (m *MockVeriYonetici) AIInteractionlariGetir(limit int) ([]*AIInteraction, 
 	return m.interactions[:limit], nil
 }
 
-func (m *MockVeriYonetici) AITodayInteractionlariGetir() ([]*AIInteraction, error) {
+func (m *MockVeriYonetici) AITodayInteractionlariGetir(ctx context.Context) ([]*AIInteraction, error) {
 	if m.shouldReturnError {
 		return nil, m.errorToReturn
 	}
 	return m.todayInteractions, nil
 }
 
-func (m *MockVeriYonetici) AILastInteractionGuncelle(taskID string, timestamp time.Time) error {
+func (m *MockVeriYonetici) AILastInteractionGuncelle(ctx context.Context, taskID string, timestamp time.Time) error {
 	return nil
 }
 
@@ -925,11 +1001,11 @@ func (m *MockVeriYonetici) AltGorevOlustur(ctx context.Context, parentID, baslik
 	return nil, nil
 }
 
-func (m *MockVeriYonetici) GorevDosyaYoluEkle(gorevID, dosyaYolu string) error {
+func (m *MockVeriYonetici) GorevDosyaYoluEkle(ctx context.Context, gorevID, dosyaYolu string) error {
 	return nil
 }
 
-func (m *MockVeriYonetici) GorevDosyaYoluSil(gorevID, dosyaYolu string) error {
+func (m *MockVeriYonetici) GorevDosyaYoluSil(ctx context.Context, gorevID, dosyaYolu string) error {
 	return nil
 }
 
@@ -941,11 +1017,11 @@ func (m *MockVeriYonetici) DosyaYoluGorevleriGetir(dosyaYolu string) ([]string, 
 	return nil, nil
 }
 
-func (m *MockVeriYonetici) AIEtkilemasimKaydet(taskID string, interactionType, data, sessionID string) error {
+func (m *MockVeriYonetici) AIEtkilemasimKaydet(ctx context.Context, taskID string, interactionType, data, sessionID string) error {
 	return nil
 }
 
-func (m *MockVeriYonetici) GorevSonAIEtkilesiminiGuncelle(gorevID string, timestamp time.Time) error {
+func (m *MockVeriYonetici) GorevSonAIEtkilesiminiGuncelle(ctx context.Context, gorevID string, timestamp time.Time) error {
 	return nil
 }
 
@@ -976,11 +1052,71 @@ func (m *MockVeriYonetici) GorevListele(ctx context.Context, filters map[string]
 }
 
 func (m *MockVeriYonetici) GorevOlustur(ctx context.Context, params map[string]interface{}) (string, error) {
-	return "test-id", nil
+	gorev := &Gorev{ID: "test-id", Status: constants.TaskStatusPending, CreatedAt: time.Now()}
+	if title, ok := params["title"].(string); ok {
+		gorev.Title = title
+	}
+	if priority, ok := params["priority"].(string); ok {
+		gorev.Priority = priority
+	}
+	m.gorevler[gorev.ID] = gorev
+	return gorev.ID, nil
 }
 
 func (m *MockVeriYonetici) GorevBagimlilikGetir(ctx context.Context, gorevID string) ([]*Gorev, error) {
-	return nil, nil
+	var result []*Gorev
+	for _, b := range m.baglantilar {
+		if b.TargetID != gorevID || constants.IsRelationDependency(b.ConnectionType) {
+			continue
+		}
+		if gorev, ok := m.gorevler[b.SourceID]; ok {
+			result = append(result, gorev)
+		}
+	}
+	return result, nil
+}
+
+// AI Configuration methods (same contract as VeriYonetici)
+
+func (m *MockVeriYonetici) AISAProviderKaydet(ctx context.Context, projectID, provider, apiKey, model string, temperature float64, maxTokens int) error {
+	if m.shouldReturnError {
+		return m.errorToReturn
+	}
+	if m.aiProviderConfigs == nil {
+		m.aiProviderConfigs = make(map[string]*AIProviderYap)
+	}
+	// Upsert, like the real implementation's INSERT ... ON CONFLICT
+	m.aiProviderConfigs[projectID] = &AIProviderYap{
+		ID:              fmt.Sprintf("mock-ai-provider-%s", projectID),
+		ProjectID:       projectID,
+		Provider:        provider,
+		APIKeyEncrypted: apiKey,
+		Model:           model,
+		Temperature:     temperature,
+		MaxTokens:       maxTokens,
+		CreatedAt:       time.Now(),
+		UpdatedAt:       time.Now(),
+	}
+	return nil
+}
+
+func (m *MockVeriYonetici) AISAProviderGetir(ctx context.Context, projectID string) (*AIProviderYap, error) {
+	if m.shouldReturnError {
+		return nil, m.errorToReturn
+	}
+	config, exists := m.aiProviderConfigs[projectID]
+	if !exists {
+		return nil, nil // Not configured
+	}
+	return config, nil
+}
+
+func (m *MockVeriYonetici) AISAConfigureKontrol(ctx context.Context, projectID string) bool {
+	config, err := m.AISAProviderGetir(ctx, projectID)
+	if err != nil || config == nil {
+		return false
+	}
+	return config.Provider != ""
 }
 
 func (m *MockVeriYonetici) BulkBuGoreveBagimliSayilariGetir(gorevIDs []string) (map[string]int, error) {
@@ -1004,6 +1140,68 @@ func (m *MockVeriYonetici) GetDB() (*sql.DB, error) {
 	return nil, nil
 }
 
+// FilterProfileKaydet stores the profile under its workspace and name, as the data
+// layer does
+func (m *MockVeriYonetici) FilterProfileKaydet(ctx context.Context, workspaceID, name, description string, filters map[string]interface{}) (*FilterProfile, error) {
+	if m.filterProfiles == nil {
+		m.filterProfiles = map[string][]*FilterProfile{}
+	}
+	for _, profile := range m.filterProfiles[workspaceID] {
+		if profile.Name == name {
+			profile.Description, profile.Filters = description, filters
+			return profile, nil
+		}
+	}
+	profile := &FilterProfile{ID: len(m.filterProfiles[workspaceID]) + 1, Name: name, Description: description, Filters: filters}
+	m.filterProfiles[workspaceID] = append(m.filterProfiles[workspaceID], profile)
+	return profile, nil
+}
+
+// FilterProfileIDileGetir returns the profile of the workspace with the ID, or
+// sql.ErrNoRows as the data layer does
+func (m *MockVeriYonetici) FilterProfileIDileGetir(ctx context.Context, workspaceID string, id int) (*FilterProfile, error) {
+	for _, profile := range m.filterProfiles[workspaceID] {
+		if profile.ID == id {
+			return profile, nil
+		}
+	}
+	return nil, sql.ErrNoRows
+}
+
+func (m *MockVeriYonetici) FilterProfileIsimIleGetir(ctx context.Context, workspaceID, name string) (*FilterProfile, error) {
+	for _, profile := range m.filterProfiles[workspaceID] {
+		if profile.Name == name {
+			return profile, nil
+		}
+	}
+	return nil, sql.ErrNoRows
+}
+
+func (m *MockVeriYonetici) FilterProfileleriGetir(ctx context.Context, workspaceID string) ([]*FilterProfile, error) {
+	return append([]*FilterProfile(nil), m.filterProfiles[workspaceID]...), nil
+}
+
+func (m *MockVeriYonetici) FilterProfileSil(ctx context.Context, workspaceID string, id int) error {
+	profiles := m.filterProfiles[workspaceID]
+	for i, profile := range profiles {
+		if profile.ID == id {
+			m.filterProfiles[workspaceID] = append(profiles[:i], profiles[i+1:]...)
+			return nil
+		}
+	}
+	return sql.ErrNoRows
+}
+
+func (m *MockVeriYonetici) FilterProfileKullanildi(ctx context.Context, workspaceID string, id int) error {
+	for _, profile := range m.filterProfiles[workspaceID] {
+		if profile.ID == id {
+			profile.UseCount++
+			return nil
+		}
+	}
+	return sql.ErrNoRows
+}
+
 // Tests
 
 func TestYeniIsYonetici(t *testing.T) {
@@ -1016,6 +1214,95 @@ func TestYeniIsYonetici(t *testing.T) {
 	if iy.veriYonetici == nil {
 		t.Error("veriYonetici not properly set")
 	}
+}
+
+// TestMockVeriYonetici_AISAProvider verifies that the mock honours the same contract as
+// VeriYonetici: an unconfigured project yields (nil, nil) and false, saving is an upsert
+// per project, and shouldReturnError is honoured.
+func TestMockVeriYonetici_AISAProvider(t *testing.T) {
+	setupTestI18n()
+	ctx := context.Background()
+
+	t.Run("unconfigured project is not configured", func(t *testing.T) {
+		m := NewMockVeriYonetici()
+
+		config, err := m.AISAProviderGetir(ctx, "proje-1")
+		if err != nil {
+			t.Fatalf("AISAProviderGetir() error = %v, want nil", err)
+		}
+		if config != nil {
+			t.Errorf("AISAProviderGetir() = %+v, want nil", config)
+		}
+		if m.AISAConfigureKontrol(ctx, "proje-1") {
+			t.Error("AISAConfigureKontrol() = true, want false")
+		}
+	})
+
+	t.Run("saved provider is returned and marks the project configured", func(t *testing.T) {
+		// Struct literal without the constructor: the map must be created lazily
+		m := &MockVeriYonetici{}
+		if err := m.AISAProviderKaydet(ctx, "proje-1", "openrouter", "anahtar", "model-x", 0.5, 1024); err != nil {
+			t.Fatalf("AISAProviderKaydet() error = %v", err)
+		}
+
+		config, err := m.AISAProviderGetir(ctx, "proje-1")
+		if err != nil {
+			t.Fatalf("AISAProviderGetir() error = %v", err)
+		}
+		if config == nil {
+			t.Fatal("AISAProviderGetir() = nil, want the saved config")
+		}
+		if config.ProjectID != "proje-1" || config.Provider != "openrouter" || config.Model != "model-x" {
+			t.Errorf("saved config = %+v, want proje-1/openrouter/model-x", config)
+		}
+		if config.Temperature != 0.5 || config.MaxTokens != 1024 {
+			t.Errorf("saved config = %+v, want temperature 0.5 and maxTokens 1024", config)
+		}
+		if !m.AISAConfigureKontrol(ctx, "proje-1") {
+			t.Error("AISAConfigureKontrol() = false, want true")
+		}
+		if m.AISAConfigureKontrol(ctx, "proje-2") {
+			t.Error("AISAConfigureKontrol() = true for another project, want false")
+		}
+	})
+
+	t.Run("saving again replaces the configuration", func(t *testing.T) {
+		m := NewMockVeriYonetici()
+		if err := m.AISAProviderKaydet(ctx, "proje-1", "openrouter", "anahtar", "model-x", 0.5, 1024); err != nil {
+			t.Fatalf("AISAProviderKaydet() error = %v", err)
+		}
+		if err := m.AISAProviderKaydet(ctx, "proje-1", "anannas", "anahtar-2", "model-y", 0.1, 512); err != nil {
+			t.Fatalf("AISAProviderKaydet() error = %v", err)
+		}
+
+		config, err := m.AISAProviderGetir(ctx, "proje-1")
+		if err != nil {
+			t.Fatalf("AISAProviderGetir() error = %v", err)
+		}
+		if len(m.aiProviderConfigs) != 1 {
+			t.Errorf("stored configs = %d, want 1", len(m.aiProviderConfigs))
+		}
+		if config == nil || config.Provider != "anannas" || config.Model != "model-y" {
+			t.Errorf("config = %+v, want the replaced anannas/model-y config", config)
+		}
+	})
+
+	t.Run("shouldReturnError is honoured", func(t *testing.T) {
+		expectedErr := errors.New("mock error")
+		m := NewMockVeriYonetici()
+		m.shouldReturnError = true
+		m.errorToReturn = expectedErr
+
+		if err := m.AISAProviderKaydet(ctx, "proje-1", "openrouter", "anahtar", "model-x", 0.5, 1024); !errors.Is(err, expectedErr) {
+			t.Errorf("AISAProviderKaydet() error = %v, want %v", err, expectedErr)
+		}
+		if config, err := m.AISAProviderGetir(ctx, "proje-1"); !errors.Is(err, expectedErr) || config != nil {
+			t.Errorf("AISAProviderGetir() = (%+v, %v), want (nil, %v)", config, err, expectedErr)
+		}
+		if m.AISAConfigureKontrol(ctx, "proje-1") {
+			t.Error("AISAConfigureKontrol() = true on error, want false")
+		}
+	})
 }
 
 func TestIsYonetici_GorevOlustur(t *testing.T) {
@@ -1718,4 +2005,30 @@ func TestIsYonetici_GorevDurumGuncelle_WithDependencies(t *testing.T) {
 	if err != nil {
 		t.Errorf("unexpected error starting gorev2 after dependencies completed: %v", err)
 	}
+}
+
+// AramaGecmisiKaydet appends the search to the ones made in its workspace
+func (m *MockVeriYonetici) AramaGecmisiKaydet(ctx context.Context, workspaceID, query string, filters map[string]interface{}, resultCount int, executionTime time.Duration) error {
+	if m.searchHistory == nil {
+		m.searchHistory = map[string][]*SearchHistoryEntry{}
+	}
+	m.searchHistory[workspaceID] = append(m.searchHistory[workspaceID], &SearchHistoryEntry{
+		ID:              len(m.searchHistory[workspaceID]) + 1,
+		Query:           query,
+		Filters:         filters,
+		ResultCount:     resultCount,
+		ExecutionTimeMs: int(executionTime.Milliseconds()),
+		CreatedAt:       time.Now(),
+	})
+	return nil
+}
+
+// AramaGecmisiGetir returns the searches of the workspace, the most recent first
+func (m *MockVeriYonetici) AramaGecmisiGetir(ctx context.Context, workspaceID string, limit int) ([]*SearchHistoryEntry, error) {
+	history := m.searchHistory[workspaceID]
+	var recent []*SearchHistoryEntry
+	for i := len(history) - 1; i >= 0 && len(recent) < limit; i-- {
+		recent = append(recent, history[i])
+	}
+	return recent, nil
 }

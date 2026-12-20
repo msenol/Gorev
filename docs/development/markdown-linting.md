@@ -8,7 +8,8 @@ This document describes the markdown linting setup for Gorev project documentati
 
 ## Overview
 
-Gorev uses [markdownlint-cli](https://github.com/igorshubovych/markdownlint-cli) to enforce consistent markdown formatting across all documentation files.
+Gorev uses [markdownlint-cli](https://github.com/igorshubovych/markdownlint-cli) to enforce consistent
+markdown formatting across all documentation files.
 
 **Configuration File:** `.markdownlint.json`
 **Linting Script:** `scripts/lint-docs.sh`
@@ -98,27 +99,32 @@ The following HTML elements are permitted in markdown files:
 ### MD040: Missing Code Block Language
 
 **Problem:**
-```markdown
+
+````markdown
 ```
 code here
 ```
-```
+````
 
 **Fix:**
-```markdown
+
+````markdown
 ```bash
 code here
 ```
-```
+````
 
 ### MD013: Line Too Long
 
-**Problem:**
-```markdown
-This is a very long line that exceeds 120 characters and should be broken into multiple lines for better readability and maintainability.
-```
+**Problem:** a line longer than 120 characters. Table rows are the only lines
+MD013 leaves alone, so the offending line is shown in one:
 
-**Fix:**
+| A 137-character line |
+| -------------------- |
+| This is a very long line that exceeds 120 characters and should be broken into multiple lines for better readability and maintainability. |
+
+**Fix:** wrap prose at natural sentence boundaries, 120 columns at most:
+
 ```markdown
 This is a very long line that exceeds 120 characters and should be broken
 into multiple lines for better readability and maintainability.
@@ -127,6 +133,7 @@ into multiple lines for better readability and maintainability.
 ### MD022: Missing Blank Lines Around Headings
 
 **Problem:**
+
 ```markdown
 Some text here
 ## Heading
@@ -134,6 +141,7 @@ More text
 ```
 
 **Fix:**
+
 ```markdown
 Some text here
 
@@ -145,11 +153,13 @@ More text
 ### MD047: Missing Final Newline
 
 **Problem:**
+
 ```markdown
 Last line without newline
 ```
 
 **Fix:**
+
 ```markdown
 Last line with newline
 
@@ -222,7 +232,7 @@ git diff
 
 Always specify language for code blocks:
 
-```markdown
+````markdown
 ✅ Good:
 ```bash
 npm install
@@ -232,12 +242,12 @@ npm install
 ```
 npm install
 ```
-```
+````
 
 ### 3. Line Length for Code vs Prose
 
 - **Prose text:** Break at natural sentence boundaries
-- **Code blocks:** Line length rule disabled in code
+- **Code blocks:** Same 120-character limit; split shell commands with `\`
 - **URLs:** Allowed to exceed limit (MD013 ignores them)
 - **Tables:** Line length disabled for tables
 
@@ -263,6 +273,7 @@ Maintain proper heading hierarchy:
 ### `scripts/lint-docs.sh`
 
 **Features:**
+
 - ✅ Colorized output (errors in red, success in green)
 - ✅ Auto-fix mode with `--fix` flag
 - ✅ Excludes `node_modules/`, `dist/`, `build/`, `.vscode-test/`
@@ -271,6 +282,7 @@ Maintain proper heading hierarchy:
 - ✅ Helpful error messages with documentation links
 
 **Exit Codes:**
+
 - `0` - All files compliant
 - `1` - Linting errors found
 
@@ -318,6 +330,7 @@ Update `.markdownlint.json` to disable or configure the rule:
 Full rule reference: [markdownlint Rules](https://github.com/DavidAnson/markdownlint/blob/main/doc/Rules.md)
 
 Quick lookup:
+
 - `MD0XX` - Rule number
 - Each rule has detailed explanation
 - Examples of violations and fixes

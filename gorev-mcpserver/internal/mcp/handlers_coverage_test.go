@@ -18,7 +18,10 @@ import (
 // TestMain sets up global test environment
 func TestMain(m *testing.M) {
 	// Initialize i18n for all tests in this package
-	i18n.Initialize(constants.DefaultTestLanguage)
+	if err := i18n.Initialize(); err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to initialize i18n: %v\n", err)
+		os.Exit(1)
+	}
 
 	// Run tests
 	code := m.Run()
@@ -296,7 +299,7 @@ func TestGorevAltGorevOlustur(t *testing.T) {
 				"title":     "Subtask with invalid parent",
 			},
 			expectError: true,
-			errorMsg:    "parentTaskNotFound", // i18n key or translated text
+			errorMsg:    "üst görev bulunamadı",
 		},
 		{
 			name: "with due date",
@@ -503,7 +506,7 @@ func TestGorevUstDegistir(t *testing.T) {
 				"new_parent_id": deepSubtaskID,
 			},
 			expectError: true,
-			errorMsg:    "circularDependency", // i18n key or translated text
+			errorMsg:    "dairesel bağımlılık tespit edildi",
 		},
 		{
 			name: "self as parent",
@@ -512,7 +515,7 @@ func TestGorevUstDegistir(t *testing.T) {
 				"new_parent_id": subtaskID,
 			},
 			expectError: true,
-			errorMsg:    "circularDependency", // i18n key or translated text
+			errorMsg:    "dairesel bağımlılık tespit edildi",
 		},
 	}
 
@@ -764,23 +767,24 @@ func TestCallTool(t *testing.T) {
 			expectError: false,
 		},
 		{
-			name:     "call proje_aktif_yap",
-			toolName: "proje_aktif_yap",
+			name:     "call aktif_proje set",
+			toolName: "aktif_proje",
 			params: map[string]interface{}{
+				"action":     "set",
 				"project_id": projID,
 			},
 			expectError: false,
 		},
 		{
-			name:        "call aktif_proje_goster",
-			toolName:    "aktif_proje_goster",
-			params:      map[string]interface{}{},
+			name:        "call aktif_proje get",
+			toolName:    "aktif_proje",
+			params:      map[string]interface{}{"action": "get"},
 			expectError: false,
 		},
 		{
-			name:        "call aktif_proje_kaldir",
-			toolName:    "aktif_proje_kaldir",
-			params:      map[string]interface{}{},
+			name:        "call aktif_proje clear",
+			toolName:    "aktif_proje",
+			params:      map[string]interface{}{"action": "clear"},
 			expectError: false,
 		},
 		{
@@ -1083,8 +1087,8 @@ func TestGorevGetActive_EdgeCases(t *testing.T) {
 	require.NoError(t, err)
 	text = getResultText(result)
 	// Template system will use its own title format, check for the research topic instead
-	assert.Contains(t, text, constants.TestResearchTopic)    // Should contain the research topic we specified
-	assert.Contains(t, text, constants.TaskStatusInProgress) // Should auto-transition
+	assert.Contains(t, text, constants.TestResearchTopic) // Should contain the research topic we specified
+	assert.Contains(t, text, "**Durum:** Devam Ediyor")   // Should auto-transition; the status is shown translated
 
 	// Test with extra parameters (should be ignored)
 	result, err = handlers.GorevGetActive(map[string]interface{}{
@@ -1345,69 +1349,89 @@ func TestGorevBagimlilikEkle_EdgeCases(t *testing.T) {
 	featureTemplateID := getTemplateIDByName(t, handlers, "Özellik İsteği")
 
 	// Create test tasks
-	task1Result, err := handlers.TemplatedenGorevOlustur(map[string]interface{}{
-		constants.ParamTemplateID: featureTemplateID,
-		constants.ParamValues: map[string]interface{}{
-			"title":       "Task 1",
-			"description": "First task",
-			"purpose":     "Test purpose 1",
-			"users":       "test users",
-			"criteria":    "success criteria 1",
-			"priority":    constants.PriorityMedium,
-		},
-	})
-	require.NoError(t, err)
-	task1ID := extractTaskIDFromText(getResultText(task1Result))
-	require.NotEmpty(t, task1ID)
+	var taskIDs [3]string
+	for i, title := range []string{"Task 1", "Task 2", "Task 3"} {
+		result, err := handlers.TemplatedenGorevOlustur(map[string]interface{}{
+			constants.ParamTemplateID: featureTemplateID,
+			constants.ParamValues: map[string]interface{}{
+				"title":       title,
+				"description": "Description of " + title,
+				"purpose":     "Test purpose",
+				"users":       "test users",
+				"criteria":    "success criteria",
+				"priority":    constants.PriorityMedium,
+			},
+		})
+		require.NoError(t, err)
+		taskIDs[i] = extractTaskIDFromText(getResultText(result))
+		require.NotEmpty(t, taskIDs[i])
+	}
+	task1ID, task2ID, task3ID := taskIDs[0], taskIDs[1], taskIDs[2]
 
-	task2Result, err := handlers.TemplatedenGorevOlustur(map[string]interface{}{
-		constants.ParamTemplateID: featureTemplateID,
-		constants.ParamValues: map[string]interface{}{
-			"title":       "Task 2",
-			"description": "Second task",
-			"purpose":     "Test purpose 2",
-			"users":       "test users",
-			"criteria":    "success criteria 2",
-			"priority":    constants.PriorityMedium,
-		},
-	})
-	require.NoError(t, err)
-	task2ID := extractTaskIDFromText(getResultText(task2Result))
-	require.NotEmpty(t, task2ID)
-
-	// Test with invalid connection type
+	// Under the names of the schema: the source is done first, the target waits for it
 	result, err := handlers.GorevBagimlilikEkle(map[string]interface{}{
 		"source_id":       task1ID,
 		"target_id":       task2ID,
-		"connection_type": "invalid_type",
+		"connection_type": constants.DependencyTypeBlocker,
 	})
 	require.NoError(t, err)
-	// The system accepts any connection type, so it should succeed
-	assert.Contains(t, getResultText(result), "Bağımlılık eklendi")
+	assert.False(t, result.IsError)
+	answer := getResultText(result)
+	assert.Contains(t, answer, task2ID)
+	assert.Contains(t, answer, task1ID)
+	assert.Contains(t, answer, constants.DependencyTypeBlocker)
 
-	// Test circular dependency
-	_, _ = handlers.GorevBagimlilikEkle(map[string]interface{}{
+	// A link that exists already is not added a second time
+	result, err = handlers.GorevBagimlilikEkle(map[string]interface{}{
 		"source_id":       task1ID,
 		"target_id":       task2ID,
-		"connection_type": "bekliyor",
+		"connection_type": constants.DependencyTypeBlocker,
 	})
+	require.NoError(t, err)
+	assert.False(t, result.IsError)
+	baglantilar, err := handlers.isYonetici.GorevBaglantilariGetir(context.Background(), task1ID)
+	require.NoError(t, err)
+	require.Len(t, baglantilar, 1)
 
-	_, err = handlers.GorevBagimlilikEkle(map[string]interface{}{
+	// A link that would close a circle is the caller's mistake, with a type written
+	// before the rule as with any other
+	result, err = handlers.GorevBagimlilikEkle(map[string]interface{}{
 		"source_id":       task2ID,
 		"target_id":       task1ID,
-		"connection_type": "bekliyor",
+		"connection_type": "onceki",
 	})
 	require.NoError(t, err)
-	// Should succeed - the system doesn't prevent circular dependencies at this level
+	assert.True(t, result.IsError)
 
-	// Test duplicate dependency
-	_, err = handlers.GorevBagimlilikEkle(map[string]interface{}{
+	// So is a task that would wait for itself
+	result, err = handlers.GorevBagimlilikEkle(map[string]interface{}{
 		"source_id":       task1ID,
-		"target_id":       task2ID,
-		"connection_type": "bekliyor",
+		"target_id":       task1ID,
+		"connection_type": constants.DependencyTypeBlocker,
 	})
 	require.NoError(t, err)
-	// Should handle duplicate gracefully
+	assert.True(t, result.IsError)
+
+	// Under the names of the reference: gorev_id is the task that waits, bagli_gorev_id
+	// the task that is done first. The type is depends_on when it is left out
+	for _, params := range []map[string]interface{}{
+		{"gorev_id": task1ID, "bagli_gorev_id": task3ID, "baglanti_tipi": constants.DependencyTypeRelated},
+		{"source_id": task3ID, "target_id": task2ID},
+	} {
+		result, err = handlers.GorevBagimlilikEkle(params)
+		require.NoError(t, err)
+		assert.False(t, result.IsError)
+	}
+	baglantilar, err = handlers.isYonetici.GorevBaglantilariGetir(context.Background(), task3ID)
+	require.NoError(t, err)
+	var baglantiMetinleri []string
+	for _, baglanti := range baglantilar {
+		baglantiMetinleri = append(baglantiMetinleri, fmt.Sprintf("%s>%s:%s", baglanti.SourceID, baglanti.TargetID, baglanti.ConnectionType))
+	}
+	assert.ElementsMatch(t, []string{
+		fmt.Sprintf("%s>%s:%s", task3ID, task1ID, constants.DependencyTypeRelated),
+		fmt.Sprintf("%s>%s:%s", task3ID, task2ID, constants.DependencyTypeDependsOn),
+	}, baglantiMetinleri, "the task that is done first is the source, the task that waits is the target")
 }
 
 // Test edge cases for AktifProjeAyarla and AktifProjeKaldir

@@ -169,7 +169,7 @@ SELECT * FROM filter_profiles;
 2. **internal/gorev/veri_yonetici.go**
    - GorevDosyaYoluEkle: Yeni method
    - GorevDosyaYoluSil: Yeni method
-   - GorevDosyaYollariGetir: Yeni method
+   - `GorevDosyaYollariGetir`: Yeni method
    - DosyaYoluGorevleriGetir: Yeni method
 
 3. **internal/gorev/file_watcher.go**
@@ -178,7 +178,7 @@ SELECT * FROM filter_profiles;
    - RemoveTaskPath: DB'den silme eklendi
 
 4. **Documentation**
-   - docs/tr/mcp-araclari-ai.md: Batch update örnekleri düzeltildi
+   - `docs/tr/mcp-araclari-ai.md`: Batch update örnekleri düzeltildi
    - docs/api/MCP_TOOLS_REFERENCE.md: Format açıklaması güncellendi
 
 ## ✅ Sonuç

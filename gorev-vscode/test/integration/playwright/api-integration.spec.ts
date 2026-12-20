@@ -46,13 +46,16 @@ test.describe('API Integration Tests', () => {
       values: {
         title: 'Test Bug',
         description: 'Test description',
-        severity: 'high'
-      }
+        severity: 'high',
+      },
     };
 
-    const response = await page.request.post(`http://localhost:${mockServerPort}/api/v1/tasks/from-template`, {
-      data: taskData
-    });
+    const response = await page.request.post(
+      `http://localhost:${mockServerPort}/api/v1/tasks/from-template`,
+      {
+        data: taskData,
+      }
+    );
 
     expect(response.status()).toBe(200);
     const data = await response.json();
@@ -62,7 +65,9 @@ test.describe('API Integration Tests', () => {
   });
 
   test('should return 404 for non-existent task', async ({ page }) => {
-    const response = await page.request.get(`http://localhost:${mockServerPort}/api/v1/tasks/non-existent-id`);
+    const response = await page.request.get(
+      `http://localhost:${mockServerPort}/api/v1/tasks/non-existent-id`
+    );
     expect(response.status()).toBe(404);
 
     const data = await response.json();

@@ -2,13 +2,15 @@
 
 ## 🌍 Bilingual Support Release
 
-We're excited to announce **Gorev VS Code Extension v0.5.0**, featuring complete bilingual support for English and Turkish users!
+We're excited to announce **Gorev VS Code Extension v0.5.0**, featuring complete bilingual support for English and
+Turkish users!
 
 ### ✨ What's New
 
 #### 🌐 Complete Bilingual Interface
 
-- **Automatic Language Detection**: The extension now automatically displays in your preferred language based on your VS Code language setting
+- **Automatic Language Detection**: The extension now automatically displays in your preferred language based on your VS
+  Code language setting
 - **No Configuration Needed**: Simply use VS Code in English or Turkish, and Gorev adapts automatically
 - **500+ Translations**: Every UI element, command, notification, and error message is now available in both languages
 
@@ -58,11 +60,13 @@ To change your VS Code language:
 
 ### 🙏 Acknowledgments
 
-This release represents a significant milestone in making Gorev accessible to a broader international audience. We're committed to providing an excellent user experience regardless of language preference.
+This release represents a significant milestone in making Gorev accessible to a broader international audience. We're
+committed to providing an excellent user experience regardless of language preference.
 
 ### 📝 Coming Next
 
-We're exploring support for additional languages based on user demand. If you'd like to see Gorev in your language, please let us know by opening an issue on GitHub!
+We're exploring support for additional languages based on user demand. If you'd like to see Gorev in your language,
+please let us know by opening an issue on GitHub!
 
 ---
 

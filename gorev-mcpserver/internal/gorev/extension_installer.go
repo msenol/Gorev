@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -15,6 +16,13 @@ import (
 	"time"
 
 	"github.com/msenol/gorev/internal/i18n"
+)
+
+// githubAPI is the address of the API the latest release is asked of, and the
+// installer names itself to the servers it talks to
+const (
+	githubAPI          = "https://api.github.com"
+	installerUserAgent = "Gorev-Extension-Installer/1.0"
 )
 
 // ExtensionInfo holds information about an extension
@@ -41,30 +49,31 @@ type ExtensionInstaller struct {
 	detector     *IDEDetector
 	downloadPath string
 	client       *http.Client
+
+	// GitHubAPIURL is the address of the GitHub API the latest release of the
+	// extension is asked of; a test stands a server of its own in its place
+	GitHubAPIURL string
 }
 
-// NewExtensionInstaller creates a new extension installer
+// NewExtensionInstaller creates a new extension installer. The directory it
+// downloads to is created with the first download, where a failure can be reported.
 func NewExtensionInstaller(detector *IDEDetector) *ExtensionInstaller {
-	// Create temp directory for downloads
-	tempDir := filepath.Join(os.TempDir(), "gorev-extensions")
-	if err := os.MkdirAll(tempDir, 0755); err != nil {
-		fmt.Printf("Warning: failed to create temp dir %s: %v\n", tempDir, err)
-	}
-
 	return &ExtensionInstaller{
 		detector:     detector,
-		downloadPath: tempDir,
+		downloadPath: filepath.Join(os.TempDir(), "gorev-extensions"),
 		client: &http.Client{
 			Timeout: 30 * time.Second,
 		},
+		GitHubAPIURL: githubAPI,
 	}
 }
 
-// InstallExtension installs the Gorev extension to the specified IDE
+// InstallExtension installs the extension into the IDE. An IDE that has the version
+// of the package already is left as it is.
 func (ei *ExtensionInstaller) InstallExtension(ctx context.Context, ideType IDEType, extensionInfo *ExtensionInfo) (*InstallResult, error) {
-	// Handle nil extension info
+	lang := i18n.FromContext(ctx)
 	if extensionInfo == nil {
-		return nil, fmt.Errorf(i18n.T("error.ide.extensionInfoNil"))
+		return nil, errors.New(i18n.TWithLang(lang, "error.ide.extensionInfoNil"))
 	}
 
 	result := &InstallResult{
@@ -72,55 +81,44 @@ func (ei *ExtensionInstaller) InstallExtension(ctx context.Context, ideType IDET
 		IDE:       string(ideType),
 	}
 
-	// Check if IDE is detected
 	ide, exists := ei.detector.GetDetectedIDE(ideType)
 	if !exists {
-		result.Message = i18n.T("error.ide.notDetected", map[string]interface{}{"IDE": string(ideType)})
-		return result, fmt.Errorf(result.Message)
+		return failed(result, errors.New(i18n.TWithLang(lang, "error.ide.notDetected", map[string]interface{}{"IDE": string(ideType)})))
 	}
 
-	// Check if extension is already installed
-	isInstalled, err := ei.detector.IsExtensionInstalled(ideType, extensionInfo.ID)
-	if err == nil && isInstalled {
-		// Check version
-		installedVersion, err := ei.detector.GetExtensionVersion(ideType, extensionInfo.ID)
-		if err == nil && installedVersion == extensionInfo.Version {
-			result.Success = true
-			result.Version = installedVersion
-			result.Message = i18n.T("success.ide.extensionAlreadyInstalled", map[string]interface{}{
-				"Extension": extensionInfo.Name,
-				"IDE":       ide.Name,
-				"Version":   installedVersion,
-			})
-			return result, nil
-		}
-	}
-
-	// Download VSIX file
-	vsixPath, err := ei.downloadVSIX(ctx, extensionInfo)
-	if err != nil {
-		result.Message = i18n.T("error.ide.downloadFailed", map[string]interface{}{
-			"Extension": extensionInfo.Name,
-			"Error":     err,
-		})
-		return result, err
-	}
-	defer func() { _ = os.Remove(vsixPath) }() // Cleanup
-
-	// Install using IDE CLI
-	err = ei.installVSIX(ide, vsixPath)
-	if err != nil {
-		result.Message = i18n.T("error.ide.installFailed", map[string]interface{}{
+	// The version the IDE has is read from its extensions directory. A directory
+	// that cannot be read does not stop the installation: the IDE knows its own
+	// extensions, and installs the package over whatever it has.
+	_, installed, _ := ei.detector.extensionDirectory(ctx, ideType, extensionInfo.ID)
+	if installed != nil && installed.version == extensionInfo.Version {
+		result.Success = true
+		result.Version = installed.version
+		result.Message = i18n.TWithLang(lang, "success.ide.extensionAlreadyInstalled", map[string]interface{}{
 			"Extension": extensionInfo.Name,
 			"IDE":       ide.Name,
-			"Error":     err,
+			"Version":   installed.version,
 		})
-		return result, err
+		return result, nil
+	}
+
+	vsixPath, err := ei.downloadVSIX(ctx, extensionInfo)
+	if err != nil {
+		return failed(result, fmt.Errorf("%s: %w", i18n.TWithLang(lang, "error.ide.downloadFailed", map[string]interface{}{
+			"Extension": extensionInfo.Name,
+		}), err))
+	}
+	defer func() { _ = os.Remove(vsixPath) }()
+
+	if err := runIDECommand(ctx, ide, "--install-extension", vsixPath); err != nil {
+		return failed(result, fmt.Errorf("%s: %w", i18n.TWithLang(lang, "error.ide.installFailed", map[string]interface{}{
+			"Extension": extensionInfo.Name,
+			"IDE":       ide.Name,
+		}), err))
 	}
 
 	result.Success = true
 	result.Version = extensionInfo.Version
-	result.Message = i18n.T("success.ide.extensionInstalled", map[string]interface{}{
+	result.Message = i18n.TWithLang(lang, "success.ide.extensionInstalled", map[string]interface{}{
 		"Extension": extensionInfo.Name,
 		"IDE":       ide.Name,
 		"Version":   extensionInfo.Version,
@@ -129,31 +127,30 @@ func (ei *ExtensionInstaller) InstallExtension(ctx context.Context, ideType IDET
 	return result, nil
 }
 
-// InstallToAllIDEs installs the extension to all detected IDEs
+// InstallToAllIDEs installs the extension into every detected IDE. One IDE that
+// fails does not stop the others: every result is in the answer. No IDE detected is
+// an error.
 func (ei *ExtensionInstaller) InstallToAllIDEs(ctx context.Context, extensionInfo *ExtensionInfo) ([]InstallResult, error) {
-	var results []InstallResult
-
 	allIDEs := ei.detector.GetAllDetectedIDEs()
 	if len(allIDEs) == 0 {
-		return results, fmt.Errorf(i18n.T("error.ide.noIDEsDetected"))
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.noIDEsDetected"))
 	}
 
+	var results []InstallResult
 	for ideType := range allIDEs {
-		result, err := ei.InstallExtension(ctx, ideType, extensionInfo)
+		result, _ := ei.InstallExtension(ctx, ideType, extensionInfo)
 		if result != nil {
 			results = append(results, *result)
-		}
-		if err != nil {
-			// Continue with other IDEs even if one fails
-			continue
 		}
 	}
 
 	return results, nil
 }
 
-// UninstallExtension removes the extension from the specified IDE
-func (ei *ExtensionInstaller) UninstallExtension(ideType IDEType, extensionID string) (*InstallResult, error) {
+// UninstallExtension removes the extension from the IDE
+func (ei *ExtensionInstaller) UninstallExtension(ctx context.Context, ideType IDEType, extensionID string) (*InstallResult, error) {
+	lang := i18n.FromContext(ctx)
+
 	result := &InstallResult{
 		Extension: extensionID,
 		IDE:       string(ideType),
@@ -161,38 +158,36 @@ func (ei *ExtensionInstaller) UninstallExtension(ideType IDEType, extensionID st
 
 	ide, exists := ei.detector.GetDetectedIDE(ideType)
 	if !exists {
-		result.Message = i18n.T("error.ide.notDetected", map[string]interface{}{"IDE": string(ideType)})
-		return result, fmt.Errorf(result.Message)
+		return failed(result, errors.New(i18n.TWithLang(lang, "error.ide.notDetected", map[string]interface{}{"IDE": string(ideType)})))
 	}
 
-	// Check if extension is installed
-	isInstalled, err := ei.detector.IsExtensionInstalled(ideType, extensionID)
-	if err != nil || !isInstalled {
-		result.Message = i18n.T("error.ide.extensionNotInstalled", map[string]interface{}{
-			"Extension": extensionID,
-			"IDE":       ide.Name,
-		})
-		return result, fmt.Errorf(result.Message)
+	// The version the IDE has says whether the extension is there. The error of the
+	// lookup is reported as what it is: a missing extension, or an extensions
+	// directory that cannot be read.
+	if _, err := ei.detector.GetExtensionVersion(ctx, ideType, extensionID); err != nil {
+		return failed(result, err)
 	}
 
-	// Uninstall using IDE CLI
-	err = ei.uninstallExtension(ide, extensionID)
-	if err != nil {
-		result.Message = i18n.T("error.ide.uninstallFailed", map[string]interface{}{
+	if err := runIDECommand(ctx, ide, "--uninstall-extension", extensionID); err != nil {
+		return failed(result, fmt.Errorf("%s: %w", i18n.TWithLang(lang, "error.ide.uninstallFailed", map[string]interface{}{
 			"Extension": extensionID,
 			"IDE":       ide.Name,
-			"Error":     err,
-		})
-		return result, err
+		}), err))
 	}
 
 	result.Success = true
-	result.Message = i18n.T("success.ide.extensionUninstalled", map[string]interface{}{
+	result.Message = i18n.TWithLang(lang, "success.ide.extensionUninstalled", map[string]interface{}{
 		"Extension": extensionID,
 		"IDE":       ide.Name,
 	})
 
 	return result, nil
+}
+
+// failed notes the error on the result and answers with both
+func failed(result *InstallResult, err error) (*InstallResult, error) {
+	result.Message = err.Error()
+	return result, err
 }
 
 // downloadVSIX downloads the VSIX file for the extension
@@ -220,7 +215,7 @@ func (ei *ExtensionInstaller) downloadVSIX(ctx context.Context, extensionInfo *E
 	}
 
 	// Set user agent
-	req.Header.Set("User-Agent", "Gorev-Extension-Installer/1.0")
+	req.Header.Set("User-Agent", installerUserAgent)
 
 	// Download file
 	resp, err := ei.client.Do(req)
@@ -230,34 +225,42 @@ func (ei *ExtensionInstaller) downloadVSIX(ctx context.Context, extensionInfo *E
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf(i18n.T("error.ide.downloadFailedStatus", map[string]interface{}{"Status": resp.StatusCode}))
+		return "", errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.downloadFailedStatus", map[string]interface{}{"Status": resp.StatusCode}))
 	}
 
-	// Create file
-	file, err := os.Create(filePath)
+	// The package is downloaded to a staged file: nothing installs half of it under
+	// its name, and one that fails its checksum never gets the name
+	if err := os.MkdirAll(ei.downloadPath, 0755); err != nil {
+		return "", err
+	}
+	file, err := stageFile(filePath)
 	if err != nil {
 		return "", err
 	}
-	defer func() {
-		if err := file.Close(); err != nil {
-			fmt.Printf("Warning: failed to close file %s: %v\n", filePath, err)
-		}
-	}()
-
-	// Copy data
-	_, err = io.Copy(file, resp.Body)
-	if err != nil {
-		_ = os.Remove(filePath)
+	if _, err := io.Copy(file, resp.Body); err != nil {
+		file.discard()
+		return "", err
+	}
+	if err := file.close(nil); err != nil {
+		file.discard()
 		return "", err
 	}
 
 	// Verify checksum if provided
 	if extensionInfo.Checksum != "" {
-		valid, err := ei.verifyChecksum(filePath, extensionInfo.Checksum)
-		if err != nil || !valid {
-			_ = os.Remove(filePath)
-			return "", fmt.Errorf(i18n.T("error.ide.checksumFailed"))
+		valid, err := ei.verifyChecksum(file.Name(), extensionInfo.Checksum)
+		if err != nil {
+			file.discard()
+			return "", err
 		}
+		if !valid {
+			file.discard()
+			return "", errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.checksumFailed"))
+		}
+	}
+
+	if err := file.commit(); err != nil {
+		return "", err
 	}
 
 	return filePath, nil
@@ -280,96 +283,50 @@ func (ei *ExtensionInstaller) verifyChecksum(filePath, expectedChecksum string) 
 	return strings.EqualFold(actualChecksum, expectedChecksum), nil
 }
 
-// installVSIX installs a VSIX file using the IDE's CLI
-func (ei *ExtensionInstaller) installVSIX(ide *IDEInfo, vsixPath string) error {
+// runIDECommand runs the command line of the IDE with the arguments. The context
+// bounds the command: one that ends before the command does ends the command, and
+// the error says that. What the IDE prints is captured and never reaches the outputs
+// of this process; on a failure the error carries it on one line and wraps the
+// cause, the bare cause when the IDE printed nothing.
+func runIDECommand(ctx context.Context, ide *IDEInfo, args ...string) error {
+	lang := i18n.FromContext(ctx)
 	if ide.ExecutablePath == "" {
-		return fmt.Errorf(i18n.T("error.ide.executableNotFound"))
+		return errors.New(i18n.TWithLang(lang, "error.ide.executableNotFound"))
 	}
 
-	var args []string
 	switch ide.Type {
 	case IDETypeVSCode, IDETypeCursor, IDETypeWindsurf:
-		args = []string{"--install-extension", vsixPath}
 	default:
-		return fmt.Errorf(i18n.T("error.ide.unsupportedType", map[string]interface{}{"Type": ide.Type}))
+		return errors.New(i18n.TWithLang(lang, "error.ide.unsupportedType", map[string]interface{}{"Type": ide.Type}))
 	}
 
-	cmd := exec.Command(ide.ExecutablePath, args...)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-
-	return cmd.Run()
+	output, err := exec.CommandContext(ctx, ide.ExecutablePath, args...).CombinedOutput()
+	if err == nil {
+		return nil
+	}
+	if ctx.Err() != nil {
+		// The request ended the command: that is the cause, however the kill left the process
+		err = ctx.Err()
+	}
+	if printed := strings.Join(strings.Fields(string(output)), " "); printed != "" {
+		return fmt.Errorf("%s: %w", printed, err)
+	}
+	return err
 }
 
-// uninstallExtension uninstalls an extension using the IDE's CLI
-func (ei *ExtensionInstaller) uninstallExtension(ide *IDEInfo, extensionID string) error {
-	if ide.ExecutablePath == "" {
-		return fmt.Errorf(i18n.T("error.ide.executableNotFound"))
-	}
+// LatestExtensionInfo asks GitHub for the latest release of the extension and
+// answers with its version and the package to download
+func (ei *ExtensionInstaller) LatestExtensionInfo(ctx context.Context) (*ExtensionInfo, error) {
+	lang := i18n.FromContext(ctx)
+	url := ei.GitHubAPIURL + "/repos/" + ExtensionRepository + "/releases/latest"
 
-	var args []string
-	switch ide.Type {
-	case IDETypeVSCode, IDETypeCursor, IDETypeWindsurf:
-		args = []string{"--uninstall-extension", extensionID}
-	default:
-		return fmt.Errorf(i18n.T("error.ide.unsupportedType", map[string]interface{}{"Type": ide.Type}))
-	}
-
-	cmd := exec.Command(ide.ExecutablePath, args...)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-
-	return cmd.Run()
-}
-
-// ListInstalledExtensions lists all installed extensions in the IDE
-func (ei *ExtensionInstaller) ListInstalledExtensions(ideType IDEType) ([]string, error) {
-	ide, exists := ei.detector.GetDetectedIDE(ideType)
-	if !exists {
-		return nil, fmt.Errorf(i18n.T("error.ide.notDetected", map[string]interface{}{"IDE": string(ideType)}))
-	}
-
-	if ide.ExecutablePath == "" {
-		return nil, fmt.Errorf(i18n.T("error.ide.executableNotFound"))
-	}
-
-	var args []string
-	switch ide.Type {
-	case IDETypeVSCode, IDETypeCursor, IDETypeWindsurf:
-		args = []string{"--list-extensions"}
-	default:
-		return nil, fmt.Errorf(i18n.T("error.ide.unsupportedType", map[string]interface{}{"Type": ide.Type}))
-	}
-
-	cmd := exec.Command(ide.ExecutablePath, args...)
-	output, err := cmd.Output()
-	if err != nil {
-		return nil, err
-	}
-
-	extensions := strings.Split(strings.TrimSpace(string(output)), "\n")
-	var result []string
-	for _, ext := range extensions {
-		if strings.TrimSpace(ext) != "" {
-			result = append(result, strings.TrimSpace(ext))
-		}
-	}
-
-	return result, nil
-}
-
-// GetLatestExtensionInfo fetches the latest extension information from GitHub releases
-func (ei *ExtensionInstaller) GetLatestExtensionInfo(ctx context.Context, repoOwner, repoName string) (*ExtensionInfo, error) {
-	// GitHub releases API URL
-	url := fmt.Sprintf("https://api.github.com/repos/%s/%s/releases/latest", repoOwner, repoName)
-
-	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
 
 	req.Header.Set("Accept", "application/vnd.github.v3+json")
-	req.Header.Set("User-Agent", "Gorev-Extension-Installer/1.0")
+	req.Header.Set("User-Agent", installerUserAgent)
 
 	resp, err := ei.client.Do(req)
 	if err != nil {
@@ -378,7 +335,7 @@ func (ei *ExtensionInstaller) GetLatestExtensionInfo(ctx context.Context, repoOw
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf(i18n.T("error.ide.githubApiFailed", map[string]interface{}{"Status": resp.StatusCode}))
+		return nil, errors.New(i18n.TWithLang(lang, "error.ide.githubApiFailed", map[string]interface{}{"Status": resp.StatusCode}))
 	}
 
 	var release struct {
@@ -393,40 +350,27 @@ func (ei *ExtensionInstaller) GetLatestExtensionInfo(ctx context.Context, repoOw
 		return nil, err
 	}
 
-	// Find VSIX asset
-	var vsixAsset *struct {
-		Name               string `json:"name"`
-		BrowserDownloadURL string `json:"browser_download_url"`
-	}
-
 	for _, asset := range release.Assets {
-		if strings.HasSuffix(asset.Name, ".vsix") {
-			vsixAsset = &asset
-			break
+		if !strings.HasSuffix(asset.Name, ".vsix") {
+			continue
 		}
+
+		// The name of the package says what it is: gorev-vscode-x.y.z.vsix. One
+		// too short to hold the name and the version is not the package.
+		if len(strings.Split(strings.TrimSuffix(asset.Name, ".vsix"), "-")) < 3 {
+			return nil, errors.New(i18n.TWithLang(lang, "error.ide.invalidAssetName", map[string]interface{}{"Name": asset.Name}))
+		}
+
+		return &ExtensionInfo{
+			ID:          ExtensionID,
+			Name:        ExtensionName,
+			Version:     strings.TrimPrefix(release.TagName, "v"),
+			Publisher:   ExtensionPublisher,
+			DownloadURL: asset.BrowserDownloadURL,
+		}, nil
 	}
 
-	if vsixAsset == nil {
-		return nil, fmt.Errorf(i18n.T("error.ide.noVsixAsset"))
-	}
-
-	// Parse extension info from asset name
-	// Expected format: gorev-vscode-x.y.z.vsix
-	baseName := strings.TrimSuffix(vsixAsset.Name, ".vsix")
-	parts := strings.Split(baseName, "-")
-	if len(parts) < 3 {
-		return nil, fmt.Errorf(i18n.T("error.ide.invalidAssetName", map[string]interface{}{"Name": vsixAsset.Name}))
-	}
-
-	version := strings.TrimPrefix(release.TagName, "v")
-
-	return &ExtensionInfo{
-		ID:          "mehmetsenol.gorev-vscode", // This should match package.json
-		Name:        "Gorev VS Code Extension",
-		Version:     version,
-		Publisher:   "mehmetsenol",
-		DownloadURL: vsixAsset.BrowserDownloadURL,
-	}, nil
+	return nil, errors.New(i18n.TWithLang(lang, "error.ide.noVsixAsset"))
 }
 
 // GetDownloadPath returns the download directory path

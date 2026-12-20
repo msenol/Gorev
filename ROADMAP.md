@@ -6,7 +6,7 @@ This roadmap outlines the planned development path for the Gorev task management
 
 ### High Priority
 
-#### 1. 🔍 Test Coverage Improvement (Target 95%) - Geçici olarak durdurldu
+#### 1. 🔍 Test Coverage Improvement (Target 95%) - Geçici olarak durduruldu
 
 **Status:** Pending  
 **Description:** Expand test suite for both modules to achieve 95% coverage and implement E2E testing.
@@ -27,7 +27,8 @@ This roadmap outlines the planned development path for the Gorev task management
 #### 2. ✅ Advanced Search and Filtering System
 
 **Status:** Completed (17 Sep 2025) - v0.15.0
-**Description:** Production-ready full-text search with natural language support, multi-filter combinations, and saved filter profiles.
+**Description:** Production-ready full-text search with natural language support, multi-filter combinations, and saved
+ filter profiles.
 
 **Final Implementation - Rule 15 Compliant:**
 
@@ -42,7 +43,7 @@ This roadmap outlines the planned development path for the Gorev task management
 - ✅ Thread-safe concurrent access with comprehensive error handling
 - ✅ Complete i18n support for all search-related messages (28+ keys)
 - ✅ NULL value handling for database nullable fields (parent_id, proje_id)
-- ✅ Type safety fixes in MCP handlers (FilterProfile struct fields)
+- ✅ Type safety fixes in MCP handlers (`FilterProfile` `struct` fields)
 - ✅ All tests passing with proper implementation (no t.Skip usage)
 - ✅ Build verification and clean compilation
 - 🔲 Command Palette integration (VS Code extension enhancement - future)
@@ -84,7 +85,8 @@ This roadmap outlines the planned development path for the Gorev task management
 #### 5. ✅ AI Context Management & Automation System
 
 **Status:** Completed - Phase 1 & 2 (13 Sep 2025) - v0.14.0
-**Description:** Smart context management and automation system optimized for AI users, addressing the critical issue of 0% active tasks and improving AI-human collaboration.
+**Description:** Smart context management and automation system optimized for AI users, addressing the critical issue of
+ 0% active tasks and improving AI-human collaboration.
 
 **Core Problems Addressed:**
 
@@ -171,7 +173,7 @@ This roadmap outlines the planned development path for the Gorev task management
 
 **Components:**
 
-- Code quality checks (golangci-lint, ESLint, gosec, Snyk)
+- Code quality checks (`golangci-lint`, ESLint, `gosec`, Snyk)
 - Automated testing (unit, integration, E2E)
 - Multi-platform builds (Linux, macOS, Windows)
 - Release automation (semantic versioning, changelog)

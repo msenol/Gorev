@@ -53,24 +53,27 @@ func TestIsValidPriority(t *testing.T) {
 	}
 }
 
-func TestIsValidDependencyType(t *testing.T) {
+func TestIsRelationDependency(t *testing.T) {
 	tests := []struct {
 		name     string
 		depType  string
 		expected bool
 	}{
-		{"Valid blocker dependency", DependencyTypeBlocker, true},
-		{"Valid depends_on dependency", DependencyTypeDependsOn, true},
-		{"Invalid dependency type", "invalid_type", false},
-		{"Empty dependency type", "", false},
-		{"Case sensitive test", "BLOCKER", false},
+		{"A link that only relates two tasks", DependencyTypeRelated, true},
+		{"The same type under its Turkish name", DependencyTypeIliskili, true},
+		{"A link that holds its target back", DependencyTypeDependsOn, false},
+		{"The type the tool answered first", DependencyTypeBlocker, false},
+		{"A type from before the rule was written down", "onceki", false},
+		{"An unknown type", "invalid_type", false},
+		{"No type", "", false},
+		{"The type is read as it is written", "RELATED", false},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := IsValidDependencyType(tt.depType)
+			result := IsRelationDependency(tt.depType)
 			if result != tt.expected {
-				t.Errorf("IsValidDependencyType(%q) = %v, want %v", tt.depType, result, tt.expected)
+				t.Errorf("IsRelationDependency(%q) = %v, want %v", tt.depType, result, tt.expected)
 			}
 		})
 	}
@@ -128,7 +131,7 @@ func TestGetValidDependencyTypes(t *testing.T) {
 	depTypes := GetValidDependencyTypes()
 
 	// Check that it contains expected dependency types
-	expectedTypes := []string{DependencyTypeBlocker, DependencyTypeDependsOn}
+	expectedTypes := []string{DependencyTypeDependsOn, DependencyTypeRelated, DependencyTypeIliskili, DependencyTypeBlocker}
 	if len(depTypes) != len(expectedTypes) {
 		t.Errorf("GetValidDependencyTypes() returned %d types, expected %d", len(depTypes), len(expectedTypes))
 	}

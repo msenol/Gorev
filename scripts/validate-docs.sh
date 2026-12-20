@@ -15,6 +15,9 @@ NC='\033[0m' # No Color
 # Configuration
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+# The tools (markdownlint, markdown-link-check, cspell) are the root devDependencies
+# installed by `npm ci`; prefer the project's copy over a global one.
+export PATH="$PROJECT_ROOT/node_modules/.bin:$PATH"
 FIX_MODE=false
 VERBOSE=false
 
@@ -85,7 +88,7 @@ check_dependencies() {
 
     if [[ ${#missing_deps[@]} -gt 0 ]]; then
         log_error "Missing dependencies: ${missing_deps[*]}"
-        log_info "Install them with: npm install -g ${missing_deps[*]}"
+        log_info "Install them with: npm ci (run at the project root)"
         return 1
     fi
 
@@ -111,13 +114,16 @@ validate_markdown() {
         log_info "Fixing markdown issues..."
     fi
 
+    local status=0
     if [[ "$VERBOSE" == true ]]; then
-        markdownlint "${markdownlint_args[@]}"
+        markdownlint "${markdownlint_args[@]}" || status=$?
     else
-        markdownlint "${markdownlint_args[@]}" 2>/dev/null || {
-            log_error "Markdown linting failed"
-            return 1
-        }
+        markdownlint "${markdownlint_args[@]}" 2>/dev/null || status=$?
+    fi
+
+    if [[ $status -ne 0 ]]; then
+        log_error "Markdown linting failed"
+        return 1
     fi
 
     log_success "Markdown validation completed"
@@ -130,29 +136,8 @@ check_links() {
 
     cd "$PROJECT_ROOT"
 
-    local link_check_config='{
-        "ignorePatterns": [
-            {
-                "pattern": "^https://github.com/msenol/Gorev/(issues|discussions|releases|blob|tree)"
-            },
-            {
-                "pattern": "^https://marketplace.visualstudio.com"
-            },
-            {
-                "pattern": "^http://localhost"
-            },
-            {
-                "pattern": "^https://registry.modelcontextprotocol.io"
-            }
-        ],
-        "timeout": "20s",
-        "retryOn429": true,
-        "retryCount": 3,
-        "fallbackRetryDelay": "30s"
-    }'
-
-    # Create temporary config file
-    echo "$link_check_config" > /tmp/link-check-config.json
+    # Same configuration as the workflow's link job
+    local link_check_config="$PROJECT_ROOT/.github/link-check-config.json"
 
     local failed_files=()
 
@@ -160,13 +145,11 @@ check_links() {
     for file in "README.md" "docs/"**"/*.md"; do
         if [[ -f "$file" ]]; then
             log_verbose "Checking links in $file"
-            if ! markdown-link-check "$file" --config /tmp/link-check-config.json --quiet; then
+            if ! markdown-link-check "$file" --config "$link_check_config" --quiet; then
                 failed_files+=("$file")
             fi
         fi
     done
-
-    rm -f /tmp/link-check-config.json
 
     if [[ ${#failed_files[@]} -gt 0 ]]; then
         log_error "Link check failed for: ${failed_files[*]}"
@@ -213,11 +196,11 @@ check_version_consistency() {
     fi
 
     if [[ -f "gorev-npm/package.json" ]]; then
-        package_json_version=$(grep '"version"' gorev-npm/package.json | cut -d'"' -f4)
+        package_json_version=$(grep -m1 '"version"' gorev-npm/package.json | cut -d'"' -f4)
     fi
 
     if [[ -f "server.json" ]]; then
-        server_json_version=$(grep '"version"' server.json | cut -d'"' -f4)
+        server_json_version=$(grep -m1 '"version"' server.json | cut -d'"' -f4)
     fi
 
     if [[ -f "CHANGELOG.md" ]]; then
@@ -265,9 +248,9 @@ check_file_structure() {
         "README.md"
         "CHANGELOG.md"
         "LICENSE"
-        "docs/tr/kurulum.md"
-        "docs/tr/kullanim.md"
-        "docs/tr/mcp-araclari.md"
+        "docs/guides/getting-started/installation.md"
+        "docs/guides/user/usage.md"
+        "docs/api/MCP_TOOLS_REFERENCE.md"
         "docs/api/api-referans.md"
         "docs/development/gelistirme.md"
         ".markdownlint.json"
@@ -305,37 +288,37 @@ main() {
 
     # Run checks
     if check_dependencies; then
-        ((checks_passed++))
+        checks_passed=$((checks_passed + 1))
     else
         exit_code=1
     fi
 
     if check_file_structure; then
-        ((checks_passed++))
+        checks_passed=$((checks_passed + 1))
     else
         exit_code=1
     fi
 
     if validate_markdown; then
-        ((checks_passed++))
+        checks_passed=$((checks_passed + 1))
     else
         exit_code=1
     fi
 
     if check_version_consistency; then
-        ((checks_passed++))
+        checks_passed=$((checks_passed + 1))
     else
         exit_code=1
     fi
 
     if check_spelling; then
-        ((checks_passed++))
+        checks_passed=$((checks_passed + 1))
     else
         exit_code=1
     fi
 
     if check_links; then
-        ((checks_passed++))
+        checks_passed=$((checks_passed + 1))
     else
         exit_code=1
     fi

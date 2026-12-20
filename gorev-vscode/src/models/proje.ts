@@ -9,13 +9,3 @@ export interface Proje extends Timestamp {
   devam_eden_sayisi?: number;
   bekleyen_sayisi?: number;
 }
-
-export interface ProjeOlusturParams {
-  isim: string;
-  tanim?: string;
-}
-
-export interface AktifProje {
-  proje_id: string;
-  proje?: Proje;
-}

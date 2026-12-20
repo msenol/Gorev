@@ -328,37 +328,35 @@ func TestHierarchyWithPagination(t *testing.T) {
 	// Create a large hierarchy
 	var taskIDs []string
 
-	// Get first available template for task creation
-	templates, _ := handlers.TemplateListele(map[string]interface{}{})
-	templateList := getResultText(templates)
-	if !strings.Contains(templateList, "ID:") {
-		t.Skip("No templates available - skipping pagination test")
-		return
-	}
+	// Task creation requires an active project
+	proje, err := handlers.isYonetici.ProjeOlustur(context.Background(), "Hierarchy Project", "Project for the pagination test")
+	require.NoError(t, err)
+	require.NoError(t, handlers.isYonetici.AktifProjeAyarla(context.Background(), proje.ID))
 
-	// Create multiple root tasks
+	// Create multiple root tasks from the feature template
 	for i := 0; i < constants.TestIterationSmall; i++ {
-		rootResult, _ := handlers.TemplatedenGorevOlustur(map[string]interface{}{
-			constants.ParamTemplateID: "feature", // Try feature alias
+		rootResult, err := handlers.TemplatedenGorevOlustur(map[string]interface{}{
+			constants.ParamTemplateID: "feature",
 			constants.ParamValues: map[string]interface{}{
-				"baslik":    fmt.Sprintf("Root Task %d", i),
-				"aciklama":  "Root task description",
-				"oncelik":   constants.PriorityMedium,
-				"module":    "test-module",
-				"kullanici": "test-user",
+				"title":       fmt.Sprintf("Root Task %d", i),
+				"description": "Root task description",
+				"purpose":     "Test pagination over a task hierarchy",
+				"users":       "Test users",
+				"criteria":    "Every created root is listed page by page",
+				"priority":    constants.PriorityMedium,
 			},
 		})
+		require.NoError(t, err)
 		rootID := extractTaskIDFromText(getResultText(rootResult))
-		if rootID != "" {
-			taskIDs = append(taskIDs, rootID)
-		}
+		require.NotEmpty(t, rootID, getResultText(rootResult))
+		taskIDs = append(taskIDs, rootID)
 
 		// Create subtasks for some roots
 		if i%2 == 0 {
 			for j := 0; j < 3; j++ {
 				subResult, _ := handlers.GorevAltGorevOlustur(map[string]interface{}{
 					"parent_id": rootID,
-					"baslik":    fmt.Sprintf("Subtask %d-%d", i, j),
+					"title":     fmt.Sprintf("Subtask %d-%d", i, j),
 				})
 				subID := extractTaskIDFromText(getResultText(subResult))
 
@@ -367,7 +365,7 @@ func TestHierarchyWithPagination(t *testing.T) {
 					for k := 0; k < 2; k++ {
 						_, _ = handlers.GorevAltGorevOlustur(map[string]interface{}{
 							"parent_id": subID,
-							"baslik":    fmt.Sprintf("Grandchild %d-%d-%d", i, j, k),
+							"title":     fmt.Sprintf("Grandchild %d-%d-%d", i, j, k),
 						})
 					}
 				}
@@ -375,35 +373,16 @@ func TestHierarchyWithPagination(t *testing.T) {
 		}
 	}
 
-	// Test listing with pagination
+	// Test listing with pagination: a page lists as many of the roots as fit between
+	// its offset and its limit
 	tests := []struct {
-		name           string
-		limit          int
-		offset         int
-		expectRootMin  int
-		expectTotalMin int
+		name   string
+		limit  int
+		offset int
 	}{
-		{
-			name:           "first page",
-			limit:          5,
-			offset:         0,
-			expectRootMin:  0, // May have no tasks if template creation fails
-			expectTotalMin: 0,
-		},
-		{
-			name:           "second page",
-			limit:          5,
-			offset:         5,
-			expectRootMin:  0, // May have no tasks if template creation fails
-			expectTotalMin: 0,
-		},
-		{
-			name:           "page with subtasks",
-			limit:          3,
-			offset:         0,
-			expectRootMin:  0, // May have no tasks if template creation fails
-			expectTotalMin: 0,
-		},
+		{name: "first page", limit: 5, offset: 0},
+		{name: "second page", limit: 5, offset: 5},
+		{name: "page with subtasks", limit: 3, offset: 0},
 	}
 
 	for _, tt := range tests {
@@ -414,22 +393,14 @@ func TestHierarchyWithPagination(t *testing.T) {
 			})
 			require.NoError(t, err)
 
-			text := getResultText(result)
-			lines := strings.Split(text, "\n")
-
 			rootCount := 0
-			totalCount := 0
-			for _, line := range lines {
+			for _, line := range strings.Split(getResultText(result), "\n") {
 				if strings.Contains(line, "Root Task") {
 					rootCount++
 				}
-				if strings.Contains(line, "Task") || strings.Contains(line, "child") {
-					totalCount++
-				}
 			}
 
-			assert.GreaterOrEqual(t, rootCount, tt.expectRootMin)
-			assert.GreaterOrEqual(t, totalCount, tt.expectTotalMin)
+			assert.Equal(t, min(tt.limit, len(taskIDs)-tt.offset), rootCount)
 		})
 	}
 }

@@ -66,32 +66,40 @@ test.describe('VS Code Extension Integration', () => {
     const taskId = tasks[0].id;
 
     // Update task status
-    const updateResponse = await page.request.put(`http://localhost:${mockServerPort}/api/v1/tasks/${taskId}`, {
-      data: { status: 'completed' }
-    });
+    const updateResponse = await page.request.put(
+      `http://localhost:${mockServerPort}/api/v1/tasks/${taskId}`,
+      {
+        data: { status: 'completed' },
+      }
+    );
 
     expect(updateResponse.status()).toBe(200);
     const updatedTask = await updateResponse.json();
     expect(updatedTask.data.status).toBe('completed');
 
     // Verify the change persists
-    const getResponse = await page.request.get(`http://localhost:${mockServerPort}/api/v1/tasks/${taskId}`);
+    const getResponse = await page.request.get(
+      `http://localhost:${mockServerPort}/api/v1/tasks/${taskId}`
+    );
     const task = await getResponse.json();
     expect(task.data.status).toBe('completed');
   });
 
   test('should handle task creation with template', async ({ page }) => {
     // Create task using template
-    const createResponse = await page.request.post(`http://localhost:${mockServerPort}/api/v1/tasks/from-template`, {
-      data: {
-        template_id: 'feature',
-        values: {
-          title: 'New Feature Implementation',
-          description: 'Implement new feature for user authentication',
-          type: 'enhancement'
-        }
+    const createResponse = await page.request.post(
+      `http://localhost:${mockServerPort}/api/v1/tasks/from-template`,
+      {
+        data: {
+          template_id: 'feature',
+          values: {
+            title: 'New Feature Implementation',
+            description: 'Implement new feature for user authentication',
+            type: 'enhancement',
+          },
+        },
       }
-    });
+    );
 
     expect(createResponse.status()).toBe(200);
     const createdTask = await createResponse.json();
@@ -110,14 +118,18 @@ test.describe('VS Code Extension Integration', () => {
     }
 
     const taskToDelete = tasks[0];
-    const deleteResponse = await page.request.delete(`http://localhost:${mockServerPort}/api/v1/tasks/${taskToDelete.id}`);
+    const deleteResponse = await page.request.delete(
+      `http://localhost:${mockServerPort}/api/v1/tasks/${taskToDelete.id}`
+    );
 
     expect(deleteResponse.status()).toBe(200);
     const result = await deleteResponse.json();
     expect(result.success).toBe(true);
 
     // Verify task is deleted
-    const getDeletedTask = await page.request.get(`http://localhost:${mockServerPort}/api/v1/tasks/${taskToDelete.id}`);
+    const getDeletedTask = await page.request.get(
+      `http://localhost:${mockServerPort}/api/v1/tasks/${taskToDelete.id}`
+    );
     expect(getDeletedTask.status()).toBe(404);
   });
 
@@ -146,7 +158,9 @@ test.describe('VS Code Extension Integration', () => {
     }
 
     const projectId = projects[0].id;
-    const response = await page.request.get(`http://localhost:${mockServerPort}/api/v1/tasks?project_id=${projectId}`);
+    const response = await page.request.get(
+      `http://localhost:${mockServerPort}/api/v1/tasks?project_id=${projectId}`
+    );
     expect(response.status()).toBe(200);
 
     const data = await response.json();
@@ -162,8 +176,8 @@ test.describe('VS Code Extension Integration', () => {
     const response = await page.request.post(`http://localhost:${mockServerPort}/api/v1/projects`, {
       data: {
         name: 'New Test Project',
-        description: 'A test project created during UI testing'
-      }
+        description: 'A test project created during UI testing',
+      },
     });
 
     expect(response.status()).toBe(200);
@@ -199,14 +213,17 @@ test.describe('VS Code Extension Integration', () => {
     }
 
     const parentTaskId = tasks[0].id;
-    const response = await page.request.post(`http://localhost:${mockServerPort}/api/v1/tasks/${parentTaskId}/subtasks`, {
-      data: {
-        title: 'New Subtask',
-        description: 'Subtask description',
-        status: 'pending',
-        priority: 'medium'
+    const response = await page.request.post(
+      `http://localhost:${mockServerPort}/api/v1/tasks/${parentTaskId}/subtasks`,
+      {
+        data: {
+          title: 'New Subtask',
+          description: 'Subtask description',
+          status: 'pending',
+          priority: 'medium',
+        },
       }
-    });
+    );
 
     expect(response.status()).toBe(200);
     const subtask = await response.json();
@@ -217,14 +234,16 @@ test.describe('VS Code Extension Integration', () => {
 
   test('should fetch subtasks for parent task', async ({ page }) => {
     const tasks = mockServer.getTasks();
-    const parentTask = tasks.find(t => t.parent_id);
+    const parentTask = tasks.find((t) => t.parent_id);
 
     if (!parentTask) {
       test.skip();
       return;
     }
 
-    const response = await page.request.get(`http://localhost:${mockServerPort}/api/v1/tasks/${parentTask.id}/subtasks`);
+    const response = await page.request.get(
+      `http://localhost:${mockServerPort}/api/v1/tasks/${parentTask.id}/subtasks`
+    );
     expect(response.status()).toBe(200);
 
     const data = await response.json();
@@ -260,7 +279,9 @@ test.describe('VS Code Extension Integration', () => {
 
   test('should handle pagination correctly', async ({ page }) => {
     // Test with limit and offset
-    const response = await page.request.get(`http://localhost:${mockServerPort}/api/v1/tasks?limit=2&offset=0`);
+    const response = await page.request.get(
+      `http://localhost:${mockServerPort}/api/v1/tasks?limit=2&offset=0`
+    );
     expect(response.status()).toBe(200);
 
     const data = await response.json();
@@ -270,7 +291,9 @@ test.describe('VS Code Extension Integration', () => {
     expect(data.data.length).toBeLessThanOrEqual(2);
 
     // Test with different offset
-    const response2 = await page.request.get(`http://localhost:${mockServerPort}/api/v1/tasks?limit=2&offset=2`);
+    const response2 = await page.request.get(
+      `http://localhost:${mockServerPort}/api/v1/tasks?limit=2&offset=2`
+    );
     expect(response2.status()).toBe(200);
     const data2 = await response2.json();
     expect(data2.offset).toBe(2);
@@ -316,10 +339,10 @@ test.describe('VS Code Extension Integration', () => {
     const response = await page.request.fetch(`http://localhost:${mockServerPort}/api/v1/tasks`, {
       method: 'OPTIONS',
       headers: {
-        'Origin': 'vscode-webview://extension',
+        Origin: 'vscode-webview://extension',
         'Access-Control-Request-Method': 'GET',
-        'Access-Control-Request-Headers': 'Content-Type'
-      }
+        'Access-Control-Request-Headers': 'Content-Type',
+      },
     });
 
     expect(response.status()).toBe(200);
@@ -336,27 +359,34 @@ test.describe('VS Code Extension Integration', () => {
 
   test('should return proper error responses', async ({ page }) => {
     // Test 404 for non-existent task
-    const notFoundResponse = await page.request.get(`http://localhost:${mockServerPort}/api/v1/tasks/non-existent-id`);
+    const notFoundResponse = await page.request.get(
+      `http://localhost:${mockServerPort}/api/v1/tasks/non-existent-id`
+    );
     expect(notFoundResponse.status()).toBe(404);
     const notFoundData = await notFoundResponse.json();
     expect(notFoundData.success).toBe(false);
 
     // Test 404 for update
-    const updateResponse = await page.request.put(`http://localhost:${mockServerPort}/api/v1/tasks/non-existent-id`, {
-      data: { title: 'Test' }
-    });
+    const updateResponse = await page.request.put(
+      `http://localhost:${mockServerPort}/api/v1/tasks/non-existent-id`,
+      {
+        data: { title: 'Test' },
+      }
+    );
     expect(updateResponse.status()).toBe(404);
 
     // Test 404 for delete
-    const deleteResponse = await page.request.delete(`http://localhost:${mockServerPort}/api/v1/tasks/non-existent-id`);
+    const deleteResponse = await page.request.delete(
+      `http://localhost:${mockServerPort}/api/v1/tasks/non-existent-id`
+    );
     expect(deleteResponse.status()).toBe(404);
   });
 
   test('should handle concurrent API requests', async ({ page }) => {
     // Make multiple concurrent requests
-    const requests = Array(5).fill(null).map(() =>
-      page.request.get(`http://localhost:${mockServerPort}/api/v1/tasks`)
-    );
+    const requests = Array(5)
+      .fill(null)
+      .map(() => page.request.get(`http://localhost:${mockServerPort}/api/v1/tasks`));
 
     const responses = await Promise.all(requests);
 
@@ -373,16 +403,19 @@ test.describe('VS Code Extension Integration', () => {
 
   test('should maintain data consistency across operations', async ({ page }) => {
     // Create a task
-    const createResponse = await page.request.post(`http://localhost:${mockServerPort}/api/v1/tasks/from-template`, {
-      data: {
-        template_id: 'bug-report',
-        values: {
-          title: 'Consistency Test Bug',
-          description: 'Testing data consistency',
-          severity: 'low'
-        }
+    const createResponse = await page.request.post(
+      `http://localhost:${mockServerPort}/api/v1/tasks/from-template`,
+      {
+        data: {
+          template_id: 'bug-report',
+          values: {
+            title: 'Consistency Test Bug',
+            description: 'Testing data consistency',
+            severity: 'low',
+          },
+        },
       }
-    });
+    );
 
     expect(createResponse.status()).toBe(200);
     const created = await createResponse.json();
@@ -390,11 +423,13 @@ test.describe('VS Code Extension Integration', () => {
 
     // Update the task
     await page.request.put(`http://localhost:${mockServerPort}/api/v1/tasks/${taskId}`, {
-      data: { title: 'Updated Title', status: 'completed' }
+      data: { title: 'Updated Title', status: 'completed' },
     });
 
     // Fetch and verify
-    const getResponse = await page.request.get(`http://localhost:${mockServerPort}/api/v1/tasks/${taskId}`);
+    const getResponse = await page.request.get(
+      `http://localhost:${mockServerPort}/api/v1/tasks/${taskId}`
+    );
     expect(getResponse.status()).toBe(200);
     const task = await getResponse.json();
     expect(task.data.title).toBe('Updated Title');
@@ -404,7 +439,9 @@ test.describe('VS Code Extension Integration', () => {
     await page.request.delete(`http://localhost:${mockServerPort}/api/v1/tasks/${taskId}`);
 
     // Verify it's gone
-    const deletedResponse = await page.request.get(`http://localhost:${mockServerPort}/api/v1/tasks/${taskId}`);
+    const deletedResponse = await page.request.get(
+      `http://localhost:${mockServerPort}/api/v1/tasks/${taskId}`
+    );
     expect(deletedResponse.status()).toBe(404);
   });
 });
