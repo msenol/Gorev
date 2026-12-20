@@ -16,14 +16,22 @@ import (
 
 const tumGocler = "file://../../internal/veri/migrations"
 
+// gocYollari answers the up migrations of the repository, the first version first
+func gocYollari(t *testing.T) []string {
+	t.Helper()
+
+	yollar, err := filepath.Glob("../../internal/veri/migrations/*.up.sql")
+	require.NoError(t, err)
+	return yollar
+}
+
 // goclerKadar copies the up migrations of the repository, from the first to the version
 // named, into a directory of its own and answers the path of the directory
 func goclerKadar(t *testing.T, son int) string {
 	t.Helper()
 
-	kaynak, err := filepath.Glob("../../internal/veri/migrations/*.up.sql")
-	require.NoError(t, err)
 	// The names sort by their version numbers, which run from 1 without a gap (TestMigrationsFS)
+	kaynak := gocYollari(t)
 	require.GreaterOrEqual(t, len(kaynak), son)
 
 	dir := t.TempDir()
@@ -36,11 +44,11 @@ func goclerKadar(t *testing.T, son int) string {
 }
 
 // tabloVar says whether the database holds a table
-func tabloVar(t *testing.T, vy *VeriYonetici, ad string) bool {
+func tabloVar(t *testing.T, db *sql.DB, ad string) bool {
 	t.Helper()
 
 	var n int
-	require.NoError(t, vy.db.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?", ad).Scan(&n))
+	require.NoError(t, db.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?", ad).Scan(&n))
 	return n > 0
 }
 
@@ -58,9 +66,7 @@ func kayitliGocler(t *testing.T, db *sql.DB) (adet int, son int) {
 // once more without harm
 func TestADatabaseWhichLostItsMigrationRecordsOpensAgain(t *testing.T) {
 	setupTestI18n()
-	kaynak, err := filepath.Glob("../../internal/veri/migrations/*.up.sql")
-	require.NoError(t, err)
-	sonuncu := len(kaynak)
+	sonuncu := len(gocYollari(t))
 
 	// Every version a database can be at, from the first migration to the last
 	for son := 1; son <= sonuncu; son++ {
@@ -71,7 +77,7 @@ func TestADatabaseWhichLostItsMigrationRecordsOpensAgain(t *testing.T) {
 
 			// Migration 000010 makes the search table which nothing reads, and migration
 			// 000018 drops it
-			assert.Equal(t, son >= 10 && son <= 17, tabloVar(t, vy, "gorevler_search"))
+			assert.Equal(t, son >= 10 && son <= 17, tabloVar(t, vy.db, "gorevler_search"))
 
 			// The records are lost; the database keeps everything else
 			_, err = vy.db.Exec("DELETE FROM schema_migrations")
@@ -85,7 +91,7 @@ func TestADatabaseWhichLostItsMigrationRecordsOpensAgain(t *testing.T) {
 			adet, kayitliSon := kayitliGocler(t, vy.db)
 			assert.Equal(t, sonuncu, adet)
 			assert.Equal(t, sonuncu, kayitliSon)
-			assert.Equal(t, sonuncu < 18, tabloVar(t, vy, "gorevler_search"))
+			assert.Equal(t, sonuncu < 18, tabloVar(t, vy.db, "gorevler_search"))
 		})
 	}
 }
@@ -110,9 +116,7 @@ THIS IS NOT SQL;
 	require.NoError(t, err)
 	defer func() { _ = db.Close() }()
 
-	var n int
-	require.NoError(t, db.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='yarim'").Scan(&n))
-	assert.Zero(t, n, "the table of the failed migration stays behind")
+	assert.False(t, tabloVar(t, db, "yarim"), "the table of the failed migration stays behind")
 	adet, son := kayitliGocler(t, db)
 	assert.Equal(t, 1, adet)
 	assert.Equal(t, 1, son)
@@ -123,7 +127,7 @@ THIS IS NOT SQL;
 	require.NoError(t, err)
 	defer func() { _ = vy.Kapat() }()
 
-	assert.True(t, tabloVar(t, vy, "yarim"))
+	assert.True(t, tabloVar(t, vy.db, "yarim"))
 	adet, son = kayitliGocler(t, vy.db)
 	assert.Equal(t, 2, adet)
 	assert.Equal(t, 2, son)

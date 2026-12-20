@@ -26,11 +26,13 @@ func bolumOf(metin, baslik string) string {
 	return kalan
 }
 
-// TestGorevDetayListsTheLinksOfATaskWithTheirTasks checks the listing under the
-// dependencies header of gorev_detay: the tasks this one waits for, the tasks waiting
-// for it and the related tasks, and a task that is gone not listed. The links are read
-// once with the tasks at their ends: no task is read per link
-func TestGorevDetayListsTheLinksOfATaskWithTheirTasks(t *testing.T) {
+// setupLinksHandlers creates handlers over a workspace database on disk which holds the
+// links of a task (see SeedLinksOfATask), read through sayan so that a test can count
+// what a call reads. It answers the counter, the business layer, the tasks of the links
+// and the handlers
+func setupLinksHandlers(t *testing.T) (*testinghelpers.SayanVeriYonetici, *gorev.IsYonetici, testinghelpers.LinksOfATask, *Handlers) {
+	t.Helper()
+
 	require.NoError(t, i18n.Initialize())
 	require.NoError(t, i18n.SetLanguage("en"))
 	t.Cleanup(func() { _ = i18n.SetLanguage("") })
@@ -45,11 +47,20 @@ func TestGorevDetayListsTheLinksOfATaskWithTheirTasks(t *testing.T) {
 	iy := gorev.YeniIsYonetici(sayan)
 	sekil := testinghelpers.SeedLinksOfATask(t, vy, iy)
 
-	// The status of an end is the one its task has at the time of the read
-	require.NoError(t, iy.GorevDurumGuncelle(context.Background(), sekil.Son.ID, constants.TaskStatusCompleted))
-
 	handlers := YeniHandlers(iy)
 	t.Cleanup(func() { require.NoError(t, handlers.Close()) })
+	return sayan, iy, sekil, handlers
+}
+
+// TestGorevDetayListsTheLinksOfATaskWithTheirTasks checks the listing under the
+// dependencies header of gorev_detay: the tasks this one waits for, the tasks waiting
+// for it and the related tasks, and a task that is gone not listed. The links are read
+// once with the tasks at their ends: no task is read per link
+func TestGorevDetayListsTheLinksOfATaskWithTheirTasks(t *testing.T) {
+	sayan, iy, sekil, handlers := setupLinksHandlers(t)
+
+	// The status of an end is the one its task has at the time of the read
+	require.NoError(t, iy.GorevDurumGuncelle(context.Background(), sekil.Son.ID, constants.TaskStatusCompleted))
 
 	sayan.Sifirla()
 	result, err := handlers.GorevDetay(map[string]interface{}{"id": sekil.Orta.ID})
@@ -102,22 +113,11 @@ func TestGorevDetayListsTheLinksOfATaskWithTheirTasks(t *testing.T) {
 // pending task to in progress, and leaves it pending while it waits for a task that is
 // not completed: the rule of a change of status holds for a view
 func TestGorevDetayStartsAPendingTaskOnlyWhenNothingHoldsItBack(t *testing.T) {
-	require.NoError(t, i18n.Initialize())
-
-	vy, cleanup := testinghelpers.SetupTestDatabase(t, &testinghelpers.TestDatabaseConfig{
-		UseTempFile:    true,
-		MigrationsPath: constants.TestMigrationsPathMCP,
-	})
-	t.Cleanup(cleanup)
-
-	iy := gorev.YeniIsYonetici(vy)
-	sekil := testinghelpers.SeedLinksOfATask(t, vy, iy)
-	handlers := YeniHandlers(iy)
-	t.Cleanup(func() { require.NoError(t, handlers.Close()) })
+	sayan, iy, sekil, handlers := setupLinksHandlers(t)
 
 	ctx := context.Background()
 	durumu := func(id string) string {
-		task, err := vy.GorevGetir(ctx, id)
+		task, err := sayan.GorevGetir(ctx, id)
 		require.NoError(t, err)
 		return task.Status
 	}
