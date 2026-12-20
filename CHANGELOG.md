@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [v0.18.0] - 2026-12-20
 
+A client which upgrades from v0.16.3 reads the section of v0.17.0 too: the tools of the MCP
+server it calls are not all there anymore.
+
 ### Added
 
 - `gorev_ai` has an eighth action, `status`: it says whether the project has an AI configuration and
@@ -159,8 +162,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which no tool called, is gone
 - The release workflows build the Web UI before the Go binaries, which embed it, so a tag
   no longer fails at the build. The GitHub Release is made by `build-release.yml` only, with
-  the five binaries, `checksums.txt` and the notes of the version read from its section of this
-  changelog (`scripts/release-notes.sh`); `npm-publish.yml` no longer makes a second release
+  the five binaries, `checksums.txt` and the notes read from the section of the version in
+  this changelog and from the sections of every version after the previous release
+  (`scripts/release-notes.sh`); `npm-publish.yml` no longer makes a second release
   with a fixed text. A manual run of either workflow publishes nothing and keeps what it built
   as artifacts. The npm package names its binary as its wrapper looks for it, and a version
   which is on npm already is not published twice
@@ -755,9 +759,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   server, the `testing` package included.
 
 
-## [v0.17.0] - 2025-12-04
+## [v0.17.0] - 2025-12-24
+
+This version has no release of its own: it ships with v0.18.0.
 
 ### Added
+
+- **Client Tracking**: the daemon knows the clients connected to it, so that one of them
+  does not stop it under the others
+  - `GET /api/v1/daemon/clients/count` says how many clients are active; a client
+    registers with `POST /api/v1/daemon/clients/register` and leaves with
+    `POST /api/v1/daemon/clients/unregister`
+  - A registration lasts five minutes and `POST /api/v1/daemon/heartbeat` extends it; a
+    client which stops extending it is forgotten
+  - The MCP proxy registers when it starts and extends its registration every minute
+  - Files: `gorev-mcpserver/internal/daemon/client_tracker.go`,
+    `gorev-mcpserver/internal/api/server.go`, `gorev-mcpserver/internal/mcp/proxy.go`
+- **Smart Shutdown**: the VS Code extension asks the daemon for its active clients before
+  it stops it, and leaves the daemon running while another client is connected, an MCP
+  proxy of another editor or assistant. It stopped the daemon whatever was connected
+  - File: `gorev-vscode/src/managers/unifiedServerManager.ts`
+- **Summary Dashboard**: the summary command of the VS Code extension shows an HTML panel
+  with a progress bar of the statuses, the tasks past their due date, due today and due in
+  the week, and the recent tasks. It was a text
+  - File: `gorev-vscode/src/commands/index.ts`
+- **Docker and the Modes of Connection**: the server runs in a container with the
+  `Dockerfile` and the `docker-compose.yml` of the repository, and the extension connects
+  in four modes with the setting `gorev.connectionMode`: `auto` (the default), `local`,
+  `docker` and `remote`
+  - Files: `Dockerfile`, `docker-compose.yml`, `gorev-vscode/package.json`
 
 - **Multilingual Template Support**: Templates now support multiple languages (TR/EN)
   - Database schema extended with `language_code` and `base_template_id` fields (migration 000012)
@@ -811,6 +841,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The Tools of the MCP Server Are Unified**: the server registers 26 tools in place of
+  the 41 of v0.16.3. Twenty-three tools give way to seven which take an `action`, or a
+  `mode` for `gorev_search`, and `gorev_suggestions` is new. A client which calls a
+  removed tool calls the unified one
+  - `aktif_proje` (`set`, `get`, `clear`) in place of `aktif_proje_ayarla`,
+    `aktif_proje_goster` and `aktif_proje_kaldir`
+  - `gorev_bulk` (`transition`, `tag`, `update`) in place of `gorev_batch_update`
+  - `gorev_context` (`set_active`, `get_active`, `recent`, `summary`) in place of
+    `gorev_set_active`, `gorev_get_active`, `gorev_recent` and `gorev_context_summary`
+  - `gorev_filter_profile` (`save`, `load`, `list`, `delete`) in place of
+    `gorev_filter_profile_save`, `gorev_filter_profile_load`, `gorev_filter_profile_list`
+    and `gorev_filter_profile_delete`
+  - `gorev_hierarchy` (`create_subtask`, `change_parent`, `show`) in place of
+    `gorev_altgorev_olustur`, `gorev_ust_degistir` and `gorev_hiyerarsi_goster`
+  - `gorev_ide` (`detect`, `install`, `uninstall`, `status`, `update`) in place of
+    `gorev_ide_detect`, `gorev_ide_install`, `gorev_ide_uninstall`, `gorev_ide_status`
+    and `gorev_ide_update`
+  - `gorev_search` (`nlp`, `advanced`, `history`) in place of `gorev_nlp_query`,
+    `gorev_search_advanced` and `gorev_search_history`
+  - The parameters are named in English since this version too, see MCP Tool Parameter
+    Migration under Fixed
+- **gorev_guncelle** takes a `priority` next to a `status`
+
 - **VS Code Extension**: Refactored 13 TypeScript files for type safety
   - Updated `ui/taskDetailPanel.ts`, `providers/*.ts`, `commands/*.ts` with proper typing
   - Maintained 100% test pass rate (104/104 tests) throughout refactoring
@@ -831,6 +884,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **gorev_search**, advanced mode: a query of `key:value` pairs, as `durum:devam_ediyor
+  oncelik:yuksek`, is parsed into filters when `filters` is not given
+- **VS Code tree view**: the counters of the links of a task are shown. The REST API left
+  a counter out of its answer when it was zero, so the tree could not show it
 - **MCP Tool Parameter Migration**: Complete migration of MCP tool parameters from Turkish to English
   - All schema definitions updated: `isim`→`name`, `tanim`→`definition`, `durum`→`status`, `onay`→`confirm`
   - Handler parameter extraction uses `constants.ParamXxx` for consistency

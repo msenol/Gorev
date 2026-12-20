@@ -948,7 +948,7 @@ curl http://localhost:5082/api/health/ws | jq
 ## References
 
 - [Main README - Daemon Architecture Section](../../README.md#-daemon-architecture-v0160)
-- [v0.16.3 Release Notes](../releases/RELEASE_NOTES_v0.16.3.md)
+- [v0.16.3 in the changelog](../../CHANGELOG.md#0163---2025-10-07)
 - [MCP Tools Reference](../api/MCP_TOOLS_REFERENCE.md)
 - [VS Code Extension README](../../gorev-vscode/README.md)
 - WebSocket Protocol Spec *(planned)*

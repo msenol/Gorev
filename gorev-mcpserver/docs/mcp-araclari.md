@@ -1297,24 +1297,34 @@ endpoint'i `ws://localhost:5082/ws` deneyseldir: görev güncellemelerini canlı
 - **Şemanın bildirmediği parametreler**: bir işleyicinin okuduğu, şemanın bildirmediği parametreler belgelerde
   parametre listesinden ayrı yazılır
 
-### v0.17.0 (24 Aralık 2025) - Akıllı Kapatma ve İstemci Takibi
+### v0.17.0 (24 Aralık 2025) - Araçlar Birleşir ve İstemci Takibi
 
-- **Akıllı Kapatma**: VS Code uzantısı daemon'u durdurmadan önce aktif istemcileri kontrol eder
-- **İstemci Takibi**: çoklu istemci desteği için `/api/v1/daemon/clients/*` uç noktaları
+Bu sürüm tek başına yayımlanmadı: v0.18.0 ile çıkar.
+
+- **Araçların birleşmesi**: 23 araç, `action` alan yedi araca, `gorev_search` için `mode` alan
+  araca dönüşür; `gorev_suggestions` yenidir. Sunucu artık 26 araç kaydeder; bu sayı v0.16.3 ile 41.
+  Hangi aracın yerini hangisinin aldığını changelog anlatır
+- **Parametre adları**: araçların parametreleri İngilizce adlarla okunur; bir işleyicinin hâlâ
+  okuduğu adları Şemanın bildirmediği parametreler bölümü araç başına anlatır
+- **İstemci Takibi**: çoklu istemci desteği için `/api/v1/daemon/clients/*` uç noktaları ve
+  `/api/v1/daemon/heartbeat`
 - **MCP Proxy Kaydı**: MCP istemcileri daemon'a kaydolur, her 60 saniyede bir sinyal (heartbeat) gönderir
-- **gorev_ide**: tutarlılık için `ide_manage` adından `gorev_ide`'ye yeniden adlandırıldı
-- **Dosya İzleme Araçları**: birleşik `gorev_file_watch` aracı 4 ayrı araca bölündü
+- **Akıllı Kapatma**: VS Code uzantısı daemon'u durdurmadan önce aktif istemcileri kontrol eder
+- **Özet Paneli**: ilerleme çubukları ve son tarih özeti olan yeni HTML panel
+- **gorev_guncelle**: durumun yanında öncelik de alır
 
-### v0.16.3 (6 Ekim 2025) - Kritik Düzeltmeler
+### v0.16.3 (7 Ekim 2025) - Daemon Mimarisi ve Çoklu İstemci Desteği
 
-- **gorev_bulk**: üç işlem de parametre dönüşümüyle düzeltildi
-- **gorev_guncelle**: durumla birlikte öncelik güncellemeyi de destekler
-- **gorev_search**: gelişmiş mod sorgu dizisi ayrıştırmayı destekler
+- Sunucu bir daemon olarak çalışır; birçok MCP istemcisi onu birlikte kullanır ve uzantı onu başlatır
+- npm paketi bir ikili dosyayı yalnız paketin sürümündeyse tutar; böylece yükseltme yeni ikili
+  dosyayı kurar
+- Araçlar v0.15.24 ile aynı: 41
 
-### v0.16.0 (3 Ekim 2025) - Araç Birleştirme
+### v0.16.0 (30 Eylül 2025) - Gömülü Web Arayüzü, Çoklu Çalışma Alanı Desteği, REST API
 
-- 45 araçtan 26 araca indirgeme; 27. araç `gorev_ai` v0.18.0'da geldi
-- `action` tabanlı yönlendirmeyle 8 birleşik işleyici
+- Web arayüzü ve kullandığı REST API, ikili dosyanın içinde; uzantı sunucuyla REST API üzerinden
+  konuşur
+- Araçlar v0.15.24 ile aynı: 41
 
 ---
 
