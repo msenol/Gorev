@@ -168,6 +168,13 @@ server it calls are not all there anymore.
   with a fixed text. A manual run of either workflow publishes nothing and keeps what it built
   as artifacts. The npm package names its binary as its wrapper looks for it, and a version
   which is on npm already is not published twice
+- A tag publishes the npm package and the MCP Registry entry. `npm-publish.yml` checks that
+  the Makefile, `package.json`, `server.json` and the newest version of the changelog name
+  the version of the tag, instead of rewriting two of them; the rewrite of `package.json`
+  failed when the file named the version already. The manifest is validated by a publisher
+  taken from one release of the registry, whose signature is verified; the registry job
+  waits until npm serves the version and can be repeated. A manual run makes the same
+  checks without publishing, and the cleanup job can delete the artifact of the run
 - The Web UI is built by one action for the three workflows which need it, and one script builds a
   binary with its version, its build time and its commit. The npm package is built in one job, which
   cross-compiles its five binaries, instead of five jobs which each built the Web UI
