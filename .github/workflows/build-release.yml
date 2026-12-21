@@ -1,8 +1,9 @@
 name: Build and Release
 
-# A tag "v*" builds the binaries with the Web UI and publishes them, with checksums.txt and
-# the notes of the version read from CHANGELOG.md, in the GitHub Release of the tag. A
-# manual run builds and keeps the binaries as artifacts, and publishes nothing
+# A tag "v*" builds the binaries with the Web UI and publishes them, with checksums.txt
+# and the notes read from CHANGELOG.md, in the GitHub Release of the tag. The notes hold
+# the version of the tag and every version after the previous release. A manual run
+# builds and keeps the binaries as artifacts, and publishes nothing
 on:
   workflow_dispatch:
   push:
@@ -85,8 +86,11 @@ jobs:
       contents: write
 
     steps:
+      # The history of the repository names the previous release
       - name: 📥 Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: 📥 Download the binaries
         uses: actions/download-artifact@v4
@@ -99,10 +103,18 @@ jobs:
         working-directory: ./dist
         run: sha256sum * > checksums.txt
 
-      # The script fails when the changelog has no section for the tag, before anything is
-      # published
+      # The script fails when the changelog has no section for the tag or for the previous
+      # release, before anything is published
       - name: 📝 Read the release notes
-        run: scripts/release-notes.sh "${GITHUB_REF_NAME}" > release-notes.md
+        shell: bash
+        run: |
+          # The tagged commit is left out: the history before it ends at the previous release
+          previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD^ 2>/dev/null || true)"
+          since=()
+          if [ -n "$previous" ]; then
+            since=(--since "$previous")
+          fi
+          scripts/release-notes.sh "${since[@]}" "${GITHUB_REF_NAME}" > release-notes.md
 
       - name: 🚀 Create the release
         uses: softprops/action-gh-release@v2

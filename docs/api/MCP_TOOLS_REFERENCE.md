@@ -2,7 +2,7 @@
 
 Complete reference for the **27 MCP tools** the registry registers: 11 core, 7 unified, 4 file watcher and 5 special.
 
-**Last Updated**: December 19, 2026
+**Last Updated**: December 20, 2026
 
 The registry (`gorev-mcpserver/internal/mcp/tool_registry.go`) defines the schema of every tool. This reference
 names the parameters the way the schemas do, with the values of their enums. A test,
@@ -1158,7 +1158,7 @@ Reasoning: The form has three endpoints to adapt and a test suite to update.
 
 ## 📊 Version History
 
-### Unreleased (December 19, 2026) - A Task Is Named by the Start of Its ID
+### v0.18.0 (December 20, 2026) - A Task Is Named by the Start of Its ID, and the Documents Follow the Registry
 
 - **Task IDs**: a tool which takes the ID of a task takes its full ID or the first 8 or more
   characters of it when exactly one task has them; a start which names more than one task is
@@ -1190,35 +1190,40 @@ Reasoning: The form has three endpoints to adapt and a test suite to update.
   started by a change of a watched file, by the update of many tasks or by a query of natural
   language, and the update and a query do not complete a task with a subtask that is not completed;
   all three wrote the status without the rules
-
-### v0.18.0 (December 18, 2026) - The Documents Follow the Registry
-
 - **gorev_ai**: one tool with eight actions, the 27th tool
 - **Parameter names**: this reference, the user guide and the Turkish reference name the parameters and the values
   the schemas do; a test in package `mcp` keeps the three documents in line with the registry
 - **Beyond the schema**: where a handler reads a parameter the schema does not declare, the documents say so
   apart from the parameter list
 
-### v0.17.0 (December 24, 2025) - Smart Shutdown & Client Tracking
+### v0.17.0 (December 24, 2025) - The Tools Are Unified, and the Daemon Knows Its Clients
 
-- **Smart Shutdown**: VS Code extension now checks active clients before stopping daemon
-- **Client Tracking System**: New `/api/v1/daemon/clients/*` endpoints for multi-client support
+The version has no release of its own: it ships with v0.18.0.
+
+- **Tool unification**: 23 tools give way to seven which take an `action`, or a `mode` for
+  `gorev_search`, and `gorev_suggestions` is new: the server registers 26 tools in place of
+  the 41 of v0.16.3. The changelog names the tool each one replaces
+- **Parameter names**: the parameters of the tools are named in English; Beyond the schema
+  names, per tool, the ones a handler still reads
+- **Client Tracking System**: New `/api/v1/daemon/clients/*` endpoints and
+  `/api/v1/daemon/heartbeat` for multi-client support
 - **MCP Proxy Registration**: MCP clients register with daemon, send heartbeat every 60s
-- **gorev_ide**: Renamed from `ide_manage` to `gorev_ide` for consistency
-- **File Watcher Tools**: Split from unified `gorev_file_watch` into 4 individual tools
+- **Smart Shutdown**: VS Code extension now checks active clients before stopping daemon
 - **Enhanced Summary Dashboard**: New HTML dashboard with progress bars and due date summary
+- **gorev_guncelle**: takes a priority next to a status
 
-### v0.16.3 (October 6, 2025) - Critical Fixes
+### v0.16.3 (October 7, 2025) - Daemon Architecture & Multi-Client Support
 
-- ⭐ **gorev_bulk**: All 3 operations fixed with proper parameter transformation
-- ⭐ **gorev_guncelle**: Extended to support both status and priority updates
-- ⭐ **gorev_search**: Advanced mode enhanced with query string parsing
+- The server runs as a daemon which many MCP clients share, and the extension starts it
+- The npm package keeps a binary only when it has the version of the package, so that an
+  upgrade installs the new binary
+- The tools are those of v0.15.24: 41
 
-### v0.16.0 (October 3, 2025) - Tool Unification
+### v0.16.0 (September 30, 2025) - Embedded Web UI, Multi-Workspace Support, REST API
 
-- Reduced from 45 tools to 26 tools; the 27th, `gorev_ai`, followed in v0.18.0
-- 8 unified handlers with action-based routing
-- Improved maintainability and consistency
+- The Web UI, embedded in the binary, and the REST API it uses; the extension talks to
+  the server through the REST API
+- The tools are those of v0.15.24: 41
 
 ---
 
@@ -1233,5 +1238,4 @@ Reasoning: The form has three endpoints to adapt and a test suite to update.
 
 ---
 
-**Note**: This documentation reflects v0.18.0 and the unreleased changes of its Version History, checked against
-the registry and the handlers.
+**Note**: This documentation reflects v0.18.0, checked against the registry and the handlers.

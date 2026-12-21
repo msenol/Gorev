@@ -13,7 +13,7 @@
 [![Rating](https://img.shields.io/visual-studio-marketplace/r/mehmetsenol.gorev-vscode?style=for-the-badge)](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
-**The ultimate task management powerhouse with 27 MCP tools (unified from 45), unlimited hierarchy, and
+**The ultimate task management powerhouse with 27 MCP tools (unified from 41), unlimited hierarchy, and
  seamless AI assistant integration**
 
 > 🎉 **NEW in v0.16.3**: Critical MCP Tool Fixes! 100% success rate for bulk operations, enhanced search query parsing,
@@ -32,7 +32,7 @@
 Gorev transforms VS Code into a **professional task management powerhouse** with unique capabilities that set it apart:
 
 - **🚀 Zero-Installation NPX Setup** - Get started in seconds with no binary downloads
-- **🤖 27 MCP Tools** (unified from 45) - Comprehensive task management API for AI assistants
+- **🤖 27 MCP Tools** (unified from 41) - Comprehensive task management API for AI assistants
 - **🌳 Unlimited Hierarchy** - Infinite subtask nesting with visual progress tracking
 - **🔍 Advanced Search** - FTS5 full-text search with fuzzy matching and NLP
 - **🎯 Smart Dependencies** - Visual dependency management with auto-resolution
@@ -84,7 +84,7 @@ Follow the [installation guide](https://github.com/msenol/Gorev/blob/main/README
 | Category | Feature | Description | Status |
 |----------|---------|-------------|--------|
 | **🚀 Setup** | NPX Zero-Install | No downloads, instant setup | ✅ |
-| **🤖 AI Integration** | 27 Tools (from 45) | Complete API for AI assistants | ✅ |
+| **🤖 AI Integration** | 27 Tools (from 41) | Complete API for AI assistants | ✅ |
 | **🌳 Task Management** | Unlimited Hierarchy | Infinite subtask nesting | ✅ |
 | **🔗 Dependencies** | Smart Resolution | Visual dependency management | ✅ |
 | **🔍 Search** | FTS5 Full-Text | SQLite virtual tables, fuzzy matching | ✅ |
@@ -120,7 +120,7 @@ Talk to your AI assistant naturally:
 🗨️ "Export all completed tasks from last month to CSV"
 ```
 
-### 27 MCP Tools (Unified from 45)
+### 27 MCP Tools (Unified from 41)
 
 | Category | Tools | Description |
 |----------|--------|-------------|
@@ -705,7 +705,7 @@ Enable debug logging for troubleshooting:
 ### Extension Metrics
 
 - **📊 Test Coverage**: 100% (VS Code extension)
-- **🎯 MCP Tools**: 27 tools (unified from 45)
+- **🎯 MCP Tools**: 27 tools (unified from 41)
 - **🌍 Languages**: English + Turkish support
 - **💻 Platforms**: Windows, macOS, Linux
 - **⚡ Performance**: 90% operation reduction

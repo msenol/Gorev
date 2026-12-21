@@ -1,7 +1,11 @@
-# Release Notes - v0.16.3
+# Release Notes - v0.17.0
 
-**Release Date**: October 6, 2025
+**Written**: December 24, 2025
 **Type**: Critical MCP Tool Fix + Documentation Update
+
+> These notes were written under the name of v0.16.3. That tag is older, October 7, 2025:
+> the changes below belong to v0.17.0, which was not published on its own and ships with
+> v0.18.0.
 
 ## 🔧 Critical Fixes
 
