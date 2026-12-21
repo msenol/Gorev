@@ -174,7 +174,9 @@ server it calls are not all there anymore.
   failed when the file named the version already. The manifest is validated by a publisher
   taken from one release of the registry, whose signature is verified; the registry job
   waits until npm serves the version and can be repeated. A manual run makes the same
-  checks without publishing, and the cleanup job can delete the artifact of the run
+  checks without publishing, and the cleanup job can delete the artifact of the run.
+  `server.json` names the current schema of the registry; the publisher warned that the one
+  it named is deprecated
 - The Web UI is built by one action for the three workflows which need it, and one script builds a
   binary with its version, its build time and its commit. The npm package is built in one job, which
   cross-compiles its five binaries, instead of five jobs which each built the Web UI
