@@ -45,6 +45,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   arguments, which prints the help and exits. It names `GOREV_DB_PATH` and the other variables the server reads, in
   place of `GOREV_DATA_DIR` and `GOREV_LOG_LEVEL`, which it does not read, and it promises neither a `gorev update`
   command nor packages for Homebrew, Scoop, apt and AUR, nor a Docker image which no workflow publishes
+### Fixed
+
+- The image and the compose file of the release set `GOREV_DATA_DIR`, which the server never reads; they set
+  `GOREV_ROOT`, which it does
 
 ## [v0.18.0] - 2026-12-20
 

@@ -47,7 +47,6 @@ COPY --from=builder /build/internal/veri/migrations /data/internal/veri/migratio
 
 # Set environment
 ENV GOREV_ROOT=/data
-ENV GOREV_DATA_DIR=/data
 
 # Use non-root user
 USER gorev
