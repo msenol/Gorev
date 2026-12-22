@@ -56,6 +56,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   install -g gorev`, which is not this package; it names the binary and `GOREV_SERVER_PATH`. A test reads the bundles
   and the pages of the repository: a command which a text names, or which a page shows in code, is a command of the
   binary
+### Tests
+
+- The pages of the project are read against the code: the npm page names the tools the registry registers, the pages
+  of the extension show the commands, their groups and the settings of the manifest with the texts of their language,
+  and the guide of the template system shows the fields, the defaults and the options of the built-in templates, in
+  both languages. The pages were false for two versions and nothing noticed
 
 ## [v0.18.0] - 2026-12-20
 
