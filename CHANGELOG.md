@@ -41,6 +41,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the Turkish templates translate, where it said that both versions were the same. One line of the guide of multiple
   workspaces names `gorev mcp list-tasks`, in place of a command which never existed
 
+- The guide of the installation starts the server with `serve`: its MCP configurations ran the binary without
+  arguments, which prints the help and exits. It names `GOREV_DB_PATH` and the other variables the server reads, in
+  place of `GOREV_DATA_DIR` and `GOREV_LOG_LEVEL`, which it does not read, and it promises neither a `gorev update`
+  command nor packages for Homebrew, Scoop, apt and AUR, nor a Docker image which no workflow publishes
+
 ## [v0.18.0] - 2026-12-20
 
 A client which upgrades from v0.16.3 reads the section of v0.17.0 too: the tools of the MCP
