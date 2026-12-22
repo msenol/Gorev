@@ -5,7 +5,7 @@
   "cli": {
     "appDescription": "Güçlü ve esnek görev yönetimi MCP sunucusu",
     "appLongDescription": "Gorev, Model Context Protocol (MCP) üzerinden AI asistanlarına\ngörev yönetimi yetenekleri sağlayan modern bir sunucudur.\n\n🚀 Claude Code, VS Code, Cursor, Windsurf ve diğer MCP uyumlu editörlerle uyumlu",
-    "appExamples": "  # MCP sunucusunu başlat\n  gorev serve\n\n  # İngilizce olarak başlat  \n  gorev serve --lang=en\n\n  # Template'leri listele\n  gorev template list\n\n  # Hızlı görev oluştur\n  gorev task quick\n\n  # Debug modda çalıştır\n  gorev serve --debug",
+    "appExamples": "  # MCP sunucusunu başlat\n  gorev serve\n\n  # İngilizce olarak başlat  \n  gorev serve --lang=en\n\n  # Template'leri listele\n  gorev template list\n\n  # Template'den görev oluştur: istediği her alana bir değer verilir\n  gorev mcp create-task --template=research --value topic=\"Karanlık mod\" --value purpose=\"Bir palet seçmek\" --value questions=\"Hangi renkler değişecek?\" --value criteria=\"Karar yazıya dökülmüş\"\n\n  # Görevleri listele\n  gorev mcp list-tasks\n\n  # Debug modda çalıştır\n  gorev serve --debug",
     "serve": "MCP sunucusunu başlat",
     "serveLongDescription": "Model Context Protocol (MCP) sunucusunu başlatır.\nAI asistanları bu sunucu ile görev yönetimi araçlarına erişir.\n\n🔧 Claude Code ile kullanım:\n  1. CLAUDE.md dosyanıza MCP sunucu yapılandırması ekleyin\n  2. Sunucuyu başlatın\n  3. Claude Code'dan MCP araçlarını kullanın",
     "serveExamples": "  # Sunucuyu başlat (Türkçe)\n  gorev serve\n\n  # İngilizce başlat\n  gorev serve --lang=en\n\n  # Debug modda başlat\n  gorev serve --debug\n\n  # Background'da başlat (Linux/macOS)\n  nohup gorev serve > gorev.log 2>&1 &",
@@ -475,7 +475,7 @@
     "options": "Seçenekler: {{.Options}}",
     "exampleDescription": "Örnek Açıklama:",
     "detailInfo": "Detaylı bilgi için: gorev template show <template-id>",
-    "quickUsage": "Hızlı kullanım: gorev task create --template={{.Alias}}",
+    "quickUsage": "Hızlı kullanım: gorev mcp create-task --template={{.Alias}}",
     "alias": "alias",
     "category": "Kategori: {{.Category}}",
     "id": "ID: {{.ID}}",
@@ -701,7 +701,7 @@
     "fileWatchStatsHeader": "## 📊 Dosya İzleme Sistemi İstatistikleri",
     "fileWatchTip": "💡 **İpucu:** Dosya izleme sistemi, ilişkili dosyalarda değişiklik olduğunda görev durumunu otomatik olarak 'devam_ediyor' durumuna geçirir.",
     "commandOutput": "Çıktı: {{.Output}}",
-    "installGorevHint": "Gorev'in kurulu olduğundan emin olun: npm install -g gorev",
+    "installGorevHint": "Gorev binary'sinin PATH üzerinde olduğundan emin olun ya da yolunu GOREV_SERVER_PATH ile verin (binary, https://github.com/msenol/Gorev sürümlerinde)",
     "seedTemplatesFailed": "Uyarı: varsayılan template'ler oluşturulamadı: {{.Error}}",
     "seedActiveProjectFailed": "Uyarı: aktif proje ayarlanamadı: {{.Error}}",
     "ide": {

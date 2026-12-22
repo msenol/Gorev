@@ -50,6 +50,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The image and the compose file of the release set `GOREV_DATA_DIR`, which the server never reads; they set
   `GOREV_ROOT`, which it does
 
+- The examples of `gorev --help` sent the user to `gorev task quick`, and every template to `gorev task create`:
+  neither command ever existed. Both name `gorev mcp create-task`, and its example in the help is complete, with a
+  value for every field its template requires. The hint of a daemon which could not start told the user to run `npm
+  install -g gorev`, which is not this package; it names the binary and `GOREV_SERVER_PATH`. A test reads the bundles
+  and the pages of the repository: a command which a text names, or which a page shows in code, is a command of the
+  binary
+
 ## [v0.18.0] - 2026-12-20
 
 A client which upgrades from v0.16.3 reads the section of v0.17.0 too: the tools of the MCP
