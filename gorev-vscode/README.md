@@ -52,8 +52,8 @@ The setting `gorev.connectionMode` decides how the extension reaches the server:
 
 | Mode | What the extension does | Needs |
 |------|-------------------------|-------|
-| `auto` (default) | Starts the server with `npx @mehmetsenol/gorev-mcp-server serve` | Node.js and npm |
-| `local` | Starts the binary of `gorev.serverPath` (or `gorev` on the PATH) with `serve` | A Gorev binary |
+| `auto` (default) | Starts the server with `npx @mehmetsenol/gorev-mcp-server serve --debug` | Node.js and npm |
+| `local` | Starts the binary of `gorev.serverPath` (or `gorev` on the PATH) with `serve --debug` | A Gorev binary |
 | `docker` | Runs `docker-compose` with the file of `gorev.dockerComposeFile` | Docker |
 | `remote` | Connects to a server which is already running | `gorev.serverUrl`, or host and port |
 

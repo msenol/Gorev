@@ -401,7 +401,7 @@ gorev version
 <summary><b>🍎 macOS</b></summary>
 
 ```bash
-# Binary indirme (Homebrew desteği yakında)
+# Binary indirme
 curl -L https://github.com/msenol/gorev/releases/latest/download/gorev-darwin-amd64 -o gorev
 chmod +x gorev
 sudo mv gorev /usr/local/bin/

@@ -53,8 +53,8 @@ Extension'ın başlattığı sunucu Web UI'ı da http://localhost:5082 adresinde
 
 | Kip | Extension ne yapar | Gereken |
 |-----|--------------------|---------|
-| `auto` (varsayılan) | Sunucuyu `npx @mehmetsenol/gorev-mcp-server serve` ile başlatır | Node.js ve npm |
-| `local` | `gorev.serverPath` adresindeki binary'yi (ya da PATH üzerindeki `gorev`'i) `serve` ile başlatır | Bir Gorev binary'si |
+| `auto` (varsayılan) | Sunucuyu `npx @mehmetsenol/gorev-mcp-server serve --debug` ile başlatır | Node.js ve npm |
+| `local` | `gorev.serverPath` adresindeki binary'yi (ya da PATH üzerindeki `gorev`'i) `serve --debug` ile başlatır | Bir Gorev binary'si |
 | `docker` | `gorev.dockerComposeFile` dosyasıyla `docker-compose` çalıştırır | Docker |
 | `remote` | Çalışmakta olan bir sunucuya bağlanır | `gorev.serverUrl` ya da ana makine ve port |
 
