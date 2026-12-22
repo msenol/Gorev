@@ -10,7 +10,9 @@ on:
   workflow_dispatch:
 
 env:
-  NODE_VERSION: '22'
+  # The jobs which publish run on Node 24, which brings the npm that trusted publishing needs. The
+  # Web UI takes the Node version of its own action
+  NODE_VERSION: '24'
   # A tag names its version; a manual run takes the newest one of the changelog
   VERSION: ${{ github.event_name == 'push' && github.ref_name || '' }}
 
@@ -108,11 +110,17 @@ jobs:
           # Start server and check if it responds (basic smoke test)
           timeout 10 node index.js serve || true
 
-  # Publish to NPM
+  # Publish to NPM. The job authenticates by trusted publishing: npm exchanges the OIDC token of
+  # the job for a short-lived token, so the workflow reads no npm token, and setup-node gets no
+  # registry-url, which would write one into a .npmrc. The settings of the package on npmjs.com
+  # name the repository and this workflow as its trusted publisher
   publish-npm:
     name: 🚀 Publish to NPM
     runs-on: ubuntu-latest
     needs: [build-binaries, test-npm-package]
+    permissions:
+      id-token: write
+      contents: read
 
     steps:
       - name: 📥 Checkout code
@@ -133,7 +141,17 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          registry-url: 'https://registry.npmjs.org'
+
+      # Trusted publishing needs npm 11.5.1 or later. The check runs in a manual run too, where
+      # nothing is published
+      - name: 🔍 Check the version of npm
+        run: |
+          npm_version="$(npm --version)"
+          oldest="11.5.1"
+          if [ "$(printf '%s\n%s\n' "$oldest" "$npm_version" | sort -V | head -n 1)" != "$oldest" ]; then
+            echo "npm ${npm_version} is older than ${oldest}, which trusted publishing needs"
+            exit 1
+          fi
 
       - name: 📥 Download the binaries
         uses: actions/download-artifact@v4
@@ -180,8 +198,6 @@ jobs:
       - name: 🚀 Publish to NPM
         if: github.event_name == 'push'
         working-directory: ./gorev-npm
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           VERSION="${VERSION#v}"
           PUBLISHED=$(npm view @mehmetsenol/gorev-mcp-server version)

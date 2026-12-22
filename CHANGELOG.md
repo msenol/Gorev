@@ -5,6 +5,18 @@ All notable changes to Gorev will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- `npm-publish.yml` publishes through trusted publishing: npm exchanges the OIDC token of the job
+  for a short-lived token, so the workflow reads no npm token. The settings of the package on npm
+  name the repository and the workflow as its trusted publisher. The publication and the registry
+  job run on Node 24, as trusted publishing needs its npm, 11.5.1 or later, and a manual run checks
+  it. The secret `NPM_TOKEN` and its token, which bypassed the two-factor authentication of the
+  account, are no longer needed: revoke the token and delete the secret once a tag has published
+  through the trusted publisher
+
 ## [v0.18.0] - 2026-12-20
 
 A client which upgrades from v0.16.3 reads the section of v0.17.0 too: the tools of the MCP
