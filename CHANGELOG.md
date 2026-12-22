@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   templates of two languages. Three of them sent the user to `gorev task create` or `gorev project list`, and no page
   links to Discussions or to the wiki, which hold nothing
 
+- Both pages of the VS Code extension present the extension of v0.18.0. They showed twenty commands and seven settings
+  which its manifest does not have; every command and every setting is read from the manifest and from its language
+  files
+
 ## [v0.18.0] - 2026-12-20
 
 A client which upgrades from v0.16.3 reads the section of v0.17.0 too: the tools of the MCP
