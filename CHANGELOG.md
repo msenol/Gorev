@@ -5,13 +5,6 @@ All notable changes to Gorev will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Fixed
-
-- `npm-publish.yml` keeps the binaries of a run which failed, so that its failed jobs can be
-  run again: its cleanup job deleted them even when the tests or the publication had failed
-
 ## [v0.18.0] - 2026-12-20
 
 A client which upgrades from v0.16.3 reads the section of v0.17.0 too: the tools of the MCP
@@ -181,9 +174,10 @@ server it calls are not all there anymore.
   failed when the file named the version already. The manifest is validated by a publisher
   taken from one release of the registry, whose signature is verified; the registry job
   waits until npm serves the version and can be repeated. A manual run makes the same
-  checks without publishing, and the cleanup job can delete the artifact of the run.
-  `server.json` names the current schema of the registry; the publisher warned that the one
-  it named is deprecated
+  checks without publishing. `server.json` names the current schema of the registry; the
+  publisher warned that the one it named is deprecated
+- `npm-publish.yml` keeps the binaries of a failed run, so that its failed jobs can be re-run;
+  its cleanup job deleted them even when the tests or either publication had failed
 - The Web UI is built by one action for the three workflows which need it, and one script builds a
   binary with its version, its build time and its commit. The npm package is built in one job, which
   cross-compiles its five binaries, instead of five jobs which each built the Web UI
