@@ -33,6 +33,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The website shows the commands of v0.18.0 in its terminal, and its cards name the AI integration, the two languages
   and the extension, the Web UI and the REST API
 
+- `server.json` names `GOREV_DB_PATH`, which the server reads, in place of `GOREV_DATA_DIR`, which nothing reads, and
+  its description names the AI integration
+
+- The guide of the template system describes the nine templates of today, their fields and their commands; it listed a
+  `test` and a `doc` template and the field names of an older version. It names the five defaults and options which
+  the Turkish templates translate, where it said that both versions were the same. One line of the guide of multiple
+  workspaces names `gorev mcp list-tasks`, in place of a command which never existed
+
 ## [v0.18.0] - 2026-12-20
 
 A client which upgrades from v0.16.3 reads the section of v0.17.0 too: the tools of the MCP
