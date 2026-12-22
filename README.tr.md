@@ -7,23 +7,20 @@
 > Bu proje şu anda **aktif geliştirme** altındadır. Sık sık breaking changes, API değişiklikleri ve özellik
 > güncellemeleri olabilir. Üretim ortamlarında dikkatli kullanın.
 >
-> **Last Updated:** December 17, 2026 | **Version:** v0.18.0
+> **Last Updated:** December 22, 2026 | **Version:** v0.18.0
 
 [🇺🇸 English](README.md) | [🇹🇷 Türkçe](README.tr.md)
 
-> 🎉 **YENİ v0.17.0**: MCP araç parametre dönüşümü düzeltmeleri + %100 test başarısı! [Yeniliklere Bak](#-v0170-yenilikleri)
->
-> ⚠️ **BREAKING CHANGE (v0.10.0)**: `gorev_olustur` tool artık kullanılmıyor! Template kullanımı zorunlu hale getirildi.
-> [Detaylar](#-breaking-change-template-zorunluluğu)
+> 🎉 **YENİ v0.18.0**: AI entegrasyonu (`gorev_ai`), Türkçe ve İngilizce şablonlar ile mesajlar, her durum
+> değişikliği için tek kural. [Yeniliklere Bak](#-v0180-yenilikleri)
 
 ![Go Version](https://img.shields.io/badge/Go-1.23+-00ADD8?style=flat-square&logo=go)
 ![MCP](https://img.shields.io/badge/MCP-Compatible-4A154B?style=flat-square&logo=anthropic)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
-![Test Coverage](https://img.shields.io/badge/Coverage-71%25-yellow?style=flat-square)
+![Test Coverage](https://img.shields.io/badge/Coverage-70.7%25-yellow?style=flat-square)
 ![Platform](https://img.shields.io/badge/Platform-Linux%20|%20macOS%20|%20Windows-blue?style=flat-square)
 
-**Modern task management system with Turkish support, designed for MCP-compatible AI assistants (Claude, VS Code,
- Windsurf, Cursor)**
+**MCP uyumlu AI asistanları (Claude, VS Code, Windsurf, Cursor) için Türkçe ve İngilizce görev yönetimi**
 
 [Özellikler](#-özellikler) • [Kurulum](#-kurulum) • [Kullanım](#-kullanım) • [Dokümantasyon](#-dokümantasyon) •
 [Katkıda Bulunma](#katkıda-bulunma)
@@ -54,7 +51,7 @@ verimliliğinizi artırır.
 ### 🏗️ Üç Modüllü Yapı
 
 1. **gorev-mcpserver** - Go dilinde yazılmış MCP server (ana bileşen)
-   - Embedded Web UI 🌐 - React arayüzü binary'ye gömülü (YENİ! v0.16.0)
+   - Embedded Web UI 🌐 - React arayüzü binary'ye gömülü
    - REST API server (Fiber framework)
    - MCP protokol desteği
 2. **gorev-vscode** - VS Code extension'ı (opsiyonel görsel arayüz)
@@ -64,7 +61,7 @@ MCP protokolü sayesinde server'a herhangi bir MCP uyumlu editörden bağlanabil
 `npx @mehmetsenol/gorev-mcp-server serve` komutuyla otomatik olarak http://localhost:5082 adresinde hazır olur. VS Code
 extension'ı ise IDE içinde zengin görsel deneyim sunar.
 
-### 🔌 Daemon Mimarisi (v0.16.0+)
+### 🔌 Daemon Mimarisi
 
 Gorev, **arka plan daemon process** olarak çalışır ve şu avantajları sağlar:
 
@@ -72,7 +69,7 @@ Gorev, **arka plan daemon process** olarak çalışır ve şu avantajları sağl
 
 - **Tek Instance Yönetimi**: Lock dosyası (`~/.gorev-daemon/.lock`) port çakışmalarını önler
 - **Çoklu İstemci Desteği**: Birden fazla MCP istemcisi (Claude, VS Code, Windsurf, Cursor) aynı anda bağlanabilir
-- **Otomatik Başlatma**: VS Code extension daemon'u otomatik tespit eder ve başlatır (v0.16.2+)
+- **Otomatik Başlatma**: VS Code extension daemon'u otomatik tespit eder ve başlatır
 - **Sağlık İzleme**: `/api/health` endpoint'i ile gerçek zamanlı durum kontrolü
 - **WebSocket Desteği**: Gerçek zamanlı görev güncelleme olayları (deneysel)
 
@@ -92,7 +89,7 @@ open http://localhost:5082
 **Mimari Bileşenler:**
 
 - **Lock Dosyası**: `~/.gorev-daemon/.lock` PID, port, versiyon ve daemon URL içerir
-- **REST API Server**: VS Code extension için 23 endpoint (Fiber framework)
+- **REST API Server**: VS Code extension ve Web UI için 37 endpoint (Fiber framework)
 - **MCP Proxy**: stdio MCP protokol isteklerini internal handler'lara yönlendirir
 - **WebSocket Server**: Görev güncellemeleri için gerçek zamanlı olay yayını
 - **Workspace Manager**: SHA256 tabanlı ID'lerle çoklu workspace desteği
@@ -107,59 +104,59 @@ Extension daemon yaşam döngüsünü otomatik yönetir:
 
 Detaylı teknik özellikler için [Daemon Mimari Dokümantasyonu](docs/architecture/daemon-architecture.md)'na bakın.
 
-## 🎉 v0.17.0 Yenilikleri
+## 🎉 v0.18.0 Yenilikleri
 
-### 🔧 MCP Araç Parametre Dönüşüm Düzeltmeleri (6 Ekim 2025)
+22 Aralık 2026'da yayınlandı. v0.17.0'ın kendi yayını yoktu; iki sürüm birlikte geldi: v0.16.3'ten yükselten bir
+istemci aşağıdakilerin hepsini alır.
 
-**gorev_bulk** - Tüm 3 operasyon artık tamamen çalışıyor:
+### 🤖 AI Entegrasyonu
 
-- **`update` operasyonu**: `{ids: [], data: {}}` → `{updates: [{id, ...alanlar}]}` dönüşümü düzgün çalışıyor
-- **`transition` operasyonu**: Hem `status` hem `yeni_durum` parametrelerini kabul ediyor
-- **`tag` operasyonu**: Hem `operation` hem `tag_operation` parametrelerini kabul ediyor
-- **Test sonucu**: %100 başarı oranı (5/5 operasyon production'da test edildi)
+- **`gorev_ai`** - Sekiz eylemli tek araç: projenin görevleri hakkında sohbetten bir görevin süre tahminine kadar,
+  OpenRouter ya da Anannas üzerinden
+- **VS Code extension'ında AI paneli** - Projenin görevleri hakkında sohbet, proje analizi ve görev süre tahmini;
+  status bar, aktif projenin bir yapılandırması olup olmadığını söyler
+- **`gorev_suggestions`** - Son tarihini kaçırma riski taşıyan görev, atılacak sonraki adım ve uygun bir şablon;
+  yalnızca workspace'in görevlerinden
 
-**gorev_guncelle** - Çoklu alan güncelleme desteği eklendi:
+### 🌍 Türkçe ve İngilizce
 
-- `status` (durum), `priority` (öncelik) veya her ikisini birden güncelleyebilir
-- En az bir parametre gerekli (validasyon)
-- Mevcut kodla geriye dönük uyumlu
+- **Her dilde dokuz şablon** - Alan adları iki dilde aynı; [Şablonlar](#-breaking-change-template-zorunluluğu)
+  bölümü bunları listeler
+- **Sunucunun tamamında tek dil** - `--lang en` ya da `GOREV_LANG=en` araçların, şablonların ve komut satırının
+  dilini belirler; extension editörün dilini izler, Web UI'da dil değiştirici vardır
 
-**gorev_search (gelişmiş mod)** - Akıllı sorgu ayrıştırma eklendi:
+### 🧰 27 MCP Aracı
 
-- **Örnek**: `"durum:devam_ediyor oncelik:yuksek tags:frontend"`
-- Doğal dil sorgularından filtreleri otomatik olarak çıkarır
-- Boşlukla ayrılmış key:value çiftleri ile çoklu filtre desteği
-- Mevcut filtre parametreleriyle sorunsuz çalışır
+- **Eylem alan yedi araç**, 23 aracın yerini aldı: `aktif_proje`, `gorev_bulk`, `gorev_hierarchy`,
+  `gorev_filter_profile`, `gorev_ide`, `gorev_context` ve `gorev_search`
+- **Görev, ID'sinin başıyla adlandırılır** - ID'nin ilk 8 ya da daha fazla karakteri, tek bir görevde varsa yeter
+- **Her durum değişikliği için tek kural** - Tamamlanmamış bir görevi bekleyen görev başlamaz; açık alt görevi olan
+  görev tamamlanmaz. Araçlar, REST API, dosya izleyici ve extension bu kurala uyar
+- **Görevler arası bağlantılar için tek model** - Bağlantının kaynak görevi önce yapılır, hedef görev onu bekler
 
-**VS Code Tree View** - Bağımlılık göstergeleri artık görünür:
+### 🌐 REST API, Web UI ve Testler
 
-- 🔒 (bloke), 🔓 (bloke değil), 🔗 (bağımlı) ikonları düzgün gösteriliyor
-- JSON serileştirme sorunu düzeltildi (bağımlılık sayaçlarından `omitempty` kaldırıldı)
-- Tüm bağımlılık ilişkileri artık tree yapısında görünür
+- **REST API'nin filtreleri çalışıyor** - Durum filtresi, tam metin arama ve API üzerinden dışa/içe aktarma hiç
+  çalışmamıştı; her rotanın belgeleri çalışan bir sunucunun yanıtlarından yazıldı
+  ([REST API Referansı](docs/api/rest-api-reference.md))
+- **Playwright testleri gerçek sunucuya karşı çalışır** - Web UI'ı da sunan `gorev serve`
+- **CI testlerin ihtiyacını kurar** - Web UI, Go testlerinden önce derlenir
 
-**Doğrulama**: Kilocode AI kapsamlı test raporu ile %100 başarı oranı onaylandı
+### 📦 Yayın Hattı
 
----
+- **Bir etiket her şeyi yayınlar** - Sağlama toplamlarıyla beş binary, npm paketi ve MCP Registry kaydı; release
+  notları [changelog](CHANGELOG.md)'dan gelir
 
-### 🐛 Önceki Güncellemeler (v0.16.2 - 5 Ekim 2025)
+### ⬆️ v0.16.3'ten Yükseltme
 
-- **NPM Binary Güncelleme Hatası**: NPM paket yükseltmelerinde eski binary'lerin korunması hatası düzeltildi
-  - Paket boyutu 78.4 MB'tan 6.9 KB'ye düşürüldü (binary'ler artık GitHub'dan indiriliyor)
-- **VS Code Otomatik Başlatma**: Extension artık server'ı otomatik olarak başlatıyor
+- **23 araç yok oldu.** Bunlardan birini çağıran bir prompt ya da skill, yerini alan aracı istemelidir:
+  [MCP Araçları Referansı](docs/api/MCP_TOOLS_REFERENCE.md#-version-history)'nın sürüm geçmişi onu adlandırır
+- **`gorev_bagimlilik_ekle` ile yapılan bir bağlantı artık diğer görevi bekletir.** Yanlış görevi bekleten bir
+  bağlantı silinip yeniden yapılmalıdır; ayrıntılar v0.18.0'ın changelog girdisinde
 
-### 🌐 Embedded Web UI (v0.16.0)
+### Önceki sürümler
 
-- **Sıfır Yapılandırma**: Modern React arayüzü Go binary'sine gömülü
-- **Anında Erişim**: http://localhost:5082 adresinde otomatik olarak hazır
-- **Tam Özellikler**: Görevler, projeler, şablonlar, alt görevler ve bağımlılıklar
-- **Dil Senkronizasyonu**: Türkçe/İngilizce değiştirici MCP server ile senkronize
-- **Ayrı Kurulum Yok**: Sadece `npx @mehmetsenol/gorev-mcp-server serve` komutuyla hazır!
-
-### 🗂️ Çoklu Workspace Desteği (v0.16.0)
-
-- **İzole Workspace'ler**: Her proje klasörü kendi görev veritabanına sahip
-- **Workspace Değiştirici**: Web UI'da workspace'ler arası sorunsuz geçiş
-- **Otomatik Tespit**: Mevcut klasördeki `.gorev/` dizinini otomatik algılar
+v0.17.0, v0.16.x ve önceki sürümler [changelog](CHANGELOG.md)'da anlatılır.
 
 ## ✨ Özellikler
 
@@ -183,7 +180,8 @@ Detaylı teknik özellikler için [Daemon Mimari Dokümantasyonu](docs/architect
 - **📅 Son tarih takibi** - Deadline yönetimi ve acil görev filtreleme
 - **🏷️ Etiketleme sistemi** - Çoklu etiket ile kategorilendirme
 - **🔄 Görev bağımlılıkları** - İlişkili görevler arası otomasyon
-- **📋 Hazır şablonlar** - Bug raporu, feature request ve daha fazlası
+- **📋 İki dilde dokuz şablon** - Alan adları Türkçe ve İngilizce aynı; bkz.
+  [Şablonlar](#-breaking-change-template-zorunluluğu)
 - **🔍 Gelişmiş filtreleme** - Durum, etiket, tarih bazlı sorgulama
 - **🌳 Alt görev hiyerarşisi** - Sınırsız derinlikte görev ağacı yapısı
 - **📊 İlerleme takibi** - Ana görevde alt görev tamamlanma yüzdesi
@@ -193,6 +191,8 @@ Detaylı teknik özellikler için [Daemon Mimari Dokümantasyonu](docs/architect
 
 ### 🤖 AI Entegrasyonu
 
+- **`gorev_ai`** - Proje başına yapılandırılan OpenRouter ya da Anannas üzerinden sohbet, öneriler, proje analizi,
+  görev ayrıştırma ve süre tahmini
 - **🔍 Gelişmiş Arama & Filtreleme** - FTS5 full-text search ve akıllı filtreleme (v0.15.0)
 - **🧠 Gelişmiş NLP İşleme** - Akıllı doğal dil anlama ve yorumlama (v0.14.0)
 - **Doğal dil işleme** - AI asistanlarla konuşarak görev yönetimi
@@ -201,9 +201,8 @@ Detaylı teknik özellikler için [Daemon Mimari Dokümantasyonu](docs/architect
 - **MCP standardı** - Tüm MCP uyumlu araçlarla uyumluluk
 - **🌐 MCP Registry** - Otomatik keşfedilebilirlik ve kolay kurulum (v0.15.24+)
 - **🌍 Uluslararası Destek** - Türkçe ve İngilizce tam dil desteği (v0.11.0+)
-- **⚡ Thread Safety** - 100% race condition free operation (v0.14.0)
 
-### 🌐 Web UI Özellikleri (YENİ! v0.16.0)
+### 🌐 Web UI Özellikleri
 
 - **Modern React Arayüzü** - TypeScript + Vite ile hızlı ve responsive
 - **Proje Bazlı Görünüm** - Proje kartları ve gerçek zamanlı istatistikler
@@ -221,7 +220,7 @@ Detaylı teknik özellikler için [Daemon Mimari Dokümantasyonu](docs/architect
 
 ### 🎨 VS Code Extension Özellikleri (Opsiyonel)
 
-- **İki Dil Desteği** - Türkçe ve İngilizce arayüz (v0.5.0+) 🌍
+- **İki Dil Desteği** - Türkçe ve İngilizce arayüz 🌍
 - **TreeView Panelleri** - Görev, proje ve şablon listeleri
 - **Görsel Arayüz** - Tıkla ve kullan deneyimi
 - **Status Bar** - Anlık durum bilgisi
@@ -355,7 +354,7 @@ Eğer `ENOENT: spawn npx` hatası alıyorsanız:
 curl -fsSL https://raw.githubusercontent.com/msenol/Gorev/main/install.sh | bash
 
 # Specific version
-curl -fsSL https://raw.githubusercontent.com/msenol/Gorev/main/install.sh | VERSION=v0.11.0 bash
+curl -fsSL https://raw.githubusercontent.com/msenol/Gorev/main/install.sh | VERSION=v0.18.0 bash
 ```
 
 > **Not**: Kurulum sonrası eğer "unable to open database file" hatası alırsanız, GOREV_ROOT environment variable'ını ayarlayın:
@@ -377,7 +376,7 @@ curl -fsSL https://raw.githubusercontent.com/msenol/Gorev/main/install.sh | VERS
 irm https://raw.githubusercontent.com/msenol/Gorev/main/install.ps1 | iex
 
 # Veya belirli versiyon için:
-$env:VERSION="v0.15.4"; irm https://raw.githubusercontent.com/msenol/Gorev/main/install.ps1 | iex
+$env:VERSION="v0.18.0"; irm https://raw.githubusercontent.com/msenol/Gorev/main/install.ps1 | iex
 ```
 
 **Manuel Kurulum:**
@@ -428,11 +427,14 @@ gorev version
 <details>
 <summary><b>🐳 Docker</b></summary>
 
+Depodaki `docker-compose.yml` sunucuyu merkezi kipte çalıştırır: veri `/data` altında, API http://localhost:5082 adresinde.
+
 ```bash
-# Docker image yakında gelecek
-# docker pull ghcr.io/msenol/gorev:latest
-# docker run -v ~/.gorev:/data ghcr.io/msenol/gorev serve
+docker-compose up -d      # Sunucuyu başlat
+docker-compose down       # Durdur
 ```
+
+Ayrıntılar: [Docker Kılavuzu](docs/docker/README.md).
 
 </details>
 
@@ -454,7 +456,6 @@ Konfigürasyon dosyası konumları:
       "command": "/path/to/gorev-mcpserver/gorev",
       "args": ["serve"],
       "env": {
-        "GOREV_DATA_DIR": "~/.gorev",
         "GOREV_LANG": "tr"
       }
     }
@@ -486,12 +487,13 @@ Konfigürasyon dosyası konumları:
 
    - Veya VS Code içinde: Extensions → "gorev" ara → Install
 
-2. **Extension Ayarları** (`settings.json`):
+2. **Extension Ayarları** (`settings.json`): varsayılan olan `auto` kipinde extension sunucuyu npm paketiyle
+   başlatır. Yerel bir binary kullanmak için:
 
    ```json
    {
+     "gorev.connectionMode": "local",
      "gorev.serverPath": "/path/to/gorev-mcpserver/gorev",
-     "gorev.autoConnect": true,
      "gorev.showStatusBar": true
    }
    ```
@@ -503,14 +505,20 @@ Konfigürasyon dosyası konumları:
 
 #### Seçenek 2: MCP Extension ile
 
-MCP extension kurduktan sonra `settings.json`:
+VS Code, çalışma alanının kökündeki `.vscode/mcp.json` dosyasını okur; sunucu `servers` altına girer:
 
 ```json
 {
-  "mcp.servers": {
+  "servers": {
     "gorev": {
-      "command": "/path/to/gorev-mcpserver/gorev",
-      "args": ["serve"]
+      "command": "npx",
+      "args": [
+        "-y",
+        "@mehmetsenol/gorev-mcp-server@latest"
+      ],
+      "env": {
+        "GOREV_LANG": "tr"
+      }
     }
   }
 }
@@ -521,17 +529,22 @@ MCP extension kurduktan sonra `settings.json`:
 <details>
 <summary><b>🌊 Windsurf</b></summary>
 
-Windsurf ayarlarında MCP sunucusu ekleyin:
+Çalışma alanının kökündeki `.windsurf/mcp.json` dosyasına ekleyin:
 
 ```json
 {
-  "mcp.servers": [
-    {
-      "name": "gorev",
-      "command": "gorev",
-      "args": ["serve"]
+  "mcpServers": {
+    "gorev": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@mehmetsenol/gorev-mcp-server@latest"
+      ],
+      "env": {
+        "GOREV_LANG": "tr"
+      }
     }
-  ]
+  }
 }
 ```
 
@@ -540,14 +553,20 @@ Windsurf ayarlarında MCP sunucusu ekleyin:
 <details>
 <summary><b>⚡ Cursor</b></summary>
 
-Cursor'da MCP entegrasyonu için:
+Çalışma alanının kökündeki `.cursor/mcp.json` dosyasına ekleyin:
 
 ```json
 {
-  "mcp.gorev": {
-    "command": "gorev serve",
-    "env": {
-      "GOREV_DATA_DIR": "~/.gorev"
+  "mcpServers": {
+    "gorev": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@mehmetsenol/gorev-mcp-server@latest"
+      ],
+      "env": {
+        "GOREV_LANG": "tr"
+      }
     }
   }
 }
@@ -557,7 +576,7 @@ Cursor'da MCP entegrasyonu için:
 
 ## 🎮 Kullanım
 
-### AI Asistan ile Örnek Komutlar (v0.14.0 Enhanced NLP)
+### AI Asistan ile Örnek Komutlar
 
 ```text
 "Yeni bir görev oluştur: API dokümantasyonu yazılacak yarın deadline ile"
@@ -565,7 +584,8 @@ Cursor'da MCP entegrasyonu için:
 "Bug etiketli açık görevleri listele"
 "Mobil App v2 projesini aktif yap"
 "Sprint planlaması için yeni proje oluştur"
-"Görev #5'i tamamlandı olarak işaretle"
+"'API dokümantasyonu yazılacak' görevini tamamlandı olarak işaretle"
+"'API dokümantasyonu yazılacak' görevini AI ile alt görevlere ayır"
 "Son oluşturduğum görev nasıl gidiyor?"
 "Frontend kategorisindeki görevleri göster"
 "Bugün deadline olan acil görevler var mı?"
@@ -590,16 +610,20 @@ gorev serve                  # Normal mod
 gorev serve --debug          # Debug modunda
 gorev serve --api-port 8080  # Farklı port
 
-# Görev işlemleri
-gorev task list              # Görevleri listele
-gorev task create            # Yeni görev oluştur
-gorev task show <id>         # Görev detayı
+# Şablonlar (varsayılan Türkçe, --lang en ile İngilizce)
+gorev template list          # Workspace'in şablonlarını listele
+gorev template aliases       # Şablonların takma adlarını listele
+gorev template show <id>     # Bir şablonun alanlarını göster
 
-# Proje işlemleri
-gorev project list           # Projeleri listele
-gorev project create         # Yeni proje oluştur
+# Görevler ve projeler, sunucunun araçları üzerinden
+gorev mcp list               # 27 aracı listele
+gorev mcp list-tasks         # Görevleri listele
+gorev mcp create-task --template=<alias> --title "..." # Şablondan görev oluştur
+gorev mcp task-detail <id>   # Görev detayı
+gorev mcp projects           # Projeleri listele
 
 # Diğer
+gorev ide status             # Kurulu IDE'lerin hangisinde extension var
 gorev version                # Versiyon bilgisi
 gorev help                   # Yardım
 ```
@@ -640,10 +664,8 @@ Detaylı dokümantasyon için [docs/](docs/) klasörüne bakın:
 
 ### AI Assistant Documentation
 
-- 🤖 [CLAUDE.md](CLAUDE.md) - Turkish AI assistant guidance
-- 🌍 [AGENTS.md](AGENTS.md) - English AI assistant guidance
-- 📋 [MCP Tools Reference](docs/api/MCP_TOOLS_REFERENCE.md) - Detailed MCP tool documentation
-- 📚 [Development History](docs/development/TASKS.md) - Complete project history
+- 🌍 [AGENTS.md](AGENTS.md) - AI kodlama ajanları için kılavuz
+- 🤖 [CLAUDE.md](CLAUDE.md) - Claude Code ve diğer MCP uyumlu editörler için kılavuz
 
 ## 🏗 Mimari
 
@@ -700,7 +722,7 @@ gorev/
 # Bağımlılıkları indir
 make deps
 
-# Test çalıştır (84.6% overall coverage)
+# Sunucunun ve extension'ın testlerini çalıştır
 make test
 
 # Coverage raporu
@@ -724,23 +746,22 @@ make docker-build
 4. Branch'inizi push'layın (`git push origin feature/amazing-feature`)
 5. Pull Request açın
 
-Detaylı bilgi için [Geliştirici Rehberi](docs/development/contributing.md)'ne bakın.
+Detaylı bilgi için [Katkı Kılavuzu](CONTRIBUTING.md)'na bakın.
 
 ## 📊 Proje Durumu
 
-- **Versiyon**: v0.16.2 🚀
-- **Test Coverage**: %75+ (Comprehensive test coverage with ongoing improvements)
+- **Versiyon**: v0.18.0 🚀
+- **Test Coverage**: Sunucunun deyimlerinin %70,7'i (`make test-coverage`)
 - **Go Version**: 1.23+
 - **MCP SDK**: mark3labs/mcp-go v0.6.0
 - **Database**: SQLite (embedded)
 - **Security**: Production-ready audit compliant
-- **Thread Safety**: 100% race condition free
+- **Thread Safety**: Sunucunun tamamı CI'da race detector altında çalışır
 
 ## 🤝 Topluluk
 
 - 📦 [GitHub Releases](https://github.com/msenol/gorev/releases)
 - 🐛 [Issue Tracker](https://github.com/msenol/gorev/issues)
-- 💬 [Discussions](https://github.com/msenol/gorev/discussions)
 - 📖 [Wiki](https://github.com/msenol/gorev/wiki)
 
 ## ⚠️ BREAKING CHANGE: Template Zorunluluğu
@@ -761,23 +782,22 @@ gorev_olustur baslik="Bug fix" aciklama="..." oncelik="yuksek"
 # 1. Önce template listesini görün
 template_listele
 
-# 2. Template kullanarak görev oluşturun
-templateden_gorev_olustur template_id='bug_report_v2' degerler={
-  'baslik': 'Login bug',
-  'aciklama': 'Kullanıcı giriş yapamıyor',
-  'modul': 'auth',
-  'severity': 'high',
-  ...
+# 2. Template kullanarak görev oluşturun; alan adları iki dilde de aynıdır
+templateden_gorev_olustur template_id='feature' values={
+  'title': 'Karanlık mod',
+  'description': 'Arayüz için karanlık bir tema',
+  'purpose': 'Gece çalışırken gözü yormamak',
+  'users': 'Tüm kullanıcılar',
+  'criteria': 'Sistem ayarını izler',
+  'priority': 'orta'
 }
 ```
 
-#### 🆕 Yeni Template'ler
+#### 🆕 Template'ler
 
-- **bug_report_v2** - Gelişmiş bug raporu (severity, steps, environment)
-- **spike_research** - Time-boxed araştırma görevleri
-- **performance_issue** - Performans sorunları (metrics, targets)
-- **security_fix** - Güvenlik düzeltmeleri (CVSS, components)
-- **refactoring** - Kod iyileştirme (code smell, strategy)
+Dahili şablonlar dokuz takma ada yanıt verir: `bug`, `bug2`, `debt`, `feature`, `performance`, `refactor`,
+`research`, `security` ve `spike`. Her biri Türkçe ve İngilizce vardır; `template_listele` onları sunucunun dilinde
+listeler.
 
 #### 🎯 Neden Template Zorunlu
 

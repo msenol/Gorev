@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   were Turkish in the English manifest, and five keys named settings which do not exist. The description of the
   Marketplace counts 27 tools, not 48. The package of the extension leaves the folder of the Playwright runs out
 
+- Both readmes and the page of the npm package present v0.18.0: the AI integration, the 27 tools and the nine
+  templates of two languages. Three of them sent the user to `gorev task create` or `gorev project list`, and no page
+  links to Discussions or to the wiki, which hold nothing
+
 ## [v0.18.0] - 2026-12-20
 
 A client which upgrades from v0.16.3 reads the section of v0.17.0 too: the tools of the MCP
