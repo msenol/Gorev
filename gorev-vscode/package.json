@@ -128,31 +128,32 @@
             "remote"
           ],
           "enumDescriptions": [
-            "Automatically detect and start daemon",
-            "Use local gorev binary",
-            "Use Docker container",
-            "Connect to remote server"
-          ]
+            "%connectionMode.auto%",
+            "%connectionMode.local%",
+            "%connectionMode.docker%",
+            "%connectionMode.remote%"
+          ],
+          "description": "%config.connectionMode%"
         },
         "gorev.serverPath": {
           "type": "string",
           "default": "",
-          "description": "Path to gorev binary (for local mode)"
+          "description": "%config.serverPath%"
         },
         "gorev.dockerComposeFile": {
           "type": "string",
           "default": "./docker-compose.yml",
-          "description": "Path to docker-compose file (for docker mode)"
+          "description": "%config.dockerComposeFile%"
         },
         "gorev.serverUrl": {
           "type": "string",
           "default": "",
-          "description": "Full server URL (e.g., http://localhost:5082). Overrides apiHost and apiPort when set."
+          "description": "%config.serverUrl%"
         },
         "gorev.workspaceId": {
           "type": "string",
           "default": "",
-          "description": "Workspace ID for task isolation. Auto-generated on first connection and saved here. Only set manually to share tasks across machines."
+          "description": "%config.workspaceId%"
         },
         "gorev.showStatusBar": {
           "type": "boolean",
@@ -178,12 +179,12 @@
             "dueDate"
           ],
           "enumDescriptions": [
-            "No grouping - show all tasks in a flat list",
-            "Group by status (Pending, In Progress, Completed)",
-            "Group by priority (High, Medium, Low)",
-            "Group by project",
-            "Group by tags",
-            "Group by due date (Overdue, Today, This Week, Later)"
+            "%grouping.none%",
+            "%grouping.status%",
+            "%grouping.priority%",
+            "%grouping.project%",
+            "%grouping.tag%",
+            "%grouping.dueDate%"
           ],
           "description": "%config.treeView.grouping%"
         },
@@ -198,93 +199,93 @@
             "status"
           ],
           "enumDescriptions": [
-            "Sort by task title",
-            "Sort by priority",
-            "Sort by due date",
-            "Sort by creation date",
-            "Sort by status"
+            "%sorting.title%",
+            "%sorting.priority%",
+            "%sorting.dueDate%",
+            "%sorting.createdDate%",
+            "%sorting.status%"
           ],
-          "description": "How to sort tasks within groups"
+          "description": "%config.treeView.sorting%"
         },
         "gorev.treeView.sortAscending": {
           "type": "boolean",
           "default": false,
-          "description": "Sort tasks in ascending order"
+          "description": "%config.treeView.sortAscending%"
         },
         "gorev.treeView.showCompleted": {
           "type": "boolean",
           "default": true,
-          "description": "Show completed tasks in the tree view"
+          "description": "%config.treeView.showCompleted%"
         },
         "gorev.treeView.showEmptyGroups": {
           "type": "boolean",
           "default": false,
-          "description": "Show empty groups in the tree view"
+          "description": "%config.treeView.showEmptyGroups%"
         },
         "gorev.treeView.showAllProjects": {
           "type": "boolean",
           "default": true,
-          "description": "Show tasks from all projects by default (true) or only from active project (false)"
+          "description": "%config.treeView.showAllProjects%"
         },
         "gorev.dragDrop.allowTaskMove": {
           "type": "boolean",
           "default": true,
-          "description": "Allow moving tasks via drag and drop"
+          "description": "%config.dragDrop.allowTaskMove%"
         },
         "gorev.dragDrop.allowStatusChange": {
           "type": "boolean",
           "default": true,
-          "description": "Allow changing task status via drag and drop"
+          "description": "%config.dragDrop.allowStatusChange%"
         },
         "gorev.dragDrop.allowPriorityChange": {
           "type": "boolean",
           "default": true,
-          "description": "Allow changing task priority via drag and drop"
+          "description": "%config.dragDrop.allowPriorityChange%"
         },
         "gorev.dragDrop.allowProjectMove": {
           "type": "boolean",
           "default": true,
-          "description": "Allow moving tasks between projects via drag and drop"
+          "description": "%config.dragDrop.allowProjectMove%"
         },
         "gorev.dragDrop.allowDependencyCreate": {
           "type": "boolean",
           "default": true,
-          "description": "Allow creating task dependencies via drag and drop"
+          "description": "%config.dragDrop.allowDependencyCreate%"
         },
         "gorev.dragDrop.allowParentChange": {
           "type": "boolean",
           "default": true,
-          "description": "Allow changing task parent via drag and drop"
+          "description": "%config.dragDrop.allowParentChange%"
         },
         "gorev.dragDrop.showDropIndicator": {
           "type": "boolean",
           "default": true,
-          "description": "Show visual indicators when dragging over drop zones"
+          "description": "%config.dragDrop.showDropIndicator%"
         },
         "gorev.treeView.visuals.showProgressBars": {
           "type": "boolean",
           "default": true,
-          "description": "Show progress bars for parent tasks with subtasks"
+          "description": "%config.treeView.visuals.showProgressBars%"
         },
         "gorev.treeView.visuals.showPriorityBadges": {
           "type": "boolean",
           "default": true,
-          "description": "Show priority badges (🔥⚡ℹ️) on tasks"
+          "description": "%config.treeView.visuals.showPriorityBadges%"
         },
         "gorev.treeView.visuals.showDueDateIndicators": {
           "type": "boolean",
           "default": true,
-          "description": "Show due date indicators with smart formatting"
+          "description": "%config.treeView.visuals.showDueDateIndicators%"
         },
         "gorev.treeView.visuals.showDependencyBadges": {
           "type": "boolean",
           "default": true,
-          "description": "Show dependency badges (🔒🔓🔗) on tasks"
+          "description": "%config.treeView.visuals.showDependencyBadges%"
         },
         "gorev.treeView.visuals.showTagPills": {
           "type": "boolean",
           "default": true,
-          "description": "Show tags as colored pill badges"
+          "description": "%config.treeView.visuals.showTagPills%"
         },
         "gorev.treeView.visuals.progressBarStyle": {
           "type": "string",
@@ -295,11 +296,11 @@
             "both"
           ],
           "enumDescriptions": [
-            "Show progress as block characters (█░)",
-            "Show progress as percentage only",
-            "Show both blocks and percentage"
+            "%progressBarStyle.blocks%",
+            "%progressBarStyle.percentage%",
+            "%progressBarStyle.both%"
           ],
-          "description": "Style for progress indicators"
+          "description": "%config.treeView.visuals.progressBarStyle%"
         },
         "gorev.treeView.visuals.dueDateFormat": {
           "type": "string",
@@ -310,35 +311,35 @@
             "absolute"
           ],
           "enumDescriptions": [
-            "Smart formatting (Today, Tomorrow, 3d, etc.)",
-            "Always relative (3 days left, 2 days overdue)",
-            "Always absolute date (15 Jan)"
+            "%dueDateFormat.smart%",
+            "%dueDateFormat.relative%",
+            "%dueDateFormat.absolute%"
           ],
-          "description": "How to format due dates in task descriptions"
+          "description": "%config.treeView.visuals.dueDateFormat%"
         },
         "gorev.treeView.visuals.maxTagsToShow": {
           "type": "number",
           "default": 3,
           "minimum": 0,
           "maximum": 10,
-          "description": "Maximum number of tags to show in task description (0 = hide tags)"
+          "description": "%config.treeView.visuals.maxTagsToShow%"
         },
         "gorev.dragDrop.animateOnDrop": {
           "type": "boolean",
           "default": true,
-          "description": "Show success animation after dropping"
+          "description": "%config.dragDrop.animateOnDrop%"
         },
         "gorev.pagination.pageSize": {
           "type": "number",
           "default": 100,
           "minimum": 10,
           "maximum": 500,
-          "description": "Number of tasks to load per page (to prevent token limit errors)"
+          "description": "%config.pagination.pageSize%"
         },
         "gorev.filterProfiles": {
           "type": "object",
           "default": {},
-          "description": "Saved filter profiles",
+          "description": "%config.filterProfiles%",
           "patternProperties": {
             ".*": {
               "type": "object",
@@ -383,62 +384,62 @@
         "gorev.debug.useWrapper": {
           "type": "boolean",
           "default": false,
-          "description": "Use debug wrapper to log MCP communication"
+          "description": "%config.debug.useWrapper%"
         },
         "gorev.debug.logPath": {
           "type": "string",
           "default": "/tmp/gorev-debug",
-          "description": "Path to debug log directory"
+          "description": "%config.debug.logPath%"
         },
         "gorev.debug.serverTimeout": {
           "type": "number",
           "default": 30000,
           "minimum": 5000,
           "maximum": 120000,
-          "description": "Server response timeout in milliseconds"
+          "description": "%config.debug.serverTimeout%"
         },
         "gorev.refreshManager.debounceDelayLow": {
           "type": "number",
           "default": 2000,
           "minimum": 500,
           "maximum": 10000,
-          "description": "Debounce delay for low priority refreshes (ms)"
+          "description": "%config.refreshManager.debounceDelayLow%"
         },
         "gorev.refreshManager.debounceDelayNormal": {
           "type": "number",
           "default": 500,
           "minimum": 100,
           "maximum": 2000,
-          "description": "Debounce delay for normal priority refreshes (ms)"
+          "description": "%config.refreshManager.debounceDelayNormal%"
         },
         "gorev.refreshManager.debounceDelayHigh": {
           "type": "number",
           "default": 100,
           "minimum": 50,
           "maximum": 500,
-          "description": "Debounce delay for high priority refreshes (ms)"
+          "description": "%config.refreshManager.debounceDelayHigh%"
         },
         "gorev.refreshManager.maxBatchSize": {
           "type": "number",
           "default": 10,
           "minimum": 1,
           "maximum": 50,
-          "description": "Maximum refresh requests to process in one batch"
+          "description": "%config.refreshManager.maxBatchSize%"
         },
         "gorev.refreshManager.enableBatching": {
           "type": "boolean",
           "default": true,
-          "description": "Enable batching of refresh requests for better performance"
+          "description": "%config.refreshManager.enableBatching%"
         },
         "gorev.refreshManager.enableDeduplication": {
           "type": "boolean",
           "default": true,
-          "description": "Enable deduplication of similar refresh requests"
+          "description": "%config.refreshManager.enableDeduplication%"
         },
         "gorev.performance.enableMonitoring": {
           "type": "boolean",
           "default": true,
-          "description": "Time the operations of the extension in the log and warn about the ones that take longer than a second"
+          "description": "%config.performance.enableMonitoring%"
         }
       }
     },
@@ -484,271 +485,271 @@
       },
       {
         "command": "gorev.deleteTask",
-        "title": "Delete Task",
+        "title": "%command.deleteTask%",
         "category": "Gorev",
         "icon": "$(trash)"
       },
       {
         "command": "gorev.createSubtask",
-        "title": "Create Subtask",
+        "title": "%command.createSubtask%",
         "category": "Gorev",
         "icon": "$(add)"
       },
       {
         "command": "gorev.changeParent",
-        "title": "Change Parent Task",
+        "title": "%command.changeParent%",
         "category": "Gorev",
         "icon": "$(move)"
       },
       {
         "command": "gorev.removeParent",
-        "title": "Remove Parent (Make Root Task)",
+        "title": "%command.removeParent%",
         "category": "Gorev",
         "icon": "$(ungroup-by-ref-type)"
       },
       {
         "command": "gorev.addDependency",
-        "title": "Add Dependency",
+        "title": "%command.addDependency%",
         "category": "Gorev",
         "icon": "$(link)"
       },
       {
         "command": "gorev.quickCreateTask",
-        "title": "Quick Create Task",
+        "title": "%command.quickCreateTask%",
         "category": "Gorev"
       },
       {
         "command": "gorev.showSummary",
-        "title": "Show Summary",
+        "title": "%command.showSummary%",
         "category": "Gorev",
         "icon": "$(graph)"
       },
       {
         "command": "gorev.connect",
-        "title": "Connect to Server",
+        "title": "%command.connect%",
         "category": "Gorev",
         "icon": "$(plug)"
       },
       {
         "command": "gorev.disconnect",
-        "title": "Disconnect from Server",
+        "title": "%command.disconnect%",
         "category": "Gorev",
         "icon": "$(debug-disconnect)"
       },
       {
         "command": "gorev.selectTask",
-        "title": "Select Task",
+        "title": "%command.selectTask%",
         "category": "Gorev"
       },
       {
         "command": "gorev.setGrouping",
-        "title": "Change Grouping",
+        "title": "%command.setGrouping%",
         "category": "Gorev",
         "icon": "$(group-by-ref-type)"
       },
       {
         "command": "gorev.setSorting",
-        "title": "Change Sorting",
+        "title": "%command.setSorting%",
         "category": "Gorev",
         "icon": "$(sort-precedence)"
       },
       {
         "command": "gorev.filterTasks",
-        "title": "Filter Tasks",
+        "title": "%command.filterTasks%",
         "category": "Gorev",
         "icon": "$(filter)"
       },
       {
         "command": "gorev.clearFilter",
-        "title": "Clear Filter",
+        "title": "%command.clearFilter%",
         "category": "Gorev",
         "icon": "$(clear-all)"
       },
       {
         "command": "gorev.toggleShowCompleted",
-        "title": "Toggle Show Completed",
+        "title": "%command.toggleShowCompleted%",
         "category": "Gorev",
         "icon": "$(eye)"
       },
       {
         "command": "gorev.selectAll",
-        "title": "Select All Tasks",
+        "title": "%command.selectAll%",
         "category": "Gorev"
       },
       {
         "command": "gorev.deselectAll",
-        "title": "Deselect All Tasks",
+        "title": "%command.deselectAll%",
         "category": "Gorev"
       },
       {
         "command": "gorev.bulkUpdateStatus",
-        "title": "Bulk Update Status",
+        "title": "%command.bulkUpdateStatus%",
         "category": "Gorev"
       },
       {
         "command": "gorev.bulkDelete",
-        "title": "Bulk Delete Tasks",
+        "title": "%command.bulkDelete%",
         "category": "Gorev"
       },
       {
         "command": "gorev.editTaskTitle",
-        "title": "Edit Task Title",
+        "title": "%command.editTaskTitle%",
         "category": "Gorev"
       },
       {
         "command": "gorev.quickStatusChange",
-        "title": "Quick Status Change",
+        "title": "%command.quickStatusChange%",
         "category": "Gorev"
       },
       {
         "command": "gorev.quickPriorityChange",
-        "title": "Quick Priority Change",
+        "title": "%command.quickPriorityChange%",
         "category": "Gorev"
       },
       {
         "command": "gorev.quickDateChange",
-        "title": "Quick Date Change",
+        "title": "%command.quickDateChange%",
         "category": "Gorev"
       },
       {
         "command": "gorev.detailedEdit",
-        "title": "Edit Task Details",
+        "title": "%command.detailedEdit%",
         "category": "Gorev",
         "icon": "$(edit)"
       },
       {
         "command": "gorev.debug.seedTestData",
-        "title": "Seed Test Data",
+        "title": "%command.debug.seedTestData%",
         "category": "Gorev Debug",
         "icon": "$(beaker)"
       },
       {
         "command": "gorev.debug.clearTestData",
-        "title": "Clear Test Data",
+        "title": "%command.debug.clearTestData%",
         "category": "Gorev Debug",
         "icon": "$(trash)"
       },
       {
         "command": "gorev.toggleDebugMode",
-        "title": "Toggle Debug Mode",
+        "title": "%command.toggleDebugMode%",
         "category": "Gorev Debug",
         "icon": "$(debug)"
       },
       {
         "command": "gorev.showDebugLogs",
-        "title": "Show Debug Logs",
+        "title": "%command.showDebugLogs%",
         "category": "Gorev Debug",
         "icon": "$(output)"
       },
       {
         "command": "gorev.clearDebugLogs",
-        "title": "Clear Debug Logs",
+        "title": "%command.clearDebugLogs%",
         "category": "Gorev Debug",
         "icon": "$(clear-all)"
       },
       {
         "command": "gorev.testConnection",
-        "title": "Test MCP Connection",
+        "title": "%command.testConnection%",
         "category": "Gorev Debug",
         "icon": "$(testing-run-icon)"
       },
       {
         "command": "gorev.showSearchInput",
-        "title": "Search Tasks",
+        "title": "%command.showSearchInput%",
         "category": "Gorev",
         "icon": "$(search)"
       },
       {
         "command": "gorev.showFilterMenu",
-        "title": "Show Filter Menu",
+        "title": "%command.showFilterMenu%",
         "category": "Gorev",
         "icon": "$(filter)"
       },
       {
         "command": "gorev.showFilterProfiles",
-        "title": "Show Filter Profiles",
+        "title": "%command.showFilterProfiles%",
         "category": "Gorev",
         "icon": "$(bookmark)"
       },
       {
         "command": "gorev.clearAllFilters",
-        "title": "Tüm Filtreleri Temizle",
+        "title": "%command.clearAllFilters%",
         "category": "Gorev",
         "icon": "$(clear-all)"
       },
       {
         "command": "gorev.toggleAllProjects",
-        "title": "Tüm Projeler / Aktif Proje Arasında Geçiş",
+        "title": "%command.toggleAllProjects%",
         "category": "Gorev",
         "icon": "$(globe)"
       },
       {
         "command": "gorev.filterOverdue",
-        "title": "Show Overdue Tasks",
+        "title": "%command.filterOverdue%",
         "category": "Gorev Filter"
       },
       {
         "command": "gorev.filterDueToday",
-        "title": "Show Tasks Due Today",
+        "title": "%command.filterDueToday%",
         "category": "Gorev Filter"
       },
       {
         "command": "gorev.filterDueThisWeek",
-        "title": "Show Tasks Due This Week",
+        "title": "%command.filterDueThisWeek%",
         "category": "Gorev Filter"
       },
       {
         "command": "gorev.filterHighPriority",
-        "title": "Show High Priority Tasks",
+        "title": "%command.filterHighPriority%",
         "category": "Gorev Filter"
       },
       {
         "command": "gorev.filterActiveProject",
-        "title": "Show Active Project Tasks",
+        "title": "%command.filterActiveProject%",
         "category": "Gorev Filter"
       },
       {
         "command": "gorev.filterByTag",
-        "title": "Filter by Tag",
+        "title": "%command.filterByTag%",
         "category": "Gorev Filter"
       },
       {
         "command": "gorev.openTemplateWizard",
-        "title": "Open Template Wizard",
+        "title": "%command.openTemplateWizard%",
         "category": "Gorev",
         "icon": "$(wand)"
       },
       {
         "command": "gorev.createFromTemplate",
-        "title": "Create Task from Template",
+        "title": "%command.createFromTemplate%",
         "category": "Gorev",
         "icon": "$(file-code)"
       },
       {
         "command": "gorev.quickCreateFromTemplate",
-        "title": "Quick Create from Template",
+        "title": "%command.quickCreateFromTemplate%",
         "category": "Gorev"
       },
       {
         "command": "gorev.refreshTemplates",
-        "title": "Refresh Templates",
+        "title": "%command.refreshTemplates%",
         "category": "Gorev",
         "icon": "$(refresh)"
       },
       {
         "command": "gorev.initDefaultTemplates",
-        "title": "Initialize Default Templates",
+        "title": "%command.initDefaultTemplates%",
         "category": "Gorev",
         "icon": "$(cloud-download)"
       },
       {
         "command": "gorev.showTemplateDetails",
-        "title": "Show Template Details",
+        "title": "%command.showTemplateDetails%",
         "category": "Gorev"
       },
       {
         "command": "gorev.exportTemplate",
-        "title": "Export Template",
+        "title": "%command.exportTemplate%",
         "category": "Gorev",
         "icon": "$(export)"
       },
@@ -778,32 +779,32 @@
       },
       {
         "command": "gorev.ai.showPanel",
-        "title": "Show AI Panel",
+        "title": "%command.ai.showPanel%",
         "category": "Gorev AI"
       },
       {
         "command": "gorev.ai.togglePanel",
-        "title": "Toggle AI Panel",
+        "title": "%command.ai.togglePanel%",
         "category": "Gorev AI"
       },
       {
         "command": "gorev.ai.configure",
-        "title": "Configure AI",
+        "title": "%command.ai.configure%",
         "category": "Gorev AI"
       },
       {
         "command": "gorev.ai.chat",
-        "title": "AI Chat",
+        "title": "%command.ai.chat%",
         "category": "Gorev AI"
       },
       {
         "command": "gorev.ai.analyzeProject",
-        "title": "Analyze Project with AI",
+        "title": "%command.ai.analyzeProject%",
         "category": "Gorev AI"
       },
       {
         "command": "gorev.ai.estimateTask",
-        "title": "Estimate Task Time",
+        "title": "%command.ai.estimateTask%",
         "category": "Gorev AI"
       },
       {

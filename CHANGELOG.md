@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   account, are no longer needed: revoke the token and delete the secret once a tag has published
   through the trusted publisher
 
+- The manifest of the VS Code extension names the keys of its language files. The Turkish text of 44 command titles
+  and 26 setting descriptions existed and never showed, because the manifest held the English text itself; two titles
+  were Turkish in the English manifest, and five keys named settings which do not exist. The description of the
+  Marketplace counts 27 tools, not 48. The package of the extension leaves the folder of the Playwright runs out
+
 ## [v0.18.0] - 2026-12-20
 
 A client which upgrades from v0.16.3 reads the section of v0.17.0 too: the tools of the MCP
