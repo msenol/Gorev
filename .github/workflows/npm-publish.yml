@@ -255,12 +255,12 @@ jobs:
           ./mcp-publisher publish --skip-existing
           echo "io.github.msenol/gorev is at https://registry.modelcontextprotocol.io/servers/io.github.msenol.gorev"
 
-  # Clean up artifacts
+  # A failed run keeps its binaries, so that its failed jobs can be run again
   cleanup:
     name: 🧹 Cleanup
     runs-on: ubuntu-latest
-    needs: [publish-npm]
-    if: always() && github.event_name == 'push'
+    needs: [publish-npm, publish-mcp-registry]
+    if: github.event_name == 'push'
     permissions:
       actions: write
 
