@@ -30,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which its manifest does not have; every command and every setting is read from the manifest and from its language
   files
 
+- The website shows the commands of v0.18.0 in its terminal, and its cards name the AI integration, the two languages
+  and the extension, the Web UI and the REST API
+
 ## [v0.18.0] - 2026-12-20
 
 A client which upgrades from v0.16.3 reads the section of v0.17.0 too: the tools of the MCP
