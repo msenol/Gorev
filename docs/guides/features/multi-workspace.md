@@ -1,867 +1,546 @@
 # Multi-Workspace Support
 
-**Version**: v0.16.0
-**Last Updated**: October 5, 2025
-**Feature Status**: Production Ready ✅
+> **Version**: This documentation is valid for v0.18.0
+> **Last Updated**: December 23, 2026
 
----
+Gorev keeps its tasks in SQLite. One installation can serve several projects as **workspaces**: in local mode each
+project has its own `.gorev/gorev.db`, while in centralized mode all workspaces share one database and rows carry a
+`workspace_id`. There is no global registry file for workspaces: a running daemon keeps the workspaces its clients
+register in memory until it stops.
 
-## Overview
+## How a workspace database is found
 
-Gorev v0.16.0 introduces **multi-workspace support**, allowing you to manage separate task databases for different
-projects. Each workspace is completely isolated with its own `.gorev/gorev.db` SQLite database, enabling
-context-specific task management.
-
-### Key Benefits
-
-- ✅ **Workspace Isolation**: Each project has independent task database
-- ✅ **Automatic Detection**: Gorev finds `.gorev/` directory in current folder
-- ✅ **SHA256 Workspace IDs**: Secure, unique identification based on workspace path
-- ✅ **Web UI Switcher**: Seamlessly switch between workspaces in browser
-- ✅ **VS Code Integration**: Extension auto-registers workspace on activation
-- ✅ **Context Propagation**: HTTP headers carry workspace context to all APIs
-
----
-
-## Concepts
-
-### Workspace
-
-A **workspace** is a project directory containing:
-
-- `.gorev/` directory (created by `gorev init`)
-- `gorev.db` SQLite database file
-- Optional MCP configuration (`.kilocode/mcp.json`, `.cursor/mcp.json`, etc.)
-
-**Example**:
-
-```text
-/projects/my-app/
-├── .gorev/
-│   └── gorev.db        # Workspace-specific database
-├── .kilocode/
-│   └── mcp.json        # Optional MCP config
-├── src/
-└── package.json
-```
-
-### Workspace ID
-
-Each workspace is identified by a **SHA256 hash** of its absolute path:
-
-```text
-Workspace Path:  /home/user/projects/my-app
-SHA256 Hash:     4a5d7c9b8f3e2a1d6c4b3a9f8e7d6c5b4a3d2c1b9f8e7d6c5b4a3d2c1b9f8e7d6
-Workspace ID:    4a5d7c9b (first 8 characters used for display)
-```
-
-**Benefits**:
-
-- Deterministic (same path → same ID)
-- Collision-resistant
-- Platform-independent
-- No manual configuration needed
-
-### Workspace Registration
-
-Workspaces must be **registered** before use. Registration stores metadata in a separate `workspace_registry.db`:
-
-| Field | Description |
-|-------|-------------|
-| `workspace_id` | SHA256 hash (first 8 chars) |
-| `name` | Human-readable name (from directory) |
-| `path` | Absolute path to workspace |
-| `db_path` | Full path to `.gorev/gorev.db` |
-| `registered_at` | Registration timestamp |
-| `last_accessed` | Last access timestamp |
-
-**Registration Methods**:
-
-1. Automatic: VS Code extension registers on activation
-2. Manual: Web UI detects and registers on first access
-3. CLI: `gorev init` creates and registers workspace
-
----
-
-## Usage
-
-### CLI Workflow
-
-#### 1. Initialize Workspace
-
-Navigate to your project directory and initialize:
+A workspace is a project directory whose tasks live in `.gorev/gorev.db` (SQLite also creates `gorev.db-wal` and
+`gorev.db-shm` while the file is open). Initialize the project first:
 
 ```bash
-cd /path/to/your/project
+cd /path/to/app-a
 gorev init
 ```
 
-**Output**:
+The command writes its result to standard output (the v0.18.0 build also writes migration `DEBUG` lines to standard
+error):
 
 ```text
-✓ Created workspace directory: /path/to/your/project/.gorev
-✓ Initialized database: gorev.db
-✓ Workspace registered: my-project (ID: 4a5d7c9b)
+Database initialized successfully: /path/to/app-a/.gorev/gorev.db
 ```
 
-#### 2. Verify Registration
-
-List all registered workspaces:
-
-```bash
-gorev workspace list
-```
-
-**Output**:
+The database is created with the schema and the built-in templates. A second `gorev init` fails:
 
 ```text
-Registered Workspaces:
-  1. my-project (ID: 4a5d7c9b)
-     Path: /path/to/your/project
-     Tasks: 15 total (8 pending, 5 in progress, 2 completed)
-     Last Accessed: 2025-10-05 10:30:00
-
-  2. other-project (ID: 7f3a8c2d)
-     Path: /path/to/other/project
-     Tasks: 23 total (10 pending, 10 in progress, 3 completed)
-     Last Accessed: 2025-10-04 15:20:00
+Error: database already exists: /path/to/app-a/.gorev/gorev.db
 ```
 
-#### 3. Switch Workspace
-
-Change current working directory to switch workspace context:
-
-```bash
-cd /path/to/other/project
-gorev mcp list-tasks  # Lists tasks from other-project's database
-```
-
-Gorev automatically detects the nearest `.gorev/` directory by walking up the directory tree.
-
-### VS Code Extension Workflow
-
-#### 1. Open Project
-
-Open workspace in VS Code:
-
-```bash
-code /path/to/your/project
-```
-
-#### 2. Automatic Registration
-
-The Gorev VS Code extension automatically:
-
-- Detects workspace root
-- Runs `gorev init` if `.gorev/` doesn't exist
-- Registers workspace with metadata
-
-**Status Bar** shows:
+`gorev init --global` creates `~/.gorev/gorev.db` instead:
 
 ```text
-Gorev: my-project (15 tasks)
+Database initialized successfully: /home/user/.gorev/gorev.db
 ```
 
-#### 3. Workspace-Specific Views
+With `GOREV_DB_PATH` set, both `gorev init` and `gorev init --global` initialize that path instead of `.gorev/` or
+the home directory; a relative path is resolved against the current directory. `gorev init` also refuses a path
+whose database already exists.
 
-All TreeView panels (Tasks, Projects, Templates) filter to current workspace:
+### Resolution order
 
-- Tasks panel shows only tasks from current workspace database
-- Projects panel shows projects from current workspace
-- Creating tasks automatically uses current workspace
+The commands that open a database themselves (`gorev serve`, `gorev mcp ...`, `gorev template ...`) resolve the
+path in this order (`gorev-mcpserver/cmd/gorev/main.go`, `getDatabasePath`):
 
-#### 4. Multi-Workspace Setup
+1. `GOREV_DB_PATH`, if set. A relative path is joined to the current working directory, and the parent directory is
+   created if it does not exist.
+2. `.gorev/gorev.db` in the current working directory, then in its first, second and third parent directory (the
+   first existing file wins). A directory four or more levels below the project root does not find it.
+3. `~/.gorev/gorev.db`, if it exists.
+4. An existing `gorev.db` next to the executable (or its parent directories, or a nearby `gorev-mcpserver`
+   directory) or under `GOREV_ROOT`. If none exists, a new database is created under `GOREV_ROOT`, in a
+   source-tree root that contains `internal/veri/migrations`, or finally as `gorev.db` in the current working
+   directory.
 
-Open multiple workspace folders in VS Code:
+`gorev mcp --debug list-tasks` prints the file chosen to standard error:
 
 ```text
-File → Add Folder to Workspace
+Debug: Using database: /path/to/app-a/.gorev/gorev.db
 ```
 
-Extension handles each workspace independently with separate database connections.
-
-### Web UI Workflow
-
-#### 1. Start Server
-
-```bash
-gorev serve --api-port 5082
-```
-
-#### 2. Open Web UI
-
-Navigate to http://localhost:5082
-
-#### 3. Workspace Switcher
-
-**Top-right corner** shows workspace dropdown:
+The parent search stops after three levels. Run from `app-a/a/b/c`, the workspace database is found; run from
+`app-a/a/b/c/d`, the command opens `~/.gorev/gorev.db` instead:
 
 ```text
-┌────────────────────────────┐
-│  my-project (15 tasks)   ▼ │
-├────────────────────────────┤
-│ ✓ my-project (15 tasks)    │
-│   other-project (23 tasks) │
-│   research (7 tasks)       │
-└────────────────────────────┘
+$ cd /path/to/app-a/a/b/c && gorev mcp --debug list-tasks 2>&1 | grep "Using database"
+Debug: Using database: /path/to/app-a/.gorev/gorev.db
+$ cd /path/to/app-a/a/b/c/d && gorev mcp --debug list-tasks 2>&1 | grep "Using database"
+Debug: Using database: /home/user/.gorev/gorev.db
 ```
 
-Click to switch. UI automatically:
+`--db-path` selects the centralized database for `gorev daemon`. In v0.18.0 `gorev serve --db-path ...` has no
+effect: `serve` still resolves the file by the order above and logs it. From a start-up log:
 
-- Invalidates all React Query caches
-- Refetches tasks/projects from selected workspace
-- Updates HTTP headers (`X-Workspace-Id`, `X-Workspace-Path`, `X-Workspace-Name`)
-- Saves preference to localStorage
+```text
+$ gorev serve --mode centralized --db-path /tmp/central.db
+🚀 Starting Gorev Server (mode: centralized)...
+Using database: /path/to/app-a/.gorev/gorev.db
+```
 
----
+The `/tmp/central.db` file is not created.
 
-## Configuration
+## Local and centralized modes
 
-### Environment Variables
+`gorev daemon` and `gorev serve` take `--mode local|centralized`; `GOREV_MODE` sets the default when the flag is
+omitted. Local is the default.
 
-| Variable | Description | Default | Example |
-|----------|-------------|---------|---------|
-| `GOREV_DB_PATH` | Override database path | Auto-detected | `/custom/path/.gorev/gorev.db` |
-| `GOREV_WORKSPACE_NAME` | Override workspace name | Directory name | `My Project` |
+### Local mode
 
-**Example**:
+Each workspace keeps its own database, `<project>/.gorev/gorev.db`. The daemon opens or creates that file when a
+client registers a workspace path; `gorev serve` opens the file found by the resolution order above. No row is
+filtered by workspace ID: the database file itself separates projects.
+
+In the daemon a workspace ID is the SHA-256 of the absolute workspace path; the first 8 bytes (16 hexadecimal
+characters) are used. The workspace name is the last path element unless the client sends a name.
+
+### Centralized mode
+
+All workspaces share one database file. For `gorev daemon` that is `--db-path`, else `GOREV_DB_PATH`, else
+`/data/gorev.db`. For `gorev serve --mode centralized` it is the file resolved by the rules above (`--db-path` is
+ignored there), and `GOREV_WORKSPACE_ID` names the workspace the server reads and writes, defaulting to `default`:
+
+```text
+$ GOREV_WORKSPACE_ID=alpha gorev serve --mode centralized
+🚀 Starting Gorev Server (mode: centralized)...
+Using database: /path/to/app-a/.gorev/gorev.db
+📦 Centralized mode: using workspace_id=alpha
+```
+
+`GOREV_WORKSPACE_ID` is not read by the daemon. A registration in centralized mode uses the `workspace_id` sent by
+the client when it is not empty; otherwise it hashes the `path` as in local mode; if only a `name` is given, the
+name itself becomes the workspace ID.
+
+The daemon in v0.18.0 only runs migrations when it finds the migration files. Started outside a Gorev source tree
+it logs `Found 0 migration files` and creates a database with no tables. Initialize the shared file before the
+daemon opens it (the same applies to a new project in local mode):
 
 ```bash
-GOREV_DB_PATH=/custom/workspace/.gorev/gorev.db gorev serve
+GOREV_DB_PATH=/path/to/central.db gorev init
+gorev daemon --mode centralized --db-path /path/to/central.db
 ```
 
-### MCP Configuration
+#### Which records are scoped by `workspace_id`
 
-#### Auto-Detection (Recommended)
+Migration `000013` adds `workspace_id` to `gorevler`, `projeler`, `baglantilar`, `etiketler`,
+`gorev_templateleri`, `ai_interactions`, `ai_context`, `aktif_proje`, `filter_profiles` and `search_history`;
+migration `000014` adds it to `ai_providers` and `ai_operations`. In v0.18.0:
 
-Don't specify `GOREV_DB_PATH`. Gorev will:
+- Tasks and projects created through a workspace manager store its workspace ID.
+- Reads filtered by workspace ID are the task list (`gorev_listele`, `GET /api/v1/tasks`), filter profiles and
+  search history.
+- Other reads are not filtered: `proje_listele` lists every project in the shared database, `gorev_detay` finds a
+  task by ID from any workspace, and project task lists, subtasks, dependencies, templates and the active project
+  use the shared database as well.
 
-1. Look for `.gorev/gorev.db` in current directory
-2. Walk up parent directories to find workspace root
-3. Fall back to global database (`~/.gorev/gorev.db`) if not found
+For example, `gorev serve --mode centralized` with `GOREV_WORKSPACE_ID=alpha` on `app-a`'s database (its tasks and
+project are stored under `default`) answered the task list with no tasks, but returned a task fetched by ID and the
+project from another workspace:
 
-**Example** (`.kilocode/mcp.json`):
+```text
+GET /api/v1/tasks                      -> {"data":[],"success":true,"total":0}
+GET /api/v1/tasks/8cfcbb55-...         -> the task "Login page" from app-a
+GET /api/v1/projects                   -> Website returned (task_count: 2)
+```
+
+With a centralized daemon and two registered workspaces (from a pre-initialized shared database), a task created
+from the first workspace's proxy was listed by that workspace, while the second workspace's task list said
+`No tasks found in Central Project project yet.` Its `proje_listele` still showed `Central Project`, and
+`gorev_detay` returned the task created by the first workspace.
+
+## One daemon for several clients
+
+Start the daemon in the foreground, or detach it:
+
+```bash
+gorev daemon
+gorev daemon --detach --port 5082
+```
+
+A detached daemon prints:
+
+```text
+✅ Daemon started in background
+📋 PID: 1988894
+🔗 URL: http://localhost:5082
+📦 Mode: local
+💾 Lock file: /home/user/.gorev-daemon/.lock
+Use 'curl http://localhost:5082/api/health' to check status
+```
+
+The daemon writes its lock file to `~/.gorev-daemon/.lock` (`/tmp/.gorev-daemon/.lock` when no home directory is
+available). It holds the PID, port, start time, URL and version:
+
+```json
+{
+  "pid": 1984042,
+  "port": "5082",
+  "start_time": "2026-12-23T06:05:51.778789458+01:00",
+  "daemon_url": "http://localhost:5082",
+  "version": "v0.18.0"
+}
+```
+
+`gorev daemon-status` reads the lock file and checks the process and `/api/health`:
+
+```text
+✅ Daemon Status: RUNNING
+   PID: 1984042
+   URL: http://localhost:5082
+   Port: 5082
+   Version: v0.18.0
+   Started: 2026-12-23T06:05:51+01:00
+   Uptime: 2s
+   Lock file: /home/user/.gorev-daemon/.lock
+```
+
+When no daemon runs it prints:
+
+```text
+❌ Daemon Status: NOT RUNNING
+   Reason: failed to read the lock file: lock file not found
+```
+
+`gorev daemon-stop` reads the PID from the lock file, sends SIGTERM and waits for the process to end (killing it
+after 30 seconds). A lock file left by a daemon which is gone is removed by `gorev daemon-status`.
+
+The registered workspace list lives in the daemon's memory only: after the daemon stops and starts again,
+`GET /api/v1/workspaces` returns `{"success":true,"total":0,"workspaces":[]}` until clients register again. Each
+`gorev mcp-proxy` instance registers its own workspace when it starts, so several MCP clients can share one daemon
+while working on different workspaces.
+
+### MCP client configuration
+
+Point an MCP client at `gorev mcp-proxy` instead of `gorev serve` to share the daemon. A configuration for the
+local binary is:
+
+```json
+{
+  "mcpServers": {
+    "gorev": {
+      "command": "/usr/local/bin/gorev",
+      "args": ["mcp-proxy"],
+      "env": {"GOREV_LANG": "en"}
+    }
+  }
+}
+```
+
+The npx form from `gorev mcp-proxy --help` is:
 
 ```json
 {
   "mcpServers": {
     "gorev": {
       "command": "npx",
-      "args": [
-        "-y",
-        "@mehmetsenol/gorev-mcp-server@latest"
-      ],
-      "env": {
-        "GOREV_LANG": "en"
-      }
+      "args": ["-y", "@mehmetsenol/gorev-mcp-server", "mcp-proxy"],
+      "env": {"GOREV_LANG": "en"}
     }
   }
 }
 ```
 
-#### Explicit Path Per Workspace
+What the proxy does (`gorev-mcpserver/cmd/gorev/mcp_proxy.go`):
 
-Specify `GOREV_DB_PATH` for each workspace:
+1. It finds or starts the daemon. If the lock file points to a healthy daemon it uses it. Otherwise
+   `GOREV_MCP_CONNECTION_MODE` selects `auto` (default), `local`, `docker` or `remote`. `auto` uses remote when
+   `GOREV_API_HOST` is set to something other than `localhost`, tries Docker when `docker-compose` and
+   `./docker-compose.yml` exist, and otherwise falls back to local. Local mode starts
+   `gorev daemon --detach --port $GOREV_API_PORT` using `gorev` from `PATH` or `GOREV_SERVER_PATH`. Remote mode
+   uses `GOREV_API_HOST` and `GOREV_API_PORT`.
+2. From its working directory it walks up until it finds a `.gorev` directory (at any depth); if none is found, it
+   uses the home directory. It does not read `GOREV_DB_PATH`.
+3. It registers `{path, name}` with `POST /api/v1/workspaces/register` and receives the workspace ID.
+4. It forwards stdio JSON-RPC messages (`initialize`, `tools/list`, `tools/call`, ...) to the daemon's
+   `/api/v1/mcp/*` endpoints with the headers `X-Workspace-Id`, `X-Workspace-Path` and `X-Workspace-Name`.
 
-**Project A** (`.kilocode/mcp.json`):
-
-```json
-{
-  "mcpServers": {
-    "gorev": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "@mehmetsenol/gorev-mcp-server@latest"
-      ],
-      "env": {
-        "GOREV_DB_PATH": "/projects/project-a/.gorev/gorev.db"
-      }
-    }
-  }
-}
-```
-
-**Project B** (`.kilocode/mcp.json`):
-
-```json
-{
-  "mcpServers": {
-    "gorev": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "@mehmetsenol/gorev-mcp-server@latest"
-      ],
-      "env": {
-        "GOREV_DB_PATH": "/projects/project-b/.gorev/gorev.db"
-      }
-    }
-  }
-}
-```
-
----
-
-## Architecture
-
-### Database Structure
-
-#### Global Registry (`~/.gorev/workspace_registry.db`)
-
-Stores metadata for all workspaces:
-
-```sql
-CREATE TABLE workspaces (
-  workspace_id TEXT PRIMARY KEY,  -- SHA256 hash (first 8 chars)
-  name TEXT NOT NULL,             -- Human-readable name
-  path TEXT UNIQUE NOT NULL,      -- Absolute workspace path
-  db_path TEXT NOT NULL,          -- Path to workspace's gorev.db
-  registered_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  last_accessed TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-```
-
-#### Workspace Database (`.gorev/gorev.db`)
-
-Each workspace has isolated database with full schema:
-
-```sql
--- Task management tables
-CREATE TABLE gorevler (...);
-CREATE TABLE projeler (...);
-CREATE TABLE baglantilar (...);
-CREATE TABLE etiketler (...);
-CREATE TABLE gorev_etiketleri (...);
-
--- Template system
-CREATE TABLE gorev_templateleri (...);
-
--- AI context management
-CREATE TABLE ai_interactions (...);
-CREATE TABLE ai_context (...);
-
--- Search and filtering
-CREATE TABLE gorevler_fts (...);
-CREATE TABLE filter_profiles (...);
-CREATE TABLE search_history (...);
-```
-
-### Context Propagation
-
-#### HTTP Headers
-
-All Web UI → REST API requests include:
-
-```http
-X-Workspace-Id: 4a5d7c9b8f3e2a1d
-X-Workspace-Path: /home/user/projects/my-app
-X-Workspace-Name: my-app
-```
-
-#### Middleware Layer
-
-Fiber middleware intercepts requests:
-
-```go
-func WorkspaceMiddleware(c *fiber.Ctx) error {
-    workspaceID := c.Get("X-Workspace-Id")
-    workspacePath := c.Get("X-Workspace-Path")
-
-    if workspaceID == "" || workspacePath == "" {
-        return c.Status(400).JSON(fiber.Map{
-            "error": "Missing workspace context",
-        })
-    }
-
-    // Attach workspace context to request
-    c.Locals("workspaceID", workspaceID)
-    c.Locals("workspacePath", workspacePath)
-
-    return c.Next()
-}
-```
-
-#### Database Connection
-
-Server opens workspace-specific database based on headers:
-
-```go
-func GetWorkspaceDB(c *fiber.Ctx) (*sql.DB, error) {
-    workspacePath := c.Locals("workspacePath").(string)
-    dbPath := filepath.Join(workspacePath, ".gorev", "gorev.db")
-
-    db, err := sql.Open("sqlite3", dbPath)
-    if err != nil {
-        return nil, err
-    }
-
-    return db, nil
-}
-```
-
----
-
-## Migration from Single Workspace
-
-### Pre-v0.16.0 Behavior
-
-Before v0.16.0, Gorev used a single global database:
+A proxy session started from `app-a` with `--debug` logged:
 
 ```text
-~/.gorev/gorev.db  # All tasks for all projects
+[MCP Proxy] Workspace path: /path/to/app-a
+[MCP Proxy] Workspace registered:
+[MCP Proxy] Starting proxy for workspace: app-a (95af39afc6e67686)
+[MCP Proxy] Client registered: client-...
+[MCP Proxy] Forwarding initialize to /api/v1/mcp/initialize (id=1)
+[MCP Proxy] Forwarding tools/list to /api/v1/mcp/tools/list (id=2)
+[MCP Proxy] Forwarding tools/call to /api/v1/mcp/tools/call (id=3)
 ```
 
-### v0.16.0 Migration
+It returned 27 tools for `tools/list` and, for `tools/call` of `gorev_listele`, the two tasks of `app-a` (trimmed):
 
-Automatic migration on first run:
+```text
+Tasks (2)
+Project: Website
 
-1. **Detect Legacy Database**:
-   - Check if `~/.gorev/gorev.db` exists
-   - Check if it contains tasks
+[⏳] 🐛 [web] Broken link (O)
+...
+```
 
-2. **Create Workspaces**:
-   - For each unique `proje_id` in legacy database:
-     - Create workspace directory
-     - Copy relevant tasks to workspace database
-     - Register workspace
+Started outside any workspace (no `.gorev` above the current directory), the same proxy logged
+`[MCP Proxy] Workspace path: /home/user` and registered the home directory as workspace `home`, which opened
+`~/.gorev/gorev.db`.
 
-3. **Preserve Legacy**:
-   - Keep original `~/.gorev/gorev.db` as backup
-   - Rename to `~/.gorev/gorev.db.backup-v0.15`
+## REST API and Web UI
 
-**Manual Migration**:
+The API listens under `http://localhost:<port>/api/v1` (health at `/api/health`). The workspace routes are:
+
+- `POST /api/v1/workspaces/register` registers a workspace. Body: `path` (required in local mode; must be an
+  existing directory), optional `name`, optional `workspace_id` (centralized mode). In local mode the ID is derived
+  from the path. A response (trimmed):
+
+```json
+{
+  "success": true,
+  "workspace_id": "95af39afc6e67686",
+  "workspace": {
+    "id": "95af39afc6e67686",
+    "name": "app-a",
+    "path": "/path/to/app-a",
+    "task_count": 2,
+    "last_accessed": "2026-12-23T06:06:02.859748897+01:00",
+    "created_at": "2026-12-23T06:06:02.859748817+01:00"
+  }
+}
+```
+
+- `GET /api/v1/workspaces` lists the registered workspaces:
+  `{"success":true,"total":2,"workspaces":[...]}`.
+- `GET /api/v1/workspaces/:id` returns one workspace.
+- `DELETE /api/v1/workspaces/:id` removes it from the running daemon and closes its connection:
+  `{"message":"Workspace unregistered successfully","success":true}`. The `.gorev/gorev.db` file is not deleted.
+
+There is no route that returns an "active workspace". A request chooses its workspace with the headers
+`X-Workspace-Id`, `X-Workspace-Path` and `X-Workspace-Name`; the middleware looks the ID up in the manager and
+attaches the workspace's manager to that request. (`/api/v1/active-project` is the active *project* inside the
+selected workspace, not the workspace.) `GET /api/health` returns the daemon status and version.
+
+The Web UI is served at `/` by the same process. Its header has a workspace switcher next to the language
+switcher. It loads `GET /api/v1/workspaces` and shows each workspace's name, path and task count. Selecting one:
+
+- sets the `X-Workspace-Id`, `X-Workspace-Path` and `X-Workspace-Name` headers on every API request;
+- reloads tasks, projects and templates for that workspace;
+- stores the choice in browser `localStorage` under `gorev:selected-workspace` (the first workspace is selected
+  when nothing is stored; the switcher has a refresh button).
+
+The Web UI does not register workspaces. Until a client (`mcp-proxy`, the VS Code extension or a direct
+`POST /api/v1/workspaces/register`) registers one, `/api/v1/workspaces` is empty and the UI shows this error:
+
+```text
+No workspaces registered. Please use VS Code extension or MCP client to register a workspace.
+```
+
+There is no `?workspace=` URL parameter.
+
+## VS Code extension
+
+The extension uses one workspace per window: on activation `UnifiedServerManager` takes
+`vscode.workspace.workspaceFolders[0]` and registers that first folder with the daemon. In a multi-root window the
+other folders are ignored.
+
+The settings involved (from `gorev-vscode/package.json`):
+
+- `gorev.connectionMode` (default `auto`): `auto`, `local` (the binary named by `gorev.serverPath`), `docker`
+  (the command `docker-compose` with the compose file named by `gorev.serverPath`, else `./docker-compose.yml`)
+  or `remote` (using `gorev.serverUrl`, `gorev.apiHost`, `gorev.apiPort`).
+- `gorev.workspaceId` (default empty): the ID of the workspace. On the first connection the extension registers the
+  folder (`path`, `name`, `workspace_id: ""`), receives the server-generated ID and stores it in the workspace
+  settings (`.vscode/settings.json`). On later connections it sends that saved ID.
+- `gorev.apiHost` (`localhost`), `gorev.apiPort` (`5082`) and `gorev.serverUrl` (overrides host and port when set)
+  choose the API server.
+
+After registration the extension sends the workspace headers on its API requests and opens a WebSocket for the
+workspace. It does not run `gorev init`: initialize the project first, as in the first section.
+
+In centralized mode, setting the same `gorev.workspaceId` manually in several windows or machines makes them
+share the same `workspace_id` in the shared database. In local mode the server derives the ID from the folder path;
+the ID generated on the first connection is already that value.
+
+## Moving data between workspaces
+
+The MCP server registers `gorev_export` and `gorev_import`. From a shell, call them through `gorev mcp call`, which
+opens the workspace database by the rules of the first section.
+
+### Export
 
 ```bash
-# Export legacy tasks
-gorev export --output ~/backup/legacy-tasks.json
+cd /path/to/app-a
+gorev mcp call gorev_export output_path=/path/to/app-a-export.json
+```
 
-# Initialize new workspace
-cd /path/to/project
+The tool writes the tasks, projects, tags, tag links and dependencies to the file and answers:
+
+```text
+✅ Export successful!
+
+📄 **json format**: /path/to/app-a-export.json
+📊 **Statistics**:
+- Tasks: 2
+- Projects: 1
+- Tags: 3
+- Templates: 0
+```
+
+Options, described under `gorev_export` in the [MCP Tools Reference](../../api/MCP_TOOLS_REFERENCE.md):
+`format` (`json` or `csv`, default `json`; only JSON is read by `gorev_import`), `include_completed` (default true),
+`include_dependencies` (default true), `include_templates` and `include_ai_context` (default false; JSON only),
+`project_filter` (an array of project IDs) and `date_range` (`{"from","to"}` RFC 3339). The file is written under a
+temporary name next to the target and renamed into place; a failed export leaves an existing file intact.
+
+To export one project, get its ID with `gorev mcp projects` and pass the array as JSON:
+
+```bash
+gorev mcp call gorev_export output_path=/path/to/legacy-project.json \
+  project_filter='["77cca638-..."]'
+```
+
+That answered with `Tasks: 1`, `Projects: 1`, `Tags: 1`, `Templates: 0`.
+
+### Import
+
+Initialize the destination workspace (if it does not exist), then import:
+
+```bash
+cd /path/to/app-b
 gorev init
-
-# Import tasks
-gorev import --input ~/backup/legacy-tasks.json --conflict-resolution merge
+gorev mcp call gorev_import file_path=/path/to/app-a-export.json dry_run=true
+gorev mcp call gorev_import file_path=/path/to/app-a-export.json
 ```
 
----
-
-## Advanced Usage
-
-### Workspace Commands
-
-#### List Workspaces
-
-```bash
-gorev workspace list
-```
-
-**Options**:
-
-- `--active-only`: Show only recently accessed workspaces
-- `--sort-by-tasks`: Sort by task count (descending)
-- `--json`: Output as JSON
-
-#### Register Workspace
-
-```bash
-gorev workspace register --path /path/to/project --name "My Project"
-```
-
-#### Unregister Workspace
-
-```bash
-gorev workspace unregister --id 4a5d7c9b
-```
-
-**Note**: This removes workspace from registry but doesn't delete `.gorev/` directory or database.
-
-#### Workspace Info
-
-```bash
-gorev workspace info --id 4a5d7c9b
-```
-
-**Output**:
-
-```yaml
-Workspace: my-project
-ID: 4a5d7c9b8f3e2a1d
-Path: /home/user/projects/my-app
-Database: /home/user/projects/my-app/.gorev/gorev.db
-Registered: 2025-10-01 09:00:00
-Last Accessed: 2025-10-05 10:30:00
-
-Statistics:
-  Total Tasks: 15
-  Pending: 8
-  In Progress: 5
-  Completed: 2
-
-  Total Projects: 3
-  Active Project: Backend API
-
-  Templates: 6 default templates
-```
-
-### Workspace Cleanup
-
-#### Remove Orphaned Workspaces
-
-```bash
-gorev workspace cleanup
-```
-
-Removes workspace registrations where:
-
-- Workspace path no longer exists
-- Database file is missing or corrupted
-- Last accessed > 90 days ago
-
-#### Archive Old Workspaces
-
-```bash
-gorev workspace archive --id 4a5d7c9b
-```
-
-Exports workspace data to JSON and marks as archived:
+The dry run reports the file without changing the workspace:
 
 ```text
-~/.gorev/archives/my-project-2025-10-05.json
+🔍 **Dry run analysis results**
+
+📊 **Statistics**
+- Tasks in the file: 2
+- Projects in the file: 1
 ```
 
----
-
-## Best Practices
-
-### 1. One Workspace Per Project
-
-**Recommended**:
+The import answers:
 
 ```text
-/projects/
-├── project-a/
-│   └── .gorev/gorev.db    # Workspace A
-├── project-b/
-│   └── .gorev/gorev.db    # Workspace B
-└── project-c/
-    └── .gorev/gorev.db    # Workspace C
+✅ **Import completed successfully**
+
+📊 **Statistics**
+- Imported tasks: 2
+- Imported projects: 1
+- Imported tags: 3
+- Imported templates: 0
 ```
 
-**Avoid**:
+`import_mode` accepts only `merge`. `preserve_ids` defaults to `false`: records get new IDs on each import, so
+importing the same file twice creates a second copy of every task and project. With `preserve_ids=true` the IDs of
+the file are kept, and records whose ID (or template alias and language) exists in the workspace are conflicts;
+`conflict_resolution` is `skip` by default (`prompt` behaves the same: keep what exists) or `overwrite`:
 
 ```text
-/projects/
-└── .gorev/gorev.db        # Single database for all projects
+$ gorev mcp call gorev_import file_path=/path/to/app-a-export.json preserve_ids=true
+✅ **Import completed successfully**
+
+📊 **Statistics**
+- Imported tasks: 0
+- Imported projects: 0
+- Imported tags: 3
+- Imported templates: 0
+
+⚠️ **Conflicts (3)**
+- Project resolution: skip
+- Task resolution: skip
+- Task resolution: skip
 ```
 
-### 2. Consistent Naming
+`project_mapping` maps project IDs in the file to project IDs of the destination workspace; tasks of a mapped
+project go to the mapped project. `dry_run=true` with conflicts lists each conflict and its resolution without
+importing.
 
-Use descriptive workspace names:
+### Moving from one global database
+
+Older setups kept all tasks in `~/.gorev/gorev.db`. v0.18.0 does not split or migrate that file automatically; it
+only finds it as a fallback (see the resolution order). To give each project its own workspace, back up the old
+database (`cp ~/.gorev/gorev.db ~/gorev.db.backup`) and initialize each project with `gorev init`. Then export from
+the old database, pointing `GOREV_DB_PATH` at it so the command does not pick a project database:
 
 ```bash
-gorev init --name "E-commerce Backend"
-gorev init --name "Mobile App v2.0"
+GOREV_DB_PATH=~/.gorev/gorev.db gorev mcp call gorev_export \
+  output_path=$HOME/legacy-export.json
 ```
 
-Avoid generic names:
+The answer is the one of [Export](#export). Import the file in a project:
 
 ```bash
-gorev init --name "project"
-gorev init --name "test"
+cd /path/to/app-a
+gorev mcp call gorev_import file_path=$HOME/legacy-export.json
 ```
 
-### 3. Regular Backups
+It printed `Imported tasks: 1`, `Imported projects: 1`, `Imported tags: 1` and `Imported templates: 0` in the new
+workspace.
 
-Export workspace data weekly:
+To keep the tasks of one project only, export with `project_filter`: the IDs of the projects come from
+`GOREV_DB_PATH=~/.gorev/gorev.db gorev mcp projects`. Then import that file.
 
-```bash
-# Automated backup script
-#!/bin/bash
-WORKSPACE_ID="4a5d7c9b"
-DATE=$(date +%Y-%m-%d)
-gorev export \
-  --workspace-id $WORKSPACE_ID \
-  --output ~/backups/gorev-$DATE.json \
-  --include-completed \
-  --include-dependencies
-```
-
-### 4. Share Workspace Config
-
-Commit MCP config to version control:
-
-```text
-project-root/
-├── .kilocode/
-│   └── mcp.json           # Commit this
-├── .gorev/
-│   └── gorev.db           # DO NOT commit this
-└── .gitignore             # Add .gorev/gorev.db
-```
-
-**.gitignore**:
-
-```gitignore
-.gorev/gorev.db
-.gorev/gorev.db-shm
-.gorev/gorev.db-wal
-```
-
----
+The old `~/.gorev/gorev.db` is left untouched. Without any `.gorev` above its working directory an MCP proxy
+registers the home directory as workspace `home`, which opens that old file; deleting it is optional once the
+tasks live in project workspaces.
 
 ## Troubleshooting
 
-### Issue: Workspace Not Found
+### A task is missing from the list
 
-**Symptoms**:
+Run the command with `--debug` to see which database was opened. From a directory outside any workspace, the
+command falls back to `~/.gorev/gorev.db` and shows its tasks; with `GOREV_DB_PATH` exported, it opens that file:
 
-- CLI shows "No workspace detected"
-- VS Code extension shows empty task list
-
-**Solutions**:
-
-```bash
-# Verify .gorev/ directory exists
-ls -la .gorev/
-
-# Check if database file exists
-ls -la .gorev/gorev.db
-
-# Re-initialize if missing
-gorev init
-
-# Verify registration
-gorev workspace list
+```text
+$ cd /path/to/empty
+$ gorev mcp --debug list-tasks 2>&1 | grep "Using database"
+Debug: Using database: /home/user/.gorev/gorev.db
+$ GOREV_DB_PATH=/path/to/app-b/.gorev/gorev.db gorev mcp --debug list-tasks
+Debug: Using database: /path/to/app-b/.gorev/gorev.db
 ```
 
-### Issue: Wrong Workspace Selected
+[Resolution order](#resolution-order) says when. Run the command in the project directory, and check that the
+variable is not set for the process of the MCP client.
 
-**Symptoms**:
+### A task ID is not found
 
-- Web UI shows tasks from different project
+In local mode each workspace is a separate database. Asking for a task that exists only in `app-a` from `app-b`
+fails:
 
-**Solutions**:
-
-```bash
-# Check workspace switcher (top-right corner)
-# Select correct workspace from dropdown
-
-# Or clear localStorage and reload
-# Browser DevTools → Application → Local Storage → Clear
-
-# Or specify workspace explicitly in URL
-http://localhost:5082/?workspace=4a5d7c9b
+```text
+$ cd /path/to/app-b
+$ gorev mcp task-detail 9bc8f54f-9b8d-4125-afd6-9bb1b518bf09
+Error: task not found: 9bc8f54f-9b8d-4125-afd6-9bb1b518bf09
 ```
 
-### Issue: Database Locked
+The same happens through an MCP client connected to another workspace. Check the `mcp-proxy --debug` line
+`[MCP Proxy] Workspace path:`: when it shows `/home/user`, the client was started outside a directory with `.gorev`
+above it.
 
-**Symptoms**:
+### The Web UI says no workspaces are registered
 
-- "database is locked" error in VS Code or Web UI
-
-**Solutions**:
-
-```bash
-# Check for running Gorev processes
-ps aux | grep gorev
-
-# Kill duplicate server instances
-killall gorev
-
-# Disable WAL mode if on network drive
-cd .gorev/
-sqlite3 gorev.db "PRAGMA journal_mode=DELETE;"
-
-# Use local directory instead of network share
-# (VirtualBox shared folders don't support WAL)
-```
-
-### Issue: Workspace ID Collision
-
-**Symptoms**:
-
-- Two workspaces with same ID (extremely rare)
-
-**Solutions**:
-
-```bash
-# Unregister conflicting workspace
-gorev workspace unregister --id 4a5d7c9b
-
-# Re-register with explicit path
-gorev workspace register \
-  --path /full/absolute/path/to/workspace \
-  --name "Unique Workspace Name"
-
-# Verify unique ID generated
-gorev workspace list
-```
-
----
-
-## Performance
-
-### Optimization Tips
-
-1. **Limit Workspace Count**: Keep < 20 active workspaces
-2. **Archive Old Projects**: Move completed projects to archives
-3. **Regular Cleanup**: Run `gorev workspace cleanup` monthly
-4. **Database Maintenance**: Vacuum databases quarterly
-
-```bash
-# Vacuum all workspace databases
-gorev workspace list --json | jq -r '.[] | .db_path' | while read db; do
-  sqlite3 "$db" "VACUUM;"
-done
-```
-
-### Benchmarks
-
-| Operation | Single Workspace | 10 Workspaces | 50 Workspaces |
-|-----------|-----------------|---------------|---------------|
-| List Tasks (100 tasks) | 5ms | 5ms | 5ms |
-| Create Task | 2ms | 2ms | 2ms |
-| Workspace Switch (Web UI) | N/A | 50ms | 80ms |
-| Database Size (1000 tasks) | 2.5 MB | 2.5 MB | 2.5 MB |
-
-**Conclusion**: Performance is workspace-isolated. Number of workspaces doesn't affect individual workspace operations.
-
----
-
-## Security
-
-### Considerations
-
-1. **Database Access**: SQLite databases are unencrypted
-2. **Workspace Isolation**: No authentication between workspaces
-3. **File Permissions**: Rely on OS-level file permissions
-4. **Shared Environments**: Not recommended for multi-user systems
-
-### Hardening
-
-**File Permissions** (Linux/macOS):
-
-```bash
-chmod 700 ~/.gorev
-chmod 600 ~/.gorev/gorev.db
-```
-
-**Encrypted Workspace** (Future Enhancement):
-
-```bash
-# Create encrypted container for workspace
-# (Future feature - not yet implemented)
-gorev workspace create --encrypted --passphrase "strong-password"
-```
-
----
-
-## API Reference
-
-### Workspace Endpoints
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/workspaces` | GET | List all registered workspaces |
-| `/api/workspaces/register` | POST | Register new workspace |
-| `/api/workspaces/:id` | GET | Get workspace details |
-| `/api/workspaces/:id` | DELETE | Unregister workspace |
-| `/api/workspaces/:id/stats` | GET | Get workspace statistics |
-
-**Example Request**:
-
-```bash
-curl -X GET http://localhost:5082/api/workspaces
-```
-
-**Response**:
+The Web UI reads `GET /api/v1/workspaces` and does not register workspaces itself. If no client has registered one
+with the daemon, the endpoint returns:
 
 ```json
-{
-  "workspaces": [
-    {
-      "workspaceId": "4a5d7c9b8f3e2a1d",
-      "name": "my-project",
-      "path": "/home/user/projects/my-app",
-      "dbPath": "/home/user/projects/my-app/.gorev/gorev.db",
-      "registeredAt": "2025-10-01T09:00:00Z",
-      "lastAccessed": "2025-10-05T10:30:00Z",
-      "taskCount": 15,
-      "projectCount": 3
-    }
-  ]
-}
+{"success":true,"total":0,"workspaces":[]}
 ```
 
----
+Start a `gorev mcp-proxy` client in a project or connect the VS Code extension, then use the refresh button in the
+switcher. A `gorev serve` process does not register a workspace either, so the same message appears there until a
+call to `POST /api/v1/workspaces/register` registers one.
 
-## Comparison: Single vs. Multi-Workspace
+### `no such table: gorevler` (or missing templates) in a daemon workspace
 
-| Aspect | Single Workspace (v0.15) | Multi-Workspace (v0.16) |
-|--------|--------------------------|-------------------------|
-| **Database** | `~/.gorev/gorev.db` | `.gorev/gorev.db` per project |
-| **Task Isolation** | ❌ All tasks mixed | ✅ Project-specific tasks |
-| **Context Switching** | Manual filtering | Automatic workspace selection |
-| **Backup** | One file | Per-project exports |
-| **Collaboration** | Shared database | Independent databases |
-| **IDE Integration** | Global task list | Workspace-aware TreeViews |
-| **Web UI** | Not available | Workspace switcher |
-| **Performance** | Degrades with > 1000 tasks | Scales per workspace |
+A workspace registered with the daemon must already have a database created by `gorev init`. In v0.18.0 a daemon
+started outside a directory with `internal/veri/migrations` cannot run migrations and creates an empty
+`.gorev/gorev.db` for a new workspace; tools then answer with the error:
 
----
+```text
+failed to list task: SQL logic error: no such table: gorevler (1)
+```
 
-## Migration Checklist
-
-### From v0.15 to v0.16
-
-- [ ] **Backup existing database**:
-
-  ```bash
-  cp ~/.gorev/gorev.db ~/gorev.db.backup-$(date +%Y%m%d)
-  ```
-
-- [ ] **Update to v0.16.0**:
-
-  ```bash
-  npm install -g @mehmetsenol/gorev-mcp-server@latest
-  ```
-
-- [ ] **Initialize workspaces** for each project:
-
-  ```bash
-  cd /path/to/project-a && gorev init
-  cd /path/to/project-b && gorev init
-  ```
-
-- [ ] **Export legacy tasks**:
-
-  ```bash
-  gorev export --output ~/legacy-tasks.json
-  ```
-
-- [ ] **Import into workspaces**:
-
-  ```bash
-  cd /path/to/project-a
-  gorev import --input ~/legacy-tasks.json --project-filter "Project A"
-  ```
-
-- [ ] **Update MCP configs** in each project
-
-- [ ] **Test workspace switching** in Web UI
-
-- [ ] **Verify VS Code extension** detects workspaces
-
----
-
-## Additional Resources
-
-- **Web UI Guide**: [Web UI Documentation](web-ui.md)
-- **API Reference**: [REST API Guide](../../api/rest-api-reference.md)
-- **Template System**: [Template Guide](template-system.md)
-- **GitHub Issues**: https://github.com/msenol/gorev/issues
-
----
-
-**Need Help?** Open an issue at [GitHub Issues](https://github.com/msenol/gorev/issues) with the `multi-workspace` label.
+Initialize the project before connecting. If an empty `.gorev/gorev.db` already exists, `gorev init` refuses it
+("database already exists"); remove the empty `.gorev/gorev.db*` files (only when they hold no data) and run
+`gorev init`.
