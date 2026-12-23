@@ -45,7 +45,8 @@ func WaitForDaemon(daemonURL string, timeout time.Duration) error {
 // why none does, in the language of the process: no lock file could be read,
 // the lock file is stale (its process is gone) or the daemon fails its health
 // check. A stale lock file and the lock file of an unhealthy daemon are removed
-// on the way
+// on the way. A daemon which was started a moment ago counts as running before
+// it answers (see LockFile.IsRunning)
 func GetDaemonInfo() (*LockFile, error) {
 	lock, err := ReadLockFile()
 	if err != nil {
@@ -61,8 +62,9 @@ func GetDaemonInfo() (*LockFile, error) {
 		return nil, errors.New(i18n.T("error.staleLockFileFound", map[string]interface{}{"PID": lock.PID}))
 	}
 
-	// Verify daemon is healthy
-	if !IsDaemonHealthy(lock.DaemonURL) {
+	// Verify daemon is healthy, or was started a moment ago: its process was
+	// found above
+	if !lock.answeringOrStarting() {
 		// Process running but daemon unhealthy
 		if err := RemoveLockFile(); err != nil {
 			return nil, fmt.Errorf("%s: %w", i18n.T("error.unhealthyDaemonLockRemoveFailed", map[string]interface{}{"URL": lock.DaemonURL}), err)

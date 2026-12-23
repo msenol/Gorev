@@ -699,8 +699,10 @@ k6 run load-test.js
 # Is a daemon running?
 gorev daemon-status
 
-# A stale lock file from a crash keeps a new daemon from starting; remove it
-rm -f ~/.gorev-daemon/.lock
+# A lock file left by a crashed daemon gives way by itself: the next start replaces it.
+# A daemon which runs keeps its lock file, and `gorev daemon --detach` names it instead of
+# starting a second one
+gorev daemon-status
 
 # Run the daemon in the foreground to see its log (a detached daemon writes nothing)
 gorev daemon --port 5082

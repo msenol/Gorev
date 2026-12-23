@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -43,7 +44,7 @@ func createDaemonCommand() *cobra.Command {
 			config.SetGlobalConfig(cfg)
 
 			if detach {
-				return runDetachedDaemon(daemonPort, serverMode, dbPath)
+				return runDetachedDaemon(os.Stderr, daemonPort, serverMode, dbPath)
 			}
 			return runDaemon(daemonPort)
 		},
@@ -61,8 +62,13 @@ func runDaemon(port string) error {
 	cfg := config.GetGlobalConfig()
 	log.Printf("🚀 Starting Gorev Daemon on port %s (mode: %s)...", port, cfg.Mode)
 
-	// Create lock file
+	// Claim the lock file: one daemon runs under a home directory, and one which
+	// runs already keeps its lock file
 	if err := daemon.CreateLockFile(os.Getpid(), port, version); err != nil {
+		var running *daemon.RunningError
+		if errors.As(err, &running) {
+			return running
+		}
 		return fmt.Errorf("%s: %w", i18n.T("error.lockFileCreateFailed"), err)
 	}
 	defer func() {
@@ -133,7 +139,14 @@ func detachedDaemonArgs(port, mode, dbPath string) []string {
 	return append(args, "--lang", i18n.GetCurrentLanguage())
 }
 
-func runDetachedDaemon(port, mode, dbPath string) error {
+// runDetachedDaemon starts a daemon in the background and reports it to w. A
+// daemon which runs under the home directory already is reported in its place:
+// the daemon this process would fork could not claim the lock file
+func runDetachedDaemon(w io.Writer, port, mode, dbPath string) error {
+	if lock, err := daemon.GetDaemonInfo(); err == nil {
+		return writeDaemonRunning(w, lock)
+	}
+
 	// Get current executable path
 	exePath, err := os.Executable()
 	if err != nil {
@@ -154,10 +167,26 @@ func runDetachedDaemon(port, mode, dbPath string) error {
 	// Wait a moment for daemon to initialize
 	time.Sleep(500 * time.Millisecond)
 
-	// Verify daemon is running
+	// Verify daemon is running: it has the time a daemon is given to answer
 	daemonURL := fmt.Sprintf("http://localhost:%s", port)
-	if err := daemon.WaitForDaemon(daemonURL, 10*time.Second); err != nil {
+	if err := daemon.WaitForDaemon(daemonURL, daemon.DaemonStartWait); err != nil {
 		return fmt.Errorf("%s: %w", i18n.T("error.daemonStartFailed"), err)
+	}
+
+	return reportDetachedDaemon(w, cmd.Process.Pid, mode)
+}
+
+// reportDetachedDaemon reports the daemon which answers on the port by the lock
+// file, which says which daemon it is: the process forked, or another daemon
+// which claimed the lock file first, in place of the process forked, which
+// ended. No lock file names a daemon which stayed: the start failed
+func reportDetachedDaemon(w io.Writer, forked int, mode string) error {
+	lock, err := daemon.GetDaemonInfo()
+	if err != nil {
+		return fmt.Errorf("%s: %w", i18n.T("error.daemonStartFailed"), err)
+	}
+	if lock.PID != forked {
+		return writeDaemonRunning(w, lock)
 	}
 
 	modeStr := mode
@@ -165,20 +194,31 @@ func runDetachedDaemon(port, mode, dbPath string) error {
 		modeStr = "local"
 	}
 
-	return writeDetachedDaemon(os.Stderr, cmd.Process.Pid, daemonURL, modeStr)
+	return writeDetachedDaemon(w, lock, modeStr)
 }
 
-// writeDetachedDaemon reports the daemon this process forked: its process, where
-// it answers, its mode and its lock file
-func writeDetachedDaemon(w io.Writer, pid int, daemonURL, mode string) error {
-	lines := []string{
+// writeDetachedDaemon reports the daemon this process forked, by its lock file:
+// its process, where it answers, its mode and its lock file
+func writeDetachedDaemon(w io.Writer, lock *daemon.LockFile, mode string) error {
+	return writeLines(w, []string{
 		i18n.T("cli.daemonStartedInBackground"),
-		"📋 " + i18n.T("display.pid", map[string]interface{}{"PID": pid}),
-		"🔗 " + i18n.T("display.url", map[string]interface{}{"URL": daemonURL}),
+		"📋 " + i18n.T("display.pid", map[string]interface{}{"PID": lock.PID}),
+		"🔗 " + i18n.T("display.url", map[string]interface{}{"URL": lock.DaemonURL}),
 		"📦 " + i18n.T("display.mode", map[string]interface{}{"Mode": mode}),
 		"💾 " + i18n.T("display.lockFile", map[string]interface{}{"Path": daemon.GetLockFilePath()}),
-		i18n.T("cli.daemonHealthCheck", map[string]interface{}{"URL": daemonURL}),
-	}
+		i18n.T("cli.daemonHealthCheck", map[string]interface{}{"URL": lock.DaemonURL}),
+	})
+}
+
+// writeDaemonRunning reports a daemon which runs already, by its lock file, and
+// how to ask whether it is healthy
+func writeDaemonRunning(w io.Writer, lock *daemon.LockFile) error {
+	lines := append([]string{i18n.T("cli.daemonAlreadyRunning")}, daemonInfoLines(lock)...)
+	return writeLines(w, append(lines, i18n.T("cli.daemonHealthCheck", map[string]interface{}{"URL": lock.DaemonURL})))
+}
+
+// writeLines writes lines to w, each on its own line
+func writeLines(w io.Writer, lines []string) error {
 	_, err := fmt.Fprintln(w, strings.Join(lines, "\n"))
 	return err
 }
@@ -259,13 +299,20 @@ func createDaemonStatusCommand() *cobra.Command {
 func writeDaemonStatus(w io.Writer) error {
 	lock, err := daemon.GetDaemonInfo()
 	if err != nil {
-		_, writeErr := fmt.Fprintf(w, "%s\n   %s\n",
-			i18n.T("cli.daemonStatusNotRunning"), i18n.T("display.reason", map[string]interface{}{"Reason": err}))
-		return writeErr
+		return writeLines(w, []string{
+			i18n.T("cli.daemonStatusNotRunning"),
+			"   " + i18n.T("display.reason", map[string]interface{}{"Reason": err}),
+		})
 	}
 
-	lines := []string{
-		i18n.T("cli.daemonStatusRunning"),
+	return writeLines(w, append([]string{i18n.T("cli.daemonStatusRunning")}, daemonInfoLines(lock)...))
+}
+
+// daemonInfoLines names what is known about a daemon from its lock file: its
+// process, where it answers, its version, when it started, how long it has run
+// and its lock file
+func daemonInfoLines(lock *daemon.LockFile) []string {
+	return []string{
 		"   " + i18n.T("display.pid", map[string]interface{}{"PID": lock.PID}),
 		"   " + i18n.T("display.url", map[string]interface{}{"URL": lock.DaemonURL}),
 		"   " + i18n.T("display.port", map[string]interface{}{"Port": lock.Port}),
@@ -274,6 +321,4 @@ func writeDaemonStatus(w io.Writer) error {
 		"   " + i18n.T("display.uptime", map[string]interface{}{"Duration": time.Since(lock.StartTime).Round(time.Second)}),
 		"   " + i18n.T("display.lockFile", map[string]interface{}{"Path": daemon.GetLockFilePath()}),
 	}
-	_, err = fmt.Fprintln(w, strings.Join(lines, "\n"))
-	return err
 }

@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"io/fs"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -149,6 +151,25 @@ func HoldsTable(t testing.TB, dbPath, table string) bool {
 	var tables int
 	require.NoError(t, db.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?", table).Scan(&tables))
 	return tables > 0
+}
+
+// DaemonStandingIn starts a server that stands in for the daemon and answers
+// its health check with status. It is closed when the test ends
+func DaemonStandingIn(t testing.TB, status int) *httptest.Server {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(status)
+	}))
+	t.Cleanup(server.Close)
+	return server
+}
+
+// PortOfDaemonStandingIn is the port a server of DaemonStandingIn answers on
+func PortOfDaemonStandingIn(t testing.TB, server *httptest.Server) string {
+	t.Helper()
+	_, port, found := strings.Cut(server.URL, "http://127.0.0.1:")
+	require.True(t, found, server.URL)
+	return port
 }
 
 // InTheLanguages runs a check once per language of the bundles, with that

@@ -21,6 +21,32 @@ type LockFile struct {
 	Version   string    `json:"version"`
 }
 
+// DaemonStartWait is how long a daemon is given to answer after its lock file
+// is written: one which was written less than this ago counts as running
+const DaemonStartWait = 10 * time.Second
+
+// IsRunning says whether the lock file names a daemon which runs: its process
+// is there, and it answers or was written too recently to have to
+func (l *LockFile) IsRunning() bool {
+	return IsProcessRunning(l.PID) && l.answeringOrStarting()
+}
+
+// answeringOrStarting says whether the daemon of the lock file answers, or was
+// started too recently to have to
+func (l *LockFile) answeringOrStarting() bool {
+	return time.Since(l.StartTime) < DaemonStartWait || IsDaemonHealthy(l.DaemonURL)
+}
+
+// RunningError says that a daemon runs under the home directory already, at the
+// address its lock file names. Running is that lock file
+type RunningError struct {
+	Running *LockFile
+}
+
+func (e *RunningError) Error() string {
+	return i18n.T("error.daemonAlreadyRunning", map[string]interface{}{"URL": e.Running.DaemonURL})
+}
+
 // GetLockFilePath returns the absolute path to the daemon lock file
 func GetLockFilePath() string {
 	home, err := os.UserHomeDir()
@@ -31,13 +57,19 @@ func GetLockFilePath() string {
 	return filepath.Join(home, ".gorev-daemon", ".lock")
 }
 
-// CreateLockFile creates a lock file for the daemon process. Its errors name
-// the step that failed in the language of the process and keep the cause
-func CreateLockFile(pid int, port, version string) error {
-	lockPath := GetLockFilePath()
+// lockWriteWait is how long a claim waits for a lock file which was written a
+// moment ago and is not whole yet
+const lockWriteWait = 2 * time.Second
 
+// CreateLockFile claims the lock file for the daemon process. One daemon runs
+// under a home directory: a lock file which names a daemon which runs is left
+// as it is, and the claim fails with a *RunningError. One which names no daemon
+// gives way. The claim is exclusive, so that of two daemons which start at once
+// only one succeeds. The other errors name the step that failed in the language
+// of the process and keep the cause
+func CreateLockFile(pid int, port, version string) error {
 	// Ensure directory exists
-	if err := os.MkdirAll(filepath.Dir(lockPath), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(GetLockFilePath()), 0755); err != nil {
 		return fmt.Errorf("%s: %w", i18n.T("error.lockDirCreateFailed"), err)
 	}
 
@@ -54,11 +86,56 @@ func CreateLockFile(pid int, port, version string) error {
 		return fmt.Errorf("%s: %w", i18n.T("error.lockFileMarshalFailed"), err)
 	}
 
-	if err := os.WriteFile(lockPath, data, 0644); err != nil {
+	if err := claimLockFile(data); err != nil {
 		return fmt.Errorf("%s: %w", i18n.T("error.lockFileWriteFailed"), err)
 	}
 
 	return nil
+}
+
+// claimLockFile puts data in the lock file unless the file there names a daemon
+// which runs. A file which is no lock file was written a moment ago by a daemon
+// which is still writing it, or names nothing: the first is given time to be
+// whole, the second gives way like the lock of a daemon which is gone
+func claimLockFile(data []byte) error {
+	lockPath := GetLockFilePath()
+	deadline := time.Now().Add(lockWriteWait)
+	for gaveWay := 0; ; {
+		file, err := os.OpenFile(lockPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
+		if err == nil {
+			_, writeErr := file.Write(data)
+			closeErr := file.Close()
+			if writeErr != nil {
+				return writeErr
+			}
+			return closeErr
+		}
+		if !errors.Is(err, os.ErrExist) {
+			return err
+		}
+
+		info, statErr := os.Stat(lockPath)
+		if statErr != nil || !info.Mode().IsRegular() {
+			// Gone already, or no file to give way: the write says what is there
+			return os.WriteFile(lockPath, data, 0644)
+		}
+
+		running, readErr := ReadLockFile()
+		switch {
+		case readErr != nil && time.Since(info.ModTime()) < lockWriteWait && time.Now().Before(deadline):
+			// Written a moment ago and not whole yet
+			time.Sleep(lockWriteWait / 40)
+			continue
+		case readErr == nil && running.IsRunning():
+			return &RunningError{Running: running}
+		}
+		if gaveWay++; gaveWay > 2 {
+			return err
+		}
+		if err := os.Remove(lockPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
 }
 
 // ReadLockFile reads and parses the daemon lock file. A lock file that is not

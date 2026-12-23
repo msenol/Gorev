@@ -17,11 +17,15 @@ import (
 // Connection mode can be: auto (default), local, docker, remote
 // This is used by MCP proxy and other clients to ensure daemon is running
 func getOrStartDaemon() (string, error) {
-	// Check for existing daemon first (fast path)
+	// Check for existing daemon first (fast path). One which is still starting is
+	// given the time to answer: it is the daemon to use, in place of a second one
 	lock, err := daemon.GetDaemonInfo()
-	if err == nil && daemon.IsDaemonHealthy(lock.DaemonURL) {
-		log.Printf("✅ Using existing daemon: %s (PID: %d)", lock.DaemonURL, lock.PID)
-		return lock.DaemonURL, nil
+	if err == nil {
+		if daemon.WaitForDaemon(lock.DaemonURL, daemon.DaemonStartWait) == nil {
+			log.Printf("✅ Using existing daemon: %s (PID: %d)", lock.DaemonURL, lock.PID)
+			return lock.DaemonURL, nil
+		}
+		log.Printf("The daemon at %s does not answer: starting one", lock.DaemonURL)
 	}
 
 	// Get connection mode from environment

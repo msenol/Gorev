@@ -186,35 +186,32 @@ The lock file ensures **single daemon instance** per user and provides **service
 ### Lock File Lifecycle
 
 ```go
-// 1. Daemon startup - Check existing lock
-func StartDaemon() error {
-    lock, err := lockfile.Read()
-    if err == nil {
-        // Lock exists, check if process is alive
-        if isProcessAlive(lock.PID) {
-            return fmt.Errorf("daemon already running (PID: %d)", lock.PID)
-        }
-        // Stale lock, clean up
-        os.Remove(lockfile.Path())
+// 1. Daemon startup: claim the lock file
+// The claim is exclusive: of two daemons which start at once, only one gets the
+// file. The lock file of a daemon which runs is left as it is
+err := lockfile.Create(os.Getpid(), port, version)
+if err != nil {
+    var running *daemon.RunningError
+    if errors.As(err, &running) {
+        return fmt.Errorf("daemon already running (PID: %d)", running.Running.PID)
     }
-
-    // 2. Create new lock
-    lock = &LockFile{
-        PID:       os.Getpid(),
-        Port:      "5082",
-        StartTime: time.Now(),
-        DaemonURL: "http://localhost:5082",
-        Version:   "0.16.3",
-    }
-    lockfile.Write(lock)
-
-    // 3. Register cleanup on exit
-    defer lockfile.Remove()
-
-    // 4. Start daemon services
-    startServices()
+    return err
 }
+
+// 2. Register cleanup on exit
+defer lockfile.Remove()
+
+// 3. Start daemon services
+startServices()
 ```
+
+A lock file counts as the lock of a daemon which runs when the process it names is there and it answers
+`/api/health`, or when it was written less than ten seconds ago: a daemon which is still starting keeps its file.
+Any other lock file gives way: the next start replaces it, and `gorev daemon-status` removes it. The claim,
+`gorev daemon --detach`, `gorev daemon-status` and the `gorev mcp-proxy` client go by this one rule. `gorev daemon
+--detach` names the daemon which runs already in place of starting a second one, and reports the daemon it started
+by the lock file, which names the daemon that answers. The client of the proxy waits for a daemon which is still
+starting instead of starting another one.
 
 ### Client Discovery
 
@@ -910,6 +907,31 @@ every thirty seconds; the extension has no setting for either. Check that the da
 gorev daemon-stop
 gorev daemon --detach
 ```
+
+#### 6. A second daemon is asked for
+
+**Cause:** `gorev daemon --detach` or `gorev daemon` while a daemon runs under the same home directory
+
+**Solution:**
+
+Nothing is started: one daemon runs under a home directory. `gorev daemon --detach` names the daemon that runs and
+answers with its exit status that there is one:
+
+```text
+$ gorev --lang en daemon --detach
+A daemon runs already
+   PID: 12345
+   URL: http://localhost:5082
+   Port: 5082
+   Version: v0.18.0
+   Started: 2026-12-23T10:30:00+01:00
+   Uptime: 2m0s
+   Lock file: /home/user/.gorev-daemon/.lock
+Use 'curl http://localhost:5082/api/health' to check status
+```
+
+`gorev daemon` in the foreground ends with the same message as its error. To start the daemon with other arguments,
+stop the one that runs first: `gorev daemon-stop`, then `gorev daemon --detach`.
 
 ### Debug Logging
 

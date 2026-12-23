@@ -599,6 +599,9 @@ Otherwise it picks how to find the daemon from `GOREV_MCP_CONNECTION_MODE` (`aut
    ```
 
    and is removed as well. With no lock file the reason is `failed to read the lock file: lock file not found`.
+   A daemon which was started less than ten seconds ago counts as running until it answers: `gorev daemon-status`
+   answers `RUNNING` for it and its lock file stays. `gorev daemon --detach` goes by the same rule: with a daemon
+   which runs it answers `A daemon runs already` with the PID and the URL of that daemon, and starts nothing.
 4. `mcp-proxy` registers the workspace whose `.gorev` directory it finds walking up from the current directory;
    when it finds none, it registers your home directory. Start the MCP client inside a workspace initialized with
    `gorev init` so tasks go to the intended `.gorev/gorev.db`.
