@@ -1,0 +1,38 @@
+name: VS Code Extension
+
+on:
+  push:
+    branches: [ main, develop ]
+  # Every pull request and every push to the main branches, whatever the change, like the two
+  # other workflows: the checks of the repository run together. A pull request can also be
+  # stacked on another one
+  pull_request:
+  workflow_dispatch:
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  test:
+    name: Compile, Lint and Test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./gorev-vscode
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/setup-node@v4
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+        cache: npm
+        cache-dependency-path: gorev-vscode/package-lock.json
+
+    - name: Install dependencies
+      run: npm ci
+
+    # The script compiles and lints, then runs the suite inside the extension host. The host
+    # downloads VS Code, which needs a display: xvfb gives it one. The suite starts no server
+    - name: Compile, lint and test
+      run: xvfb-run -a npm test
