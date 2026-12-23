@@ -82,6 +82,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `npm install -g gorev`, which is not this package; it names the binary and `GOREV_SERVER_PATH`. A test reads the
   bundles and the pages of the repository: a command which a text names, or which a page shows in code, is a command
   of the binary
+- One daemon runs under a home directory. A second `gorev daemon` took the lock file of the daemon which runs and,
+  failing to take the port, removed it on its way out: `gorev daemon-status` then said that no daemon runs while one
+  does, and `gorev daemon-stop` could not stop it. The claim is exclusive now and leaves the lock file of a daemon
+  which runs as it is; `gorev daemon --detach` names that daemon, with its PID and its URL, and starts nothing. One
+  rule says whether a lock file names a daemon which runs (its process is there, and it answers or was written less
+  than ten seconds ago): a daemon which is still starting keeps its lock file, where `gorev daemon-status` removed it
+  before, and the client of `gorev mcp-proxy` waits for it in place of starting a second one. The daemon a detached
+  start reports is the one the lock file names, which is the daemon that answers: the process the command forked was
+  reported, with its PID, after it had ended
+- The server opens every workspace database with the migrations the binary carries, wherever it runs. The daemon of
+  v0.18.0, started outside a source tree, found none to run: it logged `Found 0 migration files` and opened a database
+  with no table, and a tool then answered `no such table: gorevler`. A directory which holds no migration is refused
+  now, so that no database is opened without its tables in silence. A database which v0.18.0 left empty gets its
+  tables and its templates the first time the daemon opens it
 
 ### Tests
 
@@ -93,7 +107,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   command of the binary, with its subcommands and its flags, and a tool named after `gorev mcp call` is one the server
   registers. A page which shows the commands of an older version on purpose is named apart and has to say so at its
   top
-
+- A test opens a workspace and the database of the centralized mode from outside a source tree, and one refuses a
+  directory without migrations. The claim of the lock file is tried against a daemon which runs, one which is gone and
+  one which is still writing its lock file
 
 ## [v0.18.0] - 2026-12-20
 
