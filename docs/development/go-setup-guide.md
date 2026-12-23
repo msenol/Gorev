@@ -223,7 +223,6 @@ export PATH=$PATH:$GOROOT/bin:$GOBIN
 
 # Gorev Project
 export GOREV_LANG=tr                    # Default language
-export GOREV_DEBUG=false               # Debug mode
 export GOREV_DB_PATH="./gorev.db"      # Database path
 
 # Performance
