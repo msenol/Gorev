@@ -1038,6 +1038,8 @@
   "error.daemonReadyTimeout": "timeout waiting for the daemon to be ready after {{.Timeout}}",
   "error.staleLockFileRemoveFailed": "the stale lock file (PID {{.PID}} not running) could not be removed",
   "error.staleLockFileFound": "stale lock file found (PID {{.PID}} not running)",
+  "error.daemonIsAnotherProcess": "the daemon at {{.URL}} is the process {{.PID}}, not the process {{.Locked}} the lock file names: nothing was signalled",
+  "error.daemonNotKnown": "nothing answers at {{.URL}}, and the process {{.PID}} is not known to be the daemon: nothing was signalled. Look at it with `ps -p {{.PID}}` and end it yourself if it is the daemon",
   "error.unhealthyDaemonLockRemoveFailed": "the lock file of the unhealthy daemon at {{.URL}} could not be removed",
   "error.daemonUnhealthy": "the daemon at {{.URL}} is unhealthy",
   "error.seedProjectsFailed": "failed to seed the projects",

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -136,11 +137,14 @@ func (s *APIServer) App() *fiber.App {
 // setupRoutes configures all API routes
 func (s *APIServer) setupRoutes() {
 	// Health check endpoint (for daemon detection, no /v1 prefix)
+	// The answer names the process of the server, which is how a client makes sure
+	// that the daemon it reached is the one its lock file names
 	s.app.Get("/api/health", func(c *fiber.Ctx) error {
 		uptime := time.Since(serverStartTime)
 		return c.JSON(fiber.Map{
 			"status":  "healthy",
 			"version": s.buildVersion(),
+			"pid":     os.Getpid(),
 			"uptime":  uptime.Seconds(),
 			"time":    time.Now().Unix(),
 		})
@@ -152,6 +156,7 @@ func (s *APIServer) setupRoutes() {
 	api.Get("/health", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
 			"status": "ok",
+			"pid":    os.Getpid(),
 			"time":   time.Now().Unix(),
 		})
 	})

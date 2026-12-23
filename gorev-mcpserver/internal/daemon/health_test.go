@@ -41,6 +41,34 @@ func TestIsDaemonHealthy(t *testing.T) {
 	assert.False(t, IsDaemonHealthy(closed.URL))
 }
 
+// TestPIDOfDaemonAt pins that the process of the daemon is read from its health
+// check, and that none is read where nothing answers, where what answers is no
+// daemon of this server, or where the answer names no process
+func TestPIDOfDaemonAt(t *testing.T) {
+	pid, answering := PIDOfDaemonAt(testinghelpers.DaemonStandingInAs(t, 4242).URL)
+	assert.True(t, answering)
+	assert.Equal(t, 4242, pid)
+
+	for name, standing := range map[string]*httptest.Server{
+		"no body in the answer":      testinghelpers.DaemonStandingIn(t, http.StatusOK),
+		"a failing status":           testinghelpers.DaemonStandingIn(t, http.StatusServiceUnavailable),
+		"no process in the answer":   testinghelpers.DaemonStandingInAs(t, 0),
+		"an answer which is no JSON": testinghelpers.DaemonStandingInWith(t, "not json"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			pid, answering := PIDOfDaemonAt(standing.URL)
+			assert.False(t, answering)
+			assert.Zero(t, pid)
+		})
+	}
+
+	closed := testinghelpers.DaemonStandingInAs(t, 4242)
+	closed.Close()
+	pid, answering = PIDOfDaemonAt(closed.URL)
+	assert.False(t, answering, "nothing answers")
+	assert.Zero(t, pid)
+}
+
 // TestWaitForDaemon pins that the wait ends at a healthy daemon, and that it
 // keeps asking one that is not ready yet
 func TestWaitForDaemon(t *testing.T) {

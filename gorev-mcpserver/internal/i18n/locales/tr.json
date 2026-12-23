@@ -424,6 +424,8 @@
     "daemonReadyTimeout": "{{.Timeout}} süresi içinde daemon hazır hale gelmedi",
     "staleLockFileRemoveFailed": "eski kilit dosyası (PID {{.PID}} çalışmıyor) silinemedi",
     "staleLockFileFound": "eski kilit dosyası bulundu (PID {{.PID}} çalışmıyor)",
+    "daemonIsAnotherProcess": "{{.URL}} adresindeki daemon {{.PID}} süreci, kilit dosyasının adlandırdığı {{.Locked}} süreci değil: hiçbir sürece sinyal gönderilmedi",
+    "daemonNotKnown": "{{.URL}} adresinde yanıt veren yok ve {{.PID}} sürecinin daemon olduğu bilinmiyor: hiçbir sürece sinyal gönderilmedi. Süreç daemon ise `ps -p {{.PID}}` ile bakıp kendiniz sonlandırın",
     "unhealthyDaemonLockRemoveFailed": "{{.URL}} adresindeki sağlık kontrolünden geçemeyen daemon'ın kilit dosyası silinemedi",
     "daemonUnhealthy": "{{.URL}} adresindeki daemon sağlık kontrolünden geçemedi",
     "seedProjectsFailed": "projeler eklenemedi",

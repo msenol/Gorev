@@ -3,6 +3,7 @@ package testing
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"net"
@@ -171,6 +172,27 @@ func DaemonStandingIn(t testing.TB, status int) *httptest.Server {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(status)
+	}))
+	t.Cleanup(server.Close)
+	return server
+}
+
+// DaemonStandingInAs starts a server that stands in for the daemon and answers
+// its health check with pid, the process it says to be. It is closed when the
+// test ends
+func DaemonStandingInAs(t testing.TB, pid int) *httptest.Server {
+	t.Helper()
+	body, err := json.Marshal(map[string]interface{}{"status": "healthy", "pid": pid})
+	require.NoError(t, err)
+	return DaemonStandingInWith(t, string(body))
+}
+
+// DaemonStandingInWith starts a server that stands in for the daemon and answers
+// its health check with the body given. It is closed when the test ends
+func DaemonStandingInWith(t testing.TB, body string) *httptest.Server {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(server.Close)
 	return server

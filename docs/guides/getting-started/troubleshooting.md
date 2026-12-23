@@ -36,7 +36,7 @@ Git Commit: unknown
 `gorev mcp list` prints the 27 MCP tools. `curl .../api/health` prints JSON like:
 
 ```json
-{"status":"healthy","time":1798002927,"uptime":2.968464503,"version":"v0.18.0"}
+{"pid":4242,"status":"healthy","time":1798002927,"uptime":2.968464503,"version":"v0.18.0"}
 ```
 
 The binary has no `--version` flag (`gorev --version` is refused); use `gorev version`. The npm wrapper's `--version`
@@ -1005,6 +1005,8 @@ Open an issue at https://github.com/msenol/gorev/issues with:
 | `database already exists: ...` | `gorev init` on a directory that has a database | Use the existing database or another `GOREV_DB_PATH`; do not delete a live file |
 | `failed to save export file: ...` / `Import failed: ...` | Bad path, format, mode, missing file | Pass a file `output_path`, `format` json/csv, `import_mode` merge; check the file exists |
 | `stale lock file found (PID ... not running)` | A crashed daemon left `.lock` | `gorev daemon-status` removes it, or start a new daemon/proxy; do not delete other users' locks |
+| `nothing answers at http://..., and the process ... is not known to be the daemon: nothing was signalled` | `gorev daemon-stop` found a lock written more than ten seconds ago whose process is there and answers nothing | Look at the process with `ps -p <PID>`; end it yourself if it is the daemon |
+| `the daemon at http://... is the process ..., not the process ... the lock file names: nothing was signalled` | Another daemon answers at the address of the lock: started under another home directory, or in a container | Stop that one where it was started; the lock of the daemon which is gone gives way at the next start |
 
 ---
 

@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -24,6 +25,32 @@ func IsDaemonHealthy(daemonURL string) bool {
 	}()
 
 	return resp.StatusCode == http.StatusOK
+}
+
+// PIDOfDaemonAt asks the daemon at daemonURL for the process it runs in. The second
+// answer is false when nothing answers there, or when what answers is not a daemon
+// of this server: another process may listen where a daemon did. The answer is what
+// tells a daemon which answers from a process which only carries the PID of one
+func PIDOfDaemonAt(daemonURL string) (int, bool) {
+	client := &http.Client{
+		Timeout: 2 * time.Second,
+	}
+
+	resp, err := client.Get(daemonURL + "/api/health")
+	if err != nil {
+		return 0, false
+	}
+	defer func() {
+		_ = resp.Body.Close()
+	}()
+
+	var health struct {
+		PID int `json:"pid"`
+	}
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&health) != nil || health.PID <= 0 {
+		return 0, false
+	}
+	return health.PID, true
 }
 
 // WaitForDaemon waits for daemon to be ready at given URL with timeout. The

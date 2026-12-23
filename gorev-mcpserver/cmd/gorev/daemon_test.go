@@ -3,7 +3,9 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"encoding/json"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -106,9 +108,11 @@ func TestDaemonCommandsAnswerInTheLanguage(t *testing.T) {
 				t.Skip("the daemon is stopped with a signal, which Windows does not give")
 			}
 
+			// The lock was written a moment ago, and nothing answers at the port it
+			// names: the process is known to be the daemon by the lock alone
 			t.Run("stop a daemon that ends on its signal", func(t *testing.T) {
 				child := startChild(t, false)
-				lock := lockFileOf(t, child.Process.Pid, "5082")
+				lock := lockFileOf(t, child.Process.Pid, testinghelpers.FreePort(t))
 				t.Cleanup(func() { _ = daemon.RemoveLockFile() })
 
 				var out bytes.Buffer
@@ -120,7 +124,7 @@ func TestDaemonCommandsAnswerInTheLanguage(t *testing.T) {
 
 			t.Run("stop a daemon that ignores its signal", func(t *testing.T) {
 				child := startChild(t, true)
-				lock := lockFileOf(t, child.Process.Pid, "5082")
+				lock := lockFileOf(t, child.Process.Pid, testinghelpers.FreePort(t))
 				t.Cleanup(func() { _ = daemon.RemoveLockFile() })
 
 				var out bytes.Buffer
@@ -312,6 +316,79 @@ func startChild(t *testing.T, ignoresTerm bool) *exec.Cmd {
 	go func() { _ = cmd.Wait() }()
 	t.Cleanup(func() { _ = cmd.Process.Kill() })
 	return cmd
+}
+
+// TestStopDaemonSignalsOnlyTheDaemonOfTheLock pins that daemon-stop signals the
+// process of the lock only when it is known to be the daemon: the daemon answers at
+// the address of the lock with that PID, or the lock was written a moment ago. The
+// command signalled whatever process the lock file named, and killed it after the
+// wait: the PID of a daemon which crashed, given since to another process
+func TestStopDaemonSignalsOnlyTheDaemonOfTheLock(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the daemon is stopped with a signal, which Windows does not give")
+	}
+	// The lock file of the daemon lives under the home directory: not under the real one
+	testinghelpers.UseTempHome(t)
+	require.NoError(t, i18n.Initialize())
+	t.Cleanup(func() { _ = daemon.RemoveLockFile() })
+
+	// agedLock writes the lock of a daemon which started a while ago: its process
+	// has had the time to answer, so the lock alone no longer vouches for it
+	agedLock := func(t *testing.T, pid int, port string) *daemon.LockFile {
+		t.Helper()
+		lock := lockFileOf(t, pid, port)
+		lock.StartTime = time.Now().Add(-2 * daemon.DaemonStartWait)
+		data, err := json.MarshalIndent(lock, "", "  ")
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(daemon.GetLockFilePath(), data, 0644))
+		return lock
+	}
+	refused := func(t *testing.T, lock *daemon.LockFile, message string, data map[string]interface{}) {
+		t.Helper()
+		testinghelpers.InTheLanguages(t, func(t *testing.T) {
+			var out bytes.Buffer
+			err := stopDaemon(&out, lock, 5*time.Second)
+			assert.EqualError(t, err, i18n.T(message, data))
+			assert.Empty(t, out.String(), "nothing was written about a stop")
+		})
+	}
+
+	t.Run("a process which is not known to be the daemon", func(t *testing.T) {
+		child := startChild(t, false)
+		lock := agedLock(t, child.Process.Pid, testinghelpers.FreePort(t))
+
+		refused(t, lock, "error.daemonNotKnown", map[string]interface{}{"PID": lock.PID, "URL": lock.DaemonURL})
+
+		assert.NoError(t, child.Process.Signal(syscall.Signal(0)), "the process was left as it was")
+	})
+
+	t.Run("another daemon answers at the address of the lock", func(t *testing.T) {
+		child := startChild(t, false)
+		standing := testinghelpers.DaemonStandingInAs(t, 4242)
+		lock := agedLock(t, child.Process.Pid, testinghelpers.PortOfDaemonStandingIn(t, standing))
+
+		refused(t, lock, "error.daemonIsAnotherProcess", map[string]interface{}{
+			"URL": lock.DaemonURL, "PID": 4242, "Locked": lock.PID,
+		})
+
+		assert.NoError(t, child.Process.Signal(syscall.Signal(0)), "the process was left as it was")
+	})
+
+	t.Run("the process of the lock is gone", func(t *testing.T) {
+		lock := agedLock(t, math.MaxInt32, testinghelpers.FreePort(t))
+
+		refused(t, lock, "error.staleLockFileFound", map[string]interface{}{"PID": lock.PID})
+	})
+
+	t.Run("the daemon answers with the PID of the lock", func(t *testing.T) {
+		child := startChild(t, false)
+		standing := testinghelpers.DaemonStandingInAs(t, child.Process.Pid)
+		lock := agedLock(t, child.Process.Pid, testinghelpers.PortOfDaemonStandingIn(t, standing))
+
+		var out bytes.Buffer
+		require.NoError(t, stopDaemon(&out, lock, 5*time.Second))
+		assert.Contains(t, out.String(), i18n.T("cli.daemonStopped"))
+	})
 }
 
 // TestChildIgnoringSIGTERM is the child of startChild that ignores SIGTERM: it runs
