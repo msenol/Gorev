@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="AI-Powered Task Management for MCP-compatible editors. Connect Gorev to Claude, VS Code, Windsurf, and more.">
-    <meta name="keywords" content="task management, MCP, AI, development, productivity">
+    <meta name="keywords" content="task management, MCP, AI, development, productivity, turkish, english, openrouter">
     <title>Gorev - AI-Powered Task Management for Modern Development</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -84,19 +84,19 @@
                     <div class="code-content">
                         <div class="code-line">
                             <span class="prompt">$</span>
-                            <span class="command">gorev create task --title "Fix authentication bug"</span>
+                            <span class="command">gorev mcp create-task --template=feature --title "Dark mode" ...</span>
                         </div>
                         <div class="code-line output">
-                            ✓ Created task #142: Fix authentication bug
+                            ✓ Task created from template!
                         </div>
                         <div class="code-line">
                             <span class="prompt">$</span>
-                            <span class="command">gorev list --status pending</span>
+                            <span class="command">gorev mcp list-tasks</span>
                         </div>
                         <div class="code-line output">
-                            #142 Fix authentication bug <span class="status">[pending]</span><br>
-                            #141 Review API documentation <span class="status">[in-progress]</span><br>
-                            #140 Update deployment scripts <span class="status">[completed]</span>
+                            [⏳] ✨ Dark mode <span class="status">(O)</span><br>
+                            [⏳] 🐛 [auth] Login button not responding <span class="status">(Y)</span><br>
+                            [✓] 🔍 GraphQL migration Research <span class="status">(O)</span>
                         </div>
                         <div class="code-line">
                             <span class="prompt">$</span>
@@ -143,7 +143,62 @@
                         </svg>
                     </div>
                     <h3>AI Context</h3>
-                    <p>Keep track of what AI assistants create and modify with built-in context management. Never lose track of AI-generated tasks.</p>
+                    <p>Keep track of what AI assistants create and modify with built-in context management.</p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                        </svg>
+                    </div>
+                    <h3>AI Integration</h3>
+                    <p>Connect OpenRouter or Anannas and ask about your tasks: a chat, suggestions, a project analysis, the decomposition of a task or a time estimate, through the <code>gorev_ai</code> tool.</p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"/>
+                            <path d="M2 12h20"/>
+                            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+                        </svg>
+                    </div>
+                    <h3>Turkish and English</h3>
+                    <p>Nine task templates in each language, and one language for the tools, the templates and the command line. Set it with <code>GOREV_LANG</code>.</p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="3" width="18" height="18" rx="2"/>
+                            <path d="M3 9h18"/>
+                            <path d="M9 21V9"/>
+                        </svg>
+                    </div>
+                    <h3>VS Code, Web UI and REST API</h3>
+                    <p>A VS Code extension with tree views and an AI panel, an embedded Web UI and a REST API with 37 endpoints, all on the same tasks.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Quick Start Section -->
+    <section id="demo" class="features">
+        <div class="container">
+            <h2 class="section-title">Up and Running in One Command</h2>
+            <div class="features-grid">
+                <div class="feature-card">
+                    <h3>1. Start the server</h3>
+                    <p><code>npx @mehmetsenol/gorev-mcp-server serve</code> starts the MCP server, the REST API and the Web UI at <code>http://localhost:5082</code>. Nothing to install.</p>
+                </div>
+                <div class="feature-card">
+                    <h3>2. Connect your assistant</h3>
+                    <p>Add the server to the MCP configuration of Claude, VS Code, Cursor or Windsurf.</p>
+                </div>
+                <div class="feature-card">
+                    <h3>3. Create tasks from templates</h3>
+                    <p>Ask your assistant, or run <code>gorev mcp create-task --template=bug</code> in a terminal.</p>
                 </div>
             </div>
         </div>
@@ -154,8 +209,8 @@
         <div class="container">
             <div class="github-content">
                 <div class="github-info">
-                    <h2>Open Source & Production Ready</h2>
-                    <p>Gorev is actively maintained and used by developers worldwide. Built with Go, TypeScript, and modern web technologies.</p>
+                    <h2>Open Source, MIT Licensed</h2>
+                    <p>The server, the VS Code extension and the Web UI are open source under the MIT license. Built with Go, TypeScript, and modern web technologies.</p>
                     <div class="github-stats" id="github-stats">
                         <div class="stat">
                             <div class="stat-number" id="stars">⭐ Loading...</div>
@@ -198,9 +253,11 @@
                     <a href="https://github.com/msenol/Gorev" target="_blank">GitHub</a>
                     <a href="#features">Features</a>
                     <a href="https://github.com/msenol/Gorev/issues" target="_blank">Issues</a>
+                    <a href="https://www.npmjs.com/package/@mehmetsenol/gorev-mcp-server" target="_blank">npm</a>
+                    <a href="https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode" target="_blank">VS Code</a>
                 </div>
                 <div class="footer-copyright">
-                    <p>&copy; 2025 Gorev. Open source project.</p>
+                    <p>&copy; 2026 Gorev. Open source project.</p>
                 </div>
             </div>
         </div>

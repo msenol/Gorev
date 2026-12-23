@@ -5,7 +5,7 @@
   "cli": {
     "appDescription": "Powerful and flexible task management MCP server",
     "appLongDescription": "Gorev is a modern task management server that provides task management\ncapabilities to AI assistants via Model Context Protocol (MCP).\n\n🚀 Compatible with Claude Code, VS Code, Cursor, Windsurf and other MCP-compatible editors",
-    "appExamples": "  # Start MCP server\n  gorev serve\n\n  # Start with English language\n  gorev serve --lang=en\n\n  # List templates\n  gorev template list\n\n  # Quick task creation\n  gorev task quick\n\n  # Run in debug mode\n  gorev serve --debug",
+    "appExamples": "  # Start MCP server\n  gorev serve\n\n  # Start with English language\n  gorev serve --lang=en\n\n  # List templates\n  gorev template list\n\n  # Create a task from a template, with a value for every field it requires\n  gorev mcp create-task --template=research --value topic=\"Dark mode\" --value purpose=\"Decide on a palette\" --value questions=\"Which colors change?\" --value criteria=\"The decision is written down\"\n\n  # List tasks\n  gorev mcp list-tasks\n\n  # Run in debug mode\n  gorev serve --debug",
     "serve": "Start MCP server",
     "serveLongDescription": "Starts the Model Context Protocol (MCP) server.\nAI assistants connect to this server to access task management tools.\n\n🔧 Usage with Claude Code:\n  1. Add MCP server configuration to your CLAUDE.md file\n  2. Start the server\n  3. Use MCP tools from Claude Code",
     "serveExamples": "  # Start server (Turkish)\n  gorev serve\n\n  # Start with English\n  gorev serve --lang=en\n\n  # Start in debug mode\n  gorev serve --debug\n\n  # Start in background (Linux/macOS)\n  nohup gorev serve > gorev.log 2>&1 &",
@@ -475,7 +475,7 @@
     "options": "Options: {{.Options}}",
     "exampleDescription": "Example Description:",
     "detailInfo": "For details: gorev template show <template-id>",
-    "quickUsage": "Quick usage: gorev task create --template={{.Alias}}",
+    "quickUsage": "Quick usage: gorev mcp create-task --template={{.Alias}}",
     "alias": "alias",
     "category": "Category: {{.Category}}",
     "id": "ID: {{.ID}}",
@@ -702,7 +702,7 @@
     "fileWatchStatsHeader": "## 📊 File Watch Statistics",
     "fileWatchTip": "💡 **Tip:** The file watcher moves a task to the status 'devam_ediyor' automatically when a file linked to it changes.",
     "commandOutput": "Output: {{.Output}}",
-    "installGorevHint": "Make sure gorev is installed: npm install -g gorev",
+    "installGorevHint": "Make sure the binary is on PATH, or name its path in GOREV_SERVER_PATH (the releases of https://github.com/msenol/Gorev hold it)",
     "seedTemplatesFailed": "Warning: failed to create default templates: {{.Error}}",
     "seedActiveProjectFailed": "Warning: failed to set the active project: {{.Error}}",
     "ide": {

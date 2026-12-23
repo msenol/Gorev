@@ -6,23 +6,25 @@
 
 **Gorev MCP Server** - Modern task management system for AI assistants via Model Context Protocol (MCP)
 
-🇹🇷 **Turkish**: Task management with natural language support | 🇺🇸 **English**: Full bilingual support
+🇹🇷 **Türkçe** and 🇺🇸 **English**: templates and messages in both languages, set with `GOREV_LANG`
 
-## ✨ What's New in v0.16.3
+## ✨ What's New in v0.18.0
 
-**Daemon Architecture** - Revolutionary background process with multi-client support:
+**AI integration** - `gorev_ai` and `gorev_suggestions`; see [AI Integration](#-ai-integration).
 
-- 🔄 **Single daemon** serves all MCP clients (Claude, Cursor, Windsurf)
-- 🚀 **Auto-start** on first MCP connection - zero manual setup
-- 🔒 **Lock file** mechanism ensures single instance
-- 🌐 **Multi-workspace** support with SHA256-based isolation
-- ⚡ **30% faster** startup, 15-20% memory reduction
+**Turkish and English** - Nine templates in each language; `GOREV_LANG` sets the language of the tools, the
+templates and the command line.
 
-**Upgrade is automatic** - NPM package now includes version-aware binary checking:
+**27 MCP tools** - Seven tools which take an action took the place of 23 (v0.17.0, which ships with this version);
+the [list below](#-mcp-tools-available) names them.
 
-- Fresh install: Uses bundled binaries (offline support)
-- Upgrade: Automatically downloads new binaries
-- Best of both worlds: Offline + reliable upgrades
+**Status changes and IDs** - A task which waits for a task that is not completed does not start; a task with an
+open subtask does not complete. A task is named by its full ID or by the start of it.
+
+**Upgrade is automatic** - The package keeps a binary only when it has the version of the package: a fresh
+install uses the binaries it carries, an upgrade installs the new ones.
+
+The details are in the [changelog](https://github.com/msenol/Gorev/blob/main/CHANGELOG.md).
 
 ## 🚀 Quick Start
 
@@ -132,8 +134,9 @@ Add to your Cursor MCP configuration:
 
 | Variable | Description | Default | Values |
 |----------|-------------|---------|--------|
-| `GOREV_LANG` | Interface language | `tr` | `tr`, `en` |
+| `GOREV_LANG` | Language of the tools, the templates and the command line | `tr` | `tr`, `en` |
 | `GOREV_DB_PATH` | Custom database path | Auto-detected | Any valid path |
+| `GOREV_API_PORT` | Port of the REST API and the Web UI | `5082` | A free port |
 
 ## 📦 Installation Methods
 
@@ -167,8 +170,8 @@ npx @mehmetsenol/gorev-mcp-server serve
 ## 🛠️ Commands
 
 ```bash
-# Start MCP server (default command)
-npx @mehmetsenol/gorev-mcp-server
+# Start the server (the default command): MCP, the REST API and the Web UI on http://localhost:5082
+npx @mehmetsenol/gorev-mcp-server serve
 
 # Initialize database
 npx @mehmetsenol/gorev-mcp-server init
@@ -178,6 +181,14 @@ npx @mehmetsenol/gorev-mcp-server init --global
 
 # Initialize default templates
 npx @mehmetsenol/gorev-mcp-server template init
+
+# List the templates in English
+npx @mehmetsenol/gorev-mcp-server template list --lang en
+
+# Create a task from a template; the active project takes it
+npx @mehmetsenol/gorev-mcp-server mcp create-task --template=research \
+  --value topic="Dark mode" --value purpose="Decide on a palette" \
+  --value questions="Which colors change?" --value criteria="The decision is written down"
 
 # Show help
 npx @mehmetsenol/gorev-mcp-server --help
@@ -207,21 +218,24 @@ npx @mehmetsenol/gorev-mcp-server --version
 
 - **Task dependencies** - Link related tasks with automation
 - **Tagging system** - Multi-tag categorization
-- **Template system** - Pre-built task templates (Bug, Feature, etc.)
+- **Template system** - Nine built-in templates in Turkish and in English (`bug`, `bug2`, `debt`, `feature`,
+  `performance`, `refactor`, `research`, `security`, `spike`)
 - **File system watching** - Auto-update tasks based on file changes
 - **Advanced search** - Full-text search with filtering
 - **Data export/import** - JSON/CSV export with conflict resolution
 
 ### 🤖 AI Integration
 
-- **27 MCP tools** - Complete API for AI assistants
+- **`gorev_ai`** - Chat, suggestions, project analysis, task decomposition and time estimates through OpenRouter or
+  Anannas, configured per project
+- **`gorev_suggestions`** - What to do next, from the tasks of the workspace
 - **Natural language processing** - Smart command interpretation
-- **Bilingual support** - Turkish and English interfaces
+- **Bilingual support** - Turkish and English, from the templates to the command line
 - **Cross-platform** - Windows, macOS, Linux support
 
 ## 📊 MCP Tools Available
 
-The server provides 27 MCP tools, unified from the 41 of v0.16.3 in v0.17.0, organized in categories:
+The server provides 27 MCP tools in four categories:
 
 - **Core** (11 tools): `gorev_listele`, `gorev_detay`, `gorev_guncelle`, `gorev_duzenle`, `gorev_sil`,
   `template_listele`, `templateden_gorev_olustur`, `proje_listele`, `proje_olustur`, `proje_gorevleri`,
@@ -275,21 +289,21 @@ npx @mehmetsenol/gorev-mcp-server init
 
 ## 🆚 Related Packages
 
-- **[VS Code Extension](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode)** - Rich visual interface
+- **[VS Code Extension](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode)** -
+  Tree views, an AI panel and drag and drop
 - **[Main Repository](https://github.com/msenol/Gorev)** - Source code and documentation
 
 ## 📚 Documentation
 
-- [Installation Guide](https://github.com/msenol/Gorev#-kurulum)
-- [MCP Tools Reference](https://github.com/msenol/Gorev/blob/main/gorev-mcpserver/docs/mcp-araclari.md)
-- [Development Guide](https://github.com/msenol/Gorev/blob/main/CLAUDE.md)
+- [Installation Guide](https://github.com/msenol/Gorev#-installation)
+- [MCP Tools Reference](https://github.com/msenol/Gorev/blob/main/docs/api/MCP_TOOLS_REFERENCE.md) - The 27 tools,
+  their parameters and the rules they follow
+- [Contributing Guide](https://github.com/msenol/Gorev/blob/main/CONTRIBUTING.md)
 - [API Documentation](https://github.com/msenol/Gorev/tree/main/docs)
 
 ## 🐛 Issues & Support
 
 - **Report Issues**: [GitHub Issues](https://github.com/msenol/Gorev/issues)
-- **Feature Requests**: [GitHub Discussions](https://github.com/msenol/Gorev/discussions)
-- **Documentation**: [Project Wiki](https://github.com/msenol/Gorev/wiki)
 
 ## 📄 License
 

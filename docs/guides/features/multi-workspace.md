@@ -133,7 +133,7 @@ Change current working directory to switch workspace context:
 
 ```bash
 cd /path/to/other/project
-gorev task list  # Lists tasks from other-project's database
+gorev mcp list-tasks  # Lists tasks from other-project's database
 ```
 
 Gorev automatically detects the nearest `.gorev/` directory by walking up the directory tree.

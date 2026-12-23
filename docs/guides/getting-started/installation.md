@@ -1,7 +1,7 @@
 # Installation Guide
 
-> **Version**: This documentation is valid for v0.15.24+
-> **Last Updated**: September 18, 2025
+> **Version**: This documentation is valid for v0.18.0
+> **Last Updated**: December 22, 2026
 
 Complete installation instructions for Gorev on all platforms.
 
@@ -10,20 +10,20 @@ Complete installation instructions for Gorev on all platforms.
 - **Operating System**: Linux, macOS, Windows
 - **MCP Compatible Editor**: Claude Desktop, VS Code (with MCP extension), Windsurf, Cursor, Zed, or other MCP-supported
   editors
-- **Docker** (optional, for container deployment)
+- **Node.js** (only for the npm package) or a release binary
 
 ## 🚀 Quick Installation
 
 ### 🚀 NPX Easy Installation (Recommended)
 
-**For MCP clients, simply add to your configuration:**
+**For MCP clients, add this configuration:**
 
 ```json
 {
   "mcpServers": {
     "gorev": {
       "command": "npx",
-      "args": ["@mehmetsenol/gorev-mcp-server@latest"],
+      "args": ["-y", "@mehmetsenol/gorev-mcp-server@latest"],
       "env": {
         "GOREV_LANG": "en"
       }
@@ -32,19 +32,26 @@ Complete installation instructions for Gorev on all platforms.
 }
 ```
 
+The npm package runs its downloaded binary with `serve` when no command is given, so this configuration starts the
+MCP server over stdio and the REST API and Web UI on port 5082.
+
 **Traditional Installation:**
 
 **Linux/macOS:**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/msenol/Gorev/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/msenol/Gorev/main/install.sh | VERSION=v0.18.0 bash
 ```
 
 **Windows (PowerShell):**
 
 ```powershell
-irm https://raw.githubusercontent.com/msenol/Gorev/main/install.ps1 | iex
+$env:VERSION="v0.18.0"; irm https://raw.githubusercontent.com/msenol/Gorev/main/install.ps1 | iex
 ```
+
+The install scripts default to an older version (`v0.15.4`); the commands above name v0.18.0. The shell script
+downloads the amd64 binary and refuses ARM machines; on Linux or macOS ARM64, download the release binary from
+Platform-Specific Installation below.
 
 ### ✅ Verify Installation
 
@@ -52,6 +59,8 @@ irm https://raw.githubusercontent.com/msenol/Gorev/main/install.ps1 | iex
 gorev version
 gorev help
 ```
+
+`gorev version` prints the version and build information; `gorev help` lists the available commands.
 
 ## 🔧 MCP Editor Configuration
 
@@ -70,85 +79,58 @@ Add this configuration to your Claude Desktop config file:
   "mcpServers": {
     "gorev": {
       "command": "/usr/local/bin/gorev",
-      "args": [],
+      "args": ["serve"],
       "env": {
-        "GOREV_DATA_DIR": "~/.gorev"
+        "GOREV_LANG": "en"
       }
     }
   }
 }
 ```
 
+The `serve` argument is required: run without arguments, the binary prints its help and exits.
+
+Run `gorev init --global` once to create the global database, or set `GOREV_DB_PATH` to the absolute path of the
+database file (for example `/Users/you/.gorev/gorev.db`). `GOREV_DB_PATH` is not tilde-expanded, so a leading `~`
+is not replaced by your home directory.
+
 > **Windows Users**: Use the full path like `"C:\\Users\\YourName\\AppData\\Local\\Programs\\gorev\\gorev.exe"`
 
 ### 💻 VS Code
 
-**Option 1: Gorev VS Code Extension (Recommended)**
-
-Install from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode):
-
-```bash
-code --install-extension mehmetsenol.gorev-vscode
-```
-
-**Option 2: MCP Extension**
-
-Install an MCP extension and add to `settings.json`:
-
-```json
-{
-  "mcp.servers": {
-    "gorev": {
-      "command": "/usr/local/bin/gorev",
-      "args": []
-    }
-  }
-}
-```
+Install the Gorev VS Code extension from the Marketplace or with
+`code --install-extension mehmetsenol.gorev-vscode`. The extension manages the server and provides task views,
+templates and an AI panel; see the [VS Code Extension Guide](../../../gorev-vscode/README.md) for its connection
+modes and settings.
 
 ## 🐳 Docker Installation
 
-### Run with Docker
+No workflow in this repository builds or publishes a Docker image to a registry, so there is no prebuilt image to
+pull. The repository contains `docker/Dockerfile.release` and `docker/docker-compose.release.yml` as source files.
+The compose file refers to an image tag that no workflow publishes.
 
-```bash
-# Pull the image
-docker pull ghcr.io/msenol/gorev:latest
-
-# Create volume for data persistence
-docker volume create gorev-data
-
-# Run the server
-docker run -d --name gorev-server \
-  -v gorev-data:/data \
-  -p 8080:8080 \
-  ghcr.io/msenol/gorev:latest serve
-```
-
-### MCP Configuration with Docker
-
-```json
-{
-  "mcpServers": {
-    "gorev": {
-      "command": "docker",
-      "args": [
-        "run", "--rm", "-i",
-        "-v", "gorev-data:/data",
-        "ghcr.io/msenol/gorev:latest"
-      ]
-    }
-  }
-}
-```
+The Dockerfile builds the binary from source, runs it as the `gorev` user with `GOREV_ROOT=/data`, exposes port
+8080 and starts the server with `serve`. The server's default REST API and Web UI port is 5082, so an image built
+from these files needs `GOREV_API_PORT` set or the port remapped in its configuration.
 
 ## 📁 Data Directory Locations
 
+`GOREV_DB_PATH` selects the database file and must be an absolute path; the server creates the directory when it
+does not exist. Without it, the server looks for the database in this order:
+
+1. `.gorev/gorev.db` in the working directory, then in up to three parent directories
+2. `~/.gorev/gorev.db` (the global database created by `gorev init --global`)
+3. A database near the executable, including `gorev.db` under `GOREV_ROOT` when that variable is set
+
+`gorev init` creates a workspace database at `.gorev/gorev.db` in the working directory. `gorev init --global`
+creates the global database at `~/.gorev/gorev.db` (`%USERPROFILE%\.gorev\gorev.db` on Windows).
+
 | Platform | Default Location | Environment Variable |
 |----------|------------------|---------------------|
-| Windows | `%USERPROFILE%\.gorev\` | `GOREV_DATA_DIR` |
-| macOS | `~/.gorev/` | `GOREV_DATA_DIR` |
-| Linux | `~/.gorev/` | `GOREV_DATA_DIR` |
-| Docker | `/data` (volume) | N/A |
+| macOS | `~/.gorev/gorev.db` | `GOREV_DB_PATH` |
+| Linux | `~/.gorev/gorev.db` | `GOREV_DB_PATH` |
+| Windows | `%USERPROFILE%\.gorev\gorev.db` | `GOREV_DB_PATH` |
+| Workspace | `.gorev/gorev.db` | `GOREV_DB_PATH` |
 
 ## ⚙️ Advanced Configuration
 
@@ -159,11 +141,17 @@ docker run -d --name gorev-server \
   "mcpServers": {
     "gorev": {
       "command": "gorev",
-      "args": []
+      "args": ["serve"],
+      "env": {
+        "GOREV_API_PORT": "5083"
+      }
     }
   }
 }
 ```
+
+`GOREV_API_PORT` changes the REST API and Web UI port for `serve`. The `--api-port` flag also sets it (for example
+`gorev serve --api-port 5083`), and the `--no-api` flag turns the API off so that only the stdio MCP server runs.
 
 ### Debug Mode
 
@@ -172,14 +160,16 @@ docker run -d --name gorev-server \
   "mcpServers": {
     "gorev": {
       "command": "gorev",
-      "args": [],
+      "args": ["serve", "--debug"],
       "env": {
-        "GOREV_LOG_LEVEL": "debug"
+        "GOREV_LANG": "en"
       }
     }
   }
 }
 ```
+
+`serve --debug` logs debug messages to stderr. `GOREV_LOG_LEVEL` is not read by the server.
 
 ### Multiple Instances
 
@@ -188,32 +178,34 @@ docker run -d --name gorev-server \
   "mcpServers": {
     "gorev-personal": {
       "command": "gorev",
-      "args": [],
+      "args": ["serve"],
       "env": {
-        "GOREV_DATA_DIR": "~/.gorev-personal"
+        "GOREV_DB_PATH": "/home/you/.gorev-personal/gorev.db",
+        "GOREV_API_PORT": "5083"
       }
     },
     "gorev-work": {
       "command": "gorev",
-      "args": [],
+      "args": ["serve"],
       "env": {
-        "GOREV_DATA_DIR": "~/.gorev-work"
+        "GOREV_DB_PATH": "/home/you/.gorev-work/gorev.db",
+        "GOREV_API_PORT": "5084"
       }
     }
   }
 }
 ```
 
+Each instance needs its own absolute `GOREV_DB_PATH` and its own `GOREV_API_PORT`, because each `serve` starts the
+REST API and the Web UI.
+
+`GOREV_DATA_DIR` is not read by the server; use `GOREV_DB_PATH`. The environment variables the server reads are
+`GOREV_DB_PATH`, `GOREV_ROOT`, `GOREV_API_PORT`, `GOREV_LANG`, `GOREV_API_HOST`, `GOREV_MODE`,
+`GOREV_WORKSPACE_ID`, `GOREV_MCP_CONNECTION_MODE`, `GOREV_SERVER_PATH` and `GOREV_DOCKER_COMPOSE_FILE`.
+
 ## 🛠️ Platform-Specific Installation
 
 ### 🍎 macOS
-
-**Homebrew (Recommended):**
-
-```bash
-brew tap msenol/gorev
-brew install gorev
-```
 
 **Manual Binary:**
 
@@ -223,13 +215,15 @@ chmod +x gorev
 sudo mv gorev /usr/local/bin/
 ```
 
+Use `gorev-darwin-arm64` on Apple Silicon.
+
 **Security Note:** First run may require bypassing Gatekeeper:
 
-- System Preferences → Security & Privacy → General → "Allow Anyway"
+- System Settings → Privacy & Security → "Allow Anyway"
 
 ### 🪟 Windows
 
-**PowerShell (Admin required):**
+**Manual Binary (PowerShell):**
 
 ```powershell
 # Download and install
@@ -242,29 +236,7 @@ Invoke-WebRequest -Uri $url -OutFile "$path\gorev.exe"
 [Environment]::SetEnvironmentVariable("Path", "$env:Path;$path", "User")
 ```
 
-**Scoop (Alternative):**
-
-```powershell
-scoop bucket add gorev https://github.com/msenol/scoop-gorev
-scoop install gorev
-```
-
 ### 🐧 Linux
-
-**Package Managers:**
-
-**Debian/Ubuntu:**
-
-```bash
-sudo add-apt-repository ppa:msenol/gorev
-sudo apt update && sudo apt install gorev
-```
-
-**Arch Linux (AUR):**
-
-```bash
-yay -S gorev-bin
-```
 
 **Manual Binary:**
 
@@ -274,14 +246,18 @@ chmod +x gorev
 sudo mv gorev /usr/local/bin/
 ```
 
+Use `gorev-linux-arm64` on ARM64.
+
 ## 🧪 Testing Your Installation
 
 ### 1. CLI Test
 
 ```bash
 gorev version
-gorev serve --test
+gorev mcp list
 ```
+
+`gorev mcp list` prints the 27 MCP tools the server registers.
 
 ### 2. MCP Editor Test
 
@@ -293,9 +269,11 @@ Restart your MCP editor and test with your AI assistant:
 
 ### 3. Check Logs
 
+Gorev logs to stderr and does not write a log file under `~/.gorev`. Run the server in a terminal with debug
+messages enabled to see them:
+
 ```bash
-# View server logs
-tail -f ~/.gorev/logs/gorev.log
+gorev serve --debug
 ```
 
 ## 🆘 Troubleshooting
@@ -317,16 +295,13 @@ tail -f ~/.gorev/logs/gorev.log
 
 **Database Locked Error:**
 
-```bash
-pkill -f gorev
-rm ~/.gorev/gorev.db-wal ~/.gorev/gorev.db-shm
-```
+Another Gorev server or editor may have the same database open. Close the other instances and try again. SQLite
+creates `-wal` and `-shm` files next to the database while a server runs; do not delete them while a server has the
+database open.
 
 **VS Code Extension Issues:**
 
-- Ensure extension is up to date
-- Check Developer Console for errors
-- Refresh MCP server list
+See the [VS Code Extension Guide](../../../gorev-vscode/README.md) for troubleshooting the extension.
 
 ### Platform-Specific Issues
 
@@ -350,34 +325,33 @@ sudo restorecon -v /usr/local/bin/gorev  # SELinux systems
 
 ## 🔄 Updating
 
-### Automatic Update
+To update a global npm installation:
 
 ```bash
-gorev update
+npm update -g @mehmetsenol/gorev-mcp-server
 ```
 
-### Package Manager Update
-
-```bash
-brew upgrade gorev        # macOS
-scoop update gorev       # Windows
-sudo apt upgrade gorev   # Debian/Ubuntu
-```
+To always run the latest release without a global install, use `npx @mehmetsenol/gorev-mcp-server@latest`. For a
+binary installed with the install script, run the script again with the new `VERSION`; for a manually installed
+binary, download the new release as in Platform-Specific Installation above.
 
 ## ❌ Uninstalling
 
 ### Remove Gorev
 
 ```bash
-# Package manager
-brew uninstall gorev      # macOS
-scoop uninstall gorev    # Windows
-sudo apt remove gorev    # Linux
+# npm package
+npm uninstall -g @mehmetsenol/gorev-mcp-server
 
-# Manual removal
+# Manual binary
 sudo rm /usr/local/bin/gorev
+
+# Global database
 rm -rf ~/.gorev  # WARNING: This deletes all your data
 ```
+
+The install script also installs a wrapper at `/usr/local/bin/gorev` and the binary at `/usr/local/bin/gorev.bin`;
+remove both if you used it. Workspace databases are in the `.gorev` directory of each workspace.
 
 ## 📚 Next Steps
 
@@ -393,7 +367,6 @@ After installation:
 Having trouble? Get help:
 
 - [GitHub Issues](https://github.com/msenol/gorev/issues)
-- [Discussions](https://github.com/msenol/gorev/discussions)
 - [Documentation](https://github.com/msenol/gorev/tree/main/docs)
 
 ---

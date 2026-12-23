@@ -16,6 +16,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it. The secret `NPM_TOKEN` and its token, which bypassed the two-factor authentication of the
   account, are no longer needed: revoke the token and delete the secret once a tag has published
   through the trusted publisher
+- The manifest of the VS Code extension names the keys of its language files. The Turkish text of 44 command titles
+  and 26 setting descriptions existed and never showed, because the manifest held the English text itself; two titles
+  were Turkish in the English manifest, and five keys named settings which do not exist. The description of the
+  Marketplace counts 27 tools, not 48. The package of the extension leaves the folder of the Playwright runs out
+- Both readmes and the page of the npm package present v0.18.0: the AI integration, the 27 tools and the nine
+  templates of two languages. Three of them sent the user to `gorev task create` or `gorev project list`, and no page
+  links to Discussions or to the wiki, which hold nothing
+- Both pages of the VS Code extension present the extension of v0.18.0. They showed twenty commands and seven settings
+  which its manifest does not have; every command and every setting is read from the manifest and from its language
+  files
+- The website shows the commands of v0.18.0 in its terminal, and its cards name the AI integration, the two languages
+  and the extension, the Web UI and the REST API
+- `server.json` names `GOREV_DB_PATH`, which the server reads, in place of `GOREV_DATA_DIR`, which nothing reads, and
+  its description names the AI integration
+- The guide of the template system describes the nine templates of today, their fields and their commands; it listed a
+  `test` and a `doc` template and the field names of an older version. It names the five defaults and options which
+  the Turkish templates translate, where it said that both versions were the same. One line of the guide of multiple
+  workspaces names `gorev mcp list-tasks`, in place of a command which never existed
+- The guide of the installation starts the server with `serve`: its MCP configurations ran the binary without
+  arguments, which prints the help and exits. It names `GOREV_DB_PATH` and the other variables the server reads, in
+  place of `GOREV_DATA_DIR` and `GOREV_LOG_LEVEL`, which it does not read, and it promises neither a `gorev update`
+  command nor packages for Homebrew, Scoop, apt and AUR, nor a Docker image which no workflow publishes
+
+### Fixed
+
+- The image and the compose file of the release set `GOREV_DATA_DIR`, which the server never reads; they set
+  `GOREV_ROOT`, which it does
+- The examples of `gorev --help` sent the user to `gorev task quick`, and every template to `gorev task create`:
+  neither command ever existed. Both name `gorev mcp create-task`, and its example in the help is complete, with a
+  value for every field its template requires. The hint of a daemon which could not start told the user to run
+  `npm install -g gorev`, which is not this package; it names the binary and `GOREV_SERVER_PATH`. A test reads the
+  bundles and the pages of the repository: a command which a text names, or which a page shows in code, is a command
+  of the binary
+
+### Tests
+
+- The pages of the project are read against the code: the npm page names the tools the registry registers, the pages
+  of the extension show the commands, their groups and the settings of the manifest with the texts of their language,
+  and the guide of the template system shows the fields, the defaults and the options of the built-in templates, in
+  both languages. The pages were false for two versions and nothing noticed
 
 ## [v0.18.0] - 2026-12-20
 

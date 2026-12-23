@@ -1,790 +1,281 @@
-# Gorev - Advanced Task Management & AI Integration for VS Code
+# Gorev - Task Management for AI Assistants
 
 <div align="center">
   <img src="media/icon.png" alt="Gorev Logo" width="128" height="128">
-</div>
-
-<div align="center">
 
 [🇺🇸 English](README.md) | [🇹🇷 Türkçe](README.tr.md)
 
-[![Version](https://img.shields.io/badge/Version-0.16.3-blue?style=for-the-badge)](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode)
+[![Version](https://img.shields.io/badge/Version-0.18.0-blue?style=for-the-badge)](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode)
 [![Downloads](https://img.shields.io/visual-studio-marketplace/d/mehmetsenol.gorev-vscode?style=for-the-badge)](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode)
 [![Rating](https://img.shields.io/visual-studio-marketplace/r/mehmetsenol.gorev-vscode?style=for-the-badge)](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode)
-[![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
+[![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](https://github.com/msenol/Gorev/blob/main/gorev-vscode/LICENSE)
 
-**The ultimate task management powerhouse with 27 MCP tools (unified from 41), unlimited hierarchy, and
- seamless AI assistant integration**
+**Tree views, templates and an AI panel for the [Gorev](https://github.com/msenol/Gorev) task server**
 
-> 🎉 **NEW in v0.16.3**: Critical MCP Tool Fixes! 100% success rate for bulk operations, enhanced search query parsing,
-> and VS Code dependency indicator fixes.
->
-> 🚀 **v0.16.2**: Automatic Server Startup! Zero-configuration - extension now starts server automatically. No manual
-> commands needed!
->
-> 🔧 **v0.16.0**: Complete REST API Migration! Type-safe JSON responses, enhanced error handling, and Web UI
-> integration. No more markdown parsing - direct API communication for 3x better performance!
+> 🎉 **New in 0.18.0**: an AI panel (OpenRouter, Anannas), nine templates in Turkish and in English, and one rule
+> for every change of status. The server behind it brings 27 MCP tools, so VS Code, Claude, Cursor, Windsurf and
+> Copilot work on the same tasks.
 
 </div>
 
-## 🌟 Why Choose Gorev
+## 🌟 Why Gorev
 
-Gorev transforms VS Code into a **professional task management powerhouse** with unique capabilities that set it apart:
+- **One server, every assistant** - The extension and the MCP tools share one task database: what Claude changes,
+  the next refresh of the tree view shows, and a task moved in the tree view is moved for Cursor
+- **Unlimited hierarchy** - Subtasks at any depth, and the progress of each parent in its row
+- **Links which hold tasks back** - A task which waits for a task that is not completed does not start
+- **Nine templates in two languages** - `bug`, `bug2`, `debt`, `feature`, `performance`, `refactor`, `research`,
+  `security` and `spike`, in Turkish and in English
+- **AI where it helps** - A chat about the tasks of a project, an analysis of the project and a time estimate
+- **Turkish and English** - Command titles, settings, messages and panels follow the language of VS Code
+- **Nothing to configure** - The default connection mode starts the server from the npm package
 
-- **🚀 Zero-Installation NPX Setup** - Get started in seconds with no binary downloads
-- **🤖 27 MCP Tools** (unified from 41) - Comprehensive task management API for AI assistants
-- **🌳 Unlimited Hierarchy** - Infinite subtask nesting with visual progress tracking
-- **🔍 Advanced Search** - FTS5 full-text search with fuzzy matching and NLP
-- **🎯 Smart Dependencies** - Visual dependency management with auto-resolution
-- **🌍 Bilingual Support** - 668 i18n keys with automatic language detection
-- **📊 Data Export/Import** - Multi-step wizards with conflict resolution
-- **⚡ Ultra Performance** - RefreshManager with 90% reduction in operations
+## 🚀 Getting Started
 
-## 🚀 Zero-Installation Setup
+### Install
 
-### 🎯 NPX Mode (Recommended - No Downloads!)
+1. Open Extensions (Ctrl+Shift+X), search for "Gorev" and install. Or from a terminal:
 
-The easiest way to get started - no binary installation required:
+   ```bash
+   code --install-extension mehmetsenol.gorev-vscode
+   ```
 
-1. **Install Extension**: Search "Gorev" in VS Code marketplace
-2. **Auto-Configuration**: Extension uses NPX mode by default
-3. **Daemon Auto-Start**: Background daemon automatically starts on first use
-4. **Start Working**: Create projects and tasks immediately!
+2. Open the Gorev icon in the Activity Bar. The **Tasks** view offers **Create Project** and **Create Task** while it
+   is empty.
+3. Create a project, then a task from a template.
 
-**How it works:**
+The server the extension starts also serves the Web UI at http://localhost:5082.
 
-- Extension detects if Gorev daemon is running (checks `~/.gorev-daemon/.lock`)
-- If not running, automatically starts daemon in background
-- Daemon serves multiple clients (VS Code + Claude/Cursor/Windsurf simultaneously)
-- Web UI automatically available at http://localhost:5082
+### Connection Modes
 
-```json
-// Default configuration - no setup needed!
-{
-  "gorev.serverMode": "npx",  // Automatic NPX execution
-  "gorev.autoConnect": true   // Connect on startup
-}
-```
+The setting `gorev.connectionMode` decides how the extension reaches the server:
 
-### 🔧 Binary Mode (Advanced Users)
+| Mode | What the extension does | Needs |
+|------|-------------------------|-------|
+| `auto` (default) | Starts the server with `npx @mehmetsenol/gorev-mcp-server serve --debug` | Node.js and npm |
+| `local` | Starts the binary of `gorev.serverPath` (or `gorev` on the PATH) with `serve --debug` | A Gorev binary |
+| `docker` | Runs `docker-compose` with the file of `gorev.dockerComposeFile` | Docker |
+| `remote` | Connects to a server which is already running | `gorev.serverUrl`, or host and port |
 
-For users who prefer local binary installation:
+The REST API answers on `gorev.apiHost` and `gorev.apiPort` (port 5082 by default). Before the extension stops a
+server it started, it checks whether other clients are still connected.
 
-```json
-{
-  "gorev.serverMode": "binary",
-  "gorev.serverPath": "/path/to/gorev"
-}
-```
+### The Three Views
 
-Follow the [installation guide](https://github.com/msenol/Gorev/blob/main/README.md#-installation) for binary setup.
+- **Tasks** - Every task of the workspace, grouped and sorted as you choose
+- **Projects** - The projects and which one is active
+- **Templates** - The templates of the workspace, to create a task from one
 
-## 🎯 Key Features Matrix
+## 🤖 AI
 
-| Category | Feature | Description | Status |
-|----------|---------|-------------|--------|
-| **🚀 Setup** | NPX Zero-Install | No downloads, instant setup | ✅ |
-| **🤖 AI Integration** | 27 Tools (from 41) | Complete API for AI assistants | ✅ |
-| **🌳 Task Management** | Unlimited Hierarchy | Infinite subtask nesting | ✅ |
-| **🔗 Dependencies** | Smart Resolution | Visual dependency management | ✅ |
-| **🔍 Search** | FTS5 Full-Text | SQLite virtual tables, fuzzy matching | ✅ |
-| **📊 Data Management** | Export/Import Wizards | JSON/CSV with conflict resolution | ✅ |
-| **🎨 Visual Interface** | Rich TreeView | Progress bars, badges, color coding | ✅ |
-| **⚡ Performance** | RefreshManager | 90% operation reduction, debouncing | ✅ |
-| **🌍 Localization** | Bilingual Support | 668 i18n keys, auto-detection | ✅ |
-| **💾 Database** | Workspace Mode | Project-specific or global databases | ✅ |
-| **🎛️ Customization** | 50+ Settings | Complete visual and behavioral control | ✅ |
-| **🔄 Real-time** | File Watching | Auto-updates on file changes | ✅ |
+### The AI Panel
 
-## 🤖 AI Assistant Integration
+The panel sends its requests to an AI provider through the `gorev_ai` tool of the server.
 
-### MCP Protocol Compatibility
+| Command | What it does |
+|---------|--------------|
+| `Gorev AI: Configure AI` | Stores a provider (OpenRouter or Anannas), its key and a model for the active project |
+| `Gorev AI: AI Chat` | A conversation about the tasks of the project |
+| `Gorev AI: Analyze Project with AI` | The risks, the critical path and the bottlenecks of the project |
+| `Gorev AI: Estimate Task Time` | An estimate of the hours a task takes |
+| `Gorev AI: Show AI Panel`, `Gorev AI: Toggle AI Panel` | Opens and closes the panel |
 
-Works seamlessly with all MCP-compatible AI assistants:
+The server keeps the key with the project, and no command of the extension shows it. An item of the status bar
+opens the panel and tells whether the active project has a configuration.
 
-- **✅ Claude Desktop** - Full conversation integration
-- **✅ VS Code with MCP** - Native extension support
-- **✅ Cursor IDE** - AI coding assistant integration
-- **✅ Windsurf** - Development environment integration
-- **✅ Any MCP Client** - Universal compatibility
+### Your Assistant and the 27 Tools
 
-### Natural Language Task Management
+Any MCP-compatible assistant can work on the same tasks, because the server registers 27 tools for it:
 
-Talk to your AI assistant naturally:
+| Category | Tools | Count |
+|----------|-------|-------|
+| Core | Tasks, templates, projects and the links between tasks | 11 |
+| Unified | Active project, bulk operations, hierarchy, filter profiles, IDE, AI context, search | 7 |
+| File watching | The paths watched for a task | 4 |
+| Special | Summary, suggestions, export, import, AI | 5 |
 
 ```text
-🗨️ "Create a new high-priority task for implementing dark mode"
-🗨️ "Show me all overdue tasks with dependencies"
-🗨️ "Mark task #42 as completed and update dependencies"
-🗨️ "Create a bug report template for the login issue"
-🗨️ "Export all completed tasks from last month to CSV"
+"Create a bug report task for the login form validation issue"
+"Show me all high-priority tasks that are overdue"
+"Decompose the task 'Migrate the login form' into subtasks"
+"Export all completed tasks of this sprint to CSV"
 ```
 
-### 27 MCP Tools (Unified from 41)
-
-| Category | Tools | Description |
-|----------|--------|-------------|
-| **Core** | 11 tools | Tasks, templates, projects, and the links between tasks |
-| **Unified** | 7 tools | Active project, bulk operations, hierarchy, filter profiles, IDE, AI context, search |
-| **File Watching** | 4 tools | File system monitoring |
-| **Special** | 5 tools | Summary, suggestions, export, import, AI |
-
-## 🌳 Unlimited Task Hierarchy
-
-### Visual Hierarchy Management
-
-- **🔄 Infinite Nesting** - Create tasks within tasks without limits
-- **📊 Progress Tracking** - Parent tasks show completion percentage
-- **🎯 Visual Indicators** - Tree structure with expand/collapse
-- **⚡ Quick Operations** - Drag & drop, inline editing
-
-### Hierarchy Examples
-
-```text
-📁 Project: E-commerce Platform
-├── 🚀 User Authentication System (75% complete)
-│   ├── ✅ JWT Middleware Setup
-│   ├── ✅ Login Form Component
-│   ├── 🔄 Password Validation
-│   │   ├── ⏳ Regex Pattern Implementation
-│   │   └── ⏳ Error Message Localization
-│   └── ⏳ Session Management
-└── 📱 Mobile Responsive Design (25% complete)
-    ├── ✅ Breakpoint Analysis
-    └── ⏳ Component Adaptation
-        ├── ⏳ Header Responsiveness
-        └── ⏳ Navigation Menu
-```
-
-## 🔍 Advanced Search & Filtering
-
-### FTS5 Full-Text Search
-
-Powered by SQLite virtual tables for lightning-fast search:
-
-- **🔍 Content Search** - Search in titles, descriptions, tags
-- **🎯 Fuzzy Matching** - Find tasks even with typos
-- **🧠 NLP Integration** - Natural language query parsing
-- **📊 Search Analytics** - Track search patterns and history
-- **💾 Saved Profiles** - Store complex filter combinations
-
-### Filter Capabilities
-
-```typescript
-// Advanced filtering options
-{
-  status: ["pending", "in_progress"],
-  priority: ["high", "medium"],
-  tags: ["bug", "urgent"],
-  dateRange: {
-    start: "2025-01-01",
-    end: "2025-12-31"
-  },
-  project: "WebApp",
-  hasDepencies: true,
-  isOverdue: false
-}
-```
-
-## 🔗 Smart Dependency Management
-
-### Visual Dependency System
-
-- **🔒 Blocked Tasks** - Clear visual indicators for blocked tasks
-- **🔓 Ready Tasks** - Automatic resolution when dependencies complete
-- **🔗 Linked Tasks** - Bidirectional dependency visualization
-- **⚡ Batch Operations** - Manage multiple dependencies at once
-
-### Dependency Types
-
-| Icon | Status | Description |
-|------|--------|-------------|
-| 🔒 | Blocked | Has incomplete dependencies |
-| 🔓 | Ready | All dependencies completed |
-| 🔗 | Linked | Has bidirectional connections |
-| ⚡ | Auto | Automatic resolution enabled |
-
-## 📊 Data Export & Import Wizards
-
-### Multi-Step Export Wizard
-
-Advanced export capabilities with guided setup:
-
-1. **📋 Select Format** - JSON (structured) or CSV (tabular)
-2. **🎯 Choose Scope** - Current view, project, or custom filter
-3. **📅 Date Range** - Flexible date filtering options
-4. **🔧 Configuration** - Include dependencies, tags, metadata
-5. **📤 Export** - Progress tracking with VS Code notifications
-
-### Import with Conflict Resolution
-
-Intelligent import system with multiple resolution strategies:
-
-- **🔄 Skip Conflicts** - Keep existing data unchanged
-- **📝 Overwrite** - Replace with imported data
-- **🔀 Merge** - Smart combination of existing and new data
-- **👀 Preview** - See changes before applying
-
-### Export Formats
-
-```json
-// JSON Export (structured)
-{
-  "tasks": [...],
-  "projects": [...],
-  "dependencies": [...],
-  "metadata": {
-    "exportDate": "2025-09-18",
-    "version": "v0.6.12"
-  }
-}
-```
-
-```csv
-// CSV Export (tabular)
-ID,Title,Status,Priority,Project,Tags,DueDate,Progress
-1,"Setup Auth",pending,high,"WebApp","security,auth","2025-10-01",0
-```
-
-## ⚡ Performance Optimizations
-
-### RefreshManager Architecture
-
-Revolutionary refresh system with 90% performance improvement:
-
-- **🎯 Intelligent Batching** - Group operations for efficiency
-- **⏱️ Priority Debouncing** - High: 100ms, Normal: 500ms, Low: 2s
-- **🔍 Differential Updates** - Hash-based change detection
-- **📊 Performance Monitoring** - Real-time operation tracking
-- **🚫 Zero Blocking** - Non-blocking async operations
-
-### Performance Metrics
-
-| Metric | Before | After | Improvement |
-|--------|--------|-------|-------------|
-| Refresh Operations | 1000/min | 100/min | 90% reduction |
-| UI Thread Blocking | 50ms | 0ms | Zero blocking |
-| Memory Usage | 50MB | 35MB | 30% reduction |
-| Startup Time | 2s | 1.4s | 30% faster |
-
-## 🚀 v0.16.0 API Architecture (NEW!)
-
-### REST API Integration
-
-Complete migration from MCP (stdio + markdown) to REST API (HTTP + JSON):
-
-**Key Benefits:**
-
-- **⚡ 3x Faster** - Direct HTTP communication vs stdio streams
-- **🔒 Type-Safe** - Full TypeScript type checking, zero parsing errors
-- **🛡️ Better Errors** - Structured error responses with status codes
-- **🌐 Web UI Ready** - Shared architecture with embedded web interface
-- **📊 Debuggable** - Standard HTTP requests visible in network tools
-
-**Architecture Improvements:**
-
-```typescript
-// Before v0.16.0 (MCP + Markdown Parsing)
-const result = await mcpClient.callTool('gorev_listele', {});
-const tasks = MarkdownParser.parseGorevListesi(result.content[0].text);
-// ❌ Fragile regex parsing, no type safety
-
-// After v0.16.0 (REST API + JSON)
-const response = await apiClient.getTasks({});
-const tasks = response.data; // Task[] - fully typed!
-// ✅ Type-safe, no parsing needed
-```
-
-**What Changed:**
-
-- ✅ All TreeView providers use REST API
-- ✅ All command handlers use REST API
-- ✅ Enhanced error handling with ApiError class
-- ✅ ~300 lines of markdown parsing eliminated
-- ⚠️ MCPClient deprecated (removal in v0.18.0)
-- ⚠️ MarkdownParser deprecated (removal in v0.18.0)
-
-**Migration Status:** 90% complete
-
-- Remaining: TemplateWizard & TaskDetailPanel (v0.17.0)
-
-## 🎨 Rich Visual Interface
-
-### Enhanced TreeView
-
-Professional-grade tree interface with advanced features:
-
-- **📊 Progress Bars** - Visual completion tracking for parent tasks
-- **🎯 Priority Badges** - Color-coded priority indicators (🔥⚡ℹ️)
-- **📅 Smart Dates** - Relative formatting (Today, Tomorrow, 3d left)
-- **🔗 Dependency Icons** - Visual dependency status (🔒🔓🔗)
-- **🏷️ Tag Pills** - Colored tag badges with hover details
-- **📈 Rich Tooltips** - Markdown tooltips with progress visualization
-
-### Drag & Drop Operations
-
-Intuitive drag & drop for all operations:
-
-- **🔄 Move Tasks** - Between projects with visual feedback
-- **📊 Change Status** - Drop on status groups to update
-- **🎯 Reorder Priority** - Drag to change priority levels
-- **🔗 Create Dependencies** - Drop task on another to create dependency
-- **✨ Visual Feedback** - Smooth animations and drop indicators
-
-### Inline Editing
-
-Quick editing without leaving the tree view:
-
-- **✏️ F2 or Double-Click** - Instant title editing
-- **📝 Context Menus** - Right-click for status/priority changes
-- **📅 Date Picker** - Inline due date selection
-- **⌨️ Keyboard Shortcuts** - Escape to cancel, Enter to save
-
-## 🎛️ Comprehensive Configuration
-
-### 50+ Configuration Options
-
-Complete control over every aspect of the extension:
-
-#### Server Settings (5 options)
-
-```json
-{
-  "gorev.serverMode": "npx|binary",
-  "gorev.serverPath": "/path/to/gorev",
-  "gorev.autoConnect": true,
-  "gorev.showStatusBar": true,
-  "gorev.refreshInterval": 300
-}
-```
-
-#### TreeView Visuals (15 options)
-
-```json
-{
-  "gorev.treeView.grouping": "status|priority|project|tag|dueDate",
-  "gorev.treeView.sorting": "title|priority|dueDate|created",
-  "gorev.treeView.sortAscending": false,
-  "gorev.treeView.showCompleted": true,
-  "gorev.treeView.showEmptyGroups": false,
-  "gorev.treeView.visuals.showProgressBars": true,
-  "gorev.treeView.visuals.showPriorityBadges": true,
-  "gorev.treeView.visuals.showDueDateIndicators": true,
-  "gorev.treeView.visuals.showDependencyBadges": true,
-  "gorev.treeView.visuals.showTagPills": true,
-  "gorev.treeView.visuals.progressBarStyle": "blocks|percentage|both",
-  "gorev.treeView.visuals.dueDateFormat": "relative|absolute|smart",
-  "gorev.treeView.visuals.priorityBadgeStyle": "emoji|text|color",
-  "gorev.treeView.visuals.tagPillLimit": 3,
-  "gorev.treeView.visuals.showSubtaskProgress": true
-}
-```
-
-#### Drag & Drop (8 options)
-
-```json
-{
-  "gorev.dragDrop.allowTaskMove": true,
-  "gorev.dragDrop.allowStatusChange": true,
-  "gorev.dragDrop.allowPriorityChange": true,
-  "gorev.dragDrop.allowProjectMove": true,
-  "gorev.dragDrop.allowDependencyCreate": true,
-  "gorev.dragDrop.allowParentChange": true,
-  "gorev.dragDrop.showDropIndicator": true,
-  "gorev.dragDrop.enableAnimation": true
-}
-```
-
-#### Performance (8 options)
-
-```json
-{
-  "gorev.refreshManager.enableBatching": true,
-  "gorev.refreshManager.batchSize": 10,
-  "gorev.refreshManager.highPriorityDelay": 100,
-  "gorev.refreshManager.normalPriorityDelay": 500,
-  "gorev.refreshManager.lowPriorityDelay": 2000,
-  "gorev.performance.enableMonitoring": true,
-  "gorev.performance.slowOperationThreshold": 1000,
-  "gorev.performance.maxMetrics": 1000
-}
-```
-
-#### Database Modes (3 options)
-
-```json
-{
-  "gorev.databaseMode": "auto|workspace|global",
-  "gorev.workspaceDatabase.autoDetect": true,
-  "gorev.workspaceDatabase.showModeInStatusBar": true
-}
-```
-
-## 🌍 Internationalization
-
-### Complete Bilingual Support
-
-- **668 i18n Keys** - Every UI element translated
-- **Auto-Detection** - Follows VS Code language setting
-- **Languages**: English (en) and Turkish (tr)
-- **Context-Aware** - Smart translations based on usage
-
-### Translation Examples
-
-| English | Turkish | Context |
-|---------|---------|---------|
-| "Create Task" | "Görev Oluştur" | Command |
-| "High Priority" | "Yüksek Öncelik" | Priority badge |
-| "Dependencies blocked" | "Bağımlılıklar engelledi" | Status |
-| "Export completed" | "Dışa aktarma tamamlandı" | Notification |
-
-## 💾 Database Management
-
-### Flexible Database Modes
-
-#### Workspace Mode (Default)
-
-- **📁 Project-Specific** - Each project has its own `.gorev/gorev.db`
-- **🔍 Auto-Detection** - Automatically finds workspace databases
-- **📊 Status Indicator** - Shows current database in status bar
-
-#### Global Mode
-
-- **🌐 Shared Database** - Single database for all projects
-- **🏠 User Directory** - Stored in `~/.gorev/gorev.db`
-- **🔄 Easy Switching** - Toggle between modes via command
-
-#### Auto Mode
-
-- **🤖 Intelligent Selection** - Automatically chooses best database
-- **⬆️ Fallback Chain** - Workspace → Parent → Global
-- **⚡ Zero Configuration** - Works out of the box
-
-## 📋 50+ Available Commands
-
-### Task Operations (15 commands)
-
-- `gorev.createTask` - Create new task
-- `gorev.updateTaskStatus` - Update task status
-- `gorev.showTaskDetail` - Show detailed task view
-- `gorev.deleteTask` - Delete task
-- `gorev.markAsCompleted` - Quick completion
-- `gorev.setTaskPriority` - Change priority
-- `gorev.addTaskTag` - Add tags
-- `gorev.setTaskDueDate` - Set due date
-- `gorev.createSubtask` - Add subtask
-- `gorev.moveTo` - Move to project
-- `gorev.duplicateTask` - Clone task
-- `gorev.addTaskNote` - Add notes
-- `gorev.linkTasks` - Create dependency
-- `gorev.unlinkTasks` - Remove dependency
-- `gorev.showTaskHistory` - View history
-
-### Project Management (8 commands)
-
-- `gorev.createProject` - Create new project
-- `gorev.setActiveProject` - Set active project
-- `gorev.showProjectStats` - View statistics
-- `gorev.deleteProject` - Delete project
-- `gorev.renameProject` - Rename project
-- `gorev.archiveProject` - Archive project
-- `gorev.exportProject` - Export project data
-- `gorev.duplicateProject` - Clone project
-
-### Template System (7 commands)
-
-- `gorev.openTemplateWizard` - Template wizard
-- `gorev.createFromTemplate` - Create from template
-- `gorev.quickCreateFromTemplate` - Quick template selection
-- `gorev.refreshTemplates` - Reload templates
-- `gorev.initDefaultTemplates` - Initialize defaults
-- `gorev.showTemplateDetails` - Template details
-- `gorev.exportTemplate` - Export template
-
-### Data Operations (4 commands)
-
-- `gorev.exportData` - Export data wizard
-- `gorev.importData` - Import data wizard
-- `gorev.exportCurrentView` - Export current view
-- `gorev.quickExport` - Quick export
-
-### Filter Operations (10 commands)
-
-- `gorev.showSearchInput` - Search tasks
-- `gorev.showFilterMenu` - Filter menu
-- `gorev.showFilterProfiles` - Saved profiles
-- `gorev.clearAllFilters` - Clear filters
-- `gorev.filterOverdue` - Show overdue
-- `gorev.filterDueToday` - Show due today
-- `gorev.filterDueThisWeek` - Show due this week
-- `gorev.filterHighPriority` - Show high priority
-- `gorev.filterActiveProject` - Show active project
-- `gorev.filterByTag` - Filter by tag
-
-### Debug Tools (6 commands)
-
-- `gorev.showDebugInfo` - Debug information
-- `gorev.clearDebugLogs` - Clear logs
-- `gorev.testConnection` - Test MCP connection
-- `gorev.refreshAllViews` - Force refresh
-- `gorev.resetExtension` - Reset state
-- `gorev.generateTestData` - Generate test data
-
-## 🔄 File System Integration
-
-### File Watcher Capabilities
-
-- **📁 Project Monitoring** - Watch project files for changes
-- **🔄 Auto-Updates** - Automatic task status transitions
-- **⚡ Real-Time Sync** - Instant UI updates on file changes
-- **🎯 Selective Watching** - Configure which files to monitor
-
-### Integration Patterns
-
-```javascript
-// Automatic status updates based on file changes
-.gitignore change → Update "Setup Git" task
-package.json change → Update "Configure Dependencies" task
-README.md change → Update "Documentation" task
-```
-
-## 🏆 Advanced Capabilities
-
-### Professional Template Wizard 🎯 NEW
-
-**Complete redesign with professional UI/UX for enhanced task creation:**
-
-- **🎨 9 Field Types** - Text, textarea, select, date, tags, email, URL, number, markdown
-- **⚡ Real-Time Validation** - Dynamic field validation with visual feedback
-- **📝 Markdown Preview** - Live markdown rendering with local marked.js bundle
-- **💫 Professional Styling** - 300+ lines of enhanced CSS with animations
-- **⭐ Favorites System** - Save and manage favorite templates with localStorage
-- **🔄 Form States** - Loading states, error handling, and validation feedback
-- **🛡️ Security Enhanced** - Local asset bundling, no CDN dependencies
-
-### Template System with Aliases
-
-Pre-built templates for common task types:
-
-- **🐛 Bug Report** (`bug`) - Structured bug documentation with required fields
-- **✨ Feature Request** (`feature`) - New feature specifications with validation
-- **🔬 Research** (`research`) - Investigation and learning tasks with time tracking
-- **⚡ Spike** (`spike`) - Time-boxed exploration with scope definition
-- **🔒 Security** (`security`) - Security-related tasks with impact assessment
-- **🚀 Performance** (`performance`) - Optimization tasks with metrics tracking
-- **🔧 Refactoring** (`refactor`) - Code improvement tasks with before/after
-- **💳 Technical Debt** (`debt`) - Code debt tracking with priority scoring
-
-### Batch Operations
-
-Efficient bulk operations for productivity:
-
-- **✅ Multi-Select** - Ctrl/Cmd+Click for multiple selection
-- **📊 Batch Status Update** - Change status for multiple tasks
-- **🗑️ Bulk Delete** - Delete multiple tasks at once
-- **🏷️ Tag Management** - Add/remove tags in bulk
-- **📁 Project Migration** - Move multiple tasks between projects
-
-### Analytics & Reporting
-
-Built-in analytics for project insights:
-
-- **📊 Progress Tracking** - Visual progress charts
-- **⏱️ Time Analysis** - Task completion patterns
-- **🎯 Priority Distribution** - Priority level analysis
-- **📅 Due Date Insights** - Deadline compliance tracking
-- **👥 Dependency Analysis** - Dependency complexity metrics
-
-## 🎮 Usage Examples
-
-### Getting Started Workflow
-
-```text
-1. 📦 Install Extension → Search "Gorev" in VS Code marketplace
-2. 🚀 Auto-Setup → Extension automatically configures NPX mode
-3. 📁 Create Project → "Web Application Development"
-4. 🎯 Add Tasks → Use template wizard for structured tasks
-5. 🌳 Build Hierarchy → Create subtasks with unlimited nesting
-6. 🔗 Set Dependencies → Link related tasks for workflow
-7. 📊 Track Progress → Watch visual progress indicators
-8. 🔍 Use Search → Find tasks quickly with FTS5 search
-9. 📤 Export Data → Share progress with team via CSV/JSON
-```
-
-### AI Assistant Workflow
-
-```text
-🤖 "Hey Claude, I need help organizing my project tasks"
-🗨️ "Create a bug report task for the login form validation issue"
-   → Creates structured bug report with severity, steps, environment
-🗨️ "Show me all high-priority tasks that are overdue"
-   → Filters and displays urgent tasks needing attention
-🗨️ "Mark the JWT middleware task as completed"
-   → Updates status and auto-resolves dependent tasks
-🗨️ "Export all completed tasks from this sprint to CSV"
-   → Generates report for sprint review meeting
-```
-
-### Advanced Search Examples
-
-```text
-🔍 "authentication bug high"     → Fuzzy search across titles/descriptions
-🔍 "status:pending priority:high" → Structured filter query
-🔍 "project:WebApp overdue"       → Project-specific overdue tasks
-🔍 "tags:security,urgent"        → Multi-tag intersection search
-🔍 "created:last-week"           → Date-relative search
-```
-
-## 🛠️ Installation Methods
-
-### Method 1: VS Code Marketplace (Recommended)
-
-```text
-1. Open VS Code
-2. Go to Extensions (Ctrl+Shift+X)
-3. Search for "Gorev"
-4. Click Install
-5. Start using immediately!
-```
-
-### Method 2: Command Line
-
-```bash
-code --install-extension mehmetsenol.gorev-vscode
-```
-
-### Method 3: VSIX File
-
-Download from [GitHub Releases](https://github.com/msenol/Gorev/releases) and install manually.
+Every parameter is documented in the
+[MCP Tools Reference](https://github.com/msenol/Gorev/blob/main/docs/api/MCP_TOOLS_REFERENCE.md).
+`Gorev: Call a Tool of the Server` sends one call to a tool and shows the answer of the server.
+
+## 🌳 Tasks
+
+### The Tree View
+
+- **Grouping** - By status, priority, project, tag or due date, or none
+- **Sorting** - By title, priority, due date, creation date or status
+- **What is shown** - Completed tasks or not, empty groups or not, every project or the active one
+- **Visuals** - A progress bar for a parent task, priority badges, due dates, dependency badges and tag pills
+
+### Drag and Drop
+
+Move a task to another project or another parent, change its status or its priority, or drop it on another task to
+link them. Each kind of drop can be switched off in the settings.
+
+### Keyboard and Context Menu
+
+| Keys | Where | Command |
+|------|-------|---------|
+| `Ctrl+Shift+G` (`Cmd+Shift+G`) | Anywhere | Quick Create Task |
+| `Ctrl+R` (`Cmd+R`) | The Tasks view | Refresh Tasks |
+| `F2` | A task | Edit Task Title |
+| `Ctrl+Alt+R` (`Cmd+Alt+R`) | The Tasks view | Clear All Filters |
+| `Ctrl+Alt+P` (`Cmd+Alt+P`) | The Tasks view | Toggle All Projects / Active Project |
+
+The context menu of a task offers its details, its title, its status, priority and due date, a subtask, a new parent,
+a dependency and its deletion. Select several tasks to change their status or delete them together.
+
+### Rules the Tree View Obeys
+
+- A task which waits for a task that is not completed does not start
+- A task with an open subtask does not complete
+- The source task of a link is done first; the target task waits for it
+
+## 🔍 Search and Filters
+
+- **Search Tasks** - The full-text search of the server, in titles, descriptions and tags
+- **Quick filters** - Overdue, due today, due this week, high priority, the active project, a tag
+- **Filter profiles** - A set of filters saved under a name, in the workspace; `Gorev: Show Filter Profiles` lists them
+
+## 📋 Templates
+
+The nine built-in templates exist in Turkish and in English, and the server lists them in its own language
+(`GOREV_LANG`). **Open Template Wizard** fills the fields of a template one by one and checks the values; **Quick
+Create from Template** takes the short way. Every template can be shown in detail and exported.
+
+## 📊 Summary, Export and Import
+
+- **Show Summary** - A dashboard with the progress of the projects and their due dates
+- **Export Data**, **Export Current View**, **Quick Export** - The tasks in a JSON or a CSV file
+- **Import Data** - Reads a JSON export into the workspace; the wizard shows what the file holds before anything
+  changes
+
+## 🛠️ Commands
+
+The Command Palette groups the commands under `Gorev`, `Gorev AI`, `Gorev Filter` and `Gorev Debug`.
+
+- **Tasks**: `Gorev: Create Task`, `Gorev: Quick Create Task`, `Gorev: Show Task Details`, `Gorev: Edit Task Details`,
+  `Gorev: Edit Task Title`, `Gorev: Update Task Status`, `Gorev: Quick Status Change`, `Gorev: Quick Priority Change`,
+  `Gorev: Quick Date Change`, `Gorev: Delete Task`, `Gorev: Create Subtask`, `Gorev: Change Parent Task`,
+  `Gorev: Remove Parent (Make Root Task)`, `Gorev: Add Dependency`, `Gorev: Select Task`, `Gorev: Select All Tasks`,
+  `Gorev: Deselect All Tasks`, `Gorev: Bulk Update Status`, `Gorev: Bulk Delete Tasks`
+- **Projects**: `Gorev: Create Project`, `Gorev: Set Active Project`, `Gorev: Refresh Projects`
+- **Views and filters**: `Gorev: Refresh Tasks`, `Gorev: Change Grouping`, `Gorev: Change Sorting`,
+  `Gorev: Filter Tasks`, `Gorev: Clear Filter`, `Gorev: Clear All Filters`, `Gorev: Toggle Show Completed`,
+  `Gorev: Toggle All Projects / Active Project`, `Gorev: Search Tasks`, `Gorev: Show Filter Menu`,
+  `Gorev: Show Filter Profiles`, `Gorev Filter: Show Overdue Tasks`, `Gorev Filter: Show Tasks Due Today`,
+  `Gorev Filter: Show Tasks Due This Week`, `Gorev Filter: Show High Priority Tasks`,
+  `Gorev Filter: Show Active Project Tasks`, `Gorev Filter: Filter by Tag`
+- **Templates**: `Gorev: Open Template Wizard`, `Gorev: Create Task from Template`,
+  `Gorev: Quick Create from Template`, `Gorev: Refresh Templates`, `Gorev: Initialize Default Templates`,
+  `Gorev: Show Template Details`, `Gorev: Export Template`
+- **Summary and data**: `Gorev: Show Summary`, `Gorev: Export Data`, `Gorev: Export Current View`,
+  `Gorev: Quick Export`, `Gorev: Import Data`
+- **AI**: `Gorev AI: Show AI Panel`, `Gorev AI: Toggle AI Panel`, `Gorev AI: Configure AI`, `Gorev AI: AI Chat`,
+  `Gorev AI: Analyze Project with AI`, `Gorev AI: Estimate Task Time`
+- **Connection and debugging**: `Gorev: Connect to Server`, `Gorev: Disconnect from Server`,
+  `Gorev Debug: Test MCP Connection`, `Gorev: Call a Tool of the Server`, `Gorev Debug: Toggle Debug Mode`,
+  `Gorev Debug: Show Debug Logs`, `Gorev Debug: Clear Debug Logs`, `Gorev Debug: Seed Test Data`,
+  `Gorev Debug: Clear Test Data`
+
+## ⚙️ Settings
+
+- **Server**
+  `gorev.connectionMode` (`"auto"`) - How the extension reaches the server
+  `gorev.serverPath` (`""`) - Path to gorev binary (for local mode)
+  `gorev.dockerComposeFile` (`"./docker-compose.yml"`) - Path to docker-compose file (for docker mode)
+  `gorev.serverUrl` (`""`) - Full server URL (e.g., http://localhost:5082). Overrides apiHost and apiPort when set.
+  `gorev.apiHost` (`"localhost"`) - API server hostname (for web UI integration)
+  `gorev.apiPort` (`5082`) - API server port (for web UI integration)
+  `gorev.workspaceId` (`""`) - Workspace ID for task isolation. Auto-generated on first connection and saved here. Only
+    set manually to share tasks across machines.
+- **General**
+  `gorev.showStatusBar` (on) - Show Gorev status in the status bar
+  `gorev.refreshInterval` (`0`) - Refresh interval in seconds (0 to disable auto-refresh)
+  `gorev.pagination.pageSize` (`100`) - Number of tasks to load per page (to prevent token limit errors)
+  `gorev.filterProfiles` (`{}`) - Saved filter profiles
+- **Tree view**
+  `gorev.treeView.grouping` (`"status"`) - How to group tasks in the tree view
+  `gorev.treeView.sorting` (`"priority"`) - How to sort tasks within groups
+  `gorev.treeView.sortAscending` (off) - Sort tasks in ascending order
+  `gorev.treeView.showCompleted` (on) - Show completed tasks in the tree view
+  `gorev.treeView.showEmptyGroups` (off) - Show empty groups in the tree view
+  `gorev.treeView.showAllProjects` (on) - Show tasks from all projects by default (true) or only from active project
+    (false)
+- **Visuals of a row**
+  `gorev.treeView.visuals.showProgressBars` (on) - Show progress bars for parent tasks with subtasks
+  `gorev.treeView.visuals.showPriorityBadges` (on) - Show priority badges (🔥⚡ℹ️) on tasks
+  `gorev.treeView.visuals.showDueDateIndicators` (on) - Show due date indicators with smart formatting
+  `gorev.treeView.visuals.showDependencyBadges` (on) - Show dependency badges (🔒🔓🔗) on tasks
+  `gorev.treeView.visuals.showTagPills` (on) - Show tags as colored pill badges
+  `gorev.treeView.visuals.progressBarStyle` (`"blocks"`) - Style for progress indicators
+  `gorev.treeView.visuals.dueDateFormat` (`"smart"`) - How to format due dates in task descriptions
+  `gorev.treeView.visuals.maxTagsToShow` (`3`) - Maximum number of tags to show in task description (0 = hide tags)
+- **Drag and drop**
+  `gorev.dragDrop.allowTaskMove` (on) - Allow moving tasks via drag and drop
+  `gorev.dragDrop.allowStatusChange` (on) - Allow changing task status via drag and drop
+  `gorev.dragDrop.allowPriorityChange` (on) - Allow changing task priority via drag and drop
+  `gorev.dragDrop.allowProjectMove` (on) - Allow moving tasks between projects via drag and drop
+  `gorev.dragDrop.allowDependencyCreate` (on) - Allow creating task dependencies via drag and drop
+  `gorev.dragDrop.allowParentChange` (on) - Allow changing task parent via drag and drop
+  `gorev.dragDrop.showDropIndicator` (on) - Show visual indicators when dragging over drop zones
+  `gorev.dragDrop.animateOnDrop` (on) - Show success animation after dropping
+- **Refresh and performance**
+  `gorev.refreshManager.debounceDelayLow` (`2000`) - Debounce delay for low priority refreshes (ms)
+  `gorev.refreshManager.debounceDelayNormal` (`500`) - Debounce delay for normal priority refreshes (ms)
+  `gorev.refreshManager.debounceDelayHigh` (`100`) - Debounce delay for high priority refreshes (ms)
+  `gorev.refreshManager.maxBatchSize` (`10`) - Maximum refresh requests to process in one batch
+  `gorev.refreshManager.enableBatching` (on) - Enable batching of refresh requests for better performance
+  `gorev.refreshManager.enableDeduplication` (on) - Enable deduplication of similar refresh requests
+  `gorev.performance.enableMonitoring` (on) - Time the operations of the extension in the log and warn about the ones
+    that take longer than a second
+- **Debugging**
+  `gorev.debug.useWrapper` (off) - Use debug wrapper to log MCP communication
+  `gorev.debug.logPath` (`"/tmp/gorev-debug"`) - Path to debug log directory
+  `gorev.debug.serverTimeout` (`30000`) - Server response timeout in milliseconds
 
 ## 🔧 Troubleshooting
 
-### Common Issues
-
-**NPX Mode Not Working?**
+**The server does not start** (the `auto` mode needs Node.js):
 
 ```bash
-# Check Node.js version (requires 14+)
 node --version
-
-# Test NPX directly
 npx @mehmetsenol/gorev-mcp-server@latest --version
 ```
 
-**Binary Mode Connection Issues?**
+- Run `Gorev Debug: Test MCP Connection`, and read the **Gorev** channel of the Output panel
+- `gorev.debug.logPath`, `gorev.debug.serverTimeout` and `gorev.debug.useWrapper` shape the log of the extension;
+  `Gorev Debug: Toggle Debug Mode`, `Gorev Debug: Show Debug Logs` and `Gorev Debug: Clear Debug Logs` work on it
+- In the `remote` mode the server has to run already; in the `local` mode `gorev.serverPath` has to name a binary
 
-```bash
-# Verify binary installation
-gorev version
+## 📚 Resources
 
-# Check binary path in settings
-"gorev.serverPath": "/usr/local/bin/gorev"
-```
-
-**Extension Not Loading?**
-
-1. Check VS Code Output → Gorev channel
-2. Restart VS Code
-3. Check for conflicting extensions
-4. Reset extension settings
-
-### Debug Mode
-
-Enable debug logging for troubleshooting:
-
-```json
-{
-  "gorev.debug.enabled": true,
-  "gorev.debug.logLevel": "debug",
-  "gorev.debug.showInOutput": true
-}
-```
-
-## 📈 Performance & Statistics
-
-### Extension Metrics
-
-- **📊 Test Coverage**: 100% (VS Code extension)
-- **🎯 MCP Tools**: 27 tools (unified from 41)
-- **🌍 Languages**: English + Turkish support
-- **💻 Platforms**: Windows, macOS, Linux
-- **⚡ Performance**: 90% operation reduction
-- **🔧 Configuration**: 50+ customizable settings
-- **📱 Commands**: 50+ available commands
-- **🎨 Visual**: 15+ customization options
-
-### Architecture Highlights
-
-- **🏗️ TypeScript**: Strict mode with full type safety
-- **🔒 Thread Safety**: Race-condition free operations
-- **⚡ Async Operations**: Non-blocking UI interactions
-- **📊 Memory Efficient**: Smart caching and cleanup
-- **🔄 Reactive Updates**: Event-driven architecture
-- **🎯 Modular Design**: Clean separation of concerns
-
-## 🤝 Integration Points
-
-### MCP Clients Compatibility
-
-| Client | Status | Features |
-|--------|--------|----------|
-| **Claude Desktop** | ✅ Full | All 27 MCP tools, conversation integration |
-| **VS Code MCP** | ✅ Full | Native extension, direct integration |
-| **Cursor IDE** | ✅ Full | AI coding assistant, context awareness |
-| **Windsurf** | ✅ Full | Development environment integration |
-| **Zed Editor** | 🔄 Planned | Future MCP support integration |
-
-### Development Tools
-
-- **Git Integration** - Track file changes and task updates
-- **Project Templates** - Scaffold new projects with task templates
-- **CI/CD Hooks** - Integrate with build and deployment pipelines
-- **Documentation** - Auto-generate documentation from task structure
-
-## 📚 Resources & Support
-
-### Documentation
-
-- 📖 [Main Repository](https://github.com/msenol/Gorev) - Complete source code and docs
-- 🔧 [MCP Tools Reference](https://github.com/msenol/Gorev/blob/main/docs/api/MCP_TOOLS_REFERENCE.md) - All 27
-  tools documented
-- 📋 [Installation Guide](https://github.com/msenol/Gorev/blob/main/README.md#-installation) - Binary setup instructions
-- 🎯 [VS Code Extension Guide](https://github.com/msenol/Gorev/blob/main/docs/guides/user/vscode-extension.md) - Advanced
-  usage
-
-### Community & Support
-
-- 🐛 [Issue Tracker](https://github.com/msenol/Gorev/issues) - Bug reports and feature requests
-- 💬 [Discussions](https://github.com/msenol/Gorev/discussions) - Community discussions
-- ❓ [FAQ](https://github.com/msenol/Gorev/wiki/FAQ) - Frequently asked questions
-- 📧 [Contact](mailto:me@mehmetsenol.dev) - Direct developer contact
-
-### Contribution
-
-1. 🍴 Fork the repository
-2. 🌿 Create a feature branch
-3. ✨ Make your changes
-4. 🧪 Add tests if applicable
-5. 📝 Submit a pull request
+- [Main repository](https://github.com/msenol/Gorev) - The server, its documentation and the changelog
+- [MCP Tools Reference](https://github.com/msenol/Gorev/blob/main/docs/api/MCP_TOOLS_REFERENCE.md) - The 27 tools
+- [REST API Reference](https://github.com/msenol/Gorev/blob/main/docs/api/rest-api-reference.md) - The 37 endpoints
+- [Installation guide](https://github.com/msenol/Gorev#-installation) - The server without the extension
+- [Issue tracker](https://github.com/msenol/Gorev/issues) - Bug reports and feature requests
 
 ## 📄 License
 
-This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) file for details.
+MIT - see [LICENSE](https://github.com/msenol/Gorev/blob/main/gorev-vscode/LICENSE).
 
 ## 🙏 Acknowledgments
 
-- **MCP Protocol** - For enabling seamless AI integration
-- **SQLite FTS5** - For powerful full-text search capabilities
-- **VS Code API** - For extensible editor integration
-- **Community** - For feedback, bug reports, and feature requests
+- **MCP Protocol** - For the common language of the assistants
+- **SQLite FTS5** - For the full-text search
+- **VS Code API** - For the editor integration
 
 ---
 
 <div align="center">
-
-**Made with ❤️ for productive developers**
-
-[⬆ Back to Top](#gorev---advanced-task-management--ai-integration-for-vs-code)
 
 **Try it now:** [Install from VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode)
 

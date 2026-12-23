@@ -7,20 +7,21 @@
 > This project is currently under **active development**. Breaking changes, API modifications, and feature updates may
 > occur frequently. Use with caution in production environments.
 >
-> **Last Updated:** December 17, 2026 | **Version:** v0.18.0
+> **Last Updated:** December 22, 2026 | **Version:** v0.18.0
 
 [🇺🇸 English](README.md) | [🇹🇷 Türkçe](README.tr.md)
 
-> 🎉 **NEW in v0.17.0**: MCP tool parameter transformation fixes + 100% test success! [See What's New](#-whats-new-in-v0170)
+> 🎉 **NEW in v0.18.0**: AI integration (`gorev_ai`), templates and messages in Turkish and in English, one rule for
+> every change of status. [See What's New](#-whats-new-in-v0180)
 
 ![Go Version](https://img.shields.io/badge/Go-1.23+-00ADD8?style=flat-square&logo=go)
 ![MCP](https://img.shields.io/badge/MCP-Compatible-4A154B?style=flat-square&logo=anthropic)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
-![Test Coverage](https://img.shields.io/badge/Coverage-75%25-yellow?style=flat-square)
+![Test Coverage](https://img.shields.io/badge/Coverage-70.7%25-yellow?style=flat-square)
 ![Platform](https://img.shields.io/badge/Platform-Linux%20|%20macOS%20|%20Windows-blue?style=flat-square)
 
-**Modern task management system with Turkish support, designed for MCP-compatible AI assistants (Claude, VS Code,
- Windsurf, Cursor)**
+**Task management in Turkish and in English, designed for MCP-compatible AI assistants (Claude, VS Code, Windsurf,
+ Cursor)**
 
 [Features](#-features) • [Installation](#-installation) • [Usage](#-usage) • [Documentation](#-documentation) • [Contributing](CONTRIBUTING.md)
 
@@ -35,7 +36,7 @@ task tracking, and organization needs with the power of AI assistants to boost y
 ### 🏗️ Three-Module Architecture
 
 1. **gorev-mcpserver** - MCP server written in Go (core component)
-   - Embedded Web UI 🌐 - React interface embedded in binary (NEW! v0.16.0)
+   - Embedded Web UI 🌐 - React interface embedded in the binary
    - REST API server (Fiber framework)
    - MCP protocol support
 2. **gorev-vscode** - VS Code extension (optional visual interface)
@@ -45,7 +46,7 @@ Thanks to the MCP protocol, you can connect to the server from any MCP-compatibl
 starts** on first MCP connection, and the Web UI becomes available at http://localhost:5082. The VS Code extension
 provides a rich IDE-integrated experience with automatic daemon management.
 
-### 🔌 Daemon Architecture (v0.16.0+)
+### 🔌 Daemon Architecture
 
 Gorev runs as a **background daemon process**, providing these key benefits:
 
@@ -53,7 +54,7 @@ Gorev runs as a **background daemon process**, providing these key benefits:
 
 - **Single Instance Management**: Lock file (`~/.gorev-daemon/.lock`) prevents port conflicts
 - **Multi-Client Support**: Multiple MCP clients (Claude, VS Code, Windsurf, Cursor) can connect simultaneously
-- **Auto-Start**: VS Code extension automatically detects and starts daemon (v0.16.2+)
+- **Auto-Start**: VS Code extension automatically detects and starts daemon
 - **Health Monitoring**: Real-time status via `/api/health` endpoint
 - **WebSocket Support**: Real-time task update events (experimental)
 
@@ -141,89 +142,60 @@ The extension automatically manages the daemon lifecycle:
 
 See [Daemon Architecture Documentation](docs/architecture/daemon-architecture.md) for detailed technical specifications.
 
-## 🎉 What's New in v0.17.0
+## 🎉 What's New in v0.18.0
 
-### 🔧 MCP Tool Parameter Transformation Fixes (October 6, 2025)
+Released on December 22, 2026. v0.17.0 had no release of its own, so this version carries both: a client which
+upgrades from v0.16.3 gets everything below.
 
-**gorev_bulk** - All 3 operations now fully functional:
+### 🤖 AI Integration
 
-- **`update` operation**: Properly transforms `{ids: [], data: {}}` → `{updates: [{id, ...fields}]}`
-- **`transition` operation**: Accepts both `status` and `yeni_durum` parameter names for flexibility
-- **`tag` operation**: Accepts both `operation` and `tag_operation` parameter names
-- **Test result**: 100% success rate (5/5 operations passed in production)
+- **`gorev_ai`** - Eight actions in one tool, from a chat about the tasks of a project to the estimate of a task,
+  through OpenRouter or Anannas
+- **AI panel in the VS Code extension** - Chat about the tasks of a project, analyze the project and estimate a task;
+  an item of the status bar tells whether the active project has a configuration
+- **`gorev_suggestions`** - A task at risk of missing its due date, the next action to take and a template which fits,
+  from the tasks of the workspace alone
 
-**gorev_guncelle** - Extended to support multiple field updates:
+### 🌍 Turkish and English
 
-- Can update `status` (status), `priority` (priority), or both simultaneously
-- At least one parameter required for validation
-- Backward compatible with existing code
+- **Nine templates in each language** - With the same field names in both; the
+  [Templates](#-breaking-change-template-requirement) section lists them
+- **One language for the whole server** - `--lang en` or `GOREV_LANG=en` sets the language of the tools, the templates
+  and the command line; the extension follows the language of the editor and the Web UI has a switcher
 
-**gorev_search (advanced mode)** - Smart query parsing added:
+### 🧰 27 MCP Tools
 
-- **Example**: `"durum:devam_ediyor oncelik:yuksek tags:frontend"`
-- Automatically extracts filters from natural language queries
-- Multi-filter support with space-separated key:value pairs
-- Works seamlessly with existing filter parameters
+- **Seven tools which take an action** took the place of 23 tools: `aktif_proje`, `gorev_bulk`, `gorev_hierarchy`,
+  `gorev_filter_profile`, `gorev_ide`, `gorev_context` and `gorev_search`
+- **A task is named by the start of its ID** - The first 8 or more characters of the ID are enough when exactly one
+  task has them
+- **One rule for every change of status** - A task which waits for a task that is not completed does not start, and a
+  task with an open subtask does not complete. The tools, the REST API, the file watcher and the extension obey it
+- **One model for the links between tasks** - The source task of a link is done first and the target task waits for it
 
-**VS Code Tree View** - Dependency indicators now visible:
+### 🌐 REST API, Web UI and Tests
 
-- 🔒 (blocked), 🔓 (unblocked), 🔗 (dependents) icons display correctly
-- Fixed JSON serialization issue (removed `omitempty` from dependency counters)
-- All dependency relationships now visible in tree structure
+- **The filters of the REST API work** - The status filter, the full-text search and the export and import over the
+  API never did; every route is documented from the answers of a running server
+  ([REST API Reference](docs/api/rest-api-reference.md))
+- **The Playwright suites run against the real server** - `gorev serve`, which serves the Web UI too
+- **CI builds what the tests need** - The Web UI is built before the Go tests run
 
-**Validation**: 100% success rate confirmed by Kilocode AI comprehensive test report
+### 📦 Release Pipeline
 
----
+- **A tag publishes everything** - Five binaries with their checksums, the npm package and the MCP Registry entry; the
+  notes of the release come from the [changelog](CHANGELOG.md)
 
-### 🐛 Previous Updates (v0.16.2 - October 5, 2025)
+### ⬆️ Upgrading from v0.16.3
 
-- **NPM Binary Update Fix**: Fixed critical bug where NPM package upgrades preserved old binaries
-  - Users upgrading from v0.16.1 or earlier were stuck on v0.15.24 (September 2025)
-  - Package size reduced from 78.4 MB to 6.9 KB (binaries now always downloaded from GitHub)
-  - All users now get latest features (REST API, Web UI, VS Code auto-start)
-- **VS Code Auto-Start**: Extension now automatically detects and starts daemon
-  - No manual commands required - daemon auto-starts via lock file detection
-  - Checks if daemon is running (~/.gorev-daemon/.lock), starts if needed
-  - Proper database path configuration (workspace/.gorev/gorev.db)
-  - Shared daemon across all MCP clients (Claude, Cursor, Windsurf)
+- **23 tools are gone.** A prompt or a skill which calls one of them needs the tool which took its place: the version
+  history of the [MCP Tools Reference](docs/api/MCP_TOOLS_REFERENCE.md#-version-history) names it
+- **A link made through `gorev_bagimlilik_ekle` holds the other task back now.** One which holds the wrong task back
+  has to be removed and made again; the changelog of v0.18.0 has the details
 
-### 🌐 Embedded Web UI (v0.16.0)
+### Earlier releases
 
-- **Zero-Configuration**: Modern React interface built into Go binary
-- **Instant Access**: Automatically available at http://localhost:5082
-- **Full Features**: Tasks, projects, templates, subtasks, and dependencies
-- **Language Sync**: Turkish/English switcher synchronized with MCP server
-- **No Separate Installation**: Just run `npx @mehmetsenol/gorev-mcp-server serve` and you're ready!
-
-### 🗂️ Multi-Workspace Support (v0.16.0)
-
-- **Isolated Workspaces**: Each project folder gets its own task database
-- **Workspace Switcher**: Seamlessly switch between workspaces in Web UI
-- **Auto-Detection**: Automatically detects `.gorev/` directory in current folder
-- **SHA256 IDs**: Secure workspace identification
-- **VS Code Integration**: Extension auto-registers workspace on activation
-
-### 🔌 REST API Migration
-
-- **23 Endpoints**: Complete Fiber-based REST API
-- **VS Code Extension**: Migrated from MCP to REST API for better performance
-- **Type-Safe**: 100% TypeScript with zero parsing errors
-- **Faster**: Direct HTTP calls vs. stdio + markdown parsing
-- **Backward Compatible**: MCP protocol still fully supported
-
-### 🏷️ Template Aliases
-
-- **Quick Commands**: Use `bug`, `feature`, `research` instead of template IDs
-- **Consistency**: Same aliases across all workspaces
-- **No More UUID Hunting**: Human-readable template identifiers
-- **Documentation**: Full guide at [MCP Config Examples](docs/guides/mcp-config-examples.md)
-
-### 📦 NPM Package
-
-- **Package Name**: `@mehmetsenol/gorev-mcp-server`
-- **Global Install**: `npm install -g @mehmetsenol/gorev-mcp-server`
-- **NPX Ready**: `npx @mehmetsenol/gorev-mcp-server serve` for instant use
-- **Cross-Platform**: Works on Windows, macOS, and Linux
+v0.17.0, v0.16.x and the versions before them are in the [changelog](CHANGELOG.md).
 
 ## ✨ Features
 
@@ -247,7 +219,8 @@ See [Daemon Architecture Documentation](docs/architecture/daemon-architecture.md
 - **📅 Due date tracking** - Deadline management and urgent task filtering
 - **🏷️ Tagging system** - Multi-tag categorization
 - **🔄 Task dependencies** - Inter-task automation
-- **📋 Ready-made templates** - Bug reports, feature requests, and more
+- **📋 Nine templates in two languages** - The same field names in Turkish and in English; see
+  [Templates](#-breaking-change-template-requirement)
 - **🔍 Advanced filtering** - Status, tag, date-based queries
 - **🌳 Subtask hierarchy** - Unlimited depth task tree structure
 - **📊 Progress tracking** - Subtask completion percentage in parent tasks
@@ -257,6 +230,8 @@ See [Daemon Architecture Documentation](docs/architecture/daemon-architecture.md
 
 ### 🤖 AI Integration
 
+- **`gorev_ai`** - Chat, suggestions, project analysis, task decomposition and time estimates through
+  OpenRouter or Anannas, configured per project
 - **Natural language processing** - Task management by talking to AI assistants
 - **Multi-editor support** - Claude, VS Code, Windsurf, Cursor, Zed
 - **Contextual understanding** - Smart command interpretation
@@ -264,7 +239,7 @@ See [Daemon Architecture Documentation](docs/architecture/daemon-architecture.md
 
 ### 🎨 VS Code Extension Features (Optional)
 
-- **Bilingual Support** - Turkish and English interface (v0.5.0+) 🌍
+- **Bilingual Support** - Turkish and English interface 🌍
 - **TreeView Panels** - Task, project, and template lists
 - **Visual Interface** - Click-and-use experience
 - **Status Bar** - Real-time status information
@@ -274,7 +249,7 @@ See [Daemon Architecture Documentation](docs/architecture/daemon-architecture.md
 - **Automatic Language Detection** - UI language based on VS Code language setting
 - **[Download from Marketplace](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode)** 🚀
 
-### 🌐 Web UI Features (NEW! v0.16.0)
+### 🌐 Web UI Features
 
 - **Modern Browser Interface** - No IDE required, works in any browser
 - **Task Cards** - Rich task visualization with metadata
@@ -408,21 +383,6 @@ If you get `ENOENT: spawn npx` error:
 
    Should include Node.js paths (`C:\Program Files\nodejs\`).
 
-**For Cursor:**
-
-```json
-{
-  "mcpServers": {
-    "gorev": {
-      "command": "npx",
-      "args": [
-        "@mehmetsenol/gorev-mcp-server@latest"
-      ]
-    }
-  }
-}
-```
-
 ### 🔧 Traditional Installation (Automatic)
 
 ```bash
@@ -430,7 +390,7 @@ If you get `ENOENT: spawn npx` error:
 curl -fsSL https://raw.githubusercontent.com/msenol/Gorev/main/install.sh | bash
 
 # Specific version
-curl -fsSL https://raw.githubusercontent.com/msenol/Gorev/main/install.sh | VERSION=v0.11.0 bash
+curl -fsSL https://raw.githubusercontent.com/msenol/Gorev/main/install.sh | VERSION=v0.18.0 bash
 ```
 
 ### 🪟 Windows
@@ -440,7 +400,7 @@ curl -fsSL https://raw.githubusercontent.com/msenol/Gorev/main/install.sh | VERS
 irm https://raw.githubusercontent.com/msenol/Gorev/main/install.ps1 | iex
 
 # Or for specific version:
-$env:VERSION="v0.11.0"; irm https://raw.githubusercontent.com/msenol/Gorev/main/install.ps1 | iex
+$env:VERSION="v0.18.0"; irm https://raw.githubusercontent.com/msenol/Gorev/main/install.ps1 | iex
 ```
 
 ### 💻 VS Code Extension (Optional)
@@ -463,7 +423,8 @@ code --install-extension mehmetsenol.gorev-vscode
 "Show tasks tagged with bug"
 "Set Mobile App v2 project as active"
 "Create new project for sprint planning"
-"Mark task #5 as completed"
+"Mark the task 'Write API documentation' as completed"
+"Decompose the task 'Write API documentation' into subtasks with AI"
 "Create new task from feature request template"
 "Start watching project files"
 "Enable automatic status transitions on file changes"
@@ -486,18 +447,22 @@ gorev serve                  # Normal mode
 gorev serve --debug          # Debug mode
 gorev serve --api-port 8080  # Different port
 
-# Task operations
-gorev task list              # List tasks
-gorev task create            # Create new task
-gorev task show <id>         # Task details
+# Templates (Turkish by default, English with --lang en)
+gorev template list          # List the templates of the workspace
+gorev template aliases       # List the aliases of the templates
+gorev template show <id>     # Show the fields of a template
 
-# Project operations
-gorev project list           # List projects
-gorev project create         # Create new project
+# Tasks and projects, through the tools of the server
+gorev mcp list               # List the 27 tools
+gorev mcp list-tasks         # List tasks
+gorev mcp create-task --template=<alias> --title "..." # Create a task from a template
+gorev mcp task-detail <id>   # Task details
+gorev mcp projects           # List projects
 
 # Other
+gorev ide status             # Which installed IDEs have the extension
 gorev version                # Version info
-gorev help                 # Help
+gorev help                   # Help
 ```
 
 ## 📚 Documentation
@@ -529,16 +494,14 @@ For detailed documentation, see the [docs/](docs/) folder:
 ### Development
 
 - 🏗️ [System Architecture](docs/architecture/architecture-v2.md) - Technical details
-- 💻 [Contributing Guide](docs/development/contributing.md) - How to contribute
+- 💻 [Contributing Guide](CONTRIBUTING.md) - How to contribute
 - 🗺️ [Roadmap](ROADMAP.md) - Development roadmap and future plans
 - 📚 [Development History](docs/development/TASKS.md) - Complete project history
 
 ### AI Assistant Documentation
 
-- 🌍 [AGENTS.md](AGENTS.md) - English AI assistant guidance
-- 🤖 [CLAUDE.md](CLAUDE.md) - Turkish AI assistant guidance
-- 📋 [MCP Tools Reference](docs/api/MCP_TOOLS_REFERENCE.md) - Detailed MCP tool documentation
-- 📚 [Development History](docs/development/TASKS.md) - Complete project history
+- 🌍 [AGENTS.md](AGENTS.md) - Guidance for AI coding agents
+- 🤖 [CLAUDE.md](CLAUDE.md) - Guidance for Claude Code and other MCP-enabled editors
 
 ## 🏗 Architecture
 
@@ -575,7 +538,7 @@ gorev/
 # Download dependencies
 make deps
 
-# Run tests (90%+ overall coverage)
+# Run the tests of the server and the extension
 make test
 
 # Coverage report
@@ -594,18 +557,17 @@ make docker-build
 ## 📊 Project Status
 
 - **Version**: v0.18.0 🚀
-- **Test Coverage**: 75%+ (Comprehensive test coverage with ongoing improvements)
+- **Test Coverage**: 70.7% of the statements of the server (`make test-coverage`)
 - **Go Version**: 1.23+
 - **MCP SDK**: mark3labs/mcp-go v0.6.0
 - **Database**: SQLite (embedded)
 - **Security**: Production-ready audit compliant
-- **Thread Safety**: 100% race condition free
+- **Thread Safety**: The whole server runs under the race detector in CI
 
 ## 🤝 Community
 
 - 📦 [GitHub Releases](https://github.com/msenol/gorev/releases)
 - 🐛 [Issue Tracker](https://github.com/msenol/gorev/issues)
-- 💬 [Discussions](https://github.com/msenol/gorev/discussions)
 - 📖 [Wiki](https://github.com/msenol/gorev/wiki)
 
 ## 📄 License
@@ -631,13 +593,9 @@ Create a new task: Fix login bug
 Use bug-report template to create: Fix login bug
 ```
 
-Available templates:
-
-- `bug-report` - Bug reports and fixes
-- `feature` - New features and enhancements  
-- `task` - General tasks and activities
-- `meeting` - Meeting planning and notes
-- `research` - Research and investigation tasks
+The built-in templates answer to nine aliases, `bug`, `bug2`, `debt`, `feature`, `performance`, `refactor`,
+`research`, `security` and `spike`, and each exists in Turkish and in English: `template_listele` lists them in the
+language of the server.
 
 For more details, see [MCP Tools Documentation](docs/guides/user/mcp-tools.md).
 

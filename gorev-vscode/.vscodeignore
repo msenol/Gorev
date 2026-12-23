@@ -42,6 +42,7 @@ docs/architecture/**
 # Coverage and test artifacts
 coverage/**
 .nyc_output/**
+test-results/**
 
 # Node modules cleanup
 node_modules/**/test/**
