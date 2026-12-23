@@ -40,18 +40,18 @@ MCP server over stdio and the REST API and Web UI on port 5082.
 **Linux/macOS:**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/msenol/Gorev/main/install.sh | VERSION=v0.18.0 bash
+curl -fsSL https://raw.githubusercontent.com/msenol/Gorev/main/install.sh | bash
 ```
 
 **Windows (PowerShell):**
 
 ```powershell
-$env:VERSION="v0.18.0"; irm https://raw.githubusercontent.com/msenol/Gorev/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/msenol/Gorev/main/install.ps1 | iex
 ```
 
-The install scripts default to an older version (`v0.15.4`); the commands above name v0.18.0. The shell script
-downloads the amd64 binary and refuses ARM machines; on Linux or macOS ARM64, download the release binary from
-Platform-Specific Installation below.
+The scripts install the latest release: on Linux and macOS for amd64 and ARM64, on Windows for
+amd64. `VERSION` names another one: `| VERSION=v0.18.0 bash` closes the first command, and
+`$env:VERSION="v0.18.0"` goes before the second.
 
 ### ✅ Verify Installation
 
@@ -105,22 +105,17 @@ modes and settings.
 
 ## 🐳 Docker Installation
 
-No workflow in this repository builds or publishes a Docker image to a registry, so there is no prebuilt image to
-pull. The repository contains `docker/Dockerfile.release` and `docker/docker-compose.release.yml` as source files.
-The compose file refers to an image tag that no workflow publishes.
-
-The Dockerfile builds the binary from source, runs it as the `gorev` user with `GOREV_ROOT=/data`, exposes port
-8080 and starts the server with `serve`. The server's default REST API and Web UI port is 5082, so an image built
-from these files needs `GOREV_API_PORT` set or the port remapped in its configuration.
+No registry holds an image of Gorev. In a clone of the repository, `docker compose up -d` builds the image from the
+`Dockerfile` at its root, with the Web UI and the server in it, and starts the server in centralized mode, its
+database in a volume. The [Docker Guide](../../docker/README.md) has the rest: the settings, the configuration of an
+assistant on the host, the backup.
 
 ## 📁 Data Directory Locations
 
 `GOREV_DB_PATH` selects the database file and must be an absolute path; the server creates the directory when it
-does not exist. Without it, the server looks for the database in this order:
-
-1. `.gorev/gorev.db` in the working directory, then in up to three parent directories
-2. `~/.gorev/gorev.db` (the global database created by `gorev init --global`)
-3. A database near the executable, including `gorev.db` under `GOREV_ROOT` when that variable is set
+does not exist. Without it, the server looks for `.gorev/gorev.db` in the working directory and in its parents, then
+for `~/.gorev/gorev.db`; the [Multi-Workspace Guide](../features/multi-workspace.md#resolution-order) has the
+whole order.
 
 `gorev init` creates a workspace database at `.gorev/gorev.db` in the working directory. `gorev init --global`
 creates the global database at `~/.gorev/gorev.db` (`%USERPROFILE%\.gorev\gorev.db` on Windows).
@@ -169,7 +164,7 @@ creates the global database at `~/.gorev/gorev.db` (`%USERPROFILE%\.gorev\gorev.
 }
 ```
 
-`serve --debug` logs debug messages to stderr. `GOREV_LOG_LEVEL` is not read by the server.
+`serve --debug` logs debug messages to stderr: no variable selects a log level.
 
 ### Multiple Instances
 
@@ -199,9 +194,8 @@ creates the global database at `~/.gorev/gorev.db` (`%USERPROFILE%\.gorev\gorev.
 Each instance needs its own absolute `GOREV_DB_PATH` and its own `GOREV_API_PORT`, because each `serve` starts the
 REST API and the Web UI.
 
-`GOREV_DATA_DIR` is not read by the server; use `GOREV_DB_PATH`. The environment variables the server reads are
-`GOREV_DB_PATH`, `GOREV_ROOT`, `GOREV_API_PORT`, `GOREV_LANG`, `GOREV_API_HOST`, `GOREV_MODE`,
-`GOREV_WORKSPACE_ID`, `GOREV_MCP_CONNECTION_MODE`, `GOREV_SERVER_PATH` and `GOREV_DOCKER_COMPOSE_FILE`.
+The [REST API Reference](../../api/reference.md#environment-variables) has every variable the server reads, with
+its default, and the names which are not read.
 
 ## 🛠️ Platform-Specific Installation
 
@@ -332,8 +326,9 @@ npm update -g @mehmetsenol/gorev-mcp-server
 ```
 
 To always run the latest release without a global install, use `npx @mehmetsenol/gorev-mcp-server@latest`. For a
-binary installed with the install script, run the script again with the new `VERSION`; for a manually installed
-binary, download the new release as in Platform-Specific Installation above.
+binary installed with the install script, run the script again: it installs the latest release, or the one
+`VERSION` names. For a manually installed binary, download the new release as in Platform-Specific Installation
+above.
 
 ## ❌ Uninstalling
 
@@ -350,8 +345,8 @@ sudo rm /usr/local/bin/gorev
 rm -rf ~/.gorev  # WARNING: This deletes all your data
 ```
 
-The install script also installs a wrapper at `/usr/local/bin/gorev` and the binary at `/usr/local/bin/gorev.bin`;
-remove both if you used it. Workspace databases are in the `.gorev` directory of each workspace.
+The binary of the install script is the same file, `/usr/local/bin/gorev`. Workspace databases are in the `.gorev`
+directory of each workspace.
 
 ## 📚 Next Steps
 
