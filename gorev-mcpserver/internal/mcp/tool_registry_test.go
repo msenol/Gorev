@@ -1,6 +1,8 @@
 package mcp
 
 import (
+	"regexp"
+	"slices"
 	"testing"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -73,6 +75,52 @@ func TestToolSchemasDeclareWhatTheHandlersRead(t *testing.T) {
 	t.Run("gorev_ide declares the extension to remove", func(t *testing.T) {
 		assert.Equal(t, "string", propertySchema(t, tools["gorev_ide"], "extension_id")["type"])
 	})
+}
+
+// TestADescriptionWhichNamesAValueNamesTheWholeEnum pins that the description of a
+// tool which names a value of an enumerated parameter names every one of them: the
+// description of gorev_guncelle offered three of the four statuses, so a client
+// which read it did not know that a task can be cancelled
+func TestADescriptionWhichNamesAValueNamesTheWholeEnum(t *testing.T) {
+	env := SetupTestEnvironment(t)
+	t.Cleanup(func() { _ = env.DataManager.Kapat() })
+
+	s := server.NewMCPServer("test", "1.0.0")
+	NewToolRegistry(env.Handlers).RegisterAllTools(s)
+
+	tools := registeredTools(t, s)
+	names := make([]string, 0, len(tools))
+	for name := range tools {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+
+	for _, name := range names {
+		tool := tools[name]
+		properties := make([]string, 0, len(tool.InputSchema.Properties))
+		for property, schema := range tool.InputSchema.Properties {
+			if _, ok := schema.(map[string]interface{})["enum"]; ok {
+				properties = append(properties, property)
+			}
+		}
+		slices.Sort(properties)
+
+		for _, property := range properties {
+			var named, leftOut []string
+			for _, value := range enumOfProperty(t, tool, property) {
+				word := regexp.MustCompile(`\b` + regexp.QuoteMeta(value) + `\b`)
+				if word.MatchString(tool.Description) {
+					named = append(named, value)
+				} else {
+					leftOut = append(leftOut, value)
+				}
+			}
+			if len(named) > 0 && len(leftOut) > 0 {
+				t.Errorf("%s names %v of the values of %s in its description and leaves out %v: %q",
+					name, named, property, leftOut, tool.Description)
+			}
+		}
+	}
 }
 
 // propertySchema returns the schema of an input property of the tool
