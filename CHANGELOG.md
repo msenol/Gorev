@@ -46,7 +46,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   binary comes from `scripts/build-binary.sh` as in a release, with the version of the Makefile and the time of the
   build. The `docker-compose.yml` next to it runs the image, and `make docker-build` at the root builds it ahead of a
   start. The Dockerfile of the server and the two files of the release set under `docker/` are gone: they set
-  `GOREV_DATA_DIR`, which the server never reads. No registry holds an image; it is built from a clone
+  `GOREV_DATA_DIR`, which the server never reads. No registry holds an image; it is built from a clone. The compose
+  file publishes the port on the host only, since the REST API has no login; `5082:5082` publishes it on every
+  interface
 - A Docker Guide takes the place of the Docker passages of the installation guide, of the MCP configuration and of the
   guide of the Web UI: the steps, the settings of the compose file, the configuration of an assistant on the host, the
   backup and the restore, each checked against a container built from the `Dockerfile`

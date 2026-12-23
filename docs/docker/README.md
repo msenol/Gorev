@@ -49,8 +49,8 @@ curl http://localhost:5082/api/v1/health
 - The REST API: `http://localhost:5082/api/v1`
 - The logs of the server: `docker compose logs -f`
 
-Two settings of the compose file matter before the container runs anywhere but your own machine, the published
-port and the language: the Configuration section below describes both.
+Two settings of the compose file to look at are the published port and the language: the Configuration section
+below describes both.
 
 ## 🤖 Connect an AI Assistant
 
@@ -179,10 +179,10 @@ No variable selects a log level: the flag `--debug` in the `command` of the comp
 container writes its logs to the output of `docker compose logs`. The variables the server reads are in the
 [REST API Reference](../api/reference.md#environment-variables).
 
-Two settings matter before the container runs anywhere but your own machine:
+Two settings of the compose file to look at:
 
-- **The port.** `5082:5082` publishes the API on every interface of the host, and the REST API has no login.
-  `"127.0.0.1:5082:5082"` keeps it on the host.
+- **The port.** `"127.0.0.1:5082:5082"` publishes the API on the host only, since the REST API has no login.
+  `5082:5082` publishes it on every interface of the host, for the other machines of a network.
 - **The language.** `GOREV_LANG=tr` makes the server answer in Turkish; `en` makes it answer in English.
 
 After a change to the file, `docker compose up -d` applies it.

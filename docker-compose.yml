@@ -22,7 +22,8 @@ services:
     image: gorev:latest
     container_name: gorev-server
     ports:
-      - "5082:5082"
+      # The host only: the REST API has no login. "5082:5082" publishes it on every interface
+      - "127.0.0.1:5082:5082"
     volumes:
       - gorev-data:/data
     environment:
