@@ -250,6 +250,35 @@ func TestGorevListeleListsASubtaskAFilterKeepsUnderItsParent(t *testing.T) {
 	}
 }
 
+// TestGorevListeleNamesTheLinksOfTheTasksItShowsForTheirSubtask pins that a task
+// which the answer shows only as the parent of a subtask the filter keeps tells of
+// its links as a task which is kept does: it waits for two tasks, one of them not
+// completed. The parent came into the tree without what the kept tasks are read
+// with, and the lines about the tasks it waits for were missing
+func TestGorevListeleNamesTheLinksOfTheTasksItShowsForTheirSubtask(t *testing.T) {
+	h := schemaEnvironment(t).Handlers
+	parent := featureTask(t, h, featureTaskSpec{title: "Release the version"})
+
+	// The parent waits for two tasks, one of them completed
+	done := featureTask(t, h, featureTaskSpec{title: "Merge the changes"})
+	for _, waited := range []string{done, featureTask(t, h, featureTaskSpec{title: "Close the issues"})} {
+		answersText(t, h.GorevBagimlilikEkle, map[string]interface{}{"source_id": waited, "target_id": parent})
+	}
+	answersText(t, h.GorevGuncelle, map[string]interface{}{"id": done, "status": constants.TaskStatusCompleted})
+
+	// The subtask is due in two days: the only task the quick filter keeps
+	answersText(t, h.GorevHierarchy, map[string]interface{}{
+		"action": "create_subtask", "parent_id": parent, "title": "Write the release notes", "due_date": inDays(2),
+	})
+
+	listed := answersText(t, h.GorevListele, map[string]interface{}{"filter": "urgent"})
+
+	assert.Contains(t, listed, i18n.T("messages.dependentTaskCount", map[string]interface{}{"Count": 2}),
+		"the parent is shown with the tasks it waits for:\n%s", listed)
+	assert.Contains(t, listed, i18n.T("messages.incompleteDependencyCount", map[string]interface{}{"Count": 1}),
+		"and with those of them which are not completed:\n%s", listed)
+}
+
 // TestGorevListeleListsCancelledTasks pins that the fourth status of the schema filters
 // like the other three
 func TestGorevListeleListsCancelledTasks(t *testing.T) {

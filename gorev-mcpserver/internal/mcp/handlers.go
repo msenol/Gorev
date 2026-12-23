@@ -288,38 +288,6 @@ func (h *Handlers) gorevHiyerarsiYazdirVeIsaretle(ctx context.Context, lang stri
 	return metin
 }
 
-// withTheirAncestors gives the tasks with the ancestors a subtask among them needs to
-// be shown where it is in the tree: its parent, and the parent of its parent, up to a
-// task without a parent. A filter keeps a subtask and not its parent, as the quick
-// filter urgent does under a parent without a due date, and the tree of the tasks kept
-// showed no trace of the subtask. The ancestors come after the tasks which were given
-func (h *Handlers) withTheirAncestors(ctx context.Context, kept []*gorev.Gorev) ([]*gorev.Gorev, error) {
-	known := make(map[string]bool, len(kept))
-	for _, g := range kept {
-		known[g.ID] = true
-	}
-
-	all := slices.Clone(kept)
-walk:
-	for _, g := range kept {
-		for g.ParentID != "" && !known[g.ParentID] {
-			parent, err := h.isYonetici.GorevGetir(ctx, g.ParentID)
-			var gone *gorev.NotFoundError
-			if errors.As(err, &gone) || (err == nil && parent == nil) {
-				// No such parent any more: the task is shown as it was
-				continue walk
-			}
-			if err != nil {
-				return nil, err
-			}
-			known[parent.ID] = true
-			all = append(all, parent)
-			g = parent
-		}
-	}
-	return all, nil
-}
-
 // gorevHiyerarsiYazdirInternal görev hiyerarşisini yazdırır ve gösterilenleri işaretler
 func (h *Handlers) gorevHiyerarsiYazdirInternal(ctx context.Context, lang string, gorev *gorev.Gorev, gorevMap map[string]*gorev.Gorev, seviye int, projeGoster bool, shownGorevIDs map[string]bool) string {
 	indent := strings.Repeat("  ", seviye)
@@ -522,7 +490,7 @@ func (h *Handlers) GorevListele(params map[string]interface{}) (*mcp.CallToolRes
 	}
 
 	// A subtask which is left needs its parent in the tree
-	gorevler, err = h.withTheirAncestors(ctx, gorevler)
+	gorevler, err = h.isYonetici.GorevleriAtalariylaTamamla(ctx, gorevler)
 	if err != nil {
 		return mcp.NewToolResultError(i18n.TListFailed(lang, "task", err)), nil
 	}
