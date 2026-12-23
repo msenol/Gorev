@@ -382,10 +382,8 @@ connect).
    it is unset, so pass `GOREV_LANG`, not just `LANG`.
 2. The Web UI switcher keeps the UI language in the localStorage key `gorev_language`. Delete that key in DevTools to
    reset the UI to Turkish; the built-in UI strings then follow the switcher.
-3. The switcher also sends `POST http://localhost:5082/api/v1/language` to change the server's language. That URL is
-   fixed to port 5082: with a server on another port the call fails (the browser
-   console warns `Failed to sync language with MCP server`) and the server language stays as it was. Send the request
-   to the real port instead, or restart the server with the language:
+3. The switcher also sends `POST /api/v1/language` to the server which serves the page, to change the language of
+   the server, whatever the address and the port of that server. To do the same by hand, on the port of the server:
 
    ```bash
    curl -s -X POST http://localhost:5082/api/v1/language \

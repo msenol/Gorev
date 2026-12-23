@@ -517,3 +517,29 @@ test.describe('Web UI - Error Handling', () => {
     await expect(page.locator('body')).toBeVisible();
   });
 });
+
+test.describe('Web UI - Language', () => {
+  test('tells the server which serves the page about a change of language', async ({ page }) => {
+    // The server of the suite, under the other name of the loopback interface. The page
+    // asked "localhost" for the server, at the port 5082: opened on another address, it
+    // asked the machine of the browser, and the server never heard of the change
+    const origin = API_URL.replace('://localhost', '://127.0.0.1');
+    const asked: string[] = [];
+    // The request is answered here and not by the server: its language is the one the
+    // other tests of the suite work with, and they run at the same time
+    await page.route('**/api/v1/language', async (route) => {
+      asked.push(route.request().url());
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ language: 'en', success: true }),
+      });
+    });
+
+    await page.goto(origin);
+    await page.locator('select[title="Select language"]').selectOption('en');
+
+    await expect.poll(() => asked.length).toBe(1);
+    expect(asked[0]).toBe(`${origin}/api/v1/language`);
+  });
+});

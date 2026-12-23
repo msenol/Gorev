@@ -304,7 +304,8 @@ ise `i18n.WithLanguage` ile bağlama yazar. Başlık yoksa ya da desteklenmeyen 
 sürecin dili kullanılır. `GET /api/v1/language` sürecin dilini döndürür; `POST /api/v1/language` gövdedeki
 `language` değerini `i18n.IsSupported` ile doğrular ve `i18n.SetLanguage` ile sürecin dilini çalışma sırasında
 değiştirir. Bu değişiklik süreçteki MCP yanıtlarını da etkiler; yeniden başlatma dili ortama döndürür. Web
-arayüzü dil değişimini bu uca bildirir (şu anda `http://localhost:5082/api/v1/language` adresine).
+arayüzü dil değişimini bu uca bildirir: `setServerLanguage` (`gorev-web/src/api/client.ts`) isteği diğer
+istekler gibi aynı istemci üzerinden gider, sayfayı sunan sunucuya.
 
 MCP araçlarının şemaları ve yanıtları sürecin dilini izler: `ToolRegistry.defineTools` açıklamaları
 `i18n.FromContext(context.Background())` diliyle kurar; `Handlers.extractLanguage` da aynı yolu kullanır ve
