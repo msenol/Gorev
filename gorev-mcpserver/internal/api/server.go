@@ -2,9 +2,11 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -16,6 +18,7 @@ import (
 	"github.com/msenol/gorev/internal/daemon"
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
+	"github.com/msenol/gorev/internal/mcp"
 	ws "github.com/msenol/gorev/internal/websocket"
 )
 
@@ -28,6 +31,12 @@ type APIServer struct {
 	wsHub            *ws.Hub               // WebSocket hub for real-time updates
 	clientTracker    *daemon.ClientTracker // Active client tracking for smart shutdown
 	version          string                // The version of the build, as gorev version prints it
+
+	// globalHandlers runs the MCP tools on the workspace of the server itself, for a
+	// request of the bridge which names no registered workspace. It is made when it
+	// is first needed and closed with the server
+	globalHandlers     *mcp.Handlers
+	globalHandlersOnce sync.Once
 }
 
 // SetVersion names the version of the build in the answers of the server. A server
@@ -231,10 +240,28 @@ func (s *APIServer) StartAsync() {
 	}()
 }
 
-// Shutdown gracefully stops the API server
+// Shutdown gracefully stops the API server, then closes the handlers of the tools
+// it made for its own workspace. The registered workspaces close theirs when they
+// are unregistered
 func (s *APIServer) Shutdown(ctx context.Context) error {
 	log.Println("🔽 Shutting down API server...")
-	return s.app.ShutdownWithContext(ctx)
+	err := s.app.ShutdownWithContext(ctx)
+
+	// The once ran, or there was nothing to make: the field is read after its write
+	s.globalHandlersOnce.Do(func() {})
+	if s.globalHandlers != nil {
+		err = errors.Join(err, s.globalHandlers.Close())
+	}
+	return err
+}
+
+// globalMCPHandlers gives the handlers which run the MCP tools on the workspace of
+// the server itself, for a request of the bridge which names no registered
+// workspace. They are made when they are first needed: a server which gets no such
+// request starts no file watcher
+func (s *APIServer) globalMCPHandlers() *mcp.Handlers {
+	s.globalHandlersOnce.Do(func() { s.globalHandlers = mcp.YeniHandlers(s.isYonetici) })
+	return s.globalHandlers
 }
 
 // Handler methods

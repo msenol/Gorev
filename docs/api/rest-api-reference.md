@@ -1208,7 +1208,9 @@ unknown format, mode or conflict resolution, a file that does not exist or is no
 
 #### POST `/api/v1/mcp/:tool`
 
-Call an MCP tool over HTTP. The body holds the arguments of the tool.
+Call an MCP tool over HTTP. The body holds the arguments of the tool. The tool runs on the workspace the
+header names: each registered workspace has its own handlers, with its file watcher, for as long as it is
+registered. A request which names no registered workspace runs on the workspace of the server itself.
 
 ```bash
 curl -X POST http://localhost:5082/api/v1/mcp/gorev_listele \

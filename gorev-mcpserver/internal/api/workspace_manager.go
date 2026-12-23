@@ -14,6 +14,7 @@ import (
 	"github.com/msenol/gorev/internal/config"
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
+	"github.com/msenol/gorev/internal/mcp"
 	"github.com/msenol/gorev/internal/veri"
 	ws "github.com/msenol/gorev/internal/websocket"
 )
@@ -117,6 +118,7 @@ func (wm *WorkspaceManager) RegisterWorkspaceByID(ctx context.Context, workspace
 		DatabasePath: config.GetGlobalConfig().CentralizedDBPath,
 		VeriYonetici: wm.centralizedDB, // Shared DB
 		IsYonetici:   isYonetici,
+		Handlers:     mcp.YeniHandlers(isYonetici),
 		EventEmitter: eventEmitter,
 		CreatedAt:    time.Now(),
 		lastAccessed: time.Now(),
@@ -196,6 +198,7 @@ func (wm *WorkspaceManager) RegisterWorkspace(ctx context.Context, path string, 
 		DatabasePath: dbPath,
 		VeriYonetici: veriYonetici,
 		IsYonetici:   isYonetici,
+		Handlers:     mcp.YeniHandlers(isYonetici),
 		EventEmitter: eventEmitter,
 		CreatedAt:    time.Now(),
 		lastAccessed: time.Now(),
@@ -257,7 +260,8 @@ func (wm *WorkspaceManager) ListWorkspaces() []*WorkspaceContext {
 	return workspaces
 }
 
-// UnregisterWorkspace removes a workspace and closes its database connection
+// UnregisterWorkspace removes a workspace and closes what it holds: the handlers
+// of its MCP tools and its database connection
 func (wm *WorkspaceManager) UnregisterWorkspace(ctx context.Context, workspaceID string) error {
 	wm.mu.Lock()
 	defer wm.mu.Unlock()
@@ -267,11 +271,8 @@ func (wm *WorkspaceManager) UnregisterWorkspace(ctx context.Context, workspaceID
 		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.workspaceNotFound", map[string]interface{}{"ID": workspaceID}))
 	}
 
-	// Close database connection
-	if workspace.VeriYonetici != nil {
-		if err := workspace.VeriYonetici.Kapat(); err != nil {
-			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.dbCloseFailed", map[string]interface{}{"Error": err}))
-		}
+	if err := workspace.close(); err != nil {
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.workspaceCloseFailed", map[string]interface{}{"ID": workspaceID, "Error": err}))
 	}
 
 	delete(wm.workspaces, workspaceID)
@@ -303,10 +304,7 @@ func (wm *WorkspaceManager) Cleanup(maxAge time.Duration) error {
 	now := time.Now()
 	for id, ws := range wm.workspaces {
 		if now.Sub(ws.LastAccessed()) > maxAge {
-			// Close database connection
-			if ws.VeriYonetici != nil {
-				_ = ws.VeriYonetici.Kapat()
-			}
+			_ = ws.close()
 			delete(wm.workspaces, id)
 		}
 	}
@@ -314,17 +312,16 @@ func (wm *WorkspaceManager) Cleanup(maxAge time.Duration) error {
 	return nil
 }
 
-// CloseAll closes all workspace database connections
+// CloseAll closes every workspace: the handlers of its MCP tools and its database
+// connection
 func (wm *WorkspaceManager) CloseAll() error {
 	wm.mu.Lock()
 	defer wm.mu.Unlock()
 
 	var closeErrors []error
 	for id, ws := range wm.workspaces {
-		if ws.VeriYonetici != nil {
-			if err := ws.VeriYonetici.Kapat(); err != nil {
-				closeErrors = append(closeErrors, errors.New(i18n.T("error.workspaceCloseFailed", map[string]interface{}{"ID": id, "Error": err})))
-			}
+		if err := ws.close(); err != nil {
+			closeErrors = append(closeErrors, errors.New(i18n.T("error.workspaceCloseFailed", map[string]interface{}{"ID": id, "Error": err})))
 		}
 	}
 

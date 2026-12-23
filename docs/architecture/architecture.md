@@ -109,8 +109,11 @@ için mutlak yolun SHA-256 özetinin ilk 8 bayt kullanılır. Merkezî kipte tek
    `/api/v1/daemon/heartbeat` ile 300 saniyelik TTL'yi yeniler.
 
 Köprü `internal/api/mcp_bridge.go` içindedir. `handleMCPToolCall` isteğin çalışma alanı ID'sini
-`WorkspaceMiddleware`'in `locals` değerinden alır; `WorkspaceManager`'dan `WorkspaceContext`'i çözer (bulamazsa
-global `isYonetici`'ye düşer) ve o çalışma alanı için `mcp.YeniHandlers` kurar. Yolun kalanı bir araç adıysa
+`WorkspaceMiddleware`'in `locals` değerinden alır ve `WorkspaceManager`'dan `WorkspaceContext`'i çözer. Araç, o
+çalışma alanının `Handlers`'ı ile çalışır: `WorkspaceManager` her çalışma alanı için bir `mcp.YeniHandlers`
+kurar, dosya izleyicisi ve AI bağlamı onun içinde kalır, ve çalışma alanı kayıttan kalkarken onu kapatır.
+Kayıtlı olmayan bir çalışma alanı için sunucu kendi `isYonetici`'si ile bir işleyici kurar (`globalMCPHandlers`:
+ilk istekte kurulur, sunucu kapanırken kapatılır). Yolun kalanı bir araç adıysa
 (`gorev_listele` gibi) doğrudan o işleyici çağrılır; `tools/call` ise gövdedeki `name` ve `arguments` ile
 özyinelemeli olarak dağıtılır. `tools/list` kayıt defterinin listesini döndürür; `initialize`,
 `notifications/initialized`, `resources/list` ve `resources/templates/list` da yanıtlanır. Bilinmeyen araç adı

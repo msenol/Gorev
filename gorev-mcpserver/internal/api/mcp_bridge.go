@@ -42,10 +42,11 @@ func (s *APIServer) handleMCPToolCall(c *fiber.Ctx) error {
 	var handlers *mcp.Handlers
 
 	if err != nil {
-		// Fallback to global isYonetici (same behavior as REST API handlers)
+		// The workspace is not registered: the tool runs on the workspace of the
+		// server itself, as the REST handlers do
 		slog.Debug("Workspace not found, the tool runs on the global workspace",
 			"workspace_id", workspaceID.(string), "tool", toolName)
-		handlers = mcp.YeniHandlers(s.isYonetici)
+		handlers = s.globalMCPHandlers()
 
 		// Create minimal workspace context for event emission
 		wsCtx = &WorkspaceContext{
@@ -56,11 +57,9 @@ func (s *APIServer) handleMCPToolCall(c *fiber.Ctx) error {
 	} else {
 		slog.Debug("MCP bridge tool call", "tool", toolName, "workspace_id", wsCtx.ID)
 
-		// Get business logic manager from workspace context
-		isYonetici := wsCtx.IsYonetici
-
-		// Create MCP handlers for this workspace
-		handlers = mcp.YeniHandlers(isYonetici)
+		// The handlers of the workspace, one for its life: they hold its file watcher
+		// and its AI context
+		handlers = wsCtx.Handlers
 	}
 
 	// Parse request body as MCP tool parameters
