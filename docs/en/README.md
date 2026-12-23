@@ -23,7 +23,7 @@ international users and contributors.
 - [Architecture](../architecture/architecture-v2.md) - System design and technical overview
 - [Contributing](../development/contributing.md) - How to contribute to the project
 - [Testing Guide](../development/testing-strategy.md) - Testing strategies and guidelines
-- [API Development](../development/contributing.md#adding-new-features) - Extending Gorev with new features
+- [Extending Gorev](../../CONTRIBUTING.md) - An MCP tool, a REST route, a command or a migration
 
 ### 📚 [API Reference](../api/)
 
