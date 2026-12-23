@@ -82,9 +82,10 @@ bağımsız değişkenleriyle yeniden çalıştırır, `daemon.WaitForDaemon` il
 `LockFile.IsRunning` tek kuraldır: kilidin adlandırdığı süreç vardır ve daemon ya `/api/health` ucunda yanıt
 verir ya da kilit 10 saniyeden kısa süre önce yazılmıştır. `daemon-status` bu kurala göre kilit dosyasını
 okur, başka türlü dosyayı siler. `daemon-stop`, kilidin sürecine `SIGTERM` göndermeden önce sürecin daemon
-olduğunu bilir: daemon `/api/health` ucunda kilidin PID'siyle yanıt verir ya da kilit 10 saniyeden kısa süre
-önce yazılmıştır. Başka türlü hiçbir sürece sinyal göndermez ve nedenini söyler; çöken bir daemon'un PID'si
-başka bir sürece verilmiş olabilir. Sinyalden sonra 30 saniye bekler ve kapanmayan süreci öldürür.
+olduğunu bilir (`LockFile.ProcessToSignal`): daemon `/api/health` ucunda kilidin PID'sini adlandırarak ya da
+daha eski bir sürüm olarak, hiçbir süreci adlandırmadan yanıt verir, ya da kilit 10 saniyeden kısa süre önce
+yazılmıştır. Başka türlü hiçbir sürece sinyal göndermez ve nedenini söyler; çöken bir daemon'un PID'si başka bir
+sürece verilmiş olabilir. Sinyalden sonra 30 saniye bekler ve kapanmayan süreci öldürür.
 
 Çalışma alanları bellekte tutulur: `POST /api/v1/workspaces/register` isteği `WorkspaceManager` üzerinden bir
 `WorkspaceContext` oluşturur. Yerel kipte veritabanı `<path>/.gorev/gorev.db` dosyasıdır; çalışma alanı ID'si
@@ -285,7 +286,7 @@ REST sunucusu iki sağlık ucu sunar:
 
 - `GET /api/health` yolu: `{"status":"healthy","version":..., "pid":..., "uptime":..., "time":...}` döndürür.
   `version` `APIServer.SetVersion` ile verilen sürüm, verilmemişse `"dev"` olur; `pid` sunucunun sürecidir
-  (`daemon.PIDOfDaemonAt` onu okur); `uptime` süreç başlangıcından beri saniye, `time` Unix saniyesi olur.
+  (`LockFile.ProcessToSignal` onu okur); `uptime` süreç başlangıcından beri saniye, `time` Unix saniyesi olur.
   `daemon.IsDaemonHealthy` bu uca 2 saniyelik zaman aşımıyla bakar ve yalnızca HTTP 200 bekler;
   `daemon.WaitForDaemon` ucu 500 ms'de bir yoklar.
 - `GET /api/v1/health`: `{"status":"ok","pid":...,"time":...}` döndürür.

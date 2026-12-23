@@ -45,6 +45,18 @@ func ageLockFile(t *testing.T) {
 	require.NoError(t, os.WriteFile(GetLockFilePath(), data, 0644))
 }
 
+// agedLockFile writes the lock file of a daemon whose process is pid, answers on
+// port, and started a while ago: its process has had the time to answer, so the
+// lock alone no longer vouches for it
+func agedLockFile(t *testing.T, pid int, port string) *LockFile {
+	t.Helper()
+	writeLockFile(t, pid, port)
+	ageLockFile(t)
+	lock, err := ReadLockFile()
+	require.NoError(t, err)
+	return lock
+}
+
 // refuseLockDirectory makes the directory of the lock file refuse writes and
 // removals, and puts its mode back when the test ends, so that the temporary
 // directory can go

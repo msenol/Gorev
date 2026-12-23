@@ -30,13 +30,50 @@ const DaemonStartWait = 10 * time.Second
 // IsRunning says whether the lock file names a daemon which runs: its process
 // is there, and it answers or was written too recently to have to
 func (l *LockFile) IsRunning() bool {
-	return IsProcessRunning(l.PID) && l.answeringOrStarting()
+	return IsProcessRunning(l.PID) && (l.starting() || IsDaemonHealthy(l.DaemonURL))
 }
 
-// answeringOrStarting says whether the daemon of the lock file answers, or was
-// started too recently to have to
-func (l *LockFile) answeringOrStarting() bool {
-	return time.Since(l.StartTime) < DaemonStartWait || IsDaemonHealthy(l.DaemonURL)
+// starting says whether the lock file was written too recently for the daemon it
+// names to have had to answer
+func (l *LockFile) starting() bool {
+	return time.Since(l.StartTime) < DaemonStartWait
+}
+
+// ProcessToSignal gives the process of the lock file when it is known to be the
+// daemon the lock tells of, which is what a signal needs: the daemon answers at the
+// address of the lock and names that process, or is of an older version which names
+// none, or the lock was written a moment ago, too recently for another process to
+// have taken the PID of a daemon which is gone. Otherwise nothing is given, and the
+// error says why, in the language of the process: the process of the lock is gone,
+// another process answers at the address of the lock, or nothing does. A lock file
+// can name the PID of a daemon which crashed, given since to another process
+func (l *LockFile) ProcessToSignal() (*os.Process, error) {
+	if !IsProcessRunning(l.PID) {
+		return nil, errors.New(i18n.T("error.staleLockFileFound", map[string]interface{}{"PID": l.PID}))
+	}
+	process, err := os.FindProcess(l.PID)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", i18n.T("error.daemonProcessNotFound"), err)
+	}
+
+	// Written a moment ago: too recently for another process to have taken the PID
+	// of a daemon which is gone
+	if l.starting() {
+		return process, nil
+	}
+
+	answered := askHealth(l.DaemonURL)
+	switch {
+	case !answered.Answered:
+		return nil, errors.New(i18n.T("error.daemonNotKnown", map[string]interface{}{"PID": l.PID, "URL": l.DaemonURL}))
+	case answered.PID != 0 && answered.PID != l.PID:
+		return nil, errors.New(i18n.T("error.daemonIsAnotherProcess", map[string]interface{}{
+			"URL": l.DaemonURL, "PID": answered.PID, "Locked": l.PID,
+		}))
+	}
+	// The daemon names the process of the lock, or is of an older version, which
+	// names none
+	return process, nil
 }
 
 // RunningError says that a daemon runs under the home directory already, at the

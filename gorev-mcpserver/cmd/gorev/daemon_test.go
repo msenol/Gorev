@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
-	"math"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -318,11 +317,13 @@ func startChild(t *testing.T, ignoresTerm bool) *exec.Cmd {
 	return cmd
 }
 
-// TestStopDaemonSignalsOnlyTheDaemonOfTheLock pins that daemon-stop signals the
-// process of the lock only when it is known to be the daemon: the daemon answers at
-// the address of the lock with that PID, or the lock was written a moment ago. The
-// command signalled whatever process the lock file named, and killed it after the
-// wait: the PID of a daemon which crashed, given since to another process
+// TestStopDaemonSignalsOnlyTheDaemonOfTheLock pins, end to end, that daemon-stop
+// signals the process of the lock only when it is known to be the daemon (the rule
+// is that of daemon.LockFile.ProcessToSignal): the daemon answers at the address of
+// the lock and names that process, or is of an older version which names none, and a
+// process which is not known to be the daemon is left as it was. The command
+// signalled whatever process the lock file named, and killed it after the wait: the
+// PID of a daemon which crashed, given since to another process
 func TestStopDaemonSignalsOnlyTheDaemonOfTheLock(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the daemon is stopped with a signal, which Windows does not give")
@@ -343,51 +344,41 @@ func TestStopDaemonSignalsOnlyTheDaemonOfTheLock(t *testing.T) {
 		require.NoError(t, os.WriteFile(daemon.GetLockFilePath(), data, 0644))
 		return lock
 	}
-	refused := func(t *testing.T, lock *daemon.LockFile, message string, data map[string]interface{}) {
+	// stopped stops the child through the lock of a daemon which answers as standing
+	// does, and fails unless the child ended
+	stopped := func(t *testing.T, child *exec.Cmd, standing *httptest.Server) {
 		t.Helper()
-		testinghelpers.InTheLanguages(t, func(t *testing.T) {
-			var out bytes.Buffer
-			err := stopDaemon(&out, lock, 5*time.Second)
-			assert.EqualError(t, err, i18n.T(message, data))
-			assert.Empty(t, out.String(), "nothing was written about a stop")
-		})
-	}
-
-	t.Run("a process which is not known to be the daemon", func(t *testing.T) {
-		child := startChild(t, false)
-		lock := agedLock(t, child.Process.Pid, testinghelpers.FreePort(t))
-
-		refused(t, lock, "error.daemonNotKnown", map[string]interface{}{"PID": lock.PID, "URL": lock.DaemonURL})
-
-		assert.NoError(t, child.Process.Signal(syscall.Signal(0)), "the process was left as it was")
-	})
-
-	t.Run("another daemon answers at the address of the lock", func(t *testing.T) {
-		child := startChild(t, false)
-		standing := testinghelpers.DaemonStandingInAs(t, 4242)
-		lock := agedLock(t, child.Process.Pid, testinghelpers.PortOfDaemonStandingIn(t, standing))
-
-		refused(t, lock, "error.daemonIsAnotherProcess", map[string]interface{}{
-			"URL": lock.DaemonURL, "PID": 4242, "Locked": lock.PID,
-		})
-
-		assert.NoError(t, child.Process.Signal(syscall.Signal(0)), "the process was left as it was")
-	})
-
-	t.Run("the process of the lock is gone", func(t *testing.T) {
-		lock := agedLock(t, math.MaxInt32, testinghelpers.FreePort(t))
-
-		refused(t, lock, "error.staleLockFileFound", map[string]interface{}{"PID": lock.PID})
-	})
-
-	t.Run("the daemon answers with the PID of the lock", func(t *testing.T) {
-		child := startChild(t, false)
-		standing := testinghelpers.DaemonStandingInAs(t, child.Process.Pid)
 		lock := agedLock(t, child.Process.Pid, testinghelpers.PortOfDaemonStandingIn(t, standing))
 
 		var out bytes.Buffer
 		require.NoError(t, stopDaemon(&out, lock, 5*time.Second))
 		assert.Contains(t, out.String(), i18n.T("cli.daemonStopped"))
+	}
+
+	t.Run("the daemon answers with the PID of the lock", func(t *testing.T) {
+		child := startChild(t, false)
+		stopped(t, child, testinghelpers.DaemonStandingInAs(t, child.Process.Pid))
+	})
+
+	t.Run("a daemon of an older version answers, naming no process", func(t *testing.T) {
+		child := startChild(t, false)
+		// The health check of v0.18.0 named no process. A client of a newer version
+		// meets such a daemon between its upgrade and the restart of the daemon
+		stopped(t, child, testinghelpers.DaemonStandingInWith(t, `{"status":"healthy","version":"0.18.0","uptime":42}`))
+	})
+
+	t.Run("a process which is not known to be the daemon", func(t *testing.T) {
+		child := startChild(t, false)
+		lock := agedLock(t, child.Process.Pid, testinghelpers.FreePort(t))
+
+		testinghelpers.InTheLanguages(t, func(t *testing.T) {
+			var out bytes.Buffer
+			err := stopDaemon(&out, lock, 5*time.Second)
+
+			assert.EqualError(t, err, i18n.T("error.daemonNotKnown", map[string]interface{}{"PID": lock.PID, "URL": lock.DaemonURL}))
+			assert.Empty(t, out.String(), "nothing was written about a stop")
+		})
+		assert.NoError(t, child.Process.Signal(syscall.Signal(0)), "the process was left as it was")
 	})
 }
 

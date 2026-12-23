@@ -252,10 +252,11 @@ func createDaemonStopCommand() *cobra.Command {
 // stopDaemon ends the process of the daemon with a SIGTERM and waits up to wait
 // for it to stop; a process still running after that is killed. Each step is
 // written to w. The process of the lock is signalled only when it is known to be
-// the daemon: a lock file can name the PID of a daemon which is gone, given since
-// to another process
+// the daemon (see daemon.LockFile.ProcessToSignal): a lock file can name the PID
+// of a daemon which is gone, given since to another process
 func stopDaemon(w io.Writer, lock *daemon.LockFile, wait time.Duration) error {
-	if err := knownToBeTheDaemon(lock); err != nil {
+	process, err := lock.ProcessToSignal()
+	if err != nil {
 		return err
 	}
 
@@ -264,11 +265,6 @@ func stopDaemon(w io.Writer, lock *daemon.LockFile, wait time.Duration) error {
 	}
 
 	// Send SIGTERM for graceful shutdown
-	process, err := os.FindProcess(lock.PID)
-	if err != nil {
-		return fmt.Errorf("%s: %w", i18n.T("error.daemonProcessNotFound"), err)
-	}
-
 	if err := process.Signal(syscall.SIGTERM); err != nil {
 		return fmt.Errorf("%s: %w", i18n.T("error.daemonStopSignalFailed"), err)
 	}
@@ -292,28 +288,6 @@ func stopDaemon(w io.Writer, lock *daemon.LockFile, wait time.Duration) error {
 
 	_, err = fmt.Fprintln(w, i18n.T("cli.daemonForceStopped"))
 	return err
-}
-
-// knownToBeTheDaemon says whether the process of the lock is known to be the daemon
-// the lock tells of, which is what a signal needs: the daemon answers at the address
-// of the lock with that PID, or the lock was written a moment ago, too recently for
-// another process to have taken the PID of a daemon which is gone. Otherwise nothing
-// is signalled, and the error says why, in the language of the process
-func knownToBeTheDaemon(lock *daemon.LockFile) error {
-	if !daemon.IsProcessRunning(lock.PID) {
-		return errors.New(i18n.T("error.staleLockFileFound", map[string]interface{}{"PID": lock.PID}))
-	}
-
-	pid, answering := daemon.PIDOfDaemonAt(lock.DaemonURL)
-	switch {
-	case answering && pid == lock.PID, !answering && time.Since(lock.StartTime) < daemon.DaemonStartWait:
-		return nil
-	case answering:
-		return errors.New(i18n.T("error.daemonIsAnotherProcess", map[string]interface{}{
-			"URL": lock.DaemonURL, "PID": pid, "Locked": lock.PID,
-		}))
-	}
-	return errors.New(i18n.T("error.daemonNotKnown", map[string]interface{}{"PID": lock.PID, "URL": lock.DaemonURL}))
 }
 
 // createDaemonStatusCommand creates a command to check daemon status

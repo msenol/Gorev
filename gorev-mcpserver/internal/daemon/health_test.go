@@ -41,32 +41,117 @@ func TestIsDaemonHealthy(t *testing.T) {
 	assert.False(t, IsDaemonHealthy(closed.URL))
 }
 
-// TestPIDOfDaemonAt pins that the process of the daemon is read from its health
-// check, and that none is read where nothing answers, where what answers is no
-// daemon of this server, or where the answer names no process
-func TestPIDOfDaemonAt(t *testing.T) {
-	pid, answering := PIDOfDaemonAt(testinghelpers.DaemonStandingInAs(t, 4242).URL)
-	assert.True(t, answering)
-	assert.Equal(t, 4242, pid)
+// TestAskHealth pins what the health check of a daemon answers: the process it
+// names, none for a daemon of an older version which names none, and nothing where
+// nothing answers or the check fails
+func TestAskHealth(t *testing.T) {
+	answered := askHealth(testinghelpers.DaemonStandingInAs(t, 4242).URL)
+	assert.True(t, answered.Answered)
+	assert.Equal(t, 4242, answered.PID)
 
 	for name, standing := range map[string]*httptest.Server{
-		"no body in the answer":      testinghelpers.DaemonStandingIn(t, http.StatusOK),
-		"a failing status":           testinghelpers.DaemonStandingIn(t, http.StatusServiceUnavailable),
-		"no process in the answer":   testinghelpers.DaemonStandingInAs(t, 0),
-		"an answer which is no JSON": testinghelpers.DaemonStandingInWith(t, "not json"),
+		"a daemon of an older version": testinghelpers.DaemonStandingInWith(t, `{"status":"healthy","version":"0.18.0","uptime":42}`),
+		"no body in the answer":        testinghelpers.DaemonStandingIn(t, http.StatusOK),
+		"an answer which is no JSON":   testinghelpers.DaemonStandingInWith(t, "not json"),
 	} {
 		t.Run(name, func(t *testing.T) {
-			pid, answering := PIDOfDaemonAt(standing.URL)
-			assert.False(t, answering)
-			assert.Zero(t, pid)
+			answered := askHealth(standing.URL)
+			assert.True(t, answered.Answered, "a daemon answered")
+			assert.Zero(t, answered.PID, "and names no process")
 		})
 	}
 
-	closed := testinghelpers.DaemonStandingInAs(t, 4242)
+	closed := testinghelpers.DaemonStandingIn(t, http.StatusOK)
 	closed.Close()
-	pid, answering = PIDOfDaemonAt(closed.URL)
-	assert.False(t, answering, "nothing answers")
-	assert.Zero(t, pid)
+	for name, standing := range map[string]*httptest.Server{
+		"a failing status": testinghelpers.DaemonStandingIn(t, http.StatusServiceUnavailable),
+		"nothing answers":  closed,
+	} {
+		t.Run(name, func(t *testing.T) {
+			answered := askHealth(standing.URL)
+			assert.False(t, answered.Answered)
+			assert.Zero(t, answered.PID)
+		})
+	}
+}
+
+// TestProcessToSignalIsGivenOnlyForTheDaemonOfTheLock pins that the process of the
+// lock is given for a signal only when it is known to be the daemon: the daemon
+// answers at the address of the lock and names that process, or is of an older
+// version which names none, or the lock was written a moment ago. Otherwise the
+// error says why, in the language of the process. The command signalled whatever
+// process the lock file named: the PID of a daemon which crashed, given since to
+// another process. The test process stands in for the process of the lock
+func TestProcessToSignalIsGivenOnlyForTheDaemonOfTheLock(t *testing.T) {
+	testinghelpers.InTheLanguages(t, func(t *testing.T) {
+		given := func(t *testing.T, lock *LockFile) {
+			t.Helper()
+			process, err := lock.ProcessToSignal()
+			require.NoError(t, err)
+			assert.Equal(t, os.Getpid(), process.Pid)
+		}
+		refused := func(t *testing.T, lock *LockFile, message string, data map[string]interface{}) {
+			t.Helper()
+			process, err := lock.ProcessToSignal()
+			assert.Nil(t, process, "no process is given")
+			assert.EqualError(t, err, i18n.T(message, data))
+		}
+		portOf := func(t *testing.T, standing *httptest.Server) string {
+			t.Helper()
+			return testinghelpers.PortOfDaemonStandingIn(t, standing)
+		}
+		// A standing-in daemon which was closed: nothing answers at its address
+		closedStandingIn := func(t *testing.T) *httptest.Server {
+			t.Helper()
+			closed := testinghelpers.DaemonStandingIn(t, http.StatusOK)
+			closed.Close()
+			return closed
+		}
+
+		t.Run("the daemon answers with the PID of the lock", func(t *testing.T) {
+			testinghelpers.UseTempHome(t)
+			given(t, agedLockFile(t, os.Getpid(), portOf(t, testinghelpers.DaemonStandingInAs(t, os.Getpid()))))
+		})
+
+		t.Run("a daemon of an older version answers, naming no process", func(t *testing.T) {
+			testinghelpers.UseTempHome(t)
+			standing := testinghelpers.DaemonStandingInWith(t, `{"status":"healthy","version":"0.18.0","uptime":42}`)
+			given(t, agedLockFile(t, os.Getpid(), portOf(t, standing)))
+		})
+
+		t.Run("the lock was written a moment ago", func(t *testing.T) {
+			testinghelpers.UseTempHome(t)
+			given(t, writeLockFile(t, os.Getpid(), portOf(t, closedStandingIn(t))))
+		})
+
+		t.Run("a process which is not known to be the daemon", func(t *testing.T) {
+			testinghelpers.UseTempHome(t)
+			lock := agedLockFile(t, os.Getpid(), portOf(t, closedStandingIn(t)))
+
+			refused(t, lock, "error.daemonNotKnown", map[string]interface{}{"PID": lock.PID, "URL": lock.DaemonURL})
+		})
+
+		t.Run("another daemon answers at the address of the lock", func(t *testing.T) {
+			testinghelpers.UseTempHome(t)
+			lock := agedLockFile(t, os.Getpid(), portOf(t, testinghelpers.DaemonStandingInAs(t, 4242)))
+
+			refused(t, lock, "error.daemonIsAnotherProcess", map[string]interface{}{
+				"URL": lock.DaemonURL, "PID": 4242, "Locked": os.Getpid(),
+			})
+		})
+
+		t.Run("the process of the lock is gone", func(t *testing.T) {
+			testinghelpers.UseTempHome(t)
+			refused(t, writeLockFile(t, noPID, "5082"), "error.staleLockFileFound", map[string]interface{}{"PID": noPID})
+		})
+
+		t.Run("the lock names no process", func(t *testing.T) {
+			testinghelpers.UseTempHome(t)
+			// Written a moment ago, when a lock alone vouches for its process: no
+			// process is given for all that, as no process 0 runs
+			refused(t, writeLockFile(t, 0, "5082"), "error.staleLockFileFound", map[string]interface{}{"PID": 0})
+		})
+	})
 }
 
 // TestWaitForDaemon pins that the wait ends at a healthy daemon, and that it
@@ -188,8 +273,7 @@ func TestGetDaemonInfo(t *testing.T) {
 			testinghelpers.UseTempHome(t)
 			// The process runs, the daemon had the time to answer and fails its health check
 			server := testinghelpers.DaemonStandingIn(t, http.StatusServiceUnavailable)
-			sick := writeLockFile(t, os.Getpid(), testinghelpers.PortOfDaemonStandingIn(t, server))
-			ageLockFile(t)
+			sick := agedLockFile(t, os.Getpid(), testinghelpers.PortOfDaemonStandingIn(t, server))
 
 			lock, err := GetDaemonInfo()
 
@@ -203,8 +287,7 @@ func TestGetDaemonInfo(t *testing.T) {
 		t.Run("unhealthy daemon whose lock file cannot be removed", asOwner(func(t *testing.T) {
 			testinghelpers.UseTempHome(t)
 			server := testinghelpers.DaemonStandingIn(t, http.StatusServiceUnavailable)
-			sick := writeLockFile(t, os.Getpid(), testinghelpers.PortOfDaemonStandingIn(t, server))
-			ageLockFile(t)
+			sick := agedLockFile(t, os.Getpid(), testinghelpers.PortOfDaemonStandingIn(t, server))
 			refuseLockDirectory(t)
 
 			lock, err := GetDaemonInfo()

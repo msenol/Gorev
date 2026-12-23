@@ -215,9 +215,9 @@ starting instead of starting another one. The lock file is made whole or not at 
 starts at the same moment, or a `gorev daemon-status`, never reads a part of it.
 
 `gorev daemon-stop` signals the process of the lock only when it is known to be the daemon: the daemon answers
-`/api/health`, which names its process, with the PID of the lock, or the lock was written less than ten seconds
-ago. Otherwise nothing is signalled, and the command says why: the PID of a daemon which crashed may have been
-given to another process since.
+`/api/health` with the PID of the lock, or as one of an older version, which names no process, or the lock was
+written less than ten seconds ago. Otherwise nothing is signalled, and the command says why: the PID of a daemon
+which crashed may have been given to another process since.
 
 ### Client Discovery
 

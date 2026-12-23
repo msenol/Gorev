@@ -10,47 +10,43 @@ import (
 	"github.com/msenol/gorev/internal/i18n"
 )
 
-// IsDaemonHealthy checks if daemon at given URL is responding to health checks
-func IsDaemonHealthy(daemonURL string) bool {
-	client := &http.Client{
-		Timeout: 2 * time.Second,
-	}
+// healthClient asks a daemon for its health check. It gives up after two seconds
+var healthClient = &http.Client{Timeout: 2 * time.Second}
 
-	resp, err := client.Get(daemonURL + "/api/health")
-	if err != nil {
-		return false
-	}
-	defer func() {
-		_ = resp.Body.Close()
-	}()
-
-	return resp.StatusCode == http.StatusOK
+// health is what answered the health check of a daemon
+type health struct {
+	// Answered says whether the check succeeded: a daemon answered there
+	Answered bool
+	// PID is the process the daemon runs in. It is zero when the answer names
+	// none: a daemon of an older version does not
+	PID int `json:"pid"`
 }
 
-// PIDOfDaemonAt asks the daemon at daemonURL for the process it runs in. The second
-// answer is false when nothing answers there, or when what answers is not a daemon
-// of this server: another process may listen where a daemon did. The answer is what
-// tells a daemon which answers from a process which only carries the PID of one
-func PIDOfDaemonAt(daemonURL string) (int, bool) {
-	client := &http.Client{
-		Timeout: 2 * time.Second,
-	}
-
-	resp, err := client.Get(daemonURL + "/api/health")
+// askHealth makes one request to the health check of the daemon at daemonURL and
+// gives what answered. Where nothing answers, or what answers fails the check,
+// the health is not Answered
+func askHealth(daemonURL string) health {
+	response, err := healthClient.Get(daemonURL + "/api/health")
 	if err != nil {
-		return 0, false
+		return health{}
 	}
 	defer func() {
-		_ = resp.Body.Close()
+		_ = response.Body.Close()
 	}()
 
-	var health struct {
-		PID int `json:"pid"`
+	if response.StatusCode != http.StatusOK {
+		return health{}
 	}
-	if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&health) != nil || health.PID <= 0 {
-		return 0, false
-	}
-	return health.PID, true
+	var answered health
+	// An answer which names no process, or is no JSON, leaves the process at zero
+	_ = json.NewDecoder(response.Body).Decode(&answered)
+	answered.Answered = true
+	return answered
+}
+
+// IsDaemonHealthy checks if daemon at given URL is responding to health checks
+func IsDaemonHealthy(daemonURL string) bool {
+	return askHealth(daemonURL).Answered
 }
 
 // WaitForDaemon waits for daemon to be ready at given URL with timeout. The
@@ -89,9 +85,9 @@ func GetDaemonInfo() (*LockFile, error) {
 		return nil, errors.New(i18n.T("error.staleLockFileFound", map[string]interface{}{"PID": lock.PID}))
 	}
 
-	// Verify daemon is healthy, or was started a moment ago: its process was
-	// found above
-	if !lock.answeringOrStarting() {
+	// The daemon is healthy, or was started a moment ago: its process was found
+	// above
+	if !lock.IsRunning() {
 		// Process running but daemon unhealthy
 		if err := RemoveLockFile(); err != nil {
 			return nil, fmt.Errorf("%s: %w", i18n.T("error.unhealthyDaemonLockRemoveFailed", map[string]interface{}{"URL": lock.DaemonURL}), err)
