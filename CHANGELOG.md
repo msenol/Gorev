@@ -38,6 +38,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   arguments, which prints the help and exits. It names `GOREV_DB_PATH` and the other variables the server reads, in
   place of `GOREV_DATA_DIR` and `GOREV_LOG_LEVEL`, which it does not read, and it promises neither a `gorev update`
   command nor packages for Homebrew, Scoop, apt and AUR, nor a Docker image which no workflow publishes
+- The checks run on every pull request and on every push to `main`, whatever the change: the tests of the
+  server read the pages of the repository, and the checks of the documents read every Markdown file, while
+  the two workflows ran only on a change under the folders they named. A third workflow compiles, lints and
+  tests the VS Code extension, which no workflow did: its 732 tests ran only by hand
 
 ### Fixed
 
