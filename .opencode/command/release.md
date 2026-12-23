@@ -38,8 +38,8 @@
 
 ### Docker Images
 
-- Build Docker image: `cd docker && docker build -f Dockerfile.release -t gorev:latest .`
-- Build with compose: `cd docker && docker-compose -f docker-compose.release.yml build`
+- Build Docker image: `make docker-build` at the root of the repository, or `docker build -t gorev:latest .`
+- No workflow publishes the image, and no registry holds one
 
 ## Create Release Artifacts
 
