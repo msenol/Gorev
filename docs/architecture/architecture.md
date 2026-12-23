@@ -282,12 +282,11 @@ CREATE TABLE baglantilar (
 
 ### Environment Variables
 
-```bash
-GOREV_DATA_DIR=/path/to/data
-GOREV_LOG_LEVEL=debug|info|warn|error
-GOREV_MAX_CONNECTIONS=10
-GOREV_TIMEOUT=30s
-```
+Sunucunun okuduğu on ortam değişkenini, varsayılan değerleriyle, [REST API Referansı](../api/api-referans.md#ortam-değişkenleri)
+tablosu verir.
+
+
+Bir günlük düzeyi seçen değişken yoktur: anahtar, `serve`, `mcp` ve `mcp-proxy` komutlarının `--debug` bayrağıdır.
 
 ### Yapılandırma Dosyası (Planlanan)
 
@@ -298,7 +297,7 @@ server:
 
 database:
   type: sqlite
-  path: ${GOREV_DATA_DIR}/gorev.db
+  path: ${GOREV_DB_PATH}
   
 logging:
   level: info
