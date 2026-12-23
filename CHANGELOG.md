@@ -132,8 +132,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   closed none. A daemon which served its clients through the bridge gathered a goroutine and a watcher of the file
   system per request, and after `gorev_file_watch_remove` the watcher of the request which had added the path still
   saw the file change and started the task. Each registered workspace has one set of handlers from its registration to
-  its end, closed with it; a request which names no registered workspace runs on one set of handlers, closed with the
-  server
+  its end, closed with it, and when the server shuts down, with the database of its workspace; a request which names
+  no registered workspace runs on one set of handlers, closed with the server
 - The switcher of the language in the Web UI sent its request to `http://localhost:5082`, an address fixed in the
   page, whatever the address and the port of the server which served it. On another port the request failed, and a
   page opened on another machine asked the machine of the browser for a server. The request goes to the server of the
@@ -146,16 +146,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `gorev_listele` showed nothing of a subtask which a filter kept when the filter kept none of its parents: under the
   quick filter `urgent`, a subtask due this week under a parent without a due date was missing from the answer, which
   said `Tasks (0)`. The answer carries such a subtask under its parent, and that one under its own, up to a root task,
-  after the tasks which are kept. The same holds for `overdue`, for a status and for a tag
+  after the tasks which are kept; the parent tells of the tasks it waits for as a task which is kept does. The same
+  holds for `overdue`, for a status and for a tag
 - A daemon which claimed the lock file made it first and wrote it after, so a process which read the file in between,
   a daemon starting at the same moment or `gorev daemon-status`, found a file which was no lock file. The lock file
   appears whole or not at all
 - `gorev daemon-stop` sent SIGTERM to whatever process the lock file named. The lock file of a daemon which crashed
   stays until the next start, and the PID it names may have been given to another process since. The health check of
   the server names its process, and the command signals the process of the lock only when the daemon answers at the
-  address of the lock with that PID, or when the lock was written less than ten seconds ago. A lock which names a
-  process that is gone is reported as stale; one which names a process that answers nothing is left as it is, and the
-  message says so
+  address of the lock with that PID, or as one of an older version, which names none, or when the lock was written
+  less than ten seconds ago. A lock which names a process that is gone is reported as stale; one which names a process
+  that answers nothing is left as it is, and the message says so
 
 ### Security
 
@@ -187,13 +188,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A test opens a workspace and the database of the centralized mode from outside a source tree, and one refuses a
   directory without migrations. The claim of the lock file is tried against a daemon which runs, one which is gone and
   one which is still writing its lock file
-- A test reads the description of every tool against the enums of its schema, so that a description which names one
-  value of an enum names them all, and another makes a task from the `bug` template through the tool with its required
-  fields alone and checks that it holds no placeholder. The tests of the fixes above failed before them: the database
-  is read for the key of a provider in clear, a file whose path was removed through the bridge is changed,
-  `gorev daemon-stop` is tried against a plain process, a reader looks at the lock file while it is claimed, and the
-  end-to-end suite of the Web UI opens the page under the other name of the loopback interface and asks which server
-  the switcher of the language calls
+- A test reads the description of every tool against the enums of its schema, in both languages, so that a description
+  which names one value of an enum names them all, and another makes a task from the `bug` template through the tool
+  with its required fields alone and checks that it holds no placeholder. The tests of the fixes above failed before
+  them: the database is read for the key of a provider in clear, a file whose path was removed through the bridge is
+  changed, `gorev daemon-stop` is tried against a plain process, a reader looks at the lock file while it is claimed,
+  and the end-to-end suite of the Web UI opens the page under the other name of the loopback interface and asks which
+  server the switcher of the language calls
 
 ## [v0.18.0] - 2026-12-20
 
