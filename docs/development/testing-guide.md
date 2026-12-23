@@ -406,11 +406,10 @@ go build -race ./cmd/gorev
 
 #### Continuous Integration
 
-The CI pipeline includes race detection:
+The CI pipeline includes race detection: the workflow `go-test.yml` runs this in `gorev-mcpserver`:
 
 ```bash
-# In CI scripts
-make test-race  # Equivalent to go test -race ./...
+go test -race -p 1 -coverprofile=coverage.txt -covermode=atomic -timeout 60m ./...
 ```
 
 ### Concurrent Testing Patterns
@@ -486,13 +485,13 @@ func TestAIContextRaceCondition(t *testing.T) {
 echo "Testing concurrent MCP tool access..."
 
 call_mcp_tool() {
-    local task_id="task-$1"
-    ./gorev mcp call gorev_set_active "{\"task_id\": \"$task_id\"}" 2>&1
+    local task_id="$1"
+    ./gorev mcp call gorev_context action=set_active task_id="$task_id" 2>&1
 }
 
-# Launch 20 concurrent MCP calls
-for i in {1..20}; do
-    call_mcp_tool $i &
+# Launch concurrent MCP calls, one per task ID the script is given
+for task_id in "$@"; do
+    call_mcp_tool "$task_id" &
 done
 
 wait

@@ -31,8 +31,8 @@ gorev serve
 # Debug modunda başlat
 gorev serve --debug
 
-# Özel veri dizini ile
-gorev serve --data-dir /path/to/data
+# Özel bir veritabanı dosyası ile
+GOREV_DB_PATH=/path/to/data/gorev.db gorev serve
 ```
 
 ### Versiyon Kontrolü
