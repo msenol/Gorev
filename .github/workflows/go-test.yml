@@ -3,17 +3,11 @@ name: Go Test and Lint
 on:
   push:
     branches: [ main, develop ]
-    paths:
-      - 'gorev-mcpserver/**'
-      - 'gorev-web/**'
-      - '.github/workflows/go-test.yml'
-  # Every pull request, whichever branch it is opened against: a pull request can be
-  # stacked on another one
+  # Every pull request and every push to the main branches, whatever the change: the tests of
+  # the server read the pages of the repository too (the readmes, the guides, the website and
+  # the pages and the language files of the extension), and a list of paths would have to name
+  # every one of them. A pull request can also be stacked on another one
   pull_request:
-    paths:
-      - 'gorev-mcpserver/**'
-      - 'gorev-web/**'
-      - '.github/workflows/go-test.yml'
   workflow_dispatch:
 
 jobs:

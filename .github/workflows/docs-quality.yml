@@ -3,23 +3,10 @@ name: Documentation Quality Check
 on:
   push:
     branches: [ main, develop ]
-    paths:
-      - 'docs/**'
-      - '*.md'
-      - '.markdownlint.json'
-      - 'cspell.json'
-      - 'package.json'
-      - 'package-lock.json'
-  # Every pull request, whichever branch it is opened against: a pull request can be
-  # stacked on another one
+  # Every pull request and every push to the main branches, whatever the change: the checks
+  # read every Markdown file of the repository, under gorev-vscode and gorev-mcpserver as
+  # under docs. A pull request can also be stacked on another one
   pull_request:
-    paths:
-      - 'docs/**'
-      - '*.md'
-      - '.markdownlint.json'
-      - 'cspell.json'
-      - 'package.json'
-      - 'package-lock.json'
   workflow_dispatch:
 
 env:
