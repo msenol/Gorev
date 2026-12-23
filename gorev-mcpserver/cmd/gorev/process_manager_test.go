@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/msenol/gorev/internal/i18n"
+	testinghelpers "github.com/msenol/gorev/internal/testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -100,13 +101,13 @@ func TestAutoModeFallsBackToTheLocalBinary(t *testing.T) {
 	t.Setenv("GOREV_SERVER_PATH", server)
 
 	// Without a compose file in the directory the local binary is run at once
-	chdir(t, t.TempDir())
+	testinghelpers.Chdir(t, t.TempDir())
 	_, err := handleAutoMode()
 	assert.Error(t, err)
 	assert.NoFileExists(t, compose+".args", "docker-compose was not run")
 
 	// With one, the compose runs first
-	chdir(t, t.TempDir())
+	testinghelpers.Chdir(t, t.TempDir())
 	require.NoError(t, os.WriteFile("docker-compose.yml", []byte("services: {}\n"), 0644))
 	for _, lang := range []string{"en", "tr"} {
 		require.NoError(t, i18n.SetLanguage(lang))

@@ -2,8 +2,10 @@ package testing
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -125,6 +127,28 @@ func UseTempHome(t testing.TB) string {
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	return home
+}
+
+// Chdir changes the working directory to dir for the rest of the test and puts
+// the previous one back when the test ends
+func Chdir(t testing.TB, dir string) {
+	t.Helper()
+	origCwd, err := os.Getwd()
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, os.Chdir(origCwd)) })
+	require.NoError(t, os.Chdir(dir))
+}
+
+// HoldsTable says whether the database at dbPath holds a table
+func HoldsTable(t testing.TB, dbPath, table string) bool {
+	t.Helper()
+	db, err := sql.Open("sqlite", dbPath)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	var tables int
+	require.NoError(t, db.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?", table).Scan(&tables))
+	return tables > 0
 }
 
 // InTheLanguages runs a check once per language of the bundles, with that

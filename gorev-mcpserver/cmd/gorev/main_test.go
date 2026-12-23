@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -28,18 +27,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
-
-// chdir changes the working directory to dir for the rest of the test and
-// restores the previous directory when the test ends.
-func chdir(t testing.TB, dir string) {
-	t.Helper()
-	origCwd, err := os.Getwd()
-	require.NoError(t, err)
-	t.Cleanup(func() {
-		require.NoError(t, os.Chdir(origCwd))
-	})
-	require.NoError(t, os.Chdir(dir))
-}
 
 // useTempHome points HOME and USERPROFILE at a new temporary directory for the
 // rest of the test, so that the code under test reads and writes nothing under
@@ -64,7 +51,7 @@ func TestGetDatabasePath(t *testing.T) {
 	t.Run("workspace database in current directory", func(t *testing.T) {
 		// Leave the repository checkout so that only the workspace created here is found
 		workspaceTempDir := t.TempDir()
-		chdir(t, workspaceTempDir)
+		testinghelpers.Chdir(t, workspaceTempDir)
 
 		// Create .gorev directory and database
 		gorevDir := filepath.Join(workspaceTempDir, ".gorev")
@@ -83,7 +70,7 @@ func TestGetDatabasePath(t *testing.T) {
 		t.Setenv("GOREV_ROOT", gorevRootTempDir)
 
 		// Change to temp directory to avoid current workspace detection
-		chdir(t, gorevRootTempDir)
+		testinghelpers.Chdir(t, gorevRootTempDir)
 
 		got := getDatabasePath()
 		// The function might find project root first, so accept either GOREV_ROOT path or project root
@@ -99,7 +86,7 @@ func TestGetDatabasePath(t *testing.T) {
 		fallbackTempDir := t.TempDir()
 
 		// Change to temp directory
-		chdir(t, fallbackTempDir)
+		testinghelpers.Chdir(t, fallbackTempDir)
 
 		got := getDatabasePath()
 		// Should return current directory path since temp dir doesn't have workspace .gorev/gorev.db
@@ -182,25 +169,19 @@ func TestCommandShortsAreDescriptions(t *testing.T) {
 }
 
 func TestOpenVeriYonetici(t *testing.T) {
-	t.Run("hands the migrations of the binary back", func(t *testing.T) {
+	t.Run("opens a new database", func(t *testing.T) {
 		dbPath := filepath.Join(t.TempDir(), "gorev.db")
 
-		vy, migrationsFS, err := openVeriYonetici(dbPath)
+		vy, err := openVeriYonetici(dbPath)
 		require.NoError(t, err)
 		assert.NotNil(t, vy)
 		t.Cleanup(func() { _ = vy.Kapat() })
-
-		// The workspace manager of the server opens other databases with them
-		embedded, err := fs.ReadDir(migrationsFS, ".")
-		require.NoError(t, err)
-		assert.NotEmpty(t, embedded)
 	})
 
 	t.Run("invalid database path", func(t *testing.T) {
-		vy, migrationsFS, err := openVeriYonetici("/invalid/path/database.db")
+		vy, err := openVeriYonetici("/invalid/path/database.db")
 		require.Error(t, err)
 		assert.Nil(t, vy)
-		assert.Nil(t, migrationsFS)
 	})
 }
 
@@ -279,7 +260,7 @@ func TestInitWorkspaceDatabase(t *testing.T) {
 				tempDir := t.TempDir()
 
 				// Change to temp directory
-				chdir(t, tempDir)
+				testinghelpers.Chdir(t, tempDir)
 
 				printed := captureStdout(t, func() {
 					require.NoError(t, initWorkspaceDatabase(false))
@@ -320,7 +301,7 @@ func TestInitWorkspaceDatabase(t *testing.T) {
 				tempDir := t.TempDir()
 
 				// Change to temp directory
-				chdir(t, tempDir)
+				testinghelpers.Chdir(t, tempDir)
 
 				// Create database first
 				gorevDir := filepath.Join(tempDir, ".gorev")

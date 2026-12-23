@@ -375,6 +375,7 @@
   "error.taskTagsSetFromTemplateFailed": "template'den görev etiketleri ayarlanamadı: {{.Error}}",
   "error.migrationTableFailed": "schema_migrations tablosu oluşturulamadı: {{.Error}}",
   "error.migrationFileReadFailed": "migration dosyaları okunamadı: {{.Error}}",
+  "error.migrationFilesNotFound": "{{.Path}} içinde migration dosyası bulunamadı",
   "error.migrationCheckFailed": "{{.Version}} numaralı migration durumu kontrol edilemedi: {{.Error}}",
   "error.migrationExecuteFailed": "{{.Version}} numaralı migration çalıştırılamadı: {{.Error}}",
   "error.transactionFailed": "transaction başlatılamadı: {{.Error}}",

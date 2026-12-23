@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -15,13 +14,13 @@ import (
 	"github.com/msenol/gorev/internal/config"
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
+	"github.com/msenol/gorev/internal/veri"
 	ws "github.com/msenol/gorev/internal/websocket"
 )
 
 // WorkspaceManager manages multiple workspace contexts with their database connections
 type WorkspaceManager struct {
 	workspaces          map[string]*WorkspaceContext // Keyed by workspace ID
-	migrationsFS        fs.FS                        // Embedded migrations filesystem (optional)
 	wsHub               *ws.Hub                      // WebSocket hub for real-time updates
 	centralizedDB       *gorev.VeriYonetici          // Shared DB for centralized mode
 	centralizedDBInitMu sync.Once                    // Ensures centralized DB is initialized once
@@ -33,13 +32,6 @@ func NewWorkspaceManager() *WorkspaceManager {
 	return &WorkspaceManager{
 		workspaces: make(map[string]*WorkspaceContext),
 	}
-}
-
-// SetMigrationsFS sets the embedded migrations filesystem for database initialization
-func (wm *WorkspaceManager) SetMigrationsFS(migrationsFS fs.FS) {
-	wm.mu.Lock()
-	defer wm.mu.Unlock()
-	wm.migrationsFS = migrationsFS
 }
 
 // initCentralizedDB initializes the shared database for centralized mode
@@ -68,19 +60,7 @@ func (wm *WorkspaceManager) initCentralizedDB() error {
 
 		// Initialize the centralized database
 		var err error
-		if wm.migrationsFS != nil {
-			wm.centralizedDB, err = gorev.YeniVeriYoneticiWithEmbeddedMigrationsAndEventEmitter(
-				dbPath, wm.migrationsFS, eventEmitter, "centralized",
-			)
-		} else {
-			migrationsPath := findMigrationsPath()
-			if migrationsPath == "" {
-				migrationsPath = "embedded://migrations"
-			}
-			wm.centralizedDB, err = gorev.YeniVeriYoneticiWithEventEmitter(
-				dbPath, migrationsPath, eventEmitter, "centralized",
-			)
-		}
+		wm.centralizedDB, err = openDatabase(dbPath, "centralized", eventEmitter)
 		if err != nil {
 			initErr = fmt.Errorf("failed to initialize centralized database: %w", err)
 		}
@@ -197,24 +177,7 @@ func (wm *WorkspaceManager) RegisterWorkspace(ctx context.Context, path string, 
 	}
 
 	// Initialize database manager with event emitter
-	var veriYonetici *gorev.VeriYonetici
-	// Already holding write lock, no need for read lock
-	migrationsFS := wm.migrationsFS
-
-	if migrationsFS != nil {
-		// Use embedded migrations if available with event emitter
-		veriYonetici, err = gorev.YeniVeriYoneticiWithEmbeddedMigrationsAndEventEmitter(dbPath, migrationsFS, eventEmitter, workspaceID)
-	} else {
-		// Fallback to filesystem migrations (for tests and backwards compatibility)
-		// Search for migrations in standard locations
-		migrationsPath := findMigrationsPath()
-		if migrationsPath == "" {
-			// Use embedded path as last resort (will use embedded FS if available in binary)
-			migrationsPath = "embedded://migrations"
-		}
-		veriYonetici, err = gorev.YeniVeriYoneticiWithEventEmitter(dbPath, migrationsPath, eventEmitter, workspaceID)
-	}
-
+	veriYonetici, err := openDatabase(dbPath, workspaceID, eventEmitter)
 	if err != nil {
 		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.workspaceDbInitFailed", map[string]interface{}{"Name": name, "Error": err}))
 	}
@@ -384,35 +347,16 @@ func generateWorkspaceID(path string) string {
 	return fmt.Sprintf("%x", hash[:8]) // Use first 8 bytes of hash
 }
 
-// findMigrationsPath searches for the migrations directory in standard locations
-func findMigrationsPath() string {
-	// Get current working directory
-	cwd, err := os.Getwd()
+// openDatabase opens the database at dbPath for a workspace with the migrations
+// the binary carries. The server creates every database with them, the file of
+// each workspace and the shared file of the centralized mode, wherever the binary
+// runs: next to a source tree or not
+func openDatabase(dbPath, workspaceID string, eventEmitter ws.EventEmitter) (*gorev.VeriYonetici, error) {
+	migrationsFS, err := veri.MigrationsFS()
 	if err != nil {
-		return ""
+		return nil, fmt.Errorf("%s: %w", i18n.T("error.embeddedMigrationsFailed"), err)
 	}
-
-	// List of possible migration paths (relative to CWD)
-	possiblePaths := []string{
-		"internal/veri/migrations",       // From project root
-		"../veri/migrations",             // From internal/api
-		"../../internal/veri/migrations", // From test subdirectory
-		filepath.Join(cwd, "internal/veri/migrations"),
-		filepath.Join(filepath.Dir(cwd), "veri/migrations"),
-		filepath.Join(filepath.Dir(filepath.Dir(cwd)), "internal/veri/migrations"),
-	}
-
-	for _, path := range possiblePaths {
-		absPath, err := filepath.Abs(path)
-		if err != nil {
-			continue
-		}
-		if stat, err := os.Stat(absPath); err == nil && stat.IsDir() {
-			return absPath
-		}
-	}
-
-	return ""
+	return gorev.YeniVeriYoneticiWithEmbeddedMigrationsAndEventEmitter(dbPath, migrationsFS, eventEmitter, workspaceID)
 }
 
 // getTaskCount gets the total task count for a workspace

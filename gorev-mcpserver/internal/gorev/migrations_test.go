@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/msenol/gorev/internal/constants"
+	"github.com/msenol/gorev/internal/i18n"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -131,6 +132,34 @@ THIS IS NOT SQL;
 	adet, son = kayitliGocler(t, vy.db)
 	assert.Equal(t, 2, adet)
 	assert.Equal(t, 2, son)
+}
+
+// A database is not opened where no migration is found: a directory which holds none and a
+// directory which is not there are refused by name, and the database is left as it was
+func TestADatabaseIsNotOpenedWithoutMigrations(t *testing.T) {
+	setupTestI18n()
+
+	for _, tt := range []struct{ name, gocler string }{
+		{"a directory which holds none", t.TempDir()},
+		{"a directory which is not there", filepath.Join(t.TempDir(), "missing")},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			dbYolu := filepath.Join(t.TempDir(), "gorev.db")
+
+			_, err := YeniVeriYonetici(dbYolu, "file://"+tt.gocler)
+
+			assert.EqualError(t, err, i18n.T("error.migrationFailed", map[string]interface{}{
+				"Error": i18n.T("error.migrationFilesNotFound", map[string]interface{}{"Path": tt.gocler}),
+			}))
+
+			// Nothing was written: no table of a task, and no record of a migration
+			db, err := sql.Open("sqlite", dbYolu)
+			require.NoError(t, err)
+			defer func() { _ = db.Close() }()
+			assert.False(t, tabloVar(t, db, "gorevler"))
+			assert.False(t, tabloVar(t, db, "schema_migrations"))
+		})
+	}
 }
 
 // A subtask whose parent was deleted kept the ID of a parent which is gone, and no list

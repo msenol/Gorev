@@ -12,7 +12,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/msenol/gorev/internal/api"
 	"github.com/msenol/gorev/internal/config"
 	"github.com/msenol/gorev/internal/daemon"
 	"github.com/msenol/gorev/internal/i18n"
@@ -72,24 +71,8 @@ func runDaemon(port string) error {
 		}
 	}()
 
-	// Initialize workspace manager (multi-workspace support)
-	workspaceManager := api.NewWorkspaceManager()
-
-	// Set embedded migrations
-	migrationsFS, err := getEmbeddedMigrationsFS()
-	if err != nil {
-		return fmt.Errorf("%s: %w", i18n.T("error.embeddedMigrationsFailed"), err)
-	}
-	workspaceManager.SetMigrationsFS(migrationsFS)
-
 	// Create API server (pure multi-workspace, no legacy single workspace)
-	apiServer := api.NewAPIServer(port, nil) // nil for legacy isYonetici
-	apiServer.SetVersion(version)
-
-	// Serve static files (Web UI)
-	if err := api.ServeStaticFiles(apiServer.App(), WebDistFS); err != nil {
-		log.Printf("Warning: Failed to serve web UI: %v", err)
-	}
+	apiServer := newAPIServer(port, nil)
 
 	// Setup signal handling for graceful shutdown
 	sigChan := make(chan os.Signal, 1)

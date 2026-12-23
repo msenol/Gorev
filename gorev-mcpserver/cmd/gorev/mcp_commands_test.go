@@ -386,7 +386,7 @@ func workspaceWithTemplates(t *testing.T) string {
 
 func isYoneticiAt(t *testing.T, dbPath string) (*gorev.IsYonetici, func()) {
 	t.Helper()
-	vy, _, err := openVeriYonetici(dbPath)
+	vy, err := openVeriYonetici(dbPath)
 	require.NoError(t, err)
 	return gorev.YeniIsYonetici(vy), func() { _ = vy.Kapat() }
 }

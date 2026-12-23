@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"fmt"
-	"io/fs"
 	"log"
 	"strings"
 	"time"
@@ -43,11 +42,6 @@ func (s *APIServer) buildVersion() string {
 		return "dev"
 	}
 	return s.version
-}
-
-// SetMigrationsFS sets the embedded migrations filesystem for workspace manager
-func (s *APIServer) SetMigrationsFS(migrationsFS fs.FS) {
-	s.workspaceManager.SetMigrationsFS(migrationsFS)
 }
 
 // NewAPIServer creates a new API server instance

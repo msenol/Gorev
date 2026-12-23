@@ -381,6 +381,7 @@
     "taskTagsSetFromTemplateFailed": "failed to set task tags from template: {{.Error}}",
     "migrationTableFailed": "failed to create schema_migrations table: {{.Error}}",
     "migrationFileReadFailed": "failed to read migration files: {{.Error}}",
+    "migrationFilesNotFound": "no migration files found in {{.Path}}",
     "migrationCheckFailed": "failed to check migration status of version {{.Version}}: {{.Error}}",
     "migrationExecuteFailed": "failed to execute migration {{.Version}}: {{.Error}}",
     "transactionFailed": "failed to start transaction: {{.Error}}",
