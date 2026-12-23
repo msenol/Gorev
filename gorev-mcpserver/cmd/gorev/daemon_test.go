@@ -4,7 +4,9 @@ import (
 	"bufio"
 	"bytes"
 	"io"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -143,7 +145,7 @@ func TestADaemonDoesNotStartWhereOneRuns(t *testing.T) {
 	before := lockFileBytes(t)
 
 	testinghelpers.InTheLanguages(t, func(t *testing.T) {
-		err := runDaemon(freePort(t))
+		err := runDaemon(testinghelpers.FreePort(t))
 
 		assert.EqualError(t, err, i18n.T("error.daemonAlreadyRunning", map[string]interface{}{"URL": written.DaemonURL}))
 	})
@@ -162,11 +164,35 @@ func TestDetachedDaemonNamesTheDaemonWhichRuns(t *testing.T) {
 
 	testinghelpers.InTheLanguages(t, func(t *testing.T) {
 		var out bytes.Buffer
-		require.NoError(t, runDetachedDaemon(&out, freePort(t), "", ""))
+		require.NoError(t, runDetachedDaemon(&out, testinghelpers.FreePort(t), "", ""))
 
 		assertDaemonRunningReported(t, &out, "http://localhost:"+port)
 	})
 	lockFileUnchanged(t, before)
+}
+
+// TestTheStartedDaemonIsLookedForWhereItListens pins that a detached start waits
+// for the daemon at the address GOREV_API_HOST names. It waited on localhost, and
+// reported as failed a start whose daemon listened on one address of its machine
+func TestTheStartedDaemonIsLookedForWhereItListens(t *testing.T) {
+	// A daemon which listens on 127.0.0.2, a second address of the loopback
+	// interface. Linux has it and Windows does not
+	listener, err := net.Listen("tcp4", "127.0.0.2:0")
+	if err != nil {
+		t.Skip("this system has no second loopback address")
+	}
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	require.NoError(t, server.Listener.Close())
+	server.Listener = listener
+	server.Start()
+	t.Cleanup(server.Close)
+	_, port, found := strings.Cut(listener.Addr().String(), "127.0.0.2:")
+	require.True(t, found)
+	t.Setenv("GOREV_API_HOST", "127.0.0.2")
+
+	require.NoError(t, waitForStartedDaemon(port))
 }
 
 // TestDetachedDaemonIsReportedByItsLockFile pins that the daemon a detached

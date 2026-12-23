@@ -5,10 +5,12 @@ import (
 	"database/sql"
 	"errors"
 	"io/fs"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -139,6 +141,16 @@ func Chdir(t testing.TB, dir string) {
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, os.Chdir(origCwd)) })
 	require.NoError(t, os.Chdir(dir))
+}
+
+// FreePort is a port that was free a moment ago, for a server of the test
+func FreePort(t testing.TB) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	port := strconv.Itoa(listener.Addr().(*net.TCPAddr).Port)
+	require.NoError(t, listener.Close())
+	return port
 }
 
 // HoldsTable says whether the database at dbPath holds a table

@@ -4,9 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -216,7 +214,7 @@ func TestCreateVeriYonetici(t *testing.T) {
 // that the daemon of the machine is left alone, and in debug mode, which does not
 // ask GitHub about the IDEs of the machine; the test waits until the server answers
 func TestRunServer(t *testing.T) {
-	port := freePort(t)
+	port := testinghelpers.FreePort(t)
 	previousPort, previousDebug := apiPortFlag, debugFlag
 	apiPortFlag, debugFlag = port, true
 	t.Cleanup(func() { apiPortFlag, debugFlag = previousPort, previousDebug })
@@ -234,16 +232,6 @@ func TestRunServer(t *testing.T) {
 		_ = resp.Body.Close()
 		return resp.StatusCode == http.StatusOK
 	}, 30*time.Second, 100*time.Millisecond, "the server answers on its port")
-}
-
-// freePort returns a port that was free a moment ago, for a server of the test
-func freePort(t *testing.T) string {
-	t.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	require.NoError(t, err)
-	port := fmt.Sprint(listener.Addr().(*net.TCPAddr).Port)
-	require.NoError(t, listener.Close())
-	return port
 }
 
 func TestInitWorkspaceDatabase(t *testing.T) {

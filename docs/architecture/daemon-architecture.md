@@ -731,7 +731,8 @@ func GetDatabasePath(workspacePath string) string {
 
 ### Network Security
 
-- **Localhost Only:** Daemon binds to `127.0.0.1:5082` (not `0.0.0.0`)
+- **Loopback by default:** the daemon binds to `127.0.0.1` on its port, not to `0.0.0.0`; `GOREV_API_HOST`
+  names another address to listen on (`0.0.0.0`: every interface)
 - **No Authentication:** Assumes single-user environment (not exposed to network)
 - **CORS:** Disabled (localhost only)
 

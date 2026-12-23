@@ -50,10 +50,11 @@ while `serve` runs. Check `curl .../api/health` for a `serve` process.
 
 **Two facts about the server:**
 
-- The REST API and Web UI listen on every network interface on the selected port, and the API has no login. Keep the
-  port off untrusted networks with a firewall.
-- `GOREV_API_HOST` is **not** a bind address. It is the host where `gorev mcp-proxy` looks for a daemon that already
-  runs.
+- The REST API and Web UI listen on the loopback interface (`127.0.0.1`) on the selected port, so they are reached
+  from the machine of the server only. The API has no login: when `GOREV_API_HOST` opens it to other machines
+  (`0.0.0.0` listens on every interface), keep the port off untrusted networks with a firewall.
+- `GOREV_API_HOST` names the address of the REST API: the one the server listens on, and the one `gorev mcp-proxy`
+  looks for a daemon at.
 
 **Do not kill processes by name** (`pkill gorev`, `killall gorev` and so on): other sessions and projects may run
 their own servers. Stop a process by its PID, or stop the daemon recorded in your `HOME` with `gorev daemon-stop`
@@ -278,7 +279,26 @@ process that uses the database, then copy the whole `.gorev/` directory (includi
 4. Clear the browser cache or try another browser; the Web UI is embedded in the binary (v0.18.0), so there is no
    separate UI file to install. Check the version with `gorev version`.
 
-The Web UI is served on the same port as the API and WebSocket, and the server listens on all interfaces.
+The Web UI is served on the same port as the API and WebSocket. The server listens on the loopback interface,
+unless `GOREV_API_HOST` names another address.
+
+### Web UI Not Reachable From Another Machine
+
+**Symptoms**: `http://localhost:5082` works on the machine of the server, but `http://192.168.1.20:5082` (its address
+on the network) does not load from a phone or another computer; `curl` reports `Connection refused`.
+
+**Cause**: the server listens on `127.0.0.1` by default. The REST API has no login, so it is reached from its own
+machine only until it is told otherwise.
+
+**Solutions**:
+
+1. To reach it from other machines, name every interface: `GOREV_API_HOST=0.0.0.0 gorev serve`, or
+   `GOREV_API_HOST=0.0.0.0 gorev daemon` for the daemon. Anyone who reaches the port can read and change the tasks:
+   keep it on a network you trust, or forward the port over SSH.
+2. In Docker the container listens on every interface already, and `docker-compose.yml` publishes the port on
+   `127.0.0.1` of the host only. To publish it elsewhere, change the `ports` entry of the file.
+3. The tools on the machine of the server need nothing: the lock file, `gorev mcp-proxy` and `gorev daemon-status`
+   go on using `localhost` when `GOREV_API_HOST` is `0.0.0.0`.
 
 ### API Connection Errors
 
@@ -570,19 +590,22 @@ Error: failed to get the daemon: remote daemon at http://127.0.0.1:59999 is not 
 **Cause**: `mcp-proxy` first uses a healthy existing daemon from the lock file `~/.gorev-daemon/.lock` in every mode.
 Otherwise it picks how to find the daemon from `GOREV_MCP_CONNECTION_MODE` (`auto` by default):
 
-- In `auto`, if `GOREV_API_HOST` is set to anything other than `localhost`, it goes to remote mode; otherwise it tries
-  docker when `docker-compose` and `./docker-compose.yml` exist, then local mode.
-- local mode runs `gorev` from `PATH` or `GOREV_SERVER_PATH` with `daemon --detach --port <port>`.
+- In `auto`, it goes to remote mode when `GOREV_API_HOST` names a daemon on another machine, an address of a network
+  or a name. Otherwise, when the variable is not set or names `localhost`, the loopback interface or every interface,
+  it tries docker when `docker-compose` and `./docker-compose.yml` exist, then local mode.
+- local mode runs `gorev` from `PATH` or `GOREV_SERVER_PATH` with `daemon --detach --port <port>`, on the address
+  `GOREV_API_HOST` names.
 - remote mode asks `http://$GOREV_API_HOST:$GOREV_API_PORT/api/health`; it starts nothing.
 - docker mode runs `docker-compose -f $GOREV_DOCKER_COMPOSE_FILE up -d` (default `./docker-compose.yml`).
 
 **Solutions**:
 
 1. Local mode: put `gorev` on `PATH` or set `GOREV_SERVER_PATH=/absolute/path/to/gorev` (or use the npm package,
-   which runs its bundled binary). For a local daemon leave `GOREV_API_HOST` unset (or `localhost`); a value like
-   `127.0.0.1` makes auto mode choose remote.
+   which runs its bundled binary). A local daemon is named by every value of `GOREV_API_HOST` which is not an address
+   of a network or a name: leaving it unset, `localhost`, `127.0.0.1` and `0.0.0.0` all keep the automatic mode local.
 2. Remote mode: start the daemon on that host and port (`gorev daemon --port <port>`), or correct `GOREV_API_HOST` and
-   `GOREV_API_PORT`. Remember `GOREV_API_HOST` does not change where a local daemon listens.
+   `GOREV_API_PORT`. The variable also names where a daemon listens: one started with `GOREV_API_HOST=192.168.1.20`
+   listens on that address only.
 3. Check the lock file state with `gorev daemon-status`. A crashed daemon leaves its lock file; status reports:
 
    ```text

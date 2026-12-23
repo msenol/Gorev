@@ -99,9 +99,10 @@ func runDaemon(port string) error {
 	} else {
 		log.Printf("💾 Database: Per-workspace (.gorev/gorev.db)")
 	}
-	log.Printf("📱 Web UI: http://localhost:%s", port)
-	log.Printf("🔧 API: http://localhost:%s/api/v1", port)
-	log.Printf("🔌 WebSocket: ws://localhost:%s/ws (future)", port)
+	url := daemon.APIURL(port)
+	log.Printf("📱 Web UI: %s", url)
+	log.Printf("🔧 API: %s/api/v1", url)
+	log.Printf("🔌 WebSocket: %s/ws", strings.Replace(url, "http://", "ws://", 1))
 	log.Printf("📋 Lock file: %s", daemon.GetLockFilePath())
 	log.Printf("\nPress Ctrl+C to stop daemon")
 
@@ -139,6 +140,12 @@ func detachedDaemonArgs(port, mode, dbPath string) []string {
 	return append(args, "--lang", i18n.GetCurrentLanguage())
 }
 
+// waitForStartedDaemon waits until the daemon which was started on a port answers.
+// It is looked for where GOREV_API_HOST says it listens
+func waitForStartedDaemon(port string) error {
+	return daemon.WaitForDaemon(daemon.APIURL(port), daemon.DaemonStartWait)
+}
+
 // runDetachedDaemon starts a daemon in the background and reports it to w. A
 // daemon which runs under the home directory already is reported in its place:
 // the daemon this process would fork could not claim the lock file
@@ -168,8 +175,7 @@ func runDetachedDaemon(w io.Writer, port, mode, dbPath string) error {
 	time.Sleep(500 * time.Millisecond)
 
 	// Verify daemon is running: it has the time a daemon is given to answer
-	daemonURL := fmt.Sprintf("http://localhost:%s", port)
-	if err := daemon.WaitForDaemon(daemonURL, daemon.DaemonStartWait); err != nil {
+	if err := waitForStartedDaemon(port); err != nil {
 		return fmt.Errorf("%s: %w", i18n.T("error.daemonStartFailed"), err)
 	}
 

@@ -15,7 +15,8 @@ arayüzü `gorev-web/`, VS Code uzantısı `gorev-vscode/`, npm paketi `gorev-np
   `gorev template`, `gorev ide`, `gorev seed-test-data`, `gorev version` ve `gorev daemon-status`.
 - **MCP (stdio):** `gorev serve` sürecinde `internal/mcp` paketinin `mcp-go` sunucusu; `gorev mcp-proxy` ile
   daemon'a HTTP üzerinden aktarılabilir.
-- **REST API:** `internal/api` paketindeki Fiber sunucusu; varsayılan port `5082`, önek `/api/v1`.
+- **REST API:** `internal/api` paketindeki Fiber sunucusu; varsayılan port `5082`, önek `/api/v1`. Adresi
+  `GOREV_API_HOST` adlandırır; değişken yoksa sunucu yalnız `127.0.0.1` üzerinde dinler.
 - **Web arayüzü ve WebSocket:** REST API ile aynı süreçte, ikiliye gömülü statik dosyalar ve `/ws` ucu.
 
 Paketler:
@@ -65,10 +66,12 @@ yerde tanımlanır. `mcp.ListTools()` aynı listeyi sürecin dilinde döndürür
 Web arayüzünü ve MCP köprüsünü çalıştırır. `runDaemon` şunları yapar:
 
 1. `daemon.CreateLockFile` ile `~/.gorev-daemon/.lock` dosyasını dışlamalı olarak sahiplenir. Dosya sürecin
-   PID'sini, portu, başlangıç zamanını, `daemon_url` ve `version` alanlarını tutar. Var olan kilit çalışan bir
-   daemon'u adlandırıyorsa dosya olduğu gibi kalır ve daemon `*daemon.RunningError` ile başlamadan çıkar.
+   PID'sini, portu, başlangıç zamanını, `daemon.APIURL` ile kurulan `daemon_url` ve `version` alanlarını
+   tutar. Var olan kilit çalışan bir daemon'u adlandırıyorsa dosya olduğu gibi kalır ve daemon
+   `*daemon.RunningError` ile başlamadan çıkar.
 2. `newAPIServer(port, nil)` ile çok çalışma alanlı sunucuyu kurar; legacy `IsYonetici` `nil`'dir. Gömülü
-   Web arayüzü `ServeStaticFiles` ile bağlanır.
+   Web arayüzü `ServeStaticFiles` ile bağlanır. Sunucu `daemon.APIAddress` ile `GOREV_API_HOST`'un
+   adlandırdığı adreste dinler; değişken yoksa yalnız `127.0.0.1` üzerinde.
 3. `SIGINT` ya da `SIGTERM` gelince API sunucusu 30 saniye içinde kapatılır ve kilit dosyası silinir.
 
 `--detach` verilmişse komut önce `daemon.GetDaemonInfo` ile çalışan bir daemon olup olmadığına bakar; varsa
@@ -90,8 +93,8 @@ için mutlak yolun SHA-256 özetinin ilk 8 bayt kullanılır. Merkezî kipte tek
 1. `getOrStartDaemon` önce kilit dosyasındaki daemon'ı dener; hâlâ başlıyorsa `daemon.DaemonStartWait`
    süresince yanıt vermesini bekler ve ikinci bir daemon başlatmaz. Bulamazsa
    `GOREV_MCP_CONNECTION_MODE` (varsayılan `auto`; `remote`, `docker`, `local`) kipine göre uzak sunucuya
-   bağlanır, `docker-compose` çalıştırır ya da `GOREV_SERVER_PATH` ikilisini `daemon --detach --port ...` ile
-   başlatır.
+   bağlanır (otomatik kipte yalnız `GOREV_API_HOST` başka bir makine adlandırıyorsa, `daemon.IsAnotherMachine`),
+   `docker-compose` çalıştırır ya da `GOREV_SERVER_PATH` ikilisini `daemon --detach --port ...` ile başlatır.
 2. `findWorkspaceRoot` geçerli dizinden yukarı yürüyerek `.gorev` dizinini arar; bulamazsa kullanıcının ev
    dizinine düşer.
 3. Geçerli çalışma alanı `POST /api/v1/workspaces/register` ile daemon'a kaydettirilir ve yanıttaki

@@ -109,6 +109,39 @@ func TestLockFileRoundTrip(t *testing.T) {
 	require.NoError(t, RemoveLockFile())
 }
 
+// TestTheLockFileNamesTheAddressOfTheServer pins the URL in the lock file: the
+// one through which a client on the machine of the daemon reaches it. The address
+// GOREV_API_HOST names it, unless it names every interface: a daemon which
+// listens on all of them is reached through localhost. The URL was always the
+// one of localhost, also for a daemon which was told to listen on one address
+func TestTheLockFileNamesTheAddressOfTheServer(t *testing.T) {
+	tests := []struct {
+		name string
+		host string // GOREV_API_HOST
+		url  string
+	}{
+		{"nothing names an address", "", "http://localhost:5082"},
+		{"every interface", "0.0.0.0", "http://localhost:5082"},
+		{"every interface, IPv6", "::", "http://localhost:5082"},
+		{"the loopback interface, named", "127.0.0.1", "http://127.0.0.1:5082"},
+		{"the IPv6 loopback interface", "::1", "http://[::1]:5082"},
+		{"one address of the machine", "192.168.10.5", "http://192.168.10.5:5082"},
+		{"a name", "gorev.local", "http://gorev.local:5082"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			testinghelpers.UseTempHome(t)
+			t.Setenv("GOREV_API_HOST", test.host)
+
+			require.NoError(t, CreateLockFile(4242, "5082", "v0.18.0"))
+			lock, err := ReadLockFile()
+			require.NoError(t, err)
+			assert.Equal(t, test.url, lock.DaemonURL)
+			require.NoError(t, RemoveLockFile())
+		})
+	}
+}
+
 // TestGetLockFilePathWithoutHome pins where the lock file goes when the home
 // directory is not known: under /tmp
 func TestGetLockFilePathWithoutHome(t *testing.T) {

@@ -77,7 +77,7 @@ func CreateLockFile(pid int, port, version string) error {
 		PID:       pid,
 		Port:      port,
 		StartTime: time.Now(),
-		DaemonURL: fmt.Sprintf("http://localhost:%s", port),
+		DaemonURL: APIURL(port),
 		Version:   version,
 	}
 

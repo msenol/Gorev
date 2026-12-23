@@ -56,5 +56,10 @@ EXPOSE 5082
 # Volume for persistent data
 VOLUME ["/data", "/workspace"]
 
+# The server listens on every interface inside the container, so that a port of
+# the host reaches it. Outside the container the API has no login: compose
+# publishes the port on the host only
+ENV GOREV_API_HOST=0.0.0.0
+
 # Run server in foreground (daemon mode not suitable for containers)
 CMD ["gorev", "serve", "--api-port", "5082"]

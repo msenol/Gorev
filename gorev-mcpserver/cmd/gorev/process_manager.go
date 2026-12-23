@@ -57,7 +57,7 @@ func getConnectionMode() string {
 
 // handleRemoteMode tries to connect to a remote daemon
 func handleRemoteMode() (string, error) {
-	daemonURL := fmt.Sprintf("http://%s:%s", getEnvDefault("GOREV_API_HOST", "localhost"), apiPort())
+	daemonURL := daemon.APIURL(apiPort())
 
 	log.Printf("🔍 Trying remote daemon: %s", daemonURL)
 
@@ -117,8 +117,8 @@ func handleLocalMode() (string, error) {
 
 // handleAutoMode tries auto-detection and best effort
 func handleAutoMode() (string, error) {
-	// 1. Try remote if specified
-	if host := getEnvDefault("GOREV_API_HOST", ""); host != "" && host != "localhost" {
+	// 1. The remote mode, when GOREV_API_HOST names a daemon on another machine
+	if daemon.IsAnotherMachine(getEnvDefault("GOREV_API_HOST", "")) {
 		return handleRemoteMode()
 	}
 
@@ -152,7 +152,8 @@ func apiPort() string {
 	return getEnvDefault("GOREV_API_PORT", constants.DefaultAPIPort)
 }
 
-// localDaemonURL gives the URL of a daemon that runs on this machine
+// localDaemonURL gives the URL of a daemon that runs on this machine: the
+// address GOREV_API_HOST names, unless it names every interface
 func localDaemonURL() string {
-	return "http://localhost:" + apiPort()
+	return daemon.APIURL(apiPort())
 }

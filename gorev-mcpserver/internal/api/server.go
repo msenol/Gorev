@@ -210,13 +210,16 @@ func (s *APIServer) setupRoutes() {
 	// Note: Static web UI is served by ServeStaticFiles() called from main.go after server creation
 }
 
-// Start starts the API server
+// Start starts the API server. It listens on the address GOREV_API_HOST names,
+// else on the loopback interface: the API has no login, so a server which was
+// told nothing is reached from its own machine only
 func (s *APIServer) Start() error {
+	url := daemon.APIURL(s.port)
 	log.Printf("🚀 API Server starting on port %s", s.port)
-	log.Printf("📱 Web UI: http://localhost:%s", s.port)
-	log.Printf("🔧 API: http://localhost:%s/api/v1", s.port)
+	log.Printf("📱 Web UI: %s", url)
+	log.Printf("🔧 API: %s/api/v1", url)
 
-	return s.app.Listen(":" + s.port)
+	return s.app.Listen(daemon.APIAddress(s.port))
 }
 
 // StartAsync starts the API server in a goroutine

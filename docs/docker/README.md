@@ -182,7 +182,9 @@ container writes its logs to the output of `docker compose logs`. The variables 
 Two settings of the compose file to look at:
 
 - **The port.** `"127.0.0.1:5082:5082"` publishes the API on the host only, since the REST API has no login.
-  `5082:5082` publishes it on every interface of the host, for the other machines of a network.
+  `5082:5082` publishes it on every interface of the host, for the other machines of a network. In the container
+  the server listens on every interface (`GOREV_API_HOST=0.0.0.0` in the image), so that a published port of the
+  host reaches it.
 - **The language.** `GOREV_LANG=tr` makes the server answer in Turkish; `en` makes it answer in English.
 
 After a change to the file, `docker compose up -d` applies it.
