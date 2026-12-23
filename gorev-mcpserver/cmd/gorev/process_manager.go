@@ -118,7 +118,7 @@ func handleLocalMode() (string, error) {
 // handleAutoMode tries auto-detection and best effort
 func handleAutoMode() (string, error) {
 	// 1. The remote mode, when GOREV_API_HOST names a daemon on another machine
-	if daemon.IsAnotherMachine(getEnvDefault(daemon.EnvAPIHost, "")) {
+	if daemon.IsAnotherMachine(daemon.APIHost()) {
 		return handleRemoteMode()
 	}
 

@@ -95,7 +95,7 @@ func TestLocalModeStartsTheDaemonOnThePortOfTheEnvironment(t *testing.T) {
 func TestAutoModeFallsBackToTheLocalBinary(t *testing.T) {
 	require.NoError(t, i18n.Initialize())
 	t.Cleanup(func() { _ = i18n.SetLanguage("") })
-	t.Setenv("GOREV_API_HOST", "localhost")
+	t.Setenv(daemon.EnvAPIHost, "localhost")
 	t.Setenv("GOREV_DOCKER_COMPOSE_FILE", "")
 
 	compose := fakeCommandPath(t, "docker-compose")
@@ -154,7 +154,7 @@ func TestAutoModeLooksForAnotherMachineOnlyWhenToldSo(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			t.Setenv("GOREV_API_HOST", test.host)
+			t.Setenv(daemon.EnvAPIHost, test.host)
 
 			daemonURL, err := handleAutoMode()
 			require.NoError(t, err, "the daemon of this machine is used")
@@ -176,7 +176,7 @@ func TestADaemonWhichIsStillStartingIsUsed(t *testing.T) {
 	server := fakeCommandPath(t, "gorev")
 	fakeCommand(t, server, 0)
 	t.Setenv("GOREV_SERVER_PATH", server)
-	t.Setenv("GOREV_API_HOST", "localhost")
+	t.Setenv(daemon.EnvAPIHost, "localhost")
 
 	// Sick at the first check, healthy at the next one
 	var mu sync.Mutex
