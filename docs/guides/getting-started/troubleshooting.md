@@ -1,858 +1,988 @@
 # Troubleshooting Guide
 
-**Version**: v0.16.0
-**Last Updated**: October 5, 2025
+> **Version**: This documentation is valid for v0.18.0
+> **Last Updated**: December 23, 2026
 
-Common issues and solutions for Gorev MCP Server, Web UI, and VS Code Extension.
+Common issues and solutions for the Gorev MCP server, REST API, Web UI and VS Code extension.
+
+The examples use `gorev` for the release binary. With the npm package, prefix a command with
+`npx @mehmetsenol/gorev-mcp-server@latest` (for example `npx ... mcp list`); with no command it runs `serve`.
+Turkish domain terms (`gorev`, `proje`, `durum`, `beklemede` and so on) are part of the tool parameters and the
+output.
 
 ---
 
-## Quick Diagnostics
+## 📋 Quick Diagnostics
 
-Run these commands first to gather information:
+Run these commands first. Replace `5082` with the port your server uses (`--api-port`, `--port` or
+`GOREV_API_PORT`).
 
 ```bash
-# Version check
-npx @mehmetsenol/gorev-mcp-server --version
-
-# Database verification
+gorev version
+gorev mcp list | head
+gorev daemon-status
 ls -la .gorev/gorev.db
-
-# Server health
-curl http://localhost:5082/api/health
-
-# Check running processes
-ps aux | grep gorev
+curl -s http://localhost:5082/api/health
 ```
+
+`gorev version` prints:
+
+```text
+Gorev v0.18.0
+Build Time: unknown
+Git Commit: unknown
+```
+
+`gorev mcp list` prints the 27 MCP tools. `curl .../api/health` prints JSON like:
+
+```json
+{"status":"healthy","time":1798002927,"uptime":2.968464503,"version":"v0.18.0"}
+```
+
+The binary has no `--version` flag (`gorev --version` is refused); use `gorev version`. The npm wrapper's `--version`
+prints the package version (`0.18.0`) instead. The top-level commands are `completion`, `daemon`, `daemon-status`,
+`daemon-stop`, `help`, `ide`, `init`, `mcp`, `mcp-proxy`, `seed-test-data`, `serve`, `template` and `version`; run
+`gorev <command> --help` for their flags.
+
+`gorev daemon-status` reads the lock file `~/.gorev-daemon/.lock` (under the `HOME` of the process). Only
+`gorev daemon` writes that lock file; a `gorev serve` process does not, so `daemon-status` reports `NOT RUNNING`
+while `serve` runs. Check `curl .../api/health` for a `serve` process.
+
+**Two facts about the server:**
+
+- The REST API and Web UI listen on every network interface on the selected port, and the API has no login. Keep the
+  port off untrusted networks with a firewall.
+- `GOREV_API_HOST` is **not** a bind address. It is the host where `gorev mcp-proxy` looks for a daemon that already
+  runs.
+
+**Do not kill processes by name** (`pkill gorev`, `killall gorev` and so on): other sessions and projects may run
+their own servers. Stop a process by its PID, or stop the daemon recorded in your `HOME` with `gorev daemon-stop`
+(its lock file names the PID; do not run it with the `HOME` of another user or another instance).
 
 ---
 
-## Installation Issues
+## 🧰 Environment Variables and Database Location
 
-### NPM: `ENOENT: spawn npx`
+The [REST API Reference](../../api/reference.md#environment-variables) has every variable the binary reads, with
+its default and its values. `GOREV_DEBUG`, `GOREV_LOG_LEVEL` and `GOREV_DATA_DIR` are **not** read by the binary:
+debug logging goes to stderr with `--debug`, and `GOREV_DB_PATH` selects the database file. Two details the table
+does not hold:
 
-**Platform**: Windows
+- `GOREV_DB_PATH`: use an absolute path; it is not tilde-expanded.
+- `GOREV_LANG`: the npm wrapper sets `GOREV_LANG=tr` when it is unset, so `LANG` alone does not change an npx
+  launch.
 
-**Symptoms**:
+Without `GOREV_DB_PATH`, the commands look for the database in the order the
+[Multi-Workspace Guide](../features/multi-workspace.md#resolution-order) gives: `.gorev/gorev.db` in the working
+directory and in up to three parent directories, then `~/.gorev/gorev.db`, then a database near the executable,
+`gorev.db` under `GOREV_ROOT` among them. When none exists, a new database is created: under `GOREV_ROOT` when it is
+set, in a source tree holding `internal/veri/migrations`, or as `gorev.db` in the working directory. If a command
+created `./gorev.db` in a workspace, it is a different database from `.gorev/gorev.db`.
 
-```text
-Error: spawn npx ENOENT
-```
-
-**Cause**: Node.js not installed or not in PATH
-
-**Solution**:
-
-```cmd
-REM 1. Install Node.js
-REM Download from: https://nodejs.org/
-
-REM 2. Verify installation
-node --version
-npm --version
-npx --version
-
-REM 3. Restart terminal/system
-
-REM 4. Test again
-npx @mehmetsenol/gorev-mcp-server --version
-```
-
-### NPM: Package Not Found
-
-**Symptoms**:
+`serve` logs the chosen file on startup:
 
 ```text
-npm ERR! 404 '@mehmetsenol/gorev-mcp-server' is not in the npm registry
+Using database: /path/to/workspace/.gorev/gorev.db
 ```
 
-**Solutions**:
-
-```bash
-# 1. Check package name (common typo)
-npm view @mehmetsenol/gorev-mcp-server
-
-# 2. Clear NPM cache
-npm cache clean --force
-
-# 3. Use full package name with scope
-npx -y @mehmetsenol/gorev-mcp-server serve
-
-# 4. Check npm registry
-npm config get registry  # Should be https://registry.npmjs.org/
-```
-
-### Binary Installation Fails
-
-**Linux/macOS**:
-
-```bash
-# Permission denied
-sudo chmod +x gorev-linux-amd64
-./gorev-linux-amd64 --version
-
-# Move to PATH
-sudo mv gorev-linux-amd64 /usr/local/bin/gorev
-```
-
-**Windows**:
-
-```powershell
-# Run as Administrator
-Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
-
-# Download manually
-Invoke-WebRequest -Uri "https://github.com/msenol/gorev/releases/latest/download/gorev-windows-amd64.exe" -OutFile "gorev.exe"
-```
+`GOREV_DB_PATH` wins over all of the above. In local mode the `--db-path` flag of `serve` does **not** move the
+database that `serve` opens (verified: `serve --db-path=...` still logged the workspace `.gorev/gorev.db`); set
+`GOREV_DB_PATH` instead. In `daemon` local mode each registered workspace uses its own
+`<workspace>/.gorev/gorev.db`; `gorev daemon --help` describes centralized mode and its `--db-path`.
 
 ---
 
-## Server Issues
+## 🖥️ Server and Port Issues
 
-### Server Won't Start
+### Server Won't Start: Port Already in Use
 
-**Symptoms**:
-
-```text
-Error: listen EADDRINUSE: address already in use :::5082
-```
-
-**Cause**: Port 5082 already in use
-
-**Solutions**:
-
-```bash
-# 1. Find process using port
-lsof -i :5082                    # Linux/macOS
-netstat -ano | findstr :5082     # Windows
-
-# 2. Kill process
-kill -9 <PID>                    # Linux/macOS
-taskkill /PID <PID> /F           # Windows
-
-# 3. Or use different port
-npx @mehmetsenol/gorev-mcp-server serve --api-port 8080
-```
-
-### Server Crashes on Startup
-
-**Symptoms**:
+**Symptoms** (`serve`):
 
 ```text
-panic: runtime error: invalid memory address
+❌ API Server error: failed to listen: listen tcp4 :5082: bind: address already in use
 ```
+
+`serve` already printed its `Web UI` and `API` lines before this error. It keeps its stdio MCP loop running, but the
+REST API and Web UI are not listening. Stop that process (Ctrl+C in its terminal, or the MCP client that runs it) and
+choose another port. Several MCP clients that each start `serve` on 5082 hit the same error: the first one owns the
+API, the others still answer MCP on stdio.
+
+**Symptoms** (`daemon`):
+
+```text
+Error: the daemon server failed: failed to listen: listen tcp4 :5082: bind: address already in use
+```
+
+The daemon exits with code 1 (it prints its `🚀 Starting`/`✅ started` lines before the listen fails). Its lock file is
+removed on the way out.
+
+**Cause**: Another process listens on the port.
 
 **Solutions**:
 
-```bash
-# 1. Check database integrity
-sqlite3 .gorev/gorev.db "PRAGMA integrity_check;"
+1. Find the listener with `lsof -i :5082` (Linux/macOS) or `ss -ltnp | grep :5082`, and stop only your own process.
+2. Use a free port:
+   - `gorev serve --api-port 5083`
+   - `GOREV_API_PORT=5083 gorev serve`
+   - `gorev daemon --port 5083`, or `GOREV_API_PORT=5083 gorev daemon --detach`
+3. If you only need the stdio MCP server, turn the API off: `gorev serve --no-api`. It logs
+   `🔗 Gorev MCP Server started (API disabled)` and binds no port.
 
-# 2. Backup and reinitialize
-mv .gorev/gorev.db .gorev/gorev.db.backup
-npx @mehmetsenol/gorev-mcp-server init
+With the VS Code extension, `gorev.apiPort` must match the port the server actually listens on. When the extension
+starts the server itself it runs `serve --debug` without a port argument, so start the server yourself on the other
+port and set `gorev.apiPort` or `gorev.serverUrl` to it.
 
-# 3. Restore data
-npx @mehmetsenol/gorev-mcp-server import --input backup.json
+### `gorev serve` Prints a Lot of `DEBUG:` Lines
 
-# 4. Check debug logs
-npx @mehmetsenol/gorev-mcp-server serve --debug 2>&1 | tee gorev.log
-```
-
-### MCP Server Not Responding
-
-**Symptoms**:
-
-- Claude/Cursor shows "Server not connected"
-- MCP tools timeout
-
-**Solutions**:
-
-```bash
-# 1. Verify server is running
-ps aux | grep gorev
-
-# 2. Check stdio connection
-# Server must be started by MCP client, not manually
-
-# 3. Restart MCP client (Claude/Cursor)
-
-# 4. Check MCP config syntax
-cat ~/.config/Claude/claude_desktop_config.json | jq .
-
-# 5. Test MCP server manually
-echo '{"method":"tools/list"}' | npx @mehmetsenol/gorev-mcp-server serve
-```
+Every command that opens a database logs a large block of `DEBUG:` migration lines to stderr even without `--debug`
+(132 lines in one `serve` start; for example `DEBUG: migrateDBWithFS called for platform: linux`). This is the
+migration runner's own logging, not an error. With `--debug`, the server additionally logs `Debug mode enabled` and
+`Language: en`.
 
 ---
 
-## Database Issues
+## 🗄️ Database Issues
 
 ### Database Locked
 
 **Symptoms**:
 
 ```text
-Error: database is locked (code 5)
+Error: failed to create project: failed to save project: database is locked (5) (SQLITE_BUSY)
 ```
 
-**Cause**: Multiple processes accessing database, or WAL mode on network drive
+The step prefix differs per operation; the ending `database is locked (5) (SQLITE_BUSY)` is SQLite's error. The
+command waits about 10 seconds before it fails (the connection sets `PRAGMA busy_timeout=10000` and WAL mode).
+
+**Cause**: Another process holds a write transaction. Typical sources are a second Gorev server or daemon on the
+same database file, a script or `sqlite3` session with an open transaction, or a database on a network/shared
+filesystem that does not support SQLite's shared-memory locks.
 
 **Solutions**:
 
-```bash
-# 1. Close all Gorev instances
-pkill gorev
+1. Wait and retry; the other writer may be finishing.
+2. Close the other program that uses the database. Stop your own Gorev instances by PID or `gorev daemon-stop`; do not
+   kill processes by name.
+3. Keep the workspace on a local disk if it is on a network share.
+4. **Do not delete `.gorev/gorev.db-wal` or `.gorev/gorev.db-shm`** while the database is in use, and do not switch
+   the journal mode with `PRAGMA journal_mode=DELETE`. In WAL mode those files hold committed data that is not yet in
+   the main file; deleting them loses data.
 
-# 2. Remove lock files
-rm -f .gorev/gorev.db-shm .gorev/gorev.db-wal
+### Corrupted or Unreadable Database
 
-# 3. Disable WAL mode (if on network drive)
-sqlite3 .gorev/gorev.db "PRAGMA journal_mode=DELETE;"
-
-# 4. Move workspace to local directory
-# VirtualBox shared folders don't support WAL mode
-mv /media/shared/workspace /tmp/workspace
-cd /tmp/workspace
-```
-
-### Corrupted Database
-
-**Symptoms**:
+**Symptoms** (a file that is not a SQLite database):
 
 ```text
-Error: database disk image is malformed
+failed to create the data manager: failed to configure database:
+failed to enable WAL mode: file is not a database (26)
 ```
+
+**Symptoms** (a truncated or damaged SQLite file):
+
+```text
+failed to configure database: failed to enable WAL mode: database disk image is malformed (11)
+```
+
+**Symptoms** (a path that cannot be opened or is a directory):
+
+```text
+failed to configure database: failed to enable WAL mode: unable to open database file: out of memory (14)
+```
+
+**Causes**: `GOREV_DB_PATH` or the workspace database path does not point to a SQLite database you can open: the file
+is damaged or empty, the path is a directory, or its directory is not writable.
 
 **Solutions**:
 
-```bash
-# 1. Backup immediately
-cp .gorev/gorev.db .gorev/gorev.db.corrupt
+1. Check which file is used: run the command with `gorev mcp --debug call proje_listele` and read
+   `Debug: Using database: ...` on stderr, or check `Using database:` in the `serve` log.
+2. Stop every process that has the database open, and copy the damaged file (and any `-wal`/`-shm` files next to it)
+   aside for inspection. Do not edit the database by hand.
+3. Restore from a backup if you have one: move the damaged file and any `-wal`/`-shm` files beside it aside, create a
+   fresh database with `gorev init`, and import the JSON backup (`gorev_export`; see Export and Import Issues below):
 
-# 2. Try to recover
-sqlite3 .gorev/gorev.db ".recover" | sqlite3 .gorev/gorev-recovered.db
+   ```bash
+   gorev init
+   gorev mcp call gorev_import file_path=/path/to/backup.json preserve_ids=true
+   ```
 
-# 3. Verify recovered database
-sqlite3 .gorev/gorev-recovered.db "SELECT COUNT(*) FROM gorevler;"
-
-# 4. Replace if successful
-mv .gorev/gorev.db .gorev/gorev.db.backup
-mv .gorev/gorev-recovered.db .gorev/gorev.db
-
-# 5. Last resort: export/import
-npx @mehmetsenol/gorev-mcp-server export --output backup.json
-npx @mehmetsenol/gorev-mcp-server init --force
-npx @mehmetsenol/gorev-mcp-server import --input backup.json
-```
+   Default templates are recreated when a database is opened. A custom template is restored only if the backup was
+   made with `include_templates=true`.
+4. If there is no backup, the data in the damaged file may not be recoverable. Keep a copy before trying anything else.
 
 ### Database Migration Failed
 
 **Symptoms**:
 
 ```text
-Error: migration failed at version 003
+Error: failed to create the data manager: Database migration failed:
+failed to execute migration 1: SQL logic error: table projeler already exists (1)
 ```
+
+The version number and SQLite error vary. The binary embeds migrations `000001` through `000019`; when it opens a
+database it applies the missing ones, each in one transaction with its row in `schema_migrations` (`version`,
+`dirty`), and creates the default templates. A migration that fails leaves nothing of itself behind, but an existing
+conflicting schema still makes it fail.
 
 **Solutions**:
 
+1. Do not run migration files or edit `schema_migrations` by hand. That bypasses the transaction and the checks.
+2. Stop the processes that have the database open; copy the database aside.
+3. Restore from a backup into a fresh workspace as described above, and report the exact error with your
+   `gorev version` and a copy of the database if the problem repeats.
+
+### Backup and Restore
+
+Use `gorev_export` and `gorev_import` (the tools, not a CLI `export`/`import` command; those commands do not exist):
+
 ```bash
-# 1. Check current schema version
-sqlite3 .gorev/gorev.db "SELECT version FROM schema_version;"
+# Logical backup of tasks, projects, tags and dependencies, plus the templates
+gorev mcp call gorev_export output_path=/home/you/backup.json include_templates=true
 
-# 2. Backup before retry
-cp .gorev/gorev.db .gorev/gorev.db.pre-migration
-
-# 3. Manual migration (if needed)
-sqlite3 .gorev/gorev.db < gorev-mcpserver/internal/veri/migrations/003_add_workspace_support.sql
-
-# 4. Update version
-sqlite3 .gorev/gorev.db "UPDATE schema_version SET version = 3;"
+# Restore into a new, empty workspace: keep the IDs so repeated records match
+cd /path/to/new-workspace
+gorev init
+gorev mcp call gorev_import file_path=/home/you/backup.json preserve_ids=true
 ```
+
+The export is self-contained and safe while a server runs. For a raw file backup, stop every server, daemon and CLI
+process that uses the database, then copy the whole `.gorev/` directory (including `gorev.db-wal` and
+`gorev.db-shm` if they exist). Do not copy only `gorev.db` while a server has it open: recent commits may be in the
+`-wal` file.
 
 ---
 
-## Web UI Issues
+## 🌐 Web UI Issues
 
 ### Web UI Not Loading
 
-**Symptoms**:
+**Symptoms**: the browser shows a blank page, a connection error, or 404 for a path.
 
-- Browser shows 404 or blank page
-- "Cannot GET /" error
+**Checks**:
 
-**Solutions**:
+1. Is the API enabled? `serve --no-api` logs `🔗 Gorev MCP Server started (API disabled)` and serves no HTTP. Start
+   without `--no-api`.
+2. Did the API bind? Look at the startup log:
 
-```bash
-# 1. Verify server is running
-curl http://localhost:5082/api/health
+   ```text
+   🚀 Unified Gorev Server started:
+   📱 Web UI: http://localhost:5082
+   🔧 API: http://localhost:5082/api/v1
+   🔗 MCP: stdio (for AI assistants)
+   ```
 
-# 2. Check embedded files
-npx @mehmetsenol/gorev-mcp-server serve --debug
-# Look for: "📦 Web UI embedded in binary"
+   If the API port was in use, `serve` logs `❌ API Server error: ... address already in use` (see the port section).
+3. Request the root and health endpoints: `curl -s -o /dev/null -w '%{http_code}\n' http://localhost:5082/` returns
+   `200` and the HTML page when the server is up; `curl -s http://localhost:5082/api/health` returns the health JSON.
+   Unknown paths return 404. `/api/v1/health` returns `{"status":"ok","time":...}`.
+4. Clear the browser cache or try another browser; the Web UI is embedded in the binary (v0.18.0), so there is no
+   separate UI file to install. Check the version with `gorev version`.
 
-# 3. Clear browser cache
-# Chrome: Ctrl+Shift+Delete → Clear cached images and files
-
-# 4. Try different browser
-
-# 5. Check binary version
-npx @mehmetsenol/gorev-mcp-server --version
-# Must be v0.16.0 or later for embedded UI
-```
+The Web UI is served on the same port as the API and WebSocket, and the server listens on all interfaces.
 
 ### API Connection Errors
 
-**Symptoms**:
+**Symptoms**: browser console shows `ERR_CONNECTION_REFUSED` or a failed `fetch`; the Web UI shows:
 
 ```text
-Network Error: Failed to fetch
-ERR_CONNECTION_REFUSED
+Workspace Error
+Failed to connect to server. Please make sure the server is running.
 ```
+
+**Cause**: The page cannot reach the API on the same origin; the server is stopped, on another port, or was started
+with `--no-api`.
 
 **Solutions**:
 
-```bash
-# 1. Verify API server running
-curl http://localhost:5082/api/workspaces
-
-# 2. Check CORS (if using dev server)
-# Browser Console → Network tab → Check response headers
-
-# 3. Verify workspace headers
-# Browser DevTools → Network → Request Headers:
-# X-Workspace-Id: ...
-# X-Workspace-Path: ...
-
-# 4. Restart server
-pkill gorev
-npx @mehmetsenol/gorev-mcp-server serve
-```
+1. Check `curl http://localhost:5082/api/health`; start the server, or open the Web UI on its real port.
+2. When developing the Web UI with `npm run dev`, Vite listens on port `5001` and proxies `/api` to
+   `http://localhost:5082`. The server's CORS allows the origins `http://localhost:5000` through
+   `http://localhost:5003`. If your API port is not 5082, the dev proxy and the language sync (below) still point at
+   5082.
+3. Check the browser DevTools Network tab for the request. After a workspace is selected, the Web UI adds the headers
+   `X-Workspace-Id`, `X-Workspace-Path` and `X-Workspace-Name`.
+4. Go's bind error is the `failed to listen: ... bind: address already in use` line from the port section; the
+   Node-style `listen EADDRINUSE` text comes from a Node program, not from this binary.
 
 ### Workspace Not Loading
 
-**Symptoms**:
+**Symptoms**: the Web UI shows:
 
-- Empty workspace list
-- "No workspace selected" error
+```text
+Workspace Error
+No workspaces registered. Please use VS Code extension or MCP client to register a workspace.
+```
+
+**Cause**: Workspaces are registered with the running server in memory (`WorkspaceManager.workspaces`); there is no
+workspace registry database and no `workspace register` CLI command. A new `serve` or `daemon` process starts with an
+empty list; a daemon restart forgets the workspaces registered before it (the clients register again when they
+connect).
 
 **Solutions**:
 
-```bash
-# 1. Initialize workspace
-cd /path/to/project
-npx @mehmetsenol/gorev-mcp-server init
+1. Open the workspace in the VS Code extension (it registers on activation), connect an AI client through
+   `gorev mcp-proxy` (it registers the workspace it finds), or register it with the API:
 
-# 2. Verify database exists
-ls -la .gorev/gorev.db
+   ```bash
+   curl -s -X POST http://localhost:5082/api/v1/workspaces/register \
+     -H 'Content-Type: application/json' \
+     -d '{"path":"/path/to/project","name":"My Project"}'
+   ```
 
-# 3. Check workspace registry
-sqlite3 ~/.gorev/workspace_registry.db "SELECT * FROM workspaces;"
-
-# 4. Manual registration
-npx @mehmetsenol/gorev-mcp-server workspace register \
-  --path $(pwd) \
-  --name "My Project"
-
-# 5. Clear localStorage
-# Browser DevTools → Application → Local Storage → Clear All
-```
+   A successful answer names `workspace_id` and the workspace; the path must be a directory that exists:
+   `workspace path is not a directory: /path` (400) or `Workspace path is required` (400) otherwise. In the default
+   local mode, registration creates `<path>/.gorev/gorev.db` when needed.
+2. The Web UI stores the selected workspace under the localStorage key `gorev:selected-workspace`. If an old ID stays
+   selected, clear that key in DevTools (Application → Local Storage) or press the refresh button in the workspace
+   switcher; the page selects the first workspace when none is saved.
+3. In daemon mode, a request that needs a workspace (for example `GET /api/v1/tasks`) with a missing or unknown
+   `X-Workspace-Id` gets the error
+   `{"error":true,"message":"runtime error: invalid memory address or nil pointer dereference"}` (a 500 from the API's
+   recover middleware). Register a workspace and send its ID in the header (the Web UI, extension and MCP proxy do
+   this). In `serve` mode a missing or unknown header falls back to the database `serve` opened for itself.
+4. A daemon keeps a database handle open for every registered workspace until it is unregistered with
+   `DELETE /api/v1/workspaces/WORKSPACE_ID`.
 
 ### Language Not Switching
 
-**Symptoms**:
+**Symptoms**: the Web UI or the server answers stay Turkish after choosing English (or the other way round).
 
-- UI stays in Turkish despite setting English
+**Causes and solutions**:
 
-**Solutions**:
+1. The language of the process is `--lang` > `GOREV_LANG` > `LANG` > Turkish. For an MCP server, set the environment
+   in the client configuration:
 
-```bash
-# 1. Restart server with language flag
-GOREV_LANG=en npx @mehmetsenol/gorev-mcp-server serve
+   ```json
+   "env": {
+     "GOREV_LANG": "en"
+   }
+   ```
 
-# 2. Clear localStorage
-# Browser DevTools → Application → Local Storage → Delete "gorev_language"
+   For a shell: `GOREV_LANG=en gorev serve` or `gorev serve --lang=en`. The npm wrapper forces `GOREV_LANG=tr` when
+   it is unset, so pass `GOREV_LANG`, not just `LANG`.
+2. The Web UI switcher keeps the UI language in the localStorage key `gorev_language`. Delete that key in DevTools to
+   reset the UI to Turkish; the built-in UI strings then follow the switcher.
+3. The switcher also sends `POST http://localhost:5082/api/v1/language` to change the server's language. That URL is
+   fixed to port 5082: with a server on another port the call fails (the browser
+   console warns `Failed to sync language with MCP server`) and the server language stays as it was. Send the request
+   to the real port instead, or restart the server with the language:
 
-# 3. Set environment variable permanently
-echo 'export GOREV_LANG=en' >> ~/.bashrc
-source ~/.bashrc
+   ```bash
+   curl -s -X POST http://localhost:5082/api/v1/language \
+     -H 'Content-Type: application/json' -d '{"language":"en"}'
+   ```
 
-# 4. Check MCP config
-cat ~/.config/Claude/claude_desktop_config.json
-# Should have: "env": { "GOREV_LANG": "en" }
-```
+   The API answers `{"language":"en","message":"Language changed to en","success":true}`; an unsupported value
+   answers `{"error":"Language must be one of 'tr', 'en'","success":false}`. `GET /api/v1/language` returns the
+   current process language.
+4. Some Web UI strings are hardcoded in Turkish in either language; for example the New Task dialog
+   (`Yeni Görev Oluştur`, `Bir şablon seçin:`). That is a known limitation of the current UI, not a setting.
 
 ---
 
-## VS Code Extension Issues
+## 💻 VS Code Extension Issues
+
+The extension talks to the server over the REST API (it does not read MCP client configuration files). The Kilo Code
+extension is **not** required, and `.kilocode/mcp.json` is not used by the Gorev extension.
 
 ### Extension Not Detecting Workspace
 
-**Symptoms**:
-
-- Task TreeView empty
-- "No workspace found" in status bar
+**Symptoms**: the task view shows `No tasks yet`; the status bar shows `$(folder) No Workspace` with the tooltip
+`No workspace registered`.
 
 **Solutions**:
 
-```bash
-# 1. Initialize workspace
-cd /path/to/vscode/workspace
-npx @mehmetsenol/gorev-mcp-server init
+1. Open a folder in VS Code. The extension registers the first workspace folder on activation; with no folder it logs
+   `[UnifiedServerManager] No workspace folder found, skipping registration` and leaves the status bar without a
+   workspace.
+2. Check that the API is reachable on `gorev.apiHost` / `gorev.apiPort`, or `gorev.serverUrl` when set. The default
+   host is `localhost` and the default port is `5082`.
+3. Read the Output panel → **Gorev**. The connection lines begin with `[UnifiedServerManager]` and name the connection
+   mode, the command started and the registered workspace ID.
+4. The extension saves the generated workspace ID in `gorev.workspaceId` in `.vscode/settings.json`. When the tree is
+   empty although tasks exist, check that tasks are in the same database: the extension passes
+   `GOREV_DB_PATH=<folder>/.gorev/gorev.db` to the server it starts, and the server
+   registration uses `<folder>/.gorev/gorev.db`. A CLI run in a folder without `.gorev/gorev.db` creates
+   `./gorev.db` instead (see database location); run `gorev init` in the workspace before using the CLI so both use
+   `.gorev/gorev.db`, or set `GOREV_DB_PATH` to the same file.
+5. Run the `gorev.refreshTasks` command (Gorev: Refresh Tasks) or reload the window (Developer: Reload Window).
+   Auto-refresh is off by default (`gorev.refreshInterval` defaults to 0).
 
-# 2. Reload VS Code window
-# Ctrl+Shift+P → "Reload Window"
+### Extension Shows Disconnected / Could Not Connect
 
-# 3. Check workspace folders
-# VS Code → File → Add Folder to Workspace
+**Symptoms**: the status bar shows `$(x) Gorev: Disconnected`; notifications say:
 
-# 4. Verify .gorev/ directory in workspace root
-ls -la .gorev/
-
-# 5. Check extension logs
-# VS Code → View → Output → Select "Gorev Extension"
+```text
+Gorev: Could not connect to API server. Please make sure the server is running.
+Gorev API server is not running. Please start the server with: ./gorev serve --api-port 5082
 ```
 
-### MCP Server Connection Failed
+**Causes and solutions**:
 
-**Symptoms**:
-
-- Extension shows "Server: Disconnected"
-- MCP tools don't work
-
-**Solutions**:
-
-```bash
-# 1. Check MCP config exists
-ls -la .kilocode/mcp.json
-# or
-ls -la .cursor/mcp.json
-
-# 2. Verify config syntax
-cat .kilocode/mcp.json | jq .
-
-# 3. Test MCP server manually
-npx @mehmetsenol/gorev-mcp-server serve
-
-# 4. Check VS Code extension compatibility
-# Kilo Code extension required for MCP support
-
-# 5. Restart VS Code
-```
+1. No server answers on the configured host/port. Start one: `gorev serve --api-port 5082` (or let the extension
+   start it). Set `gorev.connectionMode` (default `auto`), or for a local binary set `gorev.connectionMode` to `local`
+   and `gorev.serverPath` to the binary (`/usr/local/bin/gorev`). In `local` mode the extension runs `serverPath` when
+   it exists, otherwise `gorev` from `PATH`; the extension logs a warning about falling back to the npm package
+   although the code uses `gorev` from `PATH`. In `auto` mode the extension runs
+   `npx @mehmetsenol/gorev-mcp-server serve --debug`; if that fails it shows `Gorev: Failed to start server. ... Please
+   ensure @mehmetsenol/gorev-mcp-server is installed.` Open the **Gorev** Output channel for the spawn log.
+2. The server the extension starts listens on port 5082 unless `GOREV_API_PORT` was set in the environment VS Code
+   inherited; the extension sets only `GOREV_DB_PATH` (it inherits the rest of the environment). For another port,
+   start the server yourself with `--api-port` and point `gorev.apiPort` or `gorev.serverUrl` at it.
+3. Start a server manually after VS Code started, then reload the window (Developer: Reload Window) so activation runs
+   again and registers the workspace. The command `gorev.connect` (Gorev: Connect to Server) only reconnects the API
+   client and refreshes the views; it does not register the workspace.
+4. In `remote` mode the extension does not start a server; start one where `gorev.apiHost`/`gorev.apiPort` (or
+   `gorev.serverUrl`) points. Read the Output channel **Gorev** for the failed request or spawn error; the
+   WebSocket channel is **Gorev WebSocket** and the MCP test command writes to **Gorev Debug**.
+5. If the AI assistant in VS Code does not show the MCP tools, that is the MCP client's configuration, not the
+   extension's connection; see the MCP Configuration Issues section below.
 
 ### Extension Commands Not Working
 
-**Symptoms**:
+**Symptoms**: `Command 'gorev.createTask' not found` or another `gorev.*` command is missing from the palette.
 
-- "Command 'gorev.createTask' not found"
+**Cause**: the extension is not installed, disabled, or did not activate.
 
 **Solutions**:
 
-```bash
-# 1. Verify extension installed
-code --list-extensions | grep gorev
+1. Check the installation: `code --list-extensions | grep gorev` should list `mehmetsenol.gorev-vscode`.
+2. Reinstall if needed:
 
-# 2. Reinstall extension
-code --uninstall-extension mehmetsenol.gorev-vscode
-code --install-extension mehmetsenol.gorev-vscode
+   ```bash
+   code --uninstall-extension mehmetsenol.gorev-vscode
+   code --install-extension mehmetsenol.gorev-vscode
+   ```
 
-# 3. Check extension enabled
-# VS Code → Extensions → Search "gorev" → Ensure enabled
-
-# 4. Reload window
-# Ctrl+Shift+P → "Reload Window"
-```
+3. In the Extensions view search for `gorev`, make sure the extension is enabled and not in an error state. The
+   extension activates on startup (`onStartupFinished` in `package.json`); check Output → **Gorev** for activation
+   errors and reload the window.
 
 ---
 
-## MCP Configuration Issues
+## 🔧 MCP Configuration Issues
+
+The MCP client runs its own server process over stdio (`serve`) or connects through the proxy (`mcp-proxy`). The
+configuration file is read by the MCP client, not by Gorev.
 
 ### Claude Desktop: Server Not Connecting
 
-**Symptoms**:
+**Config file locations**:
 
-- Claude shows "gorev (not connected)"
+- **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
+- **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- **Linux**: `~/.config/Claude/claude_desktop_config.json`
 
-**Solutions**:
+**Working configurations**:
 
-```bash
-# 1. Verify config file location
-# Linux:   ~/.config/Claude/claude_desktop_config.json
-# macOS:   ~/Library/Application Support/Claude/claude_desktop_config.json
-# Windows: %APPDATA%\Claude\claude_desktop_config.json
-
-# 2. Check config syntax
-cat ~/.config/Claude/claude_desktop_config.json | jq .
-
-# 3. Verify NPM package name
+```json
 {
   "mcpServers": {
     "gorev": {
       "command": "npx",
-      "args": [
-        "-y",
-        "@mehmetsenol/gorev-mcp-server@latest"
-      ]
-    }
-  }
-}
-
-# 4. Restart Claude Desktop
-pkill Claude && open -a Claude
-
-# 5. Check Claude logs
-# macOS: ~/Library/Logs/Claude/
-# Look for MCP connection errors
-```
-
-### Cursor: MCP Tools Not Available
-
-**Symptoms**:
-
-- Cursor doesn't show Gorev tools in autocomplete
-
-**Solutions**:
-
-```bash
-# 1. Create .cursor/mcp.json in workspace root
-mkdir -p .cursor
-cat > .cursor/mcp.json << 'EOF'
-{
-  "mcpServers": {
-    "gorev": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "@mehmetsenol/gorev-mcp-server@latest"
-      ],
+      "args": ["-y", "@mehmetsenol/gorev-mcp-server@latest"],
       "env": {
         "GOREV_LANG": "en"
       }
     }
   }
 }
-EOF
-
-# 2. Reload Cursor window
-
-# 3. Test connection
-# Cursor → Chat → Type: "List my tasks"
-
-# 4. Check Cursor logs
-# Cursor → View → Output → Select "MCP"
 ```
+
+The npm wrapper runs `serve` when no command is given, so this starts the stdio MCP server plus the REST API/Web UI
+on port 5082. With the binary, give the command yourself:
+
+```json
+{
+  "mcpServers": {
+    "gorev": {
+      "command": "/usr/local/bin/gorev",
+      "args": ["serve"],
+      "env": {
+        "GOREV_LANG": "en"
+      }
+    }
+  }
+}
+```
+
+The `serve` argument is required for the binary: without arguments it prints help and exits. `mcp-proxy` is another
+command with the same config shape (`"args": ["...", "mcp-proxy"]`); it connects to a shared daemon and starts one when
+needed.
+
+**Checks**:
+
+1. Validate the JSON with `jq . <path to the config file>` (the path is in the list above).
+2. Test the binary outside the client: `gorev version` and `gorev mcp list`. To test the stdio handshake:
+
+   ```bash
+   printf '%s\n' \
+     '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{}}}' \
+     '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+     | timeout 10 gorev serve --no-api
+   ```
+
+   The first line of stdout is the `initialize` result (server name `gorev`), the second is the tool list of 27
+   tools; stop with the timeout (the server waits for more input). Diagnostics go to stderr.
+3. Quit and reopen Claude Desktop after changing the configuration. Do not kill processes by name; close the app
+   normally.
+4. If the client reports nothing, a bridge or proxy error appears in its own MCP logs. With the npm package, the
+   wrapper prints `Error: Binary not found for platform ...` when the downloaded binary is missing; reinstall the
+   package (`npm install -g @mehmetsenol/gorev-mcp-server@latest`).
+5. `GOREV_DATA_DIR` in old configs is ignored; use `GOREV_DB_PATH` (absolute path) if you need a specific database,
+   or run `gorev init --global` once for `~/.gorev/gorev.db`.
+
+### Cursor and Other MCP Clients: Tools Not Available
+
+**Symptoms**: the assistant does not list the Gorev tools (for Cursor, the tools do not appear in the server list or
+chat).
+
+**Solutions**:
+
+1. Use the same `mcpServers` entry as above in the client's configuration; Cursor reads `.cursor/mcp.json` in the
+   workspace root. The server command and argument rules are the same: npx package with no command defaults to
+   `serve`; the binary needs `"args": ["serve"]`.
+2. Check the JSON with `jq .` and reload/reopen the client. An MCP client only starts the server after its config is
+   valid.
+3. Run the non-interactive test from the previous section (`gorev mcp list`, then the `printf ... | timeout 10 gorev
+   serve --no-api` handshake). If that works but the client does not, the problem is in the client's configuration or
+   logs.
+4. The VS Code extension's REST connection is separate from MCP configuration; installing the extension does not add
+   MCP tools to an assistant.
+
+### `mcp-proxy` Cannot Start or Reach the Daemon
+
+**Symptoms**:
+
+```text
+Error: failed to get the daemon: failed to start the local daemon:
+exec: "gorev": executable file not found in $PATH
+```
+
+The message then continues: `Make sure the binary is on PATH, or name its path in GOREV_SERVER_PATH`.
+
+or `failed to start the local daemon: fork/exec /nonexistent/gorev: no such file or directory`, or:
+
+```text
+Error: failed to get the daemon: remote daemon at http://127.0.0.1:59999 is not accessible
+```
+
+**Cause**: `mcp-proxy` first uses a healthy existing daemon from the lock file `~/.gorev-daemon/.lock` in every mode.
+Otherwise it picks how to find the daemon from `GOREV_MCP_CONNECTION_MODE` (`auto` by default):
+
+- In `auto`, if `GOREV_API_HOST` is set to anything other than `localhost`, it goes to remote mode; otherwise it tries
+  docker when `docker-compose` and `./docker-compose.yml` exist, then local mode.
+- local mode runs `gorev` from `PATH` or `GOREV_SERVER_PATH` with `daemon --detach --port <port>`.
+- remote mode asks `http://$GOREV_API_HOST:$GOREV_API_PORT/api/health`; it starts nothing.
+- docker mode runs `docker-compose -f $GOREV_DOCKER_COMPOSE_FILE up -d` (default `./docker-compose.yml`).
+
+**Solutions**:
+
+1. Local mode: put `gorev` on `PATH` or set `GOREV_SERVER_PATH=/absolute/path/to/gorev` (or use the npm package,
+   which runs its bundled binary). For a local daemon leave `GOREV_API_HOST` unset (or `localhost`); a value like
+   `127.0.0.1` makes auto mode choose remote.
+2. Remote mode: start the daemon on that host and port (`gorev daemon --port <port>`), or correct `GOREV_API_HOST` and
+   `GOREV_API_PORT`. Remember `GOREV_API_HOST` does not change where a local daemon listens.
+3. Check the lock file state with `gorev daemon-status`. A crashed daemon leaves its lock file; status reports:
+
+   ```text
+   ❌ Daemon Status: NOT RUNNING
+      Reason: stale lock file found (PID 999999 not running)
+   ```
+
+   and removes the stale lock. The next `gorev daemon --detach` or `mcp-proxy` starts without anyone removing the file
+   by hand. A lock whose PID is running but whose health check fails answers:
+
+   ```text
+   ❌ Daemon Status: NOT RUNNING
+      Reason: the daemon at http://localhost:5082 is unhealthy
+   ```
+
+   and is removed as well. With no lock file the reason is `failed to read the lock file: lock file not found`.
+4. `mcp-proxy` registers the workspace whose `.gorev` directory it finds walking up from the current directory;
+   when it finds none, it registers your home directory. Start the MCP client inside a workspace initialized with
+   `gorev init` so tasks go to the intended `.gorev/gorev.db`.
+5. For a `daemon`, a workspace request needs its `X-Workspace-Id`, which the proxy obtains from the registration
+   answer; see Workspace Not Loading below.
 
 ---
 
-## Template Issues
+## 📝 Template and Task Issues
 
 ### Template Not Found
 
 **Symptoms**:
 
 ```text
-Error: template not found: bug
+Error: failed to get the template: template not found (alias): nope
+```
+
+from `gorev template show nope`; the tool call `gorev mcp create-task --template=nope ...` answers:
+
+```text
+Error: template not found: template not found (alias): nope
 ```
 
 **Solutions**:
 
-```bash
-# 1. List available templates
-npx @mehmetsenol/gorev-mcp-server template list
+1. List the nine built-in templates and their aliases:
 
-# 2. Verify alias exists
-npx @mehmetsenol/gorev-mcp-server template list | grep "bug"
+   ```bash
+   gorev template list
+   gorev template aliases
+   ```
 
-# 3. Use UUID if alias doesn't work
-npx @mehmetsenol/gorev-mcp-server task create \
-  --template 39f28dbd-10f3-454c-8b35-52ae6b7ea391
+   The aliases are `bug`, `bug2`, `debt`, `feature`, `performance`, `refactor`, `research`, `security` and `spike`.
+2. Show one template and its ID and fields: `gorev template show bug`. The ID printed there is accepted anywhere an
+   alias is accepted.
+3. Recreate the default templates if they are missing: `gorev template init`. Default templates are also created
+   automatically whenever a database is opened. There is no SQL file to import by hand for this; it is not a
+   migration.
+4. Use the tool directly with `gorev mcp call templateden_gorev_olustur 'template_id=bug' \
+   'values={...}'`, or the shortcut `gorev mcp create-task --template=bug ...`; there is no `task create` CLI command.
 
-# 4. Reinitialize templates (if corrupted)
-sqlite3 .gorev/gorev.db < gorev-mcpserver/internal/veri/migrations/002_default_templates.sql
+### Required Field Missing or Invalid Value
+
+**Symptoms** (when `title` was supplied to the `create-task` shortcut):
+
+```text
+Error: ❌ Required fields missing!
+
+Template: Bug Report
+Missing fields: description, module, environment, steps, expected, actual
+
+Required fields for this template:
+- title (text)
+- description (text)
+- module (text)
+- environment (select [development, staging, production])
+- steps (text)
+- expected (text)
+- actual (text)
+- priority (select [dusuk, orta, yuksek])
 ```
 
-### Required Field Missing
+The output ends with an example `templateden_gorev_olustur template_id='bug' degerler={...}`. A `select` value outside
+its options fails on its own:
+
+```text
+Error: invalid value for field 'environment': 'prod'. Valid values: development, staging, production
+```
+
+**Cause**: The template names its fields; they are English names in every language (`title`, `module`, ...). A field
+marked `(required)` is required even when it has a default: `priority` has default `orta` but must be sent when
+calling the tool directly. The `create-task` shortcut sends `--priority orta` by default.
+
+**Solutions**:
+
+1. Read the fields of the template with `gorev template show bug`. For the Bug Report template, `priority` options
+   are `dusuk`, `orta`, `yuksek`; `environment` options are `development`, `staging`, `production`.
+2. Provide every field, for example:
+
+   ```bash
+   gorev mcp call proje_olustur name="Demo" definition="Demo project"
+   gorev mcp call aktif_proje action=set project_id=PROJECT_ID
+   gorev mcp create-task --template=research \
+     --value topic="Dark mode" --value purpose="Decide on a palette" \
+     --value questions="Which colors change?" --value criteria="The decision is written down"
+   ```
+
+   A task is created in the active project. Without one it fails:
+
+   ```text
+   Error: failed to create task: No active project has been set yet.
+   ```
+
+   Use `gorev mcp projects` to find a project ID and
+   `gorev mcp call aktif_proje action=set project_id=PROJECT_ID` to set it.
+3. The Web UI's New Task dialog also lists templates and fields; the fields in the tool call must still satisfy the
+   template's rules.
+
+### Task List Is Empty or Cut Short
+
+**Symptoms**: `No tasks found yet.`, only some tasks are shown, or a page beyond the end says
+`No more tasks available`.
+
+**Causes and solutions**:
+
+1. `all_projects` defaults to true in the `gorev mcp list-tasks` shortcut; when false, only tasks of the active project
+   are shown. Set the active project or pass `all_projects=true`.
+2. `gorev_listele` returns pages: `limit` defaults to 50 (at most 200) and `offset` skips tasks. The header says how
+   many root tasks are shown in total:
+
+   ```text
+   Tasks (1-1 / 5)
+   ```
+
+   Increase `--limit` or use `--offset` to reach later tasks; `No more tasks available` means the offset is past the
+   last task.
+3. An invalid `status` is refused:
+
+   ```text
+   Error: invalid value for field 'status': 'bogus'. Valid values: beklemede, devam_ediyor, tamamlandi, iptal
+   ```
+
+4. The wrong database file may be open: check `Using database:` or `gorev mcp --debug ...`; a workspace served by the
+   extension or daemon uses `<workspace>/.gorev/gorev.db`. The VS Code extension also filters by search, status and
+   other toolbar filters; clear them and its default page size is `gorev.pagination.pageSize` (100, range 10–500).
+
+---
+
+## 📦 Export and Import Issues
+
+### Export Fails or Writes Nothing
 
 **Symptoms**:
 
 ```text
-Error: Required field 'baslik' is missing
+Error: failed to save export file: Output path is required
+Error: failed to save export file: Invalid format: xml
 ```
 
-**Solutions**:
+or for `output_path` pointing to an existing directory:
+`Error: failed to save export file: ... rename ...: file exists`. The command line has no command for an export;
+use the tool:
 
 ```bash
-# 1. Check template schema
-npx @mehmetsenol/gorev-mcp-server template show --alias bug
-
-# 2. Provide all required fields
-npx @mehmetsenol/gorev-mcp-server task create --template bug \
-  --field baslik="Title" \
-  --field modul="Module" \
-  --field ortam="production" \
-  --field adimlar="Steps" \
-  --field beklenen="Expected" \
-  --field mevcut="Actual"
-
-# 3. Use Web UI for guided form
-# http://localhost:5082 → New Task → Select template
+gorev mcp call gorev_export output_path=/home/you/backup.json
+gorev mcp call gorev_export output_path=/home/you/backup.json include_templates=true format=json
+gorev mcp call gorev_export output_path=/home/you/tasks.csv format=csv include_completed=false
 ```
 
----
-
-## Performance Issues
-
-### Slow Task Listing
-
-**Symptoms**:
-
-- Task list takes > 5 seconds to load
-
-**Solutions**:
-
-```bash
-# 1. Check database size
-du -h .gorev/gorev.db
-
-# 2. Vacuum database
-sqlite3 .gorev/gorev.db "VACUUM;"
-
-# 3. Rebuild FTS index
-sqlite3 .gorev/gorev.db "DELETE FROM gorevler_fts;"
-sqlite3 .gorev/gorev.db "INSERT INTO gorevler_fts SELECT id, baslik, aciklama FROM gorevler;"
-
-# 4. Archive completed tasks
-npx @mehmetsenol/gorev-mcp-server export \
-  --filter status=completed \
-  --output completed-archive.json
-# Then delete from database
-
-# 5. Optimize indexes
-sqlite3 .gorev/gorev.db "ANALYZE;"
-```
-
-### High Memory Usage
-
-**Symptoms**:
-
-- Gorev process uses > 500MB RAM
-
-**Solutions**:
-
-```bash
-# 1. Check for memory leaks
-# Monitor over time
-watch -n 1 'ps aux | grep gorev'
-
-# 2. Restart server periodically
-# Add to crontab for daily restart
-
-# 3. Reduce cache size
-# Edit code (future config option)
-
-# 4. Report issue
-# https://github.com/msenol/gorev/issues
-```
-
----
-
-## Export/Import Issues
-
-### Export Fails with Timeout
-
-**Symptoms**:
+The successful answer reports the format and path and the counts:
 
 ```text
-Error: export timed out after 30s
+✅ Export successful!
+
+📄 **json format**: /home/you/backup.json
+📊 **Statistics**:
+- Tasks: 1
+- Projects: 1
+- Tags: 1
+- Templates: 0
 ```
 
-**Solutions**:
+**Facts and fixes**:
 
-```bash
-# 1. Export in smaller chunks
-npx @mehmetsenol/gorev-mcp-server export \
-  --filter "created_after=2025-01-01" \
-  --output recent-tasks.json
-
-# 2. Exclude completed tasks
-npx @mehmetsenol/gorev-mcp-server export \
-  --exclude-completed \
-  --output active-tasks.json
-
-# 3. Increase timeout (future option)
-
-# 4. Direct database dump
-sqlite3 .gorev/gorev.db ".dump" > database-dump.sql
-```
+- `output_path` is required and names a file, not a directory; `format` is `json` (default) or `csv`. Missing parent
+  directories are created.
+- Defaults: `include_completed=true`, `include_dependencies=true`, `include_templates=false`,
+  `include_ai_context=false`. Templates and AI context are included in JSON only; a CSV has one row per task with the
+  columns `ID`, `Title`, `Description`, `Status`, `Priority`, `Project`, `Created`, `Updated`, `Tags`.
+- The file is written under a temporary name next to its destination and renamed into place, so a failed export
+  leaves an existing file untouched. A new file is readable by its owner only (`-rw-------`). There is no timeout
+  option and no chunked export; filter with `project_filter` or `date_range` when needed.
+- `gorev_import` reads JSON exports only. Feeding it a CSV file fails:
+  `Import failed: failed to decode JSON: invalid character 'I' looking for beginning of value`.
 
 ### Import Conflicts
 
-**Symptoms**:
+**Symptoms**: the import reports conflicts (the count and type) and skips records:
 
 ```text
-Warning: 15 tasks skipped due to conflicts
+✅ **Import completed successfully**
+
+📊 **Statistics**
+- Imported tasks: 0
+- Imported projects: 0
+- Imported tags: 1
+- Imported templates: 0
+
+⚠️ **Conflicts (2)**
+- Project resolution: skip
+- Task resolution: skip
 ```
+
+**Cause**: with `preserve_ids=true`, a project, template or task in the file exists in the workspace. The default
+`conflict_resolution` is `skip`; `prompt` is reported as a resolution and also keeps the existing record (it does not
+open a prompt); `overwrite` replaces it. Without `preserve_ids`, the import assigns new IDs to everything and does not
+find conflicts, so importing the same file twice creates duplicate projects/tasks (observed: repeated imports kept
+adding tasks in a test workspace).
 
 **Solutions**:
 
 ```bash
-# 1. Use overwrite mode
-npx @mehmetsenol/gorev-mcp-server import \
-  --input backup.json \
-  --conflict-resolution overwrite
+# Report what is in the file and which conflicts an import would hit; change nothing
+gorev mcp call gorev_import file_path=/home/you/backup.json preserve_ids=true dry_run=true
 
-# 2. Preview conflicts with dry run
-npx @mehmetsenol/gorev-mcp-server import \
-  --input backup.json \
-  --dry-run
+# Keep existing records; import only new ones
+gorev mcp call gorev_import file_path=/home/you/backup.json preserve_ids=true
 
-# 3. Merge mode
-npx @mehmetsenol/gorev-mcp-server import \
-  --input backup.json \
-  --import-mode merge
-
-# 4. Manual conflict resolution
-# Edit backup.json, change task IDs, import again
+# Replace existing records with the file
+gorev mcp call gorev_import file_path=/home/you/backup.json preserve_ids=true conflict_resolution=overwrite
 ```
+
+Other options: `import_mode` only accepts `merge` (`Import failed: Invalid import mode: replace` for anything else);
+a missing file answers `Import failed: File not found: /path`; `project_mapping` maps a file project ID to an existing
+workspace project ID. The answer ends with `Errors` or `Warnings` lists when some records could not be imported (for
+example a dependency that would make a circle). An import never replaces the whole workspace.
 
 ---
 
-## Diagnostic Tools
+## ⚡ Performance and Large Workspaces
+
+- List tasks through `gorev_listele` with filters (`status`, `tag`, `all_projects`) and pagination (`limit`, `offset`)
+  instead of loading everything; `limit` is capped at 200 and the response stays under about 20,000 characters,
+  saying how many tasks were left out. The extension loads tasks in pages set by `gorev.pagination.pageSize`
+  (default 100, range 10-500).
+- Search with `gorev_search` (advanced filters or full-text search on the FTS5 index `gorevler_fts`) instead of
+  filtering long lists client-side.
+- The extension refreshes on a timer only when `gorev.refreshInterval` is greater than 0 (default 0, disabled); a
+  value in seconds enables periodic refresh.
+- A daemon keeps one database connection handle per registered workspace until the workspace is unregistered
+  (`DELETE /api/v1/workspaces/WORKSPACE_ID`) or the daemon stops. Unregister workspaces you are finished with.
+- There is no cache-size setting to tune; if memory or latency grows without explanation, include `gorev version`, the
+  task counts (`gorev mcp call ozet_goster`) and the database size in an issue report.
+
+---
+
+## 🧪 Diagnostic Tools
 
 ### Enable Debug Mode
 
-```bash
-# Server debug logs
-npx @mehmetsenol/gorev-mcp-server serve --debug 2>&1 | tee gorev.log
+- `gorev serve --debug`: logs `Debug mode enabled` and `Language: <lang>`, plus ordinary server logs, to stderr.
+- `gorev mcp --debug call <tool> ...`: writes `Debug: Using database: ...` and the tool parameters to stderr.
+- `gorev mcp-proxy --debug`: logs the daemon URL, workspace, registration and forwarded messages to stderr; stdout
+  stays clean for the MCP protocol.
+- `gorev daemon` has no `--debug` flag. Run it in the foreground to see its logs. `gorev daemon --detach` discards
+  the daemon's output (no log file is created); the parent prints only the confirmation with PID, URL, mode and lock
+  file path to stderr:
 
-# Environment variables
-export GOREV_DEBUG=1
-export GOREV_LOG_LEVEL=trace
-```
+  ```text
+  ✅ Daemon started in background
+  📋 PID: 12345
+  🔗 URL: http://localhost:5082
+  📦 Mode: local
+  💾 Lock file: /home/user/.gorev-daemon/.lock
+  Use 'curl http://localhost:5082/api/health' to check status
+  ```
+
+- `GOREV_DEBUG` and `GOREV_LOG_LEVEL` do nothing, and the server writes no log file (also none under `~/.gorev`).
+  Redirect stderr if you want to keep logs: `gorev serve --debug 2>&1 | tee gorev.log`.
 
 ### Database Inspection
 
+The SQLite database is `.gorev/gorev.db` (or the file named by `GOREV_DB_PATH`). If `sqlite3` is installed, these
+queries work; they are read-only. Table names keep Turkish domain terms, while columns were renamed to English in
+migration `000011`:
+
 ```bash
-# Schema version
-sqlite3 .gorev/gorev.db "SELECT * FROM schema_version;"
+# Applied migrations: 19 on a v0.18.0 database
+sqlite3 .gorev/gorev.db "SELECT MAX(version) FROM schema_migrations;"
 
-# Table counts
-sqlite3 .gorev/gorev.db "
-SELECT 'gorevler' as table_name, COUNT(*) FROM gorevler
-UNION ALL
-SELECT 'projeler', COUNT(*) FROM projeler
-UNION ALL
-SELECT 'baglantilar', COUNT(*) FROM baglantilar;
-"
+# Row counts
+sqlite3 .gorev/gorev.db "SELECT 'projeler', COUNT(*) FROM projeler
+  UNION ALL SELECT 'gorevler', COUNT(*) FROM gorevler
+  UNION ALL SELECT 'baglantilar', COUNT(*) FROM baglantilar;"
 
-# Recent tasks
-sqlite3 .gorev/gorev.db "
-SELECT baslik, durum, olusturulma_tarihi
-FROM gorevler
-ORDER BY olusturulma_tarihi DESC
-LIMIT 5;
-"
+# Five newest tasks
+sqlite3 .gorev/gorev.db "SELECT title, status, created_at FROM gorevler
+  ORDER BY created_at DESC LIMIT 5;"
 ```
 
+The migration table is `schema_migrations(version, dirty)`, not `schema_version`. The full-text table is
+`gorevler_fts`; it is maintained by triggers, so do not rebuild or edit it by hand. Without `sqlite3`, use the tools:
+`gorev mcp call ozet_goster`, `gorev mcp list-tasks` and `gorev mcp call gorev_search mode=nlp query=...`.
+
 ### Health Check Script
+
+Run this from the workspace directory. It needs `gorev` on `PATH` (or set `GOREV_BIN`) and a server; pass the port as
+the first argument (default `GOREV_API_PORT`, else 5082). It works with `serve`, whose health endpoint answers, but
+`daemon-status` only reports on a `daemon` lock file.
 
 ```bash
 #!/bin/bash
 # health-check.sh
+GOREV_BIN="${GOREV_BIN:-gorev}"
+PORT="${1:-${GOREV_API_PORT:-5082}}"
 
 echo "=== Gorev Health Check ==="
-
-# Version
 echo "Version:"
-npx @mehmetsenol/gorev-mcp-server --version
-
-# Database
+"$GOREV_BIN" version
+echo "Daemon:"
+"$GOREV_BIN" daemon-status
 echo "Database:"
-ls -lh .gorev/gorev.db
-
-# Integrity
-echo "Database Integrity:"
-sqlite3 .gorev/gorev.db "PRAGMA integrity_check;"
-
-# Server health
+ls -lh "${GOREV_DB_PATH:-.gorev/gorev.db}"
 echo "Server Health:"
-curl -s http://localhost:5082/api/health | jq .
-
-# Workspace count
-echo "Workspaces:"
-sqlite3 ~/.gorev/workspace_registry.db "SELECT COUNT(*) FROM workspaces;"
-
+curl -s "http://localhost:$PORT/api/health"
+echo
 echo "=== Health Check Complete ==="
 ```
 
 ---
 
-## Getting Help
+## 💬 Getting Help
 
 ### Before Opening an Issue
 
 Collect this information:
 
 ```bash
-# System info
 uname -a
-node --version
-npm --version
-
-# Gorev version
-npx @mehmetsenol/gorev-mcp-server --version
-
-# Database info
+gorev version
+gorev mcp list | head
+gorev daemon-status
 ls -lh .gorev/gorev.db
-sqlite3 .gorev/gorev.db "SELECT version FROM schema_version;"
-
-# Error logs
-npx @mehmetsenol/gorev-mcp-server serve --debug 2>&1 | head -50
 ```
+
+Also include the server output around the failure. Start a terminal in the workspace and run `gorev serve --debug`
+(or `gorev serve --no-api --debug` if port 5082 is busy), copy the first lines, and stop it with Ctrl+C. With
+`sqlite3` installed, add the highest applied migration:
+`sqlite3 .gorev/gorev.db "SELECT MAX(version) FROM schema_migrations;"`. If you use the npm package, include
+`node --version` and `npm --version`.
 
 ### Useful Log Locations
 
-- **Server Logs**: stdout/stderr (use `tee` to save)
-- **VS Code Extension**: Output panel → "Gorev Extension"
-- **Claude Desktop**: `~/Library/Logs/Claude/` (macOS)
-- **Web UI**: Browser DevTools → Console
-- **Database**: `.gorev/gorev.db` (use sqlite3 to inspect)
+- **Server**: stdout/stderr of `gorev serve` or `gorev daemon`; there is no log file by default. Capture with
+  `2>&1 | tee gorev.log` if needed. `daemon --detach` writes nothing to a file.
+- **VS Code extension**: Output panel → **Gorev** (connection, registration and API errors); special channels are
+  **Gorev WebSocket** and **Gorev Debug** (the Test MCP Connection command).
+- **MCP client (Claude Desktop, Cursor, ...)**: the client's own MCP logs; Gorev does not write them.
+- **Web UI**: browser DevTools → Console and Network; the workspace headers appear in Network after a workspace is
+  selected.
+- **Database**: `.gorev/gorev.db` (or `GOREV_DB_PATH`) and its `-wal`/`-shm` companions while servers run.
 
 ### Reporting Bugs
 
-**GitHub Issues**: https://github.com/msenol/gorev/issues
+Open an issue at https://github.com/msenol/gorev/issues with:
 
-Include:
-
-- Gorev version
-- Operating system
-- Error messages (full stack trace)
-- Steps to reproduce
-- Expected vs. actual behavior
-- Relevant logs
-- Database schema version
+- Gorev version (`gorev version`) and operating system
+- The command or MCP tool call that failed and the full error text (the server repeats some CLI errors; copy both)
+- Whether you used the binary, the npm package, the VS Code extension or the Web UI
+- Server output from `gorev serve --debug` around the failure
+- Steps to reproduce and expected vs. actual behavior
+- The database schema version (`SELECT MAX(version) FROM schema_migrations;`) if `sqlite3` is available
+- Relevant logs from the client or extension output channels; **never** paste an API key (`gorev_ai` configure) or
+  personal data
 
 ---
 
-## Common Error Messages
+## 🧯 Common Error Messages
 
 | Error | Cause | Solution |
 |-------|-------|----------|
-| `EADDRINUSE` | Port in use | Kill process or use different port |
-| `ENOENT` | File not found | Check paths and file existence |
-| `database is locked` | Concurrent access | Close other instances, disable WAL |
-| `template not found` | Invalid alias/UUID | List templates, verify spelling |
-| `required field missing` | Incomplete data | Provide all required template fields |
-| `workspace not found` | Not initialized | Run `gorev init` |
-| `migration failed` | Schema mismatch | Backup DB, retry migration |
-| `connection refused` | Server not running | Start server |
+| `unknown command "import" for "gorev"` | CLI has no import/export/task/workspace/update commands | Use `gorev mcp call gorev_export` / `gorev_import`, `gorev mcp create-task`, or the API/extension |
+| `failed to listen: ... bind: address already in use` | Port is taken | Stop your own process or use `--api-port`/`--port`/`GOREV_API_PORT` |
+| `database is locked (5) (SQLITE_BUSY)` | Another writer holds the database past the 10s timeout | Wait or stop the other writer; do not delete `-wal`/`-shm` |
+| `file is not a database (26)` / `database disk image is malformed (11)` | Wrong path or damaged file | Check `Using database:`, restore from export/backup |
+| `Database migration failed: ...` | Conflicting schema or failed migration | Stop writers, restore from a backup; do not edit schema by hand |
+| `template not found (alias): ...` | Unknown template ID or alias | `gorev template aliases` / `gorev template show <alias>` |
+| `❌ Required fields missing!` | Template fields not all supplied | Read `gorev template show <alias>`; send every required field (even with a default) |
+| `invalid value for field 'environment': ...` | Value outside the select options | Use the listed options (`development`, `staging`, `production`) |
+| `No active project has been set yet.` | Task creation without an active project | `gorev mcp call aktif_proje action=set project_id=PROJECT_ID` |
+| `runtime error: invalid memory address or nil pointer dereference` | Daemon API request without/unknown `X-Workspace-Id` | Register the workspace; use the Web UI, extension or `mcp-proxy` |
+| `No workspaces registered. ...` | Server has no registered workspace (memory list empty) | Open in the extension, use `mcp-proxy`, or POST `/api/v1/workspaces/register` |
+| `failed to get the daemon: ...` | `mcp-proxy` cannot start/reach daemon | Fix `GOREV_MCP_CONNECTION_MODE`, `GOREV_SERVER_PATH`, host/port; check `daemon-status` |
+| `database already exists: ...` | `gorev init` on a directory that has a database | Use the existing database or another `GOREV_DB_PATH`; do not delete a live file |
+| `failed to save export file: ...` / `Import failed: ...` | Bad path, format, mode, missing file | Pass a file `output_path`, `format` json/csv, `import_mode` merge; check the file exists |
+| `stale lock file found (PID ... not running)` | A crashed daemon left `.lock` | `gorev daemon-status` removes it, or start a new daemon/proxy; do not delete other users' locks |
 
 ---
 
-**Still Having Issues?**
+## 📚 Related Documentation
 
-1. Search existing issues: https://github.com/msenol/gorev/issues
-2. Ask in discussions: https://github.com/msenol/gorev/discussions
-3. Open new issue with details above
-
-We're here to help! 🚀
+- [Installation Guide](installation.md)
+- [MCP Tools Reference](../../api/MCP_TOOLS_REFERENCE.md)
+- [VS Code Extension README](../../../gorev-vscode/README.md)
+- [GitHub Issues](https://github.com/msenol/gorev/issues)
+- [GitHub Discussions](https://github.com/msenol/gorev/discussions)
