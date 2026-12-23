@@ -420,7 +420,6 @@
     "lockFileReadFailed": "failed to read the lock file",
     "lockFileParseFailed": "failed to parse the lock file",
     "lockFileRemoveFailed": "failed to remove the lock file",
-    "lockFileUpdateFailed": "failed to update the lock file",
     "daemonReadyTimeout": "timeout waiting for the daemon to be ready after {{.Timeout}}",
     "staleLockFileRemoveFailed": "the stale lock file (PID {{.PID}} not running) could not be removed",
     "staleLockFileFound": "stale lock file found (PID {{.PID}} not running)",

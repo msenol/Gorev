@@ -420,7 +420,6 @@
     "lockFileReadFailed": "kilit dosyası okunamadı",
     "lockFileParseFailed": "kilit dosyası ayrıştırılamadı",
     "lockFileRemoveFailed": "kilit dosyası silinemedi",
-    "lockFileUpdateFailed": "kilit dosyası güncellenemedi",
     "daemonReadyTimeout": "{{.Timeout}} süresi içinde daemon hazır hale gelmedi",
     "staleLockFileRemoveFailed": "eski kilit dosyası (PID {{.PID}} çalışmıyor) silinemedi",
     "staleLockFileFound": "eski kilit dosyası bulundu (PID {{.PID}} çalışmıyor)",

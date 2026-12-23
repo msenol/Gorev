@@ -191,26 +191,3 @@ func RemoveLockFile() error {
 	}
 	return nil
 }
-
-// UpdateLastAccess updates the lock file's start time (can be used for heartbeat)
-func UpdateLastAccess() error {
-	lock, err := ReadLockFile()
-	if err != nil {
-		return err
-	}
-
-	// Update start time to current time (acts as "last seen" timestamp)
-	lock.StartTime = time.Now()
-
-	lockPath := GetLockFilePath()
-	data, err := json.MarshalIndent(lock, "", "  ")
-	if err != nil {
-		return fmt.Errorf("%s: %w", i18n.T("error.lockFileMarshalFailed"), err)
-	}
-
-	if err := os.WriteFile(lockPath, data, 0644); err != nil {
-		return fmt.Errorf("%s: %w", i18n.T("error.lockFileUpdateFailed"), err)
-	}
-
-	return nil
-}

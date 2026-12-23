@@ -67,8 +67,7 @@ func asOwner(check func(t *testing.T)) func(t *testing.T) {
 	}
 }
 
-// TestLockFileRoundTrip pins the lock file written, read back, updated and
-// removed
+// TestLockFileRoundTrip pins the lock file written, read back and removed
 func TestLockFileRoundTrip(t *testing.T) {
 	home := testinghelpers.UseTempHome(t)
 
@@ -94,15 +93,6 @@ func TestLockFileRoundTrip(t *testing.T) {
 	var onDisk LockFile
 	require.NoError(t, json.Unmarshal(data, &onDisk))
 	assert.Equal(t, *lock, onDisk)
-
-	// Updated: the start time moves to now, the rest stays
-	time.Sleep(10 * time.Millisecond)
-	require.NoError(t, UpdateLastAccess())
-	updated, err := ReadLockFile()
-	require.NoError(t, err)
-	assert.True(t, updated.StartTime.After(lock.StartTime))
-	updated.StartTime = lock.StartTime
-	assert.Equal(t, *lock, *updated)
 
 	// Removed, and removing again is no error
 	require.NoError(t, RemoveLockFile())
@@ -228,32 +218,6 @@ func TestRemoveLockFileFails(t *testing.T) {
 		err := RemoveLockFile()
 
 		assert.True(t, errors.Is(testinghelpers.CauseOf(t, err, i18n.T("error.lockFileRemoveFailed")), syscall.ENOTEMPTY), "%v", err)
-	})
-}
-
-// TestUpdateLastAccessFails pins that a lock file that cannot be updated is
-// named in the language of the process, with its cause: one that is not there
-// as it is read, one that cannot be written again
-func TestUpdateLastAccessFails(t *testing.T) {
-	testinghelpers.InTheLanguages(t, func(t *testing.T) {
-		t.Run("not there", func(t *testing.T) {
-			testinghelpers.UseTempHome(t)
-
-			err := UpdateLastAccess()
-
-			assert.EqualError(t, err, i18n.T("error.lockFileNotFound"))
-		})
-
-		t.Run("not writable", asOwner(func(t *testing.T) {
-			testinghelpers.UseTempHome(t)
-			writeLockFile(t, 4242, "5082")
-			// Readable, not writable by its owner
-			require.NoError(t, os.Chmod(GetLockFilePath(), 0444))
-
-			err := UpdateLastAccess()
-
-			assert.True(t, errors.Is(testinghelpers.CauseOf(t, err, i18n.T("error.lockFileUpdateFailed")), os.ErrPermission), "%v", err)
-		}))
 	})
 }
 

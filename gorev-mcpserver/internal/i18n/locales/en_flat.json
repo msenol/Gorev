@@ -1034,7 +1034,6 @@
   "error.lockFileReadFailed": "failed to read the lock file",
   "error.lockFileParseFailed": "failed to parse the lock file",
   "error.lockFileRemoveFailed": "failed to remove the lock file",
-  "error.lockFileUpdateFailed": "failed to update the lock file",
   "error.daemonReadyTimeout": "timeout waiting for the daemon to be ready after {{.Timeout}}",
   "error.staleLockFileRemoveFailed": "the stale lock file (PID {{.PID}} not running) could not be removed",
   "error.staleLockFileFound": "stale lock file found (PID {{.PID}} not running)",

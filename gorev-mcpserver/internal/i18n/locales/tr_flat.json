@@ -1034,7 +1034,6 @@
   "error.lockFileReadFailed": "kilit dosyası okunamadı",
   "error.lockFileParseFailed": "kilit dosyası ayrıştırılamadı",
   "error.lockFileRemoveFailed": "kilit dosyası silinemedi",
-  "error.lockFileUpdateFailed": "kilit dosyası güncellenemedi",
   "error.daemonReadyTimeout": "{{.Timeout}} süresi içinde daemon hazır hale gelmedi",
   "error.staleLockFileRemoveFailed": "eski kilit dosyası (PID {{.PID}} çalışmıyor) silinemedi",
   "error.staleLockFileFound": "eski kilit dosyası bulundu (PID {{.PID}} çalışmıyor)",
