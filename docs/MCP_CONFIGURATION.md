@@ -43,27 +43,8 @@ npx @mehmetsenol/gorev-mcp-server daemon --detach
 
 #### Setup
 
-Create `docker-compose.yml`:
-
-```yaml
-version: '3.8'
-services:
-  gorev:
-    image: msenol/gorev:latest
-    ports:
-      - "5082:5082"
-    volumes:
-      - ./workspace:/workspace
-    environment:
-      - GOREV_LANG=tr
-    command: daemon --detach
-```
-
-Start:
-
-```bash
-docker-compose up -d
-```
+No registry holds an image of Gorev. The `docker-compose.yml` at the root of a clone builds the image and starts the
+server in centralized mode: the [Docker Guide](../docker/README.md) shows the steps.
 
 #### Configuration (`.mcp.json`)
 
@@ -75,13 +56,17 @@ docker-compose up -d
       "args": ["-y", "@mehmetsenol/gorev-mcp-server", "mcp-proxy"],
       "env": {
         "GOREV_MCP_CONNECTION_MODE": "docker",
-        "GOREV_DOCKER_COMPOSE_FILE": "./docker-compose.yml",
+        "GOREV_DOCKER_COMPOSE_FILE": "/path/to/Gorev/docker-compose.yml",
         "GOREV_LANG": "tr"
       }
     }
   }
 }
 ```
+
+The docker mode of the proxy starts the compose file with the command `docker-compose`, then connects to the server
+on port 5082. Where Docker comes with the plugin `docker compose` only, start the container yourself as above and
+configure the proxy in remote mode (the next section), without `GOREV_API_HOST`: it then connects to `localhost`.
 
 ### 3. Remote Server
 
@@ -139,7 +124,7 @@ curl http://localhost:5082/api/health
 If not running, manually start:
 
 ```bash
-gorev daemon --detach --debug
+gorev daemon --detach
 ```
 
 ### Docker issues
