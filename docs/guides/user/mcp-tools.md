@@ -429,7 +429,7 @@ Seçilen şablonu kullanarak özelleştirilmiş bir görev oluşturur.
 | Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
 |-----------|-----|---------|----------|------------|
 | `template_id` | string | ✅ | Şablonun ID'si ya da takma adı. Yerleşik şablonlar `bug`, `feature`, `debt`, `research`, `bug2`, `spike`, `performance`, `security` ve `refactor` takma adlarıyla çağrılır | - |
-| `values` | object | ✅ | Şablonun zorunlu her alanı için bir değer. Alan adları `template_listele`'in gösterdiği adlardır ve her dilde aynıdır; `select` alanı seçeneklerinden birini alır. Zorunlu bir alan, yerleşik her şablonda `priority` olduğu gibi varsayılanı olsa da verilir; zorunlu olmayan bir alan verilmezse varsayılanı kullanılır | - |
+| `values` | object | ✅ | Şablonun zorunlu her alanı için bir değer. Alan adları `template_listele`'in gösterdiği adlardır ve her dilde aynıdır; `select` alanı seçeneklerinden birini alır. Zorunlu bir alan, yerleşik her şablonda `priority` olduğu gibi varsayılanı olsa da verilir; zorunlu olmayan bir alan verilmezse varsayılanı kullanılır, varsayılanı yoksa boş değer alır; böylece görevde yer tutucu kalmaz | - |
 
 Görev aktif projeye gider. Aktif proje yoksa çağrı başarısız olur.
 

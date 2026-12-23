@@ -291,7 +291,8 @@ task is left as it is.
 - `values` (required): Object with a value for every required field of the template. The names are the field
   names `template_listele` shows, which are the same in every language; a `select` field takes one of its options.
   A required field is given even when it has a default, as `priority` has in every built-in template; a field
-  that is not required takes its default when it is left out
+  that is not required takes its default when it is left out, and an empty value when it has none, so that the
+  task holds no placeholder
 
 The task goes to the active project. Without an active project the call fails.
 

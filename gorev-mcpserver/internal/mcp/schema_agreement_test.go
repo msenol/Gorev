@@ -386,6 +386,35 @@ func TestTemplatedenGorevOlusturGivesAnOptionalFieldItsDefault(t *testing.T) {
 	assert.Contains(t, answersError(t, create, nil), "priority")
 }
 
+// TestTemplatedenGorevOlusturLeavesNoPlaceholder pins that a task made from a
+// built-in template with its required fields alone holds no placeholder: every built-in
+// template names fields which are not required in its text, and they stayed in the task
+// as {{attachments}} and the like
+func TestTemplatedenGorevOlusturLeavesNoPlaceholder(t *testing.T) {
+	h := schemaEnvironment(t).Handlers
+
+	// The required fields of the bug template, and nothing more
+	created := answersText(t, h.TemplatedenGorevOlustur, map[string]interface{}{
+		constants.ParamTemplateID: "bug",
+		constants.ParamValues: map[string]interface{}{
+			"title":       "Login fails",
+			"description": "The login button does nothing",
+			"module":      "auth",
+			"environment": "production",
+			"steps":       "Open the login page and press the button",
+			"expected":    "The home page",
+			"actual":      "Nothing happens",
+			"priority":    constants.PriorityMedium,
+		},
+	})
+	id := extractTaskIDFromText(created)
+	require.NotEmpty(t, id, created)
+
+	detail := answersText(t, h.GorevDetay, map[string]interface{}{"id": id})
+	assert.NotContains(t, detail, "{{", "the task holds no placeholder:\n%s", detail)
+	assert.Contains(t, detail, "The login button does nothing", "the text of the template is there")
+}
+
 // TestGorevDuzenleRefusesAPriorityOutsideTheEnum pins that gorev_duzenle refuses a
 // priority the schema does not offer, the way gorev_guncelle does, and changes nothing
 func TestGorevDuzenleRefusesAPriorityOutsideTheEnum(t *testing.T) {

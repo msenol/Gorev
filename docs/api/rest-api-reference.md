@@ -295,7 +295,8 @@ Create a task from a template.
 - `template_id`: ID or alias of a template; `GET /api/v1/templates` lists them.
 - `values` (`degerler`): a value for every required field of the template, and one that its
   type takes: a select field takes one of its options and a date field a date as
-  `YYYY-MM-DD`. A field which is not required takes its default when it is left out. The
+  `YYYY-MM-DD`. A field which is not required takes its default when it is left out, and an
+  empty value when it has none, so that the task holds no placeholder. The
   fields `priority`, `due_date` and `tags` set the priority, the due date and the tags
   (comma separated) of the task.
 - `proje_id` (`project_id`): optional. The task goes to this project. Without it the task
