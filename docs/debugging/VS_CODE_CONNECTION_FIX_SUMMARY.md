@@ -1,5 +1,8 @@
 # VS Code MCP Connection Issue - Fixed
 
+> **A record of a fix made for v0.9.0.** The paths and the commands below are those of that day. The binary is
+> built today with `make build` in `gorev-mcpserver`.
+
 ## Problem
 
 The VS Code extension was timing out when trying to connect to the MCP server due to `fmt.Printf` statements in the code

@@ -1,5 +1,8 @@
 # Türkçe → İngilizce Alan İsimleri Refactoring
 
+> **Tamamlanmış bir işin kaydı.** Aşağıdaki komutlar planın v0.17.0 için yazdığı komutlar; v0.18.0 ikilisi hepsine
+> sahip değil.
+
 **Version:** v0.17.0
 **Date:** 2025-10-11
 **Status:** ✅ Completed

@@ -1,7 +1,7 @@
 # Gorev Project Root Makefile
 # Manages gorev-mcpserver (Go), gorev-vscode (TypeScript) and gorev-web (React) modules
 
-.PHONY: all build clean test run install lint fmt deps server-build server-test server-run extension-build extension-test web-deps web-lint help
+.PHONY: all build clean test run install lint fmt deps server-build server-test server-run extension-build extension-test web-deps web-lint docker-build help
 
 # Default target
 all: deps build test
@@ -29,6 +29,14 @@ help:
 	@echo "Web UI specific:"
 	@echo "  web-deps      - Install the Web UI dependencies (gorev-web)"
 	@echo "  web-lint      - Lint the Web UI (gorev-web)"
+	@echo ""
+	@echo "Docker:"
+	@echo "  docker-build  - Build the image of the server from the Dockerfile at the root"
+
+# The compose file names the Dockerfile and the tag of the image, which builds the Web UI
+# and the server; the target only builds it ahead of a docker compose up
+docker-build:
+	docker compose build
 
 # Combined targets
 build: server-build extension-build

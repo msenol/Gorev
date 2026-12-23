@@ -59,9 +59,3 @@ fmt:
 deps:
 	$(GO) mod download
 	$(GO) mod tidy
-
-docker-build:
-	docker build -t $(BINARY_NAME):$(VERSION) .
-
-docker-run:
-	docker run --rm -it $(BINARY_NAME):$(VERSION)

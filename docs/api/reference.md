@@ -298,14 +298,14 @@ the workspace of the current directory, and forwards the MCP messages to the dae
 
 ### Response Format
 
-Every tool answers with text in the `content` of the result:
+Every tool answers with text in the `content` of the result. `gorev_guncelle` with a priority, for example:
 
 ```json
 {
   "content": [
     {
       "type": "text",
-      "text": "✓ gorev updated: 550e8400-e29b-41d4-a716-446655440000"
+      "text": "✅ Task updated (ID: 550e8400-e29b-41d4-a716-446655440000)\nPriority: yuksek"
     }
   ]
 }
@@ -434,6 +434,10 @@ gorev version
 | `GOREV_DOCKER_COMPOSE_FILE`| `mcp-proxy` in docker mode              | `./docker-compose.yml` | a path to a compose file |
 | `GOREV_SERVER_PATH`         | `mcp-proxy` in local mode               | `gorev`   | the path to the `gorev` binary    |
 
+No variable names a log level or a data directory: `GOREV_DEBUG`, `GOREV_LOG_LEVEL` and `GOREV_DATA_DIR` are not
+read. Debug messages come from the `--debug` flag of `serve`, `mcp` and `mcp-proxy`, and the database from
+`GOREV_DB_PATH` or the lookup below.
+
 The database is looked for in this order, and the first one found is used: the file `GOREV_DB_PATH`
 names; `.gorev/gorev.db` in the current directory and in its parents up to three levels up;
 `~/.gorev/gorev.db`; `gorev.db` under `GOREV_ROOT` when it is set, then next to the binary and in a few
@@ -449,7 +453,7 @@ named, then docker when `docker-compose` and a compose file are there, then loca
 ### Flags and Environment
 
 A flag wins over the environment: `--mode` over `GOREV_MODE`, `--db-path` over `GOREV_DB_PATH` in
-centralized mode, `--lang` over `GOREV_LANG`. The port comes from `--api-port` and `--port` only.
+centralized mode, `--api-port` and `--port` over `GOREV_API_PORT`, `--lang` over `GOREV_LANG`.
 
 ## Internationalization
 

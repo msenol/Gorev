@@ -1,19 +1,36 @@
+# The binary embeds the Web UI, which is built here: it is not in the repository
+FROM node:22-alpine AS web-ui
+
+WORKDIR /src
+
+COPY gorev-web/package.json gorev-web/
+RUN cd gorev-web && npm install --no-audit --no-fund
+
+COPY gorev-web/ gorev-web/
+# vite writes the build to gorev-mcpserver/cmd/gorev/web/dist, where the binary embeds it
+RUN cd gorev-web && npm run build
+
+# The layout of the repository, which scripts/build-binary.sh expects: the script
+# builds the binary as it does for a release, with the version, the time and the
+# commit in it. The commit is given at the build; a build without it says unknown
 FROM golang:1.23-alpine AS builder
 
-WORKDIR /app
+# scripts/build-binary.sh is written for bash
+RUN apk add --no-cache bash
 
-# Install build dependencies
-RUN apk add --no-cache make git
+ARG GIT_COMMIT=unknown
+WORKDIR /src
 
-# Copy go mod files from gorev-mcpserver directory
-COPY gorev-mcpserver/go.mod gorev-mcpserver/go.sum ./
-RUN go mod download
+COPY gorev-mcpserver/go.mod gorev-mcpserver/go.sum gorev-mcpserver/
+RUN cd gorev-mcpserver && go mod download
 
-# Copy source code
-COPY gorev-mcpserver/ .
+COPY gorev-mcpserver/ gorev-mcpserver/
+COPY scripts/build-binary.sh scripts/
 
-# Build the binary (Web UI is pre-built and embedded)
-RUN CGO_ENABLED=0 go build -ldflags="-w -s" -o gorev ./cmd/gorev
+COPY --from=web-ui /src/gorev-mcpserver/cmd/gorev/web/dist ./gorev-mcpserver/cmd/gorev/web/dist
+
+RUN VERSION="v$(grep '^VERSION' gorev-mcpserver/Makefile | cut -d '=' -f 2 | tr -d ' \rv')" && \
+    GITHUB_SHA="$GIT_COMMIT" scripts/build-binary.sh "$VERSION" linux "$(go env GOARCH)" /usr/local/bin/gorev
 
 # Final stage
 FROM alpine:latest
@@ -25,7 +42,7 @@ RUN apk add --no-cache ca-certificates && adduser -D -g '' gorev
 RUN mkdir -p /workspace /data && chown -R gorev:gorev /workspace /data
 
 # Copy the binary from builder
-COPY --from=builder /app/gorev /usr/local/bin/gorev
+COPY --from=builder /usr/local/bin/gorev /usr/local/bin/gorev
 
 # Switch to non-root user
 USER gorev

@@ -1,8 +1,7 @@
 # Geliştirici Rehberi
 
-**Version:** v0.15.24
-**Last Updated:** 28 September 2025
-**Status:** Production Ready
+**Version:** v0.18.0
+**Last Updated:** 2026-12-23
 
 ---
 
@@ -16,15 +15,17 @@
 - [Contribution Süreci](#-contribution-süreci)
 - [Debugging & Troubleshooting](#-debugging--troubleshooting)
 - [Release Süreci](#-release-süreci)
+- [Yararlı Kaynaklar](#-yararlı-kaynaklar)
+- [Contributor Guidelines](#-contributor-guidelines)
 
 ## 🚀 Hızlı Başlangıç
 
 ### Ön Gereksinimler
 
-- **Go:** 1.23.2+ (required)
-- **Node.js:** 18+ (NPM package ve VS Code extension için)
-- **Git:** Latest version
-- **VS Code:** Önerilen IDE (isteğe bağlı)
+- **Go:** 1.23.2+ (`gorev-mcpserver/go.mod`; CI Go 1.23 kullanır)
+- **golangci-lint** v2 (`gorev-mcpserver/.golangci.yml` sürüm 2 içindir; CI v2.16.0 kullanır)
+- **Node.js:** 18+ (npm paketi ve VS Code eklentisi için)
+- **Make**, **Git** ve isteğe bağlı **VS Code**
 
 ### İlk Kurulum (5 Dakika)
 
@@ -33,27 +34,33 @@
 git clone https://github.com/msenol/Gorev.git
 cd Gorev
 
-# 2. Go dependencies
-cd gorev-mcpserver
-go mod download
-go mod tidy
+# 2. Bağımlılıklar (Go modülleri, gorev-vscode ve gorev-web)
+make deps
 
-# 3. İlk build
+# 3. Web UI ve sunucu derlemesi; make build önce gorev-web'i derler
+cd gorev-mcpserver
 make build
 
-# 4. Test çalıştır
+# 4. Sunucu testleri (Web UI önce derlenmiş olmalı)
 make test
 
-# 5. Development server başlat
+# 5. Geliştirme sunucusu
 ./gorev init
 ./gorev serve --debug
 ```
 
+`gorev init` çalışma dizininde `.gorev/gorev.db` oluşturur; `gorev init --global` genel veritabanını
+`~/.gorev/gorev.db` içine yazar. Go ikilisi, depoda olmayan Web UI derlemesini gömer (bkz.
+[Derleme Süreci](#build-process)); bu yüzden Go derlemesi ve testleri önce Web UI derlemesine ihtiyaç duyar.
+
 ### Hızlı Test
 
 ```bash
-# Terminal 2'de test
-echo '{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}' | ./gorev serve
+# Terminal 2'de: API sunucusu olmadan (5082 portunu kullanmaz) MCP stdio yanıtı; Ctrl+C ile durdurulur
+echo '{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}' | ./gorev serve --no-api
+
+# MCP araçlarını komut satırında listele
+./gorev mcp list
 ```
 
 ## 🛠️ Geliştirme Ortamı Kurulumu
@@ -61,61 +68,41 @@ echo '{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}' | ./gorev serve
 ### Go Environment Setup
 
 ```bash
-# Go version kontrolü
-go version  # Should be 1.23.2+
+go version  # 1.23.2+ olmalı (go.mod)
 
-# Environment variables
-export GOREV_ROOT=$(pwd)
-export GOREV_LANG=en  # Development için İngilizce öneriliyor
-export GOREV_DEBUG=true
-
-# bashrc/zshrc'ye ekle
-echo 'export GOREV_ROOT=/path/to/gorev' >> ~/.bashrc
-echo 'export GOREV_DEBUG=true' >> ~/.bashrc
+# İngilizce mesajlarla çalışmak için
+export GOREV_LANG=en
 ```
+
+Dil öncelik sırası: `--lang` bayrağı, `GOREV_LANG`, `LANG` değerinin ilk iki harfi, varsayılan `tr`. Sunucunun
+okuduğu ortam değişkenlerini, varsayılan değerleri ve okunmayan adlarıyla [REST API Referansı](../api/api-referans.md#ortam-değişkenleri)
+tablosu verir. Hata ayıklama bir ortam değişkeniyle değil `serve`, `mcp` ve `mcp-proxy` komutlarının `--debug`
+bayrağıyla açılır.
+
 
 ### Development Tools
 
-```bash
-# Essential tools
-go install golang.org/x/tools/cmd/goimports@latest
-go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
-go install github.com/air-verse/air@latest  # Hot reload
-
-# Testing tools
-go install github.com/onsi/ginkgo/v2/ginkgo@latest
-go install gotest.tools/gotestsum@latest
-```
+- Kökteki `npm ci` belge denetimlerini (`markdownlint`, `cspell`, `markdown-link-check`) kurar; kökteki
+  `make deps` ise Go modüllerini, `gorev-vscode` ve `gorev-web` bağımlılıklarını kurar.
 
 ### VS Code Setup
 
-Önerilen extensions:
+Eklenti geliştirmesi için `gorev-vscode` klasörünü VS Code'da açın ve F5 ile Extension Development Host'u
+başlatın; `npm run compile` derler, `npm run watch` izleyerek derler.
+
+Eklentinin bağlantı modu `gorev.connectionMode` ayarıyla seçilir: `auto` (varsayılan), `local`, `docker`,
+`remote`. Yerel geliştirmede `local` modu ve yerel `gorev` ikilisi kullanılır:
 
 ```json
 {
-  "recommendations": [
-    "golang.go",
-    "ms-vscode.vscode-json",
-    "redhat.vscode-yaml",
-    "ms-vscode.test-adapter-converter",
-    "davidanson.vscode-markdownlint"
-  ]
+  "gorev.connectionMode": "local",
+  "gorev.serverPath": "/path/to/Gorev/gorev-mcpserver/gorev"
 }
 ```
 
-VS Code settings (`.vscode/settings.json`):
-
-```json
-{
-  "go.useLanguageServer": true,
-  "go.lintTool": "golangci-lint",
-  "go.testFlags": ["-v", "-race"],
-  "go.coverOnSave": true,
-  "go.coverageDecorator": {
-    "type": "gutter"
-  }
-}
-```
+`local` modunda `gorev.serverPath` ikilinin yolunu verir; `docker` modunda `docker-compose` komutu, `gorev.serverPath`
+ile verilen ya da `./docker-compose.yml` dosyasını çalıştırır. Ayrıntılar için
+[VS Code Extension Guide](../../gorev-vscode/README.md) sayfasına bakın.
 
 ## 🏗️ Proje Mimarisi
 
@@ -123,231 +110,184 @@ VS Code settings (`.vscode/settings.json`):
 
 ```text
 gorev/
-├── gorev-mcpserver/           # Ana MCP server (Go)
-│   ├── cmd/gorev/             # CLI entry point
-│   ├── internal/              # Private packages
-│   │   ├── mcp/               # MCP protocol handlers
-│   │   ├── gorev/             # Business logic
-│   │   ├── veri/              # Data layer
-│   │   └── i18n/              # Internationalization
-│   ├── test/                  # Integration tests
-│   └── docs/                  # Server-specific docs
-├── gorev-npm/                 # NPM package wrapper
-├── gorev-vscode/              # VS Code extension
-├── docs/                      # Project documentation
-└── scripts/                   # Build & deployment scripts
+├── gorev-mcpserver/           # Go sunucusu (github.com/msenol/gorev)
+│   ├── cmd/gorev/             # CLI (cobra), daemon, gömülü Web UI ve migration'lar
+│   ├── internal/              # Uygulama paketleri (aşağıda)
+│   ├── test/                  # Entegrasyon testleri
+│   └── docs/                  # Sunucuya özel belgeler (mcp-araclari.md)
+├── gorev-npm/                 # npm paketi (@mehmetsenol/gorev-mcp-server)
+├── gorev-vscode/              # VS Code eklentisi (TypeScript, 66 komut)
+├── gorev-web/                 # Web UI kaynakları (React + Vite)
+├── docs/                      # Proje belgeleri
+├── scripts/                   # Derleme, belge ve yayın betikleri
+├── Dockerfile, docker-compose.yml   # Sunucunun Docker imajı ve merkezi kipte çalıştırılması
+├── .github/                   # İş akışları ve web-ui composite action
+└── website/                   # Tanıtım sitesi kaynakları
 ```
+
+`gorev-web` derlemesi (`npm run build`) çıktıyı `gorev-mcpserver/cmd/gorev/web/dist` altına yazar; Go ikilisi
+bu dizini `cmd/gorev/web_embed.go` içindeki `//go:embed web/dist` ile gömer. `gorev-npm` paketi kurulumda
+(`postinstall.js`) platformuna uygun ikiliyi GitHub sürümlerinden indirir.
 
 ### Kod Organizasyonu
 
-#### Internal Packages
+**`internal/` paketleri:**
 
-- **`cmd/gorev/`**: CLI commands (cobra)
-- **`internal/mcp/`**: MCP protocol implementation
-- **`internal/gorev/`**: Core business logic
-- **`internal/veri/`**: Database abstraction layer
-- **`internal/i18n/`**: Multi-language support
+- **`mcp/`**: MCP protokol katmanı, araç kaydı (27 araç) ve işleyiciler
+- **`gorev/`**: iş mantığı ve veri erişimi (SQLite), arama, dışa/içe aktarma, AI bağlamı, dosya izleyici
+- **`api/`**: `Fiber` REST API sunucusu, gömülü Web UI dosyaları ve MCP köprüsü
+- **`ai/`**: AI sağlayıcıları (`openrouter`, `anannas`), istemler ve yanıt temizleme
+- **`config/`**: sunucu yapılandırması (`local`/`centralized`, port, veritabanı yolu)
+- **`constants/`**: durum ve öncelik değerleri, limitler, parametre ve araç adları
+- **`daemon/`**: kilit dosyası, sağlık denetimi, istemci izleme
+- **`websocket/`**: gerçek zamanlı güncelleme yayını
+- **`i18n/`**: iki dil (TR/EN), `locales/` altındaki dört mesaj dosyası
+- **`veri/`**: gömülü SQL migration'ları (`migrations/`, 000001–000019)
+- **`testing/`**: test veritabanı kurulumu, fikstürler ve yardımcılar
 
-#### Key Design Patterns
-
-1. **Clean Architecture**: Domain logic isolated from external concerns
-2. **Dependency Injection**: Interfaces for testability
-3. **Repository Pattern**: Data access abstraction
-4. **Command Pattern**: CLI commands implementation
+**`cmd/gorev/`**: cobra komutları (`serve`, `init`, `mcp`, `mcp-proxy`, `daemon`, `daemon-status`,
+`daemon-stop`, `ide`, `template`, `seed-test-data`, `version`, `completion`, `help`) ve daemon/süreç yönetimi.
 
 ### Database Schema
 
-```sql
--- Core tables
-CREATE TABLE projeler (id, isim, tanim, olusturma_tarihi);
-CREATE TABLE gorevler (id, baslik, aciklama, durum, oncelik, parent_id, proje_id);
-CREATE TABLE baglantilar (id, kaynak_id, hedef_id, baglanti_tipi);
-CREATE TABLE etiketler (id, isim, renk);
-CREATE TABLE gorev_etiketleri (gorev_id, etiket_id);
+Şema `gorev-mcpserver/internal/veri/migrations/` altındaki migration'larla oluşturulur ve ikiliye gömülür.
+000011 migration'ı alan adlarını İngilizceye çevirmiştir; tablo adları ve alan değerleri Türkçedir. Ana tablolar:
 
--- Advanced features
-CREATE TABLE gorev_templateleri (id, isim, kategori, sema);
-CREATE TABLE ai_interactions (id, session_id, query, response);
-CREATE TABLE filter_profiles (id, isim, filters, kullanici_id);
+```sql
+projeler (id, name, definition, workspace_id, created_at, updated_at)
+gorevler (id, title, description, status, priority, project_id, parent_id, due_date,
+          estimated_hours, actual_hours, last_ai_interaction, workspace_id,
+          created_at, updated_at)
+baglantilar (id, source_id, target_id, connection_type, workspace_id)
+etiketler (id, name, workspace_id)
+gorev_etiketleri (task_id, tag_id)
+aktif_proje (id, project_id, workspace_id)
+gorev_templateleri (id, name, definition, default_title, description_template,
+                    fields, sample_values, category, active, alias,
+                    language_code, base_template_id, workspace_id, ...)
 ```
+
+Diğer tablolar: `ai_interactions`, `ai_context`, `ai_providers`, `ai_models`, `ai_operations`,
+`ai_prompt_templates`, `filter_profiles`, `search_history`, `task_file_paths`, `file_watcher_config`.
+Tam metin araması `gorevler_fts` FTS5 sanal tablosuyla (`task_id`, `title`, `description`, `tags`), hiyerarşi
+`gorev_hiyerarsi` görünümüyle yapılır. `status` değerleri `beklemede`, `devam_ediyor`, `tamamlandi`, `iptal`;
+`priority` değerleri `dusuk`, `orta`, `yuksek` şeklindedir.
 
 ## 📏 Kod Standartları
 
 ### Go Code Style
 
-**Temel Kurallar:**
-
-- Go standard formatting (`gofmt`)
-- Effective Go guidelines
-- Package-level documentation
-- Error wrapping with context
-
-**Naming Conventions:**
+- `gofmt` / `make fmt` (`go fmt ./...`); `golangci-lint` (kök `make lint`, `gorev-mcpserver/.golangci.yml`
+  sürüm 2).
+- Hata bağlamla sarılır: `fmt.Errorf("bağlam (id: %s): %w", id, err)`. Çağıranın hatası
+  `InvalidInputError` (REST API 400, MCP aracı mesajı), kayıt yokluğu `NotFoundError` ile döner
+  (`internal/gorev/errors.go`).
+- Alan adları İngilizce, alan değerleri ve alan (domain) adları Türkçedir:
 
 ```go
-// Domain terms: Turkish
+// internal/gorev/modeller.go
 type Gorev struct {
     ID       string
-    Baslik   string
-    Durum    string  // beklemede, devam_ediyor, tamamlandi
-    Oncelik  string  // dusuk, orta, yuksek
-}
-
-// Technical terms: English
-type DatabaseManager interface {
-    CreateConnection() error
-    ExecuteQuery(query string) (Result, error)
+    Title    string
+    Status   string // beklemede, devam_ediyor, tamamlandi, iptal
+    Priority string // dusuk, orta, yuksek
+    ProjeID  string
 }
 ```
 
-**Error Handling:**
-
-```go
-// Always wrap errors with context
-func (g *GorevManager) GetGorev(id string) (*Gorev, error) {
-    gorev, err := g.db.FindByID(id)
-    if err != nil {
-        return nil, fmt.Errorf("gorev bulunamadı (id: %s): %w", id, err)
-    }
-    return gorev, nil
-}
-
-// Use specific error types
-var (
-    ErrGorevNotFound = errors.New("görev bulunamadı")
-    ErrInvalidStatus = errors.New("geçersiz durum")
-)
-```
-
-**Testing Conventions:**
-
-```go
-func TestGorevManager_CreateGorev(t *testing.T) {
-    tests := []struct {
-        name    string
-        input   CreateGorevInput
-        want    *Gorev
-        wantErr bool
-    }{
-        {
-            name: "valid_gorev_creation",
-            input: CreateGorevInput{
-                Baslik: "Test görevi",
-                Durum:  "beklemede",
-            },
-            want: &Gorev{
-                Baslik: "Test görevi",
-                Durum:  "beklemede",
-            },
-            wantErr: false,
-        },
-    }
-
-    for _, tt := range tests {
-        t.Run(tt.name, func(t *testing.T) {
-            // Test implementation
-        })
-    }
-}
-```
+- Testler tablo tabanlıdır ve `testify` (`require`, `assert`) kullanır; `t.Run` ile alt testler çalıştırılır.
+  Test veritabanı yardımcıları `internal/testing` içindedir (`SetupTestDatabase`,
+  `SetupTestEnvironmentBasic`, `InTheLanguages`).
 
 ### I18n Guidelines
 
-```go
-// Good: Use i18n for user-facing messages
-return i18n.T("gorev.created", map[string]interface{}{
-    "title": gorev.Baslik,
-    "id":    gorev.ID,
-})
+- İstek için üretilen mesaj: `i18n.TWithLang(i18n.FromContext(ctx), "key", data)` (MCP işleyicisi `lang`
+  kullanır).
+- İstek dışındaki mesajlar (komut satırı, açılış, araç açıklamaları): `i18n.T("key", data)`.
+- Yeni anahtar `internal/i18n/locales/` altındaki dört dosyaya eklenir: `tr.json`, `en.json`, `tr_flat.json`,
+  `en_flat.json`.
 
-// Bad: Hardcoded Turkish
-return fmt.Sprintf("Görev oluşturuldu: %s", gorev.Baslik)
+```go
+// İstek içinde
+return i18n.TWithLang(i18n.FromContext(ctx), "error.projectNotFound", nil)
+
+// İstek dışında
+return i18n.T("cli.serve", nil)
 ```
 
 ## 🧪 Test Stratejisi
 
-### Test Kategorileri
-
-#### Unit Tests
+### Sunucu Testleri
 
 ```bash
-# Run unit tests
-make test
+cd gorev-mcpserver
 
-# With coverage
-make test-coverage
+# Tüm birim testleri (Web UI önce derlenmiş olmalı)
+make test                       # go test -v -cover ./...
 
-# Specific package
+# Tek paket
 go test ./internal/gorev -v
-```
 
-#### Integration Tests
-
-```bash
-# MCP server integration
+# Entegrasyon testleri (test/ paketi)
 go test ./test -v
 
-# Database integration
-go test ./internal/veri -v -tags integration
-```
+# Yarış dedektörü; süre sınırı gerekir. CI paketleri tek tek çalıştırır
+go test -race -p 1 -coverprofile=coverage.txt -covermode=atomic -timeout 60m ./...
 
-#### Performance Tests
+# Kapsam raporu (coverage.out ve coverage.html); kökten make server-coverage
+make test-coverage
 
-```bash
-# Benchmark tests
+# Benchmark (örneğin internal/gorev)
 go test ./internal/gorev -bench=. -benchmem
 ```
 
-### Test Structure
+- Go paketleri `gorev-mcpserver/internal/...`, `cmd/gorev` ve `test/` altında; ayrı bir `integration` build
+  etiketi yoktur.
+- `internal/veri` yalnızca gömülü migration'ları içerir.
+- Web UI derlemesi (`cmd/gorev/web/dist`) depoda olmadığından testlerden önce `make build` veya `make build-web`
+  gerekir; Go iş akışı (`.github/workflows/go-test.yml`) testlerden önce `.github/actions/web-ui` adımını çalıştırır.
 
-```go
-func TestGorevManager_Integration(t *testing.T) {
-    // Setup
-    db := setupTestDB(t)
-    defer cleanupTestDB(t, db)
+### VS Code Eklentisi Testleri
 
-    manager := gorev.NewGorevManager(db)
+```bash
+cd gorev-vscode
 
-    // Test scenarios
-    t.Run("create_and_retrieve", func(t *testing.T) {
-        // Implementation
-    })
+# Derleme, lint ve extension host içinde mocha (test/unit)
+npm test
 
-    t.Run("update_status", func(t *testing.T) {
-        // Implementation
-    })
-}
+# Playwright: mock sunucuya karşı API testleri
+npm run test:api
+
+# Playwright: gerçek sunucuya karşı (http://localhost:5082; API_URL ile değiştirilir)
+npm run test:e2e
 ```
 
-### Test Data Management
+`npm test` = `npm run compile && npm run lint && node ./test/runTest.js`; testler `@vscode/test-electron` ile
+indirilen VS Code içinde, `test/unit` altındaki mocha dosyalarında (`ui: tdd`, 20 saniye zaman aşımı) çalışır.
+Bir görüntü birimi gerekir; `vscode-extension.yml` iş akışı `xvfb-run -a npm test` çalıştırır. `playwright.config.ts`
+testleri `test/integration/playwright` altından çalıştırır; `test:e2e` çalışan bir Gorev sunucusu bekler.
 
-```go
-// Test helpers
-func CreateTestGorev(t *testing.T, db *sql.DB) *Gorev {
-    gorev := &Gorev{
-        ID:     generateTestID(),
-        Baslik: "Test Görev",
-        Durum:  "beklemede",
-    }
+### Test Verisi
 
-    err := db.CreateGorev(gorev)
-    require.NoError(t, err)
-
-    return gorev
-}
-
-// Cleanup
-func CleanupTestData(t *testing.T, db *sql.DB) {
-    _, err := db.Exec("DELETE FROM gorevler WHERE baslik LIKE 'Test%'")
-    require.NoError(t, err)
-}
+```bash
+# CLI ile örnek veri
+./gorev seed-test-data
+./gorev seed-test-data --lang=en
+./gorev seed-test-data --minimal
+./gorev seed-test-data --force
 ```
+
+Go testlerinde `internal/testing` paketi (`SetupTestDatabase`, `SetupTestEnvironmentWithConfig`,
+`SetupTestEnvironmentBasic`, `SeedExportShape`) ve `internal/testing/fixtures` kullanılır; bellek içi
+(`:memory:`) veya geçici dosya veritabanı seçilebilir.
 
 ### Coverage Targets
 
-- **Unit Tests:** >90%
-- **Integration Tests:** >80%
-- **Overall Coverage:** >85%
+- Sunucu: ifade kapsamı %70,7 (`CLAUDE.md`), hedef %80+; `make test-coverage` (`coverage.out`,
+  `coverage.html`) veya kökten `make server-coverage`; CI `coverage.txt` dosyasını yükler.
+- VS Code eklentisi: kapsam raporu yoktur; paket extension host içinde mocha ile çalışır ve toplayıcı bağlı
+  değildir.
+- Yeni kod testlerle gelir (`CLAUDE.md`).
 
 ## 🤝 Contribution Süreci
 
@@ -355,290 +295,260 @@ func CleanupTestData(t *testing.T, db *sql.DB) {
 
 #### Branch Strategy
 
-```bash
-# Feature development
-git checkout -b feature/new-mcp-tool
-git checkout -b fix/database-connection-issue
-git checkout -b docs/api-documentation
+Dal adları için önerilen kalıplar:
 
-# Naming convention
+```text
 feature/<description>
 fix/<bug-description>
 docs/<documentation-area>
 refactor/<area>
 test/<test-area>
+ci/<pipeline-area>
 ```
 
 #### Commit Messages
 
+Biçim: `<type>(<scope>): <subject>`. Tipler: `feat`, `fix`, `docs`, `test`, `refactor`, `style`, `chore`, `ci`.
+
 ```bash
-# Format: type(scope): description
 git commit -m "feat(mcp): add advanced search tool"
 git commit -m "fix(db): resolve connection pool leak"
 git commit -m "docs(api): add comprehensive API reference"
-git commit -m "test(gorev): increase coverage to 90%"
-
-# Types: feat, fix, docs, test, refactor, style, chore
+git commit -m "test(handlers): add edge case tests for bulk operations"
 ```
 
 ### Code Review Process
 
-#### Pull Request Template
+Her pull request'te ve `main`/`develop` dallarına her push'ta üç GitHub Actions iş akışı çalışır:
 
-```markdown
-## 📋 Description
-Brief description of changes
+- **`go-test.yml`**: Web UI derlemesi, `golangci-lint` v2.16.0, ardından Go testleri yarış dedektörüyle
+  (Test Stratejisi bölümündeki komut) ve `coverage.txt` yüklemesi.
+- **`docs-quality.yml`**: `npm run lint:md:check` (`.markdownlint.json`), `npm run docs:links`,
+  `npm run docs:spelling` (`cspell.json`), `./scripts/validate-docs.sh --versions --verbose`, gerekli belge
+  dosyaları denetimi ve `./scripts/validate-docs.sh --verbose`.
+- **`vscode-extension.yml`**: `gorev-vscode` içinde `npm ci` ve `xvfb-run -a npm test`.
 
-## 🔄 Type of Change
-- [ ] Bug fix
-- [ ] New feature
-- [ ] Documentation update
-- [ ] Refactoring
-- [ ] Test improvement
-
-## 🧪 Testing
-- [ ] Unit tests pass
-- [ ] Integration tests pass
-- [ ] Manual testing completed
-
-## 📚 Documentation
-- [ ] Code comments updated
-- [ ] API documentation updated
-- [ ] User documentation updated
-
-## ✅ Checklist
-- [ ] Code follows style guidelines
-- [ ] Self-review completed
-- [ ] Tests added/updated
-- [ ] No breaking changes
-```
-
-#### Review Criteria
-
-1. **Code Quality**
-   - Follows Go best practices
-   - Proper error handling
-   - Adequate test coverage
-   - Clear documentation
-
-2. **Functionality**
-   - Solves the intended problem
-   - No regressions introduced
-   - Edge cases handled
-
-3. **Performance**
-   - No unnecessary allocations
-   - Database queries optimized
-   - Memory leaks prevented
+İnceleme sırasında kod kalitesi, hata yönetimi, testler ve kapsam, geriye dönük uyum ve belge güncellemeleri
+aranır.
 
 ### Pre-commit Checks
 
-```bash
-# Install pre-commit hooks
-make install-hooks
+CLAUDE.md'deki sıra (kök dizinden):
 
-# Manual check
-make lint
-make test
-make fmt
-go vet ./...
+```bash
+make fmt                        # Go (go fmt) ve TypeScript (prettier; gorev-vscode)
+make deps                       # go.mod veya package.json değiştiyse
+make lint                       # golangci-lint, gorev-vscode eslint, gorev-web eslint
+(cd gorev-mcpserver && go vet ./...)
+make test                       # sunucu + eklenti testleri
 ```
+
+Kök `make pre-commit` hedefi `fmt lint test` çalıştırır. Belge değişikliklerinde kökte `npm ci` sonrası
+`npm run lint:md:check`, `npm run docs:spelling` ve `./scripts/validate-docs.sh --versions` çalıştırın.
 
 ## 🐛 Debugging & Troubleshooting
 
 ### Debug Mode
 
 ```bash
-# Enable debug logging
-export GOREV_DEBUG=true
-./gorev serve --debug --lang=en
+# Ayrıntılı günlükler stderr'e yazılır
+./gorev serve --debug
 
-# Log levels
-export GOREV_LOG_LEVEL=debug  # debug, info, warn, error
+# Aynı bayrak mcp ve mcp-proxy komutlarında da vardır
+./gorev mcp --debug
+./gorev mcp-proxy --debug
+
+# Dil seçimi
+./gorev serve --debug --lang=en
 ```
+
+`serve` bayrakları: `--debug`, `--api-port`, `--no-api`, `--mode local|centralized`, `--db-path`,
+`--lang`. `serve --debug` başlangıçta "Debug mode enabled", `Language: ...`, kullanılan veritabanı yolunu ve
+migration ayrıntılarını yazar.
 
 ### Common Issues
 
 #### Database Issues
 
 ```bash
-# Reset database
+# Sunucu durdurulduktan sonra veritabanını sıfırla
 rm .gorev/gorev.db
 ./gorev init
 
-# Check database integrity
+# Bütünlük denetimi
 sqlite3 .gorev/gorev.db "PRAGMA integrity_check;"
 
-# Enable SQL logging
-export GOREV_SQL_DEBUG=true
+# Genel veritabanı (~/.gorev/gorev.db)
+./gorev init --global
 ```
+
+Veritabanı seçim sırasını [Çok Çalışma Alanı Kılavuzu](../guides/features/multi-workspace.md#resolution-order)
+verir. Sunucu açıkken
+`-wal` ve `-shm` dosyaları silinmez.
 
 #### MCP Connection Issues
 
-```bash
-# Test MCP connection
-echo '{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}' | ./gorev serve
+MCP stdio yanıtını doğrulama komutu Hızlı Test bölümündedir.
 
-# Enable MCP debug
-export GOREV_MCP_DEBUG=true
+```bash
+# Araçları listele ve bir aracı çağır
+./gorev mcp list
+./gorev mcp call --help
 ```
+
+`serve` varsayılan olarak MCP'yi stdio üzerinden sunar ve aynı süreçte REST API ile Web UI'yi 5082 numaralı
+port üzerinde açar; port çakışmasında `--api-port` veya `--no-api` kullanılır. Daemon: `gorev daemon --detach`,
+`gorev daemon-status`, `gorev daemon-stop`; kilit dosyası `~/.gorev-daemon/.lock` altındadır. Ayrıntılı
+günlükler için `--debug` bayrağını kullanın.
 
 #### Performance Issues
 
 ```bash
-# Profile CPU usage
-go test -cpuprofile=cpu.prof -bench=.
+cd gorev-mcpserver
+
+# CPU profili
+go test -cpuprofile=cpu.prof -bench=. ./internal/gorev
 go tool pprof cpu.prof
 
-# Profile memory usage
-go test -memprofile=mem.prof -bench=.
+# Bellek profili
+go test -memprofile=mem.prof -bench=. ./internal/gorev
 go tool pprof mem.prof
-```
 
-### Debugging Tools
-
-```bash
-# Delve debugger
-go install github.com/go-delve/delve/cmd/dlv@latest
-dlv debug ./cmd/gorev
-
-# Race condition detection
-go test -race ./...
-
-# Memory leak detection
-go test -race -memprofile=mem.prof ./...
+# Yarış dedektörü (süre sınırı ile)
+go test -race -p 1 -timeout 60m ./...
 ```
 
 ## 🚀 Release Süreci
 
 ### Version Management
 
-```bash
-# Update version
-make version VERSION=0.15.25
+Sürümü elle artırılacak dosyalar, `scripts/validate-docs.sh --versions` denetiminin okuduğu dosyalardır:
+`gorev-mcpserver/Makefile` (`VERSION`; ikiliye `LDFLAGS` ile gömülür), `gorev-npm/package.json` (`version`),
+`server.json` (`version`
+ve `packages[0].version`) ve `CHANGELOG.md` (en yeni `## [vX.Y.Z] - tarih` bölümü;
+`scripts/release-notes.sh --latest-version`). Bu değerler aynı olmalıdır; ayrıca bir etiketin sürümü
+`CHANGELOG.md`'nin en yeni sürümüne eşit olmalıdır, yoksa `npm-publish.yml` yayın yapmadan durur.
 
-# This updates:
-# - gorev-mcpserver/Makefile
-# - gorev-npm/package.json
-# - gorev-vscode/package.json
-# - server.json
+```bash
+# Sürüm tutarlılığı (kök dizinden)
+./scripts/validate-docs.sh --versions --verbose
+
+# CHANGELOG'daki en yeni sürüm
+./scripts/release-notes.sh --latest-version
 ```
+
+`gorev-vscode/package.json` ve `gorev-web/package.json` de sürüm tutar, ancak `--versions` denetimi onları
+okumaz.
 
 ### Build Process
 
 ```bash
-# Local build
-make build-all
+# Yerel sunucu derlemesi (önce gorev-web derlenir, sonra ./gorev)
+cd gorev-mcpserver && make build
 
-# Cross-platform build
-make build-cross
+# Üç amd64 hedefi: linux-amd64, darwin-amd64, windows-amd64 -> dist/
+cd gorev-mcpserver && make build-all
 
-# Docker build
+# Kök kısayolu
+make release-build               # cd gorev-mcpserver && make build-all
+
+# Tek platform (Web UI önce derlenmiş olmalı)
+./scripts/build-binary.sh 0.18.0 linux amd64 dist/gorev-linux-amd64
+
+# Docker imajı (kökteki Dockerfile önce Web UI'yi, sonra sunucuyu derler)
 make docker-build
 ```
 
-### Testing Before Release
+Yayın iş akışları beş platformu (`linux-amd64`, `linux-arm64`, `darwin-amd64`, `darwin-arm64`,
+`windows-amd64`) `scripts/build-binary.sh` ile derler; `make build-all` yalnızca üç amd64 hedefini üretir.
+`make release-build` aynı üç hedefi derler.
+
+### Otomatik Yayın (Etiket)
+
+`v*` biçiminde bir etiket push edildiğinde iki iş akışı çalışır:
+
+- **`build-release.yml`**: Web UI'yi (`.github/actions/web-ui`: `gorev-web` içinde `npm install` ve
+  `npm run build`) ve beş platform ikilisini derler, runner başına bir ikiliye `version` komutunu çalıştırır
+  (`gorev-linux-amd64`, `gorev-darwin-arm64`, `gorev-windows-amd64.exe`) ve GitHub Release oluşturur:
+  ikililer, `sha256sum` ile `checksums.txt` ve `scripts/release-notes.sh` ile `CHANGELOG.md`'den okunan sürüm
+  notları (etiketin bölümü ve önceki sürümden sonraki tüm sürümler). Manuel çalıştırma yalnızca ikilileri
+  derler ve çıktı olarak saklar, hiçbir şey yayınlamaz.
+- **`npm-publish.yml`**: beş platform ikilisini `gorev-npm/binaries/` altına derler; paketi Ubuntu, Windows ve
+  macOS'ta Node 18, 20 ve 22 ile dener (`node index.js --version`, `node bin/gorev-mcp --help`,
+  `timeout 10 node index.js serve || true`); `scripts/validate-docs.sh --versions` ve etiketin en yeni
+  `CHANGELOG.md` sürümüyle uyumunu denetler; npm 11.5.1+ sürümünü doğrular. Etiket push'unda
+  `@mehmetsenol/gorev-mcp-server` paketini **trusted publishing** ile (OIDC, token sırrı yok) npm'e yayınlar
+  (sürüm npm'de zaten varsa atlar), ardından `server.json`'ı `mcp-publisher` ile doğrular ve
+  `io.github.msenol/gorev` kaydını MCP Registry'ye `--skip-existing` ile yayınlar. Manuel çalıştırma sürümü,
+  paketi ve `server.json` dosyasını doğrular, npm tarball'ını çıktı olarak saklar, hiçbir şey yayınlamaz. Etiket
+  push'unda başarılı yayından sonra `cleanup` işi `npm-binaries` çıktısını siler.
+
+### Elle Yapılan Adımlar
+
+- Sürümü Version Management bölümündeki dosyalarda artırın.
+- Pre-commit denetimlerini çalıştırın (yukarıdaki `make fmt`, `make lint`, `make test` ve belge denetimleri).
+  Etiket iş akışları tam Go test paketini çalıştırmaz; yayından önce testler geçmelidir.
+- Değişiklikleri `main` dalına gönderin, etiketi oluşturup push edin:
 
 ```bash
-# Full test suite
-make test-all
-
-# Integration test
-make test-integration
-
-# Performance test
-make test-performance
-
-# Security scan
-make security-scan
+git tag vX.Y.Z
+git push origin vX.Y.Z
 ```
 
-### Release Automation
-
-```bash
-# Use automated release script
-./.claude/commands/release.md
-
-# This handles:
-# - Version updates
-# - Binary builds
-# - NPM publishing
-# - GitHub release
-# - MCP Registry publishing
-# - Documentation updates
-```
-
-### Manual Release Steps
-
-```bash
-# 1. Update version
-make version VERSION=0.15.25
-
-# 2. Run tests
-make test-all
-
-# 3. Build binaries
-make build-cross
-
-# 4. Create GitHub release
-gh release create v0.15.25 --title "v0.15.25 - Feature Release"
-
-# 5. Publish NPM package
-cd gorev-npm
-npm publish
-
-# 6. Update documentation
-make docs-update
-```
+- Yayından sonra GitHub Release'i (beş ikili ve `checksums.txt`), npm paketini ve MCP Registry kaydını
+  doğrulayın.
+- VS Code eklentisi iş akışlarla değil elle yayınlanır: `cd gorev-vscode && npm run publish` (`vsce publish`);
+  `npm run package` veya kökten `make extension-package` VSIX paketini üretir.
 
 ## 📚 Yararlı Kaynaklar
 
 ### Internal Documentation
 
-- **[Architecture Guide](../architecture/technical-specification-v2.md)** - System design
-- **[API Reference](../api/api-referans.md)** - Complete API documentation
-- **[Testing Guide](testing-guide.md)** - Detailed testing strategies
-- **[Debugging Guide](debugging-guide.md)** - Troubleshooting help
+- [MCP Tools Reference](../api/MCP_TOOLS_REFERENCE.md)
+- [MCP Araçları (Türkçe)](../../gorev-mcpserver/docs/mcp-araclari.md)
+- [MCP Tools Kullanım Kılavuzu](../guides/user/mcp-tools.md)
+- [Kurulum Rehberi](../guides/getting-started/installation.md)
+- [Daemon Mimarisi](../architecture/daemon-architecture.md)
+- [API Referansı](../api/api-referans.md)
+- [Test Rehberi](testing-guide.md)
+- [Hata Ayıklama Rehberi](debugging-guide.md)
+- [Katkı Rehberi](../../CONTRIBUTING.md)
 
 ### External Resources
 
-- **[Go Documentation](https://golang.org/doc/)** - Official Go docs
-- **[MCP Specification](https://modelcontextprotocol.io/)** - MCP protocol details
-- **[SQLite Documentation](https://sqlite.org/docs.html)** - Database reference
-- **[Cobra Documentation](https://cobra.dev/)** - CLI framework
+- [Go Documentation](https://go.dev/doc/)
+- [MCP Specification](https://modelcontextprotocol.io/)
+- [SQLite Documentation](https://sqlite.org/docs.html)
+- [Cobra Documentation](https://cobra.dev/)
 
 ### Community
 
-- **[GitHub Issues](https://github.com/msenol/Gorev/issues)** - Bug reports and feature requests
-- **[GitHub Discussions](https://github.com/msenol/Gorev/discussions)** - Community discussions
-- **[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode)** - Extension reviews
+- [GitHub Issues](https://github.com/msenol/Gorev/issues)
+- [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode)
 
 ## 🎯 Contributor Guidelines
 
 ### Yeni Özellik Ekleme
 
-1. **Issue oluştur** veya mevcut issue'yu claim et
-2. **Design document** hazırla (büyük özellikler için)
-3. **Feature branch** oluştur
-4. **Implementation** yap
-5. **Tests** ekle
-6. **Documentation** güncelle
-7. **Pull request** oluştur
+1. Issue oluşturun veya mevcut issue'yu sahiplenin.
+2. Büyük özellikler için tasarım notu hazırlayın.
+3. Dal oluşturup uygulamayı yapın.
+4. Testleri ekleyin ve belgeleri güncelleyin.
+5. Pull request açın; CI denetimlerinin geçmesini bekleyin.
 
 ### Bug Fix Süreci
 
-1. **Reproduce** et
-2. **Test case** yaz (failing)
-3. **Fix** implement et
-4. **Test case** geçtiğini doğrula
-5. **Regression test** ekle
+1. Hatayı yeniden üretin.
+2. Başarısız bir test yazın.
+3. Düzeltmeyi uygulayın.
+4. Testin geçtiğini doğrulayın ve regresyon testini ekleyin.
 
 ### Documentation Contribution
 
-1. **Typo/error** düzeltmeleri: Direkt PR
-2. **Content update**: Issue oluştur -> discuss -> PR
-3. **New documentation**: Design doc -> approval -> implementation
+1. Yazım/bağlantı düzeltmeleri: doğrudan pull request.
+2. İçerik güncellemesi: issue, tartışma ve pull request.
+3. Yeni belge: tasarım notu, onay ve uygulama.
 
 ---
 
-> 🎉 **Welcome to Gorev development!** Sorularınız için GitHub Discussions'ı kullanabilir veya issue açabilirsiniz.
+> 🎉 **Welcome to Gorev development!** Sorularınız için GitHub Issues'ı kullanabilirsiniz.

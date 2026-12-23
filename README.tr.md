@@ -357,13 +357,6 @@ curl -fsSL https://raw.githubusercontent.com/msenol/Gorev/main/install.sh | bash
 curl -fsSL https://raw.githubusercontent.com/msenol/Gorev/main/install.sh | VERSION=v0.18.0 bash
 ```
 
-> **Not**: Kurulum sonrası eğer "unable to open database file" hatası alırsanız, GOREV_ROOT environment variable'ını ayarlayın:
->
-> ```bash
-> export GOREV_ROOT=/path/to/gorev-mcpserver  # Projenin bulunduğu dizin
-> echo 'export GOREV_ROOT=/path/to/gorev-mcpserver' >> ~/.bashrc  # Kalıcı yapmak için
-> ```
-
 ### Manuel Kurulum
 
 <details>
@@ -387,9 +380,6 @@ New-Item -ItemType Directory -Force -Path "C:\Program Files\gorev"
 Invoke-WebRequest -Uri "https://github.com/msenol/gorev/releases/latest/download/gorev-windows-amd64.exe" `
   -OutFile "C:\Program Files\gorev\gorev.exe"
 [Environment]::SetEnvironmentVariable("Path", $env:Path + ";C:\Program Files\gorev", [EnvironmentVariableTarget]::Machine)
-
-# GOREV_ROOT ayarla
-[Environment]::SetEnvironmentVariable("GOREV_ROOT", "$env:APPDATA\gorev", [EnvironmentVariableTarget]::User)
 
 # Test
 gorev version
@@ -427,11 +417,13 @@ gorev version
 <details>
 <summary><b>🐳 Docker</b></summary>
 
-Depodaki `docker-compose.yml` sunucuyu merkezi kipte çalıştırır: veri `/data` altında, API http://localhost:5082 adresinde.
+Hiçbir kayıt defterinde hazır imaj yoktur: depodaki `Dockerfile` imajı kaynaktan derler (Web UI ve sunucu). Depodaki
+`docker-compose.yml` sunucuyu merkezi kipte çalıştırır: veri `/data` altında, API http://localhost:5082 adresinde.
+İlk başlatma imajı derler.
 
 ```bash
-docker-compose up -d      # Sunucuyu başlat
-docker-compose down       # Durdur
+docker compose up -d      # Sunucuyu başlat
+docker compose down       # Durdur
 ```
 
 Ayrıntılar: [Docker Kılavuzu](docs/docker/README.md).
@@ -655,7 +647,8 @@ Detaylı dokümantasyon için [docs/](docs/) klasörüne bakın:
 
 ### Geliştirme
 
-- 🏗️ [Sistem Mimarisi](docs/architecture/architecture-v2.md) - Teknik detaylar
+- 🏗️ [Sistem Mimarisi](docs/architecture/architecture-v2.md) - bir tasarım; ikilinin yaptığını
+  [Daemon Mimarisi](docs/architecture/daemon-architecture.md) anlatır
 - 💻 [Katkı Kılavuzu](CONTRIBUTING.md) - Nasıl katkıda bulunulur
 - 🗺️ [Yol Haritası](ROADMAP.md) - Geliştirme planları
 - 📚 [Geliştirme Geçmişi](docs/development/TASKS.md) - Proje geçmişi
@@ -725,14 +718,14 @@ make deps
 # Sunucunun ve extension'ın testlerini çalıştır
 make test
 
-# Coverage raporu
-make test-coverage
+# Sunucunun coverage raporu
+make server-coverage
 
 # Lint kontrolü
 make lint
 
-# Build (tüm platformlar)
-make build-all
+# Sunucuyu her platform için derle
+make release-build
 
 # Docker image
 make docker-build

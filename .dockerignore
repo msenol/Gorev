@@ -1,0 +1,20 @@
+# The image builds the Web UI and the server from their sources and needs nothing else from
+# the repository: neither its history, nor the dependencies installed on a machine, nor a
+# database, nor a build of the Web UI or of the server made outside the image, nor the
+# tests of the server
+*
+!gorev-web/
+!gorev-mcpserver/cmd/
+!gorev-mcpserver/internal/
+!gorev-mcpserver/go.mod
+!gorev-mcpserver/go.sum
+!gorev-mcpserver/Makefile
+!scripts/build-binary.sh
+gorev-web/node_modules
+gorev-mcpserver/cmd/gorev/web/dist
+gorev-mcpserver/cmd/**/*_test.go
+gorev-mcpserver/internal/**/*_test.go
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/*.log

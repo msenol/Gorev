@@ -182,7 +182,7 @@ VS Code Settings (`Ctrl+,` → Extensions → Gorev):
 
 1. MCP server running? `./gorev serve --debug`
 2. Connection status in VS Code status bar
-3. Database has tasks? `./gorev gorev_listele`
+3. Database has tasks? `./gorev mcp call gorev_listele`
 4. pageSize configuration (should be 100)
 
 ### Issue: Some tasks missing

@@ -446,6 +446,10 @@ gorev version
 | `GOREV_DOCKER_COMPOSE_FILE` | `mcp-proxy`, docker kipinde             | `./docker-compose.yml` | compose dosyasının yolu |
 | `GOREV_SERVER_PATH`         | `mcp-proxy`, yerel kipte                | `gorev`    | `gorev` ikilisinin yolu            |
 
+Hiçbir değişken günlük düzeyini ya da veri dizinini adlandırmaz: `GOREV_DEBUG`, `GOREV_LOG_LEVEL` ve
+`GOREV_DATA_DIR` okunmaz. Hata ayıklama iletileri `serve`, `mcp` ve `mcp-proxy` komutlarının `--debug`
+bayrağından, veritabanı `GOREV_DB_PATH`'ten ya da aşağıdaki aramadan gelir.
+
 Veritabanı şu sırayla aranır, bulunan ilk dosya kullanılır: `GOREV_DB_PATH` ile adlandırılan dosya;
 geçerli dizindeki ve üç düzey yukarıya kadar olan üst dizinlerdeki `.gorev/gorev.db`; `~/.gorev/gorev.db`;
 `GOREV_ROOT` verilmişse onun altındaki `gorev.db`, sonra ikilinin yanındaki ve birkaç üst dizinindeki
@@ -462,7 +466,7 @@ docker'la, yoksa yerel ile dener.
 ### Bayraklar ve Ortam
 
 Bir bayrak ortamdan önce gelir: `--mode`, `GOREV_MODE`'dan; `--db-path`, merkezî kipte `GOREV_DB_PATH`'ten;
-`--lang`, `GOREV_LANG`'dan. Port yalnızca `--api-port` ve `--port` bayraklarından gelir.
+`--api-port` ve `--port`, `GOREV_API_PORT`'tan; `--lang`, `GOREV_LANG`'dan.
 
 ## Çok Dillilik
 

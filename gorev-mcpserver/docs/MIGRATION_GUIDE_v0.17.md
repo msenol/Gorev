@@ -130,15 +130,19 @@ sqlite3 ~/.gorev/gorev.db "PRAGMA table_info(gorevler);" | grep -E "(title|descr
 # List tasks (should work with new schema)
 gorev mcp list-tasks --all-projects
 
-# Create a test task from template
-gorev template-task bug \
+# Create a test task from template: a required field is given even when it has a default
+gorev mcp create-task --template=bug \
   --title "Test Migration" \
   --description "Testing v0.17.0 migration" \
-  --modul "test" \
-  --priority "orta"
+  --value module=test \
+  --value environment=production \
+  --value steps="1. Start the server" \
+  --value expected="It answers" \
+  --value actual="It answers" \
+  --priority orta
 
 # Verify task created
-gorev task-detail <task-id>
+gorev mcp task-detail <task-id>
 ```
 
 ---
@@ -316,7 +320,7 @@ ERROR: Migration 11 failed: SQL error
 
 ```bash
 # List your templates
-gorev template-list
+gorev template list
 
 # Edit custom template to use {{title}} instead of {{baslik}}
 sqlite3 ~/.gorev/gorev.db "UPDATE gorev_templateleri
@@ -404,14 +408,11 @@ curl -X POST http://localhost:5082/api/gorevler \
 
 ```bash
 # Test MCP tools still work
-gorev mcp list-tasks --project "your-project" --status "beklemede"
+gorev mcp list-tasks --status beklemede
 
-# Test template creation
-gorev mcp create-from-template bug \
-  --values '{"title":"Test Bug","description":"Testing","modul":"test","priority":"orta"}'
-
-# Test advanced search
-gorev mcp search --query "status:beklemede priority:yuksek"
+# Test template creation: the command of Step 4
+# Test search
+gorev mcp call gorev_search mode=advanced query="Test Bug"
 ```
 
 ---

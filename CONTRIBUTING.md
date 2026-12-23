@@ -43,7 +43,7 @@ go mod download
 # Build the project
 make build
 # or
-go build -o gorev cmd/gorev/main.go
+go build -o gorev ./cmd/gorev
 
 # Run tests
 make test

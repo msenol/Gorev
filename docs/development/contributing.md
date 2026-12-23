@@ -43,7 +43,7 @@ go mod download
 # Build the project
 make build
 # or
-go build -o gorev cmd/gorev/main.go
+go build -o gorev ./cmd/gorev
 
 # Run tests
 make test
@@ -316,9 +316,6 @@ tools = append(tools, Tool{
 ```bash
 # Enable debug logs
 ./gorev serve --debug
-
-# Or environment variable
-DEBUG=true ./gorev serve
 ```
 
 ### Logging
@@ -507,7 +504,7 @@ func TestXXX(t *testing.T) {
    ```bash
    make test
    make build
-   ./gorev serve --test
+   ./gorev serve --debug
    ```
 
 ### Scenario 2: Fixing a Bug
@@ -617,13 +614,9 @@ func TestXXX(t *testing.T) {
 4. **Test migration**:
 
    ```bash
-   # Test up migration
+   # The migrations run when the server opens the database
    make build
-   ./gorev serve --test
-
-   # Test down migration
-   ./gorev migrate down
-   ./gorev migrate up
+   ./gorev serve --debug
    ```
 
 5. **Update documentation and examples**
@@ -688,9 +681,9 @@ go test -race ./...
 ### Debugging MCP Communication
 
 ```bash
-# Test MCP tool directly
-echo '{"method":"tools/call","params":{"name":"gorev_listele","arguments":{}}}' | \
-  ./gorev serve --stdio
+# Test an MCP tool directly. The server answers on stdio and keeps running: stop it with Ctrl+C
+echo '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"gorev_listele","arguments":{}}}' | \
+  ./gorev serve --no-api
 
 # Monitor MCP traffic
 tail -f ~/.gorev/mcp-debug.log
@@ -706,7 +699,7 @@ cat tool-schema.json | jq '.'
 go install github.com/go-delve/delve/cmd/dlv@latest
 
 # Run with delve
-dlv debug cmd/gorev/main.go -- serve --debug
+dlv debug ./cmd/gorev -- serve --debug
 
 # Set breakpoints
 (dlv) break internal/mcp/handlers.go:123
@@ -731,7 +724,7 @@ git checkout -b feature/my-feature
 
 # 3. Make changes and test frequently
 make test
-./gorev serve --test
+./gorev serve --debug
 
 # 4. Format and lint
 make fmt

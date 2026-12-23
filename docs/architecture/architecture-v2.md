@@ -2,8 +2,15 @@
 
 **Version**: v0.14.0  
 **Last Updated**: September 12, 2025  
-**Status**: Production Ready  
+**Status**: Design (see the note below)  
 **Compliance**: Rule 15 & DRY Principles
+
+> **A design, not a description of the binary.** This document was written for v0.14.0 and presents targets as if
+> they were built. The binary of v0.18.0 has, for example, no `gorev health` command, reads none of `GOREV_ENV`,
+> `GOREV_DATABASE_URL` and `GOREV_LOG_LEVEL`, and keeps its data in SQLite. What the binary has is in the
+> [MCP Tools Reference](../api/MCP_TOOLS_REFERENCE.md), the
+> [Daemon Architecture](daemon-architecture.md) and the
+> [Installation Guide](../guides/getting-started/installation.md).
 
 ---
 

@@ -4,7 +4,14 @@
 **Project**: Gorev Task Management System  
 **Release**: v0.14.0  
 **Date**: September 12, 2025  
-**Status**: Production Ready  
+**Status**: Design (see the note below)
+
+> **A specification of a design, not a description of the binary.** It was written for v0.14.0. The binary of
+> v0.18.0 has, for example, no `gorev health` command, reads none of `GOREV_ENV`, `GOREV_DATABASE_URL`,
+> `GOREV_SECRET_KEY`, `GOREV_LOG_LEVEL`, `GOREV_METRICS_ENABLED` and `GOREV_SENTRY_DSN`, and keeps its data in
+> SQLite. What the binary has is in the [MCP Tools Reference](../api/MCP_TOOLS_REFERENCE.md), the
+> [Daemon Architecture](daemon-architecture.md) and the
+> [Installation Guide](../guides/getting-started/installation.md).
 
 ---
 

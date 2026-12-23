@@ -493,7 +493,8 @@ For detailed documentation, see the [docs/](docs/) folder:
 
 ### Development
 
-- 🏗️ [System Architecture](docs/architecture/architecture-v2.md) - Technical details
+- 🏗️ [System Architecture](docs/architecture/architecture-v2.md) - a design; the
+  [Daemon Architecture](docs/architecture/daemon-architecture.md) describes what the binary does
 - 💻 [Contributing Guide](CONTRIBUTING.md) - How to contribute
 - 🗺️ [Roadmap](ROADMAP.md) - Development roadmap and future plans
 - 📚 [Development History](docs/development/TASKS.md) - Complete project history
@@ -541,14 +542,14 @@ make deps
 # Run the tests of the server and the extension
 make test
 
-# Coverage report
-make test-coverage
+# Coverage report of the server
+make server-coverage
 
 # Lint check
 make lint
 
-# Build (all platforms)
-make build-all
+# Build the server for every platform
+make release-build
 
 # Docker image
 make docker-build

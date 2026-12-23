@@ -6,12 +6,13 @@
 # - VS Code extensions connect remotely
 #
 # Usage:
-#   docker-compose up -d          # Start server
-#   docker-compose logs -f        # View logs
-#   docker-compose down           # Stop server
-#   docker-compose down -v        # Stop and remove data
+#   docker compose up -d          # Start server
+#   docker compose logs -f        # View logs
+#   docker compose down           # Stop server
+#   docker compose down -v        # Stop and remove data
 #
-# Test with: ./scripts/test-e2e.sh
+# No registry holds the image: compose builds it from the Dockerfile at the root of
+# the repository the first time
 
 services:
   gorev:
@@ -21,7 +22,8 @@ services:
     image: gorev:latest
     container_name: gorev-server
     ports:
-      - "5082:5082"
+      # The host only: the REST API has no login. "5082:5082" publishes it on every interface
+      - "127.0.0.1:5082:5082"
     volumes:
       - gorev-data:/data
     environment:
@@ -41,7 +43,9 @@ services:
       --debug
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:5082/api/v1/health"]
+      # 127.0.0.1, not localhost: the server listens on IPv4 only, and in the image
+      # localhost resolves to ::1 first, which refuses the connection
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:5082/api/v1/health"]
       interval: 30s
       timeout: 10s
       retries: 3

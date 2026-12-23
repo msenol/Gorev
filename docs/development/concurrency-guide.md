@@ -327,13 +327,13 @@ echo "Testing concurrent MCP tool access..."
 
 # Function to call MCP tool
 call_mcp_tool() {
-    local task_id="task-$1"
-    ./gorev mcp call gorev_set_active "{\"task_id\": \"$task_id\"}" 2>&1
+    local task_id="$1"
+    ./gorev mcp call gorev_context action=set_active task_id="$task_id" 2>&1
 }
 
-# Launch concurrent calls
-for i in {1..20}; do
-    call_mcp_tool $i &
+# Launch concurrent calls, one per task ID the script is given
+for task_id in "$@"; do
+    call_mcp_tool "$task_id" &
 done
 
 # Wait for all background jobs

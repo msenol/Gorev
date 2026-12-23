@@ -842,19 +842,21 @@ func (c *Cache) Invalidate(key string) {
 
 ### Common Issues
 
-#### 1. "Daemon already running" but no process found
+#### 1. The lock file names a process which is gone
 
-**Cause:** Stale lock file (daemon crashed without cleanup)
+**Cause:** The daemon crashed, so its lock file stayed
 
 **Solution:**
 
 ```bash
-# Remove stale lock file
-rm ~/.gorev-daemon/.lock
+# The status says so
+gorev daemon-status
 
-# Restart daemon
+# Nothing has to be removed: the next start replaces the lock file
 gorev daemon --detach
 ```
+
+`gorev daemon-status` answers `NOT RUNNING` with `Reason: stale lock file found (PID … not running)`.
 
 #### 2. Port 5082 already in use
 
@@ -866,11 +868,8 @@ gorev daemon --detach
 # Find process using port 5082
 lsof -i :5082
 
-# Kill process (if it's not gorev daemon)
-kill -9 <PID>
-
-# Or use custom port
-gorev daemon --detach --api-port 8080
+# Or give the daemon another port
+gorev daemon --detach --port 8080
 ```
 
 #### 3. VS Code extension can't connect
@@ -883,11 +882,12 @@ gorev daemon --detach --api-port 8080
 # Check daemon status
 curl http://localhost:5082/api/health
 
-# Check lock file
+# Check lock file: the process, the port and the address of the daemon
 cat ~/.gorev-daemon/.lock
 
-# Restart daemon manually
-gorev daemon --detach --debug
+# Stop the daemon and start it again: the binary has no restart command
+gorev daemon-stop
+gorev daemon --detach
 ```
 
 #### 4. WebSocket disconnects frequently
@@ -896,13 +896,8 @@ gorev daemon --detach --debug
 
 **Solution:**
 
-```json
-// Increase timeout in VS Code settings
-{
-    "gorev.websocket.reconnectDelay": 10000,
-    "gorev.websocket.pingInterval": 30000
-}
-```
+The client of the extension connects again by itself five seconds after the connection closes, and sends a ping
+every thirty seconds; the extension has no setting for either. Check that the daemon is reachable (item 3).
 
 #### 5. High memory usage
 
@@ -911,25 +906,25 @@ gorev daemon --detach --debug
 **Solution:**
 
 ```bash
-# Restart daemon to clear caches
-gorev daemon restart
-
-# Or reduce connection pool size in config
+# Stop the daemon and start it again: the binary has no restart command
+gorev daemon-stop
+gorev daemon --detach
 ```
 
 ### Debug Logging
 
 ```bash
-# Enable debug logging
-export GOREV_LOG_LEVEL=debug
-gorev daemon --detach
+# A daemon started with --detach writes nothing: it has no log file and no debug flag.
+# Stop it and run it in the foreground, where it prints to the terminal
+gorev daemon-stop
+gorev daemon
 
-# View logs
-tail -f ~/.gorev-daemon/daemon.log
-
-# Or run in foreground for live output
+# The server and the proxy have a debug flag
 gorev serve --debug
+gorev mcp-proxy --debug
 ```
+
+No variable selects what is logged.
 
 ### Health Check Diagnostics
 

@@ -409,11 +409,10 @@ gorev daemon --detach
 
 Web UI automatically available at http://localhost:5082
 
-**Option 2: Docker** (Future):
+**Option 2: Docker**:
 
-```bash
-docker run -p 5082:5082 ghcr.io/msenol/gorev:latest
-```
+The `docker-compose.yml` at the root of a clone builds the image and starts the server in centralized mode, and the
+Web UI answers on port 5082. The [Docker Guide](../../docker/README.md) shows the steps.
 
 **Option 3: Standalone Binary**:
 Download from [GitHub Releases](https://github.com/msenol/gorev/releases), then:

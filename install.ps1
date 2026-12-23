@@ -1,21 +1,33 @@
 # Gorev Windows Installation Script
 # https://github.com/msenol/Gorev
+#
+# Downloads the binary of a release and installs it in INSTALL_DIR. The release
+# is the latest one, or the one VERSION names (v0.18.0). The binary embeds the
+# Web UI and the migrations, so it needs nothing else.
 
 $ErrorActionPreference = "Stop"
 
 # Variables
 $REPO = "msenol/Gorev"
-$VERSION = if ($env:VERSION) { $env:VERSION } else { "v0.15.4" }
 $INSTALL_DIR = if ($env:INSTALL_DIR) { $env:INSTALL_DIR } else { "$env:LOCALAPPDATA\Programs\gorev" }
-$DATA_DIR = if ($env:DATA_DIR) { $env:DATA_DIR } else { "$env:APPDATA\gorev" }
+
+# The release: the one VERSION names, or the latest one
+$VERSION = $env:VERSION
+if (!$VERSION) {
+    try {
+        $VERSION = (Invoke-RestMethod -Uri "https://api.github.com/repos/$REPO/releases/latest").tag_name
+    } catch {
+        Write-Host "The latest release of Gorev was not found. Name one, as `$env:VERSION=`"v0.18.0`"" -ForegroundColor Red
+        exit 1
+    }
+}
+$VERSION = "v" + $VERSION.TrimStart('v')
 
 Write-Host "Installing Gorev $VERSION..." -ForegroundColor Green
 Write-Host "Install directory: $INSTALL_DIR"
-Write-Host "Data directory: $DATA_DIR"
 
-# Create directories
+# Create directory
 New-Item -ItemType Directory -Force -Path $INSTALL_DIR | Out-Null
-New-Item -ItemType Directory -Force -Path $DATA_DIR | Out-Null
 
 # Download binary
 $BINARY_URL = "https://github.com/$REPO/releases/download/$VERSION/gorev-windows-amd64.exe"
@@ -23,56 +35,16 @@ $BINARY_PATH = "$INSTALL_DIR\gorev.exe"
 
 Write-Host "Downloading binary..." -ForegroundColor Yellow
 try {
-    Invoke-WebRequest -Uri $BINARY_URL -OutFile $BINARY_PATH
+    Invoke-WebRequest -Uri $BINARY_URL -OutFile $BINARY_PATH -UseBasicParsing
 } catch {
     Write-Host "Failed to download binary: $_" -ForegroundColor Red
     exit 1
 }
 
-# Download source for migrations
-$SOURCE_URL = "https://github.com/$REPO/archive/refs/tags/$VERSION.zip"
-$TEMP_DIR = New-TemporaryFile | ForEach-Object { Remove-Item $_; New-Item -ItemType Directory -Path $_ }
-
-Write-Host "Downloading data files..." -ForegroundColor Yellow
-try {
-    $SOURCE_ZIP = "$TEMP_DIR\source.zip"
-    Invoke-WebRequest -Uri $SOURCE_URL -OutFile $SOURCE_ZIP
-    
-    # Extract
-    Expand-Archive -Path $SOURCE_ZIP -DestinationPath $TEMP_DIR -Force
-    
-    # Find source directory
-    $VERSION_WITHOUT_V = $VERSION.TrimStart('v')
-    $SOURCE_DIR = "$TEMP_DIR\Gorev-$VERSION_WITHOUT_V"
-    
-    if (!(Test-Path $SOURCE_DIR)) {
-        $SOURCE_DIR = Get-ChildItem -Path $TEMP_DIR -Directory | Where-Object { $_.Name -like "Gorev-*" } | Select-Object -First 1
-    }
-    
-    # Copy migrations
-    Write-Host "Copying migration files..." -ForegroundColor Yellow
-    $MIGRATIONS_SOURCE = "$SOURCE_DIR\gorev-mcpserver\internal\veri\migrations"
-    $MIGRATIONS_DEST = "$DATA_DIR\internal\veri\migrations"
-    New-Item -ItemType Directory -Force -Path (Split-Path $MIGRATIONS_DEST -Parent) | Out-Null
-    Copy-Item -Path $MIGRATIONS_SOURCE -Destination $MIGRATIONS_DEST -Recurse -Force
-    
-} catch {
-    Write-Host "Failed to download or extract data files: $_" -ForegroundColor Red
-    exit 1
-} finally {
-    # Cleanup
-    Remove-Item -Path $TEMP_DIR -Recurse -Force -ErrorAction SilentlyContinue
-}
-
-# Create batch wrapper
-$WRAPPER_PATH = "$INSTALL_DIR\gorev.bat"
-$WRAPPER_CONTENT = @"
-@echo off
-set GOREV_ROOT=$DATA_DIR
-"$BINARY_PATH" %*
-"@
-
-Set-Content -Path $WRAPPER_PATH -Value $WRAPPER_CONTENT
+# The installer of an older version left a wrapper and set GOREV_ROOT: the binary
+# needs neither
+Remove-Item -Path "$INSTALL_DIR\gorev.bat" -Force -ErrorAction SilentlyContinue
+[Environment]::SetEnvironmentVariable("GOREV_ROOT", $null, "User")
 
 # Add to PATH if not already there
 $PATH = [Environment]::GetEnvironmentVariable("PATH", "User")
@@ -82,16 +54,9 @@ if ($PATH -notlike "*$INSTALL_DIR*") {
     $env:PATH = "$env:PATH;$INSTALL_DIR"
 }
 
-# Set GOREV_ROOT permanently
-[Environment]::SetEnvironmentVariable("GOREV_ROOT", $DATA_DIR, "User")
-$env:GOREV_ROOT = $DATA_DIR
-
 Write-Host "`nGorev installed successfully!" -ForegroundColor Green
 Write-Host ""
-Write-Host "Installed components:"
-Write-Host "  Binary: $BINARY_PATH"
-Write-Host "  Wrapper: $WRAPPER_PATH"
-Write-Host "  Data files: $DATA_DIR"
+Write-Host "Installed: $BINARY_PATH"
 Write-Host ""
 Write-Host "Run 'gorev version' to verify installation"
 Write-Host "Run 'gorev help' to see available commands"

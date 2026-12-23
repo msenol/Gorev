@@ -42,11 +42,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   server read the pages of the repository, and the checks of the documents read every Markdown file, while
   the two workflows ran only on a change under the folders they named. A third workflow compiles, lints and
   tests the VS Code extension, which no workflow did: its 732 tests ran only by hand
+- One `Dockerfile`, at the root of the repository, builds the image: it compiles the Web UI and the server, and the
+  binary comes from `scripts/build-binary.sh` as in a release, with the version of the Makefile and the time of the
+  build. The `docker-compose.yml` next to it runs the image, and `make docker-build` at the root builds it ahead of a
+  start. The Dockerfile of the server and the two files of the release set under `docker/` are gone: they set
+  `GOREV_DATA_DIR`, which the server never reads. No registry holds an image; it is built from a clone. The compose
+  file publishes the port on the host only, since the REST API has no login; `5082:5082` publishes it on every
+  interface
+- A Docker Guide takes the place of the Docker passages of the installation guide, of the MCP configuration and of the
+  guide of the Web UI: the steps, the settings of the compose file, the configuration of an assistant on the host, the
+  backup and the restore, each checked against a container built from the `Dockerfile`
+- The guide of the quick start, the guide of multiple workspaces, the guide of troubleshooting and the examples of the
+  quick start describe the binary of v0.18.0, with the answers it gives. They sent the user to commands which do not
+  exist, as `gorev project create`, `gorev task create` and `gorev export`, to flags it refuses, as
+  `gorev init --force` and `gorev serve --test`, and to variables it does not read
+- The guide of development, the guide of the migration to v0.17, the reference of the REST API, the guide of the MCP
+  configuration and seven pages of development and of use name the commands and the flags the binary has, in place of
+  `gorev migrate`, `gorev serve --stdio` and the tool `gorev_set_active`, and build the whole package in place of its
+  first file. The reference of the REST API said that the port comes from its flags only: `GOREV_API_PORT` sets it
+  when the flag is left out. Both readmes call the architecture v2 a design, and the Turkish readme no longer tells
+  the user to set `GOREV_ROOT` after an error which the variable does not cure
+- Six pages which show the commands of an older version or of a design on purpose say so at their top: the guide of
+  the migration from v0.15 to v0.16, the two documents of the architecture v2, a record of the refactor of the English
+  field names and two records of fixes of the extension
+- The guide of the quick start shows one block of configuration for every assistant. The table of the environment
+  variables is in the reference of the REST API, in both languages, with the names the server does not read; the order
+  in which the database is looked for is in the guide of multiple workspaces; the other pages link to them
 
 ### Fixed
 
-- The image and the compose file of the release set `GOREV_DATA_DIR`, which the server never reads; they set
-  `GOREV_ROOT`, which it does
+- The health check of the compose file asks `127.0.0.1`: the server listens on IPv4 only and, in the image,
+  `localhost` resolves to `::1` first, so the check failed while the server ran
+- The install scripts install the latest release, on Linux and macOS for ARM64 too. They installed v0.15.4, refused
+  ARM machines, and put a wrapper, a copy of the migration files and `GOREV_ROOT` around the binary, which needs
+  neither: it embeds the migrations
 - The examples of `gorev --help` sent the user to `gorev task quick`, and every template to `gorev task create`:
   neither command ever existed. Both name `gorev mcp create-task`, and its example in the help is complete, with a
   value for every field its template requires. The hint of a daemon which could not start told the user to run
@@ -60,6 +89,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the extension show the commands, their groups and the settings of the manifest with the texts of their language,
   and the guide of the template system shows the fields, the defaults and the options of the built-in templates, in
   both languages. The pages were false for two versions and nothing noticed
+- A test reads every page of the repository, in place of a list of nineteen: a command which a page shows in code is a
+  command of the binary, with its subcommands and its flags, and a tool named after `gorev mcp call` is one the server
+  registers. A page which shows the commands of an older version on purpose is named apart and has to say so at its
+  top
+
 
 ## [v0.18.0] - 2026-12-20
 

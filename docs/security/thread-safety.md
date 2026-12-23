@@ -210,9 +210,9 @@ func TestAIContextRaceCondition(t *testing.T) {
 Test under realistic concurrent load using MCP tools:
 
 ```bash
-# Multiple concurrent MCP clients
-for i in {1..10}; do
-    gorev mcp call gorev_set_active '{"task_id": "task-'$i'"}' &
+# Multiple concurrent MCP calls, one per task ID
+for task_id in "$@"; do
+    gorev mcp call gorev_context action=set_active task_id="$task_id" &
 done
 wait
 ```
