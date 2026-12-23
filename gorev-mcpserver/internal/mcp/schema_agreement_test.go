@@ -445,16 +445,7 @@ func TestTemplatedenGorevOlusturGivesAnOptionalFieldItsDefault(t *testing.T) {
 	h := schemaEnvironment(t).Handlers
 
 	// The bug template gives its tags the default "bug"
-	values := map[string]interface{}{
-		"title":       "Login fails",
-		"description": "The login button does nothing",
-		"module":      "auth",
-		"environment": "production",
-		"steps":       "Open the login page and press the button",
-		"expected":    "The home page",
-		"actual":      "Nothing happens",
-		"priority":    constants.PriorityHigh,
-	}
+	values := bugTaskValues(map[string]interface{}{"priority": constants.PriorityHigh})
 	create := func(map[string]interface{}) (*mcp.CallToolResult, error) {
 		return h.TemplatedenGorevOlustur(map[string]interface{}{
 			constants.ParamTemplateID: "bug",
@@ -481,23 +472,14 @@ func TestTemplatedenGorevOlusturLeavesNoPlaceholder(t *testing.T) {
 	// The required fields of the bug template, and nothing more
 	created := answersText(t, h.TemplatedenGorevOlustur, map[string]interface{}{
 		constants.ParamTemplateID: "bug",
-		constants.ParamValues: map[string]interface{}{
-			"title":       "Login fails",
-			"description": "The login button does nothing",
-			"module":      "auth",
-			"environment": "production",
-			"steps":       "Open the login page and press the button",
-			"expected":    "The home page",
-			"actual":      "Nothing happens",
-			"priority":    constants.PriorityMedium,
-		},
+		constants.ParamValues:     bugTaskValues(nil),
 	})
 	id := extractTaskIDFromText(created)
 	require.NotEmpty(t, id, created)
 
 	detail := answersText(t, h.GorevDetay, map[string]interface{}{"id": id})
 	assert.NotContains(t, detail, "{{", "the task holds no placeholder:\n%s", detail)
-	assert.Contains(t, detail, "The login button does nothing", "the text of the template is there")
+	assert.Contains(t, detail, "Clicking the button has no effect", "the text of the template is there")
 }
 
 // TestGorevDuzenleRefusesAPriorityOutsideTheEnum pins that gorev_duzenle refuses a

@@ -8,6 +8,7 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/msenol/gorev/internal/constants"
+	testinghelpers "github.com/msenol/gorev/internal/testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -85,39 +86,48 @@ func TestADescriptionWhichNamesAValueNamesTheWholeEnum(t *testing.T) {
 	env := SetupTestEnvironment(t)
 	t.Cleanup(func() { _ = env.DataManager.Kapat() })
 
-	s := server.NewMCPServer("test", "1.0.0")
-	NewToolRegistry(env.Handlers).RegisterAllTools(s)
+	// The descriptions follow the language of the process: each bundle is read
+	testinghelpers.InTheLanguages(t, checkTheDescriptions(env.Handlers))
+}
 
-	tools := registeredTools(t, s)
-	names := make([]string, 0, len(tools))
-	for name := range tools {
-		names = append(names, name)
-	}
-	slices.Sort(names)
+// checkTheDescriptions reads the description of every tool of the registry against the
+// enums of its schema: a description which names one value of an enum names every one
+func checkTheDescriptions(handlers *Handlers) func(t *testing.T) {
+	return func(t *testing.T) {
+		s := server.NewMCPServer("test", "1.0.0")
+		NewToolRegistry(handlers).RegisterAllTools(s)
 
-	for _, name := range names {
-		tool := tools[name]
-		properties := make([]string, 0, len(tool.InputSchema.Properties))
-		for property, schema := range tool.InputSchema.Properties {
-			if _, ok := schema.(map[string]interface{})["enum"]; ok {
-				properties = append(properties, property)
-			}
+		tools := registeredTools(t, s)
+		names := make([]string, 0, len(tools))
+		for name := range tools {
+			names = append(names, name)
 		}
-		slices.Sort(properties)
+		slices.Sort(names)
 
-		for _, property := range properties {
-			var named, leftOut []string
-			for _, value := range enumOfProperty(t, tool, property) {
-				word := regexp.MustCompile(`\b` + regexp.QuoteMeta(value) + `\b`)
-				if word.MatchString(tool.Description) {
-					named = append(named, value)
-				} else {
-					leftOut = append(leftOut, value)
+		for _, name := range names {
+			tool := tools[name]
+			properties := make([]string, 0, len(tool.InputSchema.Properties))
+			for property, schema := range tool.InputSchema.Properties {
+				if _, ok := schema.(map[string]interface{})["enum"]; ok {
+					properties = append(properties, property)
 				}
 			}
-			if len(named) > 0 && len(leftOut) > 0 {
-				t.Errorf("%s names %v of the values of %s in its description and leaves out %v: %q",
-					name, named, property, leftOut, tool.Description)
+			slices.Sort(properties)
+
+			for _, property := range properties {
+				var named, leftOut []string
+				for _, value := range enumOfProperty(t, tool, property) {
+					word := regexp.MustCompile(`\b` + regexp.QuoteMeta(value) + `\b`)
+					if word.MatchString(tool.Description) {
+						named = append(named, value)
+					} else {
+						leftOut = append(leftOut, value)
+					}
+				}
+				if len(named) > 0 && len(leftOut) > 0 {
+					t.Errorf("%s names %v of the values of %s in its description and leaves out %v: %q",
+						name, named, property, leftOut, tool.Description)
+				}
 			}
 		}
 	}

@@ -193,7 +193,7 @@ func TestTheStartedDaemonIsLookedForWhereItListens(t *testing.T) {
 	t.Cleanup(server.Close)
 	_, port, found := strings.Cut(listener.Addr().String(), "127.0.0.2:")
 	require.True(t, found)
-	t.Setenv("GOREV_API_HOST", "127.0.0.2")
+	t.Setenv(daemon.EnvAPIHost, "127.0.0.2")
 
 	require.NoError(t, waitForStartedDaemon(port))
 }

@@ -26,10 +26,7 @@ func nameAKeyFile(t *testing.T) {
 func aiKeyDatabase(t *testing.T) *VeriYonetici {
 	t.Helper()
 	nameAKeyFile(t)
-	vy, err := YeniVeriYonetici(filepath.Join(t.TempDir(), "gorev.db"), "file://../../internal/veri/migrations")
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
-	return vy
+	return openFileVeriYonetici(t)
 }
 
 // storedAIKey gives the key of the provider of a project as the database holds it

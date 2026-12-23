@@ -170,11 +170,7 @@ func HoldsTable(t testing.TB, dbPath, table string) bool {
 // its health check with status. It is closed when the test ends
 func DaemonStandingIn(t testing.TB, status int) *httptest.Server {
 	t.Helper()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(status)
-	}))
-	t.Cleanup(server.Close)
-	return server
+	return daemonStandingIn(t, status, "")
 }
 
 // DaemonStandingInAs starts a server that stands in for the daemon and answers
@@ -188,10 +184,18 @@ func DaemonStandingInAs(t testing.TB, pid int) *httptest.Server {
 }
 
 // DaemonStandingInWith starts a server that stands in for the daemon and answers
-// its health check with the body given. It is closed when the test ends
+// its health check, successfully, with the body given. It is closed when the test ends
 func DaemonStandingInWith(t testing.TB, body string) *httptest.Server {
 	t.Helper()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return daemonStandingIn(t, http.StatusOK, body)
+}
+
+// daemonStandingIn starts a server that stands in for the daemon and answers every
+// request with the status and the body given. It is closed when the test ends
+func daemonStandingIn(t testing.TB, status int, body string) *httptest.Server {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(status)
 		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(server.Close)

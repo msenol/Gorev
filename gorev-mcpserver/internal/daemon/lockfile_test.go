@@ -135,7 +135,7 @@ func TestTheLockFileNamesTheAddressOfTheServer(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			testinghelpers.UseTempHome(t)
-			t.Setenv("GOREV_API_HOST", test.host)
+			t.Setenv(EnvAPIHost, test.host)
 
 			require.NoError(t, CreateLockFile(4242, "5082", "v0.18.0"))
 			lock, err := ReadLockFile()
@@ -267,6 +267,8 @@ func TestTheLockFileIsSeenWholeOrNotAtAll(t *testing.T) {
 			if err == nil && info.Size() < int64(len(data)) {
 				parts.Add(1)
 			}
+			// The claim writes on the disk: the look leaves it the processor
+			time.Sleep(50 * time.Microsecond)
 		}
 	}()
 	err = CreateLockFile(os.Getpid(), "5082", whole.Version)

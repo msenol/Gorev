@@ -19,6 +19,7 @@ import (
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
 	"github.com/msenol/gorev/internal/mcp"
+	testinghelpers "github.com/msenol/gorev/internal/testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -125,26 +126,15 @@ func TestMCPBridgeDispatchesTheRegisteredTools(t *testing.T) {
 	}
 }
 
-// pendingTask creates a task which waits, from the bug template, in a project of its own
+// pendingTask stores a task which waits, in a project of its own
 func pendingTask(t *testing.T, isYonetici *gorev.IsYonetici) *gorev.Gorev {
 	t.Helper()
 	ctx := context.Background()
 	project, err := isYonetici.ProjeOlustur(ctx, "Watches", "The tasks of the tests of the watches")
 	require.NoError(t, err)
-	require.NoError(t, isYonetici.AktifProjeAyarla(ctx, project.ID))
-
-	task, err := isYonetici.TemplatedenGorevOlustur(ctx, "bug", map[string]string{
-		"title":       "A task whose path is watched",
-		"description": "Its path is added to the watches and removed from them",
-		"module":      "api",
-		"environment": "development",
-		"steps":       "Add the path, remove it, change the file",
-		"expected":    "The task waits",
-		"actual":      "The task started",
-		"priority":    constants.PriorityMedium,
-	})
+	task, err := testinghelpers.StoreTask(ctx, isYonetici, "A task whose path is watched",
+		"Its path is added to the watches and removed from them", constants.PriorityMedium, project.ID, "", nil)
 	require.NoError(t, err)
-	assert.Equal(t, constants.TaskStatusPending, task.Status)
 	return task
 }
 

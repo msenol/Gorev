@@ -3,11 +3,11 @@ package api
 import (
 	"context"
 	"net"
-	"net/http"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/msenol/gorev/internal/daemon"
 	testinghelpers "github.com/msenol/gorev/internal/testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -48,8 +48,9 @@ func TestTheServerIsReachedFromItsMachineOnlyUnlessToldOtherwise(t *testing.T) {
 				t.Skip("this system has no second loopback address")
 			}
 
-			t.Setenv("GOREV_API_HOST", test.host)
+			t.Setenv(daemon.EnvAPIHost, test.host)
 			port := testinghelpers.FreePort(t)
+			urlOf := func(addr string) string { return "http://" + net.JoinHostPort(addr, port) }
 			server := NewAPIServer(port, nil)
 			server.StartAsync()
 			t.Cleanup(func() {
@@ -58,42 +59,16 @@ func TestTheServerIsReachedFromItsMachineOnlyUnlessToldOtherwise(t *testing.T) {
 				require.NoError(t, server.Shutdown(ctx))
 			})
 
-			// The server answers on each of its addresses
+			// The server answers its health check on each of its addresses, where the
+			// daemon package looks for a daemon
 			for _, addr := range test.answers {
-				require.True(t, answers(addr, port, 5*time.Second), "the server does not answer on %s", addr)
+				require.NoError(t, daemon.WaitForDaemon(urlOf(addr), 5*time.Second), "the server does not answer on %s", addr)
 			}
 			// It is up: one request on each of the other addresses says whether it
 			// answers there
 			for _, addr := range test.refuses {
-				assert.False(t, reachable(addr, port), "the server answers on %s", addr)
+				assert.False(t, daemon.IsDaemonHealthy(urlOf(addr)), "the server answers on %s", addr)
 			}
 		})
 	}
-}
-
-// answers says whether the server answers its health check on an address and a
-// port. It asks until the server answers or the time is over
-func answers(addr, port string, wait time.Duration) bool {
-	for deadline := time.Now().Add(wait); ; {
-		if reachable(addr, port) {
-			return true
-		}
-		if !time.Now().Before(deadline) {
-			return false
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-}
-
-// reachable says whether one request to the health check of the server is
-// answered on an address and a port
-func reachable(addr, port string) bool {
-	url := "http://" + net.JoinHostPort(addr, port) + "/api/health"
-	client := &http.Client{Timeout: 2 * time.Second}
-	resp, err := client.Get(url)
-	if err != nil {
-		return false
-	}
-	_ = resp.Body.Close()
-	return true
 }
