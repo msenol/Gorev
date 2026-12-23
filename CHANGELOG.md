@@ -68,6 +68,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The guide of the quick start shows one block of configuration for every assistant. The table of the environment
   variables is in the reference of the REST API, in both languages, with the names the server does not read; the order
   in which the database is looked for is in the guide of multiple workspaces; the other pages link to them
+- The page of the system architecture describes v0.18.0. It described v0.11.1: the packages and the tree of an older
+  layout, the schema with the names of its columns before migration 11, a request which goes through a tool the server
+  does not register, and plans in place of what the code does. It is written again from the code: the components and
+  the way of a request through `gorev serve`, the daemon, the proxy, the REST API and the WebSocket, the layers and
+  the rule of a change of status, the storage and the migrations, the build, the configuration, the health endpoints,
+  the languages, the AI integration and the file watcher
+- The usage guide describes the daily use of v0.18.0 in Turkish. It was written for v0.11.1, with three statuses and
+  tasks named by a number. It knew three commands, `gorev serve`, `gorev version` and `gorev template`, and backed a
+  database up from `~/.gorev/data/`, which nothing reads: it had no word on the tools of an assistant, on the daemon,
+  on the Web UI or on the extension. Its answers are the ones the binary gives: the concepts and the nine templates,
+  the command line, the work with an assistant through the 27 tools, the Web UI and the extension, a sprint, a bug and
+  a day seen from the tasks, the export and the import, and the errors of every day
+- The contributor guide describes v0.18.0: the setup, the packages, the standards, and how to add an MCP tool, a REST
+  route, a command, a migration and a test, each naming the functions, the keys and the tests of the code. The root
+  and `docs/development/contributing.md` held two copies of one guide, written for an earlier layout of the code, with
+  examples through `veriYonetici.GorevOlustur` and the fields `gorev.Baslik` and `gorev.Aciklama`. The page under
+  `docs/development` keeps its address for the old links and points to the guide at the root, in place of the second
+  copy
+
+### Removed
+
+- `gorev-mcpserver/gorev-linux`, a binary of 24 MB which the repository tracked since v0.16.3. Nothing refers to it,
+  and the releases ship `gorev-linux-amd64` and `gorev-linux-arm64`. `.gitignore` ignores the binaries a cross build
+  leaves next to the module
 
 ### Fixed
 

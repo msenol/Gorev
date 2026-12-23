@@ -3,6 +3,7 @@
 /gorev.exe
 gorev-mcpserver/gorev
 gorev-mcpserver/gorev.exe
+gorev-mcpserver/gorev-*
 *.exe
 *.dll
 *.so
