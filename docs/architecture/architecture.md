@@ -68,7 +68,8 @@ Web arayüzünü ve MCP köprüsünü çalıştırır. `runDaemon` şunları yap
 1. `daemon.CreateLockFile` ile `~/.gorev-daemon/.lock` dosyasını dışlamalı olarak sahiplenir. Dosya sürecin
    PID'sini, portu, başlangıç zamanını, `daemon.APIURL` ile kurulan `daemon_url` ve `version` alanlarını
    tutar. Var olan kilit çalışan bir daemon'u adlandırıyorsa dosya olduğu gibi kalır ve daemon
-   `*daemon.RunningError` ile başlamadan çıkar.
+   `*daemon.RunningError` ile başlamadan çıkar. Dosya `atomicfile.CreateExclusive` ile yazılır: ya bütünüyle
+   ya da hiç görünmez, bu yüzden aynı anda başlayan bir daemon ya da `daemon-status` yarım dosya okumaz.
 2. `newAPIServer(port, nil)` ile çok çalışma alanlı sunucuyu kurar; legacy `IsYonetici` `nil`'dir. Gömülü
    Web arayüzü `ServeStaticFiles` ile bağlanır. Sunucu `daemon.APIAddress` ile `GOREV_API_HOST`'un
    adlandırdığı adreste dinler; değişken yoksa yalnız `127.0.0.1` üzerinde.

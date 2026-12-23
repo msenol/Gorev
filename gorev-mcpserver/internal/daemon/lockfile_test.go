@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -253,6 +255,66 @@ func TestUpdateLastAccessFails(t *testing.T) {
 			assert.True(t, errors.Is(testinghelpers.CauseOf(t, err, i18n.T("error.lockFileUpdateFailed")), os.ErrPermission), "%v", err)
 		}))
 	})
+}
+
+// TestTheLockFileIsSeenWholeOrNotAtAll pins that a process which looks at the lock
+// file while a daemon claims it finds all of it or none of it. The file was made
+// first and written after it, and a process looking in between, a daemon which
+// starts at the same moment or a daemon-status, found a file which was no lock
+// file. The version of the lock is made large here, to give the looking process
+// the time to catch a part of the file
+func TestTheLockFileIsSeenWholeOrNotAtAll(t *testing.T) {
+	testinghelpers.UseTempHome(t)
+	lockPath := GetLockFilePath()
+	require.NoError(t, os.MkdirAll(filepath.Dir(lockPath), 0755))
+	// The file system of the test can make a file appear whole: it has hard links
+	require.NoError(t, os.WriteFile(filepath.Join(filepath.Dir(lockPath), "one"), nil, 0644))
+	require.NoError(t, os.Link(filepath.Join(filepath.Dir(lockPath), "one"), filepath.Join(filepath.Dir(lockPath), "two")))
+
+	whole := LockFile{PID: os.Getpid(), Port: "5082", StartTime: time.Now(), DaemonURL: APIURL("5082"), Version: strings.Repeat("v", 32<<10<<10)}
+	data, err := json.MarshalIndent(whole, "", "  ")
+	require.NoError(t, err)
+
+	// Another process, looking at the file until the claim is over
+	var parts atomic.Int64
+	stop := make(chan struct{})
+	looked := make(chan struct{})
+	go func() {
+		defer close(looked)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			info, err := os.Stat(lockPath)
+			if err == nil && info.Size() < int64(len(data)) {
+				parts.Add(1)
+			}
+		}
+	}()
+	err = CreateLockFile(os.Getpid(), "5082", whole.Version)
+	close(stop)
+	<-looked
+
+	require.NoError(t, err)
+	assert.Zero(t, parts.Load(), "the looks which found a part of the lock file")
+
+	stored, err := os.ReadFile(lockPath)
+	require.NoError(t, err)
+	var read LockFile
+	require.NoError(t, json.Unmarshal(stored, &read))
+	assert.Equal(t, whole.Version, read.Version)
+	assert.Equal(t, whole.PID, read.PID)
+
+	// No temporary file is left next to the lock
+	entries, err := os.ReadDir(filepath.Dir(lockPath))
+	require.NoError(t, err)
+	var names []string
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+	assert.ElementsMatch(t, []string{"one", "two", ".lock"}, names)
 }
 
 // TestCreateLockFileLeavesTheLockOfADaemonWhichRuns pins that one daemon runs

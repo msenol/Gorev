@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/msenol/gorev/internal/atomicfile"
 	"github.com/msenol/gorev/internal/homedir"
 	"github.com/msenol/gorev/internal/i18n"
 )
@@ -90,29 +91,34 @@ func CreateLockFile(pid int, port, version string) error {
 }
 
 // claimLockFile puts data in the lock file unless the file there names a daemon
-// which runs. A file which is no lock file was written a moment ago by a daemon
-// which is still writing it, or names nothing: the first is given time to be
-// whole, the second gives way like the lock of a daemon which is gone
+// which runs. The file appears whole or not at all, so that no process reads a
+// part of it. A file which is no lock file was written a moment ago by a server
+// of an older version, which is still writing it, or names nothing: the first is
+// given time to be whole, the second gives way like the lock of a daemon which
+// is gone
 func claimLockFile(data []byte) error {
 	lockPath := GetLockFilePath()
 	deadline := time.Now().Add(lockWriteWait)
 	for gaveWay := 0; ; {
-		file, err := os.OpenFile(lockPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
+		err := atomicfile.CreateExclusive(lockPath, data, 0644)
 		if err == nil {
-			_, writeErr := file.Write(data)
-			closeErr := file.Close()
-			if writeErr != nil {
-				return writeErr
-			}
-			return closeErr
+			return nil
 		}
 		if !errors.Is(err, os.ErrExist) {
 			return err
 		}
 
 		info, statErr := os.Stat(lockPath)
-		if statErr != nil || !info.Mode().IsRegular() {
-			// Gone already, or no file to give way: the write says what is there
+		if statErr != nil {
+			// Gone already: the claim starts again, and stays exclusive. It gives
+			// up when the file has had the time to be written
+			if time.Now().After(deadline) {
+				return err
+			}
+			continue
+		}
+		if !info.Mode().IsRegular() {
+			// No file to give way: the write says what is there
 			return os.WriteFile(lockPath, data, 0644)
 		}
 
