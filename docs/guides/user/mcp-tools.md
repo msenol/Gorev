@@ -86,6 +86,10 @@ Değerleri dışında bir `status`, `sort` ya da `filter` reddedilir. Verilmezse
 en yeni önce gelir. Son tarih filtresi için `gorev_search` aracı `mode=advanced` ile çağrılır ve `filters` içinde `son_tarih`
 verilir.
 
+`status`, `filter` ya da `tag` ile seçilen bir alt görev üst görevinin altında, o da kendi üst görevinin
+altında, kök göreve kadar gösterilir; bu üst görevlerin kendileri seçilmemiş olsa da. Yalnız alt görevi için
+listelenen kök görevler, seçilen görevlerden sonra gelir.
+
 ### Örnek Kullanım
 
 **Tüm görevler:**

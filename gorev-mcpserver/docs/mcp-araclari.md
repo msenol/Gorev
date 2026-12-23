@@ -99,6 +99,10 @@ gösterilir. İlk satırda kaç kök görev olduğu yazar. Sayfalama kök görev
 birlikte gösterilir. Bir yanıt yaklaşık 20.000 karakterde kalır: sonraki görev sığmazsa, yanıt kaç görevin
 gösterilmediğini söyler.
 
+`status`, `filter` ya da `tag` ile seçilen bir alt görev üst görevinin altında, o da kendi üst görevinin
+altında, kök göreve kadar gösterilir; bu üst görevlerin kendileri seçilmemiş olsa da. Yalnız alt görevi için
+listelenen kök görevler, seçilen görevlerden sonra gelir.
+
 **Örnek:**
 
 ```json

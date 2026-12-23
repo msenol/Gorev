@@ -111,6 +111,10 @@ for and its full ID. The first line says how many root tasks there are. Paginati
 subtasks are shown with their parent. A response stays under about 20,000 characters: when the next task would
 go beyond, the answer says how many it left out.
 
+A subtask which `status`, `filter` or `tag` keeps is shown under its parent, and that under its own, up to a root
+task, even when those are not kept themselves. A root task which is listed only for its subtask comes after the
+tasks which are kept.
+
 **Example**:
 
 ```json
