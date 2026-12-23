@@ -271,7 +271,7 @@ func (wm *WorkspaceManager) UnregisterWorkspace(ctx context.Context, workspaceID
 		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.workspaceNotFound", map[string]interface{}{"ID": workspaceID}))
 	}
 
-	if err := workspace.close(); err != nil {
+	if err := workspace.close(ctx); err != nil {
 		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.workspaceCloseFailed", map[string]interface{}{"ID": workspaceID, "Error": err}))
 	}
 
@@ -304,7 +304,7 @@ func (wm *WorkspaceManager) Cleanup(maxAge time.Duration) error {
 	now := time.Now()
 	for id, ws := range wm.workspaces {
 		if now.Sub(ws.LastAccessed()) > maxAge {
-			_ = ws.close()
+			_ = ws.close(context.Background())
 			delete(wm.workspaces, id)
 		}
 	}
@@ -320,7 +320,7 @@ func (wm *WorkspaceManager) CloseAll() error {
 
 	var closeErrors []error
 	for id, ws := range wm.workspaces {
-		if err := ws.close(); err != nil {
+		if err := ws.close(context.Background()); err != nil {
 			closeErrors = append(closeErrors, errors.New(i18n.T("error.workspaceCloseFailed", map[string]interface{}{"ID": id, "Error": err})))
 		}
 	}

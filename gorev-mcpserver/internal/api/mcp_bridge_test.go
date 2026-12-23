@@ -267,6 +267,22 @@ func TestTheServerClosesItsOwnHandlersWithIt(t *testing.T) {
 	require.NoError(t, server.Shutdown(context.Background()))
 }
 
+// TestTheServerClosesTheWorkspacesWithIt pins that the server closes every workspace
+// it holds with it: the handlers of their tools and their databases. A server which
+// was shut down left the file watchers of its registered workspaces running
+func TestTheServerClosesTheWorkspacesWithIt(t *testing.T) {
+	server, _ := newInMemoryTestServer(t)
+	before := watchersRunning()
+
+	_, err := server.workspaceManager.RegisterWorkspace(context.Background(), t.TempDir(), "project")
+	require.NoError(t, err)
+	waitForWatchers(t, before+1)
+
+	require.NoError(t, server.Shutdown(context.Background()))
+	waitForWatchers(t, before)
+	assert.Empty(t, server.workspaceManager.ListWorkspaces(), "every workspace was closed")
+}
+
 // TestTheBridgeServesConcurrentRequestsForAWorkspace pins that the handlers of a
 // workspace, which every request for it shares, serve requests which come at the
 // same time. Under the race detector, it says whether they are safe to share

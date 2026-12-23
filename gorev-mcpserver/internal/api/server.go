@@ -245,14 +245,17 @@ func (s *APIServer) StartAsync() {
 	}()
 }
 
-// Shutdown gracefully stops the API server, then closes the handlers of the tools
-// it made for its own workspace. The registered workspaces close theirs when they
-// are unregistered
+// Shutdown gracefully stops the API server, then closes every workspace it holds,
+// with the handlers of its tools and its database. A workspace closes the same way
+// when it is unregistered while the server goes on
 func (s *APIServer) Shutdown(ctx context.Context) error {
 	log.Println("🔽 Shutting down API server...")
 	err := s.app.ShutdownWithContext(ctx)
+	err = errors.Join(err, s.workspaceManager.CloseAll())
 
-	// The once ran, or there was nothing to make: the field is read after its write
+	// The handlers of the server's own workspace, made for the requests of the
+	// bridge which name no registered workspace. The once ran, or there was
+	// nothing to make: the field is read after its write
 	s.globalHandlersOnce.Do(func() {})
 	if s.globalHandlers != nil {
 		err = errors.Join(err, s.globalHandlers.Close())

@@ -1,12 +1,14 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"sync"
 	"time"
 
 	"github.com/msenol/gorev/internal/gorev"
+	"github.com/msenol/gorev/internal/i18n"
 	"github.com/msenol/gorev/internal/mcp"
 	ws "github.com/msenol/gorev/internal/websocket"
 )
@@ -42,17 +44,19 @@ type WorkspaceContext struct {
 }
 
 // close releases what the workspace holds: its MCP handlers, then its database.
-// What could not be closed is named in the error, with its cause
-func (wc *WorkspaceContext) close() error {
+// What could not be closed is named in the error, in the language of the context,
+// and keeps its cause
+func (wc *WorkspaceContext) close(ctx context.Context) error {
+	lang := i18n.FromContext(ctx)
 	var errs []error
 	if wc.Handlers != nil {
 		if err := wc.Handlers.Close(); err != nil {
-			errs = append(errs, fmt.Errorf("failed to close MCP handlers: %w", err))
+			errs = append(errs, fmt.Errorf("%s: %w", i18n.TWithLang(lang, "error.handlersCloseFailed"), err))
 		}
 	}
 	if wc.VeriYonetici != nil {
 		if err := wc.VeriYonetici.Kapat(); err != nil {
-			errs = append(errs, fmt.Errorf("failed to close database: %w", err))
+			errs = append(errs, fmt.Errorf("%s: %w", i18n.TWithLang(lang, "error.dbCloseFailed"), err))
 		}
 	}
 	return errors.Join(errs...)

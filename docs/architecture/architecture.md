@@ -115,7 +115,8 @@ için mutlak yolun SHA-256 özetinin ilk 8 bayt kullanılır. Merkezî kipte tek
 Köprü `internal/api/mcp_bridge.go` içindedir. `handleMCPToolCall` isteğin çalışma alanı ID'sini
 `WorkspaceMiddleware`'in `locals` değerinden alır ve `WorkspaceManager`'dan `WorkspaceContext`'i çözer. Araç, o
 çalışma alanının `Handlers`'ı ile çalışır: `WorkspaceManager` her çalışma alanı için bir `mcp.YeniHandlers`
-kurar, dosya izleyicisi ve AI bağlamı onun içinde kalır, ve çalışma alanı kayıttan kalkarken onu kapatır.
+kurar, dosya izleyicisi ve AI bağlamı onun içinde kalır, ve çalışma alanı kayıttan kalkarken ya da sunucu
+kapanırken (`APIServer.Shutdown`, `CloseAll` üzerinden) onu veritabanıyla birlikte kapatır.
 Kayıtlı olmayan bir çalışma alanı için sunucu kendi `isYonetici`'si ile bir işleyici kurar (`globalMCPHandlers`:
 ilk istekte kurulur, sunucu kapanırken kapatılır). Yolun kalanı bir araç adıysa
 (`gorev_listele` gibi) doğrudan o işleyici çağrılır; `tools/call` ise gövdedeki `name` ve `arguments` ile

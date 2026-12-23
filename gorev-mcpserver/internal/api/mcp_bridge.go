@@ -36,31 +36,27 @@ func (s *APIServer) handleMCPToolCall(c *fiber.Ctx) error {
 		})
 	}
 
-	// Get workspace context from manager, with fallback to global
+	// The context of the workspace the tool runs on
 	ctx := s.getContextFromRequest(c)
 	wsCtx, err := s.workspaceManager.GetWorkspaceContext(ctx, workspaceID.(string))
-	var handlers *mcp.Handlers
-
 	if err != nil {
 		// The workspace is not registered: the tool runs on the workspace of the
-		// server itself, as the REST handlers do
+		// server itself, as the REST handlers do. The context is there for the
+		// events of the request, which name the workspace it asked for
 		slog.Debug("Workspace not found, the tool runs on the global workspace",
 			"workspace_id", workspaceID.(string), "tool", toolName)
-		handlers = s.globalMCPHandlers()
-
-		// Create minimal workspace context for event emission
 		wsCtx = &WorkspaceContext{
 			ID:           workspaceID.(string),
 			IsYonetici:   s.isYonetici,
+			Handlers:     s.globalMCPHandlers(),
 			EventEmitter: ws.NewHubEventEmitter(s.wsHub),
 		}
 	} else {
 		slog.Debug("MCP bridge tool call", "tool", toolName, "workspace_id", wsCtx.ID)
-
-		// The handlers of the workspace, one for its life: they hold its file watcher
-		// and its AI context
-		handlers = wsCtx.Handlers
 	}
+	// One set of handlers for the workspace, from its registration to its end: they
+	// hold its file watcher and its AI context
+	handlers := wsCtx.Handlers
 
 	// Parse request body as MCP tool parameters
 	var params map[string]interface{}
