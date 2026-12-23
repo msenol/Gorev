@@ -328,9 +328,16 @@ tutan tekil `Registry` (`registry.go`). `RegisterFromConfig` önce sağlayıcın
 `gorev_ai` aracı tek araçta sekiz eylem sunar: `configure`, `chat`, `suggest`, `analyze`, `decompose`, `search`,
 `estimate` ve `status`. Eylem `project_id` verilmişse onunla, yoksa etkin projeyle çalışır (`aiProjectID`).
 `configure` sağlayıcıyı çalışan süreçte kaydeder (sağlayıcı, anahtar ve ağ burada denetlenir), ardından
-yapılandırmayı `VeriYonetici.AISAProviderKaydet` ile `ai_providers` tablosuna yazar (`000014` göçü). Diğer
-eylemler süreçte kayıtlı bir yapılandırma yoksa `loadAIConfigIfNeeded` ile `AISAProviderGetir` üzerinden okur.
-`status` yalnızca veritabanı kaydına bakar, sağlayıcıyı çağırmaz ve anahtarı göstermez.
+yapılandırmayı `VeriYonetici.AISAProviderKaydet` ile `ai_providers` tablosuna yazar (`000014` göçü). Anahtar
+saklanmadan önce `internal/secret` ile mühürlenir (AES-256-GCM). Mühürleyen anahtar, `homedir.DaemonDir()`
+altındaki `ai.key` dosyasıdır; `GOREV_SECRET_KEY_FILE` başka bir dosya adlandırır. Dosya `secret.LoadOrCreate`
+ile yapılır: rastgele 32 bayt, `0600` kipinde ve `atomicfile.CreateExclusive` sayesinde ya bütünüyle ya da hiç
+görünmez. Böylece veritabanı tek başına kopyalandığında anahtar ele vermez. Eski bir sürümün açık yazdığı kayıt,
+`AISAProviderGetir` ile ilk okunduğunda mühürlenir (`sealClearAPIKey`). Diğer eylemler süreçte kayıtlı bir
+yapılandırma yoksa `loadAIConfigIfNeeded` ile `AISAProviderGetir` üzerinden okur ve anahtarı
+`AIProviderYap.OpenedAPIKey` ile açar; açılamayan anahtar dosyayı adlandırır ve sağlayıcının yeniden
+yapılandırılmasını ister. `status` yalnızca veritabanı kaydına bakar, sağlayıcıyı çağırmaz ve anahtarı göstermez;
+anahtar açılamıyorsa bunu söyleyen bir satır ekler.
 `search` her zaman yerel tam metin aramasını (`SearchEngine.Search`) çalıştırır ve modeli çağırmaz: projenin AI
 yapılandırması varsa her sonuca görevin kendi açıklamasının ilk 100 karakterini ekler, yoksa aynı aramayı başka bir
 başlıkla döndürür.

@@ -174,6 +174,7 @@ The server in the container reads these environment variables. The compose file 
 | `GOREV_DB_PATH` | `/data/gorev.db` | The database file |
 | `GOREV_API_PORT` | `5082` | The port of the API, the default of the flag `--api-port` |
 | `GOREV_WORKSPACE_ID` | `default` | The workspace of centralized mode, when the client names none |
+| `GOREV_SECRET_KEY_FILE` | `/data/ai.key` | The file which holds the key that seals the keys of the AI providers. The image puts it in the volume, so that the AI configurations keep working when the container is made again |
 
 No variable selects a log level: the flag `--debug` in the `command` of the compose file is the switch, and a
 container writes its logs to the output of `docker compose logs`. The variables the server reads are in the

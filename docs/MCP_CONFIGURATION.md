@@ -111,6 +111,7 @@ then finds at `GOREV_API_HOST=localhost`.
 | `GOREV_MCP_CONNECTION_MODE` | Connection mode: `auto`, `local`, `docker`, `remote` | `auto` | All |
 | `GOREV_API_HOST` | The address of the REST API: where `serve` and `daemon` listen, and where the proxy looks for a daemon on another machine | `127.0.0.1` | All |
 | `GOREV_API_PORT` | API server port: the default port of `serve` and `daemon`, and of every mode of the proxy | `5082` | All |
+| `GOREV_SECRET_KEY_FILE` | The file which holds the key that seals the keys of the AI providers before they are stored | `~/.gorev-daemon/ai.key` | All |
 | `GOREV_SERVER_PATH` | Path to gorev binary | `gorev` (from PATH) | local |
 | `GOREV_DOCKER_COMPOSE_FILE` | Path to docker-compose.yml | `./docker-compose.yml` | docker |
 | `GOREV_LANG` | UI language (`tr` or `en`) | `tr` | All |

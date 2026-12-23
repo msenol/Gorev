@@ -3516,8 +3516,14 @@ func (h *Handlers) loadAIConfigIfNeeded(ctx context.Context, projectID string) e
 		return nil
 	}
 
+	// The key comes back from the database with the key file of the user
+	apiKey, err := config.OpenedAPIKey()
+	if err != nil {
+		return fmt.Errorf("%s: %w", i18n.TWithLang(lang, "error.aiKeyOpenFailed", nil), err)
+	}
+
 	// Register in memory
-	if err := h.aiService.LoadConfigFromDB(projectID, config.Provider, config.APIKeyEncrypted); err != nil {
+	if err := h.aiService.LoadConfigFromDB(projectID, config.Provider, apiKey); err != nil {
 		return aiRegisterFailure(lang, err)
 	}
 
@@ -3614,7 +3620,9 @@ func (h *Handlers) GorevAIConfigure(params map[string]interface{}) (*mcp.CallToo
 // provider and the model it names. The configuration is read from the database
 // the way the next process reads it: the key is not shown, no provider is called,
 // and a project without a configuration is not an error. The lines of the answer
-// carry the same labels in every language, so that the VS Code extension reads them
+// carry the same labels in every language, so that the VS Code extension reads them.
+// A key which cannot be opened, without the key file of the user, adds a line which
+// says so
 func (h *Handlers) GorevAIStatus(params map[string]interface{}) (*mcp.CallToolResult, error) {
 	lang := h.extractLanguage()
 	ctx := aiContext(lang)
@@ -3637,6 +3645,9 @@ func (h *Handlers) GorevAIStatus(params map[string]interface{}) (*mcp.CallToolRe
 	fmt.Fprint(&response, aiMessage(lang, "aiStatusConfigured", nil))
 	fmt.Fprint(&response, aiMessage(lang, "aiStatusProvider", map[string]interface{}{"Provider": config.Provider}))
 	fmt.Fprint(&response, aiMessage(lang, "aiStatusModel", map[string]interface{}{"Model": config.Model}))
+	if _, err := config.OpenedAPIKey(); err != nil {
+		fmt.Fprint(&response, aiMessage(lang, "aiStatusKeyUnopenable", nil))
+	}
 	return mcp.NewToolResultText(response.String()), nil
 }
 

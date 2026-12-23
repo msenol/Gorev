@@ -61,5 +61,9 @@ VOLUME ["/data", "/workspace"]
 # publishes the port on the host only
 ENV GOREV_API_HOST=0.0.0.0
 
+# The key which seals the keys of the AI providers lives in the volume /data, so that
+# the AI configurations keep working when the container is made again
+ENV GOREV_SECRET_KEY_FILE=/data/ai.key
+
 # Run server in foreground (daemon mode not suitable for containers)
 CMD ["gorev", "serve", "--api-port", "5082"]

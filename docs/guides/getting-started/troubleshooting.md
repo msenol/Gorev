@@ -251,6 +251,10 @@ process that uses the database, then copy the whole `.gorev/` directory (includi
 `gorev.db-shm` if they exist). Do not copy only `gorev.db` while a server has it open: recent commits may be in the
 `-wal` file.
 
+The export holds no AI configuration. The keys of the AI providers are sealed in the database with the key file
+`~/.gorev-daemon/ai.key`: a raw copy of the database opens them only where that file is. Back it up with the
+database, or configure the providers again after a restore.
+
 ---
 
 ## 🌐 Web UI Issues
@@ -996,6 +1000,7 @@ Open an issue at https://github.com/msenol/gorev/issues with:
 | `No active project has been set yet.` | Task creation without an active project | `gorev mcp call aktif_proje action=set project_id=PROJECT_ID` |
 | `runtime error: invalid memory address or nil pointer dereference` | Daemon API request without/unknown `X-Workspace-Id` | Register the workspace; use the Web UI, extension or `mcp-proxy` |
 | `No workspaces registered. ...` | Server has no registered workspace (memory list empty) | Open in the extension, use `mcp-proxy`, or POST `/api/v1/workspaces/register` |
+| `the key of the AI provider cannot be opened on this machine: ...` | The key file of the user is not there: the database came from another machine or user, or `~/.gorev-daemon/ai.key` was removed | Call `gorev_ai` with `action=configure` again; keep `~/.gorev-daemon/ai.key` with the backups of the database |
 | `failed to get the daemon: ...` | `mcp-proxy` cannot start/reach daemon | Fix `GOREV_MCP_CONNECTION_MODE`, `GOREV_SERVER_PATH`, host/port; check `daemon-status` |
 | `database already exists: ...` | `gorev init` on a directory that has a database | Use the existing database or another `GOREV_DB_PATH`; do not delete a live file |
 | `failed to save export file: ...` / `Import failed: ...` | Bad path, format, mode, missing file | Pass a file `output_path`, `format` json/csv, `import_mode` merge; check the file exists |

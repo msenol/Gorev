@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/i18n"
+	"github.com/msenol/gorev/internal/secret"
 	_ "modernc.org/sqlite"
 )
 
@@ -2238,18 +2239,41 @@ func izlerVar(db *sql.DB, izler []string) bool {
 
 // AIProviderYap represents AI provider configuration for a project
 type AIProviderYap struct {
-	ID              string
-	ProjectID       string
-	Provider        string
-	APIKeyEncrypted string
-	Model           string
-	Temperature     float64
-	MaxTokens       int
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	ID        string
+	ProjectID string
+	Provider  string
+	// APIKey is the key of the provider as the database holds it: sealed with the
+	// key of the user, or in clear for a record which an older version wrote and
+	// could not be sealed since. OpenedAPIKey gives the key
+	APIKey      string
+	Model       string
+	Temperature float64
+	MaxTokens   int
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
-// AISAProviderKaydet saves AI provider configuration for a project
+// OpenedAPIKey gives the key of the provider as the tool which stored it was given.
+// A sealed key is opened with the key file of the user: without that file, on
+// another machine or for another user, the key is not given and the error names
+// the file. A key in clear is given as it is
+func (config *AIProviderYap) OpenedAPIKey() (string, error) {
+	if !secret.Sealed(config.APIKey) {
+		return config.APIKey, nil
+	}
+	sealing, err := secret.Load(secret.DefaultPath())
+	if err != nil {
+		return "", fmt.Errorf("open the key of the AI provider: %w", err)
+	}
+	plain, err := sealing.Open(config.APIKey)
+	if err != nil {
+		return "", fmt.Errorf("open the key of the AI provider: %w", err)
+	}
+	return plain, nil
+}
+
+// AISAProviderKaydet saves AI provider configuration for a project. The key is
+// sealed before it is stored: the database never holds it in clear
 func (vy *VeriYonetici) AISAProviderKaydet(ctx context.Context, projectID, provider, apiKey, model string, temperature float64, maxTokens int) error {
 	// Check if ai_providers table exists
 	var tableExists int
@@ -2259,6 +2283,12 @@ func (vy *VeriYonetici) AISAProviderKaydet(ctx context.Context, projectID, provi
 	}
 
 	now := time.Now()
+
+	// The database never holds the key in clear
+	sealed, err := sealAPIKey(apiKey)
+	if err != nil {
+		return err
+	}
 
 	// Use INSERT OR REPLACE to handle both new and existing configurations
 	// The unique constraint is on (project_id, workspace_id)
@@ -2273,12 +2303,26 @@ func (vy *VeriYonetici) AISAProviderKaydet(ctx context.Context, projectID, provi
 			max_tokens = excluded.max_tokens,
 			updated_at = excluded.updated_at
 	`
-	_, err = vy.db.Exec(query, uuid.New().String(), projectID, provider, apiKey, model, temperature, maxTokens, now, now)
+	_, err = vy.db.Exec(query, uuid.New().String(), projectID, provider, sealed, model, temperature, maxTokens, now, now)
 	if err != nil {
 		return fmt.Errorf("failed to save AI provider config: %w", err)
 	}
 
 	return nil
+}
+
+// sealAPIKey seals the key of a provider with the key which seals, which is made
+// when no file holds it yet
+func sealAPIKey(apiKey string) (string, error) {
+	sealing, err := secret.LoadOrCreate(secret.DefaultPath())
+	if err != nil {
+		return "", fmt.Errorf("seal the key of the AI provider: %w", err)
+	}
+	sealed, err := sealing.Seal(apiKey)
+	if err != nil {
+		return "", fmt.Errorf("seal the key of the AI provider: %w", err)
+	}
+	return sealed, nil
 }
 
 // AISAProviderGetir retrieves AI provider configuration for a project
@@ -2295,7 +2339,7 @@ func (vy *VeriYonetici) AISAProviderGetir(ctx context.Context, projectID string)
 		&config.ID,
 		&config.ProjectID,
 		&config.Provider,
-		&config.APIKeyEncrypted,
+		&config.APIKey,
 		&config.Model,
 		&config.Temperature,
 		&config.MaxTokens,
@@ -2309,7 +2353,28 @@ func (vy *VeriYonetici) AISAProviderGetir(ctx context.Context, projectID string)
 		return nil, fmt.Errorf("failed to get AI provider config: %w", err)
 	}
 
+	if !secret.Sealed(config.APIKey) {
+		// A record which an older version of the server wrote holds the key in clear
+		vy.sealClearAPIKey(ctx, &config)
+	}
+
 	return &config, nil
+}
+
+// sealClearAPIKey seals the key of a record which holds it in clear, so that the
+// database holds no key in clear once the record was read. The record keeps its
+// time of update: it was not changed by its user. A key which cannot be sealed is
+// given in clear all the same
+func (vy *VeriYonetici) sealClearAPIKey(ctx context.Context, config *AIProviderYap) {
+	sealed, err := sealAPIKey(config.APIKey)
+	if err == nil {
+		const query = "UPDATE ai_providers SET api_key_encrypted = ? WHERE id = ?"
+		if _, err = vy.db.ExecContext(ctx, query, sealed, config.ID); err == nil {
+			config.APIKey = sealed
+			return
+		}
+	}
+	log.Printf("The key of the AI provider of the project %s is held in clear and could not be sealed: %v", config.ProjectID, err)
 }
 
 // AISAConfigureKontrol checks if AI is configured for a project

@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/msenol/gorev/internal/homedir"
 	"github.com/msenol/gorev/internal/i18n"
 )
 
@@ -49,12 +50,7 @@ func (e *RunningError) Error() string {
 
 // GetLockFilePath returns the absolute path to the daemon lock file
 func GetLockFilePath() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		// Fallback to /tmp if home directory not available
-		return filepath.Join("/tmp", ".gorev-daemon", ".lock")
-	}
-	return filepath.Join(home, ".gorev-daemon", ".lock")
+	return filepath.Join(homedir.DaemonDir(), ".lock")
 }
 
 // lockWriteWait is how long a claim waits for a lock file which was written a

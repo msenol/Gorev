@@ -431,6 +431,7 @@ gorev version
 | `GOREV_MCP_CONNECTION_MODE`| `mcp-proxy`                             | `auto`    | `auto`, `local`, `docker`, `remote` |
 | `GOREV_API_HOST`           | `serve`, `daemon`, `mcp-proxy`          | `127.0.0.1` | an address of this machine, of a network, or a name |
 | `GOREV_API_PORT`           | `serve`, `daemon`, `mcp-proxy`          | `5082`    | a port                            |
+| `GOREV_SECRET_KEY_FILE`    | the server, when it stores or opens an AI key | `~/.gorev-daemon/ai.key` | a path to a key file    |
 | `GOREV_DOCKER_COMPOSE_FILE`| `mcp-proxy` in docker mode              | `./docker-compose.yml` | a path to a compose file |
 | `GOREV_SERVER_PATH`         | `mcp-proxy` in local mode               | `gorev`   | the path to the `gorev` binary    |
 
@@ -442,6 +443,11 @@ read. Debug messages come from the `--debug` flag of `serve`, `mcp` and `mcp-pro
 interface `127.0.0.1` when it is not set; `0.0.0.0` and `::` listen on every interface, IPv4 and IPv6. The API
 has no login. The lock file, `mcp-proxy` and `daemon-status` reach a daemon on this machine through the address
 the variable names, or through `localhost` when it is not set or names every interface.
+
+`GOREV_SECRET_KEY_FILE` names the file which holds the key that seals the keys of the AI
+providers before they are stored. The file is made when the first key is stored, and only
+its owner reads it. A stored key cannot be opened without it, on another machine or for
+another user: configure the provider again there.
 
 The database is looked for in this order, and the first one found is used: the file `GOREV_DB_PATH`
 names; `.gorev/gorev.db` in the current directory and in its parents up to three levels up;

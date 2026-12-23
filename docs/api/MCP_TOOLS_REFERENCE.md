@@ -1069,8 +1069,11 @@ it, is not imported while the others are, and `warnings` names the ones that wer
 
 - `configure` registers the provider in the running process, which checks the provider, the
   key and the network, then stores the provider, the key and the model for the project in
-  the database. The answer names the project, the provider and the model. A provider the
-  process cannot register answers with the error of the provider, and nothing is stored.
+  the database. The key is sealed before it is stored, with a key kept in
+  `~/.gorev-daemon/ai.key`, a file which only its owner reads: a database which is copied
+  alone gives no key away. The answer names the project, the provider and the model. A
+  provider the process cannot register answers with the error of the provider, and nothing is
+  stored; so does a key which cannot be sealed, with the cause.
 - `chat` sends the message to the provider and answers with the reply of the model.
 - `suggest` answers with the suggestions of the model for the project: a numbered list
   of titles with their descriptions, or that there are none.
@@ -1088,14 +1091,18 @@ it, is not imported while the others are, and `warnings` names the ones that wer
 - `status` answers whether the project has an AI configuration, and names its provider and
   its model. It reads the configuration from the database: it never shows the key, it calls
   no provider and it needs none registered in the process. A project without a
-  configuration is not an error: the answer says so.
+  configuration is not an error: the answer says so. A key which cannot be opened, as on a
+  machine the database was copied to, adds a line which says so.
 
 **Configuration**: `chat`, `suggest`, `analyze`, `decompose` and `estimate` need a
 configuration for the project. A process holds the configurations it registered itself,
-so each action loads the one of the database first. A project without one answers
+so each action loads the one of the database first, and opens its key with the key file of
+the user (`GOREV_SECRET_KEY_FILE` names another file). A project without one answers
 `AI is not configured for this project. Call gorev_ai with action=configure first.`
 A saved configuration the process cannot register answers with the error of the provider,
-and `search` goes on without it. A parameter an action needs and the request does not give
+and `search` goes on without it. A key which cannot be opened, without that file, is
+answered with the file and with the advice to configure the provider again, and `search`
+goes on without it too. A parameter an action needs and the request does not give
 is named in the answer. The answers follow the language of the process (`GOREV_LANG`,
 `--lang`).
 
@@ -1108,6 +1115,16 @@ Project: 3f2a9c1e-5b7d-4e6f-8a9b-0c1d2e3f4a5b
 Configured: yes
 Provider: openrouter
 Model: openai/gpt-4o-mini
+```
+
+A key which cannot be opened adds one line after `Model`:
+
+```text
+Project: 3f2a9c1e-5b7d-4e6f-8a9b-0c1d2e3f4a5b
+Configured: yes
+Provider: openrouter
+Model: openai/gpt-4o-mini
+Key: cannot be opened on this machine, configure the provider again with gorev_ai action=configure
 ```
 
 ```text
