@@ -2,8 +2,12 @@ package testing
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"io/fs"
+	"net/http"
+	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -125,6 +129,47 @@ func UseTempHome(t testing.TB) string {
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	return home
+}
+
+// Chdir changes the working directory to dir for the rest of the test and puts
+// the previous one back when the test ends
+func Chdir(t testing.TB, dir string) {
+	t.Helper()
+	origCwd, err := os.Getwd()
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, os.Chdir(origCwd)) })
+	require.NoError(t, os.Chdir(dir))
+}
+
+// HoldsTable says whether the database at dbPath holds a table
+func HoldsTable(t testing.TB, dbPath, table string) bool {
+	t.Helper()
+	db, err := sql.Open("sqlite", dbPath)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	var tables int
+	require.NoError(t, db.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?", table).Scan(&tables))
+	return tables > 0
+}
+
+// DaemonStandingIn starts a server that stands in for the daemon and answers
+// its health check with status. It is closed when the test ends
+func DaemonStandingIn(t testing.TB, status int) *httptest.Server {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(status)
+	}))
+	t.Cleanup(server.Close)
+	return server
+}
+
+// PortOfDaemonStandingIn is the port a server of DaemonStandingIn answers on
+func PortOfDaemonStandingIn(t testing.TB, server *httptest.Server) string {
+	t.Helper()
+	_, port, found := strings.Cut(server.URL, "http://127.0.0.1:")
+	require.True(t, found, server.URL)
+	return port
 }
 
 // InTheLanguages runs a check once per language of the bundles, with that

@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -15,25 +14,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
-
-// daemonStandingIn is a server that stands in for the daemon and answers its
-// health check with status
-func daemonStandingIn(t *testing.T, status int) *httptest.Server {
-	t.Helper()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(status)
-	}))
-	t.Cleanup(server.Close)
-	return server
-}
-
-// portOf is the port a server of the test answers on
-func portOf(t *testing.T, server *httptest.Server) string {
-	t.Helper()
-	_, port, found := strings.Cut(server.URL, "http://127.0.0.1:")
-	require.True(t, found, server.URL)
-	return port
-}
 
 // TestIsDaemonHealthy pins that a daemon is healthy when its health check
 // answers 200, and not when it answers anything else or nothing
@@ -54,9 +34,9 @@ func TestIsDaemonHealthy(t *testing.T) {
 	assert.Equal(t, []string{"/api/health"}, asked)
 	mu.Unlock()
 
-	assert.False(t, IsDaemonHealthy(daemonStandingIn(t, http.StatusServiceUnavailable).URL))
+	assert.False(t, IsDaemonHealthy(testinghelpers.DaemonStandingIn(t, http.StatusServiceUnavailable).URL))
 
-	closed := daemonStandingIn(t, http.StatusOK)
+	closed := testinghelpers.DaemonStandingIn(t, http.StatusOK)
 	closed.Close()
 	assert.False(t, IsDaemonHealthy(closed.URL))
 }
@@ -64,7 +44,7 @@ func TestIsDaemonHealthy(t *testing.T) {
 // TestWaitForDaemon pins that the wait ends at a healthy daemon, and that it
 // keeps asking one that is not ready yet
 func TestWaitForDaemon(t *testing.T) {
-	require.NoError(t, WaitForDaemon(daemonStandingIn(t, http.StatusOK).URL, time.Second))
+	require.NoError(t, WaitForDaemon(testinghelpers.DaemonStandingIn(t, http.StatusOK).URL, time.Second))
 
 	// Sick at the first check, healthy at the next one
 	var mu sync.Mutex
@@ -92,7 +72,7 @@ func TestWaitForDaemon(t *testing.T) {
 // all is waited for: a timeout of zero ends the wait at once
 func TestWaitForDaemonTimesOut(t *testing.T) {
 	testinghelpers.InTheLanguages(t, func(t *testing.T) {
-		server := daemonStandingIn(t, http.StatusServiceUnavailable)
+		server := testinghelpers.DaemonStandingIn(t, http.StatusServiceUnavailable)
 
 		err := WaitForDaemon(server.URL, 0)
 
@@ -102,7 +82,8 @@ func TestWaitForDaemonTimesOut(t *testing.T) {
 
 // TestGetDaemonInfo pins what GetDaemonInfo answers in the language of the
 // process: the daemon that runs, and why none does. A lock file of a daemon
-// that does not run is removed on the way, and a failure to do so is named too
+// that does not run is removed on the way, and a failure to do so is named too.
+// A daemon which is still starting keeps its lock file
 func TestGetDaemonInfo(t *testing.T) {
 	require.False(t, IsProcessRunning(noPID), "the PID of a stale lock file is not running")
 
@@ -148,8 +129,8 @@ func TestGetDaemonInfo(t *testing.T) {
 		t.Run("healthy daemon", func(t *testing.T) {
 			testinghelpers.UseTempHome(t)
 			// The test process stands in for the process of the daemon
-			server := daemonStandingIn(t, http.StatusOK)
-			written := writeLockFile(t, os.Getpid(), portOf(t, server))
+			server := testinghelpers.DaemonStandingIn(t, http.StatusOK)
+			written := writeLockFile(t, os.Getpid(), testinghelpers.PortOfDaemonStandingIn(t, server))
 
 			lock, err := GetDaemonInfo()
 
@@ -157,11 +138,30 @@ func TestGetDaemonInfo(t *testing.T) {
 			assert.Equal(t, written, lock)
 		})
 
+		t.Run("daemon still starting", func(t *testing.T) {
+			testinghelpers.UseTempHome(t)
+			// The process runs and the lock file was written a moment ago: nothing
+			// answers yet, and the daemon is given the time to
+			closed := testinghelpers.DaemonStandingIn(t, http.StatusOK)
+			closed.Close()
+			starting := writeLockFile(t, os.Getpid(), testinghelpers.PortOfDaemonStandingIn(t, closed))
+
+			lock, err := GetDaemonInfo()
+
+			require.NoError(t, err)
+			assert.Equal(t, starting, lock)
+			// Its lock file stays
+			remaining, err := ReadLockFile()
+			require.NoError(t, err)
+			assert.Equal(t, starting, remaining)
+		})
+
 		t.Run("unhealthy daemon", func(t *testing.T) {
 			testinghelpers.UseTempHome(t)
-			// The process runs, the daemon fails its health check
-			server := daemonStandingIn(t, http.StatusServiceUnavailable)
-			sick := writeLockFile(t, os.Getpid(), portOf(t, server))
+			// The process runs, the daemon had the time to answer and fails its health check
+			server := testinghelpers.DaemonStandingIn(t, http.StatusServiceUnavailable)
+			sick := writeLockFile(t, os.Getpid(), testinghelpers.PortOfDaemonStandingIn(t, server))
+			ageLockFile(t)
 
 			lock, err := GetDaemonInfo()
 
@@ -174,8 +174,9 @@ func TestGetDaemonInfo(t *testing.T) {
 
 		t.Run("unhealthy daemon whose lock file cannot be removed", asOwner(func(t *testing.T) {
 			testinghelpers.UseTempHome(t)
-			server := daemonStandingIn(t, http.StatusServiceUnavailable)
-			sick := writeLockFile(t, os.Getpid(), portOf(t, server))
+			server := testinghelpers.DaemonStandingIn(t, http.StatusServiceUnavailable)
+			sick := writeLockFile(t, os.Getpid(), testinghelpers.PortOfDaemonStandingIn(t, server))
+			ageLockFile(t)
 			refuseLockDirectory(t)
 
 			lock, err := GetDaemonInfo()

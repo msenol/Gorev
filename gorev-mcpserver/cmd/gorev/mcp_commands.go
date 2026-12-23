@@ -263,7 +263,7 @@ func callTool(toolName string, params map[string]interface{}) (*mcpgo.CallToolRe
 		fmt.Fprintf(os.Stderr, "Debug: Calling tool %s with params: %v\n", toolName, params)
 	}
 
-	veriYonetici, _, err := openVeriYonetici(dbPath)
+	veriYonetici, err := openVeriYonetici(dbPath)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", i18n.T("error.dataManagerCreate"), err)
 	}

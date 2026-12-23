@@ -114,12 +114,11 @@ Using database: /path/to/app-a/.gorev/gorev.db
 the client when it is not empty; otherwise it hashes the `path` as in local mode; if only a `name` is given, the
 name itself becomes the workspace ID.
 
-The daemon in v0.18.0 only runs migrations when it finds the migration files. Started outside a Gorev source tree
-it logs `Found 0 migration files` and creates a database with no tables. Initialize the shared file before the
-daemon opens it (the same applies to a new project in local mode):
+The daemon opens every database with the migrations the binary carries, wherever it runs: next to a Gorev source
+tree or not. The shared file of the centralized mode and the file of a new project in the local mode get their
+tables the first time the daemon opens them, so neither needs `gorev init` first:
 
 ```bash
-GOREV_DB_PATH=/path/to/central.db gorev init
 gorev daemon --mode centralized --db-path /path/to/central.db
 ```
 
@@ -531,16 +530,10 @@ Start a `gorev mcp-proxy` client in a project or connect the VS Code extension, 
 switcher. A `gorev serve` process does not register a workspace either, so the same message appears there until a
 call to `POST /api/v1/workspaces/register` registers one.
 
-### `no such table: gorevler` (or missing templates) in a daemon workspace
+### `no such table: gorevler` in a workspace of the daemon
 
-A workspace registered with the daemon must already have a database created by `gorev init`. In v0.18.0 a daemon
-started outside a directory with `internal/veri/migrations` cannot run migrations and creates an empty
-`.gorev/gorev.db` for a new workspace; tools then answer with the error:
-
-```text
-failed to list task: SQL logic error: no such table: gorevler (1)
-```
-
-Initialize the project before connecting. If an empty `.gorev/gorev.db` already exists, `gorev init` refuses it
-("database already exists"); remove the empty `.gorev/gorev.db*` files (only when they hold no data) and run
-`gorev init`.
+The daemon opens every workspace database with the migrations the binary carries, wherever it runs, so a workspace
+registered with it needs no `gorev init` first. A database which v0.18.0 left empty (its daemon, started outside a
+directory with `internal/veri/migrations`, logged `Found 0 migration files`) gets its tables and its default
+templates the first time a daemon of this version opens it: the table `schema_migrations` holds no record, so every
+migration runs. Nothing has to be removed.

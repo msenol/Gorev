@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -49,7 +48,8 @@ func TestDaemonCommandsAnswerInTheLanguage(t *testing.T) {
 
 			t.Run("daemon started in background", func(t *testing.T) {
 				var out bytes.Buffer
-				require.NoError(t, writeDetachedDaemon(&out, 4242, "http://localhost:5082", "local"))
+				require.NoError(t, writeDetachedDaemon(&out,
+					&daemon.LockFile{PID: 4242, DaemonURL: "http://localhost:5082"}, "local"))
 				assert.Equal(t, strings.Join([]string{
 					i18n.T("cli.daemonStartedInBackground"),
 					"📋 " + i18n.T("display.pid", map[string]interface{}{"PID": 4242}),
@@ -72,15 +72,8 @@ func TestDaemonCommandsAnswerInTheLanguage(t *testing.T) {
 
 			t.Run("status of a running daemon", func(t *testing.T) {
 				// A server of the test stands in for the daemon, the test process for its process
-				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-					w.WriteHeader(http.StatusOK)
-				}))
-				defer server.Close()
-				port := strings.TrimPrefix(server.URL, "http://127.0.0.1:")
-				require.NoError(t, daemon.CreateLockFile(os.Getpid(), port, "v0.18.0"))
+				lock := lockFileOf(t, os.Getpid(), healthyDaemonStandIn(t))
 				t.Cleanup(func() { _ = daemon.RemoveLockFile() })
-				lock, err := daemon.ReadLockFile()
-				require.NoError(t, err)
 
 				var out bytes.Buffer
 				require.NoError(t, writeDaemonStatus(&out))
@@ -90,7 +83,7 @@ func TestDaemonCommandsAnswerInTheLanguage(t *testing.T) {
 				assert.Equal(t, i18n.T("cli.daemonStatusRunning"), lines[0])
 				assert.Equal(t, "   "+i18n.T("display.pid", map[string]interface{}{"PID": os.Getpid()}), lines[1])
 				assert.Equal(t, "   "+i18n.T("display.url", map[string]interface{}{"URL": lock.DaemonURL}), lines[2])
-				assert.Equal(t, "   "+i18n.T("display.port", map[string]interface{}{"Port": port}), lines[3])
+				assert.Equal(t, "   "+i18n.T("display.port", map[string]interface{}{"Port": lock.Port}), lines[3])
 				assert.Equal(t, "   "+i18n.T("display.version", map[string]interface{}{"Version": "v0.18.0"}), lines[4])
 				assert.Equal(t, "   "+i18n.T("display.started", map[string]interface{}{"Time": lock.StartTime.Format(time.RFC3339)}), lines[5])
 				// How long the daemon has run is read from the clock: the label is what is checked
@@ -113,7 +106,7 @@ func TestDaemonCommandsAnswerInTheLanguage(t *testing.T) {
 
 			t.Run("stop a daemon that ends on its signal", func(t *testing.T) {
 				child := startChild(t, false)
-				lock := lockFileOf(t, child.Process.Pid)
+				lock := lockFileOf(t, child.Process.Pid, "5082")
 				t.Cleanup(func() { _ = daemon.RemoveLockFile() })
 
 				var out bytes.Buffer
@@ -125,7 +118,7 @@ func TestDaemonCommandsAnswerInTheLanguage(t *testing.T) {
 
 			t.Run("stop a daemon that ignores its signal", func(t *testing.T) {
 				child := startChild(t, true)
-				lock := lockFileOf(t, child.Process.Pid)
+				lock := lockFileOf(t, child.Process.Pid, "5082")
 				t.Cleanup(func() { _ = daemon.RemoveLockFile() })
 
 				var out bytes.Buffer
@@ -139,10 +132,127 @@ func TestDaemonCommandsAnswerInTheLanguage(t *testing.T) {
 	}
 }
 
-// lockFileOf writes the lock file of a daemon whose process is pid
-func lockFileOf(t *testing.T, pid int) *daemon.LockFile {
+// TestADaemonDoesNotStartWhereOneRuns pins that a daemon is not started where one
+// runs already: the command answers with the daemon that runs, in the language
+// of the process, and its lock file stays as it was
+func TestADaemonDoesNotStartWhereOneRuns(t *testing.T) {
+	// The lock file of the daemon lives under the home directory: not under the real one
+	testinghelpers.UseTempHome(t)
+	child := startChild(t, false)
+	written := lockFileOf(t, child.Process.Pid, "5082")
+	before := lockFileBytes(t)
+
+	testinghelpers.InTheLanguages(t, func(t *testing.T) {
+		err := runDaemon(freePort(t))
+
+		assert.EqualError(t, err, i18n.T("error.daemonAlreadyRunning", map[string]interface{}{"URL": written.DaemonURL}))
+	})
+	lockFileUnchanged(t, before)
+}
+
+// TestDetachedDaemonNamesTheDaemonWhichRuns pins that nothing is forked where a
+// daemon runs already: the command reports the daemon that runs by its lock
+// file, in the language of the process, and its lock file stays as it was
+func TestDetachedDaemonNamesTheDaemonWhichRuns(t *testing.T) {
+	testinghelpers.UseTempHome(t)
+	// A server of the test stands in for the daemon, the test process for its process
+	port := healthyDaemonStandIn(t)
+	lockFileOf(t, os.Getpid(), port)
+	before := lockFileBytes(t)
+
+	testinghelpers.InTheLanguages(t, func(t *testing.T) {
+		var out bytes.Buffer
+		require.NoError(t, runDetachedDaemon(&out, freePort(t), "", ""))
+
+		assertDaemonRunningReported(t, &out, "http://localhost:"+port)
+	})
+	lockFileUnchanged(t, before)
+}
+
+// TestDetachedDaemonIsReportedByItsLockFile pins that the daemon a detached
+// start reports is the one the lock file names: the process the command forked,
+// another daemon which claimed the lock file first, or none. The last is a start
+// which failed, in place of the process of a daemon which ended
+func TestDetachedDaemonIsReportedByItsLockFile(t *testing.T) {
+	testinghelpers.InTheLanguages(t, func(t *testing.T) {
+		t.Run("the daemon the command forked", func(t *testing.T) {
+			testinghelpers.UseTempHome(t)
+			// The child stands in for the daemon the command forked
+			child := startChild(t, false)
+			written := lockFileOf(t, child.Process.Pid, "5082")
+
+			var out bytes.Buffer
+			require.NoError(t, reportDetachedDaemon(&out, child.Process.Pid, ""))
+
+			lines := strings.Split(out.String(), "\n")
+			assert.Equal(t, i18n.T("cli.daemonStartedInBackground"), lines[0])
+			assert.Equal(t, "📋 "+i18n.T("display.pid", map[string]interface{}{"PID": child.Process.Pid}), lines[1])
+			assert.Equal(t, "🔗 "+i18n.T("display.url", map[string]interface{}{"URL": written.DaemonURL}), lines[2])
+		})
+
+		t.Run("a daemon which claimed the lock file first", func(t *testing.T) {
+			testinghelpers.UseTempHome(t)
+			// The test process stands in for that daemon
+			written := lockFileOf(t, os.Getpid(), "5082")
+
+			var out bytes.Buffer
+			require.NoError(t, reportDetachedDaemon(&out, 4242, ""))
+
+			assertDaemonRunningReported(t, &out, written.DaemonURL)
+		})
+
+		t.Run("no daemon left a lock file", func(t *testing.T) {
+			testinghelpers.UseTempHome(t)
+
+			var out bytes.Buffer
+			err := reportDetachedDaemon(&out, 4242, "")
+
+			assert.EqualError(t, err, i18n.T("error.daemonStartFailed")+": "+
+				i18n.T("error.lockFileReadFailed")+": "+i18n.T("error.lockFileNotFound"))
+			assert.Empty(t, out.String(), "no daemon is reported as started")
+		})
+	})
+}
+
+// healthyDaemonStandIn starts a server that stands in for a healthy daemon and
+// gives the port it answers on
+func healthyDaemonStandIn(t *testing.T) string {
 	t.Helper()
-	require.NoError(t, daemon.CreateLockFile(pid, "5082", "v0.18.0"))
+	return testinghelpers.PortOfDaemonStandingIn(t, testinghelpers.DaemonStandingIn(t, http.StatusOK))
+}
+
+// assertDaemonRunningReported pins that out is the report of a daemon which runs
+// already: the test process stands in for its process, and it answers at url
+func assertDaemonRunningReported(t *testing.T, out *bytes.Buffer, url string) {
+	t.Helper()
+	lines := strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
+	require.Len(t, lines, 9, out.String())
+	assert.Equal(t, i18n.T("cli.daemonAlreadyRunning"), lines[0])
+	assert.Equal(t, "   "+i18n.T("display.pid", map[string]interface{}{"PID": os.Getpid()}), lines[1])
+	assert.Equal(t, "   "+i18n.T("display.url", map[string]interface{}{"URL": url}), lines[2])
+	assert.Equal(t, "   "+i18n.T("display.lockFile", map[string]interface{}{"Path": daemon.GetLockFilePath()}), lines[7])
+	assert.Equal(t, i18n.T("cli.daemonHealthCheck", map[string]interface{}{"URL": url}), lines[8])
+}
+
+// lockFileBytes gives the lock file as it is
+func lockFileBytes(t *testing.T) []byte {
+	t.Helper()
+	content, err := os.ReadFile(daemon.GetLockFilePath())
+	require.NoError(t, err)
+	return content
+}
+
+// lockFileUnchanged pins that the lock file is as it was in before
+func lockFileUnchanged(t *testing.T, before []byte) {
+	t.Helper()
+	assert.Equal(t, before, lockFileBytes(t), "the lock file of the daemon which runs is left as it was")
+}
+
+// lockFileOf writes the lock file of a daemon whose process is pid and answers
+// on port
+func lockFileOf(t *testing.T, pid int, port string) *daemon.LockFile {
+	t.Helper()
+	require.NoError(t, daemon.CreateLockFile(pid, port, "v0.18.0"))
 	lock, err := daemon.ReadLockFile()
 	require.NoError(t, err)
 	return lock

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"log"
 	"maps"
 	"os"
@@ -199,7 +198,7 @@ func initWorkspaceDatabase(global bool) error {
 	}
 
 	// Initialize database by creating a VeriYonetici instance
-	veriYonetici, _, err := openVeriYonetici(dbPath)
+	veriYonetici, err := openVeriYonetici(dbPath)
 	if err != nil {
 		return fmt.Errorf("%s: %w", i18n.T("error.dbInitFailed"), err)
 	}
@@ -389,7 +388,7 @@ func runServer() error {
 	dbPath := getDatabasePath()
 	log.Printf("Using database: %s", dbPath)
 
-	veriYonetici, migrationsFS, err := openVeriYonetici(dbPath)
+	veriYonetici, err := openVeriYonetici(dbPath)
 	if err != nil {
 		return fmt.Errorf("%s: %w", i18n.T("error.dataManagerInit"), err)
 	}
@@ -422,17 +421,7 @@ func runServer() error {
 	// Start API server (unless disabled)
 	var apiServer *api.APIServer
 	if !noAPIFlag {
-		apiServer = api.NewAPIServer(apiPortFlag, isYonetici)
-		apiServer.SetVersion(version)
-
-		// The workspace manager opens the database of each workspace the same way
-		apiServer.SetMigrationsFS(migrationsFS)
-
-		// Serve embedded web UI static files
-		if err := api.ServeStaticFiles(apiServer.App(), WebDistFS); err != nil {
-			log.Printf("Warning: Failed to serve web UI: %v", err)
-		}
-
+		apiServer = newAPIServer(apiPortFlag, isYonetici)
 		apiServer.StartAsync()
 		log.Printf("🚀 Unified Gorev Server started:")
 		log.Printf("📱 Web UI: http://localhost:%s", apiPortFlag)
@@ -486,25 +475,32 @@ func runServer() error {
 }
 
 // openVeriYonetici opens the database at dbPath with the migrations the binary
-// carries, and hands those migrations back: the workspace manager of the server
-// opens the database of every workspace the same way
-func openVeriYonetici(dbPath string) (*gorev.VeriYonetici, fs.FS, error) {
+// carries
+func openVeriYonetici(dbPath string) (*gorev.VeriYonetici, error) {
 	migrationsFS, err := getEmbeddedMigrationsFS()
 	if err != nil {
-		return nil, nil, fmt.Errorf("%s: %w", i18n.T("error.embeddedMigrationsFailed"), err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("error.embeddedMigrationsFailed"), err)
 	}
-	veriYonetici, err := gorev.YeniVeriYoneticiWithEmbeddedMigrations(dbPath, migrationsFS)
-	if err != nil {
-		return nil, nil, err
+	return gorev.YeniVeriYoneticiWithEmbeddedMigrations(dbPath, migrationsFS)
+}
+
+// newAPIServer builds the REST API with the Web UI. isYonetici serves the routes
+// of one workspace; the daemon passes nil
+func newAPIServer(port string, isYonetici *gorev.IsYonetici) *api.APIServer {
+	apiServer := api.NewAPIServer(port, isYonetici)
+	apiServer.SetVersion(version)
+
+	// Serve embedded web UI static files
+	if err := api.ServeStaticFiles(apiServer.App(), WebDistFS); err != nil {
+		log.Printf("Warning: Failed to serve web UI: %v", err)
 	}
-	return veriYonetici, migrationsFS, nil
+	return apiServer
 }
 
 // createVeriYonetici opens the database of the workspace for the commands that
 // read or write it directly
 func createVeriYonetici() (*gorev.VeriYonetici, error) {
-	veriYonetici, _, err := openVeriYonetici(getDatabasePath())
-	return veriYonetici, err
+	return openVeriYonetici(getDatabasePath())
 }
 
 // ideTools are the detector and the installer the IDE commands work with

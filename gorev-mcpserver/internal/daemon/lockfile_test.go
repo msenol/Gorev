@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"net/http"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -28,6 +29,18 @@ func writeLockFile(t *testing.T, pid int, port string) *LockFile {
 	lock, err := ReadLockFile()
 	require.NoError(t, err)
 	return lock
+}
+
+// ageLockFile puts the start time of the lock file back a while: the daemon it
+// names has had the time to answer
+func ageLockFile(t *testing.T) {
+	t.Helper()
+	lock, err := ReadLockFile()
+	require.NoError(t, err)
+	lock.StartTime = time.Now().Add(-2 * DaemonStartWait)
+	data, err := json.MarshalIndent(lock, "", "  ")
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(GetLockFilePath(), data, 0644))
 }
 
 // refuseLockDirectory makes the directory of the lock file refuse writes and
@@ -207,4 +220,108 @@ func TestUpdateLastAccessFails(t *testing.T) {
 			assert.True(t, errors.Is(testinghelpers.CauseOf(t, err, i18n.T("error.lockFileUpdateFailed")), os.ErrPermission), "%v", err)
 		}))
 	})
+}
+
+// TestCreateLockFileLeavesTheLockOfADaemonWhichRuns pins that one daemon runs
+// under a home directory: a second claim fails with a *RunningError which names
+// the daemon, and its lock file stays as it was
+func TestCreateLockFileLeavesTheLockOfADaemonWhichRuns(t *testing.T) {
+	testinghelpers.UseTempHome(t)
+	running := writeLockFile(t, os.Getpid(), "5082")
+	before, err := os.ReadFile(GetLockFilePath())
+	require.NoError(t, err)
+
+	testinghelpers.InTheLanguages(t, func(t *testing.T) {
+		err := CreateLockFile(4242, "5083", "v0.18.0")
+
+		var refused *RunningError
+		require.ErrorAs(t, err, &refused)
+		assert.Equal(t, running, refused.Running)
+		assert.EqualError(t, refused, i18n.T("error.daemonAlreadyRunning", map[string]interface{}{"URL": running.DaemonURL}))
+	})
+	after, err := os.ReadFile(GetLockFilePath())
+	require.NoError(t, err)
+	assert.Equal(t, before, after, "the lock file of the daemon which runs is left as it was")
+}
+
+// TestCreateLockFileTakesTheLockOfADaemonWhichIsGone pins that a lock file
+// which names no daemon gives way: one whose process is gone, and one which is
+// not a lock file
+func TestCreateLockFileTakesTheLockOfADaemonWhichIsGone(t *testing.T) {
+	t.Run("the process is gone", func(t *testing.T) {
+		testinghelpers.UseTempHome(t)
+		writeLockFile(t, noPID, "5082")
+
+		require.NoError(t, CreateLockFile(os.Getpid(), "5083", "v0.18.0"))
+
+		lock, err := ReadLockFile()
+		require.NoError(t, err)
+		assert.Equal(t, os.Getpid(), lock.PID)
+		assert.Equal(t, "5083", lock.Port)
+	})
+
+	t.Run("the file is not a lock file", func(t *testing.T) {
+		testinghelpers.UseTempHome(t)
+		old := time.Now().Add(-time.Hour)
+		require.NoError(t, os.MkdirAll(filepath.Dir(GetLockFilePath()), 0755))
+		require.NoError(t, os.WriteFile(GetLockFilePath(), []byte("not a lock file"), 0644))
+		require.NoError(t, os.Chtimes(GetLockFilePath(), old, old))
+
+		require.NoError(t, CreateLockFile(os.Getpid(), "5083", "v0.18.0"))
+
+		lock, err := ReadLockFile()
+		require.NoError(t, err)
+		assert.Equal(t, os.Getpid(), lock.PID)
+	})
+}
+
+// TestCreateLockFileWaitsForALockFileBeingWritten pins that a lock file which
+// was written a moment ago and is not whole yet is given the time to become
+// one: it turns out to be the lock of a daemon which runs, and the claim fails
+func TestCreateLockFileWaitsForALockFileBeingWritten(t *testing.T) {
+	testinghelpers.UseTempHome(t)
+	lockPath := GetLockFilePath()
+	require.NoError(t, os.MkdirAll(filepath.Dir(lockPath), 0755))
+	require.NoError(t, os.WriteFile(lockPath, nil, 0644))
+	go func() {
+		time.Sleep(lockWriteWait / 4)
+		data, err := json.Marshal(LockFile{PID: os.Getpid(), Port: "5082", StartTime: time.Now(), DaemonURL: "http://localhost:5082"})
+		assert.NoError(t, err)
+		assert.NoError(t, os.WriteFile(lockPath, data, 0644))
+	}()
+
+	err := CreateLockFile(4242, "5083", "v0.18.0")
+
+	var refused *RunningError
+	require.ErrorAs(t, err, &refused)
+	assert.Equal(t, os.Getpid(), refused.Running.PID)
+}
+
+// TestLockFileIsRunning pins what says that a lock file names a daemon which
+// runs: its process is there, and it answers or was written too recently to
+// have to. A lock file written a while ago, whose process is there and answers
+// nothing, names none
+func TestLockFileIsRunning(t *testing.T) {
+	healthy := testinghelpers.DaemonStandingIn(t, http.StatusOK)
+	silent := testinghelpers.DaemonStandingIn(t, http.StatusOK)
+	silentURL := silent.URL
+	silent.Close()
+	now := time.Now()
+	aWhileAgo := now.Add(-2 * DaemonStartWait)
+
+	tests := []struct {
+		name string
+		lock LockFile
+		runs bool
+	}{
+		{"the process is gone", LockFile{PID: noPID, DaemonURL: healthy.URL, StartTime: now}, false},
+		{"written a moment ago, nothing answers yet", LockFile{PID: os.Getpid(), DaemonURL: silentURL, StartTime: now}, true},
+		{"written a while ago, nothing answers", LockFile{PID: os.Getpid(), DaemonURL: silentURL, StartTime: aWhileAgo}, false},
+		{"written a while ago, it answers", LockFile{PID: os.Getpid(), DaemonURL: healthy.URL, StartTime: aWhileAgo}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.runs, tt.lock.IsRunning())
+		})
+	}
 }

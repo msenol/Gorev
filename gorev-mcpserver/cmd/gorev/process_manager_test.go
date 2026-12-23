@@ -1,13 +1,18 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
+	"github.com/msenol/gorev/internal/daemon"
 	"github.com/msenol/gorev/internal/i18n"
+	testinghelpers "github.com/msenol/gorev/internal/testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -100,13 +105,13 @@ func TestAutoModeFallsBackToTheLocalBinary(t *testing.T) {
 	t.Setenv("GOREV_SERVER_PATH", server)
 
 	// Without a compose file in the directory the local binary is run at once
-	chdir(t, t.TempDir())
+	testinghelpers.Chdir(t, t.TempDir())
 	_, err := handleAutoMode()
 	assert.Error(t, err)
 	assert.NoFileExists(t, compose+".args", "docker-compose was not run")
 
 	// With one, the compose runs first
-	chdir(t, t.TempDir())
+	testinghelpers.Chdir(t, t.TempDir())
 	require.NoError(t, os.WriteFile("docker-compose.yml", []byte("services: {}\n"), 0644))
 	for _, lang := range []string{"en", "tr"} {
 		require.NoError(t, i18n.SetLanguage(lang))
@@ -114,6 +119,47 @@ func TestAutoModeFallsBackToTheLocalBinary(t *testing.T) {
 		assert.EqualError(t, err, i18n.T("error.localDaemonStartFailed")+": exit status 1. "+i18n.T("messages.installGorevHint"), lang)
 	}
 	assert.Equal(t, "-f ./docker-compose.yml up -d", calledWith(t, compose), "the compose file of the directory")
+}
+
+// TestADaemonWhichIsStillStartingIsUsed pins that the daemon a client looks for
+// is used when it was started a moment ago and does not answer yet: it is given
+// the time to answer, and no second one is started. A script stands in for the
+// binary, so no daemon is started
+func TestADaemonWhichIsStillStartingIsUsed(t *testing.T) {
+	// The lock file of the daemon lives under the home directory: not under the real one
+	testinghelpers.UseTempHome(t)
+	// The directory of the test holds no compose file: the automatic mode would go to the binary
+	testinghelpers.Chdir(t, t.TempDir())
+	server := fakeCommandPath(t, "gorev")
+	fakeCommand(t, server, 0)
+	t.Setenv("GOREV_SERVER_PATH", server)
+	t.Setenv("GOREV_API_HOST", "localhost")
+
+	// Sick at the first check, healthy at the next one
+	var mu sync.Mutex
+	checks := 0
+	standing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		checks++
+		status := http.StatusOK
+		if checks == 1 {
+			status = http.StatusServiceUnavailable
+		}
+		mu.Unlock()
+		w.WriteHeader(status)
+	}))
+	defer standing.Close()
+	port := strings.TrimPrefix(standing.URL, "http://127.0.0.1:")
+	// The port a daemon would be waited for is the one of the daemon which stands here, never the default one
+	t.Setenv("GOREV_API_PORT", port)
+	// The test process stands in for the process of the daemon
+	require.NoError(t, daemon.CreateLockFile(os.Getpid(), port, "v0.18.0"))
+
+	daemonURL, err := getOrStartDaemon()
+
+	require.NoError(t, err)
+	assert.Equal(t, "http://localhost:"+port, daemonURL)
+	assert.NoFileExists(t, server+".args", "no second daemon is started")
 }
 
 // fakeCommandPath returns the path of a script of the name in a directory of its

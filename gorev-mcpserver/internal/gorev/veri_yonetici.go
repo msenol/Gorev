@@ -151,25 +151,6 @@ func newVeriYonetici(dbYolu string, eventEmitter EventEmitter, workspaceID strin
 func (vy *VeriYonetici) migrateDB(migrationsYolu string) error {
 	log.Printf("DEBUG: migrateDB called with path: %s", migrationsYolu)
 
-	// Create schema_migrations table if it doesn't exist
-	_, err := vy.db.Exec(`
-		CREATE TABLE IF NOT EXISTS schema_migrations (
-			version INTEGER PRIMARY KEY,
-			dirty INTEGER NOT NULL DEFAULT 0
-		)
-	`)
-	if err != nil {
-		log.Printf("ERROR: Failed to create schema_migrations table: %v", err)
-		return errors.New(i18n.T("error.migrationTableFailed", map[string]interface{}{"Error": err}))
-	}
-	log.Printf("DEBUG: Schema migrations table ready")
-
-	// Check if database needs migration state repair
-	if err := vy.repairMigrationStateIfNeeded(); err != nil {
-		log.Printf("WARNING: Migration state repair failed: %v", err)
-		// Continue with normal migration process
-	}
-
 	// Parse migration path and remove file:// prefix if present
 	migrationsPath := migrationsYolu
 	if strings.HasPrefix(migrationsPath, "file://") {
@@ -190,6 +171,31 @@ func (vy *VeriYonetici) migrateDB(migrationsYolu string) error {
 		return errors.New(i18n.T("error.migrationFileReadFailed", map[string]interface{}{"Error": err}))
 	}
 	log.Printf("DEBUG: Found %d migration files", len(migrationFiles))
+
+	// Nothing is written to a database which has no migration to run: it would
+	// be opened without its tables
+	if len(migrationFiles) == 0 {
+		return errors.New(i18n.T("error.migrationFilesNotFound", map[string]interface{}{"Path": migrationsPath}))
+	}
+
+	// Create schema_migrations table if it doesn't exist
+	_, err = vy.db.Exec(`
+		CREATE TABLE IF NOT EXISTS schema_migrations (
+			version INTEGER PRIMARY KEY,
+			dirty INTEGER NOT NULL DEFAULT 0
+		)
+	`)
+	if err != nil {
+		log.Printf("ERROR: Failed to create schema_migrations table: %v", err)
+		return errors.New(i18n.T("error.migrationTableFailed", map[string]interface{}{"Error": err}))
+	}
+	log.Printf("DEBUG: Schema migrations table ready")
+
+	// Check if database needs migration state repair
+	if err := vy.repairMigrationStateIfNeeded(); err != nil {
+		log.Printf("WARNING: Migration state repair failed: %v", err)
+		// Continue with normal migration process
+	}
 
 	for _, migrationFile := range migrationFiles {
 		// Extract version from filename (e.g., 000001_initial_schema.up.sql -> 1)

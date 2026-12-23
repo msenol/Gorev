@@ -72,7 +72,7 @@ func runSeedTestData(w io.Writer) error {
 		return fmt.Errorf("%s: %w", i18n.T("error.failedToCreateDirectory", map[string]interface{}{"Path": dbDir}), err)
 	}
 
-	veriYonetici, _, err := openVeriYonetici(dbPath)
+	veriYonetici, err := openVeriYonetici(dbPath)
 	if err != nil {
 		return fmt.Errorf("%s: %w", i18n.T("error.dbInitFailed"), err)
 	}
