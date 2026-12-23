@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -48,19 +49,86 @@ func TestCreateExclusiveMakesTheFileWholeWithTheModeGiven(t *testing.T) {
 }
 
 // TestCreateExclusiveLeavesAFileWhichIsThereAlready pins the claim: the file
-// which is there keeps its content, the call answers os.ErrExist, and the
-// temporary file is gone too
+// which is there keeps its content, the call answers os.ErrExist, naming the path,
+// and nothing is written for it: no file is staged and no link is tried. A daemon
+// which waits for the lock file of another staged and wrote a new one at every look
 func TestCreateExclusiveLeavesAFileWhichIsThereAlready(t *testing.T) {
+	var links int
+	original := link
+	t.Cleanup(func() { link = original })
+	link = func(old, new string) error {
+		links++
+		return original(old, new)
+	}
+
 	dir := t.TempDir()
 	path := filepath.Join(dir, "lock")
 	require.NoError(t, os.WriteFile(path, []byte("the first"), 0600))
 
 	err := CreateExclusive(path, []byte("the second"), 0644)
 	require.ErrorIs(t, err, os.ErrExist)
+	assert.Contains(t, err.Error(), path, "the error names the file which is there")
+	assert.Zero(t, links, "nothing is staged for a file which is there")
 	stored, readErr := os.ReadFile(path)
 	require.NoError(t, readErr)
 	assert.Equal(t, "the first", string(stored))
 	assert.Equal(t, []string{"lock"}, names(t, dir))
+}
+
+// TestAStagedFileTakesThePlaceOfTheFileWhichWasThere pins the way of an export and
+// of a downloaded package: the file is written under a temporary name next to its
+// path, the file which was there stays whole until the commit, and the commit puts
+// the new file in its place. Nothing is left next to it
+func TestAStagedFileTakesThePlaceOfTheFileWhichWasThere(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "export.json")
+	require.NoError(t, os.WriteFile(path, []byte("the old export"), 0600))
+
+	staged, err := Stage(path)
+	require.NoError(t, err)
+	assert.Equal(t, dir, filepath.Dir(staged.Name()), "the staged file is next to its path")
+	assert.True(t, strings.HasPrefix(filepath.Base(staged.Name()), ".export.json-"), "hidden and named after the path: %s", staged.Name())
+	_, err = staged.Write([]byte("the new export"))
+	require.NoError(t, err)
+	require.NoError(t, staged.Finish(nil))
+
+	// Written and closed: the file which was there is still the one at the path
+	content, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, "the old export", string(content))
+
+	require.NoError(t, staged.Commit())
+	content, err = os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, "the new export", string(content))
+	assert.Equal(t, []string{"export.json"}, names(t, dir), "the staged file is gone")
+}
+
+// TestAFailedWriteLeavesTheFileWhichWasThere pins that a write which fails is the
+// error Finish answers, in place of the error of a close which succeeded, and that
+// the staged file goes without touching the file which was there
+func TestAFailedWriteLeavesTheFileWhichWasThere(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "export.json")
+	require.NoError(t, os.WriteFile(path, []byte("the old export"), 0600))
+
+	staged, err := Stage(path)
+	require.NoError(t, err)
+	writeErr := errors.New("the disk is full")
+	err = staged.Finish(writeErr)
+	assert.ErrorIs(t, err, writeErr)
+	staged.Discard()
+
+	content, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, "the old export", string(content))
+	assert.Equal(t, []string{"export.json"}, names(t, dir), "the staged file is gone")
+
+	// A staged file may be thrown away before anything was written to it
+	staged, err = Stage(path)
+	require.NoError(t, err)
+	staged.Discard()
+	assert.Equal(t, []string{"export.json"}, names(t, dir))
 }
 
 // TestCreateExclusiveNamesTheDirectoryItCouldNotWriteIn pins that the call does
@@ -111,9 +179,9 @@ func TestCreateExclusiveLetsOneOfManyWritersWin(t *testing.T) {
 	}
 	require.Len(t, made, 1, "the writers which made the file")
 
-	stored, err := os.ReadFile(path)
+	content, err := os.ReadFile(path)
 	require.NoError(t, err)
-	assert.Equal(t, string(data(made[0])), string(stored))
+	assert.Equal(t, string(data(made[0])), string(content))
 	assert.Equal(t, []string{"lock"}, names(t, dir))
 }
 
@@ -133,24 +201,23 @@ func TestTheFileAppearsWithAllOfItsData(t *testing.T) {
 		links++
 		_, err := os.Stat(new)
 		assert.ErrorIs(t, err, os.ErrNotExist, "the file is not there before its data is")
-		stored, err := os.ReadFile(old)
+		content, err := os.ReadFile(old)
 		require.NoError(t, err)
-		assert.Equal(t, "whole", string(stored), "the data is written before the file appears")
+		assert.Equal(t, "whole", string(content), "the data is written before the file appears")
 		return original(old, new)
 	}
 
 	require.NoError(t, CreateExclusive(path, []byte("whole"), 0600))
 
 	assert.Equal(t, 1, links, "the file was made through the link")
-	stored, err := os.ReadFile(path)
+	content, err := os.ReadFile(path)
 	require.NoError(t, err)
-	assert.Equal(t, "whole", string(stored))
+	assert.Equal(t, "whole", string(content))
 }
 
 // TestCreateExclusiveWithoutHardLinks plays a file system without hard links:
-// the file is made at its path and written there, whole, with the mode given; and
-// a file which is there already is left as it is, an error the call never treats
-// as a free path
+// the file is made at its path and written there, whole, and no staged file is left
+// next to it; and a file which is there already is left as it is
 func TestCreateExclusiveWithoutHardLinks(t *testing.T) {
 	original := link
 	t.Cleanup(func() { link = original })
@@ -161,15 +228,14 @@ func TestCreateExclusiveWithoutHardLinks(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "lock")
 	require.NoError(t, CreateExclusive(path, []byte("whole"), 0600))
-	stored, err := os.ReadFile(path)
+	content, err := os.ReadFile(path)
 	require.NoError(t, err)
-	assert.Equal(t, "whole", string(stored))
+	assert.Equal(t, "whole", string(content))
 	assert.Equal(t, []string{"lock"}, names(t, dir))
 
 	err = CreateExclusive(path, []byte("the second"), 0600)
 	require.ErrorIs(t, err, os.ErrExist)
-	assert.Contains(t, err.Error(), "operation not supported", "the error names why the link was not made")
-	stored, err = os.ReadFile(path)
+	content, err = os.ReadFile(path)
 	require.NoError(t, err)
-	assert.Equal(t, "whole", string(stored))
+	assert.Equal(t, "whole", string(content))
 }

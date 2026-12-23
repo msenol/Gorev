@@ -3,13 +3,57 @@ package atomicfile
 
 import (
 	"errors"
+	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 )
 
-// tempPattern is the name pattern of the temporary file: next to the file, hidden,
-// named after it
-const tempPattern = ".*-*.tmp"
+// Staged is a new file on its way to Path: it is written under a temporary name
+// next to Path and gets its name with Commit. A reader of Path sees either what was
+// there or the whole new file, never half of it, and a failed write leaves what was
+// there. The new file is readable by its owner only
+type Staged struct {
+	*os.File
+	path string
+}
+
+// Stage creates the staged file for path. The directory of path has to exist
+func Stage(path string) (*Staged, error) {
+	file, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*.tmp")
+	if err != nil {
+		return nil, err
+	}
+	return &Staged{File: file, path: path}, nil
+}
+
+// Finish closes the file and reports the error of the writing, or the error of the
+// close when the writing succeeded: what was written is complete only when the close
+// succeeds
+func (s *Staged) Finish(writeErr error) error {
+	if closeErr := s.Close(); writeErr == nil {
+		return closeErr
+	}
+	return writeErr
+}
+
+// Discard removes the staged file and says so when it cannot: the file stays behind
+// under its temporary name, which nothing else uses
+func (s *Staged) Discard() {
+	if err := os.Remove(s.Name()); err != nil {
+		slog.Warn("could not remove a staged file", "path", s.Name(), "error", err)
+	}
+}
+
+// Commit gives the staged file its path in place of what was there. A file that
+// could not be committed is removed
+func (s *Staged) Commit() error {
+	if err := os.Rename(s.Name(), s.path); err != nil {
+		s.Discard()
+		return err
+	}
+	return nil
+}
 
 // CreateExclusive makes the file at path with data in it and the mode perm. The
 // directory of the path is there already. A file which is there already is left as
@@ -17,21 +61,27 @@ const tempPattern = ".*-*.tmp"
 // processes which make a file at once only one succeeds.
 //
 // The file appears whole or not at all, and its data is on the disk when the call
-// answers. The data is written to a temporary file next to the path, then a hard
-// link makes it appear at the path. On a file system without hard links the file
-// is made at its path and written there, as any other file
+// answers. The data is written to a staged file next to the path, then a hard link
+// makes it appear at the path. On a file system without hard links the file is made
+// at its path and written there, as any other file
 func CreateExclusive(path string, data []byte, perm os.FileMode) error {
-	temp, err := os.CreateTemp(filepath.Dir(path), tempPattern)
+	// A file which is there is left as it is: nothing is written for it. Two
+	// processes which see no file at once are told apart by the link
+	if _, err := os.Lstat(path); err == nil {
+		return fmt.Errorf("%s: %w", path, os.ErrExist)
+	}
+
+	staged, err := Stage(path)
 	if err != nil {
 		return err
 	}
-	if err := put(temp, data, perm); err != nil {
-		_ = os.Remove(temp.Name())
+	if err := put(staged.File, data, perm); err != nil {
+		staged.Discard()
 		return err
 	}
 
-	linkErr := link(temp.Name(), path)
-	if err := os.Remove(temp.Name()); err != nil && linkErr == nil {
+	linkErr := link(staged.Name(), path)
+	if err := os.Remove(staged.Name()); err != nil && linkErr == nil {
 		return err
 	}
 	switch {

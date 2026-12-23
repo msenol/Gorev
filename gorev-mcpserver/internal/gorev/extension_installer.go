@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/msenol/gorev/internal/atomicfile"
 	"github.com/msenol/gorev/internal/i18n"
 )
 
@@ -233,33 +234,33 @@ func (ei *ExtensionInstaller) downloadVSIX(ctx context.Context, extensionInfo *E
 	if err := os.MkdirAll(ei.downloadPath, 0755); err != nil {
 		return "", err
 	}
-	file, err := stageFile(filePath)
+	staged, err := atomicfile.Stage(filePath)
 	if err != nil {
 		return "", err
 	}
-	if _, err := io.Copy(file, resp.Body); err != nil {
-		file.discard()
+	if _, err := io.Copy(staged, resp.Body); err != nil {
+		staged.Discard()
 		return "", err
 	}
-	if err := file.close(nil); err != nil {
-		file.discard()
+	if err := staged.Finish(nil); err != nil {
+		staged.Discard()
 		return "", err
 	}
 
 	// Verify checksum if provided
 	if extensionInfo.Checksum != "" {
-		valid, err := ei.verifyChecksum(file.Name(), extensionInfo.Checksum)
+		valid, err := ei.verifyChecksum(staged.Name(), extensionInfo.Checksum)
 		if err != nil {
-			file.discard()
+			staged.Discard()
 			return "", err
 		}
 		if !valid {
-			file.discard()
+			staged.Discard()
 			return "", errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.ide.checksumFailed"))
 		}
 	}
 
-	if err := file.commit(); err != nil {
+	if err := staged.Commit(); err != nil {
 		return "", err
 	}
 

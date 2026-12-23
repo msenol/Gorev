@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/msenol/gorev/internal/atomicfile"
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/i18n"
 )
@@ -330,16 +331,16 @@ func (iy *IsYonetici) SaveExportToFile(ctx context.Context, exportData *ExportFo
 // a failed export leaves what was at the path, and nothing reads half of a file. A
 // writer says itself what it could not write.
 func (iy *IsYonetici) saveExportFile(ctx context.Context, outputPath string, write func(io.Writer) error) error {
-	file, err := stageFile(outputPath)
+	staged, err := atomicfile.Stage(outputPath)
 	if err != nil {
 		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.failedToCreateFile", map[string]interface{}{"Path": outputPath, "Error": err}))
 	}
 
-	if err := file.close(write(file)); err != nil {
-		file.discard()
+	if err := staged.Finish(write(staged)); err != nil {
+		staged.Discard()
 		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.failedToWriteFile", map[string]interface{}{"Path": outputPath, "Error": err}))
 	}
-	if err := file.commit(); err != nil {
+	if err := staged.Commit(); err != nil {
 		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.failedToSaveFile", map[string]interface{}{"Path": outputPath, "Error": err}))
 	}
 
