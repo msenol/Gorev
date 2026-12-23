@@ -1,5 +1,8 @@
 # Gorev VS Code Extension Diagnostics
 
+> **A record of a diagnosis made for v0.8.1.** The paths and the commands below are those of that day. The binary
+> is built today with `make build` in `gorev-mcpserver`.
+
 ## Issue: Tasks Not Showing in TreeView
 
 Based on the debugging, here are the findings and solutions:
