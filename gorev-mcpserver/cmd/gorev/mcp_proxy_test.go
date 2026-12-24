@@ -138,7 +138,7 @@ func TestRemoteMode(t *testing.T) {
 	assert.Equal(t, server.URL, daemonURL)
 
 	// A port nothing listens on
-	t.Setenv("GOREV_API_PORT", freePort(t))
+	t.Setenv("GOREV_API_PORT", testinghelpers.FreePort(t))
 	inaccessible := "http://" + host + ":" + os.Getenv("GOREV_API_PORT")
 	for _, lang := range []string{"en", "tr"} {
 		require.NoError(t, i18n.SetLanguage(lang))

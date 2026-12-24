@@ -201,6 +201,63 @@ func TestTemplateValuesGoInPlaceOnce(t *testing.T) {
 	}
 }
 
+// TestAFieldLeftOutOfTheValuesLeavesNoPlaceholder checks that a task made from a
+// template holds no placeholder: a field which is not required takes its default, and
+// an empty value when it has none, so that the placeholder of a field the caller left
+// out is not written into the title and the description. Every built-in template
+// names such a field in its text. A placeholder which is not a field of the template
+// is written as it is, and a tags field which is empty makes no tag
+func TestAFieldLeftOutOfTheValuesLeavesNoPlaceholder(t *testing.T) {
+	_ = i18n.Initialize()
+	require.NoError(t, i18n.SetLanguage("en"))
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
+
+	ctx := context.Background()
+	vy := openFileVeriYonetici(t)
+	proje, err := vy.ProjeOlustur(ctx, "Templates", "")
+	require.NoError(t, err)
+	require.NoError(t, vy.AktifProjeAyarla(ctx, proje.ID))
+
+	template := &GorevTemplate{
+		ID:                  "left-out",
+		Name:                "Left out",
+		Alias:               "left-out",
+		Active:              true,
+		DefaultTitle:        "{{title}} [{{kind}}]",
+		DescriptionTemplate: "{{title}}\nModule: {{module}}\nNot a field: {{project_id}}",
+		Fields: []TemplateAlan{
+			{Name: "title", Type: "text", Required: true},
+			{Name: "kind", Type: "select", Default: "first", Options: []string{"first", "second"}},
+			{Name: "module", Type: "text"},
+			{Name: "due_date", Type: "date"},
+			{Name: "tags", Type: "text"},
+		},
+	}
+	require.NoError(t, vy.TemplateOlustur(ctx, template))
+
+	// Every field which is not required is left out
+	gorev, err := vy.TemplatedenGorevOlustur(ctx, template.ID, map[string]string{"title": "A bug"})
+	require.NoError(t, err)
+	assert.Equal(t, "A bug [first]", gorev.Title, "a field with a default takes it")
+	assert.Equal(t, "A bug\nModule: \nNot a field: {{project_id}}", gorev.Description)
+	assert.Nil(t, gorev.DueDate, "a date field left out gives no due date")
+	assert.Empty(t, gorev.Tags, "a tags field left out makes no tag")
+
+	// A field left out next to fields which are given
+	gorev, err = vy.TemplatedenGorevOlustur(ctx, template.ID, map[string]string{
+		"title": "Another", "kind": "second", "module": "auth", "due_date": "2026-12-31", "tags": "login, ,auth ,",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "Another [second]", gorev.Title)
+	assert.Equal(t, "Another\nModule: auth\nNot a field: {{project_id}}", gorev.Description)
+	require.NotNil(t, gorev.DueDate)
+	names := make([]string, 0, len(gorev.Tags))
+	for _, etiket := range gorev.Tags {
+		names = append(names, etiket.Name)
+	}
+	assert.ElementsMatch(t, []string{"login", "auth"}, names, "no tag with an empty name is made")
+}
+
 // TestTheFieldsOfATemplateKeepTheirRules checks that the rules of the fields of a
 // template hold in the data layer, for a tool of the MCP server and for a route of the
 // REST API alike: a required field is given and not blank, and the fields which are

@@ -194,6 +194,91 @@ func TestGorevListeleReadsSortAndFilter(t *testing.T) {
 	})
 }
 
+// TestGorevListeleListsASubtaskAFilterKeepsUnderItsParent pins that a subtask which a
+// filter keeps is listed under its parent, with the tasks between the two. The filters
+// kept the tasks by their own status, due date and tag, and the answer was a tree of
+// the tasks kept: a subtask due this week under a parent without a due date was not
+// shown at all by the quick filter urgent, which answered "Tasks (0)"
+func TestGorevListeleListsASubtaskAFilterKeepsUnderItsParent(t *testing.T) {
+	h := schemaEnvironment(t).Handlers
+
+	// A parent without a due date. Its subtask without one has a subtask due in two
+	// days; a subtask is past its due date; one is tagged; one is in progress
+	const parent, notes, changes, issues, tagged, started = "Release the version", "Write the release notes",
+		"Ask for the changes", "Close the issues of the last release", "Tag the release", "Start the build"
+	root := featureTask(t, h, featureTaskSpec{title: parent})
+	subtask := func(title string, extra map[string]interface{}) string {
+		params := map[string]interface{}{"action": "create_subtask", "parent_id": root, "title": title}
+		for name, value := range extra {
+			params[name] = value
+		}
+		created := answersText(t, h.GorevHierarchy, params)
+		id := extractTaskIDFromText(created)
+		require.NotEmpty(t, id, created)
+		return id
+	}
+	notesID := subtask(notes, nil)
+	answersText(t, h.GorevHierarchy, map[string]interface{}{
+		"action": "create_subtask", "parent_id": notesID, "title": changes, "due_date": inDays(2),
+	})
+	subtask(issues, map[string]interface{}{"due_date": inDays(-1)})
+	answersText(t, h.GorevBulk, map[string]interface{}{
+		"operation": "tag", "ids": []interface{}{subtask(tagged, nil)}, "data": map[string]interface{}{"tags": []interface{}{"docs"}},
+	})
+	answersText(t, h.GorevGuncelle, map[string]interface{}{"id": subtask(started, nil), "status": constants.TaskStatusInProgress})
+
+	everything := []string{parent, notes, changes, issues, tagged, started}
+	for _, test := range []struct {
+		name   string
+		params map[string]interface{}
+		kept   []string // the tasks the answer lists, in the order of the tree
+	}{
+		{"urgent", map[string]interface{}{"filter": "urgent"}, []string{parent, notes, changes}},
+		{"overdue", map[string]interface{}{"filter": "overdue"}, []string{parent, issues}},
+		{"a status", map[string]interface{}{"status": constants.TaskStatusInProgress}, []string{parent, started}},
+		{"a tag", map[string]interface{}{"tag": "docs"}, []string{parent, tagged}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			listed := answersText(t, h.GorevListele, test.params)
+			assert.True(t, comesInOrder(listed, test.kept...), "the tasks kept and the path to them:\n%s", listed)
+			for _, title := range everything {
+				if !slices.Contains(test.kept, title) {
+					assert.NotContains(t, listed, title, "a task the filter does not keep")
+				}
+			}
+		})
+	}
+}
+
+// TestGorevListeleNamesTheLinksOfTheTasksItShowsForTheirSubtask pins that a task
+// which the answer shows only as the parent of a subtask the filter keeps tells of
+// its links as a task which is kept does: it waits for two tasks, one of them not
+// completed. The parent came into the tree without what the kept tasks are read
+// with, and the lines about the tasks it waits for were missing
+func TestGorevListeleNamesTheLinksOfTheTasksItShowsForTheirSubtask(t *testing.T) {
+	h := schemaEnvironment(t).Handlers
+	parent := featureTask(t, h, featureTaskSpec{title: "Release the version"})
+
+	// The parent waits for two tasks, one of them completed
+	done := featureTask(t, h, featureTaskSpec{title: "Merge the changes"})
+	for _, waited := range []string{done, featureTask(t, h, featureTaskSpec{title: "Close the issues"})} {
+		answersText(t, h.GorevBagimlilikEkle, map[string]interface{}{"source_id": waited, "target_id": parent})
+	}
+	answersText(t, h.GorevGuncelle, map[string]interface{}{"id": done, "status": constants.TaskStatusCompleted})
+
+	// The subtask is due in two days: the only task the quick filter keeps
+	answersText(t, h.GorevHierarchy, map[string]interface{}{
+		"action": "create_subtask", "parent_id": parent, "title": "Write the release notes", "due_date": inDays(2),
+	})
+
+	listed := answersText(t, h.GorevListele, map[string]interface{}{"filter": "urgent"})
+
+	assert.Contains(t, listed, i18n.T("messages.dependentTaskCount", map[string]interface{}{"Count": 2}),
+		"the parent is shown with the tasks it waits for:\n%s", listed)
+	assert.Contains(t, listed, i18n.T("messages.incompleteDependencyCount", map[string]interface{}{"Count": 1}),
+		"and with those of them which are not completed:\n%s", listed)
+}
+
 // TestGorevListeleListsCancelledTasks pins that the fourth status of the schema filters
 // like the other three
 func TestGorevListeleListsCancelledTasks(t *testing.T) {
@@ -360,16 +445,7 @@ func TestTemplatedenGorevOlusturGivesAnOptionalFieldItsDefault(t *testing.T) {
 	h := schemaEnvironment(t).Handlers
 
 	// The bug template gives its tags the default "bug"
-	values := map[string]interface{}{
-		"title":       "Login fails",
-		"description": "The login button does nothing",
-		"module":      "auth",
-		"environment": "production",
-		"steps":       "Open the login page and press the button",
-		"expected":    "The home page",
-		"actual":      "Nothing happens",
-		"priority":    constants.PriorityHigh,
-	}
+	values := bugTaskValues(map[string]interface{}{"priority": constants.PriorityHigh})
 	create := func(map[string]interface{}) (*mcp.CallToolResult, error) {
 		return h.TemplatedenGorevOlustur(map[string]interface{}{
 			constants.ParamTemplateID: "bug",
@@ -384,6 +460,26 @@ func TestTemplatedenGorevOlusturGivesAnOptionalFieldItsDefault(t *testing.T) {
 
 	delete(values, "priority")
 	assert.Contains(t, answersError(t, create, nil), "priority")
+}
+
+// TestTemplatedenGorevOlusturLeavesNoPlaceholder pins that a task made from a
+// built-in template with its required fields alone holds no placeholder: every built-in
+// template names fields which are not required in its text, and they stayed in the task
+// as {{attachments}} and the like
+func TestTemplatedenGorevOlusturLeavesNoPlaceholder(t *testing.T) {
+	h := schemaEnvironment(t).Handlers
+
+	// The required fields of the bug template, and nothing more
+	created := answersText(t, h.TemplatedenGorevOlustur, map[string]interface{}{
+		constants.ParamTemplateID: "bug",
+		constants.ParamValues:     bugTaskValues(nil),
+	})
+	id := extractTaskIDFromText(created)
+	require.NotEmpty(t, id, created)
+
+	detail := answersText(t, h.GorevDetay, map[string]interface{}{"id": id})
+	assert.NotContains(t, detail, "{{", "the task holds no placeholder:\n%s", detail)
+	assert.Contains(t, detail, "Clicking the button has no effect", "the text of the template is there")
 }
 
 // TestGorevDuzenleRefusesAPriorityOutsideTheEnum pins that gorev_duzenle refuses a

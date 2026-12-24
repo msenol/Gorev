@@ -429,14 +429,25 @@ gorev version
 | `GOREV_MODE`               | `serve`, `daemon`                       | `local`   | `local`, `centralized`            |
 | `GOREV_WORKSPACE_ID`       | `serve` in centralized mode             | `default` | a workspace ID                    |
 | `GOREV_MCP_CONNECTION_MODE`| `mcp-proxy`                             | `auto`    | `auto`, `local`, `docker`, `remote` |
-| `GOREV_API_HOST`           | `mcp-proxy` in remote mode              | `localhost` | a host                          |
+| `GOREV_API_HOST`           | `serve`, `daemon`, `mcp-proxy`          | `127.0.0.1` | an address of this machine, of a network, or a name |
 | `GOREV_API_PORT`           | `serve`, `daemon`, `mcp-proxy`          | `5082`    | a port                            |
+| `GOREV_SECRET_KEY_FILE`    | the server, when it stores or opens an AI key | `~/.gorev-daemon/ai.key` | a path to a key file    |
 | `GOREV_DOCKER_COMPOSE_FILE`| `mcp-proxy` in docker mode              | `./docker-compose.yml` | a path to a compose file |
 | `GOREV_SERVER_PATH`         | `mcp-proxy` in local mode               | `gorev`   | the path to the `gorev` binary    |
 
 No variable names a log level or a data directory: `GOREV_DEBUG`, `GOREV_LOG_LEVEL` and `GOREV_DATA_DIR` are not
 read. Debug messages come from the `--debug` flag of `serve`, `mcp` and `mcp-proxy`, and the database from
 `GOREV_DB_PATH` or the lookup below.
+
+`GOREV_API_HOST` names the address of the REST API. `serve` and `daemon` listen on it, or on the loopback
+interface `127.0.0.1` when it is not set; `0.0.0.0` and `::` listen on every interface, IPv4 and IPv6. The API
+has no login. The lock file, `mcp-proxy` and `daemon-status` reach a daemon on this machine through the address
+the variable names, or through `localhost` when it is not set or names every interface.
+
+`GOREV_SECRET_KEY_FILE` names the file which holds the key that seals the keys of the AI
+providers before they are stored. The file is made when the first key is stored, and only
+its owner reads it. A stored key cannot be opened without it, on another machine or for
+another user: configure the provider again there.
 
 The database is looked for in this order, and the first one found is used: the file `GOREV_DB_PATH`
 names; `.gorev/gorev.db` in the current directory and in its parents up to three levels up;
@@ -447,8 +458,8 @@ root the binary sits in, or in the current directory.
 `mcp-proxy` finds the daemon through its lock file (`~/.gorev-daemon/.lock`). Without a daemon it
 starts one the way `GOREV_MCP_CONNECTION_MODE` says: `remote` connects to `GOREV_API_HOST` and
 `GOREV_API_PORT`, `docker` runs `docker-compose` on `GOREV_DOCKER_COMPOSE_FILE`, `local` starts
-`GOREV_SERVER_PATH daemon --detach` on `GOREV_API_PORT`, and `auto` tries remote when a host other than `localhost` is
-named, then docker when `docker-compose` and a compose file are there, then local.
+`GOREV_SERVER_PATH daemon --detach` on `GOREV_API_PORT`, and `auto` goes to remote when `GOREV_API_HOST` names
+another machine, then tries docker when `docker-compose` and a compose file are there, then local.
 
 ### Flags and Environment
 

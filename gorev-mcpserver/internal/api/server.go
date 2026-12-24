@@ -2,9 +2,12 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
+	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -16,6 +19,7 @@ import (
 	"github.com/msenol/gorev/internal/daemon"
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
+	"github.com/msenol/gorev/internal/mcp"
 	ws "github.com/msenol/gorev/internal/websocket"
 )
 
@@ -28,6 +32,12 @@ type APIServer struct {
 	wsHub            *ws.Hub               // WebSocket hub for real-time updates
 	clientTracker    *daemon.ClientTracker // Active client tracking for smart shutdown
 	version          string                // The version of the build, as gorev version prints it
+
+	// globalHandlers runs the MCP tools on the workspace of the server itself, for a
+	// request of the bridge which names no registered workspace. It is made when it
+	// is first needed and closed with the server
+	globalHandlers     *mcp.Handlers
+	globalHandlersOnce sync.Once
 }
 
 // SetVersion names the version of the build in the answers of the server. A server
@@ -127,11 +137,14 @@ func (s *APIServer) App() *fiber.App {
 // setupRoutes configures all API routes
 func (s *APIServer) setupRoutes() {
 	// Health check endpoint (for daemon detection, no /v1 prefix)
+	// The answer names the process of the server, which is how a client makes sure
+	// that the daemon it reached is the one its lock file names
 	s.app.Get("/api/health", func(c *fiber.Ctx) error {
 		uptime := time.Since(serverStartTime)
 		return c.JSON(fiber.Map{
 			"status":  "healthy",
 			"version": s.buildVersion(),
+			"pid":     os.Getpid(),
 			"uptime":  uptime.Seconds(),
 			"time":    time.Now().Unix(),
 		})
@@ -143,6 +156,7 @@ func (s *APIServer) setupRoutes() {
 	api.Get("/health", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
 			"status": "ok",
+			"pid":    os.Getpid(),
 			"time":   time.Now().Unix(),
 		})
 	})
@@ -210,13 +224,16 @@ func (s *APIServer) setupRoutes() {
 	// Note: Static web UI is served by ServeStaticFiles() called from main.go after server creation
 }
 
-// Start starts the API server
+// Start starts the API server. It listens on the address GOREV_API_HOST names,
+// else on the loopback interface: the API has no login, so a server which was
+// told nothing is reached from its own machine only
 func (s *APIServer) Start() error {
+	url := daemon.APIURL(s.port)
 	log.Printf("🚀 API Server starting on port %s", s.port)
-	log.Printf("📱 Web UI: http://localhost:%s", s.port)
-	log.Printf("🔧 API: http://localhost:%s/api/v1", s.port)
+	log.Printf("📱 Web UI: %s", url)
+	log.Printf("🔧 API: %s/api/v1", url)
 
-	return s.app.Listen(":" + s.port)
+	return s.app.Listen(daemon.APIAddress(s.port))
 }
 
 // StartAsync starts the API server in a goroutine
@@ -228,10 +245,31 @@ func (s *APIServer) StartAsync() {
 	}()
 }
 
-// Shutdown gracefully stops the API server
+// Shutdown gracefully stops the API server, then closes every workspace it holds,
+// with the handlers of its tools and its database. A workspace closes the same way
+// when it is unregistered while the server goes on
 func (s *APIServer) Shutdown(ctx context.Context) error {
 	log.Println("🔽 Shutting down API server...")
-	return s.app.ShutdownWithContext(ctx)
+	err := s.app.ShutdownWithContext(ctx)
+	err = errors.Join(err, s.workspaceManager.CloseAll())
+
+	// The handlers of the server's own workspace, made for the requests of the
+	// bridge which name no registered workspace. The once ran, or there was
+	// nothing to make: the field is read after its write
+	s.globalHandlersOnce.Do(func() {})
+	if s.globalHandlers != nil {
+		err = errors.Join(err, s.globalHandlers.Close())
+	}
+	return err
+}
+
+// globalMCPHandlers gives the handlers which run the MCP tools on the workspace of
+// the server itself, for a request of the bridge which names no registered
+// workspace. They are made when they are first needed: a server which gets no such
+// request starts no file watcher
+func (s *APIServer) globalMCPHandlers() *mcp.Handlers {
+	s.globalHandlersOnce.Do(func() { s.globalHandlers = mcp.YeniHandlers(s.isYonetici) })
+	return s.globalHandlers
 }
 
 // Handler methods

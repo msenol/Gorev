@@ -18,6 +18,7 @@ import (
 
 	"github.com/msenol/gorev/internal/api"
 	"github.com/msenol/gorev/internal/config"
+	"github.com/msenol/gorev/internal/daemon"
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
 	"github.com/msenol/gorev/internal/mcp"
@@ -424,8 +425,8 @@ func runServer() error {
 		apiServer = newAPIServer(apiPortFlag, isYonetici)
 		apiServer.StartAsync()
 		log.Printf("🚀 Unified Gorev Server started:")
-		log.Printf("📱 Web UI: http://localhost:%s", apiPortFlag)
-		log.Printf("🔧 API: http://localhost:%s/api/v1", apiPortFlag)
+		log.Printf("📱 Web UI: %s", daemon.APIURL(apiPortFlag))
+		log.Printf("🔧 API: %s/api/v1", daemon.APIURL(apiPortFlag))
 		log.Printf("🔗 MCP: stdio (for AI assistants)")
 	} else {
 		log.Printf("🔗 Gorev MCP Server started (API disabled)")

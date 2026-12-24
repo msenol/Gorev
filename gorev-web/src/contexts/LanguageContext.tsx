@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState } from 'react';
+import { setServerLanguage } from '@/api/client';
 
 type Language = 'tr' | 'en';
 
@@ -103,13 +104,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     // Sync language with MCP server
     try {
-      await fetch('http://localhost:5082/api/v1/language', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ language: lang }),
-      });
+      await setServerLanguage(lang);
       console.log(`🌍 MCP server language changed to: ${lang}`);
     } catch (error) {
       console.warn('Failed to sync language with MCP server:', error);

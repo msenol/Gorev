@@ -9,6 +9,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/msenol/gorev/internal/atomicfile"
+	"github.com/msenol/gorev/internal/homedir"
 	"github.com/msenol/gorev/internal/i18n"
 )
 
@@ -28,13 +30,50 @@ const DaemonStartWait = 10 * time.Second
 // IsRunning says whether the lock file names a daemon which runs: its process
 // is there, and it answers or was written too recently to have to
 func (l *LockFile) IsRunning() bool {
-	return IsProcessRunning(l.PID) && l.answeringOrStarting()
+	return IsProcessRunning(l.PID) && (l.starting() || IsDaemonHealthy(l.DaemonURL))
 }
 
-// answeringOrStarting says whether the daemon of the lock file answers, or was
-// started too recently to have to
-func (l *LockFile) answeringOrStarting() bool {
-	return time.Since(l.StartTime) < DaemonStartWait || IsDaemonHealthy(l.DaemonURL)
+// starting says whether the lock file was written too recently for the daemon it
+// names to have had to answer
+func (l *LockFile) starting() bool {
+	return time.Since(l.StartTime) < DaemonStartWait
+}
+
+// ProcessToSignal gives the process of the lock file when it is known to be the
+// daemon the lock tells of, which is what a signal needs: the daemon answers at the
+// address of the lock and names that process, or is of an older version which names
+// none, or the lock was written a moment ago, too recently for another process to
+// have taken the PID of a daemon which is gone. Otherwise nothing is given, and the
+// error says why, in the language of the process: the process of the lock is gone,
+// another process answers at the address of the lock, or nothing does. A lock file
+// can name the PID of a daemon which crashed, given since to another process
+func (l *LockFile) ProcessToSignal() (*os.Process, error) {
+	if !IsProcessRunning(l.PID) {
+		return nil, errors.New(i18n.T("error.staleLockFileFound", map[string]interface{}{"PID": l.PID}))
+	}
+	process, err := os.FindProcess(l.PID)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", i18n.T("error.daemonProcessNotFound"), err)
+	}
+
+	// Written a moment ago: too recently for another process to have taken the PID
+	// of a daemon which is gone
+	if l.starting() {
+		return process, nil
+	}
+
+	answered := askHealth(l.DaemonURL)
+	switch {
+	case !answered.Answered:
+		return nil, errors.New(i18n.T("error.daemonNotKnown", map[string]interface{}{"PID": l.PID, "URL": l.DaemonURL}))
+	case answered.PID != 0 && answered.PID != l.PID:
+		return nil, errors.New(i18n.T("error.daemonIsAnotherProcess", map[string]interface{}{
+			"URL": l.DaemonURL, "PID": answered.PID, "Locked": l.PID,
+		}))
+	}
+	// The daemon names the process of the lock, or is of an older version, which
+	// names none
+	return process, nil
 }
 
 // RunningError says that a daemon runs under the home directory already, at the
@@ -49,12 +88,7 @@ func (e *RunningError) Error() string {
 
 // GetLockFilePath returns the absolute path to the daemon lock file
 func GetLockFilePath() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		// Fallback to /tmp if home directory not available
-		return filepath.Join("/tmp", ".gorev-daemon", ".lock")
-	}
-	return filepath.Join(home, ".gorev-daemon", ".lock")
+	return filepath.Join(homedir.DaemonDir(), ".lock")
 }
 
 // lockWriteWait is how long a claim waits for a lock file which was written a
@@ -77,7 +111,7 @@ func CreateLockFile(pid int, port, version string) error {
 		PID:       pid,
 		Port:      port,
 		StartTime: time.Now(),
-		DaemonURL: fmt.Sprintf("http://localhost:%s", port),
+		DaemonURL: APIURL(port),
 		Version:   version,
 	}
 
@@ -94,29 +128,34 @@ func CreateLockFile(pid int, port, version string) error {
 }
 
 // claimLockFile puts data in the lock file unless the file there names a daemon
-// which runs. A file which is no lock file was written a moment ago by a daemon
-// which is still writing it, or names nothing: the first is given time to be
-// whole, the second gives way like the lock of a daemon which is gone
+// which runs. The file appears whole or not at all, so that no process reads a
+// part of it. A file which is no lock file was written a moment ago by a server
+// of an older version, which is still writing it, or names nothing: the first is
+// given time to be whole, the second gives way like the lock of a daemon which
+// is gone
 func claimLockFile(data []byte) error {
 	lockPath := GetLockFilePath()
 	deadline := time.Now().Add(lockWriteWait)
 	for gaveWay := 0; ; {
-		file, err := os.OpenFile(lockPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
+		err := atomicfile.CreateExclusive(lockPath, data, 0644)
 		if err == nil {
-			_, writeErr := file.Write(data)
-			closeErr := file.Close()
-			if writeErr != nil {
-				return writeErr
-			}
-			return closeErr
+			return nil
 		}
 		if !errors.Is(err, os.ErrExist) {
 			return err
 		}
 
 		info, statErr := os.Stat(lockPath)
-		if statErr != nil || !info.Mode().IsRegular() {
-			// Gone already, or no file to give way: the write says what is there
+		if statErr != nil {
+			// Gone already: the claim starts again, and stays exclusive. It gives
+			// up when the file has had the time to be written
+			if time.Now().After(deadline) {
+				return err
+			}
+			continue
+		}
+		if !info.Mode().IsRegular() {
+			// No file to give way: the write says what is there
 			return os.WriteFile(lockPath, data, 0644)
 		}
 
@@ -187,28 +226,5 @@ func RemoveLockFile() error {
 		}
 		return fmt.Errorf("%s: %w", i18n.T("error.lockFileRemoveFailed"), err)
 	}
-	return nil
-}
-
-// UpdateLastAccess updates the lock file's start time (can be used for heartbeat)
-func UpdateLastAccess() error {
-	lock, err := ReadLockFile()
-	if err != nil {
-		return err
-	}
-
-	// Update start time to current time (acts as "last seen" timestamp)
-	lock.StartTime = time.Now()
-
-	lockPath := GetLockFilePath()
-	data, err := json.MarshalIndent(lock, "", "  ")
-	if err != nil {
-		return fmt.Errorf("%s: %w", i18n.T("error.lockFileMarshalFailed"), err)
-	}
-
-	if err := os.WriteFile(lockPath, data, 0644); err != nil {
-		return fmt.Errorf("%s: %w", i18n.T("error.lockFileUpdateFailed"), err)
-	}
-
 	return nil
 }

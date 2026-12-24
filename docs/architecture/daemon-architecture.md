@@ -211,7 +211,13 @@ Any other lock file gives way: the next start replaces it, and `gorev daemon-sta
 `gorev daemon --detach`, `gorev daemon-status` and the `gorev mcp-proxy` client go by this one rule. `gorev daemon
 --detach` names the daemon which runs already in place of starting a second one, and reports the daemon it started
 by the lock file, which names the daemon that answers. The client of the proxy waits for a daemon which is still
-starting instead of starting another one.
+starting instead of starting another one. The lock file is made whole or not at all, so that a daemon which
+starts at the same moment, or a `gorev daemon-status`, never reads a part of it.
+
+`gorev daemon-stop` signals the process of the lock only when it is known to be the daemon: the daemon answers
+`/api/health` with the PID of the lock, or as one of an older version, which names no process, or the lock was
+written less than ten seconds ago. Otherwise nothing is signalled, and the command says why: the PID of a daemon
+which crashed may have been given to another process since.
 
 ### Client Discovery
 
@@ -731,7 +737,8 @@ func GetDatabasePath(workspacePath string) string {
 
 ### Network Security
 
-- **Localhost Only:** Daemon binds to `127.0.0.1:5082` (not `0.0.0.0`)
+- **Loopback by default:** the daemon binds to `127.0.0.1` on its port, not to `0.0.0.0`; `GOREV_API_HOST`
+  names another address to listen on (`0.0.0.0`: every interface)
 - **No Authentication:** Assumes single-user environment (not exposed to network)
 - **CORS:** Disabled (localhost only)
 

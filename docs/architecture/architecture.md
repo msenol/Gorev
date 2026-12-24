@@ -15,7 +15,8 @@ arayüzü `gorev-web/`, VS Code uzantısı `gorev-vscode/`, npm paketi `gorev-np
   `gorev template`, `gorev ide`, `gorev seed-test-data`, `gorev version` ve `gorev daemon-status`.
 - **MCP (stdio):** `gorev serve` sürecinde `internal/mcp` paketinin `mcp-go` sunucusu; `gorev mcp-proxy` ile
   daemon'a HTTP üzerinden aktarılabilir.
-- **REST API:** `internal/api` paketindeki Fiber sunucusu; varsayılan port `5082`, önek `/api/v1`.
+- **REST API:** `internal/api` paketindeki Fiber sunucusu; varsayılan port `5082`, önek `/api/v1`. Adresi
+  `GOREV_API_HOST` adlandırır; değişken yoksa sunucu yalnız `127.0.0.1` üzerinde dinler.
 - **Web arayüzü ve WebSocket:** REST API ile aynı süreçte, ikiliye gömülü statik dosyalar ve `/ws` ucu.
 
 Paketler:
@@ -65,10 +66,13 @@ yerde tanımlanır. `mcp.ListTools()` aynı listeyi sürecin dilinde döndürür
 Web arayüzünü ve MCP köprüsünü çalıştırır. `runDaemon` şunları yapar:
 
 1. `daemon.CreateLockFile` ile `~/.gorev-daemon/.lock` dosyasını dışlamalı olarak sahiplenir. Dosya sürecin
-   PID'sini, portu, başlangıç zamanını, `daemon_url` ve `version` alanlarını tutar. Var olan kilit çalışan bir
-   daemon'u adlandırıyorsa dosya olduğu gibi kalır ve daemon `*daemon.RunningError` ile başlamadan çıkar.
+   PID'sini, portu, başlangıç zamanını, `daemon.APIURL` ile kurulan `daemon_url` ve `version` alanlarını
+   tutar. Var olan kilit çalışan bir daemon'u adlandırıyorsa dosya olduğu gibi kalır ve daemon
+   `*daemon.RunningError` ile başlamadan çıkar. Dosya `atomicfile.CreateExclusive` ile yazılır: ya bütünüyle
+   ya da hiç görünmez, bu yüzden aynı anda başlayan bir daemon ya da `daemon-status` yarım dosya okumaz.
 2. `newAPIServer(port, nil)` ile çok çalışma alanlı sunucuyu kurar; legacy `IsYonetici` `nil`'dir. Gömülü
-   Web arayüzü `ServeStaticFiles` ile bağlanır.
+   Web arayüzü `ServeStaticFiles` ile bağlanır. Sunucu `daemon.APIAddress` ile `GOREV_API_HOST`'un
+   adlandırdığı adreste dinler; değişken yoksa yalnız `127.0.0.1` üzerinde.
 3. `SIGINT` ya da `SIGTERM` gelince API sunucusu 30 saniye içinde kapatılır ve kilit dosyası silinir.
 
 `--detach` verilmişse komut önce `daemon.GetDaemonInfo` ile çalışan bir daemon olup olmadığına bakar; varsa
@@ -77,8 +81,11 @@ bağımsız değişkenleriyle yeniden çalıştırır, `daemon.WaitForDaemon` il
 `daemon.DaemonStartWait` (10 saniye) boyunca yoklar ve sonucu kilit dosyasındaki PID'ye göre bildirir.
 `LockFile.IsRunning` tek kuraldır: kilidin adlandırdığı süreç vardır ve daemon ya `/api/health` ucunda yanıt
 verir ya da kilit 10 saniyeden kısa süre önce yazılmıştır. `daemon-status` bu kurala göre kilit dosyasını
-okur, başka türlü dosyayı siler; `daemon-stop` `SIGTERM` gönderir, 30 saniye bekler ve kapanmayan süreci
-öldürür.
+okur, başka türlü dosyayı siler. `daemon-stop`, kilidin sürecine `SIGTERM` göndermeden önce sürecin daemon
+olduğunu bilir (`LockFile.ProcessToSignal`): daemon `/api/health` ucunda kilidin PID'sini adlandırarak ya da
+daha eski bir sürüm olarak, hiçbir süreci adlandırmadan yanıt verir, ya da kilit 10 saniyeden kısa süre önce
+yazılmıştır. Başka türlü hiçbir sürece sinyal göndermez ve nedenini söyler; çöken bir daemon'un PID'si başka bir
+sürece verilmiş olabilir. Sinyalden sonra 30 saniye bekler ve kapanmayan süreci öldürür.
 
 Çalışma alanları bellekte tutulur: `POST /api/v1/workspaces/register` isteği `WorkspaceManager` üzerinden bir
 `WorkspaceContext` oluşturur. Yerel kipte veritabanı `<path>/.gorev/gorev.db` dosyasıdır; çalışma alanı ID'si
@@ -90,8 +97,8 @@ için mutlak yolun SHA-256 özetinin ilk 8 bayt kullanılır. Merkezî kipte tek
 1. `getOrStartDaemon` önce kilit dosyasındaki daemon'ı dener; hâlâ başlıyorsa `daemon.DaemonStartWait`
    süresince yanıt vermesini bekler ve ikinci bir daemon başlatmaz. Bulamazsa
    `GOREV_MCP_CONNECTION_MODE` (varsayılan `auto`; `remote`, `docker`, `local`) kipine göre uzak sunucuya
-   bağlanır, `docker-compose` çalıştırır ya da `GOREV_SERVER_PATH` ikilisini `daemon --detach --port ...` ile
-   başlatır.
+   bağlanır (otomatik kipte yalnız `GOREV_API_HOST` başka bir makine adlandırıyorsa, `daemon.IsAnotherMachine`),
+   `docker-compose` çalıştırır ya da `GOREV_SERVER_PATH` ikilisini `daemon --detach --port ...` ile başlatır.
 2. `findWorkspaceRoot` geçerli dizinden yukarı yürüyerek `.gorev` dizinini arar; bulamazsa kullanıcının ev
    dizinine düşer.
 3. Geçerli çalışma alanı `POST /api/v1/workspaces/register` ile daemon'a kaydettirilir ve yanıttaki
@@ -106,8 +113,12 @@ için mutlak yolun SHA-256 özetinin ilk 8 bayt kullanılır. Merkezî kipte tek
    `/api/v1/daemon/heartbeat` ile 300 saniyelik TTL'yi yeniler.
 
 Köprü `internal/api/mcp_bridge.go` içindedir. `handleMCPToolCall` isteğin çalışma alanı ID'sini
-`WorkspaceMiddleware`'in `locals` değerinden alır; `WorkspaceManager`'dan `WorkspaceContext`'i çözer (bulamazsa
-global `isYonetici`'ye düşer) ve o çalışma alanı için `mcp.YeniHandlers` kurar. Yolun kalanı bir araç adıysa
+`WorkspaceMiddleware`'in `locals` değerinden alır ve `WorkspaceManager`'dan `WorkspaceContext`'i çözer. Araç, o
+çalışma alanının `Handlers`'ı ile çalışır: `WorkspaceManager` her çalışma alanı için bir `mcp.YeniHandlers`
+kurar, dosya izleyicisi ve AI bağlamı onun içinde kalır, ve çalışma alanı kayıttan kalkarken ya da sunucu
+kapanırken (`APIServer.Shutdown`, `CloseAll` üzerinden) onu kapatır; veritabanı da kapatılır.
+Kayıtlı olmayan bir çalışma alanı için sunucu kendi `isYonetici`'si ile bir işleyici kurar (`globalMCPHandlers`:
+ilk istekte kurulur, sunucu kapanırken kapatılır). Yolun kalanı bir araç adıysa
 (`gorev_listele` gibi) doğrudan o işleyici çağrılır; `tools/call` ise gövdedeki `name` ve `arguments` ile
 özyinelemeli olarak dağıtılır. `tools/list` kayıt defterinin listesini döndürür; `initialize`,
 `notifications/initialized`, `resources/list` ve `resources/templates/list` da yanıtlanır. Bilinmeyen araç adı
@@ -274,11 +285,12 @@ bayrağından gelir.
 
 REST sunucusu iki sağlık ucu sunar:
 
-- `GET /api/health` yolu: `{"status":"healthy","version":..., "uptime":..., "time":...}` döndürür. `version`
-  `APIServer.SetVersion` ile verilen sürüm, verilmemişse `"dev"` olur; `uptime` süreç başlangıcından beri
-  saniye, `time` Unix saniyesi olur. `daemon.IsDaemonHealthy` bu uca 2 saniyelik zaman aşımıyla bakar ve yalnızca
-  HTTP 200 bekler; `daemon.WaitForDaemon` ucu 500 ms'de bir yoklar.
-- `GET /api/v1/health`: `{"status":"ok","time":...}` döndürür.
+- `GET /api/health` yolu: `{"status":"healthy","version":..., "pid":..., "uptime":..., "time":...}` döndürür.
+  `version` `APIServer.SetVersion` ile verilen sürüm, verilmemişse `"dev"` olur; `pid` sunucunun sürecidir
+  (`LockFile.ProcessToSignal` onu okur); `uptime` süreç başlangıcından beri saniye, `time` Unix saniyesi olur.
+  `daemon.IsDaemonHealthy` bu uca 2 saniyelik zaman aşımıyla bakar ve yalnızca HTTP 200 bekler;
+  `daemon.WaitForDaemon` ucu 500 ms'de bir yoklar.
+- `GET /api/v1/health`: `{"status":"ok","pid":...,"time":...}` döndürür.
 
 ## Çok Dillilik
 
@@ -301,7 +313,8 @@ ise `i18n.WithLanguage` ile bağlama yazar. Başlık yoksa ya da desteklenmeyen 
 sürecin dili kullanılır. `GET /api/v1/language` sürecin dilini döndürür; `POST /api/v1/language` gövdedeki
 `language` değerini `i18n.IsSupported` ile doğrular ve `i18n.SetLanguage` ile sürecin dilini çalışma sırasında
 değiştirir. Bu değişiklik süreçteki MCP yanıtlarını da etkiler; yeniden başlatma dili ortama döndürür. Web
-arayüzü dil değişimini bu uca bildirir (şu anda `http://localhost:5082/api/v1/language` adresine).
+arayüzü dil değişimini bu uca bildirir: `setServerLanguage` (`gorev-web/src/api/client.ts`) isteği diğer
+istekler gibi aynı istemci üzerinden gider, sayfayı sunan sunucuya.
 
 MCP araçlarının şemaları ve yanıtları sürecin dilini izler: `ToolRegistry.defineTools` açıklamaları
 `i18n.FromContext(context.Background())` diliyle kurar; `Handlers.extractLanguage` da aynı yolu kullanır ve
@@ -321,9 +334,16 @@ tutan tekil `Registry` (`registry.go`). `RegisterFromConfig` önce sağlayıcın
 `gorev_ai` aracı tek araçta sekiz eylem sunar: `configure`, `chat`, `suggest`, `analyze`, `decompose`, `search`,
 `estimate` ve `status`. Eylem `project_id` verilmişse onunla, yoksa etkin projeyle çalışır (`aiProjectID`).
 `configure` sağlayıcıyı çalışan süreçte kaydeder (sağlayıcı, anahtar ve ağ burada denetlenir), ardından
-yapılandırmayı `VeriYonetici.AISAProviderKaydet` ile `ai_providers` tablosuna yazar (`000014` göçü). Diğer
-eylemler süreçte kayıtlı bir yapılandırma yoksa `loadAIConfigIfNeeded` ile `AISAProviderGetir` üzerinden okur.
-`status` yalnızca veritabanı kaydına bakar, sağlayıcıyı çağırmaz ve anahtarı göstermez.
+yapılandırmayı `VeriYonetici.AISAProviderKaydet` ile `ai_providers` tablosuna yazar (`000014` göçü). Anahtar
+saklanmadan önce `internal/secret` ile mühürlenir (AES-256-GCM). Mühürleyen anahtar, `homedir.DaemonDir()`
+altındaki `ai.key` dosyasıdır; `GOREV_SECRET_KEY_FILE` başka bir dosya adlandırır. Dosya `secret.LoadOrCreate`
+ile yapılır: rastgele 32 bayt, `0600` kipinde ve `atomicfile.CreateExclusive` sayesinde ya bütünüyle ya da hiç
+görünmez. Böylece veritabanı tek başına kopyalandığında anahtar ele vermez. Eski bir sürümün açık yazdığı kayıt,
+`AISAProviderGetir` ile ilk okunduğunda mühürlenir (`sealClearAPIKey`). Diğer eylemler süreçte kayıtlı bir
+yapılandırma yoksa `loadAIConfigIfNeeded` ile `AISAProviderGetir` üzerinden okur ve anahtarı
+`AIProviderYap.OpenedAPIKey` ile açar; açılamayan anahtar dosyayı adlandırır ve sağlayıcının yeniden
+yapılandırılmasını ister. `status` yalnızca veritabanı kaydına bakar, sağlayıcıyı çağırmaz ve anahtarı göstermez;
+anahtar açılamıyorsa bunu söyleyen bir satır ekler.
 `search` her zaman yerel tam metin aramasını (`SearchEngine.Search`) çalıştırır ve modeli çağırmaz: projenin AI
 yapılandırması varsa her sonuca görevin kendi açıklamasının ilk 100 karakterini ekler, yoksa aynı aramayı başka bir
 başlıkla döndürür.

@@ -3,8 +3,11 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"encoding/json"
 	"io"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -104,9 +107,11 @@ func TestDaemonCommandsAnswerInTheLanguage(t *testing.T) {
 				t.Skip("the daemon is stopped with a signal, which Windows does not give")
 			}
 
+			// The lock was written a moment ago, and nothing answers at the port it
+			// names: the process is known to be the daemon by the lock alone
 			t.Run("stop a daemon that ends on its signal", func(t *testing.T) {
 				child := startChild(t, false)
-				lock := lockFileOf(t, child.Process.Pid, "5082")
+				lock := lockFileOf(t, child.Process.Pid, testinghelpers.FreePort(t))
 				t.Cleanup(func() { _ = daemon.RemoveLockFile() })
 
 				var out bytes.Buffer
@@ -118,7 +123,7 @@ func TestDaemonCommandsAnswerInTheLanguage(t *testing.T) {
 
 			t.Run("stop a daemon that ignores its signal", func(t *testing.T) {
 				child := startChild(t, true)
-				lock := lockFileOf(t, child.Process.Pid, "5082")
+				lock := lockFileOf(t, child.Process.Pid, testinghelpers.FreePort(t))
 				t.Cleanup(func() { _ = daemon.RemoveLockFile() })
 
 				var out bytes.Buffer
@@ -143,7 +148,7 @@ func TestADaemonDoesNotStartWhereOneRuns(t *testing.T) {
 	before := lockFileBytes(t)
 
 	testinghelpers.InTheLanguages(t, func(t *testing.T) {
-		err := runDaemon(freePort(t))
+		err := runDaemon(testinghelpers.FreePort(t))
 
 		assert.EqualError(t, err, i18n.T("error.daemonAlreadyRunning", map[string]interface{}{"URL": written.DaemonURL}))
 	})
@@ -162,11 +167,35 @@ func TestDetachedDaemonNamesTheDaemonWhichRuns(t *testing.T) {
 
 	testinghelpers.InTheLanguages(t, func(t *testing.T) {
 		var out bytes.Buffer
-		require.NoError(t, runDetachedDaemon(&out, freePort(t), "", ""))
+		require.NoError(t, runDetachedDaemon(&out, testinghelpers.FreePort(t), "", ""))
 
 		assertDaemonRunningReported(t, &out, "http://localhost:"+port)
 	})
 	lockFileUnchanged(t, before)
+}
+
+// TestTheStartedDaemonIsLookedForWhereItListens pins that a detached start waits
+// for the daemon at the address GOREV_API_HOST names. It waited on localhost, and
+// reported as failed a start whose daemon listened on one address of its machine
+func TestTheStartedDaemonIsLookedForWhereItListens(t *testing.T) {
+	// A daemon which listens on 127.0.0.2, a second address of the loopback
+	// interface. Linux has it and Windows does not
+	listener, err := net.Listen("tcp4", "127.0.0.2:0")
+	if err != nil {
+		t.Skip("this system has no second loopback address")
+	}
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	require.NoError(t, server.Listener.Close())
+	server.Listener = listener
+	server.Start()
+	t.Cleanup(server.Close)
+	_, port, found := strings.Cut(listener.Addr().String(), "127.0.0.2:")
+	require.True(t, found)
+	t.Setenv(daemon.EnvAPIHost, "127.0.0.2")
+
+	require.NoError(t, waitForStartedDaemon(port))
 }
 
 // TestDetachedDaemonIsReportedByItsLockFile pins that the daemon a detached
@@ -286,6 +315,71 @@ func startChild(t *testing.T, ignoresTerm bool) *exec.Cmd {
 	go func() { _ = cmd.Wait() }()
 	t.Cleanup(func() { _ = cmd.Process.Kill() })
 	return cmd
+}
+
+// TestStopDaemonSignalsOnlyTheDaemonOfTheLock pins, end to end, that daemon-stop
+// signals the process of the lock only when it is known to be the daemon (the rule
+// is that of daemon.LockFile.ProcessToSignal): the daemon answers at the address of
+// the lock and names that process, or is of an older version which names none, and a
+// process which is not known to be the daemon is left as it was. The command
+// signalled whatever process the lock file named, and killed it after the wait: the
+// PID of a daemon which crashed, given since to another process
+func TestStopDaemonSignalsOnlyTheDaemonOfTheLock(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the daemon is stopped with a signal, which Windows does not give")
+	}
+	// The lock file of the daemon lives under the home directory: not under the real one
+	testinghelpers.UseTempHome(t)
+	require.NoError(t, i18n.Initialize())
+	t.Cleanup(func() { _ = daemon.RemoveLockFile() })
+
+	// agedLock writes the lock of a daemon which started a while ago: its process
+	// has had the time to answer, so the lock alone no longer vouches for it
+	agedLock := func(t *testing.T, pid int, port string) *daemon.LockFile {
+		t.Helper()
+		lock := lockFileOf(t, pid, port)
+		lock.StartTime = time.Now().Add(-2 * daemon.DaemonStartWait)
+		data, err := json.MarshalIndent(lock, "", "  ")
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(daemon.GetLockFilePath(), data, 0644))
+		return lock
+	}
+	// stopped stops the child through the lock of a daemon which answers as standing
+	// does, and fails unless the child ended
+	stopped := func(t *testing.T, child *exec.Cmd, standing *httptest.Server) {
+		t.Helper()
+		lock := agedLock(t, child.Process.Pid, testinghelpers.PortOfDaemonStandingIn(t, standing))
+
+		var out bytes.Buffer
+		require.NoError(t, stopDaemon(&out, lock, 5*time.Second))
+		assert.Contains(t, out.String(), i18n.T("cli.daemonStopped"))
+	}
+
+	t.Run("the daemon answers with the PID of the lock", func(t *testing.T) {
+		child := startChild(t, false)
+		stopped(t, child, testinghelpers.DaemonStandingInAs(t, child.Process.Pid))
+	})
+
+	t.Run("a daemon of an older version answers, naming no process", func(t *testing.T) {
+		child := startChild(t, false)
+		// The health check of v0.18.0 named no process. A client of a newer version
+		// meets such a daemon between its upgrade and the restart of the daemon
+		stopped(t, child, testinghelpers.DaemonStandingInWith(t, `{"status":"healthy","version":"0.18.0","uptime":42}`))
+	})
+
+	t.Run("a process which is not known to be the daemon", func(t *testing.T) {
+		child := startChild(t, false)
+		lock := agedLock(t, child.Process.Pid, testinghelpers.FreePort(t))
+
+		testinghelpers.InTheLanguages(t, func(t *testing.T) {
+			var out bytes.Buffer
+			err := stopDaemon(&out, lock, 5*time.Second)
+
+			assert.EqualError(t, err, i18n.T("error.daemonNotKnown", map[string]interface{}{"PID": lock.PID, "URL": lock.DaemonURL}))
+			assert.Empty(t, out.String(), "nothing was written about a stop")
+		})
+		assert.NoError(t, child.Process.Signal(syscall.Signal(0)), "the process was left as it was")
+	})
 }
 
 // TestChildIgnoringSIGTERM is the child of startChild that ignores SIGTERM: it runs

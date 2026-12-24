@@ -6,6 +6,7 @@ import (
 
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/i18n"
+	"github.com/msenol/gorev/internal/secret"
 	testinghelpers "github.com/msenol/gorev/internal/testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -121,6 +122,9 @@ func TestAIStatusReportsTheStoredConfiguration(t *testing.T) {
 	h := env.Handlers
 	ctx := context.Background()
 
+	// The key which seals lives under the home directory of the test
+	testinghelpers.UseTempHome(t)
+
 	// status answers for the project it is given, and for the active one when it is
 	// given none
 	status := func(t *testing.T, params map[string]interface{}) string {
@@ -157,6 +161,60 @@ func TestAIStatusReportsTheStoredConfiguration(t *testing.T) {
 			assert.Equal(t, configured, status(t, map[string]interface{}{}))
 			assert.NotContains(t, answer, key)
 			assert.False(t, h.aiService.IsConfiguredForProject(proje.ID), "status registers no provider")
+		})
+	}
+}
+
+// TestAKeyWhichCannotBeOpenedIsNamed pins what gorev_ai says when the key of the
+// provider cannot be opened: the key file of the user is not there, as on a
+// machine the database was copied to. The status says so in a line of its own,
+// the actions which need the key name the key file and say what to do in the
+// language of the request, and the search goes on: it needs no key
+func TestAKeyWhichCannotBeOpenedIsNamed(t *testing.T) {
+	env := SetupTestEnvironment(t)
+	t.Cleanup(func() { _ = env.DataManager.Kapat() })
+	h := env.Handlers
+	ctx := context.Background()
+
+	// The key which seals lives under the home directory of the test
+	testinghelpers.UseTempHome(t)
+	proje, err := h.isYonetici.ProjeOlustur(ctx, "AI Projesi", "")
+	require.NoError(t, err)
+	require.NoError(t, h.isYonetici.VeriYonetici().AISAProviderKaydet(ctx, proje.ID, "openrouter", "sk-or-v1-sealed", "openai/gpt-4o-mini", 0.7, 2000))
+	// A task, which the action decompose needs before it looks for the configuration
+	gorev, err := testinghelpers.StoreTask(ctx, h.isYonetici, "Fix the login button", "Users cannot sign in", constants.PriorityMedium, proje.ID, "", nil)
+	require.NoError(t, err)
+
+	// Another home directory: the database was copied to another machine
+	testinghelpers.UseTempHome(t)
+	keyFile := secret.DefaultPath()
+	require.NoFileExists(t, keyFile)
+
+	configured := "Project: " + proje.ID + "\nConfigured: yes\nProvider: openrouter\nModel: openai/gpt-4o-mini"
+	const line = "\nKey: cannot be opened on this machine, configure the provider again with gorev_ai action=configure"
+	for _, lang := range []string{"en", "tr"} {
+		t.Run(lang, func(t *testing.T) {
+			t.Setenv(i18n.LanguageEnv, lang)
+			// The line says the same in every language, like the labels
+			status := callAI(t, h, map[string]interface{}{"action": "status", "project_id": proje.ID})
+			assert.Equal(t, configured+line, status)
+
+			again := map[string]string{"en": "configure the provider again", "tr": "yeniden yapılandırın"}[lang]
+			for _, action := range []string{"chat", "suggest", "analyze", "decompose", "estimate"} {
+				result, err := h.GorevAI(map[string]interface{}{
+					"action": action, "project_id": proje.ID, "message": "hi", "title": "A title", "task_id": gorev.ID,
+				})
+				require.NoError(t, err)
+				assert.True(t, result.IsError, action)
+				answer := getResultText(result)
+				assert.Contains(t, answer, keyFile, action+": the key file is named")
+				assert.Contains(t, answer, again, action+": what to do is said")
+				assert.NotContains(t, answer, "sk-or-v1-sealed", action+": the key is not in the answer")
+			}
+			assert.False(t, h.aiService.IsConfiguredForProject(proje.ID), "no provider is registered without its key")
+
+			search := callAI(t, h, map[string]interface{}{"action": "search", "project_id": proje.ID, "query": "login"})
+			assert.NotContains(t, search, keyFile, "the search needs no key")
 		})
 	}
 }

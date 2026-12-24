@@ -95,7 +95,7 @@ func TestLocalModeStartsTheDaemonOnThePortOfTheEnvironment(t *testing.T) {
 func TestAutoModeFallsBackToTheLocalBinary(t *testing.T) {
 	require.NoError(t, i18n.Initialize())
 	t.Cleanup(func() { _ = i18n.SetLanguage("") })
-	t.Setenv("GOREV_API_HOST", "localhost")
+	t.Setenv(daemon.EnvAPIHost, "localhost")
 	t.Setenv("GOREV_DOCKER_COMPOSE_FILE", "")
 
 	compose := fakeCommandPath(t, "docker-compose")
@@ -121,6 +121,49 @@ func TestAutoModeFallsBackToTheLocalBinary(t *testing.T) {
 	assert.Equal(t, "-f ./docker-compose.yml up -d", calledWith(t, compose), "the compose file of the directory")
 }
 
+// TestAutoModeLooksForAnotherMachineOnlyWhenToldSo pins that the automatic mode
+// starts a daemon on this machine for every value of GOREV_API_HOST which names
+// one: nothing, localhost, the loopback interface and every interface. Only an
+// address which names another machine goes to the remote mode. 127.0.0.1 and
+// 0.0.0.0 went there: the daemon which runs on this machine was not looked for.
+// A script stands in for the binary, and a server for the daemon it is told to start
+func TestAutoModeLooksForAnotherMachineOnlyWhenToldSo(t *testing.T) {
+	require.NoError(t, i18n.Initialize())
+	t.Cleanup(func() { _ = i18n.SetLanguage("") })
+	testinghelpers.Chdir(t, t.TempDir())
+	t.Setenv("GOREV_DOCKER_COMPOSE_FILE", "")
+
+	// A daemon which answers the health check on the port of the environment
+	standingIn := testinghelpers.DaemonStandingIn(t, http.StatusOK)
+	port := testinghelpers.PortOfDaemonStandingIn(t, standingIn)
+	t.Setenv("GOREV_API_PORT", port)
+
+	server := fakeCommandPath(t, "gorev")
+	fakeCommand(t, server, 0)
+	t.Setenv("GOREV_SERVER_PATH", server)
+
+	tests := []struct {
+		name string
+		host string // GOREV_API_HOST
+		url  string // the daemon the automatic mode ends with
+	}{
+		{"nothing names an address", "", "http://localhost:" + port},
+		{"localhost", "localhost", "http://localhost:" + port},
+		{"every interface", "0.0.0.0", "http://localhost:" + port},
+		{"the loopback interface, named", "127.0.0.1", "http://127.0.0.1:" + port},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv(daemon.EnvAPIHost, test.host)
+
+			daemonURL, err := handleAutoMode()
+			require.NoError(t, err, "the daemon of this machine is used")
+			assert.Equal(t, test.url, daemonURL)
+			assert.Equal(t, "daemon --detach --port "+port, calledWith(t, server), "the binary was run as a daemon")
+		})
+	}
+}
+
 // TestADaemonWhichIsStillStartingIsUsed pins that the daemon a client looks for
 // is used when it was started a moment ago and does not answer yet: it is given
 // the time to answer, and no second one is started. A script stands in for the
@@ -133,7 +176,7 @@ func TestADaemonWhichIsStillStartingIsUsed(t *testing.T) {
 	server := fakeCommandPath(t, "gorev")
 	fakeCommand(t, server, 0)
 	t.Setenv("GOREV_SERVER_PATH", server)
-	t.Setenv("GOREV_API_HOST", "localhost")
+	t.Setenv(daemon.EnvAPIHost, "localhost")
 
 	// Sick at the first check, healthy at the next one
 	var mu sync.Mutex

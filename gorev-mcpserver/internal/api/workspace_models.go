@@ -1,10 +1,15 @@
 package api
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"sync"
 	"time"
 
 	"github.com/msenol/gorev/internal/gorev"
+	"github.com/msenol/gorev/internal/i18n"
+	"github.com/msenol/gorev/internal/mcp"
 	ws "github.com/msenol/gorev/internal/websocket"
 )
 
@@ -23,8 +28,12 @@ type WorkspaceContext struct {
 	DatabasePath string              `json:"database_path"` // Path to workspace database
 	VeriYonetici *gorev.VeriYonetici `json:"-"`             // Database manager (not serialized)
 	IsYonetici   *gorev.IsYonetici   `json:"-"`             // Business logic manager (not serialized)
-	EventEmitter ws.EventEmitter     `json:"-"`             // Event emitter for real-time updates (not serialized)
-	CreatedAt    time.Time           `json:"created_at"`    // When workspace was registered
+	// Handlers runs the MCP tools of the workspace. There is one for the life of
+	// the workspace: it holds its file watcher and its AI context, and is closed
+	// with it
+	Handlers     *mcp.Handlers   `json:"-"`          // MCP tool handlers (not serialized)
+	EventEmitter ws.EventEmitter `json:"-"`          // Event emitter for real-time updates (not serialized)
+	CreatedAt    time.Time       `json:"created_at"` // When workspace was registered
 
 	// mu guards the fields below, which keep changing while the workspace is in use:
 	// lastAccessed on every lookup, taskCount on every update. They are read and
@@ -32,6 +41,25 @@ type WorkspaceContext struct {
 	mu           sync.RWMutex
 	lastAccessed time.Time // Last time this workspace was accessed
 	taskCount    int       // Cached task count for UI
+}
+
+// close releases what the workspace holds: its MCP handlers, then its database.
+// What could not be closed is named in the error, in the language of the context,
+// and keeps its cause
+func (wc *WorkspaceContext) close(ctx context.Context) error {
+	lang := i18n.FromContext(ctx)
+	var errs []error
+	if wc.Handlers != nil {
+		if err := wc.Handlers.Close(); err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", i18n.TWithLang(lang, "error.handlersCloseFailed"), err))
+		}
+	}
+	if wc.VeriYonetici != nil {
+		if err := wc.VeriYonetici.Kapat(); err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", i18n.TWithLang(lang, "error.dbCloseFailed"), err))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // Touch records that the workspace was accessed just now

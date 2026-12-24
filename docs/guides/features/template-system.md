@@ -821,7 +821,8 @@ YYYY-MM-DD)`, followed by the parse error for the given text. A `due_date` value
 }
 ```
 
-An optional field left out takes its default before the placeholders are replaced. A required field is not filled
+An optional field left out takes its default before the placeholders are replaced, and an empty value when it has
+none: the task holds no placeholder. A required field is not filled
 from its default: it has to be supplied, and the `--priority` flag of `gorev mcp create-task` supplies `priority`.
 
 ### Multi-Language Support

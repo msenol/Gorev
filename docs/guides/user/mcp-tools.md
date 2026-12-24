@@ -86,6 +86,10 @@ Değerleri dışında bir `status`, `sort` ya da `filter` reddedilir. Verilmezse
 en yeni önce gelir. Son tarih filtresi için `gorev_search` aracı `mode=advanced` ile çağrılır ve `filters` içinde `son_tarih`
 verilir.
 
+`status`, `filter` ya da `tag` ile seçilen bir alt görev üst görevinin altında, o da kendi üst görevinin
+altında, kök göreve kadar gösterilir; bu üst görevlerin kendileri seçilmemiş olsa da. Yalnız alt görevi için
+listelenen kök görevler, seçilen görevlerden sonra gelir.
+
 ### Örnek Kullanım
 
 **Tüm görevler:**
@@ -429,7 +433,7 @@ Seçilen şablonu kullanarak özelleştirilmiş bir görev oluşturur.
 | Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
 |-----------|-----|---------|----------|------------|
 | `template_id` | string | ✅ | Şablonun ID'si ya da takma adı. Yerleşik şablonlar `bug`, `feature`, `debt`, `research`, `bug2`, `spike`, `performance`, `security` ve `refactor` takma adlarıyla çağrılır | - |
-| `values` | object | ✅ | Şablonun zorunlu her alanı için bir değer. Alan adları `template_listele`'in gösterdiği adlardır ve her dilde aynıdır; `select` alanı seçeneklerinden birini alır. Zorunlu bir alan, yerleşik her şablonda `priority` olduğu gibi varsayılanı olsa da verilir; zorunlu olmayan bir alan verilmezse varsayılanı kullanılır | - |
+| `values` | object | ✅ | Şablonun zorunlu her alanı için bir değer. Alan adları `template_listele`'in gösterdiği adlardır ve her dilde aynıdır; `select` alanı seçeneklerinden birini alır. Zorunlu bir alan, yerleşik her şablonda `priority` olduğu gibi varsayılanı olsa da verilir; zorunlu olmayan bir alan verilmezse varsayılanı kullanılır, varsayılanı yoksa boş değer alır; böylece görevde yer tutucu kalmaz | - |
 
 Görev aktif projeye gider. Aktif proje yoksa çağrı başarısız olur.
 
@@ -1267,8 +1271,11 @@ Proje için yapılandırılmış bir yapay zeka sağlayıcısını çağırır. 
 **İşlemler:**
 
 - **configure**: Sağlayıcıyı çalışan süreçte kaydeder; bu kayıt sağlayıcıyı, anahtarı ve ağı denetler. Sonra
-  sağlayıcıyı, anahtarı ve modeli proje için veritabanına saklar. Yanıt projeyi, sağlayıcıyı ve modeli adlandırır.
-  Sürecin kaydedemediği bir sağlayıcı, sağlayıcının hatasıyla yanıtlanır ve hiçbir şey saklanmaz.
+  sağlayıcıyı, anahtarı ve modeli proje için veritabanına saklar. Anahtar saklanmadan önce mühürlenir: mühürleyen
+  anahtar, yalnız sahibinin okuyabildiği `~/.gorev-daemon/ai.key` dosyasıdır; tek başına kopyalanan veritabanı
+  anahtar ele vermez. Yanıt projeyi, sağlayıcıyı ve modeli adlandırır. Sürecin kaydedemediği bir sağlayıcı,
+  sağlayıcının hatasıyla yanıtlanır ve hiçbir şey saklanmaz. Anahtar ancak mühürlenerek saklanır: mühürleme
+  olmazsa da hiçbir şey saklanmaz ve neden yanıtla birlikte verilir.
 - **chat**: Mesajı sağlayıcıya gönderir, modelin yanıtıyla yanıtlar.
 - **suggest**: Modelin proje için önerileriyle yanıtlar: açıklamalı başlıkların numaralı listesi, ya da öneri olmadığı.
 - **analyze**: Projenin görev sayılarını modele gönderir ve analiziyle yanıtlar: risk düzeyi, kritik yol, risk
@@ -1282,13 +1289,16 @@ Proje için yapılandırılmış bir yapay zeka sağlayıcısını çağırır. 
 - **status**: Projenin yapay zeka yapılandırması olup olmadığını, varsa sağlayıcısını ve modelini söyler.
   Yapılandırmayı veritabanı üzerinden okur: anahtarı hiçbir zaman göstermez, hiçbir sağlayıcıyı çağırmaz ve süreçte
   kayıtlı bir sağlayıcıya ihtiyaç duymaz. Yapılandırması olmayan proje hata değildir: yanıt bunu söyler.
+  Açılamayan bir anahtar, örneğin veritabanı başka bir makineden gelmişse, bunu söyleyen bir satır ekler.
 
 **Yapılandırma:** `chat`, `suggest`, `analyze`, `decompose` ve `estimate` proje için bir yapılandırma ister. Süreç
-yalnızca kendi kaydettiği yapılandırmaları tutar; bu yüzden her işlem önce veritabanına kaydedileni yükler.
+yalnızca kendi kaydettiği yapılandırmaları tutar; bu yüzden her işlem önce veritabanına kaydedileni yükler ve
+anahtarı kullanıcının anahtar dosyasıyla açar (`GOREV_SECRET_KEY_FILE` başka bir dosya adlandırır).
 Yapılandırması olmayan proje şu yanıtı verir: `AI is not configured for this project. Call gorev_ai with
 action=configure first.` Sürecin kaydedemediği kayıtlı bir yapılandırma, sağlayıcının hatasıyla yanıtlanır;
-`search` onsuz da devam eder. Bir işlemin istekte verilmeyen bir parametresi, yanıtta adlandırılır. Yanıtlar sürecin
-dilini (`GOREV_LANG`, `--lang`) izler.
+`search` onsuz da devam eder. O dosya olmadan açılamayan bir anahtar, dosya adlandırılarak ve sağlayıcının yeniden
+yapılandırılması istenerek yanıtlanır; `search` onsuz da devam eder. Bir işlemin istekte verilmeyen bir
+parametresi, yanıtta adlandırılır. Yanıtlar sürecin dilini (`GOREV_LANG`, `--lang`) izler.
 
 **Bir `status` yanıtı:** etiketleri her dilde aynı olan birkaç satır, böylece VS Code uzantısı onları okuyabilir.
 `Project` projeyi adlandırır, `Configured` `yes` ya da `no`'dur; yapılandırılmış bir proje `Provider` ve `Model`
@@ -1299,6 +1309,16 @@ Project: 3f2a9c1e-5b7d-4e6f-8a9b-0c1d2e3f4a5b
 Configured: yes
 Provider: openrouter
 Model: openai/gpt-4o-mini
+```
+
+A key which cannot be opened adds one line after `Model`:
+
+```text
+Project: 3f2a9c1e-5b7d-4e6f-8a9b-0c1d2e3f4a5b
+Configured: yes
+Provider: openrouter
+Model: openai/gpt-4o-mini
+Key: cannot be opened on this machine, configure the provider again with gorev_ai action=configure
 ```
 
 ### Örnek Kullanım

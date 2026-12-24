@@ -182,4 +182,12 @@ export const getWorkspace = async (id: string): Promise<ApiResponse<WorkspaceInf
   return data;
 };
 
+// Language API
+// The server answers in the language its process is set to. The switcher of the interface
+// tells it through the client, as every request of the interface does: the server which
+// serves the page, whatever its address
+export const setServerLanguage = async (language: string): Promise<void> => {
+  await api.post('/language', { language });
+};
+
 export default api;

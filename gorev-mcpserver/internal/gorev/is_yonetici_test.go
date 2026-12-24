@@ -1026,15 +1026,15 @@ func (m *MockVeriYonetici) AISAProviderKaydet(ctx context.Context, projectID, pr
 	}
 	// Upsert, like the real implementation's INSERT ... ON CONFLICT
 	m.aiProviderConfigs[projectID] = &AIProviderYap{
-		ID:              fmt.Sprintf("mock-ai-provider-%s", projectID),
-		ProjectID:       projectID,
-		Provider:        provider,
-		APIKeyEncrypted: apiKey,
-		Model:           model,
-		Temperature:     temperature,
-		MaxTokens:       maxTokens,
-		CreatedAt:       time.Now(),
-		UpdatedAt:       time.Now(),
+		ID:          fmt.Sprintf("mock-ai-provider-%s", projectID),
+		ProjectID:   projectID,
+		Provider:    provider,
+		APIKey:      apiKey,
+		Model:       model,
+		Temperature: temperature,
+		MaxTokens:   maxTokens,
+		CreatedAt:   time.Now(),
+		UpdatedAt:   time.Now(),
 	}
 	return nil
 }

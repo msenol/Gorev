@@ -264,8 +264,9 @@ func yerTutucuCiftleri(degerler map[string]string) []string {
 // answers a copy of the values. A field which is required has to be given and not blank,
 // and the fields which are missing are reported together. A field of type select takes one
 // of its options and a field of type date a date as YYYY-MM-DD. A field which is not
-// required takes its default when it is left out. The keys which are not fields of the
-// template, such as project_id, stay as they are
+// required takes its default when it is left out, and an empty value when it has none:
+// the placeholder of a field the caller left out leaves the text. The keys which are
+// not fields of the template, such as project_id, stay as they are
 func sablonunDegerleri(ctx context.Context, template *GorevTemplate, degerler map[string]string) (map[string]string, error) {
 	lang := i18n.FromContext(ctx)
 	degerler = maps.Clone(degerler)
@@ -281,7 +282,7 @@ func sablonunDegerleri(ctx context.Context, template *GorevTemplate, degerler ma
 			if !verilmis || strings.TrimSpace(deger) == "" {
 				eksikler = append(eksikler, alan.Name)
 			}
-		case !verilmis && alan.Default != "":
+		case !verilmis:
 			degerler[alan.Name] = alan.Default
 		}
 	}

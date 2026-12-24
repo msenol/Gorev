@@ -3,12 +3,15 @@ package testing
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"io/fs"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -141,6 +144,16 @@ func Chdir(t testing.TB, dir string) {
 	require.NoError(t, os.Chdir(dir))
 }
 
+// FreePort is a port that was free a moment ago, for a server of the test
+func FreePort(t testing.TB) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	port := strconv.Itoa(listener.Addr().(*net.TCPAddr).Port)
+	require.NoError(t, listener.Close())
+	return port
+}
+
 // HoldsTable says whether the database at dbPath holds a table
 func HoldsTable(t testing.TB, dbPath, table string) bool {
 	t.Helper()
@@ -157,8 +170,33 @@ func HoldsTable(t testing.TB, dbPath, table string) bool {
 // its health check with status. It is closed when the test ends
 func DaemonStandingIn(t testing.TB, status int) *httptest.Server {
 	t.Helper()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return daemonStandingIn(t, status, "")
+}
+
+// DaemonStandingInAs starts a server that stands in for the daemon and answers
+// its health check with pid, the process it says to be. It is closed when the
+// test ends
+func DaemonStandingInAs(t testing.TB, pid int) *httptest.Server {
+	t.Helper()
+	body, err := json.Marshal(map[string]interface{}{"status": "healthy", "pid": pid})
+	require.NoError(t, err)
+	return DaemonStandingInWith(t, string(body))
+}
+
+// DaemonStandingInWith starts a server that stands in for the daemon and answers
+// its health check, successfully, with the body given. It is closed when the test ends
+func DaemonStandingInWith(t testing.TB, body string) *httptest.Server {
+	t.Helper()
+	return daemonStandingIn(t, http.StatusOK, body)
+}
+
+// daemonStandingIn starts a server that stands in for the daemon and answers every
+// request with the status and the body given. It is closed when the test ends
+func daemonStandingIn(t testing.TB, status int, body string) *httptest.Server {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(server.Close)
 	return server

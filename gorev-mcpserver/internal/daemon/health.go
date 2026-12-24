@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -9,21 +10,43 @@ import (
 	"github.com/msenol/gorev/internal/i18n"
 )
 
-// IsDaemonHealthy checks if daemon at given URL is responding to health checks
-func IsDaemonHealthy(daemonURL string) bool {
-	client := &http.Client{
-		Timeout: 2 * time.Second,
-	}
+// healthClient asks a daemon for its health check. It gives up after two seconds
+var healthClient = &http.Client{Timeout: 2 * time.Second}
 
-	resp, err := client.Get(daemonURL + "/api/health")
+// health is what answered the health check of a daemon
+type health struct {
+	// Answered says whether the check succeeded: a daemon answered there
+	Answered bool
+	// PID is the process the daemon runs in. It is zero when the answer names
+	// none: a daemon of an older version does not
+	PID int `json:"pid"`
+}
+
+// askHealth makes one request to the health check of the daemon at daemonURL and
+// gives what answered. Where nothing answers, or what answers fails the check,
+// the health is not Answered
+func askHealth(daemonURL string) health {
+	response, err := healthClient.Get(daemonURL + "/api/health")
 	if err != nil {
-		return false
+		return health{}
 	}
 	defer func() {
-		_ = resp.Body.Close()
+		_ = response.Body.Close()
 	}()
 
-	return resp.StatusCode == http.StatusOK
+	if response.StatusCode != http.StatusOK {
+		return health{}
+	}
+	var answered health
+	// An answer which names no process, or is no JSON, leaves the process at zero
+	_ = json.NewDecoder(response.Body).Decode(&answered)
+	answered.Answered = true
+	return answered
+}
+
+// IsDaemonHealthy checks if daemon at given URL is responding to health checks
+func IsDaemonHealthy(daemonURL string) bool {
+	return askHealth(daemonURL).Answered
 }
 
 // WaitForDaemon waits for daemon to be ready at given URL with timeout. The
@@ -62,9 +85,9 @@ func GetDaemonInfo() (*LockFile, error) {
 		return nil, errors.New(i18n.T("error.staleLockFileFound", map[string]interface{}{"PID": lock.PID}))
 	}
 
-	// Verify daemon is healthy, or was started a moment ago: its process was
-	// found above
-	if !lock.answeringOrStarting() {
+	// The daemon is healthy, or was started a moment ago: its process was found
+	// above
+	if !lock.IsRunning() {
 		// Process running but daemon unhealthy
 		if err := RemoveLockFile(); err != nil {
 			return nil, fmt.Errorf("%s: %w", i18n.T("error.unhealthyDaemonLockRemoveFailed", map[string]interface{}{"URL": lock.DaemonURL}), err)

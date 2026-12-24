@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -106,6 +107,39 @@ func (iy *IsYonetici) GorevListele(ctx context.Context, filters map[string]inter
 	}
 
 	return gorevler, nil
+}
+
+// GorevleriAtalariylaTamamla gives the tasks with the ancestors a subtask among them
+// needs to be shown where it is in the tree: its parent, and the parent of its
+// parent, up to a task without a parent. A filter keeps a subtask and not its
+// parent, as the quick filter urgent does under a parent without a due date. The
+// ancestors come after the tasks which were given, read as those are: with their
+// tags and with the counts of their links. A parent which is gone is looked for once:
+// the task is shown as it was
+func (iy *IsYonetici) GorevleriAtalariylaTamamla(ctx context.Context, kept []*Gorev) ([]*Gorev, error) {
+	met := make(map[string]bool, len(kept))
+	for _, g := range kept {
+		met[g.ID] = true
+	}
+
+	all := slices.Clone(kept)
+	for _, g := range kept {
+		for g.ParentID != "" && !met[g.ParentID] {
+			parent, err := iy.veriYonetici.GorevGetir(ctx, g.ParentID)
+			// The parent was looked for, found or gone
+			met[g.ParentID] = true
+			var gone *NotFoundError
+			if err != nil && !errors.As(err, &gone) {
+				return nil, err
+			}
+			if parent != nil {
+				all = append(all, parent)
+				g = parent
+			}
+		}
+	}
+	bagimlilikSayilariniIsaretle(iy.veriYonetici, all[len(kept):])
+	return all, nil
 }
 
 // GorevGuncelle writes the fields of a change in one update, for a task the caller has

@@ -75,10 +75,15 @@ configure the proxy in remote mode (the next section), without `GOREV_API_HOST`:
 #### Server Setup
 
 ```bash
-# On remote server
+# On the remote server: the daemon listens on every interface, since the proxy reaches it from another machine
 npm install -g @mehmetsenol/gorev-mcp-server
-gorev daemon --detach --port 5082
+GOREV_API_HOST=0.0.0.0 gorev daemon --detach --port 5082
 ```
+
+A daemon which was told nothing listens on the loopback interface of its machine only. The REST API has no login:
+anyone who reaches the port can read and change the tasks. Keep it behind a firewall, or leave it on the loopback
+interface and reach it through an SSH tunnel (`ssh -L 5082:localhost:5082 your-server.com`), which the proxy
+then finds at `GOREV_API_HOST=localhost`.
 
 #### Configuration (`.mcp.json`)
 
@@ -104,8 +109,9 @@ gorev daemon --detach --port 5082
 | Variable | Description | Default | Modes |
 |----------|-------------|---------|-------|
 | `GOREV_MCP_CONNECTION_MODE` | Connection mode: `auto`, `local`, `docker`, `remote` | `auto` | All |
-| `GOREV_API_HOST` | API server host | `localhost` | remote |
+| `GOREV_API_HOST` | The address of the REST API: where `serve` and `daemon` listen, and where the proxy looks for a daemon on another machine | `127.0.0.1` | All |
 | `GOREV_API_PORT` | API server port: the default port of `serve` and `daemon`, and of every mode of the proxy | `5082` | All |
+| `GOREV_SECRET_KEY_FILE` | The file which holds the key that seals the keys of the AI providers before they are stored | `~/.gorev-daemon/ai.key` | All |
 | `GOREV_SERVER_PATH` | Path to gorev binary | `gorev` (from PATH) | local |
 | `GOREV_DOCKER_COMPOSE_FILE` | Path to docker-compose.yml | `./docker-compose.yml` | docker |
 | `GOREV_LANG` | UI language (`tr` or `en`) | `tr` | All |

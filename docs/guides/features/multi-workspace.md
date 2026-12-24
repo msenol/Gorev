@@ -246,10 +246,10 @@ What the proxy does (`gorev-mcpserver/cmd/gorev/mcp_proxy.go`):
 
 1. It finds or starts the daemon. If the lock file points to a healthy daemon it uses it. Otherwise
    `GOREV_MCP_CONNECTION_MODE` selects `auto` (default), `local`, `docker` or `remote`. `auto` uses remote when
-   `GOREV_API_HOST` is set to something other than `localhost`, tries Docker when `docker-compose` and
-   `./docker-compose.yml` exist, and otherwise falls back to local. Local mode starts
-   `gorev daemon --detach --port $GOREV_API_PORT` using `gorev` from `PATH` or `GOREV_SERVER_PATH`. Remote mode
-   uses `GOREV_API_HOST` and `GOREV_API_PORT`.
+   `GOREV_API_HOST` names another machine, tries Docker when `docker-compose` and `./docker-compose.yml` exist,
+   and otherwise falls back to local. Local mode starts `gorev daemon --detach --port $GOREV_API_PORT` on the
+   address `GOREV_API_HOST` names, using `gorev` from `PATH` or `GOREV_SERVER_PATH`. Remote mode uses
+   `GOREV_API_HOST` and `GOREV_API_PORT`.
 2. From its working directory it walks up until it finds a `.gorev` directory (at any depth); if none is found, it
    uses the home directory. It does not read `GOREV_DB_PATH`.
 3. It registers `{path, name}` with `POST /api/v1/workspaces/register` and receives the workspace ID.

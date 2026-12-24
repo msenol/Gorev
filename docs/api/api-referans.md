@@ -441,14 +441,24 @@ gorev version
 | `GOREV_MODE`                | `serve`, `daemon`                       | `local`    | `local`, `centralized`            |
 | `GOREV_WORKSPACE_ID`        | `serve`, merkezî kipte                  | `default`  | çalışma alanı ID'si               |
 | `GOREV_MCP_CONNECTION_MODE` | `mcp-proxy`                             | `auto`     | `auto`, `local`, `docker`, `remote` |
-| `GOREV_API_HOST`            | `mcp-proxy`, uzak kipte                 | `localhost` | makine adı                       |
+| `GOREV_API_HOST`            | `serve`, `daemon`, `mcp-proxy`          | `127.0.0.1` | bir adres ya da ad               |
 | `GOREV_API_PORT`            | `serve`, `daemon`, `mcp-proxy`          | `5082`     | port                              |
+| `GOREV_SECRET_KEY_FILE`     | sunucu, bir AI anahtarını saklarken ya da açarken | `~/.gorev-daemon/ai.key` | anahtar dosyasının yolu |
 | `GOREV_DOCKER_COMPOSE_FILE` | `mcp-proxy`, docker kipinde             | `./docker-compose.yml` | compose dosyasının yolu |
 | `GOREV_SERVER_PATH`         | `mcp-proxy`, yerel kipte                | `gorev`    | `gorev` ikilisinin yolu            |
 
 Hiçbir değişken günlük düzeyini ya da veri dizinini adlandırmaz: `GOREV_DEBUG`, `GOREV_LOG_LEVEL` ve
 `GOREV_DATA_DIR` okunmaz. Hata ayıklama iletileri `serve`, `mcp` ve `mcp-proxy` komutlarının `--debug`
 bayrağından, veritabanı `GOREV_DB_PATH`'ten ya da aşağıdaki aramadan gelir.
+
+`GOREV_API_HOST` REST API'nin adresini adlandırır. `serve` ve `daemon` bu adreste dinler; değişken yoksa
+yalnız `127.0.0.1` üzerinde dinler. `0.0.0.0` ve `::` bu makinenin her ağ arayüzünde dinler (IPv4 ve IPv6).
+API'de giriş yok. Kilit dosyası, `mcp-proxy` ve `daemon-status` bu makinedeki daemon'a değişkenin adlandırdığı
+adresten; değişken yoksa ya da her arayüzü adlandırıyorsa `localhost` üzerinden ulaşır.
+
+`GOREV_SECRET_KEY_FILE`, AI sağlayıcılarının anahtarlarını saklanmadan önce mühürleyen anahtarın dosyasını
+adlandırır. Dosya, ilk anahtar saklandığında yapılır ve yalnız sahibi okur. O dosya olmadan, başka bir makinede ya
+da başka bir kullanıcı için, saklanmış bir anahtar açılamaz: sağlayıcıyı orada yeniden yapılandırın.
 
 Veritabanı şu sırayla aranır, bulunan ilk dosya kullanılır: `GOREV_DB_PATH` ile adlandırılan dosya;
 geçerli dizindeki ve üç düzey yukarıya kadar olan üst dizinlerdeki `.gorev/gorev.db`; `~/.gorev/gorev.db`;
@@ -460,7 +470,7 @@ dizinde yeni bir veritabanı kurulur.
 `GOREV_MCP_CONNECTION_MODE`'un dediği gibi bir tane başlatır: `remote`, `GOREV_API_HOST` ve
 `GOREV_API_PORT` ile bağlanır; `docker`, `GOREV_DOCKER_COMPOSE_FILE` üzerinde `docker-compose` çalıştırır;
 `local`, `GOREV_SERVER_PATH daemon --detach` komutunu `GOREV_API_PORT` üzerinde başlatır; `auto`,
-`localhost` dışında bir makine adı verilmişse uzakla, sonra `docker-compose` ve bir compose dosyası varsa
+`GOREV_API_HOST` başka bir makine adlandırıyorsa uzakla, sonra `docker-compose` ve bir compose dosyası varsa
 docker'la, yoksa yerel ile dener.
 
 ### Bayraklar ve Ortam
