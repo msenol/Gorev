@@ -113,7 +113,9 @@ jobs:
   # Publish to NPM. The job authenticates by trusted publishing: npm exchanges the OIDC token of
   # the job for a short-lived token, so the workflow reads no npm token, and setup-node gets no
   # registry-url, which would write one into a .npmrc. The settings of the package on npmjs.com
-  # name the repository and this workflow as its trusted publisher
+  # name the repository and this workflow as its trusted publisher, with "Allow npm publish" on:
+  # a trusted publisher stages a package only until that switch is on, and a publication without
+  # it fails with E403, "OIDC permission denied for this action"
   publish-npm:
     name: 🚀 Publish to NPM
     runs-on: ubuntu-latest

@@ -16,11 +16,12 @@ key, so the provider is configured again there.
 
 - `npm-publish.yml` publishes through trusted publishing: npm exchanges the OIDC token of the job
   for a short-lived token, so the workflow reads no npm token. The settings of the package on npm
-  name the repository and the workflow as its trusted publisher. The publication and the registry
-  job run on Node 24, as trusted publishing needs its npm, 11.5.1 or later, and a manual run checks
-  it. The secret `NPM_TOKEN` and its token, which bypassed the two-factor authentication of the
-  account, are no longer needed: revoke the token and delete the secret once a tag has published
-  through the trusted publisher
+  name the repository and the workflow as its trusted publisher, with "Allow npm publish" on:
+  without that switch the publication fails with `E403`. The publication and the registry job run
+  on Node 24, as trusted publishing needs its npm, 11.5.1 or later, and a manual run checks it. The
+  secret `NPM_TOKEN` and its token, which bypassed the two-factor authentication of the account,
+  are no longer needed: revoke the token and delete the secret once a tag has published through the
+  trusted publisher
 - The manifest of the VS Code extension names the keys of its language files. The Turkish text of 44 command titles
   and 26 setting descriptions existed and never showed, because the manifest held the English text itself; two titles
   were Turkish in the English manifest, and five keys named settings which do not exist. The description of the
