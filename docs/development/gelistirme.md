@@ -478,10 +478,12 @@ Yayın iş akışları beş platformu (`linux-amd64`, `linux-arm64`, `darwin-amd
   `timeout 10 node index.js serve || true`); `scripts/validate-docs.sh --versions` ve etiketin en yeni
   `CHANGELOG.md` sürümüyle uyumunu denetler; npm 11.5.1+ sürümünü doğrular. Etiket push'unda
   `@mehmetsenol/gorev-mcp-server` paketini **trusted publishing** ile (OIDC, token sırrı yok) npm'e yayınlar
-  (sürüm npm'de zaten varsa atlar), ardından `server.json`'ı `mcp-publisher` ile doğrular ve
-  `io.github.msenol/gorev` kaydını MCP Registry'ye `--skip-existing` ile yayınlar. Manuel çalıştırma sürümü,
-  paketi ve `server.json` dosyasını doğrular, npm tarball'ını çıktı olarak saklar, hiçbir şey yayınlamaz. Etiket
-  push'unda başarılı yayından sonra `cleanup` işi `npm-binaries` çıktısını siler.
+  (sürüm npm'de zaten varsa atlar). Bunun için npmjs.com'daki paket ayarlarında bu iş akışının trusted
+  publisher kaydında **Allow npm publish** açık olmalıdır; açık değilken yayın
+  `E403 OIDC permission denied for this action` ile düşer. Ardından `server.json`'ı `mcp-publisher` ile
+  doğrular ve `io.github.msenol/gorev` kaydını MCP Registry'ye `--skip-existing` ile yayınlar. Manuel
+  çalıştırma sürümü, paketi ve `server.json` dosyasını doğrular, npm tarball'ını çıktı olarak saklar, hiçbir
+  şey yayınlamaz. Etiket push'unda başarılı yayından sonra `cleanup` işi `npm-binaries` çıktısını siler.
 
 ### Elle Yapılan Adımlar
 

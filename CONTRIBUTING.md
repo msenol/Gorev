@@ -461,8 +461,10 @@ Three workflows run on every pull request (and on a push to `main` and `develop`
   lint, then the unit suite in the extension host).
 
 The release workflows (`.github/workflows/build-release.yml`, `.github/workflows/npm-publish.yml`) run on `v*`
-tags and by hand, not on a pull request. Open an issue for what you plan to change, keep a pull request to one
-subject, update the pages the change makes stale, and wait for the three workflows.
+tags and by hand, not on a pull request. `npm-publish.yml` publishes through trusted publishing: the settings of
+the package on npm name the workflow as its trusted publisher, with "Allow npm publish" on. Open an issue for
+what you plan to change, keep a pull request to one subject, update the pages the change makes stale, and wait for
+the three workflows.
 
 ## Practices That Help
 

@@ -24,10 +24,6 @@ const eighteenth = "## v0.18.0\n\n### Added\n\n- The eighteenth version.\n"
 // version which ships it: with --since, the notes hold every version after the previous
 // release. The script reads the changelog which the CHANGELOG variable names
 func TestTheReleaseNotesHoldEveryVersionAfterThePreviousRelease(t *testing.T) {
-	if _, err := exec.LookPath("bash"); err != nil {
-		t.Skip("the script is written in bash")
-	}
-
 	// The changelog of the repository ends its lines with a carriage return, and it has a
 	// section for what is not released yet
 	changelog := "# Changelog\r\n\r\n" +
@@ -89,10 +85,7 @@ func TestTheReleaseNotesHoldEveryVersionAfterThePreviousRelease(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			script := filepath.Join(repositoryRoot, "scripts", "release-notes.sh")
-			command := exec.Command("bash", append([]string{script}, test.arguments...)...)
-			command.Env = append(os.Environ(), "CHANGELOG="+path)
-			output, err := command.Output()
+			output, err := releaseNotes(t, path, test.arguments...)
 
 			if test.refuses != "" {
 				var exitError *exec.ExitError
@@ -105,4 +98,19 @@ func TestTheReleaseNotesHoldEveryVersionAfterThePreviousRelease(t *testing.T) {
 			require.Equal(t, test.want, string(output))
 		})
 	}
+}
+
+// releaseNotes runs scripts/release-notes.sh on a changelog and returns what it
+// writes, with the error of a script which refuses. The script is written in bash:
+// a test which needs it is skipped where there is none
+func releaseNotes(t *testing.T, changelog string, arguments ...string) ([]byte, error) {
+	t.Helper()
+
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("scripts/release-notes.sh is written in bash")
+	}
+	script := filepath.Join(repositoryRoot, "scripts", "release-notes.sh")
+	command := exec.Command("bash", append([]string{script}, arguments...)...)
+	command.Env = append(os.Environ(), "CHANGELOG="+changelog)
+	return command.Output()
 }
