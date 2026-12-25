@@ -17,8 +17,7 @@ if (!$VERSION) {
     try {
         $VERSION = (Invoke-RestMethod -Uri "https://api.github.com/repos/$REPO/releases/latest").tag_name
     } catch {
-        Write-Host "The latest release of Gorev was not found. Name one, as `$env:VERSION=`"v0.18.1`"" -ForegroundColor Red
-        exit 1
+        throw "The latest release of Gorev was not found. Name one, as `$env:VERSION=`"v0.18.1`": $_"
     }
 }
 $VERSION = "v" + $VERSION.TrimStart('v')
@@ -37,8 +36,7 @@ Write-Host "Downloading binary..." -ForegroundColor Yellow
 try {
     Invoke-WebRequest -Uri $BINARY_URL -OutFile $BINARY_PATH -UseBasicParsing
 } catch {
-    Write-Host "Failed to download binary: $_" -ForegroundColor Red
-    exit 1
+    throw "Failed to download binary: $_"
 }
 
 # The installer of an older version left a wrapper and set GOREV_ROOT: the binary
