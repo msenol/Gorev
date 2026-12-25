@@ -36,15 +36,30 @@
     # Create directory
     New-Item -ItemType Directory -Force -Path $INSTALL_DIR | Out-Null
 
-    # Download binary
+    # Download binary. It lands in a file of its own and answers "version" before it
+    # replaces the installed one, so that a download which fails leaves that binary as
+    # it is. Windows PowerShell ends a download which the server closed early without an
+    # error, and nothing else would tell
     $BINARY_URL = "https://github.com/$REPO/releases/download/$VERSION/gorev-windows-amd64.exe"
     $BINARY_PATH = "$INSTALL_DIR\gorev.exe"
+    $DOWNLOAD_PATH = "$INSTALL_DIR\gorev.download.exe"
 
     Write-Host "Downloading binary..." -ForegroundColor Yellow
     try {
-        Invoke-WebRequest -Uri $BINARY_URL -OutFile $BINARY_PATH -UseBasicParsing
+        Invoke-WebRequest -Uri $BINARY_URL -OutFile $DOWNLOAD_PATH -UseBasicParsing
     } catch {
         throw "Failed to download binary: $_"
+    }
+    try {
+        $answer = & $DOWNLOAD_PATH version | Select-Object -First 1
+        if ($answer -ne "Gorev $VERSION") {
+            throw "it answered '$answer' to version"
+        }
+        Move-Item -Path $DOWNLOAD_PATH -Destination $BINARY_PATH -Force
+    } catch {
+        throw "The downloaded binary is not the release $VERSION`: $_"
+    } finally {
+        Remove-Item -Path $DOWNLOAD_PATH -Force -ErrorAction SilentlyContinue
     }
 
     # The installer of an older version left a wrapper and set GOREV_ROOT: the binary

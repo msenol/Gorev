@@ -45,7 +45,7 @@ function Assert-InstalledBinary($what) {
 }
 
 # A failed install: its error is caught, as the shell of a user shows it, and it
-# changes nothing
+# changes nothing. Everything it left behind is named at once
 function Assert-FailedInstall($text, $what) {
     $ErrorActionPreference = "Continue"
     $failed = $false
@@ -54,11 +54,20 @@ function Assert-FailedInstall($text, $what) {
     } catch {
         $failed = $true
     }
+    $found = @()
     if (!$failed) {
-        throw "$what did not fail"
+        $found += "did not fail"
     }
-    Assert-ShellClean $what
-    Assert-InstalledBinary $what
+    if ($ErrorActionPreference -ne "Continue" -or $REPO) {
+        $found += "left its settings or its variables in the shell"
+    }
+    $answer = & $script:binary version 2>&1 | Select-Object -First 1
+    if ($answer -ne "Gorev $Latest") {
+        $found += "changed the installed binary, which answers '$answer'"
+    }
+    if ($found) {
+        throw "$what $($found -join ' and ')"
+    }
 }
 
 # The install takes the latest release: no VERSION is set
