@@ -18,6 +18,15 @@ import (
 // enumerated parameter, and each has to agree with what the registry defines.
 const repositoryRoot = "../../.."
 
+// repositoryFile returns a file of the repository, read from its root
+func repositoryFile(t *testing.T, path string) []byte {
+	t.Helper()
+
+	raw, err := os.ReadFile(filepath.Join(repositoryRoot, path))
+	require.NoError(t, err)
+	return raw
+}
+
 // toolDocuments are the documents the test reads, by their path in the repository
 var toolDocuments = []string{
 	"docs/api/MCP_TOOLS_REFERENCE.md",
@@ -179,12 +188,9 @@ func enumOf(t *testing.T, path, tool, param string, schema map[string]interface{
 func parseToolDocument(t *testing.T, path string) map[string]documentedTool {
 	t.Helper()
 
-	raw, err := os.ReadFile(filepath.Join(repositoryRoot, path))
-	require.NoError(t, err)
-
 	sections := map[string][]string{}
 	var name string
-	for _, line := range outsideFences(strings.Split(string(raw), "\n")) {
+	for _, line := range outsideFences(strings.Split(string(repositoryFile(t, path)), "\n")) {
 		if heading := toolHeading.FindStringSubmatch(line); heading != nil {
 			name = heading[1]
 		}

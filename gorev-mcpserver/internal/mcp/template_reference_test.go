@@ -2,7 +2,6 @@ package mcp
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -115,9 +114,7 @@ type documentedTemplateSection struct {
 func TestTheTemplateGuideAgreesWithTheBuiltInTemplates(t *testing.T) {
 	builtIn := loadBuiltInTemplates(t)
 
-	raw, err := os.ReadFile(filepath.Join(repositoryRoot, templateGuidePath))
-	require.NoError(t, err)
-	lines := outsideFences(strings.Split(string(raw), "\n"))
+	lines := outsideFences(strings.Split(string(repositoryFile(t, templateGuidePath)), "\n"))
 
 	aliases := parseTemplateAliasTable(t, templateGuidePath, lines)
 	region, ok := sectionLines(lines, "## Default Templates", 2)

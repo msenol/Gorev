@@ -2,8 +2,8 @@ package mcp
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -12,6 +12,9 @@ import (
 	"testing"
 
 	"github.com/mark3labs/mcp-go/server"
+	"github.com/msenol/gorev/internal/constants"
+	"github.com/msenol/gorev/internal/daemon"
+	"github.com/msenol/gorev/internal/i18n"
 	"github.com/stretchr/testify/require"
 )
 
@@ -20,6 +23,9 @@ const npmPage = "gorev-npm/README.md"
 
 // npmToolsHeading opens the section of the npm page which names the tools
 const npmToolsHeading = "## 📊 MCP Tools Available"
+
+// npmNewsHeading opens the section of the npm page which tells what the versions bring
+const npmNewsHeading = "## ✨ What's New"
 
 // extensionPage is a page of the extension, one of the ones the Marketplace shows:
 // the file which holds its texts in that language, and the words of the page for
@@ -47,6 +53,17 @@ var (
 	// none of the other identifiers in backticks of the section have
 	toolName = regexp.MustCompile("`([a-z]+(?:_[a-z]+)+)`")
 
+	// readmeVersion matches the banner of a readme, which states the version the
+	// page presents: the capture is the version
+	readmeVersion = regexp.MustCompile(`(?m)\*\*Version:\*\* (v\d+\.\d+\.\d+)`)
+	// npmNewsVersion matches the heading of the news of the npm page which opens
+	// the part of a version: the capture is the version
+	npmNewsVersion = regexp.MustCompile(`(?m)^### (v\d+\.\d+\.\d+)$`)
+	// npmVariableRow is the pattern of a row of the table of variables of the npm
+	// page which names a variable, given in its place: its default, in backticks,
+	// is the capture
+	npmVariableRow = "(?m)^\\| `%s` \\| [^|]* \\| `([^`]*)` \\|"
+
 	// commandsHeading and settingsHeading open the two sections of a page of the
 	// extension
 	commandsHeading = "## 🛠️ "
@@ -71,9 +88,7 @@ func TestTheNpmPageNamesTheRegisteredTools(t *testing.T) {
 	NewToolRegistry(&Handlers{}).RegisterAllTools(s)
 	registered := registeredTools(t, s)
 
-	raw, err := os.ReadFile(filepath.Join(repositoryRoot, npmPage))
-	require.NoError(t, err)
-	section := sectionOf(t, string(raw), npmToolsHeading)
+	section := sectionOf(t, string(repositoryFile(t, npmPage)), npmToolsHeading)
 
 	stated, bullets := 0, 0
 	var named []string
@@ -104,6 +119,60 @@ func TestTheNpmPageNamesTheRegisteredTools(t *testing.T) {
 		t.Errorf("%s: the section states %d MCP tools and names %d", npmPage, stated, len(named))
 	}
 	compareNames(t, npmPage, "tools", named, slices.Sorted(maps.Keys(registered)), "the registry")
+}
+
+// TestTheHomepagesNameTheNewestVersion pins the version the homepages state to
+// the changelog. npm shows the README of the newest published version only, so a
+// page which presents an older version stays on npm until the next version is:
+// the README of v0.18.0 there said "What's New in v0.16.3"
+func TestTheHomepagesNameTheNewestVersion(t *testing.T) {
+	changelog := filepath.Join(repositoryRoot, "CHANGELOG.md")
+	output, err := releaseNotes(t, changelog, "--latest-version")
+	require.NoError(t, err)
+	newest := strings.TrimSpace(string(output))
+
+	tests := []struct {
+		page    string
+		marker  *regexp.Regexp // what states the version of the page; the capture is the version
+		section string         // the heading of the part of the page which states it; the whole page when empty
+	}{
+		{"README.md", readmeVersion, ""},
+		{"README.tr.md", readmeVersion, ""},
+		{npmPage, npmNewsVersion, npmNewsHeading},
+	}
+	for _, test := range tests {
+		t.Run(test.page, func(t *testing.T) {
+			document := string(repositoryFile(t, test.page))
+			if test.section != "" {
+				document = strings.Join(sectionOf(t, document, test.section), "\n")
+			}
+			shown := test.marker.FindStringSubmatch(document)
+			require.NotNil(t, shown, "%s states no version where the test reads", test.page)
+			require.Equal(t, newest, shown[1], "%s presents another version than the newest one", test.page)
+		})
+	}
+}
+
+// TestTheNpmPageNamesTheDefaultsOfTheServer pins the rows of the table of
+// variables of the npm page which show a default: the page told nothing of the
+// address the REST API listens on, which is the loopback interface unless
+// GOREV_API_HOST names another one
+func TestTheNpmPageNamesTheDefaultsOfTheServer(t *testing.T) {
+	t.Setenv(daemon.EnvAPIHost, "")
+	page := string(repositoryFile(t, npmPage))
+
+	rows := []struct{ variable, shown string }{
+		{i18n.LanguageEnv, i18n.DefaultLanguage},
+		{"GOREV_API_PORT", constants.DefaultAPIPort},
+		{daemon.EnvAPIHost, daemon.APIHost()},
+	}
+	for _, row := range rows {
+		t.Run(row.variable, func(t *testing.T) {
+			shown := regexp.MustCompile(fmt.Sprintf(npmVariableRow, row.variable)).FindStringSubmatch(page)
+			require.NotNil(t, shown, "%s has no row which names %s and its default", npmPage, row.variable)
+			require.Equal(t, row.shown, shown[1])
+		})
+	}
 }
 
 // contributedCommand is a command of the extension as its manifest defines it
@@ -138,9 +207,7 @@ func TestTheExtensionPagesAgreeWithTheManifest(t *testing.T) {
 	for _, page := range extensionPages {
 		t.Run(page.page, func(t *testing.T) {
 			texts := readTexts(t, page.texts)
-			raw, err := os.ReadFile(filepath.Join(repositoryRoot, page.page))
-			require.NoError(t, err)
-			document := string(raw)
+			document := string(repositoryFile(t, page.page))
 
 			commands, groups := commandsShown(t, page.page, sectionOf(t, document, commandsHeading))
 			require.NotEmpty(t, commands, "%s: the Commands section shows no command", page.page)
@@ -202,9 +269,8 @@ func TestThePagesNameEveryAliasOfTheBuiltInTemplates(t *testing.T) {
 	slices.Sort(aliases)
 
 	for _, path := range pagesNameAliases {
-		raw, err := os.ReadFile(filepath.Join(repositoryRoot, path))
-		require.NoError(t, err)
-		prose := strings.Join(outsideFences(strings.Split(string(raw), "\n")), " ")
+		lines := strings.Split(string(repositoryFile(t, path)), "\n")
+		prose := strings.Join(outsideFences(lines), " ")
 		for _, list := range listOfWords.FindAllString(prose, -1) {
 			var named, missing []string
 			for _, word := range backticked.FindAllStringSubmatch(list, -1) {
@@ -318,15 +384,13 @@ func settingsShown(t *testing.T, page string, lines []string) map[string]setting
 func readExtensionManifest(t *testing.T) extensionManifest {
 	t.Helper()
 
-	raw, err := os.ReadFile(filepath.Join(repositoryRoot, "gorev-vscode/package.json"))
-	require.NoError(t, err)
 	var document struct {
 		Contributes struct {
 			Commands      []contributedCommand `json:"commands"`
 			Configuration json.RawMessage      `json:"configuration"`
 		} `json:"contributes"`
 	}
-	require.NoError(t, json.Unmarshal(raw, &document))
+	require.NoError(t, json.Unmarshal(repositoryFile(t, "gorev-vscode/package.json"), &document))
 
 	type group struct {
 		Properties map[string]contributedSetting `json:"properties"`
@@ -359,10 +423,8 @@ func readExtensionManifest(t *testing.T) extensionManifest {
 func readTexts(t *testing.T, path string) map[string]string {
 	t.Helper()
 
-	raw, err := os.ReadFile(filepath.Join(repositoryRoot, path))
-	require.NoError(t, err)
 	var texts map[string]string
-	require.NoError(t, json.Unmarshal(raw, &texts))
+	require.NoError(t, json.Unmarshal(repositoryFile(t, path), &texts))
 	return texts
 }
 

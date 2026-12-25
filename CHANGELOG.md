@@ -28,6 +28,9 @@ key, so the provider is configured again there.
 - Both readmes and the page of the npm package present v0.18.0: the AI integration, the 27 tools and the nine
   templates of two languages. Three of them sent the user to `gorev task create` or `gorev project list`, and no page
   links to Discussions or to the wiki, which hold nothing
+- The page of the npm package names v0.18.1 and `GOREV_API_HOST`, the variable which opens the REST API to
+  another machine. npm shows the README of the newest published version only, and the README of v0.18.0 was
+  renewed after that version was published: the page said "What's New in v0.16.3" until this version
 - Both pages of the VS Code extension present the extension of v0.18.0. They showed twenty commands and seven settings
   which its manifest does not have; every command and every setting is read from the manifest and from its language
   files
@@ -186,6 +189,9 @@ key, so the provider is configured again there.
   of the extension show the commands, their groups and the settings of the manifest with the texts of their language,
   and the guide of the template system shows the fields, the defaults and the options of the built-in templates, in
   both languages. The pages were false for two versions and nothing noticed
+- The homepages name the newest version of the changelog: the banner of each readme and the news of the npm page.
+  The npm page also names the defaults of the server in its table of variables: the language, the port of the REST
+  API and its address
 - A test reads every page of the repository, in place of a list of nineteen: a command which a page shows in code is a
   command of the binary, with its subcommands and its flags, and a tool named after `gorev mcp call` is one the server
   registers. A page which shows the commands of an older version on purpose is named apart and has to say so at its

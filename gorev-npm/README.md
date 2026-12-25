@@ -8,7 +8,17 @@
 
 🇹🇷 **Türkçe** and 🇺🇸 **English**: templates and messages in both languages, set with `GOREV_LANG`
 
-## ✨ What's New in v0.18.0
+## ✨ What's New
+
+### v0.18.1
+
+**The REST API on `127.0.0.1`** - From this version on a program on another machine reaches the REST API and the
+Web UI only when `GOREV_API_HOST` names another address.
+
+**A sealed key** - The key of an AI provider is sealed before it is stored, with a key file next to the lock file of
+the daemon. A workspace database which is copied alone gives no usable key: the provider is configured again there.
+
+### v0.18.0
 
 **AI integration** - `gorev_ai` and `gorev_suggestions`; see [AI Integration](#-ai-integration).
 
@@ -137,6 +147,7 @@ Add to your Cursor MCP configuration:
 | `GOREV_LANG` | Language of the tools, the templates and the command line | `tr` | `tr`, `en` |
 | `GOREV_DB_PATH` | Custom database path | Auto-detected | Any valid path |
 | `GOREV_API_PORT` | Port of the REST API and the Web UI | `5082` | A free port |
+| `GOREV_API_HOST` | Address the REST API and the Web UI listen on | `127.0.0.1` | An address of this machine; `0.0.0.0` or `::` for every interface |
 
 ## 📦 Installation Methods
 
