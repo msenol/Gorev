@@ -3,7 +3,7 @@
 How to connect an AI coding assistant to Gorev over MCP, with the configuration of the clients the project
 is tested with.
 
-**Applies to**: v0.18.0
+**Applies to**: v0.18.1
 **Last Updated**: December 18, 2026
 
 ---

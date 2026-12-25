@@ -930,7 +930,7 @@ A daemon runs already
    PID: 12345
    URL: http://localhost:5082
    Port: 5082
-   Version: v0.18.0
+   Version: v0.18.1
    Started: 2026-12-23T10:30:00+01:00
    Uptime: 2m0s
    Lock file: /home/user/.gorev-daemon/.lock

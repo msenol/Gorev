@@ -7,12 +7,16 @@
 > Bu proje şu anda **aktif geliştirme** altındadır. Sık sık breaking changes, API değişiklikleri ve özellik
 > güncellemeleri olabilir. Üretim ortamlarında dikkatli kullanın.
 >
-> **Last Updated:** December 22, 2026 | **Version:** v0.18.0
+> **Last Updated:** December 25, 2026 | **Version:** v0.18.1
 
 [🇺🇸 English](README.md) | [🇹🇷 Türkçe](README.tr.md)
 
 > 🎉 **YENİ v0.18.0**: AI entegrasyonu (`gorev_ai`), Türkçe ve İngilizce şablonlar ile mesajlar, her durum
 > değişikliği için tek kural. [Yeniliklere Bak](#-v0180-yenilikleri)
+>
+> 🔒 **v0.18.1**: REST API varsayılan olarak yalnızca `127.0.0.1` üzerinde dinler; başka bir adres
+> `GOREV_API_HOST` ile verilir. AI sağlayıcısının anahtarı depolanmadan önce mühürlenir. [Ayrıntılar
+> changelog'da](CHANGELOG.md)
 
 ![Go Version](https://img.shields.io/badge/Go-1.23+-00ADD8?style=flat-square&logo=go)
 ![MCP](https://img.shields.io/badge/MCP-Compatible-4A154B?style=flat-square&logo=anthropic)
@@ -354,7 +358,7 @@ Eğer `ENOENT: spawn npx` hatası alıyorsanız:
 curl -fsSL https://raw.githubusercontent.com/msenol/Gorev/main/install.sh | bash
 
 # Specific version
-curl -fsSL https://raw.githubusercontent.com/msenol/Gorev/main/install.sh | VERSION=v0.18.0 bash
+curl -fsSL https://raw.githubusercontent.com/msenol/Gorev/main/install.sh | VERSION=v0.18.1 bash
 ```
 
 ### Manuel Kurulum
@@ -369,7 +373,7 @@ curl -fsSL https://raw.githubusercontent.com/msenol/Gorev/main/install.sh | VERS
 irm https://raw.githubusercontent.com/msenol/Gorev/main/install.ps1 | iex
 
 # Veya belirli versiyon için:
-$env:VERSION="v0.18.0"; irm https://raw.githubusercontent.com/msenol/Gorev/main/install.ps1 | iex
+$env:VERSION="v0.18.1"; irm https://raw.githubusercontent.com/msenol/Gorev/main/install.ps1 | iex
 ```
 
 **Manuel Kurulum:**
@@ -743,7 +747,7 @@ Detaylı bilgi için [Katkı Kılavuzu](CONTRIBUTING.md)'na bakın.
 
 ## 📊 Proje Durumu
 
-- **Versiyon**: v0.18.0 🚀
+- **Versiyon**: v0.18.1 🚀
 - **Test Coverage**: Sunucunun deyimlerinin %70,7'i (`make test-coverage`)
 - **Go Version**: 1.23+
 - **MCP SDK**: mark3labs/mcp-go v0.6.0

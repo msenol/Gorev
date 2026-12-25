@@ -1,9 +1,9 @@
-# MCP Araçları Referansı - v0.18.0
+# MCP Araçları Referansı - v0.18.1
 
 Kayıt defterinin (registry) kaydettiği **27 MCP aracı** için eksiksiz referans: 11 temel, 7 birleşik, 4 dosya izleme
 ve 5 özel araç.
 
-**Son Güncelleme:** 20 Aralık 2026 | **Sürüm:** v0.18.0
+**Son Güncelleme:** 25 Aralık 2026 | **Sürüm:** v0.18.1
 
 Kayıt defteri (`internal/mcp/tool_registry.go`) her aracın şemasını tanımlar. Bu referans, İngilizce referansın
 ([`docs/api/MCP_TOOLS_REFERENCE.md`](../../docs/api/MCP_TOOLS_REFERENCE.md)) Türkçe karşılığıdır: parametreleri
@@ -1174,7 +1174,7 @@ Daemon, tek bir örnek çalıştığından emin olmak ve servis keşfi için bir
   "port": "5082",
   "start_time": "2026-12-18T10:30:00Z",
   "daemon_url": "http://localhost:5082",
-  "version": "0.18.0"
+  "version": "0.18.1"
 }
 ```
 
@@ -1277,6 +1277,16 @@ endpoint'i `ws://localhost:5082/ws` deneyseldir: görev güncellemelerini canlı
 ---
 
 ## 📊 Sürüm Geçmişi
+
+### v0.18.1 (25 Aralık 2026) - Süzülen Alt Görev Üstünün Altında Gösterilir; Sağlayıcının Anahtarı Mühürlenir
+
+- **gorev_listele**: `status`, `filter` ya da `tag` ile süzülen bir alt görev, üst görevinin altında, o da
+  kendi üstünün altında, kök göreve dek gösterilir; üst görev, beklediği görevleri söyler
+- **gorev_guncelle**, **gorev_bagimlilik_ekle**: bir enum değerini adlandıran açıklama hepsini adlandırır; şemasının
+  enum değerleriyle her aracın açıklamasını okuyan bir test vardır
+- **templateden_gorev_olustur**: zorunlu olmayan ve varsayılanı olmayan bir alan boş değer alır; görevde yer
+  tutucu kalmaz
+- **gorev_ai**: sağlayıcının anahtarı depolanmadan önce mühürlenir; açılamayan bir anahtar `status` ile söylenir
 
 ### v0.18.0 (20 Aralık 2026) - Görev, ID'sinin başlangıcıyla adlandırılır; belgeler kayıt defterini izler
 

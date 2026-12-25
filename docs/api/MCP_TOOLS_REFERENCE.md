@@ -1,8 +1,8 @@
-# MCP Tools Reference - v0.18.0
+# MCP Tools Reference - v0.18.1
 
 Complete reference for the **27 MCP tools** the registry registers: 11 core, 7 unified, 4 file watcher and 5 special.
 
-**Last Updated**: December 20, 2026
+**Last Updated**: December 25, 2026
 
 The registry (`gorev-mcpserver/internal/mcp/tool_registry.go`) defines the schema of every tool. This reference
 names the parameters the way the schemas do, with the values of their enums. A test,
@@ -1180,6 +1180,17 @@ Reasoning: The form has three endpoints to adapt and a test suite to update.
 
 ## 📊 Version History
 
+### v0.18.1 (December 25, 2026) - A Kept Subtask Is Shown Under Its Parent, and the Key of a Provider Is Sealed
+
+- **gorev_listele**: a subtask which `status`, `filter` or `tag` keeps is shown under its parent, and that one
+  under its own, up to a root task; the parent tells of the tasks it waits for as a task which is kept does
+- **gorev_guncelle**, **gorev_bagimlilik_ekle**: a description which names one value of an enum names them
+  all; a test reads the description of every tool against the enums of its schema
+- **templateden_gorev_olustur**: a field which is not required and has no default takes an empty value, so
+  the task holds no placeholder
+- **gorev_ai**: the key of a provider is sealed before it is stored, with a key file outside the database;
+  `status` names a key which cannot be opened, and the provider is configured again
+
 ### v0.18.0 (December 20, 2026) - A Task Is Named by the Start of Its ID, and the Documents Follow the Registry
 
 - **Task IDs**: a tool which takes the ID of a task takes its full ID or the first 8 or more
@@ -1260,4 +1271,4 @@ The version has no release of its own: it ships with v0.18.0.
 
 ---
 
-**Note**: This documentation reflects v0.18.0, checked against the registry and the handlers.
+**Note**: This documentation reflects v0.18.1, checked against the registry and the handlers.

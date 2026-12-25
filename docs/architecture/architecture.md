@@ -1,9 +1,9 @@
 # Sistem Mimarisi
 
-> **Sürüm**: v0.18.0
+> **Sürüm**: v0.18.1
 > **Son Güncelleme**: 23 Aralık 2026
 
-Bu sayfa, Gorev v0.18.0 kodunun bileşenlerini ve bir isteğin bileşenler arasında nasıl ilerlediğini anlatır.
+Bu sayfa, Gorev v0.18.1 kodunun bileşenlerini ve bir isteğin bileşenler arasında nasıl ilerlediğini anlatır.
 Araçların, rotaların ve komutların ayrıntısı için bağlantılı sayfalara bakın.
 
 ## Genel Bakış
@@ -269,7 +269,7 @@ Vite yapılandırması (`gorev-web/vite.config.ts`) çıktıyı `../gorev-mcpser
 `daemon` süreçleri `api.ServeStaticFiles(apiServer.App(), WebDistFS)` ile `web/dist` alt ağacını Fiber'in
 `filesystem` ara katmanı üzerinden, API rotalarından sonra sunar (`index.html` varsayılan dosyadır, dizin
 listeleme kapalıdır). Böylece Web arayüzü ikilinin içindedir. `version`, `buildTime` ve `gitCommit` değişkenleri
-`main.go` içinde varsayılan değerlerle tanımlıdır (`v0.18.0`, `unknown`, `unknown`); derleme bu değerleri
+`main.go` içinde varsayılan değerlerle tanımlıdır (`v0.18.1`, `unknown`, `unknown`); derleme bu değerleri
 bayraklarla değiştirir.
 Derleme, test ve geliştirme komutlarının ayrıntısı [Geliştirici Rehberi](../development/gelistirme.md)
 sayfasındadır.

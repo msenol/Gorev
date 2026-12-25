@@ -1,9 +1,9 @@
 # Quick Start Examples
 
-> **Version**: This documentation is valid for v0.18.0
-> **Last Updated**: December 23, 2026
+> **Version**: This documentation is valid for v0.18.1
+> **Last Updated**: December 25, 2026
 
-Practical examples for Gorev v0.18.0. The terminal commands below were run with the v0.18.0 binary
+Practical examples for Gorev v0.18.1. The terminal commands below were run with the v0.18.0 binary
 in fresh workspaces under `~` on Linux; the outputs are from that run. Paths are shortened to `~`,
 and omitted or long output is marked with `...`. IDs, dates and timings come from that run, so
 yours will differ; use the IDs in your own outputs where the commands below use an ID.
@@ -757,7 +757,7 @@ jobs:
         run: |
           mkdir -p "$HOME/.local/bin"
           curl -fsSL -o "$HOME/.local/bin/gorev" \
-            https://github.com/msenol/Gorev/releases/download/v0.18.0/gorev-linux-amd64
+            https://github.com/msenol/Gorev/releases/download/v0.18.1/gorev-linux-amd64
           chmod +x "$HOME/.local/bin/gorev"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
@@ -800,7 +800,7 @@ test:
     - |
       mkdir -p "$HOME/.local/bin"
       curl -fsSL -o "$HOME/.local/bin/gorev" \
-        https://github.com/msenol/Gorev/releases/download/v0.18.0/gorev-linux-amd64
+        https://github.com/msenol/Gorev/releases/download/v0.18.1/gorev-linux-amd64
       chmod +x "$HOME/.local/bin/gorev"
       export PATH="$HOME/.local/bin:$PATH"
   script:
@@ -1374,4 +1374,4 @@ not pass through this server's WebSocket hub. Stop the dashboard and the server 
 
 ---
 
-**Last Updated:** December 23, 2026 | **Version:** v0.18.0
+**Last Updated:** December 25, 2026 | **Version:** v0.18.1

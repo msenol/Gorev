@@ -1,10 +1,10 @@
 # Contributing to Gorev
 
-> **Version**: This documentation is valid for v0.18.0
+> **Version**: This documentation is valid for v0.18.1
 > **Last Updated**: December 23, 2026
 
 Gorev is a task management server for AI assistants (MCP) with a REST API, an embedded Web UI and a VS Code
-extension. This page is the contributor guide for the code of v0.18.0: how to set it up, how the repository is laid
+extension. This page is the contributor guide for the code of v0.18.1: how to set it up, how the repository is laid
 out, the standards to follow and the steps for the changes a contributor makes most often.
 
 ## Setting Up
@@ -504,7 +504,7 @@ go test -race -p 1 -timeout 60m ./...
 Open an issue at https://github.com/msenol/Gorev/issues for a question, a bug or a feature you plan to work on.
 
 - [CLAUDE.md](CLAUDE.md): the project rules (Rule 15) and the command overview
-- [Geliştirici Rehberi](docs/development/gelistirme.md): the Turkish developer guide (v0.18.0)
+- [Geliştirici Rehberi](docs/development/gelistirme.md): the Turkish developer guide (v0.18.1)
 - [Testing Guide](docs/development/testing-guide.md), [Debugging Guide](docs/development/debugging-guide.md),
   [Multi-Workspace Guide](docs/guides/features/multi-workspace.md)
 - [MCP Tools Reference](docs/api/MCP_TOOLS_REFERENCE.md), [MCP Tools Usage Guide](docs/guides/user/mcp-tools.md)

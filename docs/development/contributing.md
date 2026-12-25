@@ -1,6 +1,6 @@
 # Contributing to Gorev
 
-The contributor guide is [CONTRIBUTING.md](../../CONTRIBUTING.md) at the repository root, valid for v0.18.0. This
+The contributor guide is [CONTRIBUTING.md](../../CONTRIBUTING.md) at the repository root, valid for v0.18.1. This
 page keeps its address for the old links and no longer holds a second copy of the guide. Its sections are:
 
 - [Setting Up](../../CONTRIBUTING.md#setting-up)

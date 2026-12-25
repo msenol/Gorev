@@ -1,6 +1,6 @@
 # Template System Guide
 
-**Version**: v0.18.0
+**Version**: v0.18.1
 **Last Updated**: December 22, 2026
 **Feature Status**: Production Ready ✅
 

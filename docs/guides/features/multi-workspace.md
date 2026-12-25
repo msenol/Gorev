@@ -1,6 +1,6 @@
 # Multi-Workspace Support
 
-> **Version**: This documentation is valid for v0.18.0
+> **Version**: This documentation is valid for v0.18.1
 > **Last Updated**: December 23, 2026
 
 Gorev keeps its tasks in SQLite. One installation can serve several projects as **workspaces**: in local mode each
@@ -18,7 +18,7 @@ cd /path/to/app-a
 gorev init
 ```
 
-The command writes its result to standard output (the v0.18.0 build also writes migration `DEBUG` lines to standard
+The command writes its result to standard output (the v0.18.1 build also writes migration `DEBUG` lines to standard
 error):
 
 ```text
@@ -72,7 +72,7 @@ $ cd /path/to/app-a/a/b/c/d && gorev mcp --debug list-tasks 2>&1 | grep "Using d
 Debug: Using database: /home/user/.gorev/gorev.db
 ```
 
-`--db-path` selects the centralized database for `gorev daemon`. In v0.18.0 `gorev serve --db-path ...` has no
+`--db-path` selects the centralized database for `gorev daemon`. In v0.18.1 `gorev serve --db-path ...` has no
 effect: `serve` still resolves the file by the order above and logs it. From a start-up log:
 
 ```text
@@ -126,7 +126,7 @@ gorev daemon --mode centralized --db-path /path/to/central.db
 
 Migration `000013` adds `workspace_id` to `gorevler`, `projeler`, `baglantilar`, `etiketler`,
 `gorev_templateleri`, `ai_interactions`, `ai_context`, `aktif_proje`, `filter_profiles` and `search_history`;
-migration `000014` adds it to `ai_providers` and `ai_operations`. In v0.18.0:
+migration `000014` adds it to `ai_providers` and `ai_operations`. In v0.18.1:
 
 - Tasks and projects created through a workspace manager store its workspace ID.
 - Reads filtered by workspace ID are the task list (`gorev_listele`, `GET /api/v1/tasks`), filter profiles and
@@ -179,7 +179,7 @@ available). It holds the PID, port, start time, URL and version:
   "port": "5082",
   "start_time": "2026-12-23T06:05:51.778789458+01:00",
   "daemon_url": "http://localhost:5082",
-  "version": "v0.18.0"
+  "version": "v0.18.1"
 }
 ```
 
@@ -190,7 +190,7 @@ available). It holds the PID, port, start time, URL and version:
    PID: 1984042
    URL: http://localhost:5082
    Port: 5082
-   Version: v0.18.0
+   Version: v0.18.1
    Started: 2026-12-23T06:05:51+01:00
    Uptime: 2s
    Lock file: /home/user/.gorev-daemon/.lock
@@ -457,7 +457,7 @@ importing.
 
 ### Moving from one global database
 
-Older setups kept all tasks in `~/.gorev/gorev.db`. v0.18.0 does not split or migrate that file automatically; it
+Older setups kept all tasks in `~/.gorev/gorev.db`. v0.18.1 does not split or migrate that file automatically; it
 only finds it as a fallback (see the resolution order). To give each project its own workspace, back up the old
 database (`cp ~/.gorev/gorev.db ~/gorev.db.backup`) and initialize each project with `gorev init`. Then export from
 the old database, pointing `GOREV_DB_PATH` at it so the command does not pick a project database:

@@ -1,6 +1,6 @@
 # AI Context Management Guide
 
-**Applies to**: v0.18.0
+**Applies to**: v0.18.1
 **Last Updated**: December 18, 2026
 
 How an AI assistant keeps its bearings in Gorev across a session: the task it works on, the tasks it

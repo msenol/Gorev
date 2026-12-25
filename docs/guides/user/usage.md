@@ -1,9 +1,9 @@
 # Kullanım Kılavuzu
 
-> **Sürüm**: v0.18.0
+> **Sürüm**: v0.18.1
 > **Son Güncelleme**: 23 Aralık 2026
 
-Bu kılavuz Gorev v0.18.0'ın günlük kullanımını anlatır; kurulum
+Bu kılavuz Gorev v0.18.1'in günlük kullanımını anlatır; kurulum
 [Kurulum Kılavuzu](../getting-started/installation.md), Docker [Docker](../../docker/README.md). Çıktılar boş bir
 çalışma alanında alınmış, yanıtlar kısaltılmıştır; komutları `gorev init` çalıştırılmış proje dizininde kullanın.
 
@@ -65,7 +65,7 @@ $ gorev init
 Veritabanı başarıyla başlatıldı: /tmp/usage-agent-a83b/ws/demo/.gorev/gorev.db
 ```
 
-`gorev init` tekrarı `Error: veritabanı zaten mevcut: .../.gorev/gorev.db` der. v0.18.0 derlemesi migration
+`gorev init` tekrarı `Error: veritabanı zaten mevcut: .../.gorev/gorev.db` der. v0.18.1 derlemesi migration
 `DEBUG` satırlarını standart hataya (stderr) yazar; yukarıdaki satır standart çıktıdır.
 
 ### Sunucuyu Başlatma
@@ -89,7 +89,7 @@ da çalışma alanı çözümlemesiyle bulunur: [Çoklu Çalışma Alanı](../fe
 
 ```text
 $ gorev version
-Gorev v0.18.0
+Gorev v0.18.1
 Derleme Zamanı: unknown
 Git Commit: unknown
 ```
@@ -205,7 +205,7 @@ Türkçe/İngilizce dil seçici bulunur. Görev kartı başlık, açıklama, tar
 görevleri gösterir; karttan durum değişir, başlık ve durum düzenlenir ya da onayla silinir. Kayıtlı çalışma
 alanı yoksa "No workspaces registered..." görünür: [Web UI Kılavuzu](../features/web-ui.md).
 
-**VS Code extension** (sürüm 0.18.0) Activity Bar'daki Gorev bölümünde üç görünüm sunar: Görevler, Projeler,
+**VS Code extension** (sürüm 0.18.1) Activity Bar'daki Gorev bölümünde üç görünüm sunar: Görevler, Projeler,
 Şablonlar. `package.json` 66 komut katkı eder: görev, proje, şablon, filtre, dışa ve içe aktarma, AI paneli
 (`Gorev AI: ...`) ve hata ayıklama komutları. `gorev.connectionMode` (`auto`, `local`, `docker`, `remote`;
 varsayılan `auto`), `gorev.apiHost` (`localhost`), `gorev.apiPort` (`5082`), `gorev.serverUrl`,
