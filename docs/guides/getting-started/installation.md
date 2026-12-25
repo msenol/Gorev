@@ -1,6 +1,6 @@
 # Installation Guide
 
-> **Version**: This documentation is valid for v0.18.0
+> **Version**: This documentation is valid for v0.18.1
 > **Last Updated**: December 22, 2026
 
 Complete installation instructions for Gorev on all platforms.
@@ -50,8 +50,8 @@ irm https://raw.githubusercontent.com/msenol/Gorev/main/install.ps1 | iex
 ```
 
 The scripts install the latest release: on Linux and macOS for amd64 and ARM64, on Windows for
-amd64. `VERSION` names another one: `| VERSION=v0.18.0 bash` closes the first command, and
-`$env:VERSION="v0.18.0"` goes before the second.
+amd64. `VERSION` names another one: `| VERSION=v0.18.1 bash` closes the first command, and
+`$env:VERSION="v0.18.1"` goes before the second.
 
 ### ✅ Verify Installation
 

@@ -2,6 +2,12 @@
 
 All notable changes to the "gorev-vscode" extension will be documented in this file.
 
+## [0.18.1] - 2026-12-25
+
+Nothing changed in the code of the extension since 0.18.0; the version follows the server's v0.18.1, which the
+extension starts in its automatic mode. That server listens with its REST API on `127.0.0.1` unless
+`GOREV_API_HOST` names another address, and it seals the key of an AI provider before it stores it.
+
 ## [0.18.0] - 2026-12-20
 
 This release also carries everything since 0.16.1, because the extension was not published in between.

@@ -1,6 +1,6 @@
 # Quick Start Guide
 
-> **Version**: This documentation is valid for v0.18.0
+> **Version**: This documentation is valid for v0.18.1
 > **Last Updated**: December 23, 2026
 > **Est. Time**: 10 minutes
 
@@ -278,7 +278,7 @@ Check the server from a terminal:
 curl http://localhost:5082/api/health
 ```
 
-It answers with JSON such as `{"status":"healthy","time":...,"uptime":...,"version":"v0.18.0"}`.
+It answers with JSON such as `{"status":"healthy","time":...,"uptime":...,"version":"v0.18.1"}`.
 
 Then ask the assistant in the configured client:
 
@@ -403,7 +403,7 @@ tasks and projects for that workspace.
 - 🧩 [Template System](../features/template-system.md) - the nine templates, their fields and validation
 - 💻 [VS Code Extension Guide](../../../gorev-vscode/README.md) - connection modes, tree views, commands and AI
   panel
-- 📝 [Changelog](../../../CHANGELOG.md) - what changed in v0.18.0
+- 📝 [Changelog](../../../CHANGELOG.md) - what changed in v0.18.1
 
 ---
 

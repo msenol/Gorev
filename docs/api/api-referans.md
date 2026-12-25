@@ -1,7 +1,7 @@
 # API Referansı
 
 **Son Güncelleme:** 18 Aralık 2026
-**Geçerli Olduğu Sürüm:** v0.18.0
+**Geçerli Olduğu Sürüm:** v0.18.1
 
 Gorev sunucusunun veri modelleri, komut satırı, yapılandırması, çok dilli desteği ve veritabanı. Veri
 modellerini kullanan iki arayüz ayrı belgelenmiştir; bu sayfa onları tekrarlamaz:

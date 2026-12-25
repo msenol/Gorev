@@ -1,6 +1,6 @@
 # Gorev Docker Guide
 
-> **Version**: This documentation is valid for v0.18.0
+> **Version**: This documentation is valid for v0.18.1
 > **Last Updated**: December 23, 2026
 
 Gorev runs in a container as one server for every assistant and every browser which reaches it: it serves the Web UI,

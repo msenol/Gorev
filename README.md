@@ -7,12 +7,15 @@
 > This project is currently under **active development**. Breaking changes, API modifications, and feature updates may
 > occur frequently. Use with caution in production environments.
 >
-> **Last Updated:** December 22, 2026 | **Version:** v0.18.0
+> **Last Updated:** December 25, 2026 | **Version:** v0.18.1
 
 [🇺🇸 English](README.md) | [🇹🇷 Türkçe](README.tr.md)
 
 > 🎉 **NEW in v0.18.0**: AI integration (`gorev_ai`), templates and messages in Turkish and in English, one rule for
 > every change of status. [See What's New](#-whats-new-in-v0180)
+>
+> 🔒 **v0.18.1**: the REST API listens on `127.0.0.1` unless `GOREV_API_HOST` names another address, and
+> the key of an AI provider is sealed before it is stored. [The changelog has the details](CHANGELOG.md)
 
 ![Go Version](https://img.shields.io/badge/Go-1.23+-00ADD8?style=flat-square&logo=go)
 ![MCP](https://img.shields.io/badge/MCP-Compatible-4A154B?style=flat-square&logo=anthropic)
@@ -390,7 +393,7 @@ If you get `ENOENT: spawn npx` error:
 curl -fsSL https://raw.githubusercontent.com/msenol/Gorev/main/install.sh | bash
 
 # Specific version
-curl -fsSL https://raw.githubusercontent.com/msenol/Gorev/main/install.sh | VERSION=v0.18.0 bash
+curl -fsSL https://raw.githubusercontent.com/msenol/Gorev/main/install.sh | VERSION=v0.18.1 bash
 ```
 
 ### 🪟 Windows
@@ -400,7 +403,7 @@ curl -fsSL https://raw.githubusercontent.com/msenol/Gorev/main/install.sh | VERS
 irm https://raw.githubusercontent.com/msenol/Gorev/main/install.ps1 | iex
 
 # Or for specific version:
-$env:VERSION="v0.18.0"; irm https://raw.githubusercontent.com/msenol/Gorev/main/install.ps1 | iex
+$env:VERSION="v0.18.1"; irm https://raw.githubusercontent.com/msenol/Gorev/main/install.ps1 | iex
 ```
 
 ### 💻 VS Code Extension (Optional)
@@ -557,7 +560,7 @@ make docker-build
 
 ## 📊 Project Status
 
-- **Version**: v0.18.0 🚀
+- **Version**: v0.18.1 🚀
 - **Test Coverage**: 70.7% of the statements of the server (`make test-coverage`)
 - **Go Version**: 1.23+
 - **MCP SDK**: mark3labs/mcp-go v0.6.0

@@ -1,6 +1,6 @@
 # Troubleshooting Guide
 
-> **Version**: This documentation is valid for v0.18.0
+> **Version**: This documentation is valid for v0.18.1
 > **Last Updated**: December 23, 2026
 
 Common issues and solutions for the Gorev MCP server, REST API, Web UI and VS Code extension.
@@ -28,7 +28,7 @@ curl -s http://localhost:5082/api/health
 `gorev version` prints:
 
 ```text
-Gorev v0.18.0
+Gorev v0.18.1
 Build Time: unknown
 Git Commit: unknown
 ```
@@ -36,11 +36,11 @@ Git Commit: unknown
 `gorev mcp list` prints the 27 MCP tools. `curl .../api/health` prints JSON like:
 
 ```json
-{"pid":4242,"status":"healthy","time":1798002927,"uptime":2.968464503,"version":"v0.18.0"}
+{"pid":4242,"status":"healthy","time":1798002927,"uptime":2.968464503,"version":"v0.18.1"}
 ```
 
 The binary has no `--version` flag (`gorev --version` is refused); use `gorev version`. The npm wrapper's `--version`
-prints the package version (`0.18.0`) instead. The top-level commands are `completion`, `daemon`, `daemon-status`,
+prints the package version (`0.18.1`) instead. The top-level commands are `completion`, `daemon`, `daemon-status`,
 `daemon-stop`, `help`, `ide`, `init`, `mcp`, `mcp-proxy`, `seed-test-data`, `serve`, `template` and `version`; run
 `gorev <command> --help` for their flags.
 
@@ -280,7 +280,7 @@ database, or configure the providers again after a restore.
 3. Request the root and health endpoints: `curl -s -o /dev/null -w '%{http_code}\n' http://localhost:5082/` returns
    `200` and the HTML page when the server is up; `curl -s http://localhost:5082/api/health` returns the health JSON.
    Unknown paths return 404. `/api/v1/health` returns `{"status":"ok","time":...}`.
-4. Clear the browser cache or try another browser; the Web UI is embedded in the binary (v0.18.0), so there is no
+4. Clear the browser cache or try another browser; the Web UI is embedded in the binary (v0.18.1), so there is no
    separate UI file to install. Check the version with `gorev version`.
 
 The Web UI is served on the same port as the API and WebSocket. The server listens on the loopback interface,

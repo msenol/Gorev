@@ -1,7 +1,7 @@
 # Gorev Documentation
 
-**Version:** v0.18.0
-**Last Updated:** December 18, 2026
+**Version:** v0.18.1
+**Last Updated:** December 25, 2026
 **Primary Language:** English
 **Secondary Language:** Turkish (see [Legacy Documentation](#secondary-language-turkish))
 
@@ -288,7 +288,15 @@ docs/
 
 ## 🔄 Version History
 
-### v0.18.0 (December 18, 2026) - Current
+### v0.18.1 (December 25, 2026) - Current
+
+- The REST API listens on `127.0.0.1` unless `GOREV_API_HOST` names another address
+- The key of an AI provider is sealed before it is stored, with a key file outside the database
+- `gorev_listele` shows a subtask which a filter keeps under its parent
+- `gorev daemon-stop` signals a process only when it is known to be the daemon
+- One `Dockerfile`, guides read against the binary, and checks on every pull request
+
+### v0.18.0 (December 18, 2026)
 
 - AI providers (OpenRouter, Anannas) through the `gorev_ai` tool
 - Export and import of the tasks of a workspace

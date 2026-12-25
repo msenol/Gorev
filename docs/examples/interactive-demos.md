@@ -1,6 +1,6 @@
 # Interactive Demos and Examples
 
-**Applies to:** v0.18.0 | **Last Updated:** December 18, 2026
+**Applies to:** v0.18.1 | **Last Updated:** December 25, 2026
 
 Copy-paste-ready examples for common Gorev workflows, from the command line, through the MCP tools and
 over the REST API. Every tool named here is one of the 27 the server registers; their parameters are in

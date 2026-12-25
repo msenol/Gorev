@@ -282,7 +282,7 @@ Create a task from a template.
     "actual_behavior": "Nothing happens",
     "os_version": "Linux 6.8",
     "client_info": "Firefox 143",
-    "server_version": "0.18.0",
+    "server_version": "0.18.1",
     "severity": "high",
     "affected_users": "all",
     "priority": "yuksek",

@@ -4,7 +4,7 @@
 # https://github.com/msenol/Gorev
 #
 # Downloads the binary of a release for this machine and installs it in
-# INSTALL_DIR. The release is the latest one, or the one VERSION names (v0.18.0).
+# INSTALL_DIR. The release is the latest one, or the one VERSION names (v0.18.1).
 # The binary embeds the Web UI and the migrations, so it needs nothing else.
 # Windows has install.ps1.
 
@@ -52,7 +52,7 @@ if [ -z "${VERSION:-}" ]; then
         grep -m1 '"tag_name"' | sed 's/.*"tag_name": *"\([^"]*\)".*/\1/') || true
 fi
 if [ -z "${VERSION:-}" ]; then
-    echo -e "${RED}The latest release of Gorev was not found. Name one, as VERSION=v0.18.0${NC}"
+    echo -e "${RED}The latest release of Gorev was not found. Name one, as VERSION=v0.18.1${NC}"
     exit 1
 fi
 VERSION="v${VERSION#v}"
