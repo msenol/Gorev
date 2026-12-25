@@ -420,14 +420,29 @@ go test -race -p 1 -timeout 60m ./...
 
 ## 🚀 Release Süreci
 
-### Version Management
+### Sürümü Taşıyan Dosyalar
 
-Sürümü elle artırılacak dosyalar, `scripts/validate-docs.sh --versions` denetiminin okuduğu dosyalardır:
-`gorev-mcpserver/Makefile` (`VERSION`; ikiliye `LDFLAGS` ile gömülür), `gorev-npm/package.json` (`version`),
-`server.json` (`version`
-ve `packages[0].version`) ve `CHANGELOG.md` (en yeni `## [vX.Y.Z] - tarih` bölümü;
-`scripts/release-notes.sh --latest-version`). Bu değerler aynı olmalıdır; ayrıca bir etiketin sürümü
-`CHANGELOG.md`'nin en yeni sürümüne eşit olmalıdır, yoksa `npm-publish.yml` yayın yapmadan durur.
+Bir sürüm aşağıdaki dosyalara yazılır. Son sütun, sürümü geride kalan bir dosyayı söyleyen denetimi adlandırır;
+denetimi olmayan satırlar elle artırılır. v0.18.1'in yayınında `gorev-npm/README.md` atlanmıştı: npm'deki sayfa
+iki sürüm geride kaldı ve yeni bir yayından önce değişmedi.
+
+| Dosya | Sürüm nerede | Denetim |
+|-------|--------------|---------|
+| `gorev-mcpserver/Makefile` | `VERSION`; ikiliye `LDFLAGS` ile gömülür | `scripts/validate-docs.sh --versions` |
+| `CHANGELOG.md` | en yeni `## [vX.Y.Z] - tarih` bölümü | aynı denetim, `scripts/release-notes.sh` |
+| `gorev-npm/package.json` | `version` | aynı denetim |
+| `server.json` | `version` ve `packages[0].version` | aynı denetim |
+| `gorev-web/package.json`, `gorev-vscode/package.json` | `version` | `TestTheVersionHoldersNameTheNewestVersion` |
+| `gorev-npm/package-lock.json`, `gorev-vscode/package-lock.json` | `version` ve `packages[""].version` | aynı test |
+| `gorev-mcpserver/cmd/gorev/main.go` | `version` sabiti; `make` olmadan derlenen ikili onu okur | aynı test |
+| `gorev-mcpserver/internal/ai/providers/http_client.go` | AI sağlayıcılarına giden kullanıcı aracısı (`Gorev/X.Y.Z`) | aynı test |
+| `install.sh`, `install.ps1` | iletideki örnek (`VERSION=vX.Y.Z`) | aynı test |
+| `README.md`, `README.tr.md`, `gorev-npm/README.md` | banner ve npm sayfasındaki `### vX.Y.Z` başlığı | `TestTheHomepagesNameTheNewestVersion` |
+| `gorev-vscode/README.md`, `gorev-vscode/README.tr.md`, `gorev-vscode/CHANGELOG.md` | rozetteki sürüm ve en yeni bölüm | elle |
+| `CLAUDE.md`, `CONTRIBUTING.md` ve `docs/` altındaki sayfalar | banner ve metin | elle |
+
+`CHANGELOG.md` satırlarını satır başı ile bitirir: dosyayı bayt düzeyinde düzenleyin, satır sonlarını
+değiştiren bir düzenleyiciyle değil. Bir satır en çok 118 karakterdir ve bir kod aralığı iki satıra ayrılmaz.
 
 ```bash
 # Sürüm tutarlılığı (kök dizinden)
@@ -435,10 +450,13 @@ ve `packages[0].version`) ve `CHANGELOG.md` (en yeni `## [vX.Y.Z] - tarih` böl�
 
 # CHANGELOG'daki en yeni sürüm
 ./scripts/release-notes.sh --latest-version
+
+# Sürümü taşıyan dosyaları ve sayfaları okuyan testler
+cd gorev-mcpserver && go test ./internal/mcp/
 ```
 
-`gorev-vscode/package.json` ve `gorev-web/package.json` de sürüm tutar, ancak `--versions` denetimi onları
-okumaz.
+`--versions` beş sürümün hepsini okur: bulunamayan ya da sürüm yazmayan bir dosya denetimi düşürür. Bu denetim,
+bir etiket yayımlamadan önce sürümleri okuyan tek şeydir.
 
 ### Build Process
 
@@ -463,9 +481,42 @@ Yayın iş akışları beş platformu (`linux-amd64`, `linux-arm64`, `darwin-amd
 `windows-amd64`) `scripts/build-binary.sh` ile derler; `make build-all` yalnızca üç amd64 hedefini üretir.
 `make release-build` aynı üç hedefi derler.
 
+### Etiketten Önce
+
+1. Sürümü taşıyan her dosyayı artırın ve `CHANGELOG.md`'ye sürümün bölümünü yazın: `release/vX.Y.Z` adında bir dal.
+2. Denetimleri çalıştırın: kökte `make fmt`, `make lint` ve `make test`; `gorev-mcpserver` içinde `go vet ./...`;
+   kökte `./scripts/validate-docs.sh --verbose` (markdownlint, bağlantılar, cspell, sürümler, dosya yapısı).
+   Etiket iş akışları Go test paketini çalıştırmaz: yayından önce testler geçmelidir.
+   `install.ps1`'i değiştiren her pull request betiği Windows'ta dener (`windows-installer.yml`,
+   `scripts/test-install.ps1`).
+3. İki yayımlama iş akışını o dalda elle çalıştırın. Elle çalıştırma hiçbir şey yayımlamaz: ikilileri derler,
+   paketi dener, sürümü ve Registry kaydını doğrular.
+
+   ```bash
+   gh workflow run build-release.yml --ref release/vX.Y.Z
+   gh workflow run npm-publish.yml --ref release/vX.Y.Z
+   ```
+
+4. Dalı bir pull request ile `main`'e birleştirin ve `main`'deki üç iş akışının yeşil olmasını bekleyin.
+
+### Etiket
+
+Etiket `v*` biçimindedir, açıklamalıdır ve birleştirilmiş `main` üzerindedir: iki iş akışı onu görür.
+
+```bash
+git tag -a vX.Y.Z -F sürüm-notu.txt main
+git push origin vX.Y.Z
+```
+
+GitHub Release'in notları etiketin metninden değil, `CHANGELOG.md`'den okunur. Etiketin metni, etikete bakan
+biri için sürümün özetini tutar.
+
 ### Otomatik Yayın (Etiket)
 
-`v*` biçiminde bir etiket push edildiğinde iki iş akışı çalışır:
+`v*` biçiminde bir etiket push edildiğinde iki iş akışı çalışır. Her ikisi de yayımlamadan önce `server.json`'ı
+`mcp-publisher validate` ile doğrular: kaydı Registry reddederse sürüm hiçbir kanala çıkmaz. Doğrulama
+(`validate-registry-entry.yml`) iki iş akışının da çağırdığı yeniden kullanılabilir bir iş akışıdır;
+`server.json`'ı ya da bu denetimi değiştiren her pull request onu ayrıca çalıştırır (`registry-entry.yml`).
 
 - **`build-release.yml`**: Web UI'yi (`.github/actions/web-ui`: `gorev-web` içinde `npm install` ve
   `npm run build`) ve beş platform ikilisini derler, runner başına bir ikiliye `version` komutunu çalıştırır
@@ -480,27 +531,78 @@ Yayın iş akışları beş platformu (`linux-amd64`, `linux-arm64`, `darwin-amd
   `@mehmetsenol/gorev-mcp-server` paketini **trusted publishing** ile (OIDC, token sırrı yok) npm'e yayınlar
   (sürüm npm'de zaten varsa atlar). Bunun için npmjs.com'daki paket ayarlarında bu iş akışının trusted
   publisher kaydında **Allow npm publish** açık olmalıdır; açık değilken yayın
-  `E403 OIDC permission denied for this action` ile düşer. Ardından `server.json`'ı `mcp-publisher` ile
-  doğrular ve `io.github.msenol/gorev` kaydını MCP Registry'ye `--skip-existing` ile yayınlar. Manuel
-  çalıştırma sürümü, paketi ve `server.json` dosyasını doğrular, npm tarball'ını çıktı olarak saklar, hiçbir
-  şey yayınlamaz. Etiket push'unda başarılı yayından sonra `cleanup` işi `npm-binaries` çıktısını siler.
+  `E403 OIDC permission denied for this action` ile düşer. Ardından npm'de sürümün görünmesini bekler,
+  OIDC ile oturum açar ve `io.github.msenol/gorev` kaydını MCP Registry'ye `--skip-existing` ile yayınlar.
+  Manuel çalıştırma sürümü, paketi ve `server.json` dosyasını doğrular, npm tarball'ını çıktı olarak saklar,
+  hiçbir şey yayınlamaz ve Registry işine uğramaz. Etiket push'unda başarılı yayından sonra `cleanup` işi
+  `npm-binaries` çıktısını siler.
 
-### Elle Yapılan Adımlar
+### Etiketten Sonra: Dört Kanal
 
-- Sürümü Version Management bölümündeki dosyalarda artırın.
-- Pre-commit denetimlerini çalıştırın (yukarıdaki `make fmt`, `make lint`, `make test` ve belge denetimleri).
-  Etiket iş akışları tam Go test paketini çalıştırmaz; yayından önce testler geçmelidir.
-- Değişiklikleri `main` dalına gönderin, etiketi oluşturup push edin:
+İş akışları bittiğinde dört kanal da yeni sürümü göstermelidir:
 
 ```bash
-git tag vX.Y.Z
-git push origin vX.Y.Z
+# GitHub Release: beş ikili ve checksums.txt
+gh release view vX.Y.Z --json assets --jq '.assets[].name'
+
+# npm
+npm view @mehmetsenol/gorev-mcp-server version
+
+# MCP Registry; adın eğik çizgisi %2F yazılır
+curl -s https://registry.modelcontextprotocol.io/v0/servers/io.github.msenol%2Fgorev/versions/latest |
+  jq -r .server.version
+
+# VS Code Marketplace (gorev-vscode içinde)
+npx vsce show mehmetsenol.gorev-vscode --json | jq -r '.versions[0].version'
 ```
 
-- Yayından sonra GitHub Release'i (beş ikili ve `checksums.txt`), npm paketini ve MCP Registry kaydını
-  doğrulayın.
-- VS Code eklentisi iş akışlarla değil elle yayınlanır: `cd gorev-vscode && npm run publish` (`vsce publish`);
-  `npm run package` veya kökten `make extension-package` VSIX paketini üretir.
+npm'in paket sayfasındaki açıklama, `gorev-npm/README.md`'nin yeni sürümle gelen açıklamasıdır.
+
+### Eklentinin Yayını (Elle)
+
+Eklentiyi hiçbir iş akışı yayımlamaz. `main` üzerinde, `gorev-vscode` içinde:
+
+```bash
+npx vsce login mehmetsenol      # yayıncının PAT'i
+npm run publish                 # vsce publish: sürümü package.json'dan okur
+npx vsce logout mehmetsenol
+```
+
+Gizli servisi olmayan bir makinede `vsce login` PAT'i `~/.vsce` dosyasında düz metin olarak saklar: yayından
+sonra çıkış yapın. Hesabın açılışı: [Marketplace Publishing Guide](marketplace-publishing.md).
+
+### Bilinen Tuzaklar
+
+v0.18.1'in yayını iki kez durdu ve bir sayfa geride kaldı. Dersleri:
+
+- **npm'deki bir sürüm değiştirilemez.** Yeniden çalıştırılan bir npm işi, README değişse de yeni README'yi
+  yayımlamaz: paket sayfası yalnızca yeni bir sürümle değişir. Bu yüzden sürüm, sürümü taşıyan her dosyayla
+  birlikte artırılır (yukarıdaki tablo).
+- **Registry kaydının `description` alanı en çok 100 karakterdir.** Uzun bir açıklama yayından sonra
+  reddedilmişti; artık her pull request'te ve yayımdan önce doğrulanır
+  (`TestTheRegistryEntryFitsTheLimitOfTheRegistry` aynı sınırı yerelde okur).
+- **Bir betik, çalışacağı ortamda denenmeden yayımlanmaz.** `install.ps1` yeniden yazıldı ve iki sürüm boyunca
+  Windows'ta hiç çalıştırılmadı; denendiğinde başarısız bir kurulum kullanıcının kabuğunu kapatıyor, indirme
+  Windows PowerShell'de 30 saniye sürüyor ve sunucunun yarında kestiği indirme hatasız kurulu sayılıyordu.
+  Şimdi her pull request'te iki PowerShell'de de denenir.
+- **macOS runner'ları azdır.** Bir macOS işi hiçbir adım atmadan iptal olursa runner bulamamıştır:
+  `gh run rerun <id> --failed`. Başarısız bir çalıştırma ikililerini saklar, başarısız işler yeniden çalıştırılır.
+
+### Etiketten Sonra Bir Düzeltme Gerekirse
+
+Kodda bir hata bulunduğunda yeni bir sürüm çıkar. Etiket yalnızca yayının kendisi bozuksa taşınır: bir sayfa,
+`server.json` ya da sürüm notları yanlıştır. Düzeltme bir pull request ile `main`'e birleştirilir, sonra etiket
+aynı iletiyle yeni `main` üzerine kurulur ve zorla itilir. Yayınlanmış bir etiketi taşımak yayını yapanın
+kararıdır.
+
+```bash
+git tag -a -f vX.Y.Z -F sürüm-notu.txt main
+git push --force origin refs/tags/vX.Y.Z
+```
+
+Zorla itilen etiket iki iş akışını yeniden başlatır. Ne düzelir: GitHub Release yayında kalır, altı varlığını ve
+notlarını yerinde değiştirir. MCP Registry kaydı, daha önce reddedilmişse yeniden yayımlanır (`--skip-existing`
+tuttuğu sürüme dokunmaz). npm'deki paket ve README, yalnızca sürüm daha önce yayımlanmamışsa gelir.
 
 ## 📚 Yararlı Kaynaklar
 

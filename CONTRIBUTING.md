@@ -460,11 +460,17 @@ Three workflows run on every pull request (and on a push to `main` and `develop`
 - `.github/workflows/vscode-extension.yml`: runs `npm ci` and `xvfb-run -a npm test` in `gorev-vscode` (compile,
   lint, then the unit suite in the extension host).
 
+Two more run on a pull request which changes what they check: `.github/workflows/validate-registry-entry.yml`
+runs `mcp-publisher validate` on `server.json`, the check the MCP Registry itself makes, and
+`.github/workflows/windows-installer.yml` runs `install.ps1` on Windows (`scripts/test-install.ps1`).
+
 The release workflows (`.github/workflows/build-release.yml`, `.github/workflows/npm-publish.yml`) run on `v*`
-tags and by hand, not on a pull request. `npm-publish.yml` publishes through trusted publishing: the settings of
-the package on npm name the workflow as its trusted publisher, with "Allow npm publish" on. Open an issue for
-what you plan to change, keep a pull request to one subject, update the pages the change makes stale, and wait for
-the three workflows.
+tags and by hand, not on a pull request. Both validate the entry of the MCP Registry before anything is
+published, and `npm-publish.yml` publishes through trusted publishing: the settings of the package on npm name
+the workflow as its trusted publisher, with "Allow npm publish" on. The steps of a release are in the
+[Release Süreci](docs/development/gelistirme.md#-release-süreci) section of the Turkish developer guide. Open an
+issue for what you plan to change, keep a pull request to one subject, update the pages the change makes stale,
+and wait for the workflows.
 
 ## Practices That Help
 
