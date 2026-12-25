@@ -25,7 +25,7 @@
         try {
             $VERSION = (Invoke-RestMethod -Uri "https://api.github.com/repos/$REPO/releases/latest").tag_name
         } catch {
-            throw "The latest release of Gorev was not found. Name one, as `$env:VERSION=`"v0.18.1`": $_"
+            throw "The latest release of Gorev could not be read from GitHub. Name one, as `$env:VERSION=`"v0.18.1`": $_"
         }
     }
     $VERSION = "v" + $VERSION.TrimStart('v')
@@ -36,28 +36,27 @@
     # Create directory
     New-Item -ItemType Directory -Force -Path $INSTALL_DIR | Out-Null
 
-    # Download binary. It lands in a file of its own and answers "version" before it
-    # replaces the installed one, so that a download which fails leaves that binary as
-    # it is. Windows PowerShell ends a download which the server closed early without an
-    # error, and nothing else would tell
+    # Download binary. It lands in a file of its own, named after the process so that
+    # two installs at once do not share it, and answers "version" before it replaces the
+    # installed one: a failed install leaves that binary as it is and no part of the
+    # download behind. Windows PowerShell ends a download which the server closed early
+    # without an error: the answer to "version" is what tells
     $BINARY_URL = "https://github.com/$REPO/releases/download/$VERSION/gorev-windows-amd64.exe"
     $BINARY_PATH = "$INSTALL_DIR\gorev.exe"
-    $DOWNLOAD_PATH = "$INSTALL_DIR\gorev.download.exe"
+    $DOWNLOAD_PATH = "$INSTALL_DIR\gorev.$PID.download.exe"
 
     Write-Host "Downloading binary..." -ForegroundColor Yellow
     try {
-        Invoke-WebRequest -Uri $BINARY_URL -OutFile $DOWNLOAD_PATH -UseBasicParsing
-    } catch {
-        throw "Failed to download binary: $_"
-    }
-    try {
+        try {
+            Invoke-WebRequest -Uri $BINARY_URL -OutFile $DOWNLOAD_PATH -UseBasicParsing
+        } catch {
+            throw "Failed to download binary: $_"
+        }
         $answer = & $DOWNLOAD_PATH version | Select-Object -First 1
         if ($answer -ne "Gorev $VERSION") {
-            throw "it answered '$answer' to version"
+            throw "The downloaded binary is not the release $VERSION`: it answered '$answer' to version"
         }
         Move-Item -Path $DOWNLOAD_PATH -Destination $BINARY_PATH -Force
-    } catch {
-        throw "The downloaded binary is not the release $VERSION`: $_"
     } finally {
         Remove-Item -Path $DOWNLOAD_PATH -Force -ErrorAction SilentlyContinue
     }
