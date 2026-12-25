@@ -17,8 +17,8 @@ import (
 const versionCheck = "scripts/validate-docs.sh"
 
 // versionCheckScripts are the scripts which the version check runs: its own, and
-// the one which reads the changelog
-var versionCheckScripts = []string{"validate-docs.sh", "release-notes.sh"}
+// the one which reads the changelog, under the path the check gives it
+var versionCheckScripts = []string{"scripts/validate-docs.sh", "scripts/release-notes.sh"}
 
 // versionCheckHolders are the files which the version check reads, with what they
 // hold when every version agrees
@@ -28,19 +28,6 @@ var versionCheckHolders = map[string]string{
 	"gorev-npm/package.json":   "{\n  \"name\": \"@mehmetsenol/gorev-mcp-server\",\n  \"version\": \"0.18.1\"\n}\n",
 	"server.json": "{\n  \"name\": \"io.github.msenol/gorev\",\n  \"version\": \"0.18.1\",\n  \"packages\": [{\n    \"version\": " +
 		"\"0.18.1\"\n  }]\n}\n",
-}
-
-// scriptsOfTheVersionCheck are the scripts of the repository which the version
-// check runs: its own, and the one which reads the changelog, by the path the
-// check gives them
-func scriptsOfTheVersionCheck(t *testing.T) map[string]string {
-	t.Helper()
-
-	scripts := map[string]string{}
-	for _, script := range versionCheckScripts {
-		scripts[filepath.Join("scripts", script)] = string(repositoryFile(t, "scripts/"+script))
-	}
-	return scripts
 }
 
 // versionsAgree copies the scripts of the version check and the files it reads
@@ -55,16 +42,19 @@ func versionsAgree(t *testing.T, change func(holders map[string]string)) bool {
 	if _, err := exec.LookPath("jq"); err != nil {
 		t.Skip("scripts/validate-docs.sh reads server.json with jq")
 	}
-	holders := maps.Clone(versionCheckHolders)
-	change(holders)
+	files := maps.Clone(versionCheckHolders)
+	change(files)
+	for _, script := range versionCheckScripts {
+		files[script] = string(repositoryFile(t, script))
+	}
 	root := t.TempDir()
-	maps.Copy(holders, scriptsOfTheVersionCheck(t))
-	for path, content := range holders {
+	for path, content := range files {
 		path = filepath.Join(root, path)
 		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
-		// The scripts run from where they are: they keep their permission
+		// The scripts are run from where they are, and need the permission to run
+		// which the repository gives them. The holders are only read
 		mode := os.FileMode(0o600)
-		if filepath.Dir(path) == filepath.Join(root, "scripts") {
+		if filepath.Ext(path) == ".sh" {
 			mode = 0o700
 		}
 		require.NoError(t, os.WriteFile(path, []byte(content), mode))
