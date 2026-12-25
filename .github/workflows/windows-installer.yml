@@ -1,0 +1,34 @@
+name: Windows Installer
+
+# install.ps1 is tried as the README tells a user to run it, "irm ... | iex": without
+# VERSION, so that it takes the latest release, and in a scratch directory. The binary
+# it installs answers "version" with that release, and a failed install leaves the
+# shell and the installed binary as they were. Windows ships Windows PowerShell 5.1;
+# a user may have made PowerShell 7 the default. scripts/test-install.ps1 holds what is
+# checked. A manual run tries a release which was published
+on:
+  pull_request:
+    paths:
+      - install.ps1
+      - scripts/test-install.ps1
+      - .github/workflows/windows-installer.yml
+  workflow_dispatch:
+
+jobs:
+  install:
+    name: 🪟 Install the latest release
+    runs-on: windows-latest
+
+    steps:
+      - name: 📥 Checkout code
+        uses: actions/checkout@v4
+
+      - name: 🧪 Run install.ps1 in Windows PowerShell 5.1 and in PowerShell 7
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest="$(gh release view --json tagName --jq .tagName)"
+          for shell in powershell pwsh; do
+            "$shell" -NoProfile -File scripts/test-install.ps1 -Latest "$latest"
+          done
