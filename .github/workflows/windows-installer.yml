@@ -1,11 +1,9 @@
 name: Windows Installer
 
-# install.ps1 is tried as the README tells a user to run it, "irm ... | iex": without
-# VERSION, so that it takes the latest release, and in a scratch directory. The binary
-# it installs answers "version" with that release, and a failed install leaves the
-# shell and the installed binary as they were. Windows ships Windows PowerShell 5.1;
-# a user may have made PowerShell 7 the default. scripts/test-install.ps1 holds what is
-# checked. A manual run tries a release which was published
+# install.ps1 is tried as the README tells a user to run it, "irm ... | iex", on the
+# shell Windows ships and on PowerShell 7, which a user may have made the default.
+# scripts/test-install.ps1 holds what is checked. A manual run tries the latest
+# release which was published
 on:
   pull_request:
     paths:

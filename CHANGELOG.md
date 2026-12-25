@@ -33,7 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and left its variables in the session: it runs in a scope of its own. The download took 30 seconds for the 18
   MB of the Windows binary, for the progress bar of Windows PowerShell: there is none. And it wrote the download
   over the installed binary as it came, where Windows PowerShell ends a download the server closed early without
-  an error: the binary lands in a file of its own and answers `version` before it replaces the installed one
+  an error: the binary lands in a file of its own and answers `version` before it replaces the installed one.
+  In PowerShell 7 a download which failed left a part of the file in the install directory: none is left now
 
 ### Tests
 
@@ -43,7 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   extension, the two lock files, the literal of the command line, the user agent of the AI providers and the
   install scripts
 - `install.ps1` is tried on a Windows runner, in Windows PowerShell 5.1 and in PowerShell 7: the binary it
-  installs names the latest release, and a failed install leaves the shell and the installed binary as they were
+  installs names the latest release, and a failed install leaves the shell and the install directory as they
+  were. A VERSION which no release has and a download which the server closes before its end are tried
 - A test runs the version check of the repository on a tree of its own, with a holder changed, emptied or removed
 
 ## [v0.18.1] - 2026-12-25

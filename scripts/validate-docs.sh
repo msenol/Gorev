@@ -225,8 +225,7 @@ check_version_consistency() {
     log_verbose "  server.json, npm package: $server_json_package_version"
     log_verbose "  CHANGELOG.md: $changelog_version"
 
-    # Every version is read, and they are all the same: a file which is not there, or
-    # which states no version, cannot vouch for the release the workflows publish
+    # A file which is not there, or which states no version, vouches for no release
     local versions=("$makefile_version" "$package_json_version" "$server_json_version" "$server_json_package_version" "$changelog_version")
     local first_version="${versions[0]}"
     local inconsistent=false
