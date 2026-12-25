@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -126,10 +125,7 @@ func TestTheNpmPageNamesTheRegisteredTools(t *testing.T) {
 // page which presents an older version stays on npm until the next version is:
 // the README of v0.18.0 there said "What's New in v0.16.3"
 func TestTheHomepagesNameTheNewestVersion(t *testing.T) {
-	changelog := filepath.Join(repositoryRoot, "CHANGELOG.md")
-	output, err := releaseNotes(t, changelog, "--latest-version")
-	require.NoError(t, err)
-	newest := strings.TrimSpace(string(output))
+	newest := newestRelease(t)
 
 	tests := []struct {
 		page    string

@@ -225,20 +225,20 @@ check_version_consistency() {
     log_verbose "  server.json, npm package: $server_json_package_version"
     log_verbose "  CHANGELOG.md: $changelog_version"
 
-    # Check if all versions match
+    # A file which is not there, or which states no version, vouches for no release
     local versions=("$makefile_version" "$package_json_version" "$server_json_version" "$server_json_package_version" "$changelog_version")
     local first_version="${versions[0]}"
     local inconsistent=false
 
     for version in "${versions[@]}"; do
-        if [[ "$version" != "$first_version" && -n "$version" ]]; then
+        if [[ -z "$version" || "$version" != "$first_version" ]]; then
             inconsistent=true
             break
         fi
     done
 
     if [[ "$inconsistent" == true ]]; then
-        log_error "Version inconsistency detected"
+        log_error "Version inconsistency detected: a file is not there, states no version, or names another one"
         log_error "  Makefile: $makefile_version"
         log_error "  package.json: $package_json_version"
         log_error "  server.json: $server_json_version"

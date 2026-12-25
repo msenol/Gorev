@@ -12,10 +12,11 @@ import (
 // in the repository
 const registryEntry = "server.json"
 
-// The schema of the registry (2025-12-11/server.schema.json, which server.json
-// names) limits the description of a server to 100 characters: the entry grew to
-// 175 characters with the pages of v0.18.0, and the registry refused the
-// publication of v0.18.1
+// "mcp-publisher validate", which every release runs, is the authority on what the
+// registry takes. This test needs no network, and reads the one rule the registry
+// refused at the publication of v0.18.1: the schema of the registry (2025-12-11/
+// server.schema.json, which server.json names) limits the description to 100
+// characters. The entry had grown to 175 with the pages of v0.18.0
 func TestTheRegistryEntryFitsTheLimitOfTheRegistry(t *testing.T) {
 	var entry struct {
 		Description string `json:"description"`

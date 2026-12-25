@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -113,4 +114,13 @@ func releaseNotes(t *testing.T, changelog string, arguments ...string) ([]byte, 
 	command := exec.Command("bash", append([]string{script}, arguments...)...)
 	command.Env = append(os.Environ(), "CHANGELOG="+changelog)
 	return command.Output()
+}
+
+// newestRelease is the newest version of the changelog of the repository, the way its
+// heading writes it
+func newestRelease(t *testing.T) string {
+	t.Helper()
+	output, err := releaseNotes(t, filepath.Join(repositoryRoot, "CHANGELOG.md"), "--latest-version")
+	require.NoError(t, err)
+	return strings.TrimSpace(string(output))
 }

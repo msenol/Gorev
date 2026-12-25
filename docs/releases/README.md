@@ -8,6 +8,15 @@ This directory contains release-related documentation for Gorev project.
 
 - [RELEASE_NOTES_v0.16.0.md](RELEASE_NOTES_v0.16.0.md) - Complete v0.16.0 release documentation
 
+### Release Checklists
+
+Records of what was checked before two releases. The steps of a release are in the
+[Release Süreci](../development/gelistirme.md#-release-süreci) section of the developer guide:
+the workflows publish now, and the scripts the checklist of v0.9.0 names are gone
+
+- [RELEASE_CHECKLIST_v0.16.3.md](RELEASE_CHECKLIST_v0.16.3.md) - The release of v0.16.3 (October 7, 2025)
+- [RELEASE_CHECKLIST_v0.9.0.md](RELEASE_CHECKLIST_v0.9.0.md) - The release of v0.9.0
+
 ### Bug Fix Summaries
 
 - [v0.16.0_bug_fixes_summary.md](v0.16.0_bug_fixes_summary.md) - Critical bug fixes (October 4, 2025)

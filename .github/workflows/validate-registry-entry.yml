@@ -1,0 +1,31 @@
+name: Validate the Registry Entry
+
+# The publisher decides what the registry takes, so its check of server.json is the
+# one. Both release workflows call it before anything is published: the entry of
+# v0.18.1 was refused after npm held the version, and a version on npm cannot be
+# replaced. A pull request which changes the entry, the check or the publisher runs
+# it too, so that a refused entry is learned before it merges. A manual run checks
+# the entry of a branch
+on:
+  workflow_call:
+  pull_request:
+    paths:
+      - server.json
+      - .github/workflows/validate-registry-entry.yml
+      - .github/actions/mcp-publisher/**
+  workflow_dispatch:
+
+jobs:
+  validate:
+    name: 🔍 Validate the registry entry
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 📥 Checkout code
+        uses: actions/checkout@v4
+
+      - name: 📦 Install the publisher of the registry
+        uses: ./.github/actions/mcp-publisher
+
+      - name: 🔍 Validate server.json
+        run: ./mcp-publisher validate
