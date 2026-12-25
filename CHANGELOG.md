@@ -5,6 +5,47 @@ All notable changes to Gorev will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- `server.json` is validated with the publisher of the MCP Registry before anything is published. Both release
+  workflows call one job, `validate-registry-entry`, and every job which publishes waits for it. The entry of
+  v0.18.1 was refused after npm held the version, which cannot be replaced. A pull request which changes the
+  entry, the check or the publisher runs the same check
+- `validate-docs.sh --versions` reads every one of its five versions: a file which is not there, or which states
+  no version, fails the check where it was left out
+- The release has a guide, in the developer guide, in place of five lines: the files which hold the version and
+  what reads each, what runs before the tag, the two workflows and how the four channels are verified after it,
+  the pitfalls of v0.18.1, and what is done when something has to change after the tag. The release command of
+  the agent points to it, and the checklist of v0.16.3 moves to `docs/releases/`
+
+### Removed
+
+- The scripts of releases which no longer exist: `build-release.sh`, `create-github-release.sh`,
+  `package-vscode-extension.sh` and `update-docs-version.sh`, hard-coded to old versions, and
+  `gorev-mcpserver/VERSION`, which held v0.15.23. The workflows took their place
+
+### Fixed
+
+- `install.ps1`, which had not run on Windows since it was written. Run as the README tells a user to run it, a
+  failed install ended the shell of the user with `exit`: it ends with an error. It set `ErrorActionPreference`
+  and left its variables in the session: it runs in a scope of its own. The download took 30 seconds for the 18
+  MB of the Windows binary, for the progress bar of Windows PowerShell: there is none. And it wrote the download
+  over the installed binary as it came, where Windows PowerShell ends a download the server closed early without
+  an error: the binary lands in a file of its own and answers `version` before it replaces the installed one
+
+### Tests
+
+- A test reads the two release workflows and fails when a job which publishes depends on no job which validates
+  the registry entry
+- A test reads the files which hold the version and which nothing read: the manifests of the Web UI and of the
+  extension, the two lock files, the literal of the command line, the user agent of the AI providers and the
+  install scripts
+- `install.ps1` is tried on a Windows runner, in Windows PowerShell 5.1 and in PowerShell 7: the binary it
+  installs names the latest release, and a failed install leaves the shell and the installed binary as they were
+- A test runs the version check of the repository on a tree of its own, with a holder changed, emptied or removed
+
 ## [v0.18.1] - 2026-12-25
 
 The REST API listens on `127.0.0.1` from this version on: a program on another machine reaches it only
