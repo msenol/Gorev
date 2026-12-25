@@ -2,7 +2,7 @@
 # https://github.com/msenol/Gorev
 #
 # Downloads the binary of a release and installs it in INSTALL_DIR. The release
-# is the latest one, or the one VERSION names (v0.18.0). The binary embeds the
+# is the latest one, or the one VERSION names (v0.18.1). The binary embeds the
 # Web UI and the migrations, so it needs nothing else.
 
 $ErrorActionPreference = "Stop"
@@ -17,7 +17,7 @@ if (!$VERSION) {
     try {
         $VERSION = (Invoke-RestMethod -Uri "https://api.github.com/repos/$REPO/releases/latest").tag_name
     } catch {
-        Write-Host "The latest release of Gorev was not found. Name one, as `$env:VERSION=`"v0.18.0`"" -ForegroundColor Red
+        Write-Host "The latest release of Gorev was not found. Name one, as `$env:VERSION=`"v0.18.1`"" -ForegroundColor Red
         exit 1
     }
 }

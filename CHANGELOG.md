@@ -5,7 +5,12 @@ All notable changes to Gorev will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [v0.18.1] - 2026-12-25
+
+The REST API listens on `127.0.0.1` from this version on: a program on another machine reaches it only
+when `GOREV_API_HOST` names another address. The key of an AI provider is sealed before it is stored, with
+a key file next to the lock file of the daemon: a workspace database which is copied alone gives no usable
+key, so the provider is configured again there.
 
 ### Changed
 

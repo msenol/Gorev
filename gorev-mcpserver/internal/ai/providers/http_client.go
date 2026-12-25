@@ -27,7 +27,7 @@ func NewOpenAICompatibleClient(baseURL, apiKey string) *OpenAICompatibleClient {
 	return &OpenAICompatibleClient{
 		baseURL:   baseURL,
 		apiKey:    apiKey,
-		userAgent: "Gorev/0.18.0",
+		userAgent: "Gorev/0.18.1",
 		httpClient: &http.Client{
 			Timeout: 30 * time.Second,
 		},

@@ -3,7 +3,7 @@
 This file provides essential guidance to AI assistants using MCP (Model Context Protocol) when working with code in this
 repository. Compatible with Claude Code, VS Code with MCP extension, Windsurf, Cursor, and other MCP-enabled editors.
 
-**Last Updated:** Auto-condensed on $(date '+%d %B %Y') | **Version:** v0.18.0
+**Last Updated:** Auto-condensed on $(date '+%d %B %Y') | **Version:** v0.18.1
 
 ---
 
