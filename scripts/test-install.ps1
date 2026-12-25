@@ -74,4 +74,50 @@ Assert-InstalledBinary "The install"
 $env:VERSION = "v0.0.0-no-release"
 Assert-FailedInstall (Read-InstallScript) "The install of v0.0.0-no-release"
 
+# A download which ends in the middle of the file. A server of the test answers
+# with a length its body does not reach, and the text of the script names it in
+# place of GitHub. The job which listens writes a file once it listens
+$probe = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 0)
+$probe.Start()
+$port = $probe.LocalEndpoint.Port
+$probe.Stop()
+$listens = Join-Path $InstallDir "the-server-listens"
+Remove-Item $listens -ErrorAction SilentlyContinue
+$server = Start-Job -ArgumentList $port, $listens -ScriptBlock {
+    param($Port, $Listens)
+    $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, $Port)
+    $listener.Start()
+    New-Item -ItemType File -Path $Listens -Force | Out-Null
+    $client = $listener.AcceptTcpClient()
+    $stream = $client.GetStream()
+    $buffer = New-Object byte[] 4096
+    $request = ""
+    do {
+        $read = $stream.Read($buffer, 0, $buffer.Length)
+        $request += [System.Text.Encoding]::ASCII.GetString($buffer, 0, $read)
+    } while ($read -gt 0 -and -not $request.EndsWith("`r`n`r`n"))
+    $headers = [System.Text.Encoding]::ASCII.GetBytes("HTTP/1.1 200 OK`r`nContent-Length: 1048576`r`nConnection: close`r`n`r`n")
+    $stream.Write($headers, 0, $headers.Length)
+    $stream.Write($buffer, 0, 16)
+    $stream.Close()
+    $client.Close()
+    $listener.Stop()
+}
+try {
+    $deadline = (Get-Date).AddSeconds(30)
+    while (!(Test-Path $listens) -and (Get-Date) -lt $deadline) {
+        Start-Sleep -Milliseconds 100
+    }
+    if (!(Test-Path $listens)) {
+        throw "The server of the partial download did not start"
+    }
+    $partial = (Read-InstallScript).Replace('https://github.com/$REPO/releases/download/', "http://127.0.0.1:$port/")
+    if ($partial -eq (Read-InstallScript)) {
+        throw "install.ps1 no longer names GitHub where the test replaces it"
+    }
+    Assert-FailedInstall $partial "A download which ends in the middle of the file"
+} finally {
+    Remove-Job -Job $server -Force -ErrorAction SilentlyContinue
+}
+
 Write-Host "install.ps1 is fine in PowerShell $($PSVersionTable.PSVersion)"
