@@ -76,10 +76,14 @@ jobs:
           path: dist/*
           retention-days: 7
 
+  # Nothing is published while the registry would refuse the entry
+  validate-registry-entry:
+    uses: ./.github/workflows/validate-registry-entry.yml
+
   # Only a tag is published. A manual run ends with the artifacts of the build
   release:
     name: 🚀 GitHub Release
-    needs: build
+    needs: [build, validate-registry-entry]
     runs-on: ubuntu-latest
     if: github.event_name == 'push'
     permissions:

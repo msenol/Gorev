@@ -4,9 +4,9 @@ on:
   push:
     tags:
       - 'v*'
-  # A manual run builds and tests the package, checks its version and the manifest of the
-  # registry, and keeps the binaries and the tarball as artifacts. Only a tag is
-  # published: to npm, then to the MCP Registry
+  # A manual run builds and tests the package, checks its version and validates the
+  # entry of the registry, and keeps the binaries and the tarball as artifacts. Only
+  # a tag is published: to npm, then to the MCP Registry
   workflow_dispatch:
 
 env:
@@ -63,7 +63,7 @@ jobs:
   test-npm-package:
     name: 🧪 Test NPM Package
     runs-on: ${{ matrix.os }}
-    needs: build-binaries
+    needs: [build-binaries]
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
@@ -110,6 +110,11 @@ jobs:
           # Start server and check if it responds (basic smoke test)
           timeout 10 node index.js serve || true
 
+  # A version which reaches npm cannot be replaced: nothing is published while the
+  # registry would refuse the entry
+  validate-registry-entry:
+    uses: ./.github/workflows/validate-registry-entry.yml
+
   # Publish to NPM. The job authenticates by trusted publishing: npm exchanges the OIDC token of
   # the job for a short-lived token, so the workflow reads no npm token, and setup-node gets no
   # registry-url, which would write one into a .npmrc. The settings of the package on npmjs.com
@@ -119,7 +124,7 @@ jobs:
   publish-npm:
     name: 🚀 Publish to NPM
     runs-on: ubuntu-latest
-    needs: [build-binaries, test-npm-package]
+    needs: [build-binaries, test-npm-package, validate-registry-entry]
     permissions:
       id-token: write
       contents: read
@@ -210,11 +215,13 @@ jobs:
           echo "Publishing @mehmetsenol/gorev-mcp-server $VERSION to NPM..."
           npm publish --access public
 
-  # A manual run validates the manifest too, without publishing
+  # Only a tag reaches the registry: the job waits for the version on npm, which the
+  # registry looks up, then logs in by OIDC and publishes
   publish-mcp-registry:
     name: 🌐 Publish to MCP Registry
     runs-on: ubuntu-latest
     needs: [publish-npm]
+    if: github.event_name == 'push'
     permissions:
       id-token: write
       contents: read
@@ -228,30 +235,12 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
-      - name: 🔧 Install cosign
-        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
-
-      # The publisher is taken from one release of the registry, and its signature is
-      # verified, as the guide of the registry does
-      - name: 📦 Install MCP Publisher
-        env:
-          MCP_PUBLISHER_VERSION: v1.8.41
-        run: |
-          archive="mcp-publisher_linux_amd64.tar.gz"
-          url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/${archive}"
-          curl --fail --location --silent --show-error --output "$archive" "$url"
-          curl --fail --location --silent --show-error --output "${archive}.sigstore.json" "${url}.sigstore.json"
-          cosign verify-blob             --bundle "${archive}.sigstore.json"             --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}"             --certificate-oidc-issuer "https://token.actions.githubusercontent.com"             "$archive"
-          tar xzf "$archive" mcp-publisher
-
-      # The publisher decides what the registry takes, so its check of the manifest is the one
-      - name: 🔍 Validate server.json
-        run: ./mcp-publisher validate
+      - name: 📦 Install the publisher of the registry
+        uses: ./.github/actions/mcp-publisher
 
       # The registry looks the package up on npm, and a version published a moment ago
       # may not be served there yet
       - name: ⏳ Wait for the version on npm
-        if: github.event_name == 'push'
         timeout-minutes: 10
         run: |
           package="$(jq -r '.packages[0].identifier' server.json)"
@@ -262,13 +251,11 @@ jobs:
           done
 
       - name: 🔐 Login to MCP Registry
-        if: github.event_name == 'push'
         run: ./mcp-publisher login github-oidc
 
       # A version the registry holds already is left as it is, so that a run can be
       # repeated after a later step failed
       - name: 🚀 Publish to MCP Registry
-        if: github.event_name == 'push'
         run: |
           ./mcp-publisher publish --skip-existing
           echo "io.github.msenol/gorev is at https://registry.modelcontextprotocol.io/servers/io.github.msenol.gorev"

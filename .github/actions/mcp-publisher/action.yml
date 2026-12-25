@@ -1,0 +1,26 @@
+name: Install the publisher of the registry
+description: >-
+  Installs mcp-publisher of the MCP Registry into the root of the repository, from one
+  release, with its signature verified. The job reads the repository first, and calls
+  the publisher as ./mcp-publisher
+runs:
+  using: composite
+  steps:
+    - name: 🔧 Install cosign
+      uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+    - name: 📦 Install MCP Publisher
+      shell: bash
+      env:
+        MCP_PUBLISHER_VERSION: v1.8.41
+      run: |
+        archive="mcp-publisher_linux_amd64.tar.gz"
+        url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/${archive}"
+        curl --fail --location --silent --show-error --output "$archive" "$url"
+        curl --fail --location --silent --show-error --output "${archive}.sigstore.json" "${url}.sigstore.json"
+        cosign verify-blob \
+          --bundle "${archive}.sigstore.json" \
+          --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+          --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+          "$archive"
+        tar xzf "$archive" mcp-publisher
