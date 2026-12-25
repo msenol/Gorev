@@ -1,7 +1,7 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.msenol/gorev",
-  "description": "Task management for AI assistants over MCP: 27 tools, nine templates in Turkish and English, AI integration (OpenRouter, Anannas), links between tasks, a Web UI and a REST API",
+  "description": "Task management for AI assistants over MCP: 27 tools in Turkish and English, a Web UI and a REST API",
   "version": "0.18.1",
   "repository": {
     "url": "https://github.com/msenol/Gorev",
