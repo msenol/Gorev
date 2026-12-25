@@ -37,8 +37,10 @@ key, so the provider is configured again there.
   files
 - The website shows the commands of v0.18.0 in its terminal, and its cards name the AI integration, the two languages
   and the extension, the Web UI and the REST API
-- `server.json` names `GOREV_DB_PATH`, which the server reads, in place of `GOREV_DATA_DIR`, which nothing reads, and
-  its description names the AI integration
+- `server.json` names `GOREV_DB_PATH`, which the server reads, in place of `GOREV_DATA_DIR`, which nothing reads.
+  Its description names the 27 tools, the two languages, the Web UI and the REST API within the 100 characters
+  the registry takes: a longer one, written with the pages of v0.18.0, was refused at the publication of this
+  version
 - The guide of the template system describes the nine templates of today, their fields and their commands; it listed a
   `test` and a `doc` template and the field names of an older version. It names the five defaults and options which
   the Turkish templates translate, where it said that both versions were the same. One line of the guide of multiple
@@ -193,6 +195,7 @@ key, so the provider is configured again there.
 - The homepages name the newest version of the changelog: the banner of each readme and the news of the npm page.
   The npm page also names the defaults of the server in its table of variables: the language, the port of the REST
   API and its address
+- A test reads the description of `server.json` against the 100 characters of the registry
 - A test reads every page of the repository, in place of a list of nineteen: a command which a page shows in code is a
   command of the binary, with its subcommands and its flags, and a tool named after `gorev mcp call` is one the server
   registers. A page which shows the commands of an older version on purpose is named apart and has to say so at its
