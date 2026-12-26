@@ -1,7 +1,8 @@
 # 🧪 Gorev Testing Strategy - Comprehensive Test Infrastructure
 
-**Version**: v0.15.24
-**Coverage**: 90%+ Overall | 95%+ NLP Module
+**Version**: v0.18.1
+**Last Updated**: December 26, 2026
+**Coverage**: Server 70.7% of statements (goal 80%+) | VS Code extension: no coverage report
 **Status**: Production Ready
 **Compliance**: Rule 15 Compliant
 
@@ -23,9 +24,10 @@
 
 ## 📝 Overview
 
-Gorev v0.14.0 introduces a **comprehensive testing infrastructure expansion** with 8 new critical test suites, bringing
-total test coverage from 84.6% to **90%+**. This document outlines our testing strategy, methodologies, and best
-practices following **Rule 15 compliance** principles.
+Gorev v0.14.0 introduced a **comprehensive testing infrastructure expansion** with 8 critical test suites. Today the
+Go server is at **70.7% of its statements** (`make test-coverage`; goal 80%+), and the VS Code extension has no
+coverage report: its suite runs inside the extension host, where no collector is attached. This document outlines our
+testing strategy, methodologies, and best practices following **Rule 15 compliance** principles.
 
 ### 🎯 Testing Objectives
 
@@ -38,14 +40,10 @@ practices following **Rule 15 compliance** principles.
 
 ### 📊 Coverage Metrics
 
-| Module | Coverage | Test Files | Critical Tests |
-|--------|----------|------------|----------------|
-| **Core Gorev** | 92% | 15+ | Race conditions, Resource management |
-| **NLP Processor** | 95% | 3 | Intent recognition, Language processing |
-| **MCP Handlers** | 88% | 8+ | Integration, Error handling |
-| **AI Context** | 90% | 4 | Context management, Error scenarios |
-| **File System** | 85% | 3 | Watching, State management |
-| **VS Code Extension** | 100% | 5+ | Commands, Tree providers |
+| Area | Coverage | Where the tests live |
+|------|----------|----------------------|
+| **Go server** | 70.7% of statements (`make test-coverage`; goal 80%+) | `gorev-mcpserver/internal`, `cmd/gorev` and `test/` |
+| **VS Code extension** | No coverage report (runs inside the extension host) | `gorev-vscode/test/unit/` and `test/integration/playwright/` |
 
 ---
 
@@ -59,43 +57,32 @@ Our testing strategy strictly adheres to **Rule 15 compliance**:
 
 ```go
 // ✅ GOOD: Proper error handling in tests
-func TestTaskCreation(t *testing.T) {
-    task, err := createTask("Test Task")
-    require.NoError(t, err) // Explicit error checking
-    assert.NotEmpty(t, task.ID)
-}
+func TestDatabaseOperations(t *testing.T) {
+    vy, cleanup := testinghelpers.SetupTestDatabase(t, testinghelpers.DefaultTestDatabaseConfig())
+    t.Cleanup(cleanup)
 
-// ❌ BAD: Suppressing test failures
-func TestTaskCreationBad(t *testing.T) {
-    task, _ := createTask("Test Task") // Ignoring error
-    // @ts-ignore missing assertion
+    _, err := vy.GorevleriGetir(context.Background(), "", "", "")
+    require.NoError(t, err)
 }
 ```
 
+A test that discards an error returned by a call, or disables a check (`@ts-ignore`, `eslint-disable`), is refused
+under **Rule 15**.
+
 #### 🏗️ DRY Test Patterns
 
-```go
-// ✅ GOOD: Reusable test helpers
-func setupTestEnvironment(t *testing.T) (*TestEnv, func()) {
-    // Single setup pattern used across all tests
-    env := &TestEnv{
-        Database: setupTestDB(t),
-        Server:   setupTestServer(t),
-    }
-    
-    cleanup := func() {
-        env.Database.Close()
-        env.Server.Close()
-    }
-    
-    return env, cleanup
-}
+`internal/testing/helpers.go` holds the one setup pattern the suites share:
 
-// Usage across multiple test files
+```go
+// ✅ GOOD: Reusable test helpers in internal/testing
 func TestUserOperations(t *testing.T) {
-    env, cleanup := setupTestEnvironment(t)
+    isYonetici, cleanup := testinghelpers.SetupTestEnvironmentBasic(t)
     defer cleanup()
-    // Test implementation...
+
+    task, err := testinghelpers.StoreTask(context.Background(), isYonetici,
+        "Başlık", "", "orta", "", "", nil)
+    require.NoError(t, err)
+    assert.NotEmpty(t, task.ID)
 }
 ```
 
@@ -103,15 +90,11 @@ func TestUserOperations(t *testing.T) {
 
 ```go
 func TestDatabaseOperations(t *testing.T) {
-    db, cleanup := testinghelpers.SetupTestDatabase(t)
-    defer cleanup() // Always cleanup resources
-    
-    // Test operations...
-    
-    // Verify cleanup in test
-    t.Cleanup(func() {
-        assert.Empty(t, db.ActiveConnections())
-    })
+    vy, cleanup := testinghelpers.SetupTestDatabase(t, testinghelpers.DefaultTestDatabaseConfig())
+    t.Cleanup(cleanup) // closes the database, and fails the test if it cannot
+
+    _, err := vy.GorevleriGetir(context.Background(), "", "", "")
+    require.NoError(t, err)
 }
 ```
 
@@ -125,30 +108,41 @@ func TestDatabaseOperations(t *testing.T) {
 gorev-mcpserver/
 ├── internal/
 │   ├── gorev/
-│   │   ├── *_test.go                    # Core business logic tests
-│   │   ├── ai_context_nlp_test.go       # NEW: NLP processor tests
-│   │   ├── ai_context_yonetici_error_test.go     # NEW: AI context error scenarios
-│   │   ├── ai_context_yonetici_missing_test.go   # NEW: Missing dependency tests
-│   │   ├── auto_state_manager_test.go             # NEW: File system integration
-│   │   ├── batch_processor_tag_delete_test.go     # NEW: Batch operation validation
-│   │   ├── batch_processor_test.go                # NEW: Bulk processing tests
-│   │   ├── file_watcher_test.go                   # NEW: File system monitoring
-│   │   └── nlp_processor_test.go                  # NEW: Natural language processing
+│   │   ├── *_test.go                    # Core business logic and data layer tests
+│   │   ├── ai_context_nlp_test.go       # AI context NLP query tests
+│   │   ├── ai_context_yonetici_error_test.go     # AI context error scenarios
+│   │   ├── ai_context_yonetici_missing_test.go   # AI context fallback branches
+│   │   ├── auto_state_manager_test.go             # Automatic state transitions and timers
+│   │   ├── batch_processor_tag_delete_test.go     # Bulk tag and delete operations
+│   │   ├── batch_processor_test.go                # Bulk status transitions
+│   │   ├── file_watcher_test.go                   # File system monitoring
+│   │   └── nlp_processor_test.go                  # Natural language processing
 │   ├── mcp/
 │   │   ├── handlers_test.go             # MCP handler integration tests
 │   │   ├── concurrency_test.go          # Concurrent operation tests
 │   │   ├── benchmark_test.go            # Performance benchmarks
-│   │   └── integration_test.go          # Full integration scenarios
-│   └── testing/
-│       ├── helpers.go                   # Shared testing utilities
-│       ├── fixtures.go                  # Test data fixtures
-│       └── mocks.go                     # Mock implementations
+│   │   └── *_test.go                    # One test file or more per MCP module
+│   ├── testing/
+│   │   ├── helpers.go                   # Test database and environment helpers
+│   │   ├── tasks.go                     # StoreTask helper
+│   │   ├── task_ids.go                  # Short ID fixtures
+│   │   ├── links.go                     # Dependency link fixtures
+│   │   ├── seeder.go                    # TestDataSeeder
+│   │   ├── exportshape.go               # Export/import shape fixtures
+│   │   ├── race_enabled.go              # RaceDetectorEnabled under -race
+│   │   ├── race_disabled.go             # RaceDetectorEnabled without -race
+│   │   └── fixtures/
+│   │       └── sample_data.go           # Sample projects, tasks, subtasks and tags
+│   ├── api/                             # REST API, workspace and MCP bridge tests
+│   ├── daemon/                          # Daemon lock file and health tests
+│   └── ai/                              # AI provider tests
+├── cmd/gorev/                           # CLI command tests
 ├── test/
-│   ├── integration/                     # End-to-end integration tests
-│   ├── performance/                     # Load and performance tests
-│   └── fixtures/                        # Test data and configurations
-└── docs/development/
-    └── testing-strategy.md              # This document
+│   ├── integration_test.go              # End-to-end integration scenarios
+│   ├── mcp_server_integration_test.go   # MCP server integration tests
+│   ├── export_import_integration_test.go
+│   └── ide_integration_test.go
+└── ../docs/development/testing-strategy.md  # This document
 ```
 
 ### 🧩 Test Categories
@@ -157,13 +151,13 @@ gorev-mcpserver/
 
 - **Scope**: Individual function/method testing
 - **Purpose**: Validate core business logic in isolation
-- **Coverage**: 90%+ for all business logic modules
+- **Coverage**: the server is at 70.7% of its statements (`make test-coverage`; goal 80%+)
 
-#### 2. **Integration Tests** (`integration_test.go`)
+#### 2. **Integration Tests** (`test/*_test.go`)
 
-- **Scope**: Component interaction testing  
+- **Scope**: Component interaction testing
 - **Purpose**: Validate system integration points
-- **Coverage**: All major feature workflows
+- **Coverage**: All major feature workflows (no separate build tag; the `test` package runs with the suite)
 
 #### 3. **Performance Tests** (`benchmark_test.go`)
 
@@ -171,442 +165,255 @@ gorev-mcpserver/
 - **Purpose**: Ensure optimal resource usage
 - **Coverage**: Critical path operations
 
-#### 4. **End-to-End Tests** (`test/integration/`)
+#### 4. **End-to-End Tests** (`gorev-vscode/test/integration/playwright/`)
 
-- **Scope**: Full system workflow testing
-- **Purpose**: Validate complete user scenarios
-- **Coverage**: Major user journeys
+- **Scope**: Full system workflow testing through the REST API and the Web UI
+- **Purpose**: Validate complete user scenarios against a running `gorev serve`
+- **Coverage**: Major user journeys; they are not part of `npm test`
 
 ---
 
 ## 🆕 New Test Files Analysis
 
-### 1. **ai_context_nlp_test.go** - NLP Processor Validation
+### 1. **ai_context_nlp_test.go** - NLP Query Through the AI Context
 
-**Purpose**: Comprehensive testing of natural language processing capabilities
+**Purpose**: Test `AIContextYonetici.NLPQuery` over a mock data manager (`NewMockVeriYonetici`)
+
+**Key Test Cases**:
+
+```go
+func TestAIContextYonetici_NLPQueryComprehensive(t *testing.T) {
+    vy := NewMockVeriYonetici()
+    acy := YeniAIContextYonetici(vy)
+    now := time.Now()
+
+    vy.gorevler["pending-1"] = &Gorev{ID: "pending-1", Title: "Fix urgent bug",
+        Status: constants.TaskStatusPending, Priority: constants.PriorityHigh,
+        CreatedAt: now, UpdatedAt: now}
+    vy.todayInteractions = []*AIInteraction{
+        {ID: "int-1", GorevID: "pending-1", ActionType: "view", Timestamp: now},
+    }
+
+    result, err := acy.NLPQuery(context.Background(), "bugün")
+    if err != nil {
+        t.Errorf("Unexpected error for query: %v", err)
+    }
+    if len(result) != 1 {
+        t.Errorf("Expected 1 task, got %d", len(result))
+    }
+}
+```
+
+**Coverage Areas**:
+
+- Queries for today's interactions, last created and recently created tasks
+- Status, priority and blocked-task queries (`tamamlanmamış`, `devam eden`, `blokaj`)
+- Tag, project and free-text queries, case-insensitive text search and empty queries
+- `AutoStateManager` integration and the fallback `basicNLPQuery` path
+- Database errors and edge-case queries (long, special characters, Unicode)
+
+### 2. **ai_context_yonetici_error_test.go** - AI Context Error Scenarios
+
+**Purpose**: Validate error handling and edge cases of `AIContextYonetici` over `NewMockVeriYonetici`
+
+**Key Test Cases**:
+
+```go
+func TestAIContextYonetici_GetContext_ErrorHandling(t *testing.T) {
+    vy := NewMockVeriYonetici()
+    acy := YeniAIContextYonetici(vy)
+
+    vy.shouldReturnError = true
+    vy.errorToReturn = errors.New("database connection failed")
+
+    _, err := acy.GetContext(context.Background())
+    if err == nil {
+        t.Error("Expected error but got none")
+    }
+}
+```
+
+**Coverage Areas**:
+
+- `addToRecentTasks` ordering, duplicates and the 10-task limit
+- Database errors from `GetContext` and `NLPQuery` through `shouldReturnError`
+- `BatchUpdate` with valid, missing, empty, invalid-status and mixed updates
+- Edge cases of `GetActiveTask` and `recordInteraction`
+
+### 3. **ai_context_yonetici_missing_test.go** - Fallback Paths and Missing Dependencies
+
+**Purpose**: Test the branches of `AIContextYonetici` that run without an `AutoStateManager` or over errors
+
+**Key Test Cases**:
+
+```go
+func TestAIContextYonetici_NLPQueryBasic(t *testing.T) {
+    vy := NewMockVeriYonetici()
+    acy := YeniAIContextYonetici(vy)
+
+    task := &Gorev{ID: "task-1", Title: "Test Task 1", Status: constants.TaskStatusPending,
+        Priority: constants.PriorityHigh, CreatedAt: time.Now(),
+        Tags: []*Etiket{{ID: "tag-1", Name: "urgent"}}}
+    vy.gorevler["task-1"] = task
+    vy.allTasks = []*Gorev{task}
+
+    tasks, err := acy.NLPQuery(context.Background(), "etiket: urgent")
+    if err != nil {
+        t.Errorf("Expected no error but got: %v", err)
+    }
+    if len(tasks) != 1 {
+        t.Errorf("Expected 1 task, got %d", len(tasks))
+    }
+}
+```
+
+**Coverage Areas**:
+
+- `SetAutoStateManager` and the fallback to `basicNLPQuery` when no manager is set
+- Public `RecordInteraction` persistence
+- `getTodayInteractions`, `getTasksFromInteractions` and `getLastCreatedTasks` ordering
+- Text, tag and project searches of the basic query branch
+- Database errors from `NLPQuery`
+
+### 4. **auto_state_manager_test.go** - Automatic Task State Management
+
+**Purpose**: Test `AutoStateManager`, which moves tasks between statuses on AI context events and timers
+
+**Key Test Cases**:
+
+```go
+func TestYeniAutoStateManager(t *testing.T) {
+    vy := NewMockVeriYonetici()
+    asm := YeniAutoStateManager(vy)
+
+    if asm.inactivityTimer != 30*time.Minute {
+        t.Errorf("Expected default inactivity timer to be 30 minutes, got %v", asm.inactivityTimer)
+    }
+}
+```
+
+**Coverage Areas**:
+
+- Automatic transitions to `devam_ediyor` and back to `beklemede`, with timers
+- `OnTaskAccessed`, `OnTaskCompleted`, inactivity configuration, cleanup and timer management
+- Parent completion and dependency checks before a status change
+- Natural language queries through the manager, including task references and list filters
+
+### 5. **batch_processor_tag_delete_test.go** - Bulk Tag and Delete Operations
+
+**Purpose**: Validate bulk tag changes and bulk deletion with confirmation
+
+**Key Test Cases**:
+
+```go
+func TestBatchProcessor_BulkTagOperation(t *testing.T) {
+    vy := NewMockVeriYonetici()
+    bp := NewBatchProcessor(vy)
+    for _, id := range []string{"task-1", "task-2"} {
+        vy.gorevler[id] = &Gorev{ID: id, Title: "Task", Status: "beklemede",
+            Priority: "orta", CreatedAt: time.Now(), UpdatedAt: time.Now()}
+    }
+
+    result, err := bp.BulkTagOperation(context.Background(), BulkTagOperationRequest{
+        TaskIDs:   []string{"task-1", "task-2"},
+        Tags:      []string{"important", "frontend"},
+        Operation: "add",
+    })
+    require.NoError(t, err)
+    assert.Len(t, result.Successful, 2)
+}
+```
+
+**Coverage Areas**:
+
+- Bulk tag operations: add, remove, replace, invalid operation, dry run and missing task
+- Bulk delete: the expected confirmation text, `Force`, `DeleteSubtasks` and `DryRun`
+- Parent tasks with subtasks, non-existent tasks and error reporting
+
+### 6. **batch_processor_test.go** - Bulk Status Transitions
+
+**Purpose**: Test `BatchProcessor` construction and bulk status transitions
+
+**Key Test Cases**:
+
+```go
+func TestBulkStatusTransition_Basic(t *testing.T) {
+    vy := NewMockVeriYonetici()
+    bp := NewBatchProcessor(vy)
+    vy.gorevler["task-1"] = &Gorev{ID: "task-1", Title: "Task 1",
+        Status: constants.TaskStatusPending, CreatedAt: time.Now()}
+    vy.gorevler["task-2"] = &Gorev{ID: "task-2", Title: "Task 2",
+        Status: constants.TaskStatusPending, CreatedAt: time.Now()}
+
+    result, err := bp.BulkStatusTransition(context.Background(), BulkStatusTransitionRequest{
+        TaskIDs:   []string{"task-1", "task-2"},
+        NewStatus: constants.TaskStatusInProgress,
+    })
+    require.NoError(t, err)
+    assert.Len(t, result.Successful, 2)
+    assert.Empty(t, result.Failed)
+}
+```
+
+**Coverage Areas**:
+
+- `NewBatchProcessor` and `SetAIContextManager`
+- Allowed and refused status transitions (`validateStatusTransition`)
+- `BulkStatusTransition` results for valid, invalid and mixed requests, including `DryRun`
+- Updates through the AI context
+
+### 7. **file_watcher_test.go** - File System Monitoring
+
+**Purpose**: Test file watching, task-path associations and automatic status updates
+
+**Key Test Cases**:
+
+```go
+func TestFileWatcher_AddTaskPath(t *testing.T) {
+    vy := NewMockVeriYonetici()
+    fw, err := NewFileWatcher(vy, DefaultFileWatcherConfig())
+    require.NoError(t, err)
+    t.Cleanup(func() { require.NoError(t, fw.Close()) })
+
+    err = fw.AddTaskPath(context.Background(), "task-1", filepath.Join(t.TempDir(), "test.go"))
+    require.NoError(t, err)
+}
+```
+
+**Coverage Areas**:
+
+- Default configuration: watched extensions, ignore patterns, 500 ms debounce, 10 MB limit
+- `AddTaskPath`, `RemoveTaskPath`, `RemoveTask`, `GetWatchedPaths` and `GetTaskPaths`
+- `shouldIgnore`, event operation names, `GetStats`, `Stop`, `Close` and discarding pending events
+- Status update on a file change; a pending task starts only when nothing holds it back
+- Directory detection and concurrent operations
+
+### 8. **nlp_processor_test.go** - Natural Language Processing
+
+**Purpose**: Validate `NLPProcessor` intent recognition, parsing and formatting, with benchmarks
 
 **Key Test Cases**:
 
 ```go
 func TestNLPProcessor_ProcessQuery(t *testing.T) {
-    tests := []struct {
-        name           string
-        query          string
-        expectedAction string
-        minConfidence  float64
-        language       string
-    }{
-        {
-            name:           "Turkish task creation",
-            query:          "yeni görev oluştur: API entegrasyonu",
-            expectedAction: "create",
-            minConfidence:  0.7,
-            language:       "tr",
-        },
-        {
-            name:           "English task listing with filters",
-            query:          "show high priority tasks for today",
-            expectedAction: "list",
-            minConfidence:  0.8,
-            language:       "en",
-        },
-    }
-    
-    for _, tt := range tests {
-        t.Run(tt.name, func(t *testing.T) {
-            nlp := NewNLPProcessor()
-            intent, err := nlp.ProcessQuery(tt.query)
-            
-            require.NoError(t, err)
-            assert.Equal(t, tt.expectedAction, intent.Action)
-            assert.GreaterOrEqual(t, intent.Confidence, tt.minConfidence)
-            assert.Equal(t, tt.language, intent.Language)
-        })
-    }
-}
-```
-
-**Coverage Areas**:
-
-- Intent recognition accuracy
-- Bilingual query processing
-- Parameter extraction validation
-- Time expression parsing
-- Confidence score validation
-
-### 2. **ai_context_yonetici_error_test.go** - AI Context Error Scenarios
-
-**Purpose**: Validate error handling in AI context management
-
-**Key Test Cases**:
-
-```go
-func TestAIContextManager_ErrorHandling(t *testing.T) {
-    tests := []struct {
-        name        string
-        scenario    func() error
-        expectError bool
-        errorType   error
-    }{
-        {
-            name: "Database connection failure",
-            scenario: func() error {
-                mgr := NewAIContextManager(nil) // Nil database
-                return mgr.ProcessContext("test query")
-            },
-            expectError: true,
-            errorType:   ErrDatabaseConnection,
-        },
-        {
-            name: "Invalid query format",
-            scenario: func() error {
-                mgr := setupValidManager()
-                return mgr.ProcessContext("") // Empty query
-            },
-            expectError: true,
-            errorType:   ErrInvalidQuery,
-        },
-    }
-    
-    for _, tt := range tests {
-        t.Run(tt.name, func(t *testing.T) {
-            err := tt.scenario()
-            
-            if tt.expectError {
-                assert.Error(t, err)
-                assert.ErrorIs(t, err, tt.errorType)
-            } else {
-                assert.NoError(t, err)
-            }
-        })
-    }
-}
-```
-
-**Coverage Areas**:
-
-- Database connection failures
-- Invalid input handling
-- Resource exhaustion scenarios
-- Timeout handling
-- Graceful degradation
-
-### 3. **ai_context_yonetici_missing_test.go** - Missing Dependency Handling
-
-**Purpose**: Test behavior when dependencies are unavailable
-
-**Key Test Cases**:
-
-```go
-func TestAIContextManager_MissingDependencies(t *testing.T) {
-    t.Run("Missing NLP processor", func(t *testing.T) {
-        mgr := &AIContextManager{
-            database: setupTestDB(),
-            nlp:      nil, // Missing NLP processor
-        }
-        
-        result, err := mgr.ProcessQuery("test query")
-        
-        // Should fallback to basic processing
-        assert.NoError(t, err)
-        assert.NotNil(t, result)
-        assert.Equal(t, "fallback", result.ProcessingMode)
-    })
-    
-    t.Run("Missing database connection", func(t *testing.T) {
-        mgr := &AIContextManager{
-            database: nil, // Missing database
-            nlp:      setupTestNLP(),
-        }
-        
-        _, err := mgr.ProcessQuery("test query")
-        
-        assert.Error(t, err)
-        assert.Contains(t, err.Error(), "database not available")
-    })
-}
-```
-
-**Coverage Areas**:
-
-- Graceful fallback mechanisms
-- Error propagation
-- Service discovery failures
-- Partial functionality operation
-
-### 4. **auto_state_manager_test.go** - File System Integration
-
-**Purpose**: Test automatic task state management based on file changes
-
-**Key Test Cases**:
-
-```go
-func TestAutoStateManager_FileWatchIntegration(t *testing.T) {
-    tempDir := t.TempDir()
-    manager := NewAutoStateManager(tempDir)
-    
-    // Create test task
-    taskID := "test-task-123"
-    err := manager.CreateTask(taskID, "Test Task")
-    require.NoError(t, err)
-    
-    // Create monitored file
-    testFile := filepath.Join(tempDir, "test.go")
-    err = os.WriteFile(testFile, []byte("package main"), 0644)
-    require.NoError(t, err)
-    
-    // Register file with task
-    err = manager.RegisterFileWithTask(testFile, taskID)
-    require.NoError(t, err)
-    
-    // Verify initial state
-    state, err := manager.GetTaskState(taskID)
-    require.NoError(t, err)
-    assert.Equal(t, "pending", state)
-    
-    // Modify file and verify state change
-    err = os.WriteFile(testFile, []byte("package main\n\nfunc main() {}"), 0644)
-    require.NoError(t, err)
-    
-    // Wait for state change
-    time.Sleep(100 * time.Millisecond)
-    
-    newState, err := manager.GetTaskState(taskID)
-    require.NoError(t, err)
-    assert.Equal(t, "in_progress", newState)
-}
-```
-
-**Coverage Areas**:
-
-- File system monitoring
-- State transition automation  
-- File-task associations
-- Real-time state updates
-- Resource cleanup
-
-### 5. **batch_processor_tag_delete_test.go** - Batch Tag Operations
-
-**Purpose**: Validate bulk tag deletion and management operations
-
-**Key Test Cases**:
-
-```go
-func TestBatchProcessor_TagDeletion(t *testing.T) {
-    processor := NewBatchProcessor()
-    
-    // Setup test data
-    tasks := createTestTasks(100)
-    tags := []string{"urgent", "bug", "feature", "deprecated"}
-    
-    // Apply tags to tasks
-    for i, task := range tasks {
-        tagToApply := tags[i%len(tags)]
-        err := processor.ApplyTag(task.ID, tagToApply)
-        require.NoError(t, err)
-    }
-    
-    // Batch delete specific tag
-    deleteRequest := &BatchTagDeleteRequest{
-        Tags:         []string{"deprecated"},
-        ConfirmToken: "DELETE_CONFIRM",
-    }
-    
-    result, err := processor.DeleteTags(deleteRequest)
-    require.NoError(t, err)
-    
-    // Verify results
-    assert.Equal(t, 25, result.TasksModified) // 100 tasks / 4 tags = 25
-    assert.Equal(t, 1, result.TagsDeleted)
-    assert.Empty(t, result.Errors)
-    
-    // Verify tag removal from database
-    remainingTags, err := processor.GetAllTags()
-    require.NoError(t, err)
-    assert.NotContains(t, remainingTags, "deprecated")
-    assert.Len(t, remainingTags, 3)
-}
-```
-
-**Coverage Areas**:
-
-- Bulk tag operations
-- Transaction management
-- Error handling during batch operations
-- Data consistency validation
-
-### 6. **batch_processor_test.go** - General Batch Processing
-
-**Purpose**: Test bulk operations for tasks, projects, and templates
-
-**Key Test Cases**:
-
-```go
-func TestBatchProcessor_BulkOperations(t *testing.T) {
-    processor := NewBatchProcessor()
-    
-    t.Run("Bulk task creation", func(t *testing.T) {
-        requests := make([]*TaskCreateRequest, 50)
-        for i := 0; i < 50; i++ {
-            requests[i] = &TaskCreateRequest{
-                Title:    fmt.Sprintf("Task %d", i+1),
-                Priority: "normal",
-                Status:   "pending",
-            }
-        }
-        
-        results, err := processor.CreateTasks(requests)
-        require.NoError(t, err)
-        
-        assert.Len(t, results.Successful, 50)
-        assert.Empty(t, results.Failed)
-        assert.Greater(t, results.ProcessingTime, time.Duration(0))
-    })
-    
-    t.Run("Bulk status updates", func(t *testing.T) {
-        taskIDs := []string{"task1", "task2", "task3"}
-        newStatus := "completed"
-        
-        result, err := processor.UpdateTaskStatus(taskIDs, newStatus)
-        require.NoError(t, err)
-        
-        assert.Equal(t, len(taskIDs), result.UpdatedCount)
-        assert.Empty(t, result.Errors)
-    })
-}
-```
-
-**Coverage Areas**:
-
-- Bulk CRUD operations
-- Performance optimization
-- Memory usage during batch processing
-- Error aggregation and reporting
-
-### 7. **file_watcher_test.go** - File System Monitoring
-
-**Purpose**: Test file system watching and event processing
-
-**Key Test Cases**:
-
-```go
-func TestFileWatcher_EventProcessing(t *testing.T) {
-    tempDir := t.TempDir()
-    watcher := NewFileWatcher()
-    
-    // Setup event collection
-    events := make(chan FileEvent, 10)
-    watcher.SetEventHandler(func(event FileEvent) {
-        events <- event
-    })
-    
-    // Start watching
-    err := watcher.Watch(tempDir)
-    require.NoError(t, err)
-    defer watcher.Close()
-    
-    // Create test file
-    testFile := filepath.Join(tempDir, "test.txt")
-    err = os.WriteFile(testFile, []byte("content"), 0644)
-    require.NoError(t, err)
-    
-    // Wait for and verify create event
-    select {
-    case event := <-events:
-        assert.Equal(t, "CREATE", event.Type)
-        assert.Equal(t, testFile, event.Path)
-    case <-time.After(1 * time.Second):
-        t.Fatal("Expected create event not received")
-    }
-    
-    // Modify file
-    err = os.WriteFile(testFile, []byte("modified content"), 0644)
-    require.NoError(t, err)
-    
-    // Wait for and verify modify event
-    select {
-    case event := <-events:
-        assert.Equal(t, "MODIFY", event.Type)
-        assert.Equal(t, testFile, event.Path)
-    case <-time.After(1 * time.Second):
-        t.Fatal("Expected modify event not received")
-    }
-}
-```
-
-**Coverage Areas**:
-
-- File system event detection
-- Event filtering and debouncing
-- Resource cleanup and watcher lifecycle
-- Cross-platform compatibility
-
-### 8. **nlp_processor_test.go** - Natural Language Processing
-
-**Purpose**: Comprehensive NLP functionality validation
-
-**Key Test Cases**:
-
-```go
-func TestNLPProcessor_ComprehensiveScenarios(t *testing.T) {
     nlp := NewNLPProcessor()
-    
-    scenarioTests := []struct {
-        name            string
-        query           string
-        expectedAction  string
-        expectedParams  map[string]interface{}
-        minConfidence   float64
-    }{
-        {
-            name:           "Complex task creation with deadline",
-            query:          "yeni görev oluştur: API entegrasyonu yarın deadline ile yüksek öncelik",
-            expectedAction: "create",
-            expectedParams: map[string]interface{}{
-                "title":    "API entegrasyonu",
-                "priority": "high",
-                "due_date": "2025-09-13",
-            },
-            minConfidence: 0.8,
-        },
-        {
-            name:           "Filtered task listing",
-            query:          "show urgent tasks for this week with bug tag",
-            expectedAction: "list",
-            expectedParams: map[string]interface{}{
-                "priority": "urgent",
-                "tags":     []string{"bug"},
-                "timeframe": "this_week",
-            },
-            minConfidence: 0.7,
-        },
-    }
-    
-    for _, tt := range scenarioTests {
-        t.Run(tt.name, func(t *testing.T) {
-            intent, err := nlp.ProcessQuery(tt.query)
-            require.NoError(t, err)
-            
-            assert.Equal(t, tt.expectedAction, intent.Action)
-            assert.GreaterOrEqual(t, intent.Confidence, tt.minConfidence)
-            
-            // Validate extracted parameters
-            for key, expectedValue := range tt.expectedParams {
-                actualValue, exists := intent.Parameters[key]
-                assert.True(t, exists, "Parameter %s should exist", key)
-                assert.Equal(t, expectedValue, actualValue, "Parameter %s mismatch", key)
-            }
-        })
-    }
+    query := "yeni görev oluştur: Frontend API entegrasyonu"
+    intent, err := nlp.ProcessQuery(query)
+    require.NoError(t, err)
+    assert.Equal(t, "create", intent.Action)
+    assert.GreaterOrEqual(t, intent.Confidence, 0.4)
+    assert.Equal(t, query, intent.Raw)
 }
 ```
 
 **Coverage Areas**:
 
-- Complex query processing
-- Multi-parameter extraction
-- Language-specific pattern matching
-- Confidence score calculation
+- Turkish and English queries for listing, creating and completing tasks
+- Time expressions, search filters and filters carried by the intent
+- Task references and task content extraction
+- Response formatting, intent validation and query building
+- Concurrent access and the benchmarks `BenchmarkNLPProcessor_ProcessQuery` and
+  `BenchmarkNLPProcessor_ParseTimeExpressions`
 
 ---
 
@@ -616,54 +423,34 @@ func TestNLPProcessor_ComprehensiveScenarios(t *testing.T) {
 
 **Philosophy**: Systematic test case organization with comprehensive coverage
 
+`internal/mcp/test_helpers_test.go` wraps the pattern in `TestCase`, `ValidationTestCase` and
+`HandlerTestCase`, run by `runTableDrivenTest`.
+
 ```go
-func TestTaskValidation(t *testing.T) {
+func TestNLPProcessor_ProcessQuery(t *testing.T) {
+    nlp := NewNLPProcessor()
     tests := []struct {
-        name        string
-        task        *Task
-        expectError bool
-        errorType   error
+        name           string
+        query          string
+        expectedAction string
+        minConfidence  float64
     }{
-        {
-            name: "Valid task",
-            task: &Task{
-                Title:    "Valid Task",
-                Priority: "high",
-                Status:   "pending",
-            },
-            expectError: false,
-        },
-        {
-            name: "Missing title",
-            task: &Task{
-                Title:    "",
-                Priority: "high",
-                Status:   "pending",
-            },
-            expectError: true,
-            errorType:   ErrMissingTitle,
-        },
-        {
-            name: "Invalid priority",
-            task: &Task{
-                Title:    "Test Task",
-                Priority: "invalid",
-                Status:   "pending",
-            },
-            expectError: true,
-            errorType:   ErrInvalidPriority,
-        },
+        {"Turkish task list", "görevleri göster", "list", 0.4},
+        {"Turkish task creation", "yeni görev oluştur: Frontend API entegrasyonu", "create", 0.4},
+        {"Turkish completion", "görev #123 tamamla", "complete", 0.6},
     }
 
     for _, tt := range tests {
         t.Run(tt.name, func(t *testing.T) {
-            err := ValidateTask(tt.task)
-            
-            if tt.expectError {
-                assert.Error(t, err)
-                assert.ErrorIs(t, err, tt.errorType)
-            } else {
-                assert.NoError(t, err)
+            intent, err := nlp.ProcessQuery(tt.query)
+            if err != nil {
+                t.Fatalf("ProcessQuery failed: %v", err)
+            }
+            if intent.Action != tt.expectedAction {
+                t.Errorf("Expected action %s, got %s", tt.expectedAction, intent.Action)
+            }
+            if intent.Confidence < tt.minConfidence {
+                t.Errorf("Confidence too low: %.2f", intent.Confidence)
             }
         })
     }
@@ -674,45 +461,42 @@ func TestTaskValidation(t *testing.T) {
 
 **Philosophy**: Ensure thread safety under concurrent load
 
+`internal/mcp/concurrency_test.go` provides `RunConcurrencyTest`, which runs an operation `Goroutines` times
+per goroutine, collects the errors under a mutex and fails the test when the failures exceed
+`AllowedFailures`; `internal/gorev/veri_yonetici_test.go` runs its own goroutine tests over the real data layer
+(see Load Testing).
+
 ```go
-func TestConcurrentTaskOperations(t *testing.T) {
-    taskManager := NewTaskManager()
-    const numGoroutines = 50
-    const operationsPerGoroutine = 100
-    
-    var wg sync.WaitGroup
-    errors := make(chan error, numGoroutines)
-    
-    // Concurrent task creation
-    for i := 0; i < numGoroutines; i++ {
-        wg.Add(1)
-        go func(workerID int) {
-            defer wg.Done()
-            
-            for j := 0; j < operationsPerGoroutine; j++ {
-                taskTitle := fmt.Sprintf("Task-%d-%d", workerID, j)
-                _, err := taskManager.CreateTask(taskTitle)
-                if err != nil {
-                    errors <- err
-                    return
-                }
-            }
-        }(i)
+func TestConcurrentToolRegistration(t *testing.T) {
+    config := &testinghelpers.TestDatabaseConfig{
+        UseTempFile:     true, // a file, since ":memory:" gives every connection its own database
+        MigrationsPath:  constants.TestMigrationsPathMCP,
+        CreateTemplates: true,
+        InitializeI18n:  true,
     }
-    
-    wg.Wait()
-    close(errors)
-    
-    // Check for any errors
-    for err := range errors {
-        t.Errorf("Concurrent operation failed: %v", err)
+    isYonetici, cleanup := testinghelpers.SetupTestEnvironmentWithConfig(t, config)
+    defer cleanup()
+
+    result := RunConcurrencyTest(t, ConcurrencyTestConfig{
+        Name:                   "ConcurrentToolRegistration",
+        Setup: func() interface{} { return YeniHandlers(isYonetici) },
+        Cleanup: func() {},
+        Operation: func(data interface{}) error {
+            handlers := data.(*Handlers)
+            s := server.NewMCPServer("concurrent-server", "1.0.0")
+            registry := NewToolRegistry(handlers)
+            registry.RegisterAllTools(s)
+            return nil
+        },
+        Goroutines:             constants.TestConcurrencyMedium,
+        OperationsPerGoroutine: constants.TestConcurrencySmall,
+        Timeout:                constants.TestTimeoutLargeSeconds * time.Second,
+        ExpectRaceCondition:    false,
+        AllowedFailures:        0,
+    })
+    if result.ExecutionTime > constants.TestTimeoutMediumSeconds*time.Second {
+        t.Errorf("Tool registration took too long: %v", result.ExecutionTime)
     }
-    
-    // Verify expected number of tasks created
-    totalTasks := numGoroutines * operationsPerGoroutine
-    actualCount, err := taskManager.GetTaskCount()
-    require.NoError(t, err)
-    assert.Equal(t, totalTasks, actualCount)
 }
 ```
 
@@ -722,52 +506,15 @@ func TestConcurrentTaskOperations(t *testing.T) {
 
 ```go
 func TestResourceCleanup(t *testing.T) {
-    // Setup resource tracking
-    initialFDs := getOpenFileDescriptors()
-    initialConnections := getDatabaseConnections()
-    
-    t.Run("File operations cleanup", func(t *testing.T) {
-        fileManager := NewFileManager()
-        
-        // Perform multiple file operations
-        for i := 0; i < 10; i++ {
-            file, err := fileManager.OpenFile(fmt.Sprintf("test%d.txt", i))
-            require.NoError(t, err)
-            
-            // Write and read operations
-            _, err = file.Write([]byte("test data"))
-            require.NoError(t, err)
-            
-            // Explicit cleanup
-            err = fileManager.CloseFile(file)
-            require.NoError(t, err)
-        }
-        
-        // Verify no resource leaks
-        currentFDs := getOpenFileDescriptors()
-        assert.Equal(t, initialFDs, currentFDs, "File descriptor leak detected")
+    _, cleanup := testinghelpers.SetupTestDatabase(t, testinghelpers.DefaultTestDatabaseConfig())
+    defer cleanup() // closes the database and fails the test if Kapat fails
+
+    t.Run("temporary home", func(t *testing.T) {
+        testinghelpers.UseTempHome(t) // sets HOME and USERPROFILE to a directory of the test
     })
-    
-    t.Run("Database operations cleanup", func(t *testing.T) {
-        dbManager := NewDatabaseManager()
-        
-        // Perform database operations
-        for i := 0; i < 5; i++ {
-            conn, err := dbManager.GetConnection()
-            require.NoError(t, err)
-            
-            // Database operations
-            _, err = conn.Query("SELECT 1")
-            require.NoError(t, err)
-            
-            // Return connection to pool
-            err = dbManager.ReturnConnection(conn)
-            require.NoError(t, err)
-        }
-        
-        // Verify no connection leaks
-        currentConnections := getDatabaseConnections()
-        assert.Equal(t, initialConnections, currentConnections, "Database connection leak detected")
+
+    t.Run("working directory", func(t *testing.T) {
+        testinghelpers.Chdir(t, t.TempDir()) // the previous directory is restored when it ends
     })
 }
 ```
@@ -777,54 +524,40 @@ func TestResourceCleanup(t *testing.T) {
 **Philosophy**: Validate system behavior under error conditions
 
 ```go
-func TestErrorBoundaries(t *testing.T) {
-    testCases := []struct {
-        name          string
-        errorScenario func() error
-        expectedBehavior string
+func TestTheMistakesOfACallerAreInvalidInput(t *testing.T) {
+    alan := yeniKimlikAlani(t) // a workspace with chosen task IDs
+    ctx := context.Background()
+
+    tests := []struct {
+        name  string
+        cagri func() error
+        want  string
     }{
         {
-            name: "Database connection failure",
-            errorScenario: func() error {
-                // Simulate database failure
-                return simulateDatabaseFailure()
-            },
-            expectedBehavior: "graceful_degradation",
+            name:  "a status a task cannot have",
+            cagri: func() error { return alan.iy.GorevDurumGuncelle(ctx, alan.tek.ID, "archived") },
+            want: i18n.TWithLang("en", "error.invalidStatus", map[string]interface{}{
+                "Status":        "archived",
+                "ValidStatuses": "beklemede, devam_ediyor, tamamlandi, iptal",
+            }),
         },
         {
-            name: "Memory exhaustion",
-            errorScenario: func() error {
-                // Simulate memory pressure
-                return simulateMemoryPressure()
+            name: "a start while the task waits for one that is not completed",
+            cagri: func() error {
+                return alan.iy.GorevDurumGuncelle(ctx, alan.tek.ID, constants.TaskStatusInProgress)
             },
-            expectedBehavior: "resource_limiting",
-        },
-        {
-            name: "Network timeout",
-            errorScenario: func() error {
-                // Simulate network timeout
-                return simulateNetworkTimeout()
-            },
-            expectedBehavior: "retry_with_backoff",
+            want: i18n.TWithLang("en", "error.taskCannotStartDependencies", map[string]interface{}{
+                "Dependencies": []string{alan.tek2.Title},
+            }),
         },
     }
-    
-    for _, tc := range testCases {
-        t.Run(tc.name, func(t *testing.T) {
-            err := tc.errorScenario()
-            
-            // Verify error handling behavior
-            switch tc.expectedBehavior {
-            case "graceful_degradation":
-                assert.Error(t, err)
-                assert.True(t, IsRecoverableError(err))
-            case "resource_limiting":
-                assert.Error(t, err)
-                assert.True(t, IsResourceError(err))
-            case "retry_with_backoff":
-                assert.Error(t, err)
-                assert.True(t, IsRetryableError(err))
-            }
+
+    for _, tt := range tests {
+        t.Run(tt.name, func(t *testing.T) {
+            err := tt.cagri()
+            var invalid *gorev.InvalidInputError
+            require.ErrorAs(t, err, &invalid, "%v", err)
+            assert.Equal(t, tt.want, err.Error())
         })
     }
 }
@@ -836,169 +569,82 @@ func TestErrorBoundaries(t *testing.T) {
 
 ### 🔧 GitHub Actions Configuration
 
+Three test and quality workflows run on every pull request and every push to `main` or `develop`, and each can
+also be started by hand.
+
 #### Complete Test Pipeline
 
 ```yaml
-# .github/workflows/comprehensive-tests.yml
-name: Comprehensive Test Suite
+# .github/workflows/go-test.yml
+# working-directory: ./gorev-mcpserver
+- uses: ./.github/actions/web-ui   # builds the Web UI that the binary embeds
+- uses: actions/setup-go@v4
+  with:
+    go-version: '1.23'
+- run: go mod download
+- run: go mod verify
+- uses: golangci/golangci-lint-action@v8
+  with:
+    version: v2.16.0
+- run: go test -race -p 1 -coverprofile=coverage.txt -covermode=atomic -timeout 60m ./...
+- uses: actions/upload-artifact@v4  # keeps the coverage profile (coverage.txt) for 14 days
+```
 
-on:
-  push:
-    branches: [ main, develop ]
-  pull_request:
-    branches: [ main ]
+The workflow writes the profile with `-coverprofile=coverage.txt -covermode=atomic` before it uploads it.
 
-jobs:
-  test-suite:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        go-version: [1.22, 1.23]
-    
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-        
-      - name: Set up Go
-        uses: actions/setup-go@v4
-        with:
-          go-version: ${{ matrix.go-version }}
-          
-      - name: Cache Go modules
-        uses: actions/cache@v3
-        with:
-          path: ~/go/pkg/mod
-          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
-          
-      - name: Install dependencies
-        run: |
-          cd gorev-mcpserver
-          go mod download
-          go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
-          
-      - name: Run linter (Rule 15 compliance)
-        run: |
-          cd gorev-mcpserver
-          golangci-lint run --config ../.golangci.yml
-          
-      - name: Run unit tests
-        run: |
-          cd gorev-mcpserver
-          go test -v -race -coverprofile=coverage.out ./...
-          
-      - name: Check test coverage
-        run: |
-          cd gorev-mcpserver
-          go tool cover -func=coverage.out
-          
-      - name: Run integration tests
-        run: |
-          cd gorev-mcpserver
-          go test -v -tags=integration ./test/integration/...
-          
-      - name: Run performance benchmarks
-        run: |
-          cd gorev-mcpserver
-          go test -bench=. -benchmem ./internal/gorev/
-          
-      - name: Verify no race conditions
-        run: |
-          cd gorev-mcpserver
-          go test -race -count=10 ./internal/gorev/
-          
-      - name: Upload coverage reports
-        uses: codecov/codecov-action@v3
-        with:
-          file: ./gorev-mcpserver/coverage.out
-          flags: unittests
-          name: codecov-umbrella
-          
-      - name: VS Code Extension Tests
-        run: |
-          cd gorev-vscode
-          npm install
-          npm run test
+The extension workflow compiles, lints and runs the suite inside the extension host:
+
+```yaml
+# .github/workflows/vscode-extension.yml
+# working-directory: ./gorev-vscode
+- run: npm ci
+- run: xvfb-run -a npm test
+```
+
+The `npm test` script is `npm run compile && npm run lint && node ./test/runTest.js`; the headless VS Code needs a
+display, which `xvfb-run -a` gives it. The documentation workflow checks the Markdown pages:
+
+```yaml
+# .github/workflows/docs-quality.yml
+- run: npm run lint:md:check
+- run: npm run docs:links
+- run: npm run docs:spelling
+- run: ./scripts/validate-docs.sh --versions --verbose
+- run: ./scripts/validate-docs.sh --verbose
 ```
 
 #### Quality Gates Configuration
 
-```yaml
-# .github/workflows/quality-gates.yml
-name: Quality Gates
+The workflows have no coverage threshold: the server is at 70.7% of its statements and the goal of 80%+ is a rule
+of `CLAUDE.md`, not a failing check in CI. The gates that run are:
 
-on:
-  pull_request:
-    branches: [ main ]
-
-jobs:
-  quality-check:
-    runs-on: ubuntu-latest
-    
-    steps:
-      - uses: actions/checkout@v4
-      
-      - name: Check Test Coverage Requirement
-        run: |
-          cd gorev-mcpserver
-          COVERAGE=$(go test -coverprofile=coverage.out ./... | grep "total:" | awk '{print $3}' | sed 's/%//')
-          echo "Current coverage: ${COVERAGE}%"
-          
-          if (( $(echo "$COVERAGE < 90" | bc -l) )); then
-            echo "❌ Coverage ${COVERAGE}% is below required 90%"
-            exit 1
-          else
-            echo "✅ Coverage ${COVERAGE}% meets requirement"
-          fi
-          
-      - name: Verify Rule 15 Compliance
-        run: |
-          # Check for suppressions
-          if grep -r "//.*@ts-ignore\|//.*eslint-disable\|//.*@SuppressWarnings" gorev-mcpserver/ gorev-vscode/; then
-            echo "❌ Rule 15 violation: Suppressions found"
-            exit 1
-          else
-            echo "✅ No suppressions found"
-          fi
-          
-      - name: Verify DRY Principles
-        run: |
-          # Check for code duplication
-          cd gorev-mcpserver
-          if command -v cpd >/dev/null 2>&1; then
-            cpd --minimum-tokens 50 --files . --language go
-          else
-            echo "⚠️ CPD not available, skipping duplication check"
-          fi
-```
+- `go-test.yml` fails on a lint or test failure and uploads `coverage.txt` as an artifact
+- `vscode-extension.yml` fails when compile, lint or the extension-host suite fails
+- `docs-quality.yml` fails on `npm run lint:md:check`, `npm run docs:spelling`, the version consistency check and
+  the required documentation files; the link job runs with `continue-on-error: true`
+- No workflow runs a duplication check such as `cpd`
 
 ### 📊 Test Reporting and Metrics
 
 #### Coverage Reporting
 
 ```bash
-# Generate comprehensive coverage report
 cd gorev-mcpserver
 
-# Run tests with coverage
-go test -coverprofile=coverage.out ./...
+# Generate coverage.out and coverage.html: go test -v -coverprofile=coverage.out ./...
+make test-coverage
 
-# Generate HTML coverage report  
-go tool cover -html=coverage.out -o coverage.html
+# The same from the repository root
+make server-coverage
 
-# Generate function-level coverage
+# Function-level coverage
 go tool cover -func=coverage.out
-
-# Coverage summary
-echo "=== Coverage Summary ==="
-echo "Overall: $(go tool cover -func=coverage.out | grep "total:" | awk '{print $3}')"
-echo "Core Gorev: $(go tool cover -func=coverage.out | grep "internal/gorev" | tail -1 | awk '{print $3}')"
-echo "MCP Handlers: $(go tool cover -func=coverage.out | grep "internal/mcp" | tail -1 | awk '{print $3}')"
 ```
 
 #### Performance Benchmarking
 
 ```bash
-# Run comprehensive benchmarks
+# Run benchmarks
 cd gorev-mcpserver
 
 # CPU benchmarks
@@ -1007,9 +653,8 @@ go test -bench=. -benchmem -cpuprofile=cpu.prof ./internal/gorev/
 # Memory benchmarks
 go test -bench=. -benchmem -memprofile=mem.prof ./internal/gorev/
 
-# Generate benchmark comparison
-go test -bench=. -count=5 ./internal/gorev/ | tee benchmark.txt
-benchstat benchmark.txt
+# Repeat a benchmark in the MCP package
+go test -bench=. -benchmem ./internal/mcp/
 ```
 
 ---
@@ -1023,208 +668,116 @@ benchstat benchmark.txt
 ```go
 func BenchmarkNLPProcessor_ProcessQuery(b *testing.B) {
     nlp := NewNLPProcessor()
-    queries := []string{
-        "yeni görev oluştur: API entegrasyonu",
-        "show urgent tasks for today",
-        "update task #123 priority to high",
-        "list completed tasks this week",
-        "delete project Alpha tasks",
-    }
-    
+    query := "bugün tamamlanması gereken yüksek öncelik görevleri göster"
+
     b.ResetTimer()
     for i := 0; i < b.N; i++ {
-        query := queries[i%len(queries)]
         _, err := nlp.ProcessQuery(query)
         if err != nil {
-            b.Fatal(err)
+            b.Fatalf("ProcessQuery failed: %v", err)
         }
     }
 }
 
-func BenchmarkNLPProcessor_ConcurrentProcessing(b *testing.B) {
+func BenchmarkNLPProcessor_ParseTimeExpressions(b *testing.B) {
     nlp := NewNLPProcessor()
-    query := "yeni görev oluştur: Test görev"
-    
-    b.SetParallelism(100) // Simulate high concurrency
-    b.RunParallel(func(pb *testing.PB) {
-        for pb.Next() {
-            _, err := nlp.ProcessQuery(query)
-            if err != nil {
-                b.Fatal(err)
-            }
-        }
-    })
+    query := "yarın deadline olan frontend görevleri listele"
+
+    b.ResetTimer()
+    for i := 0; i < b.N; i++ {
+        nlp.parseTimeExpressions(query)
+    }
 }
 ```
 
+`TestNLPProcessor_ConcurrentAccess` runs queries from several goroutines; the race detector of the suite checks it.
+
 #### Database Operation Benchmarks
 
+`internal/gorev/veri_yonetici_test.go` holds `BenchmarkVeriYonetici_GorevKaydet`,
+`BenchmarkVeriYonetici_GorevleriGetir`, `BenchmarkVeriYonetici_ProjeKaydet` and
+`BenchmarkVeriYonetici_GorevGuncelle`; `internal/mcp/benchmark_test.go` holds the handler benchmarks.
+
 ```go
-func BenchmarkTaskOperations(b *testing.B) {
-    db := setupTestDatabase(b)
-    manager := NewTaskManager(db)
-    
-    benchmarks := []struct {
-        name string
-        fn   func(b *testing.B, mgr *TaskManager)
-    }{
-        {
-            name: "CreateTask",
-            fn: func(b *testing.B, mgr *TaskManager) {
-                for i := 0; i < b.N; i++ {
-                    _, err := mgr.CreateTask(fmt.Sprintf("Task %d", i))
-                    if err != nil {
-                        b.Fatal(err)
-                    }
-                }
-            },
-        },
-        {
-            name: "GetTasks",
-            fn: func(b *testing.B, mgr *TaskManager) {
-                // Pre-populate with 1000 tasks
-                for i := 0; i < 1000; i++ {
-                    mgr.CreateTask(fmt.Sprintf("Task %d", i))
-                }
-                
-                b.ResetTimer()
-                for i := 0; i < b.N; i++ {
-                    _, err := mgr.GetTasks()
-                    if err != nil {
-                        b.Fatal(err)
-                    }
-                }
-            },
-        },
-        {
-            name: "UpdateTask",
-            fn: func(b *testing.B, mgr *TaskManager) {
-                // Create test task
-                task, _ := mgr.CreateTask("Test Task")
-                
-                b.ResetTimer()
-                for i := 0; i < b.N; i++ {
-                    err := mgr.UpdateTask(task.ID, map[string]interface{}{
-                        "status": "in_progress",
-                    })
-                    if err != nil {
-                        b.Fatal(err)
-                    }
-                }
-            },
-        },
+func BenchmarkVeriYonetici_GorevKaydet(b *testing.B) {
+    vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+    if err != nil {
+        b.Fatalf("failed to create VeriYonetici: %v", err)
     }
-    
-    for _, bm := range benchmarks {
-        b.Run(bm.name, func(b *testing.B) {
-            bm.fn(b, manager)
-        })
+    b.Cleanup(func() { require.NoError(b, vy.Kapat()) })
+
+    b.ResetTimer()
+    for i := 0; i < b.N; i++ {
+        gorev := &Gorev{
+            ID:        fmt.Sprintf("benchmark-%d", i),
+            Title:     fmt.Sprintf("Benchmark Task %d", i),
+            Status:    "beklemede",
+            Priority:  "orta",
+            CreatedAt: time.Now(),
+            UpdatedAt: time.Now(),
+        }
+        if err := vy.GorevKaydet(context.Background(), gorev); err != nil {
+            b.Fatalf("failed to save task: %v", err)
+        }
     }
 }
 ```
 
 ### 📊 Load Testing
 
-#### Concurrent User Simulation
+#### Database Under Concurrent Load
+
+`internal/gorev/veri_yonetici_test.go` holds the load tests. They open a temporary file database with
+`openFileVeriYonetici(t)`, since `:memory:` gives every pooled connection a database of its own, and skip in
+`-short` mode. `TestVeriYonetici_HighConcurrencyAccess` and `TestVeriYonetici_ConnectionPoolStress` also read the
+database back at the end to check it is not corrupted.
+
+- `TestVeriYonetici_HighConcurrencyAccess` runs 100 goroutines, half writing a task and half listing the tasks;
+  at least 50% have to succeed
+- `TestVeriYonetici_MixedOperationsConcurrency` mixes creates, reads and updates
+- `TestVeriYonetici_ConnectionPoolStress` runs 20 create-and-read goroutines; at least 30% have to succeed
+- `TestVeriYonetici_LongRunningConcurrency` runs 5 workers for 5 seconds and accepts at most 1% errors
+  (at least 5)
 
 ```go
-func TestHighLoadScenario(t *testing.T) {
+func TestVeriYonetici_HighConcurrencyAccess(t *testing.T) {
     if testing.Short() {
-        t.Skip("Skipping load test in short mode")
+        t.Skip("Skipping high concurrency test in short mode")
     }
-    
-    const (
-        numUsers        = 100
-        operationsPerUser = 50
-        testDuration     = 30 * time.Second
-    )
-    
-    manager := NewTaskManager()
-    ctx, cancel := context.WithTimeout(context.Background(), testDuration)
-    defer cancel()
-    
-    var wg sync.WaitGroup
-    results := make(chan TestResult, numUsers)
-    
-    // Simulate concurrent users
-    for userID := 0; userID < numUsers; userID++ {
-        wg.Add(1)
+
+    vy := openFileVeriYonetici(t)
+
+    // 100 goroutines: even IDs write a task, odd IDs list the tasks
+    concurrentOps := 100
+    done := make(chan error, concurrentOps)
+    for i := 0; i < concurrentOps; i++ {
         go func(id int) {
-            defer wg.Done()
-            
-            userResult := TestResult{UserID: id}
-            startTime := time.Now()
-            
-            for op := 0; op < operationsPerUser && ctx.Err() == nil; op++ {
-                // Mix of operations
-                switch op % 4 {
-                case 0: // Create task
-                    _, err := manager.CreateTask(fmt.Sprintf("User%d-Task%d", id, op))
-                    if err != nil {
-                        userResult.Errors++
-                    } else {
-                        userResult.SuccessfulOps++
-                    }
-                case 1: // List tasks
-                    _, err := manager.GetTasks()
-                    if err != nil {
-                        userResult.Errors++
-                    } else {
-                        userResult.SuccessfulOps++
-                    }
-                case 2: // Update task (if exists)
-                    tasks, _ := manager.GetUserTasks(id)
-                    if len(tasks) > 0 {
-                        err := manager.UpdateTask(tasks[0].ID, map[string]interface{}{
-                            "status": "completed",
-                        })
-                        if err != nil {
-                            userResult.Errors++
-                        } else {
-                            userResult.SuccessfulOps++
-                        }
-                    }
-                case 3: // Search tasks
-                    _, err := manager.SearchTasks(fmt.Sprintf("User%d", id))
-                    if err != nil {
-                        userResult.Errors++
-                    } else {
-                        userResult.SuccessfulOps++
-                    }
+            if id%2 == 0 {
+                gorev := &Gorev{
+                    ID:        fmt.Sprintf("high-concurrent-%d", id),
+                    Title:     fmt.Sprintf("High Concurrent Task %d", id),
+                    Status:    "beklemede",
+                    Priority:  "orta",
+                    CreatedAt: time.Now(),
+                    UpdatedAt: time.Now(),
                 }
+                done <- vy.GorevKaydet(context.Background(), gorev)
+            } else {
+                _, err := vy.GorevleriGetir(context.Background(), "", "", "")
+                done <- err
             }
-            
-            userResult.Duration = time.Since(startTime)
-            results <- userResult
-        }(userID)
+        }(i)
     }
-    
-    wg.Wait()
-    close(results)
-    
-    // Analyze results
-    var totalOps, totalErrors int
-    var totalDuration time.Duration
-    
-    for result := range results {
-        totalOps += result.SuccessfulOps
-        totalErrors += result.Errors
-        totalDuration += result.Duration
+
+    var errors int
+    for i := 0; i < concurrentOps; i++ {
+        if err := <-done; err != nil {
+            errors++
+        }
     }
-    
-    avgDuration := totalDuration / time.Duration(numUsers)
-    opsPerSecond := float64(totalOps) / testDuration.Seconds()
-    errorRate := float64(totalErrors) / float64(totalOps+totalErrors) * 100
-    
-    t.Logf("Load Test Results:")
-    t.Logf("  Operations: %d successful, %d errors", totalOps, totalErrors)
-    t.Logf("  Throughput: %.2f ops/second", opsPerSecond)
-    t.Logf("  Error Rate: %.2f%%", errorRate)
-    t.Logf("  Avg Duration per User: %v", avgDuration)
-    
-    // Assert performance requirements
-    assert.Greater(t, opsPerSecond, 100.0, "Throughput should be > 100 ops/sec")
-    assert.Less(t, errorRate, 1.0, "Error rate should be < 1%")
+    if errors > concurrentOps/2 {
+        t.Errorf("Too many high concurrency failures: %d/%d", errors, concurrentOps)
+    }
 }
 ```
 
@@ -1236,93 +789,68 @@ func TestHighLoadScenario(t *testing.T) {
 
 #### 1. **Descriptive Test Names**
 
-```go
-// ✅ GOOD: Descriptive and specific
-func TestNLPProcessor_ShouldReturnHighConfidenceForExplicitTaskCreationQuery(t *testing.T) {
-    // Test implementation...
-}
-
-func TestTaskManager_ShouldThrowValidationErrorWhenTitleIsEmpty(t *testing.T) {
-    // Test implementation...
-}
-
-// ❌ BAD: Vague and generic
-func TestNLP(t *testing.T) {
-    // Test implementation...
-}
-
-func TestValidation(t *testing.T) {
-    // Test implementation...
-}
-```
+Test names say what is exercised, as `TestNLPProcessor_ProcessQuery`, `TestAIContextYonetici_GetContext_ErrorHandling`
+and `TestBatchProcessor_BulkTagOperation` do. Names such as `TestNLP` or `TestValidation` say nothing about the
+case that failed.
 
 #### 2. **Comprehensive Error Testing**
 
 ```go
-// ✅ GOOD: Test both success and failure cases
-func TestTaskCreation(t *testing.T) {
-    manager := NewTaskManager()
-    
-    t.Run("successful creation", func(t *testing.T) {
-        task, err := manager.CreateTask("Valid Task")
-        assert.NoError(t, err)
-        assert.NotEmpty(t, task.ID)
-        assert.Equal(t, "Valid Task", task.Title)
-    })
-    
-    t.Run("empty title should fail", func(t *testing.T) {
-        _, err := manager.CreateTask("")
-        assert.Error(t, err)
-        assert.Contains(t, err.Error(), "title cannot be empty")
-    })
-    
-    t.Run("duplicate title should fail", func(t *testing.T) {
-        _, err := manager.CreateTask("Valid Task") // Already created above
-        assert.Error(t, err)
-        assert.ErrorIs(t, err, ErrDuplicateTitle)
-    })
+func TestAIContextYonetici_GetContext_ErrorHandling(t *testing.T) {
+    vy := NewMockVeriYonetici()
+    acy := YeniAIContextYonetici(vy)
+
+    vy.shouldReturnError = true
+    vy.errorToReturn = errors.New("database connection failed")
+
+    _, err := acy.GetContext(context.Background())
+    if err == nil {
+        t.Error("Expected error but got none")
+    }
+    if err.Error() != "database connection failed" {
+        t.Errorf("Expected 'database connection failed', got %s", err.Error())
+    }
 }
 ```
+
+Table-driven sub-tests cover success and failure cases together, as `TestBatchProcessor_BulkTagOperation` and
+`TestBulkStatusTransition_Basic` do with their `expectedResult` tables.
 
 #### 3. **Resource Management in Tests**
 
 ```go
-// ✅ GOOD: Proper resource cleanup
-func TestDatabaseOperations(t *testing.T) {
-    db, cleanup := setupTestDatabase(t)
-    defer cleanup() // Always cleanup
-    
-    // Additional cleanup verification
-    t.Cleanup(func() {
-        connections := db.Stats().OpenConnections
-        assert.Zero(t, connections, "All connections should be closed")
-    })
-    
-    // Test implementation...
+func TestSetupTestEnvironmentBasic(t *testing.T) {
+    isYonetici, cleanup := testinghelpers.SetupTestEnvironmentBasic(t)
+    defer cleanup()
+
+    if isYonetici == nil {
+        t.Fatal("Expected IsYonetici to be initialized")
+    }
 }
 ```
+
+The cleanup returned by the helpers closes the database and fails the test when `Kapat` fails.
 
 #### 4. **Mock and Stub Usage**
 
 ```go
-// ✅ GOOD: Use mocks for external dependencies
-func TestTaskManager_WithExternalAPI(t *testing.T) {
-    mockClient := &MockAPIClient{}
-    mockClient.On("GetUserInfo", "user123").Return(&UserInfo{
-        ID:   "user123",
-        Name: "Test User",
-    }, nil)
-    
-    manager := NewTaskManager()
-    manager.SetAPIClient(mockClient)
-    
-    task, err := manager.CreateTaskForUser("user123", "Test Task")
-    require.NoError(t, err)
-    assert.Equal(t, "user123", task.AssignedTo)
-    
-    mockClient.AssertExpectations(t)
+func TestNewBatchProcessor(t *testing.T) {
+    vy := NewMockVeriYonetici()
+    bp := NewBatchProcessor(vy)
+
+    if bp == nil {
+        t.Fatal("NewBatchProcessor returned nil")
+    }
+    if bp.veriYonetici == nil {
+        t.Error("veriYonetici not properly set")
+    }
 }
 ```
+
+Server tests stub the data manager with `NewMockVeriYonetici` (`internal/gorev/is_yonetici_test.go`) and stand in for
+the daemon with `httptest.Server` through `testinghelpers.DaemonStandingIn`, `DaemonStandingInAs` and
+`DaemonStandingInWith`. Extension unit tests build the real `ApiClient` over an axios mock adapter with
+`TestHelper.createMockAPIClient()`.
 
 ### 🔧 Test Organization
 
@@ -1330,94 +858,79 @@ func TestTaskManager_WithExternalAPI(t *testing.T) {
 
 ```text
 internal/gorev/
-├── task_manager.go
-├── task_manager_test.go          # Core functionality tests
-├── task_manager_integration_test.go  # Integration tests
-└── task_manager_benchmark_test.go    # Performance tests
+├── nlp_processor.go
+├── nlp_processor_test.go          # Unit tests and benchmarks of the NLP processor
+├── veri_yonetici_test.go          # Data layer tests, concurrency tests and benchmarks
+└── ai_context_yonetici_test.go    # AI context tests
 ```
+
+A test file carries the tests and the benchmarks of its package; there are no separate `*_benchmark_test.go` files.
+Integration tests live in `gorev-mcpserver/test/`.
 
 #### 2. **Test Helper Functions**
 
 ```go
-// helpers_test.go
-func setupTestEnvironment(t *testing.T) (*TestEnvironment, func()) {
-    db := setupTestDatabase(t)
-    server := setupTestServer(t)
-    client := setupTestClient(t)
-    
-    env := &TestEnvironment{
-        Database: db,
-        Server:   server,
-        Client:   client,
-    }
-    
-    cleanup := func() {
-        client.Close()
-        server.Close()
-        db.Close()
-    }
-    
-    return env, cleanup
-}
+// internal/testing/helpers.go
+func SetupTestDatabase(t testing.TB, config *TestDatabaseConfig) (*gorev.VeriYonetici, func())
+func SetupTestEnvironmentBasic(t testing.TB) (*gorev.IsYonetici, func())
+func SetupTestEnvironmentWithConfig(t testing.TB, config *TestDatabaseConfig) (*gorev.IsYonetici, func())
 
-func createTestTask(t *testing.T, manager *TaskManager, title string) *Task {
-    task, err := manager.CreateTask(title)
-    require.NoError(t, err)
-    return task
-}
+// internal/testing/helpers.go: the defaults are a :memory: database, the migrations under
+// internal/veri/migrations, the default templates and i18n initialized
+config := DefaultTestDatabaseConfig()
+
+// internal/testing/tasks.go
+func StoreTask(ctx context.Context, iy *gorev.IsYonetici, baslik, aciklama, oncelik, projeID,
+    sonTarihStr string, etiketIsimleri []string) (*gorev.Gorev, error)
 ```
+
+`:memory:` gives every pooled connection a database of its own: a test that works from several goroutines uses
+`UseTempFile` or `CustomPath`. `UseTempHome`, `Chdir`, `FreePort`, `HoldsTable` and `InTheLanguages` cover the
+other needs of the tests.
 
 ### 📊 Test Data Management
 
 #### 1. **Fixtures and Test Data**
 
 ```go
-// fixtures/tasks.go
-var TestTasks = []*Task{
-    {
-        ID:       "task-001",
-        Title:    "Sample Bug Fix",
-        Priority: "high",
-        Status:   "pending",
-        Tags:     []string{"bug", "urgent"},
-    },
-    {
-        ID:       "task-002", 
-        Title:    "Feature Implementation",
-        Priority: "medium",
-        Status:   "in_progress",
-        Tags:     []string{"feature", "api"},
-    },
-}
-
-func LoadTestTasks() []*Task {
-    // Deep copy to avoid test interference
-    tasks := make([]*Task, len(TestTasks))
-    for i, task := range TestTasks {
-        taskCopy := *task
-        tasks[i] = &taskCopy
-    }
-    return tasks
+// internal/testing/fixtures/sample_data.go
+type SampleTask struct {
+    TemplateAlias string            // bug, feature, debt, research, bug2, spike, performance, security, refactor
+    ProjectIndex  int               // Index into SampleProjects
+    Values        map[string]string // Template field values
+    Status        string            // beklemede, devam_ediyor, tamamlandi, iptal
+    Priority      string            // dusuk, orta, yuksek
+    DueDaysOffset int               // Days from now (negative = overdue)
+    Tags          []string          // Tag names
+    IsParent      bool              // If true, this task will have subtasks
 }
 ```
+
+The package defines `SampleProject`, `SampleTask`, `SampleSubtask`, `SampleDependency` and `SampleTag`, with the
+lists `SampleProjects`, `SampleTasks`, `SampleSubtasks`, `SampleDependencies` and `SampleTags` for the full set,
+and `MinimalSampleProjects` and `MinimalSampleTasks` for the minimal set that `SeederConfig.Minimal` selects.
 
 #### 2. **Database Seeding**
 
 ```go
-func seedTestDatabase(t *testing.T, db *Database) {
-    tasks := fixtures.LoadTestTasks()
-    for _, task := range tasks {
-        err := db.CreateTask(task)
-        require.NoError(t, err, "Failed to seed task: %s", task.Title)
-    }
-    
-    projects := fixtures.LoadTestProjects()
-    for _, project := range projects {
-        err := db.CreateProject(project)
-        require.NoError(t, err, "Failed to seed project: %s", project.Name)
-    }
+// SetupTestEnvironmentWithConfig seeds the database when SeedTestData is true
+config := &testinghelpers.TestDatabaseConfig{
+    UseMemoryDB:     true,
+    MigrationsPath:  constants.TestMigrationsPathMCP,
+    CreateTemplates: true,
+    InitializeI18n:  true,
+    SeedTestData:    true,
+    SeederConfig:    testinghelpers.DefaultSeederConfig(),
 }
+isYonetici, cleanup := testinghelpers.SetupTestEnvironmentWithConfig(t, config)
+defer cleanup()
 ```
+
+`SeedTestData` runs `NewTestDataSeeder(isYonetici, config.SeederConfig)` and `SeedAll()`, which writes the
+projects, tasks, subtasks and dependencies (with the tags of the sample tasks), then sets the first project
+active. `SeederConfig` selects the language, the subtask and dependency sets and the minimal set. The command line
+exposes the same data: `./gorev seed-test-data`, with the flags `--lang`, `--minimal` and `--force`
+(`cmd/gorev/seed.go`).
 
 ---
 
@@ -1442,21 +955,26 @@ Random test failures in CI/CD
 ```go
 // ✅ SOLUTION: Proper test isolation
 func TestTaskOperations(t *testing.T) {
-    // Each test gets its own database
+    // Each subtest gets its own database
     t.Run("create task", func(t *testing.T) {
-        db, cleanup := setupTestDatabase(t)
+        isYonetici, cleanup := testinghelpers.SetupTestEnvironmentBasic(t)
         defer cleanup()
-        
-        manager := NewTaskManager(db)
-        // Test implementation...
+
+        task, err := testinghelpers.StoreTask(context.Background(), isYonetici,
+            "Başlık", "", "orta", "", "", nil)
+        require.NoError(t, err)
+        assert.NotEmpty(t, task.ID)
     })
-    
+
     t.Run("update task", func(t *testing.T) {
-        db, cleanup := setupTestDatabase(t)
+        isYonetici, cleanup := testinghelpers.SetupTestEnvironmentBasic(t)
         defer cleanup()
-        
-        manager := NewTaskManager(db)
-        // Test implementation...
+
+        task, err := testinghelpers.StoreTask(context.Background(), isYonetici,
+            "Başlık", "", "orta", "", "", nil)
+        require.NoError(t, err)
+        require.NoError(t, isYonetici.GorevDurumGuncelle(context.Background(), task.ID,
+            constants.TaskStatusInProgress))
     })
 }
 ```
@@ -1477,41 +995,29 @@ Write at 0x... by goroutine 1:
 **Solutions**:
 
 ```go
-// ✅ SOLUTION: Proper synchronization
-func TestConcurrentOperations(t *testing.T) {
-    manager := NewTaskManager()
-    
-    const numGoroutines = 10
-    var wg sync.WaitGroup
-    
-    // Use channels for synchronization
-    results := make(chan string, numGoroutines)
-    
-    for i := 0; i < numGoroutines; i++ {
-        wg.Add(1)
-        go func(id int) {
-            defer wg.Done()
-            
-            task, err := manager.CreateTask(fmt.Sprintf("Task %d", id))
-            if err != nil {
-                t.Errorf("Failed to create task: %v", err)
-                return
-            }
-            
-            results <- task.ID
-        }(i)
+func TestNLPProcessor_ConcurrentAccess(t *testing.T) {
+    nlp := NewNLPProcessor()
+    queries := []string{
+        "görevleri göster",
+        "yeni görev oluştur",
+        "görev #123 tamamla",
+        "bugün yapmam gereken görevler",
+        "high priority tasks",
     }
-    
-    wg.Wait()
-    close(results)
-    
-    // Verify results
-    taskIDs := make([]string, 0, numGoroutines)
-    for taskID := range results {
-        taskIDs = append(taskIDs, taskID)
+
+    results := make(chan error, len(queries))
+    for _, query := range queries {
+        go func(q string) {
+            _, err := nlp.ProcessQuery(q)
+            results <- err
+        }(query)
     }
-    
-    assert.Len(t, taskIDs, numGoroutines)
+
+    for i := 0; i < len(queries); i++ {
+        if err := <-results; err != nil {
+            t.Errorf("Concurrent query failed: %v", err)
+        }
+    }
 }
 ```
 
@@ -1530,26 +1036,16 @@ Memory usage continuously increasing
 **Solutions**:
 
 ```go
-// ✅ SOLUTION: Comprehensive cleanup
+// ✅ SOLUTION: The cleanup closes the database; t.TempDir removes the file
 func TestWithResourceCleanup(t *testing.T) {
-    // Track resource usage before test
-    initialFDs := getOpenFileDescriptors()
-    initialConnections := getActiveConnections()
-    
-    // Setup test resources with explicit cleanup
-    resources, cleanup := setupResources(t)
-    defer func() {
-        cleanup()
-        
-        // Verify resource cleanup
-        currentFDs := getOpenFileDescriptors()
-        currentConnections := getActiveConnections()
-        
-        assert.Equal(t, initialFDs, currentFDs, "File descriptor leak")
-        assert.Equal(t, initialConnections, currentConnections, "Connection leak")
-    }()
-    
-    // Test implementation using resources...
+    vy, cleanup := testinghelpers.SetupTestDatabase(t, &testinghelpers.TestDatabaseConfig{
+        UseTempFile:    true,
+        MigrationsPath: constants.TestMigrationsPathMCP,
+    })
+    defer cleanup() // Kapat fails the test when the database cannot be closed
+
+    _, err := vy.GorevleriGetir(context.Background(), "", "", "")
+    require.NoError(t, err)
 }
 ```
 
@@ -1570,46 +1066,30 @@ go test -race -count=10 ./...
 go test -v -count=5 ./... 
 
 # Run specific test multiple times
-go test -run TestSpecificFunction -count=20
+go test -run TestNLPProcessor_ProcessQuery -count=20
 ```
 
 **Common Fixes**:
 
-```go
-// ✅ FIX: Add proper timeouts
-func TestAsyncOperation(t *testing.T) {
-    ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-    defer cancel()
-    
-    result := make(chan string, 1)
-    go func() {
-        // Async operation
-        result <- performOperation()
-    }()
-    
-    select {
-    case res := <-result:
-        assert.NotEmpty(t, res)
-    case <-ctx.Done():
-        t.Fatal("Operation timed out")
-    }
-}
+Goroutine tests bound their work with `ConcurrencyTestConfig.Timeout` (`internal/mcp/concurrency_test.go`), and
+load tests skip under `-short` (`internal/gorev/veri_yonetici_test.go`). A test that checks an order uses that
+order on the same database:
 
-// ✅ FIX: Deterministic ordering
+```go
 func TestOrderedOperations(t *testing.T) {
-    manager := NewTaskManager()
-    
-    // Create tasks in specific order
-    task1, _ := manager.CreateTask("Task 1")
-    task2, _ := manager.CreateTask("Task 2") 
-    task3, _ := manager.CreateTask("Task 3")
-    
-    // Wait for all operations to complete
-    time.Sleep(10 * time.Millisecond)
-    
-    // Verify order is maintained
-    tasks, _ := manager.GetTasks()
-    assert.Equal(t, []string{task1.ID, task2.ID, task3.ID}, getTaskIDs(tasks))
+    isYonetici, cleanup := testinghelpers.SetupTestEnvironmentBasic(t)
+    defer cleanup()
+
+    ctx := context.Background()
+    task1, err := testinghelpers.StoreTask(ctx, isYonetici, "Task 1", "", "orta", "", "", nil)
+    require.NoError(t, err)
+    task2, err := testinghelpers.StoreTask(ctx, isYonetici, "Task 2", "", "orta", "", "", nil)
+    require.NoError(t, err)
+
+    tasks, err := isYonetici.GorevListele(ctx, map[string]interface{}{})
+    require.NoError(t, err)
+    assert.Equal(t, task1.ID, testinghelpers.TaskIn(t, tasks, "Task 1").ID)
+    assert.Equal(t, task2.ID, testinghelpers.TaskIn(t, tasks, "Task 2").ID)
 }
 ```
 
@@ -1618,8 +1098,8 @@ func TestOrderedOperations(t *testing.T) {
 #### Slow Test Identification
 
 ```bash
-# Identify slow tests
-go test -v ./... | grep -E "PASS|FAIL" | sort -k2 -nr
+# Each test reports its elapsed time with -v
+go test -v ./...
 
 # Profile test execution
 go test -cpuprofile cpu.prof -memprofile mem.prof ./...
@@ -1631,44 +1111,26 @@ go tool pprof mem.prof
 
 #### Test Optimization
 
-```go
-// ✅ OPTIMIZED: Parallel test execution
-func TestParallelOperations(t *testing.T) {
-    if testing.Short() {
-        t.Skip("Skipping in short mode")
-    }
-    
-    tests := []struct {
-        name string
-        fn   func(t *testing.T)
-    }{
-        {"test1", testFunction1},
-        {"test2", testFunction2},
-        {"test3", testFunction3},
-    }
-    
-    for _, tt := range tests {
-        tt := tt // Capture range variable
-        t.Run(tt.name, func(t *testing.T) {
-            t.Parallel() // Run in parallel
-            tt.fn(t)
-        })
-    }
-}
+Tests that share one database do not call `t.Parallel`: `:memory:` gives every pooled connection its own
+database, so concurrency tests open a temporary file with `openFileVeriYonetici(t)` instead. A suite with an
+expensive setup calls it once and runs its sub-tests under it:
 
-// ✅ OPTIMIZED: Shared setup for related tests
+```go
 func TestSuiteWithSharedSetup(t *testing.T) {
-    // Expensive setup once
-    db, cleanup := setupLargeTestDatabase(t)
+    config := testinghelpers.DefaultTestDatabaseConfig()
+    isYonetici, cleanup := testinghelpers.SetupTestEnvironmentWithConfig(t, config)
     defer cleanup()
-    
-    // Multiple tests using same setup
-    t.Run("test1", func(t *testing.T) {
-        // Use db...
+
+    t.Run("create task", func(t *testing.T) {
+        _, err := testinghelpers.StoreTask(context.Background(), isYonetici,
+            "Task", "", "orta", "", "", nil)
+        require.NoError(t, err)
     })
-    
-    t.Run("test2", func(t *testing.T) {
-        // Use db...
+
+    t.Run("list tasks", func(t *testing.T) {
+        tasks, err := isYonetici.GorevListele(context.Background(), map[string]interface{}{})
+        require.NoError(t, err)
+        assert.Len(t, tasks, 1)
     })
 }
 ```
@@ -1678,17 +1140,19 @@ func TestSuiteWithSharedSetup(t *testing.T) {
 ## 🎯 Conclusion
 
 Gorev v0.14.0's testing strategy represents a **comprehensive approach to software quality assurance**, with significant
-emphasis on **Rule 15 compliance**, **DRY principles**, and **production readiness**. The addition of 8 new critical
-test suites provides:
+emphasis on **Rule 15 compliance**, **DRY principles**, and **production readiness**. The 8 test suites added in
+v0.14.0, together with the shared helpers and the CI workflows, provide:
 
 ### 🏆 Key Achievements
 
-1. **90%+ Test Coverage** - Comprehensive validation across all modules
-2. **Zero Race Conditions** - Thread-safe operations validated through rigorous testing
-3. **Resource Leak Prevention** - Proper cleanup verification in all test scenarios
-4. **Performance Validation** - Benchmarking and load testing ensures optimal performance
-5. **Error Boundary Testing** - Robust error handling validation
-6. **CI/CD Integration** - Automated quality gates and continuous validation
+1. **70.7% Server Statement Coverage** - measured with `make test-coverage`; the goal is 80%+ (`CLAUDE.md`);
+   the extension has no coverage report
+2. **Race Detector in CI** - the server suite runs with `go test -race -p 1 -timeout 60m ./...`, one package at a
+   time
+3. **Resource Cleanup** - the test database helpers close what they open and `t.TempDir` removes the files
+4. **Performance Validation** - benchmarks and load tests exercise the data layer and the MCP tools
+5. **Error Boundary Testing** - caller mistakes are checked as `InvalidInputError` with their message
+6. **CI/CD Integration** - the Go, extension and documentation workflows validate every pull request
 
 ### 🚀 Future Enhancements
 
