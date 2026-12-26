@@ -10,6 +10,7 @@ import (
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
+	testinghelpers "github.com/msenol/gorev/internal/testing"
 	"github.com/stretchr/testify/require"
 )
 
@@ -190,7 +191,7 @@ func parseToolDocument(t *testing.T, path string) map[string]documentedTool {
 
 	sections := map[string][]string{}
 	var name string
-	for _, line := range outsideFences(strings.Split(string(repositoryFile(t, path)), "\n")) {
+	for _, line := range outsideFences(string(repositoryFile(t, path))) {
 		if heading := toolHeading.FindStringSubmatch(line); heading != nil {
 			name = heading[1]
 		}
@@ -207,18 +208,14 @@ func parseToolDocument(t *testing.T, path string) map[string]documentedTool {
 	return tools
 }
 
-// outsideFences drops the lines inside code fences: a document shows the calls and
-// the answers of a tool in fenced blocks, which say nothing about its parameters
-func outsideFences(lines []string) []string {
-	kept := make([]string, 0, len(lines))
-	inFence := false
-	for _, line := range lines {
-		if strings.HasPrefix(line, "```") {
-			inFence = !inFence
-			continue
-		}
-		if !inFence {
-			kept = append(kept, line)
+// outsideFences returns the lines of a document outside its code fences, as the page
+// writes them: a document shows the calls and the answers of a tool in fenced blocks,
+// which say nothing about its parameters
+func outsideFences(document string) []string {
+	var kept []string
+	for _, line := range testinghelpers.Markdown(document) {
+		if !line.Fenced {
+			kept = append(kept, line.Text)
 		}
 	}
 	return kept

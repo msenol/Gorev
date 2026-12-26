@@ -14,6 +14,7 @@ import (
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/daemon"
 	"github.com/msenol/gorev/internal/i18n"
+	testinghelpers "github.com/msenol/gorev/internal/testing"
 	"github.com/stretchr/testify/require"
 )
 
@@ -52,12 +53,9 @@ var (
 	// none of the other identifiers in backticks of the section have
 	toolName = regexp.MustCompile("`([a-z]+(?:_[a-z]+)+)`")
 
-	// readmeVersion matches the banner of a readme, which states the version the
-	// page presents: the capture is the version
-	readmeVersion = regexp.MustCompile(`(?m)\*\*Version:\*\* (v\d+\.\d+\.\d+)`)
 	// npmNewsVersion matches the heading of the news of the npm page which opens
-	// the part of a version: the capture is the version
-	npmNewsVersion = regexp.MustCompile(`(?m)^### (v\d+\.\d+\.\d+)$`)
+	// the part of a version: the capture is the version without its v
+	npmNewsVersion = regexp.MustCompile(`(?m)^### v(\d+\.\d+\.\d+)$`)
 	// npmVariableRow is the pattern of a row of the table of variables of the npm
 	// page which names a variable, given in its place: its default, in backticks,
 	// is the capture
@@ -121,32 +119,29 @@ func TestTheNpmPageNamesTheRegisteredTools(t *testing.T) {
 }
 
 // TestTheHomepagesNameTheNewestVersion pins the version the homepages state to
-// the changelog. npm shows the README of the newest published version only, so a
-// page which presents an older version stays on npm until the next version is:
-// the README of v0.18.0 there said "What's New in v0.16.3"
+// the changelog: every banner of the readmes, and the heading which opens the news
+// of a version on the npm page. npm shows the README of the newest published
+// version only, so a page which presents an older version stays on npm until the
+// next version is: the README of v0.18.0 there said "What's New in v0.16.3"
 func TestTheHomepagesNameTheNewestVersion(t *testing.T) {
-	newest := newestRelease(t)
+	newest := testinghelpers.NewestReleaseNumber(t, repositoryRoot)
 
-	tests := []struct {
-		page    string
-		marker  *regexp.Regexp // what states the version of the page; the capture is the version
-		section string         // the heading of the part of the page which states it; the whole page when empty
-	}{
-		{"README.md", readmeVersion, ""},
-		{"README.tr.md", readmeVersion, ""},
-		{npmPage, npmNewsVersion, npmNewsHeading},
-	}
-	for _, test := range tests {
-		t.Run(test.page, func(t *testing.T) {
-			document := string(repositoryFile(t, test.page))
-			if test.section != "" {
-				document = strings.Join(sectionOf(t, document, test.section), "\n")
+	for _, page := range []string{"README.md", "README.tr.md"} {
+		t.Run(page, func(t *testing.T) {
+			banners := testinghelpers.VersionBanners(string(repositoryFile(t, page)))
+			require.NotEmpty(t, banners, "%s states no version where the test reads", page)
+			for _, banner := range banners {
+				require.Equal(t, newest, banner, "%s presents another version than the newest one", page)
 			}
-			shown := test.marker.FindStringSubmatch(document)
-			require.NotNil(t, shown, "%s states no version where the test reads", test.page)
-			require.Equal(t, newest, shown[1], "%s presents another version than the newest one", test.page)
 		})
 	}
+
+	t.Run(npmPage, func(t *testing.T) {
+		document := strings.Join(sectionOf(t, string(repositoryFile(t, npmPage)), npmNewsHeading), "\n")
+		shown := npmNewsVersion.FindStringSubmatch(document)
+		require.NotNil(t, shown, "%s states no version where the test reads", npmPage)
+		require.Equal(t, newest, shown[1], "%s presents another version than the newest one", npmPage)
+	})
 }
 
 // TestTheNpmPageNamesTheDefaultsOfTheServer pins the rows of the table of
@@ -265,8 +260,7 @@ func TestThePagesNameEveryAliasOfTheBuiltInTemplates(t *testing.T) {
 	slices.Sort(aliases)
 
 	for _, path := range pagesNameAliases {
-		lines := strings.Split(string(repositoryFile(t, path)), "\n")
-		prose := strings.Join(outsideFences(lines), " ")
+		prose := strings.Join(outsideFences(string(repositoryFile(t, path))), " ")
 		for _, list := range listOfWords.FindAllString(prose, -1) {
 			var named, missing []string
 			for _, word := range backticked.FindAllStringSubmatch(list, -1) {

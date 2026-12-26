@@ -13,6 +13,7 @@ import (
 
 	"github.com/msenol/gorev/internal/i18n"
 	"github.com/msenol/gorev/internal/mcp"
+	testinghelpers "github.com/msenol/gorev/internal/testing"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"github.com/stretchr/testify/assert"
@@ -66,11 +67,8 @@ var flagMention = regexp.MustCompile(`(^|\s)--?([a-z][a-z0-9-]*)`)
 // argument matches a word which can be the first argument of a command
 var argument = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
-// inlineCode matches a span in backticks, htmlCode a code element
-var (
-	inlineCode = regexp.MustCompile("`([^`\n]+)`")
-	htmlCode   = regexp.MustCompile(`(?s)<code>(.*?)</code>`)
-)
+// htmlCode matches a code element of a page in HTML
+var htmlCode = regexp.MustCompile(`(?s)<code>(.*?)</code>`)
 
 // command is a command of the binary as the user sees it: the names of its
 // subcommands and of the flags it takes
@@ -81,12 +79,6 @@ type command struct {
 
 // commandsOf are the commands of the binary by their path
 type commandsOf map[string]command
-
-// codeLine is a line of code a page shows, with the number of the line
-type codeLine struct {
-	line int
-	text string
-}
 
 // newCommandsOf walks the commands of the binary as the user sees them. The flags
 // of a command are its own and the ones it inherits
@@ -207,12 +199,12 @@ func TestTheDocumentsNameCommandsTheBinaryHas(t *testing.T) {
 			continue
 		}
 		shown := codeOf(page, document)
-		if !slices.ContainsFunc(shown, func(code codeLine) bool { return commandMention.MatchString(code.text) }) {
+		if !slices.ContainsFunc(shown, func(code testinghelpers.Line) bool { return commandMention.MatchString(code.Text) }) {
 			continue
 		}
 		t.Run(page, func(t *testing.T) {
 			for _, code := range shown {
-				checkCommands(t, fmt.Sprintf("%s:%d", page, code.line), code.text, tree, tools)
+				checkCommands(t, fmt.Sprintf("%s:%d", page, code.Number), code.Text, tree, tools)
 			}
 		})
 	}
@@ -247,32 +239,31 @@ func top(document string) string {
 	return strings.Join(lines[:min(len(lines), 20)], "\n")
 }
 
-// codeOf returns the code a page shows, line by line: the fenced blocks and the
-// spans in backticks of a page in Markdown, the code elements of a page in HTML.
-// The prose is left out: it names the binary without naming a command. A fence
-// may be indented, as the blocks of a list are
-func codeOf(path, document string) []codeLine {
+// codeOf returns the code a page shows, line by line and in the order of the page:
+// the fenced blocks and the spans in backticks of a page in Markdown, the code
+// elements of a page in HTML. The prose is left out: it names the binary without
+// naming a command
+func codeOf(path, document string) []testinghelpers.Line {
 	if strings.HasSuffix(path, ".html") {
-		var found []codeLine
+		var found []testinghelpers.Line
 		for _, span := range htmlCode.FindAllStringSubmatchIndex(document, -1) {
-			found = append(found, codeLine{strings.Count(document[:span[2]], "\n") + 1, document[span[2]:span[3]]})
+			found = append(found, testinghelpers.Line{
+				Number: strings.Count(document[:span[2]], "\n") + 1,
+				Text:   document[span[2]:span[3]],
+			})
 		}
 		return found
 	}
 
-	var found []codeLine
-	inFence := false
-	for n, line := range strings.Split(document, "\n") {
-		switch {
-		case strings.HasPrefix(strings.TrimSpace(line), "```"):
-			inFence = !inFence
-		case inFence:
-			found = append(found, codeLine{n + 1, line})
-		default:
-			for _, span := range inlineCode.FindAllStringSubmatch(line, -1) {
-				found = append(found, codeLine{n + 1, span[1]})
-			}
+	var code []testinghelpers.Line
+	for _, line := range testinghelpers.Markdown(document) {
+		if line.Fenced {
+			code = append(code, line)
+			continue
+		}
+		for _, span := range testinghelpers.CodeSpans(line.Text) {
+			code = append(code, testinghelpers.Line{Number: line.Number, Text: span})
 		}
 	}
-	return found
+	return code
 }
