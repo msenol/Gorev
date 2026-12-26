@@ -1,5 +1,8 @@
 # Template Wizard v0.6.14 - Complete Enhancement Documentation
 
+> **A record of the template wizard made for v0.6.14.** The paths and the commands below are those of that day. The
+> templates are described in the [Template System Guide](../../docs/guides/features/template-system.md).
+>
 > **Version**: 0.6.14
 > **Release Date**: September 19, 2025
 > **Major Enhancement**: Professional Template Wizard Redesign

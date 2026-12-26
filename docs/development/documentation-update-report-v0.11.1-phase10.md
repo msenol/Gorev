@@ -1,5 +1,7 @@
 # Documentation Update Report - v0.11.1 Phase 10
 
+> **A record of a documentation update made for v0.11.1.** The paths and the commands below are those of that day.
+
 **Date**: August 20, 2025  
 **Scope**: VS Code Extension Data Export/Import Integration  
 **Version**: v0.11.1 Phase 10  

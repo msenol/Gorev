@@ -4,6 +4,9 @@ Comprehensive guide to Don't Repeat Yourself (DRY) patterns implemented in Gorev
 
 **Created:** August 16, 2025 | **Last Updated:** August 18, 2025 | **Version:** v0.11.1 Phase 7
 
+> **A historical guide.** The file of its testing patterns, `internal/mcp/test_helpers.go`, is gone. How tests are
+> written today is in the [Test Stratejisi](gelistirme.md#-test-stratejisi) section of the developer guide.
+
 ## Overview
 
 The Gorev project implements industry-leading DRY patterns to eliminate code duplication, improve maintainability, and

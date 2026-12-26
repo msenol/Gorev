@@ -3,6 +3,9 @@
 **Release Date**: October 11, 2025
 **Migration Type**: Breaking Changes - Automatic Database Migration
 
+> **A historical guide.** What changed after v0.17.0 is told by the later sections of the
+> [changelog](../../CHANGELOG.md).
+
 ## 🚨 Overview
 
 Version 0.17.0 is a **major refactoring release** that renames all database columns and API fields from Turkish to
