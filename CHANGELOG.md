@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   what reads each, what runs before the tag, the two workflows and how the four channels are verified after it,
   the pitfalls of v0.18.1, and what is done when something has to change after the tag. The release command of
   the agent points to it, and the checklist of v0.16.3 moves to `docs/releases/`
+- A page which states its version states the newest release, and a page which keeps the version of an older
+  release says so at its top: `CONTRIBUTING.md` states the rule next to the tests which read the pages, and the
+  table of the developer guide names the test which reads the banners
 
 ### Removed
 
@@ -39,6 +42,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   over the installed binary as it came, where Windows PowerShell ends a download the server closed early without
   an error: the binary lands in a file of its own and answers `version` before it replaces the installed one.
   In PowerShell 7 a download which failed left a part of the file in the install directory: none is left now
+- Nine pages which state their version were read against the code and state v0.18.1. The integration examples
+  called `/api/gorevler` with the field `durum` and gave `degerler` to a template: the routes are under
+  `/api/v1` and take `status` and `values`. Half the page of the daemon architecture told of a proxy inside
+  the daemon and of classes which the code does not have, and the ten sequence diagrams were drawn again after
+  the flow of today. The page of the NLP processor gave latencies, a coverage of 95% and a test suite which do
+  not exist; the testing strategy promised a coverage of 90% where the server is at 70.7% and named workflows
+  and tests which are not there. The library of the DRY patterns called its helpers without the language of
+  the request, which each of them takes first. The guide of the Web UI and the README of `gorev-web` told of
+  routes under `/api`, of the templates `test` and `doc`, of a `VITE_API_URL` which nothing reads, of files
+  which are not there and of a build which copies `dist/` by hand, and gave browser versions which nothing in
+  the repository determines. The page of the Markdown linting showed a workflow of its own in place of
+  `docs-quality.yml` and left four rules out of its table
+- Six pages which describe the work of an older release say so at their top, in a note; five of the notes name
+  the page of today. They are the record of the multi-workspace work of v0.16.0, the report of a documentation
+  update made for v0.11.1, the guide of the DRY patterns, the migration guide to v0.17.0, the record of the
+  first phase of the i18n work and the record of the template wizard of v0.6.14. Nothing told a reader that a
+  page is kept as a record
+- `CLAUDE.md`, the testing strategy and the testing guide said that CI runs the race detector for 30 minutes:
+  it runs it for 60. The comment of `TemplateAlias` in the fixtures of the tests names the nine templates which
+  exist, and the snippet of the testing strategy which quotes it follows
+- The README of the website calls its `2.0 (Redesigned)` a release, where its line said a version of Gorev
 
 ### Tests
 
@@ -51,6 +75,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   installs names the latest release, and a failed install leaves the shell and the install directory as they
   were. A VERSION which no release has and a download which the server closes before its end are tried
 - A test runs the version check of the repository on a tree of its own, with a holder changed, emptied or removed
+- `TestTheVersionBannersNameTheNewestVersion` reads every page in Markdown which states a version and fails
+  naming each page which does not state the newest release, the pages of history excepted. The test named
+  sixteen pages on the day it was written
+- `TestThePagesOfHistorySaySoAtTheirTop` reads the pages which the tests leave out as history and fails naming
+  one which does not say so at its top; the test of the commands checked it as it went
+- The tests which read the pages share their readers, in the package `internal/testing`, in place of a copy in
+  each package: one splitter of Markdown serves the tests of the commands, of the banners and of the tools,
+  one reader of the banner serves the tests of the banners and of the homepages, and one runner of
+  `scripts/release-notes.sh` reads the newest release for every package. The tests of the commands no longer
+  walk the instance of VS Code which the tests of the extension download
 
 ## [v0.18.1] - 2026-12-25
 
