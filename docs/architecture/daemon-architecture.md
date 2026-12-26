@@ -1,6 +1,6 @@
 # Daemon Architecture - Gorev MCP Server
 
-**Version:** v0.16.0+ | **Last Updated:** October 6, 2025 | **Status:** Production
+**Version:** v0.18.1 | **Last Updated:** December 26, 2026 | **Status:** Production
 
 ---
 
@@ -22,18 +22,18 @@
 
 ## Overview
 
-Since v0.16.0, Gorev MCP Server operates as a **background daemon process**, providing persistent task management
+Since v0.16.3, Gorev MCP Server can run as a **background daemon process**, providing persistent task management
 infrastructure with multi-client support. This architecture enables multiple AI assistants (Claude, VS Code, Windsurf,
 Cursor) to connect simultaneously while maintaining data consistency and real-time synchronization.
 
 ### Key Benefits
 
-- **Single Instance Management**: One daemon serves all clients, preventing port conflicts
-- **Persistent State**: Daemon survives client disconnections and IDE restarts
-- **Multi-Client Support**: Multiple MCP clients can connect simultaneously
-- **Real-Time Updates**: WebSocket broadcasts keep all clients synchronized
-- **Auto-Start**: VS Code extension automatically manages daemon lifecycle
-- **Resource Efficiency**: Shared database connections and caching across clients
+- **Single Instance Management**: one daemon per home directory (lock file), which prevents port conflicts
+- **Persistent State**: the daemon survives client disconnections and IDE restarts
+- **Multi-Client Support**: multiple MCP clients can connect simultaneously
+- **Real-Time Updates**: WebSocket broadcasts keep subscribed clients synchronized
+- **Auto-Start**: the VS Code extension starts the server it needs when none answers
+- **Resource Efficiency**: one database connection pool and MCP handlers per workspace, shared by clients
 
 ### Design Philosophy
 
@@ -42,7 +42,7 @@ The daemon architecture follows these principles:
 1. **Separation of Concerns**: MCP protocol, REST API, and WebSocket are independent layers
 2. **Graceful Degradation**: Clients can still function if WebSocket fails
 3. **Zero Configuration**: Works out-of-the-box with sensible defaults
-4. **Developer Friendly**: Clear logging, health checks, and debugging endpoints
+4. **Developer Friendly**: Clear logging, health checks, and status endpoints
 
 ---
 
@@ -52,6 +52,11 @@ The daemon architecture follows these principles:
 
 ```mermaid
 graph TB
+    subgraph "Client Side"
+        MCPProxy["cmd/gorev/mcp_proxy.go<br/>stdio to HTTP proxy"]
+        ExtClients["VS Code extension / Web UI<br/>REST API and WebSocket clients"]
+    end
+
     subgraph "Gorev Daemon Process"
         subgraph "Entry Point"
             Main[cmd/gorev/daemon.go<br/>Process Manager]
@@ -59,14 +64,13 @@ graph TB
         end
 
         subgraph "Protocol Layers"
-            MCPProxy[cmd/gorev/mcp_proxy.go<br/>Multi-Client MCP Routing]
             RestAPI[internal/api/server.go<br/>Fiber HTTP Server]
-            WSHub[internal/websocket/hub.go<br/>WebSocket Manager]
+            WSHub[internal/websocket/server.go<br/>WebSocket Hub]
         end
 
         subgraph "Business Logic"
-            Handlers[internal/mcp/handlers.go<br/>24 Unified MCP Tools]
-            Bridge[internal/api/mcp_bridge.go<br/>MCP ↔ REST Bridge]
+            Bridge[internal/api/mcp_bridge.go<br/>MCP to REST Bridge]
+            Handlers[internal/mcp/handlers.go<br/>27 MCP Tools]
             Business[internal/gorev/<br/>Core Business Logic]
         end
 
@@ -77,20 +81,18 @@ graph TB
     end
 
     Main --> Lock
-    Main --> MCPProxy
     Main --> RestAPI
-    Main --> WSHub
-
-    MCPProxy --> Handlers
-    RestAPI --> Handlers
+    RestAPI --> WSHub
+    MCPProxy -->|POST /api/v1/mcp/*| RestAPI
+    ExtClients -->|REST and WS| RestAPI
     RestAPI --> Bridge
+    RestAPI --> Handlers
     Bridge --> Handlers
-
     Handlers --> Business
     Business --> DB
     Business --> FTS
-
-    WSHub -.->|broadcast events| RestAPI
+    Business -.->|change events| WSHub
+    WSHub -.->|broadcast| ExtClients
 
     style Main fill:#ff9,stroke:#333
     style Lock fill:#f9f,stroke:#333
@@ -101,48 +103,46 @@ graph TB
 ### Process Flow Diagram
 
 ```text
-┌─────────────────────────────────────────────────────────────────┐
-│                      Gorev Daemon Process                        │
-│                         (Port 5082)                              │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                   │
-│  ┌────────────────┐  ┌────────────────┐  ┌──────────────────┐  │
-│  │  MCP Proxy     │  │  REST API      │  │  WebSocket       │  │
-│  │  (stdio)       │  │  Server        │  │  Server          │  │
-│  │                │  │  (Fiber)       │  │  (Gorilla WS)    │  │
-│  └────────┬───────┘  └────────┬───────┘  └────────┬─────────┘  │
-│           │                   │                    │             │
-│           └───────────────────┴────────────────────┘             │
-│                              │                                   │
-│                    ┌─────────▼─────────┐                        │
-│                    │  MCP Handler      │                        │
-│                    │  (24 Unified      │                        │
-│                    │   Tools)          │                        │
-│                    └─────────┬─────────┘                        │
-│                              │                                   │
-│                    ┌─────────▼─────────┐                        │
-│                    │  Business Logic   │                        │
-│                    │  (internal/gorev) │                        │
-│                    └─────────┬─────────┘                        │
-│                              │                                   │
-│                    ┌─────────▼─────────┐                        │
-│                    │  SQLite Database  │                        │
-│                    │  (.gorev/gorev.db)│                        │
-│                    └───────────────────┘                        │
-│                                                                   │
-└─────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────┐
+│                         Gorev Daemon Process                           │
+│                     (http://localhost:5082 by default)                 │
+├────────────────────────────────────────────────────────────────────────┤
+│                                                                        │
+│  ┌─────────────────────────────┐      ┌─────────────────────────────┐  │
+│  │ REST API Server (Fiber)     │      │ WebSocket Hub               │  │
+│  │ /api/health, /api/v1/*      │      │ /ws, /api/v1/ws/stats       │  │
+│  │ + MCP bridge /api/v1/mcp/*  │      │ (clients per workspace)     │  │
+│  └──────────────┬──────────────┘      └──────────────▲──────────────┘  │
+│                 │ REST handlers and                  │ change events   │
+│                 │ dispatchMCPTool                     │                 │
+│                 ▼                                     │                 │
+│  ┌─────────────────────────────┐                      │                 │
+│  │ MCP Handlers and            │──────────────────────┘                 │
+│  │ Business Logic (internal/   │                                        │
+│  │ gorev)                      │                                        │
+│  └──────────────┬──────────────┘                                        │
+│                 │                                                       │
+│                 ▼                                                       │
+│  ┌─────────────────────────────┐                                        │
+│  │ SQLite Database             │                                        │
+│  │ (.gorev/gorev.db)           │                                        │
+│  └─────────────────────────────┘                                        │
+│                                                                        │
+└────────────────────────────────────────────────────────────────────────┘
 
 External Clients:
 ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  ┌──────────┐
 │ Claude Code  │  │ VS Code Ext  │  │   Windsurf   │  │  Cursor  │
-│ (MCP/stdio)  │  │ (REST API)   │  │ (MCP/stdio)  │  │(MCP/stdio│
+│ (MCP/stdio)  │  │(REST + WS)   │  │ (MCP/stdio)  │  │(MCP/stdio│
 └──────┬───────┘  └──────┬───────┘  └──────┬───────┘  └────┬─────┘
        │                 │                 │                │
+       │ gorev mcp-proxy │ REST API        │ gorev mcp-proxy│
+       │ (stdio to HTTP) │ and WebSocket   │ (stdio to HTTP)│
        └─────────────────┴─────────────────┴────────────────┘
                                │
                     ┌──────────▼──────────┐
-                    │  Lock File Monitor  │
-                    │ ~/.gorev-daemon/    │
+                    │  Lock File          │
+                    │  ~/.gorev-daemon/   │
                     │      .lock          │
                     └─────────────────────┘
 ```
@@ -153,12 +153,13 @@ External Clients:
 |-----------|------|------|---------|
 | **Daemon Manager** | `cmd/gorev/daemon.go` | - | Process lifecycle management |
 | **Lock File** | `internal/daemon/lockfile.go` | - | Single instance enforcement |
-| **MCP Proxy** | `cmd/gorev/mcp_proxy.go` | stdio | Multi-client MCP protocol routing |
-| **REST API** | `internal/api/server.go` | 5082 | VS Code extension endpoints (23) |
-| **WebSocket** | `internal/websocket/` | 5082/ws | Real-time task update broadcasts |
-| **MCP Handlers** | `internal/mcp/handlers.go` | - | 24 unified MCP tools |
+| **MCP Proxy** | `cmd/gorev/mcp_proxy.go` | stdio | stdio to HTTP bridge per MCP client |
+| **REST API** | `internal/api/server.go` | 5082 | REST API, Web UI and MCP bridge (40 routes) |
+| **WebSocket** | `internal/websocket/` | 5082, path `/ws` | Real-time task update broadcasts |
+| **MCP Bridge** | `internal/api/mcp_bridge.go` | 5082, `/api/v1/mcp/*` | Dispatches tool calls to MCP handlers |
+| **MCP Handlers** | `internal/mcp/handlers.go` | - | 27 MCP tools (registry: `tool_registry.go`) |
 | **Business Logic** | `internal/gorev/` | - | Task management core |
-| **Health Monitor** | `internal/daemon/health.go` | - | Liveness & readiness checks |
+| **Health Monitor** | `internal/daemon/health.go` | - | Health checks for daemon detection and startup wait |
 
 ---
 
@@ -177,32 +178,36 @@ The lock file ensures **single daemon instance** per user and provides **service
 {
   "pid": 12345,
   "port": "5082",
-  "start_time": "2025-10-06T10:30:00Z",
+  "start_time": "2026-12-23T10:30:00Z",
   "daemon_url": "http://localhost:5082",
-  "version": "0.16.3"
+  "version": "v0.18.1"
 }
 ```
 
 ### Lock File Lifecycle
 
 ```go
-// 1. Daemon startup: claim the lock file
-// The claim is exclusive: of two daemons which start at once, only one gets the
-// file. The lock file of a daemon which runs is left as it is
-err := lockfile.Create(os.Getpid(), port, version)
+// 1. Daemon startup: claim the lock file (cmd/gorev/daemon.go)
+// CreateLockFile is exclusive: of two daemons which start at once, only one gets
+// the file. The lock file of a daemon which runs is left as it is
+err := daemon.CreateLockFile(os.Getpid(), port, version)
 if err != nil {
     var running *daemon.RunningError
     if errors.As(err, &running) {
-        return fmt.Errorf("daemon already running (PID: %d)", running.Running.PID)
+        return running
     }
-    return err
+    return fmt.Errorf("%s: %w", i18n.T("error.lockFileCreateFailed"), err)
 }
 
 // 2. Register cleanup on exit
-defer lockfile.Remove()
+defer func() {
+    if err := daemon.RemoveLockFile(); err != nil {
+        log.Printf("Warning: Failed to remove lock file: %v", err)
+    }
+}()
 
-// 3. Start daemon services
-startServices()
+// 3. Create the API server and start its services
+apiServer := newAPIServer(port, nil)
 ```
 
 A lock file counts as the lock of a daemon which runs when the process it names is there and it answers
@@ -221,25 +226,23 @@ which crashed may have been given to another process since.
 
 ### Client Discovery
 
-```typescript
-// VS Code extension discovers daemon via lock file
-async function connectToDaemon(): Promise<string> {
-    const lockPath = path.join(os.homedir(), '.gorev-daemon', '.lock');
-
-    if (fs.existsSync(lockPath)) {
-        const lock = JSON.parse(fs.readFileSync(lockPath, 'utf-8'));
-
-        // Verify daemon is alive
-        const health = await fetch(`${lock.daemon_url}/api/health`);
-        if (health.ok) {
-            return lock.daemon_url;
-        }
-    }
-
-    // No daemon running, start it
-    return startDaemon();
+```go
+// internal/daemon/lockfile.go - a lock file counts as the lock of a daemon which runs
+// when the process it names is there and it answers /api/health, or when it was
+// written less than DaemonStartWait (10 seconds) ago
+func (l *LockFile) IsRunning() bool {
+    return IsProcessRunning(l.PID) && (l.starting() || IsDaemonHealthy(l.DaemonURL))
 }
+
+// internal/daemon/health.go - GetDaemonInfo reads the lock file, removes a stale one
+// (its process is gone) or an unhealthy one, and returns the lock otherwise
+lock, err := daemon.GetDaemonInfo()
 ```
+
+`gorev daemon-status`, `gorev daemon --detach` and `gorev mcp-proxy` discover the daemon this way. The VS Code
+extension does not read the lock file: it checks that the TCP port at `gorev.apiHost`/`gorev.apiPort` accepts a
+connection, then requires `GET /api/v1/health` to answer `status: "ok"`
+(see [VS Code Integration](#vs-code-integration)).
 
 ---
 
@@ -247,61 +250,55 @@ async function connectToDaemon(): Promise<string> {
 
 ### Startup Sequence
 
-1. **Pre-Flight Checks**
-   - Read lock file (if exists)
-   - Verify port availability (5082)
-   - Check workspace database access
+1. **Configuration**
+   - Port: `--port`, default `GOREV_API_PORT`, else 5082 (`constants.DefaultAPIPort`)
+   - Mode: `--mode`, default `GOREV_MODE`, else `local`
+   - Database (centralized mode): `--db-path`, default `GOREV_DB_PATH`, else `/data/gorev.db`
 
 2. **Lock Acquisition**
-   - Create lock file with current PID
-   - Register signal handlers (SIGTERM, SIGINT)
-   - Set up cleanup hooks
+   - `daemon.CreateLockFile(pid, port, version)`: fails with `*daemon.RunningError` naming the URL of a
+     daemon which runs already
+   - Register cleanup with `defer daemon.RemoveLockFile()`
+   - Register signal handlers for SIGINT and SIGTERM
 
 3. **Service Initialization**
-   - Initialize SQLite database pool
-   - Start REST API server (Fiber framework)
-   - Initialize WebSocket hub
-   - Register MCP tool handlers
-   - Start health check endpoints
+   - Build the Fiber API server (`newAPIServer(port, nil)`): recover, logger, CORS, workspace middleware,
+     REST routes, MCP bridge routes, WebSocket routes and the embedded Web UI
+   - Start the WebSocket hub loop (`go wsHub.Run()`)
+   - Start the server (`apiServer.Start()`), which listens on `daemon.APIAddress(port)` (`127.0.0.1` by
+     default, `GOREV_API_HOST` names another address)
 
 4. **Client Acceptance**
-   - Listen for stdio MCP connections
-   - Accept WebSocket connections
-   - Serve REST API requests
+   - Serve REST API and WebSocket requests on the same port
+   - Workspaces and their databases are opened on demand when a client registers a workspace
+     (`POST /api/v1/workspaces/register`)
+   - MCP stdio clients use `gorev mcp-proxy`, a separate process per client (see
+     [Multi-Client MCP Proxy](#multi-client-mcp-proxy))
 
 ### Shutdown Sequence
 
 ```go
-// Graceful shutdown with 30-second timeout
-func Shutdown(ctx context.Context) error {
-    log.Info("Initiating graceful shutdown...")
+// cmd/gorev/daemon.go - after SIGINT/SIGTERM (or a server error)
+ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+defer cancel()
+if err := apiServer.Shutdown(ctx); err != nil {
+    return fmt.Errorf("%s: %w", i18n.T("error.daemonShutdownFailed"), err)
+}
 
-    // 1. Stop accepting new connections
-    apiServer.Shutdown(ctx)
-    wsHub.StopAcceptingConnections()
-
-    // 2. Notify existing clients
-    wsHub.BroadcastShutdown()
-
-    // 3. Wait for in-flight requests (max 30s)
-    timeout := time.After(30 * time.Second)
-    select {
-    case <-allRequestsComplete:
-        log.Info("All requests completed")
-    case <-timeout:
-        log.Warn("Shutdown timeout, forcing exit")
-    }
-
-    // 4. Close database connections
-    db.Close()
-
-    // 5. Remove lock file
-    lockfile.Remove()
-
-    log.Info("Shutdown complete")
-    return nil
+// internal/api/server.go - ShutdownWithContext, then close every workspace: the
+// handlers of its MCP tools and its database. The global handlers of the bridge are
+// closed too when they were created
+func (s *APIServer) Shutdown(ctx context.Context) error {
+    err := s.app.ShutdownWithContext(ctx)
+    err = errors.Join(err, s.workspaceManager.CloseAll())
+    // ...
 }
 ```
+
+The deferred `daemon.RemoveLockFile()` then removes the lock file. There is no shutdown broadcast to WebSocket
+clients; their connections end with the server. `gorev daemon-stop` sends SIGTERM to the process only when
+`lock.ProcessToSignal()` knows it is the daemon, waits up to 30 seconds (`daemonStopWait`), and sends SIGKILL when
+the process is still running.
 
 ### Health Monitoring
 
@@ -310,26 +307,31 @@ func Shutdown(ctx context.Context) error {
 $ curl http://localhost:5082/api/health
 {
   "status": "healthy",
-  "version": "0.16.3",
-  "uptime": "2h15m30s",
-  "pid": 12345
+  "version": "v0.18.1",
+  "pid": 12345,
+  "uptime": 8130.5,
+  "time": 1764930000
 }
 
-# Readiness probe (can daemon serve requests?)
-$ curl http://localhost:5082/api/health/ready
+# Versioned health check used by the VS Code extension
+$ curl http://localhost:5082/api/v1/health
 {
-  "ready": true,
-  "database": "connected",
-  "websocket": "active",
-  "mcp_clients": 3
+  "status": "ok",
+  "pid": 12345,
+  "time": 1764930000
 }
 ```
+
+`uptime` is the number of seconds since the server process started, `time` is the Unix time, and `version` is
+the build version (`dev` when none was set). There is no separate readiness endpoint: a server is healthy when
+`/api/health` answers 200, and the VS Code extension needs `/api/v1/health` to answer `status: "ok"`.
 
 ---
 
 ## Multi-Client MCP Proxy
 
-The MCP proxy allows **multiple MCP clients** (Claude Code, Windsurf, Cursor) to connect simultaneously without port conflicts.
+The MCP proxy lets **multiple MCP clients** (Claude Code, Windsurf, Cursor) connect simultaneously without
+port conflicts.
 
 ### Architecture
 
@@ -339,375 +341,343 @@ The MCP proxy allows **multiple MCP clients** (Claude Code, Windsurf, Cursor) to
 │ (Claude)    │       │ (Windsurf)  │       │ (Cursor)    │
 └──────┬──────┘       └──────┬──────┘       └──────┬──────┘
        │ stdio              │ stdio              │ stdio
-       │                    │                    │
-       └────────────────────┴────────────────────┘
-                            │
-                   ┌────────▼────────┐
-                   │   MCP Proxy     │
-                   │   (Multiplexer) │
-                   └────────┬────────┘
-                            │
-                   ┌────────▼────────┐
-                   │  MCP Handlers   │
-                   │  (24 Tools)     │
-                   └────────┬────────┘
-                            │
-                   ┌────────▼────────┐
-                   │   Database      │
-                   └─────────────────┘
+       ▼                    ▼                    ▼
+┌─────────────┐       ┌─────────────┐       ┌─────────────┐
+│ gorev       │       │ gorev       │       │ gorev       │
+│ mcp-proxy   │       │ mcp-proxy   │       │ mcp-proxy   │
+└──────┬──────┘       └──────┬──────┘       └──────┬──────┘
+       │ POST /api/v1/mcp/<method>              │
+       │ X-Workspace-Id / Path / Name           │
+       └────────────────────┬────────────────────┘
+                            ▼
+                 ┌────────────────────┐
+                 │ Gorev REST API     │
+                 │ /api/v1/mcp/*      │
+                 └─────────┬──────────┘
+                           ▼
+                 ┌────────────────────┐
+                 │ MCP Bridge         │
+                 │ dispatchMCPTool    │
+                 └─────────┬──────────┘
+                           ▼
+                 ┌────────────────────┐
+                 │ MCP Handlers       │
+                 │ (27 MCP Tools)     │
+                 └─────────┬──────────┘
+                           ▼
+                 ┌────────────────────┐
+                 │ Workspace Database │
+                 └────────────────────┘
 ```
 
 ### Connection Management
 
-```go
-type MCPProxy struct {
-    clients   map[string]*Client
-    handlers  map[string]ToolHandler
-    mu        sync.RWMutex
-}
+`gorev mcp-proxy` is a separate process per MCP client (`cmd/gorev/mcp_proxy.go` and `internal/mcp/proxy.go`):
 
-func (p *MCPProxy) HandleConnection(conn io.ReadWriteCloser) {
-    clientID := uuid.New().String()
-    client := &Client{
-        ID:   clientID,
-        Conn: conn,
-    }
-
-    p.mu.Lock()
-    p.clients[clientID] = client
-    p.mu.Unlock()
-
-    log.Infof("Client connected: %s (total: %d)", clientID, len(p.clients))
-
-    // Read JSON-RPC requests
-    decoder := json.NewDecoder(conn)
-    encoder := json.NewEncoder(conn)
-
-    for {
-        var request MCPRequest
-        if err := decoder.Decode(&request); err != nil {
-            break // Client disconnected
-        }
-
-        // Route to appropriate handler
-        response := p.handleRequest(clientID, &request)
-        encoder.Encode(response)
-    }
-
-    // Cleanup on disconnect
-    p.mu.Lock()
-    delete(p.clients, clientID)
-    p.mu.Unlock()
-
-    log.Infof("Client disconnected: %s (remaining: %d)", clientID, len(p.clients))
-}
-```
+1. `getOrStartDaemon()` (`cmd/gorev/process_manager.go`) uses a daemon found through `daemon.GetDaemonInfo()`
+   when it answers within 10 seconds. Without one, it follows `GOREV_MCP_CONNECTION_MODE` (default
+   `auto`, or `local`, `docker`, `remote`): `remote` needs a healthy daemon at `daemon.APIURL(port)`; `local`
+   runs `<GOREV_SERVER_PATH or gorev> daemon --detach --port <port>` and waits 15 seconds; `docker` runs
+   `docker-compose -f <GOREV_DOCKER_COMPOSE_FILE or ./docker-compose.yml> up -d` and waits 30 seconds; `auto`
+   tries remote when `GOREV_API_HOST` names another machine, then Docker when `docker-compose.yml` is there,
+   then local.
+2. `findWorkspaceRoot(cwd)` walks up from the working directory to the nearest `.gorev` directory, or falls
+   back to the home directory.
+3. `POST /api/v1/workspaces/register` with `{"path": ..., "name": ...}` gives the workspace context
+   (`workspace_id`, `workspace.name`, `workspace.path`).
+4. `mcp.NewProxy(daemonURL, workspaceCtx, debug).Serve()` reads JSON-RPC lines from stdin and forwards each
+   request to the daemon. The proxy registers itself with `POST /api/v1/daemon/clients/register`
+   (`client_type: "mcp-proxy"`, TTL 300 seconds) and sends a heartbeat every 60 seconds to
+   `POST /api/v1/daemon/heartbeat`. Its HTTP client has a 30-second timeout.
 
 ### Request Routing
 
 ```go
-func (p *MCPProxy) handleRequest(clientID string, req *MCPRequest) *MCPResponse {
-    // Extract tool name from request
-    toolName := req.Method // e.g., "gorev_listele"
-
-    // Find handler
-    handler, exists := p.handlers[toolName]
-    if !exists {
-        return mcp.NewToolResultError(fmt.Sprintf("Unknown tool: %s", toolName))
-    }
-
-    // Execute with client context
-    ctx := context.WithValue(context.Background(), "client_id", clientID)
-    result := handler.Execute(ctx, req.Params)
-
-    return &MCPResponse{
-        ID:     req.ID,
-        Result: result,
-    }
+// internal/mcp/proxy.go - a request with an id is forwarded; a notification
+// (no id) is skipped
+func (p *Proxy) forwardToDaemon(req JSONRPCRequest) (string, error) {
+    endpoint := p.mapMethodToEndpoint(req.Method) // "/api/v1/mcp/" + method
+    httpReq, err := http.NewRequest("POST", p.daemonURL+endpoint, bytes.NewReader(body))
+    httpReq.Header.Set("X-Workspace-Id", p.workspaceCtx.ID)
+    httpReq.Header.Set("X-Workspace-Path", p.workspaceCtx.Path)
+    httpReq.Header.Set("X-Workspace-Name", p.workspaceCtx.Name)
+    resp, err := p.client.Do(httpReq)
+    return p.convertHTTPToJSONRPC(resp, req.ID)
 }
 ```
+
+On the daemon side, `handleMCPToolCall` (`internal/api/mcp_bridge.go`) takes the method from the path after
+`/api/v1/mcp/` and the workspace from the `X-Workspace-Id` header. `dispatchMCPTool` routes it to an MCP tool
+or to an MCP protocol method (`initialize`, `tools/list`, `notifications/initialized`, `resources/list`,
+`resources/templates/list`, `tools/call`). A workspace which is not registered falls back to the handlers of
+the server itself. The bridge emits WebSocket change events for the tool calls that change data.
 
 ---
 
 ## REST API Server
 
-The REST API (Fiber framework) serves **23 endpoints** primarily for the VS Code extension.
+The REST API (Fiber framework) serves **40 routes** for the VS Code extension, the Web UI and MCP clients.
 
 ### Endpoint Categories
 
 | Category | Count | Examples |
 |----------|-------|----------|
-| Tasks | 7 | GET/POST/PUT/DELETE `/api/gorev` |
-| Projects | 4 | GET/POST `/api/proje` |
-| Templates | 3 | GET `/api/template` |
-| Dependencies | 2 | POST `/api/baglanti` |
-| Search | 2 | POST `/api/search` |
-| Export/Import | 2 | POST `/api/export`, POST `/api/import` |
-| System | 3 | GET `/api/health`, GET `/api/ozet` |
+| Health | 2 | GET `/api/health`, GET `/api/v1/health` |
+| Tasks | 13 | GET/POST `/api/v1/tasks`, GET/PUT/DELETE `/api/v1/tasks/:id`, POST `/api/v1/tasks/from-template`, subtask, hierarchy and dependency routes |
+| Projects | 7 | GET/POST `/api/v1/projects`, GET `/api/v1/projects/:id/tasks`, PUT `/api/v1/projects/:id/activate`, GET/DELETE `/api/v1/active-project` |
+| Templates | 2 | GET `/api/v1/templates`, POST `/api/v1/template/init` |
+| Summary and language | 3 | GET `/api/v1/summary`, GET/POST `/api/v1/language` |
+| Workspaces | 4 | POST `/api/v1/workspaces/register`, GET `/api/v1/workspaces`, GET/DELETE `/api/v1/workspaces/:id` |
+| Daemon clients | 4 | GET `/api/v1/daemon/clients/count`, POST `/api/v1/daemon/clients/register`, POST `/api/v1/daemon/clients/unregister`, POST `/api/v1/daemon/heartbeat` |
+| Export and import | 2 | POST `/api/v1/export`, POST `/api/v1/import` |
+| MCP bridge | 1 | POST `/api/v1/mcp/*` |
+| WebSocket | 2 | GET `/ws`, GET `/api/v1/ws/stats` |
 
 ### Example Endpoints
 
 ```go
-// Fiber route registration
-func RegisterRoutes(app *fiber.App) {
-    api := app.Group("/api")
+// internal/api/server.go - setupRoutes (excerpt); api is the /api/v1 group
+s.app.Get("/api/health", ...) // status, version, pid, uptime, time
+api := s.app.Group("/api/v1")
 
-    // Health checks
-    api.Get("/health", healthHandler)
-    api.Get("/health/ready", readinessHandler)
+// Tasks (POST /tasks answers 501: direct creation is deprecated)
+api.Get("/tasks", s.getTasks)
+api.Post("/tasks", s.createTask)
+api.Get("/tasks/:id", s.getTask)
+api.Put("/tasks/:id", s.updateTask)
+api.Delete("/tasks/:id", s.deleteTask)
+api.Post("/tasks/from-template", s.createTaskFromTemplate)
+api.Get("/tasks/:id/subtasks", s.getSubtasks)
+api.Post("/tasks/:id/subtasks", s.createSubtask)
+api.Put("/tasks/:id/parent", s.changeParent)
+api.Get("/tasks/:id/hierarchy", s.getHierarchy)
+api.Get("/tasks/:id/dependencies", s.getDependencies)
+api.Post("/tasks/:id/dependencies", s.addDependency)
+api.Delete("/tasks/:id/dependencies/:dep_id", s.removeDependency)
 
-    // Task CRUD
-    api.Get("/gorevler", listTasksHandler)
-    api.Post("/gorev", createTaskHandler)
-    api.Get("/gorev/:id", getTaskHandler)
-    api.Put("/gorev/:id", updateTaskHandler)
-    api.Delete("/gorev/:id", deleteTaskHandler)
+// Projects
+api.Get("/projects", s.getProjects)
+api.Post("/projects", s.createProject)
+api.Get("/projects/:id", s.getProject)
+api.Get("/projects/:id/tasks", s.getProjectTasks)
+api.Put("/projects/:id/activate", s.activateProject)
+api.Get("/active-project", s.getActiveProject)
+api.Delete("/active-project", s.removeActiveProject)
 
-    // Projects
-    api.Get("/projeler", listProjectsHandler)
-    api.Post("/proje", createProjectHandler)
-    api.Get("/proje/:id/gorevler", getProjectTasksHandler)
-    api.Post("/proje/:id/aktif", setActiveProjectHandler)
+// Templates, summary, language, workspaces and daemon clients
+api.Get("/templates", s.getTemplates)
+api.Post("/template/init", s.initializeTemplates)
+api.Get("/summary", s.getSummary)
+api.Get("/language", s.getLanguage)
+api.Post("/language", s.setLanguage)
+api.Post("/workspaces/register", s.registerWorkspaceHandler)
+api.Get("/workspaces", s.listWorkspacesHandler)
+api.Get("/workspaces/:id", s.getWorkspaceHandler)
+api.Delete("/workspaces/:id", s.unregisterWorkspaceHandler)
+api.Get("/daemon/clients/count", s.getActiveClientCountHandler)
+api.Post("/daemon/clients/register", s.registerClientHandler)
+api.Post("/daemon/clients/unregister", s.unregisterClientHandler)
+api.Post("/daemon/heartbeat", s.heartbeatHandler)
 
-    // Advanced features
-    api.Post("/search", advancedSearchHandler)
-    api.Post("/export", exportTasksHandler)
-    api.Post("/import", importTasksHandler)
+// Export, import and MCP bridge
+api.Post("/export", s.exportData)
+api.Post("/import", s.importData)
+api.Post("/mcp/*", s.handleMCPToolCall)
 
-    // WebSocket upgrade
-    api.Get("/ws", websocket.New(wsHandler))
-}
+// internal/api/mcp_bridge.go - registerWebSocketRoutes
+s.app.Get("/ws", ws.WebSocketUpgradeMiddleware(), ws.HandleWebSocket(s.wsHub))
+s.app.Get("/api/v1/ws/stats", ...) // total_clients, timestamp
 ```
 
 ### Embedded Web UI
 
-Since v0.16.2, a **React + TypeScript UI** is embedded in the binary and served at `http://localhost:5082`.
+The React + TypeScript UI of `gorev-web` is embedded in the binary (`//go:embed web/dist` in
+`cmd/gorev/web_embed.go`) and served at the root, `http://localhost:5082`.
 
 ```go
-// Serve embedded web UI (built with Vite)
-app.Static("/", "./embedded-web", fiber.Static{
-    Index: "index.html",
-    // SPA fallback - all routes serve index.html
-    Next: func(c *fiber.Ctx) bool {
-        return strings.HasPrefix(c.Path(), "/api")
-    },
-})
+// internal/api/static.go - called by newAPIServer in cmd/gorev/main.go after the API routes
+func ServeStaticFiles(app *fiber.App, webDistFS embed.FS) error {
+    distFS, err := fs.Sub(webDistFS, "web/dist")
+    if err != nil {
+        return err
+    }
+    app.Use("/", filesystem.New(filesystem.Config{
+        Root:   http.FS(distFS),
+        Browse: false,
+        Index:  "index.html",
+    }))
+    return nil
+}
 ```
 
 **UI Features:**
 
-- Task list with tree view
-- Task creation and editing
-- Project management
-- Real-time updates (via WebSocket)
-- Responsive design (mobile-friendly)
+- Task list with nested subtasks and dependency indicators
+- Task creation through templates and task editing
+- Project selection and project statistics
+- Search and filter toolbar, language switcher (Turkish/English)
+- REST API requests through TanStack Query (`@tanstack/react-query`); no WebSocket client
+- Responsive layout with Tailwind CSS
 
 ---
 
 ## WebSocket Real-Time Updates
 
-WebSocket broadcasts keep all clients **synchronized in real-time** when tasks are created, updated, or deleted.
+WebSocket broadcasts keep subscribed clients **synchronized in real-time** when tasks, projects or templates
+change. The endpoint is `GET /ws` on the same port as the REST API. A client sends `workspace_id` as a query
+parameter or in the `X-Workspace-Id` header; a connection without a workspace is closed. The server sends a
+`workspace_sync` event with `action: "connected"` as welcome message. A client ping
+`{"type": "ping", "timestamp": ...}` is answered with `{"type": "pong", "timestamp": ...}`.
 
 ### Hub Architecture
 
 ```go
-type WebSocketHub struct {
-    clients    map[*Client]bool
-    broadcast  chan *TaskUpdate
+// internal/websocket/server.go
+type Hub struct {
+    clients    map[string]map[*Client]bool // workspace ID -> clients
+    broadcast  chan *ChangeEvent
     register   chan *Client
     unregister chan *Client
     mu         sync.RWMutex
 }
 
-func (h *WebSocketHub) Run() {
-    for {
-        select {
-        case client := <-h.register:
-            h.mu.Lock()
-            h.clients[client] = true
-            h.mu.Unlock()
-            log.Infof("WebSocket client registered (total: %d)", len(h.clients))
-
-        case client := <-h.unregister:
-            h.mu.Lock()
-            if _, ok := h.clients[client]; ok {
-                delete(h.clients, client)
-                close(client.send)
-            }
-            h.mu.Unlock()
-            log.Infof("WebSocket client unregistered (remaining: %d)", len(h.clients))
-
-        case update := <-h.broadcast:
-            // Send to all connected clients
-            h.mu.RLock()
-            for client := range h.clients {
-                select {
-                case client.send <- update:
-                    // Successfully sent
-                default:
-                    // Client blocked, close connection
-                    close(client.send)
-                    delete(h.clients, client)
-                }
-            }
-            h.mu.RUnlock()
-        }
+func NewHub() *Hub {
+    return &Hub{
+        clients:    make(map[string]map[*Client]bool),
+        broadcast:  make(chan *ChangeEvent, 256),
+        register:   make(chan *Client),
+        unregister: make(chan *Client),
     }
 }
 ```
 
+`go wsHub.Run()` in `internal/api/server.go` handles register, unregister and broadcast. A broadcast goes only
+to the clients of the event's workspace, each through a `Send` channel of 256 events; a client whose buffer is
+full is disconnected and removed. Every registered workspace gets a `HubEventEmitter` (`emitter.go`); database
+changes and the MCP bridge emit through it.
+
 ### Event Types
 
 ```go
-type TaskUpdate struct {
-    Type      string      `json:"type"`       // "created", "updated", "deleted"
-    TaskID    string      `json:"task_id"`
-    ProjectID string      `json:"project_id"`
-    Timestamp time.Time   `json:"timestamp"`
-    Data      interface{} `json:"data"`
-}
+// internal/websocket/server.go
+const (
+    EventTaskCreated     EventType = "task_created"
+    EventTaskUpdated     EventType = "task_updated"
+    EventTaskDeleted     EventType = "task_deleted"
+    EventProjectCreated  EventType = "project_created"
+    EventProjectUpdated  EventType = "project_updated"
+    EventProjectDeleted  EventType = "project_deleted"
+    EventTemplateChanged EventType = "template_changed"
+    EventWorkspaceSync   EventType = "workspace_sync"
+)
 
-// Example: Broadcast task creation
-func NotifyTaskCreated(task *Task) {
-    wsHub.Broadcast(&TaskUpdate{
-        Type:      "created",
-        TaskID:    task.ID,
-        ProjectID: task.ProjectID,
-        Timestamp: time.Now(),
-        Data:      task,
-    })
+type ChangeEvent struct {
+    Type        EventType              `json:"type"`
+    WorkspaceID string                 `json:"workspace_id"`
+    EntityID    string                 `json:"entity_id,omitempty"`
+    EntityType  string                 `json:"entity_type,omitempty"`
+    Action      string                 `json:"action,omitempty"`
+    Data        map[string]interface{} `json:"data,omitempty"`
+    Timestamp   int64                  `json:"timestamp"`
 }
 ```
+
+`HubEventEmitter` has a method per event (`EmitTaskCreated`, `EmitTaskUpdated`, `EmitTaskDeleted`,
+`EmitProjectCreated`, `EmitProjectUpdated`, `EmitProjectDeleted`, `EmitTemplateChanged`, `EmitWorkspaceSync`);
+`Timestamp` is Unix time in seconds. `NoOpEventEmitter` is the fallback when no hub is set.
 
 ### Client-Side Integration
 
-```javascript
-// React component subscribing to updates
-useEffect(() => {
-    const ws = new WebSocket('ws://localhost:5082/ws');
-
-    ws.onmessage = (event) => {
-        const update = JSON.parse(event.data);
-
-        switch (update.type) {
-            case 'created':
-                addTaskToList(update.data);
-                showNotification(`Task created: ${update.data.baslik}`);
-                break;
-            case 'updated':
-                updateTaskInList(update.task_id, update.data);
-                break;
-            case 'deleted':
-                removeTaskFromList(update.task_id);
-                break;
-        }
-    };
-
-    return () => ws.close();
-}, []);
+```typescript
+// gorev-vscode/src/managers/websocketClient.ts
+// ws://<daemon host>:<port>/ws?workspace_id=<workspace id>
+// reconnect 5 seconds after close, ping every 30 seconds
+// task_created, task_updated, task_deleted -> refresh tasks
+// project_created, project_updated, project_deleted -> refresh projects
+// template_changed -> refresh templates; workspace_sync -> refresh all
 ```
+
+The VS Code extension subscribes with the workspace ID it registered; events trigger a refresh through
+`RefreshManager`. The extension also watches `.gorev/gorev.db` with `DatabaseFileWatcher` (500 ms debounce).
+The Web UI has no WebSocket client; it reads the REST API through TanStack Query.
 
 ---
 
 ## VS Code Integration
 
-The VS Code extension (gorev-vscode) **automatically manages** the daemon lifecycle.
+The VS Code extension (gorev-vscode) manages the server it connects to through `UnifiedServerManager`
+(`gorev-vscode/src/managers/unifiedServerManager.ts`). It does not read the lock file: it checks the configured
+port and `/api/v1/health`.
 
 ### Auto-Start Flow
 
 ```typescript
-// Extension activation
-export async function activate(context: vscode.ExtensionContext) {
-    const daemonManager = new DaemonManager();
-
-    // 1. Check if daemon is running
-    const isRunning = await daemonManager.isAlive();
-
-    if (!isRunning) {
-        // 2. Start daemon in background
-        await daemonManager.start();
-
-        // 3. Wait for health check to pass
-        await daemonManager.waitForReady(timeout = 10000); // 10s timeout
-    }
-
-    // 4. Connect to REST API
-    const apiClient = new GorevAPIClient(daemonManager.getURL());
-
-    // 5. Register tree data providers
-    const taskProvider = new EnhancedGorevTreeProvider(apiClient);
-    vscode.window.registerTreeDataProvider('gorevTreeView', taskProvider);
-
-    // 6. Subscribe to WebSocket updates
-    const wsClient = new WebSocketClient(daemonManager.getURL());
-    wsClient.on('task-updated', () => taskProvider.refresh());
-}
+// gorev-vscode/src/extension.ts and managers/unifiedServerManager.ts (simplified)
+const serverManager = new UnifiedServerManager(apiHost, apiPort); // from gorev.serverUrl or apiHost/apiPort
+await serverManager.initialize();
+// 1. isServerRunning(): TCP connect to apiHost:apiPort (1 s timeout), then GET
+//    /api/v1/health; apiClient.connect() requires status "ok"
+// 2. if not running: startServer() by gorev.connectionMode (auto, local, docker, remote)
+// 3. waitForServerReady(): poll every 1 s, up to 60 s
+// 4. apiClient.connect() and registerWorkspace(): POST /api/v1/workspaces/register
+// 5. health check every 30 s (apiClient.connect() when disconnected)
+const workspaceContext = serverManager.getWorkspaceContext();
+new WebSocketClient(`http://${apiHost}:${apiPort}`, workspaceContext.workspaceId, outputChannel).connect();
 ```
 
-### Daemon Lifecycle Management
+`apiHost` and `apiPort` come from `gorev.serverUrl` when it is set, otherwise from `gorev.apiHost` (default
+`localhost`) and `gorev.apiPort` (default 5082). `registerWorkspace` sends `path`, `name` and the saved
+`gorev.workspaceId` (when there is one); it stores the returned workspace ID in the workspace settings
+(`.vscode/settings.json`) and sets the `X-Workspace-Id`, `X-Workspace-Path` and `X-Workspace-Name` headers on
+the API client.
+
+### Connection Modes
+
+| Mode | Behavior |
+|------|----------|
+| `auto` (default) | Starts `npx @mehmetsenol/gorev-mcp-server serve --debug` (`npx.cmd` on Windows) |
+| `local` | Starts `gorev.serverPath` (when the file exists) or `gorev` from PATH with `serve --debug` |
+| `docker` | Runs `docker-compose -f <gorev.serverPath or ./docker-compose.yml> up -d` in a shell |
+| `remote` | Starts nothing; expects a server already running and warns that it must be started manually |
+
+The spawned process gets `GOREV_DB_PATH` set to `<workspace folder>/.gorev/gorev.db` (or
+`~/.gorev/gorev.db` without a workspace folder), and the extension creates the `.gorev` directory first. The
+extension starts `serve`, not `daemon --detach`: when a daemon already answers on the configured port it is used
+as it is, without a child process.
+
+### Server Lifecycle Management
 
 ```typescript
-class DaemonManager {
-    async isAlive(): Promise<boolean> {
-        const lockPath = this.getLockFilePath();
-
-        if (!fs.existsSync(lockPath)) {
-            return false;
-        }
-
-        const lock = JSON.parse(fs.readFileSync(lockPath, 'utf-8'));
-
-        // Check if process is running
-        if (!this.isProcessAlive(lock.pid)) {
-            fs.unlinkSync(lockPath); // Clean up stale lock
-            return false;
-        }
-
-        // Verify health endpoint
-        try {
-            const response = await fetch(`${lock.daemon_url}/api/health`);
-            return response.ok;
-        } catch {
-            return false;
-        }
-    }
-
-    async start(): Promise<void> {
-        // Start daemon as detached background process
-        const child = spawn('gorev', ['daemon', '--detach'], {
-            detached: true,
-            stdio: 'ignore',
-        });
-
-        child.unref(); // Don't keep parent process alive
-
-        // Wait for lock file to be created
-        await this.waitForLockFile(timeout = 5000);
-    }
-
-    async stop(): Promise<void> {
-        const lock = await this.readLockFile();
-
-        // Send SIGTERM for graceful shutdown
-        process.kill(lock.pid, 'SIGTERM');
-
-        // Wait for lock file to be removed
-        await this.waitForShutdown(timeout = 30000);
-    }
-}
+// managers/unifiedServerManager.ts - dispose() on deactivate
+// 1. clear the 30 s health check, disconnect the API client
+// 2. if this extension spawned the process, ask GET /api/v1/daemon/clients/count
+// 3. count > 1: leave the process running (other clients are registered)
+//    otherwise: SIGTERM, then SIGKILL after 5 seconds
 ```
+
+The count comes from `ClientTracker` (`internal/daemon/client_tracker.go`), which holds the clients registered
+through `POST /api/v1/daemon/clients/register` (the MCP proxy registers with a 300-second TTL and a heartbeat
+every 60 seconds). The extension does not register itself, and a server it did not spawn is never stopped.
 
 ### Extension Settings
 
 ```json
 {
-    "gorev.daemon.autoStart": true,
-    "gorev.daemon.port": 5082,
-    "gorev.daemon.shutdownOnDeactivate": false,
-    "gorev.websocket.enabled": true,
-    "gorev.websocket.reconnectDelay": 5000
+    "gorev.apiHost": "localhost",
+    "gorev.apiPort": 5082,
+    "gorev.connectionMode": "auto",
+    "gorev.serverPath": "",
+    "gorev.dockerComposeFile": "./docker-compose.yml",
+    "gorev.serverUrl": "",
+    "gorev.workspaceId": ""
 }
 ```
+
+`gorev.connectionMode` is one of `auto`, `local`, `docker` and `remote`. `gorev.workspaceId` is written by the
+extension to the workspace settings after the first registration. `gorev.dockerComposeFile` is contributed with
+default `./docker-compose.yml`; the current manager reads `gorev.serverPath` first for the compose file. There
+are no `gorev.daemon.*` or `gorev.websocket.*` settings: the reconnect delay (5 s) and ping interval (30 s) are
+fixed in `websocketClient.ts`.
 
 ---
 
@@ -715,32 +685,38 @@ class DaemonManager {
 
 ### Workspace Isolation
 
-Each workspace (folder) gets a **unique database** identified by SHA256 hash of the path:
+In the default `local` mode each workspace (folder) gets its **own database** under it; its workspace ID is
+the first 8 bytes (16 hex characters) of the SHA256 hash of its absolute path:
 
 ```go
-func GetWorkspaceID(path string) string {
-    hash := sha256.Sum256([]byte(filepath.Clean(path)))
-    return hex.EncodeToString(hash[:])[:16] // First 16 chars
+// internal/api/workspace_manager.go
+func generateWorkspaceID(path string) string {
+    hash := sha256.Sum256([]byte(path))
+    return fmt.Sprintf("%x", hash[:8]) // first 8 bytes: 16 hex characters
 }
 
-func GetDatabasePath(workspacePath string) string {
-    workspaceID := GetWorkspaceID(workspacePath)
-    return filepath.Join(workspacePath, ".gorev", fmt.Sprintf("gorev-%s.db", workspaceID))
-}
+// RegisterWorkspace (local mode): path is made absolute with filepath.Abs first
+dbPath := filepath.Join(absPath, ".gorev", "gorev.db")
 ```
+
+In `centralized` mode (`--mode centralized` or `GOREV_MODE=centralized`) all workspaces share the database at
+`--db-path` / `GOREV_DB_PATH` (default `/data/gorev.db`), and rows are filtered by the `workspace_id` column.
+A workspace there is registered by `workspace_id` or `name` without a local path.
 
 **Benefits:**
 
-- No cross-workspace data leakage
+- No cross-workspace data leakage (one database per workspace, or `workspace_id` filtering)
 - Multiple projects can run simultaneously
-- Workspace portability (database moves with folder)
+- Workspace portability (the database moves with the folder in local mode)
 
 ### Network Security
 
 - **Loopback by default:** the daemon binds to `127.0.0.1` on its port, not to `0.0.0.0`; `GOREV_API_HOST`
   names another address to listen on (`0.0.0.0`: every interface)
-- **No Authentication:** Assumes single-user environment (not exposed to network)
-- **CORS:** Disabled (localhost only)
+- **No Authentication:** the API has no login; it assumes a single-user environment (not exposed to network)
+- **CORS:** enabled for `http://localhost:5000` to `http://localhost:5003` only, with methods
+  `GET,POST,PUT,DELETE,OPTIONS`, the headers `Origin,Content-Type,Accept,X-Workspace-Id,X-Workspace-Path`
+  and `X-Workspace-Name`, and credentials disabled
 
 **Production Deployment Warning:**
 > ⚠️ Do NOT expose port 5082 to the internet. This daemon is designed for local development only.
@@ -748,21 +724,19 @@ func GetDatabasePath(workspacePath string) string {
 ### File Permissions
 
 ```go
-// Lock file permissions: 0600 (owner read/write only)
-func WriteLockFile(lock *LockFile) error {
-    data, _ := json.MarshalIndent(lock, "", "  ")
-    return os.WriteFile(lockPath, data, 0600)
-}
+// internal/daemon/lockfile.go - the lock file is written whole, mode 0644
+err := atomicfile.CreateExclusive(lockPath, data, 0644)
 
-// Database permissions: 0644 (owner read/write, others read)
-func CreateDatabase(path string) error {
-    db, err := sql.Open("sqlite3", path)
-    if err != nil {
-        return err
-    }
-    return os.Chmod(path, 0644)
-}
+// internal/daemon/lockfile.go - ~/.gorev-daemon directory, mode 0755
+os.MkdirAll(filepath.Dir(GetLockFilePath()), 0755)
+
+// internal/api/workspace_manager.go - .gorev directory, mode 0755
+os.MkdirAll(gorevDir, 0755)
 ```
+
+The lock file is created through `atomicfile.CreateExclusive` (a staged temporary file and a hard link, or a
+direct create where hard links are not available), with mode `0644`. The database file is created by SQLite
+with the process umask; the code sets no mode on it.
 
 ---
 
@@ -771,74 +745,25 @@ func CreateDatabase(path string) error {
 ### Connection Pooling
 
 ```go
-// SQLite connection pool configuration
-func InitDatabase(path string) (*sql.DB, error) {
-    db, err := sql.Open("sqlite3", path)
-    if err != nil {
-        return nil, err
-    }
+// internal/gorev/veri_yonetici.go (excerpt); each Exec error is returned wrapped
+const maxOpenConns = 5
 
-    // Connection pool settings
-    db.SetMaxOpenConns(25)         // Max concurrent connections
-    db.SetMaxIdleConns(5)          // Keep 5 idle connections
-    db.SetConnMaxLifetime(1 * time.Hour) // Recycle connections hourly
-
-    // Enable WAL mode for concurrent reads
-    db.Exec("PRAGMA journal_mode=WAL")
-    db.Exec("PRAGMA synchronous=NORMAL")
-
-    return db, nil
-}
+db.Exec("PRAGMA journal_mode=WAL")
+db.Exec("PRAGMA busy_timeout=10000")
+db.SetMaxOpenConns(maxOpenConns) // 5
+db.SetMaxIdleConns(2)
+db.SetConnMaxLifetime(time.Hour)
 ```
 
-### Caching Strategy
+SQLite runs in WAL mode with a 10-second busy timeout and a pool of at most 5 open connections (2 idle, one
+hour lifetime). A busy operation is retried by `retryOnBusy` with exponential backoff.
 
-```go
-// In-memory cache for frequently accessed data
-type Cache struct {
-    projects map[string]*Project
-    tasks    map[string]*Task
-    mu       sync.RWMutex
-    ttl      time.Duration
-}
+### Workspace Contexts
 
-func (c *Cache) Get(key string) (*Task, bool) {
-    c.mu.RLock()
-    defer c.mu.RUnlock()
-
-    task, exists := c.tasks[key]
-    if !exists {
-        return nil, false
-    }
-
-    // Check if expired
-    if time.Since(task.CachedAt) > c.ttl {
-        return nil, false
-    }
-
-    return task, true
-}
-
-func (c *Cache) Invalidate(key string) {
-    c.mu.Lock()
-    defer c.mu.Unlock()
-    delete(c.tasks, key)
-}
-```
-
-### Benchmarks (v0.16.3)
-
-| Operation | Latency | Throughput |
-|-----------|---------|------------|
-| Health check | 0.5ms | 2000 req/s |
-| List tasks (50) | 5-15ms | 200 req/s |
-| Create task | 3-8ms | 300 req/s |
-| Update task | 2-6ms | 400 req/s |
-| Advanced search | 6-67ms | 150 req/s |
-| Bulk update (10) | 11-33ms | 100 req/s |
-| WebSocket broadcast | 1-2ms | N/A |
-
-**Test Environment:** Intel i5-10400F, 16GB RAM, NVMe SSD, Ubuntu 22.04
+`WorkspaceManager` keeps one `WorkspaceContext` per registered workspace: its `VeriYonetici` (the pool above),
+its `IsYonetici`, one `mcp.Handlers` (which holds the file watcher and AI context), its event emitter, the
+cached task count and the last access time. `CloseAll()` closes the handlers and then the database of every
+workspace at shutdown.
 
 ---
 
@@ -860,7 +785,8 @@ gorev daemon-status
 gorev daemon --detach
 ```
 
-`gorev daemon-status` answers `NOT RUNNING` with `Reason: stale lock file found (PID … not running)`.
+`gorev daemon-status` prints `❌ Daemon Status: NOT RUNNING`, then an indented line
+`Reason: stale lock file found (PID 123 not running)`, and it removes the stale lock file itself.
 
 #### 2. Port 5082 already in use
 
@@ -937,8 +863,9 @@ A daemon runs already
 Use 'curl http://localhost:5082/api/health' to check status
 ```
 
-`gorev daemon` in the foreground ends with the same message as its error. To start the daemon with other arguments,
-stop the one that runs first: `gorev daemon-stop`, then `gorev daemon --detach`.
+`gorev daemon` in the foreground prints `Error: a daemon runs already (URL: http://localhost:5082)` and exits with
+status 1. To start the daemon with other arguments, stop the one that runs first: `gorev daemon-stop`, then
+`gorev daemon --detach`.
 
 ### Debug Logging
 
@@ -958,25 +885,27 @@ No variable selects what is logged.
 ### Health Check Diagnostics
 
 ```bash
-# Full diagnostic report
+# Full health report
 curl http://localhost:5082/api/health | jq
 
-# Check individual components
-curl http://localhost:5082/api/health/ready | jq
-curl http://localhost:5082/api/health/db | jq
-curl http://localhost:5082/api/health/ws | jq
+# Versioned health status (status "ok")
+curl http://localhost:5082/api/v1/health | jq
+
+# WebSocket client count
+curl http://localhost:5082/api/v1/ws/stats | jq
 ```
+
+`/api/v1/ws/stats` answers `{"total_clients": <count>, "timestamp": <unix time>}`.
 
 ---
 
 ## References
 
-- [Main README - Daemon Architecture Section](../../README.md#-daemon-architecture-v0160)
+- [Main README - Daemon Architecture Section](../../README.md#-daemon-architecture)
 - [v0.16.3 in the changelog](../../CHANGELOG.md#0163---2025-10-07)
 - [MCP Tools Reference](../api/MCP_TOOLS_REFERENCE.md)
 - [VS Code Extension README](../../gorev-vscode/README.md)
-- WebSocket Protocol Spec *(planned)*
 
 ---
 
-**Document Version:** 1.0 | **Last Updated:** October 6, 2025 | **Maintained By:** Mehmet Şenol
+**Document Version:** 1.1 | **Last Updated:** December 26, 2026 | **Maintained By:** Mehmet Şenol
