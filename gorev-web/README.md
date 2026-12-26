@@ -2,13 +2,13 @@
 
 Modern React + TypeScript web interface for Gorev task management system.
 
-**Version:** 0.16.3 | **License:** MIT
+**Version:** v0.18.1 | **License:** MIT
 
 ## 📋 Overview
 
-Gorev Web UI is a browser-based interface that provides full access to your Gorev task management system. It offers an
-intuitive, modern interface for managing tasks, projects, templates, and dependencies without requiring any IDE or
-extension installation.
+Gorev Web UI is a browser-based interface to the Gorev server's REST API. It offers an intuitive, modern interface for
+managing tasks with templates, filtering them by project, and viewing dependency counts without requiring any IDE or
+extension installation. The server embeds the built bundle in its binary.
 
 ## ✨ Features
 
@@ -16,25 +16,27 @@ extension installation.
 
 - **Create Tasks**: Use templates to create structured tasks
 - **View Tasks**: Card-based task visualization with filtering
-- **Update Tasks**: Edit task details, status, and priority
+- **Update Tasks**: Change the status inline; edit the title (and status) in the edit dialog
 - **Delete Tasks**: Remove tasks with confirmation
 
 ### Advanced Features
 
-- **Subtask Hierarchy**: View and manage nested subtasks with expand/collapse
-- **Dependencies**: Visualize task dependencies with badges
-- **Project Organization**: Group tasks by project
+- **Subtask Hierarchy**: View a task's direct subtasks under its card with expand/collapse (read-only)
+- **Dependencies**: View dependency count and unfinished dependency count badges
+- **Project Organization**: Filter tasks by project from the sidebar ("Tüm Projeler" for all projects)
 - **Status Management**: Track task progress (Beklemede, Devam Ediyor, Tamamlandı)
 - **Priority Levels**: High, medium, low priority indicators
-- **Date Formatting**: Turkish locale date display
-- **Real-time Updates**: React Query for automatic data synchronization
+- **Date Formatting**: Turkish locale date display (`tr-TR` in the components)
+- **Data Synchronization**: React Query caches lists and refetches after each change (staleTime 5 minutes)
 
 ### UI Components
 
-- **Sidebar**: Project list with task counts
-- **Task Cards**: Rich task display with metadata
+- **Sidebar**: Project list with task counts, and the first 8 templates
+- **Header**: Search, status and priority filters, workspace switcher, language switcher
+- **Task Cards**: Rich task display with metadata, status change and actions menu
+- **Task List**: Sections for `beklemede`, `devam_ediyor` and `tamamlandi`
 - **Create Modal**: Template-based task creation wizard
-- **Project Selector**: Quick project switching
+- **Project Selector**: Project cards shown when no project is selected
 
 ## 🚀 Quick Start
 
@@ -49,11 +51,14 @@ Web UI otomatik olarak MCP sunucusuyla birlikte gelir:
 npx @mehmetsenol/gorev-mcp-server@latest
 
 # Or start daemon directly
-gorev daemon --detach
+gorev daemon --detach          # release binary
+gorev-mcp daemon --detach      # npm global install
 
 # Web UI otomatik olarak şu adreste hazır:
 # http://localhost:5082
 ```
+
+The server listens on `127.0.0.1` unless `GOREV_API_HOST` names another address.
 
 ### Development (Sadece Geliştirme İçin)
 
@@ -62,7 +67,7 @@ Bu bölüm sadece web UI üzerinde geliştirme yapmak isteyenler içindir:
 #### Prerequisites
 
 - Node.js 18+ and npm
-- Gorev MCP server running with API enabled (port 5082)
+- Gorev server running with the API enabled (port 5082)
 
 #### Installation
 
@@ -94,14 +99,16 @@ make build
 ./gorev serve --api-port 5082 --debug
 ```
 
+`make build` also runs `npm run build` in `../gorev-web` first and embeds the output from `cmd/gorev/web/dist`.
+
 ## 🔧 Available Scripts
 
 | Command | Description |
 |---------|-------------|
 | `npm run dev` | Start development server with hot reload (port 5001) |
-| `npm run build` | Build for production (outputs to `dist/`) |
-| `npm run preview` | Preview production build locally |
-| `npm run lint` | Run ESLint for code quality |
+| `npm run build` | Run `tsc && vite build`; writes to `../gorev-mcpserver/cmd/gorev/web/dist` |
+| `npm run preview` | Preview the production build locally |
+| `npm run lint` | Run ESLint over `.ts`/`.tsx` files (`--max-warnings 0`) |
 
 ## 🏗️ Architecture
 
@@ -109,9 +116,10 @@ make build
 
 - **React 18** - UI library
 - **TypeScript** - Type safety
-- **Vite** - Build tool and dev server
+- **Vite 5** - Build tool and dev server
 - **React Query (TanStack Query)** - Server state management
-- **Tailwind CSS** - Utility-first CSS framework
+- **Axios** - HTTP client with workspace headers
+- **Tailwind CSS 3** - Utility-first CSS framework
 - **Lucide React** - Icon library
 
 ### Project Structure
@@ -120,56 +128,84 @@ make build
 gorev-web/
 ├── src/
 │   ├── api/
-│   │   └── client.ts           # API client with React Query
+│   │   └── client.ts           # Axios client, workspace headers, React Query calls
 │   ├── components/
-│   │   ├── TaskCard.tsx        # Task display component
-│   │   ├── Sidebar.tsx         # Project navigation
-│   │   ├── CreateTaskModal.tsx # Task creation form
-│   │   └── ProjectSelector.tsx # Project dropdown
+│   │   ├── CreateTaskModal.tsx # Template selection and task form
+│   │   ├── Header.tsx          # Search, filters, workspace and language switchers
+│   │   ├── LanguageSwitcher.tsx
+│   │   ├── ProjectSelector.tsx # Project cards
+│   │   ├── Sidebar.tsx         # Project navigation and templates
+│   │   ├── TaskCard.tsx        # Task display, status change, edit and delete
+│   │   ├── TaskList.tsx        # Status sections
+│   │   └── WorkspaceSwitcher.tsx
+│   ├── contexts/
+│   │   ├── LanguageContext.tsx # Header translations and POST /api/v1/language
+│   │   └── WorkspaceContext.tsx # Workspace list and selection
 │   ├── types/
 │   │   └── index.ts            # TypeScript type definitions
 │   ├── App.tsx                 # Main application component
-│   ├── App.css                 # Custom styles
-│   ├── index.css               # Tailwind imports
-│   └── main.tsx                # Application entry point
-├── public/                     # Static assets
+│   ├── index.css               # Tailwind imports and component classes
+│   └── main.tsx                # Application entry point and QueryClient
 ├── index.html                  # HTML template
 ├── package.json                # Dependencies and scripts
+├── postcss.config.js           # PostCSS configuration
+├── tailwind.config.js          # Tailwind CSS configuration
 ├── tsconfig.json               # TypeScript configuration
+├── tsconfig.node.json          # TypeScript configuration for Vite
 ├── vite.config.ts              # Vite configuration
-└── tailwind.config.js          # Tailwind CSS configuration
+└── .eslintrc.cjs               # ESLint configuration
 ```
 
 ## 🔌 API Integration
 
-The web UI communicates with the Gorev MCP server via REST API:
+The web UI communicates with the Gorev server's REST API:
 
 ### API Configuration
 
-Default API endpoint: `http://localhost:5082/api/v1`
-
-To change the API URL, edit `src/api/client.ts`:
+The axios instance uses the relative base URL `'/api/v1'`, so requests go to the origin that served the page
+(`src/api/client.ts`):
 
 ```typescript
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5082/api/v1';
+const api = axios.create({
+  baseURL: '/api/v1',
+  timeout: 10000,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
 ```
 
-Or set environment variable:
+In development, Vite serves the UI on port 5001 and proxies `/api` to `http://localhost:5082` (`vite.config.ts`).
+To use another API server while developing, change the proxy target there. The client adds the `X-Workspace-Id`,
+`X-Workspace-Path` and `X-Workspace-Name` headers to every request once a workspace is selected. There is no
+`VITE_API_URL` variable.
 
-```bash
-VITE_API_URL=http://your-server:port/api/v1 npm run dev
-```
+The embedded production build is served from the same origin as the API, so it needs no API URL setting.
 
 ### API Endpoints Used
 
+All paths are relative to the `'/api/v1'` base URL:
+
 | Endpoint | Method | Purpose |
 |----------|--------|---------|
+| `/health` | GET | Health check (`/api/v1/health`) |
 | `/projects` | GET | Fetch all projects |
+| `/projects/:id` | GET | Fetch one project |
+| `/projects` | POST | Create a project |
 | `/projects/:id/tasks` | GET | Fetch project tasks |
+| `/projects/:id/activate` | PUT | Activate a project |
+| `/tasks` | GET | Fetch tasks with filters |
+| `/tasks/:id` | GET | Fetch one task |
 | `/tasks/from-template` | POST | Create task from template |
 | `/tasks/:id` | PUT | Update task |
 | `/tasks/:id` | DELETE | Delete task |
 | `/templates` | GET | Fetch task templates |
+| `/summary` | GET | Fetch workspace summary |
+| `/workspaces` | GET | Fetch registered workspaces |
+| `/workspaces/:id` | GET | Fetch one workspace |
+| `/language` | POST | Set the server language |
+
+The server also serves `/api/health` (outside the `/api/v1` prefix); the client does not call it.
 
 ## 🎨 Customization
 
@@ -178,22 +214,25 @@ VITE_API_URL=http://your-server:port/api/v1 npm run dev
 The UI uses Tailwind CSS for styling. To customize:
 
 1. Edit `tailwind.config.js` for theme configuration
-2. Modify `src/App.css` for custom component styles
-3. Update `src/index.css` for global styles
+2. Update `src/index.css` for global styles and component classes (`btn-primary`, `card`, `input-field`, ...)
 
 ### Colors
 
-Default color scheme uses Tailwind's primary colors. Modify in `tailwind.config.js`:
+The theme defines a custom `primary` palette in `tailwind.config.js`:
 
 ```javascript
 theme: {
   extend: {
     colors: {
       primary: {
-        // Your custom color palette
-      }
-    }
-  }
+        50: '#f0f9ff',
+        100: '#e0f2fe',
+        500: '#0ea5e9',
+        600: '#0284c7',
+        700: '#0369a1',
+      },
+    },
+  },
 }
 ```
 
@@ -203,16 +242,17 @@ theme: {
 
 **Issue: "Failed to fetch" errors**
 
-- Solution: Ensure MCP server is running with `--api-port 5082`
+- Solution: Ensure the server is running with `--api-port 5082` (the Vite dev proxy targets this port)
 - Check CORS settings in server configuration
 
 **Issue: Dates showing "Invalid Date"**
 
-- Solution: Already fixed in v0.16.0 with null safety checks
+- Solution: `TaskCard.tsx` checks `isNaN(date.getTime())` and renders an empty string; `ProjectSelector` renders
+  the date when `created_at` is present
 
 **Issue: Task counts showing "NaN"**
 
-- Solution: Already fixed in v0.16.0 with fallback values
+- Solution: Components render `task_count || 0` as a fallback
 
 **Issue: Port 5001 already in use**
 
@@ -224,18 +264,6 @@ theme: {
   }
   ```
 
-### Debug Mode
-
-Enable React Query DevTools for debugging:
-
-```typescript
-// In src/App.tsx
-import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
-
-// Add to component tree
-<ReactQueryDevtools initialIsOpen={false} />
-```
-
 ## 📦 Production Build
 
 ### Build for Production
@@ -244,8 +272,12 @@ import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 # Create optimized production build
 npm run build
 
-# Output directory: dist/
+# Output directory: ../gorev-mcpserver/cmd/gorev/web/dist/
 ```
+
+`npm run build` runs `tsc` and then `vite build`. The `outDir` in `vite.config.ts` is
+`../gorev-mcpserver/cmd/gorev/web/dist`, wiped before the build (`emptyOutDir: true`), so there is no `gorev-web/dist`
+directory. The Go binary embeds that directory with `go:embed web/dist`.
 
 ### Deployment Options
 
@@ -253,27 +285,24 @@ npm run build
 
 ```bash
 npm run build
-# Deploy dist/ folder
+# Deploy the files in ../gorev-mcpserver/cmd/gorev/web/dist/
 ```
+
+The page calls the API under `/api/v1` on its own origin, so a static host needs a reverse proxy for `/api` to a
+running Gorev server (see the Nginx example below).
 
 **Docker**:
 
-```dockerfile
-FROM node:18-alpine
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci --only=production
-COPY . .
-RUN npm run build
-CMD ["npm", "run", "preview"]
-```
+The repository's root `Dockerfile` builds the Web UI in a Node stage, copies the output to the Go build, and embeds
+it in the server image. `docker compose up -d` at the root runs the container in centralized mode with the Web UI on
+port 5082; see [Docker Guide](../docs/docker/README.md).
 
 **Nginx**:
 
 ```nginx
 server {
     listen 80;
-    root /path/to/dist;
+    root /path/to/gorev-mcpserver/cmd/gorev/web/dist;
     index index.html;
 
     location / {
@@ -295,14 +324,12 @@ server {
 
 ## 🌐 Browser Support
 
-- Chrome/Edge 90+
-- Firefox 88+
-- Safari 14+
-- Opera 76+
+The build sets no browser target of its own: TypeScript compiles to ES2020 and Vite uses its default target,
+`modules`, whose oldest browsers are Chrome 87, Edge 88, Firefox 78 and Safari 14.
 
 ## 📝 Development Workflow
 
-1. Start API server: `cd gorev-mcpserver && ./gorev serve --api-port 5082`
+1. Start API server: `cd gorev-mcpserver && make build && ./gorev serve --api-port 5082`
 2. Start web UI: `cd gorev-web && npm run dev`
 3. Make changes (hot reload enabled)
 4. Test features manually
@@ -328,9 +355,9 @@ MIT License - See [LICENSE](../LICENSE) for details
 ## 🔗 Related Documentation
 
 - [Main README](../README.md) - Project overview
-- [MCP Tools Reference](../docs/legacy/tr/mcp-araclari.md) - MCP tool documentation
-- [API Reference](../docs/api/rest-api-reference.md) - REST API documentation (coming soon)
-- [Development Guide](../docs/development/TASKS.md) - Development roadmap
+- [MCP Tools Reference](../docs/api/MCP_TOOLS_REFERENCE.md) - MCP tool documentation
+- [API Reference](../docs/api/rest-api-reference.md) - REST API documentation
+- [Development Guide](../docs/development/gelistirme.md) - Developer guide (Turkish)
 
 ## 🆘 Support
 
