@@ -1,21 +1,23 @@
-# DRY Pattern Library for i18n Migration
+# DRY Pattern Library: The i18n Helpers
 
-**Version**: 1.0.0
-**Last Updated**: October 11, 2025
-**Purpose**: Complete reference guide for migrating hardcoded strings to use existing i18n helpers
+**Version**: v0.18.1
+**Last Updated**: December 26, 2026
+**Purpose**: Reference guide to the i18n helpers which build the messages of a request in its language
 
 ---
 
 ## Executive Summary
 
-This document provides practical migration patterns using the **existing** i18n infrastructure in Gorev. All helper
-functions and translation keys referenced here **already exist** in:
+This document is the reference for the **existing** i18n helpers in Gorev. A message built for a request goes
+through these helpers (or through `i18n.TWithLang(i18n.FromContext(ctx), "key", data)`, in an MCP handler `lang`);
+`i18n.T("key", data)` is for a message outside a request (command line, start-up, tool descriptions). Every helper
+takes the language first and resolves its key from the locale files:
 
-- `internal/i18n/helpers.go` (531 lines, 40+ functions)
-- `internal/i18n/locales/tr.json` (lines 314-509, complete `common.*` hierarchy)
-- `internal/i18n/locales/en.json` (needs sync - Phase 1.6)
+- `internal/i18n/helpers.go`
+- `internal/i18n/locales/tr.json` and `internal/i18n/locales/tr_flat.json` (Turkish, nested and flat)
+- `internal/i18n/locales/en.json` and `internal/i18n/locales/en_flat.json` (English, nested and flat)
 
-**Goal**: Migrate ~1,200 hardcoded strings to use these helpers with **zero duplication** (DRY principle).
+**Rule**: A new key goes into all four files in `internal/i18n/locales/` (Turkish and English, nested and flat).
 
 ---
 
@@ -36,12 +38,12 @@ functions and translation keys referenced here **already exist** in:
 
 | Hardcoded Pattern | Helper Function | Usage |
 |-------------------|----------------|-------|
-| `"{{param}} gerekli"` | `TRequiredParam()` | `i18n.TRequiredParam("gorev_id")` |
-| `"{{entity}} bulunamadı"` | `TEntityNotFound()` | `i18n.TEntityNotFound("task", err)` |
-| `"{{entity}} oluşturulamadı"` | `TCreateFailed()` | `i18n.TCreateFailed("task", err)` |
-| `"{{entity}} güncellenemedi"` | `TUpdateFailed()` | `i18n.TUpdateFailed("task", err)` |
-| `"✓ {{entity}} oluşturuldu"` | `TCreated()` | `i18n.TCreated("task", title, id)` |
-| `"geçersiz durum: {{status}}"` | `TInvalidStatus()` | `i18n.TInvalidStatus(status, validStatuses)` |
+| `"{{param}} gerekli"` | `TRequiredParam()` | `i18n.TRequiredParam(lang, "id")` |
+| `"{{entity}} bulunamadı"` | `TEntityNotFound()` | `i18n.TEntityNotFound(lang, "task", err)` |
+| `"{{entity}} oluşturulamadı"` | `TCreateFailed()` | `i18n.TCreateFailed(lang, "task", err)` |
+| `"{{entity}} güncellenemedi"` | `TUpdateFailed()` | `i18n.TUpdateFailed(lang, "task", err)` |
+| `"✓ {{entity}} oluşturuldu"` | `TCreated()` | `i18n.TCreated(lang, "task", title, id)` |
+| `"geçersiz durum: {{status}}"` | `TInvalidStatus()` | `i18n.TInvalidStatus(lang, status, validStatuses)` |
 
 ### Import Statement
 
@@ -49,53 +51,56 @@ functions and translation keys referenced here **already exist** in:
 import "github.com/msenol/gorev/internal/i18n"
 ```
 
+Every helper takes `lang string` as its first parameter. An MCP handler passes `lang` (`h.extractLanguage()` in
+`internal/mcp/handlers.go`); other code passes `i18n.FromContext(ctx)`.
+
 ---
 
 ## Core Helper Functions
 
-### 1. Validation Helpers (lines 176-272)
+### 1. Validation Helpers
 
-#### `TRequiredParam(param string) string`
+#### `TRequiredParam(lang string, param string) string`
 
 **Translation Key**: `common.validation.required`
 **Turkish**: `"{{.Param}} parametresi gerekli"`
-**English**: `"{{.Param}} parameter required"`
+**English**: `"{{.Param}} parameter is required"`
 
 ```go
 // BEFORE
-return mcp.NewToolResultError("gorev_id parametresi gerekli")
+return mcp.NewToolResultError("id parametresi gerekli")
 
 // AFTER
-return mcp.NewToolResultError(i18n.TRequiredParam("gorev_id"))
+return mcp.NewToolResultError(i18n.TRequiredParam(lang, "id"))
 ```
 
-#### `TRequiredArray(param string) string`
+#### `TRequiredArray(lang string, param string) string`
 
 **Translation Key**: `common.validation.required_array`
-**Turkish**: `"{{.Param}} gerekli ve dizi olmalı"`
+**Turkish**: `"{{.Param}} parametresi gerekli ve dizi olmalı"`
 
 ```go
 // BEFORE
-return mcp.NewToolResultError("etiketler gerekli ve dizi olmalı")
+return mcp.NewToolResultError("ids gerekli ve dizi olmalı")
 
 // AFTER
-return mcp.NewToolResultError(i18n.TRequiredArray("etiketler"))
+return mcp.NewToolResultError(i18n.TRequiredArray(lang, "ids"))
 ```
 
-#### `TRequiredObject(param string) string`
+#### `TRequiredObject(lang string, param string) string`
 
 **Translation Key**: `common.validation.required_object`
-**Turkish**: `"{{.Param}} gerekli ve obje olmalı"`
+**Turkish**: `"{{.Param}} parametresi gerekli ve obje tipinde olmalı"`
 
 ```go
 // BEFORE
-return mcp.NewToolResultError("updates gerekli ve obje olmalı")
+return mcp.NewToolResultError("data gerekli ve obje tipinde olmalı")
 
 // AFTER
-return mcp.NewToolResultError(i18n.TRequiredObject("updates"))
+return mcp.NewToolResultError(i18n.TRequiredObject(lang, "data"))
 ```
 
-#### `TEntityNotFound(entity string, err error) string`
+#### `TEntityNotFound(lang string, entity string, err error) string`
 
 **Translation Key**: `common.validation.not_found`
 **Turkish**: `"{{.Entity}} bulunamadı: {{.Error}}"`
@@ -105,38 +110,38 @@ return mcp.NewToolResultError(i18n.TRequiredObject("updates"))
 return mcp.NewToolResultError("görev bulunamadı: " + err.Error())
 
 // AFTER
-return mcp.NewToolResultError(i18n.TEntityNotFound("task", err))
+return mcp.NewToolResultError(i18n.TEntityNotFound(lang, "task", err))
 ```
 
-#### `TEntityNotFoundByID(entity, id string) string`
+#### `TEntityNotFoundByID(lang string, entity, id string) string`
 
 **Translation Key**: `common.validation.not_found_id`
-**Turkish**: `"{{.Entity}} bulunamadı (ID: {{.Id}})"`
+**Turkish**: `"{{.Entity}} bulunamadı: {{.Id}}"`
 
 ```go
 // BEFORE
 return mcp.NewToolResultError(fmt.Sprintf("proje bulunamadı (ID: %s)", id))
 
 // AFTER
-return mcp.NewToolResultError(i18n.TEntityNotFoundByID("project", id))
+return mcp.NewToolResultError(i18n.TEntityNotFoundByID(lang, "project", id))
 ```
 
-#### `TInvalidValue(param, value string, validValues []string) string`
+#### `TInvalidValue(lang string, param, value string, validValues []string) string`
 
-**Translation Key**: `common.validation.invalid_value`
-**Turkish**: `"{{.Param}} için geçersiz değer: '{{.Value}}' Geçerli değerler: ..."`
+**Translation Keys**: `common.validation.invalid_value`, `common.validation.valid_values`
+**Turkish**: `"{{.Param}} için geçersiz değer: '{{.Value}}'. Geçerli değerler: {{.Values}}"`
 
 ```go
 // BEFORE
 return mcp.NewToolResultError(fmt.Sprintf(
-    "durum için geçersiz değer: '%s'. Geçerli değerler: beklemede, devam-ediyor, tamamlandı",
+    "status için geçersiz değer: '%s'. Geçerli değerler: beklemede, devam_ediyor, tamamlandi, iptal",
     status))
 
 // AFTER
-return mcp.NewToolResultError(i18n.TInvalidValue("durum", status, validStatuses))
+return mcp.NewToolResultError(i18n.TInvalidValue(lang, "status", status, validStatuses))
 ```
 
-#### `TInvalidStatus(status string, validStatuses []string) string`
+#### `TInvalidStatus(lang string, status string, validStatuses []string) string`
 
 **Translation Key**: `common.validation.invalid_status`
 
@@ -145,10 +150,10 @@ return mcp.NewToolResultError(i18n.TInvalidValue("durum", status, validStatuses)
 return mcp.NewToolResultError("geçersiz durum: " + status)
 
 // AFTER
-return mcp.NewToolResultError(i18n.TInvalidStatus(status, constants.AllTaskStatuses))
+return mcp.NewToolResultError(i18n.TInvalidStatus(lang, status, constants.GetValidTaskStatuses()))
 ```
 
-#### `TInvalidPriority(priority string) string`
+#### `TInvalidPriority(lang string, priority string) string`
 
 **Translation Key**: `common.validation.invalid_priority`
 
@@ -157,10 +162,10 @@ return mcp.NewToolResultError(i18n.TInvalidStatus(status, constants.AllTaskStatu
 return mcp.NewToolResultError("geçersiz öncelik: " + priority)
 
 // AFTER
-return mcp.NewToolResultError(i18n.TInvalidPriority(priority))
+return mcp.NewToolResultError(i18n.TInvalidPriority(lang, priority))
 ```
 
-#### `TInvalidDate(dateValue string) string`
+#### `TInvalidDate(lang string, dateValue string) string`
 
 **Translation Key**: `common.validation.invalid_date`
 
@@ -169,16 +174,18 @@ return mcp.NewToolResultError(i18n.TInvalidPriority(priority))
 return mcp.NewToolResultError("geçersiz tarih formatı: " + date)
 
 // AFTER
-return mcp.NewToolResultError(i18n.TInvalidDate(date))
+return mcp.NewToolResultError(i18n.TInvalidDate(lang, date))
 ```
 
-### 2. Operation Failure Helpers (lines 275-345)
+### 2. Operation Failure Helpers
 
-#### `TOperationFailed(operation, entity string, err error) string`
+#### `TOperationFailed(lang string, operation, entity string, err error) string`
 
-**Generic helper** - rarely used directly, use specific helpers below instead.
+**Generic helper** - builds `common.operations.<operation>_failed` for an operation without a specific helper.
+The edit handler uses it with operation `"edit"` through `islemHatasi(lang, "edit", "task", err)`
+(`internal/mcp/handlers.go`).
 
-#### `TCreateFailed(entity string, err error) string`
+#### `TCreateFailed(lang string, entity string, err error) string`
 
 **Translation Key**: `common.operations.create_failed`
 
@@ -187,10 +194,10 @@ return mcp.NewToolResultError(i18n.TInvalidDate(date))
 return mcp.NewToolResultError("görev oluşturulamadı: " + err.Error())
 
 // AFTER
-return mcp.NewToolResultError(i18n.TCreateFailed("task", err))
+return mcp.NewToolResultError(i18n.TCreateFailed(lang, "task", err))
 ```
 
-#### `TUpdateFailed(entity string, err error) string`
+#### `TUpdateFailed(lang string, entity string, err error) string`
 
 **Translation Key**: `common.operations.update_failed`
 
@@ -199,10 +206,10 @@ return mcp.NewToolResultError(i18n.TCreateFailed("task", err))
 return mcp.NewToolResultError("proje güncellenemedi: " + err.Error())
 
 // AFTER
-return mcp.NewToolResultError(i18n.TUpdateFailed("project", err))
+return mcp.NewToolResultError(i18n.TUpdateFailed(lang, "project", err))
 ```
 
-#### `TDeleteFailed(entity string, err error) string`
+#### `TDeleteFailed(lang string, entity string, err error) string`
 
 **Translation Key**: `common.operations.delete_failed`
 
@@ -211,10 +218,10 @@ return mcp.NewToolResultError(i18n.TUpdateFailed("project", err))
 return mcp.NewToolResultError("görev silinemedi: " + err.Error())
 
 // AFTER
-return mcp.NewToolResultError(i18n.TDeleteFailed("task", err))
+return mcp.NewToolResultError(i18n.TDeleteFailed(lang, "task", err))
 ```
 
-#### `TFetchFailed(entity string, err error) string`
+#### `TFetchFailed(lang string, entity string, err error) string`
 
 **Translation Key**: `common.operations.fetch_failed`
 
@@ -223,22 +230,22 @@ return mcp.NewToolResultError(i18n.TDeleteFailed("task", err))
 return mcp.NewToolResultError("görevler getirilemedi: " + err.Error())
 
 // AFTER
-return mcp.NewToolResultError(i18n.TFetchFailed("task", err))
+return mcp.NewToolResultError(i18n.TFetchFailed(lang, "task", err))
 ```
 
-#### `TSaveFailed(entity string, err error) string`
+#### `TSaveFailed(lang string, entity string, err error) string`
 
 **Translation Key**: `common.operations.save_failed`
 
 ```go
 // BEFORE
-return mcp.NewToolResultError("aktif proje kaydedilemedi: " + err.Error())
+return mcp.NewToolResultError("proje kaydedilemedi: " + err.Error())
 
 // AFTER
-return mcp.NewToolResultError(i18n.TSaveFailed("active_project", err))
+return mcp.NewToolResultError(i18n.TSaveFailed(lang, "project", err))
 ```
 
-#### `TAddFailed(entity string, err error) string`
+#### `TAddFailed(lang string, entity string, err error) string`
 
 **Translation Key**: `common.operations.add_failed`
 
@@ -247,10 +254,10 @@ return mcp.NewToolResultError(i18n.TSaveFailed("active_project", err))
 return mcp.NewToolResultError("bağımlılık eklenemedi: " + err.Error())
 
 // AFTER
-return mcp.NewToolResultError(i18n.TAddFailed("dependency", err))
+return mcp.NewToolResultError(i18n.TAddFailed(lang, "dependency", err))
 ```
 
-#### `TRemoveFailed(entity string, err error) string`
+#### `TRemoveFailed(lang string, entity string, err error) string`
 
 **Translation Key**: `common.operations.remove_failed`
 
@@ -259,10 +266,10 @@ return mcp.NewToolResultError(i18n.TAddFailed("dependency", err))
 return mcp.NewToolResultError("aktif proje kaldırılamadı: " + err.Error())
 
 // AFTER
-return mcp.NewToolResultError(i18n.TRemoveFailed("active_project", err))
+return mcp.NewToolResultError(i18n.TRemoveFailed(lang, "active_project", err))
 ```
 
-#### `TListFailed(entity string, err error) string`
+#### `TListFailed(lang string, entity string, err error) string`
 
 **Translation Key**: `common.operations.list_failed`
 
@@ -271,22 +278,10 @@ return mcp.NewToolResultError(i18n.TRemoveFailed("active_project", err))
 return mcp.NewToolResultError("projeler listelenirken hata: " + err.Error())
 
 // AFTER
-return mcp.NewToolResultError(i18n.TListFailed("project", err))
+return mcp.NewToolResultError(i18n.TListFailed(lang, "project", err))
 ```
 
-#### `TEditFailed(entity string, err error) string`
-
-**Translation Key**: `common.operations.edit_failed`
-
-```go
-// BEFORE
-return mcp.NewToolResultError("görev düzenlenemedi: " + err.Error())
-
-// AFTER
-return mcp.NewToolResultError(i18n.TEditFailed("task", err))
-```
-
-#### `TQueryFailed(entity string, err error) string`
+#### `TQueryFailed(lang string, entity string, err error) string`
 
 **Translation Key**: `common.operations.query_failed`
 
@@ -295,10 +290,10 @@ return mcp.NewToolResultError(i18n.TEditFailed("task", err))
 return mcp.NewToolResultError("NLP sorgusu başarısız: " + err.Error())
 
 // AFTER
-return mcp.NewToolResultError(i18n.TQueryFailed("nlp_query", err))
+return mcp.NewToolResultError(i18n.TQueryFailed(lang, "nlp_query", err))
 ```
 
-#### `TParseFailed(entity string, err error) string`
+#### `TParseFailed(lang string, entity string, err error) string`
 
 **Translation Key**: `common.operations.parse_failed`
 
@@ -307,12 +302,12 @@ return mcp.NewToolResultError(i18n.TQueryFailed("nlp_query", err))
 return mcp.NewToolResultError("JSON parse hatası: " + err.Error())
 
 // AFTER
-return mcp.NewToolResultError(i18n.TParseFailed("json", err))
+return mcp.NewToolResultError(i18n.TParseFailed(lang, "fields", err))
 ```
 
-### 3. Success Message Helpers (lines 348-392)
+### 3. Success Message Helpers
 
-#### `TCreated(entity, title, id string) string`
+#### `TCreated(lang string, entity, title, id string) string`
 
 **Translation Key**: `common.success.created`
 **Turkish**: `"✓ {{.Entity}} oluşturuldu: {{.Title}} (ID: {{.Id}})"`
@@ -322,10 +317,10 @@ return mcp.NewToolResultError(i18n.TParseFailed("json", err))
 return mcp.NewToolResultText(fmt.Sprintf("✓ Görev oluşturuldu: %s (ID: %s)", title, id))
 
 // AFTER
-return mcp.NewToolResultText(i18n.TCreated("task", title, id))
+return mcp.NewToolResultText(i18n.TCreated(lang, "task", title, id))
 ```
 
-#### `TUpdated(entity, details string) string`
+#### `TUpdated(lang string, entity, details string) string`
 
 **Translation Key**: `common.success.updated`
 
@@ -334,10 +329,10 @@ return mcp.NewToolResultText(i18n.TCreated("task", title, id))
 return mcp.NewToolResultText("✓ Görev güncellendi: " + details)
 
 // AFTER
-return mcp.NewToolResultText(i18n.TUpdated("task", details))
+return mcp.NewToolResultText(i18n.TUpdated(lang, "task", details))
 ```
 
-#### `TDeleted(entity, title, id string) string`
+#### `TDeleted(lang string, entity, title, id string) string`
 
 **Translation Key**: `common.success.deleted`
 
@@ -346,22 +341,22 @@ return mcp.NewToolResultText(i18n.TUpdated("task", details))
 return mcp.NewToolResultText(fmt.Sprintf("✓ Görev silindi: %s (ID: %s)", title, id))
 
 // AFTER
-return mcp.NewToolResultText(i18n.TDeleted("task", title, id))
+return mcp.NewToolResultText(i18n.TDeleted(lang, "task", title, id))
 ```
 
-#### `TSet(entity, details string) string`
+#### `TSet(lang string, entity, details string) string`
 
 **Translation Key**: `common.success.set`
 
 ```go
 // BEFORE
-return mcp.NewToolResultText("✓ Aktif proje ayarlandı: " + name)
+return mcp.NewToolResultText("✓ Aktif görev ayarlandı: " + taskID)
 
 // AFTER
-return mcp.NewToolResultText(i18n.TSet("active_project", name))
+return mcp.NewToolResultText(i18n.TSet(lang, "active_task", taskID))
 ```
 
-#### `TRemoved(entity string) string`
+#### `TRemoved(lang string, entity string) string`
 
 **Translation Key**: `common.success.removed`
 
@@ -370,10 +365,10 @@ return mcp.NewToolResultText(i18n.TSet("active_project", name))
 return mcp.NewToolResultText("✓ Aktif proje kaldırıldı")
 
 // AFTER
-return mcp.NewToolResultText(i18n.TRemoved("active_project"))
+return mcp.NewToolResultText(i18n.TRemoved(lang, "active_project"))
 ```
 
-#### `TAdded(entity, details string) string`
+#### `TAdded(lang string, entity, details string) string`
 
 **Translation Key**: `common.success.added`
 
@@ -382,10 +377,10 @@ return mcp.NewToolResultText(i18n.TRemoved("active_project"))
 return mcp.NewToolResultText("✓ Bağımlılık eklendi: " + targetTitle)
 
 // AFTER
-return mcp.NewToolResultText(i18n.TAdded("dependency", targetTitle))
+return mcp.NewToolResultText(i18n.TAdded(lang, "dependency", targetTitle))
 ```
 
-#### `TEdited(entity, title string) string`
+#### `TEdited(lang string, entity, title string) string`
 
 **Translation Key**: `common.success.edited`
 
@@ -394,60 +389,62 @@ return mcp.NewToolResultText(i18n.TAdded("dependency", targetTitle))
 return mcp.NewToolResultText("✓ Görev düzenlendi: " + title)
 
 // AFTER
-return mcp.NewToolResultText(i18n.TEdited("task", title))
+return mcp.NewToolResultText(i18n.TEdited(lang, "task", title))
 ```
 
-### 4. Status/Priority Translation Helpers (lines 504-531)
+### 4. Status/Priority Translation Helpers
 
-#### `TStatus(status string) string`
+#### `TStatus(lang string, status string) string`
 
-**Translation Keys**: `status.pending`, `status.in_progress`, `status.completed`, `status.cancelled`
+**Translation Keys**: `common.status.pending`, `common.status.in_progress`,
+`common.status.completed`, `common.status.cancelled`
 
 ```go
 // BEFORE
 var statusText string
 switch status {
 case "beklemede": statusText = "Beklemede"
-case "devam-ediyor": statusText = "Devam Ediyor"
-case "tamamlandı": statusText = "Tamamlandı"
+case "devam_ediyor": statusText = "Devam Ediyor"
+case "tamamlandi": statusText = "Tamamlandı"
+case "iptal": statusText = "İptal"
 }
 
 // AFTER
-statusText := i18n.TStatus(status)
+statusText := i18n.TStatus(lang, status)
 ```
 
-#### `TPriority(priority string) string`
+#### `TPriority(lang string, priority string) string`
 
-**Translation Keys**: `priority.low`, `priority.medium`, `priority.high`
+**Translation Keys**: `common.priority.low`, `common.priority.medium`, `common.priority.high`
 
 ```go
 // BEFORE
 var priorityText string
 switch priority {
-case "düşük": priorityText = "Düşük"
+case "dusuk": priorityText = "Düşük"
 case "orta": priorityText = "Orta"
-case "yüksek": priorityText = "Yüksek"
+case "yuksek": priorityText = "Yüksek"
 }
 
 // AFTER
-priorityText := i18n.TPriority(priority)
+priorityText := i18n.TPriority(lang, priority)
 ```
 
-### 5. Markdown Formatting Helpers (lines 454-499)
+### 5. Markdown Formatting Helpers
 
-#### `TLabel(labelKey string) string`
+#### `TLabel(lang string, labelKey string) string`
 
 **Translation Key**: `common.labels.{{labelKey}}`
 
 ```go
 // BEFORE
-output += "**Başlık:** " + task.Title
+updates = append(updates, "Durum: "+status)
 
 // AFTER
-output += i18n.TMarkdownLabel("title", task.Title)
+updates = append(updates, i18n.TLabel(lang, "durum")+": "+status)
 ```
 
-#### `TMarkdownLabel(labelKey string, value interface{}) string`
+#### `TMarkdownLabel(lang string, labelKey string, value interface{}) string`
 
 Returns: `"**Label:** value"`
 
@@ -456,22 +453,22 @@ Returns: `"**Label:** value"`
 fmt.Sprintf("**Durum:** %s", status)
 
 // AFTER
-i18n.TMarkdownLabel("status", status)
+i18n.TMarkdownLabel(lang, "durum", status)
 ```
 
-#### `TMarkdownHeader(level int, labelKey string) string`
+#### `TMarkdownHeader(lang string, level int, labelKey string) string`
 
 Returns: `"## Label"` (level controls number of #)
 
 ```go
 // BEFORE
-"### Alt Görevler"
+"### Sistem Yapılandırması"
 
 // AFTER
-i18n.TMarkdownHeader(3, "subtasks")
+i18n.TMarkdownHeader(lang, 3, "file_watch_config")
 ```
 
-#### `TCount(labelKey string, count int) string`
+#### `TCount(lang string, labelKey string, count int) string`
 
 Returns: `"**Label:** count"`
 
@@ -480,7 +477,7 @@ Returns: `"**Label:** count"`
 fmt.Sprintf("**Toplam:** %d", count)
 
 // AFTER
-i18n.TCount("total", count)
+i18n.TCount(lang, "toplam", count)
 ```
 
 ---
@@ -492,16 +489,16 @@ i18n.TCount("total", count)
 **Before**:
 
 ```go
-if gorevID == "" {
-    return mcp.NewToolResultError("gorev_id parametresi gerekli")
+if id == "" {
+    return mcp.NewToolResultError("id parametresi gerekli")
 }
 ```
 
 **After**:
 
 ```go
-if gorevID == "" {
-    return mcp.NewToolResultError(i18n.TRequiredParam("gorev_id"))
+if id == "" {
+    return mcp.NewToolResultError(i18n.TRequiredParam(lang, "id"))
 }
 ```
 
@@ -521,7 +518,7 @@ if err != nil {
 ```go
 gorev, err := gorevStore.GetByID(gorevID)
 if err != nil {
-    return mcp.NewToolResultError(i18n.TEntityNotFound("task", err))
+    return mcp.NewToolResultError(i18n.TEntityNotFound(lang, "task", err))
 }
 ```
 
@@ -539,7 +536,7 @@ if err := gorevStore.Create(yeniGorev); err != nil {
 
 ```go
 if err := gorevStore.Create(yeniGorev); err != nil {
-    return mcp.NewToolResultError(i18n.TCreateFailed("task", err))
+    return mcp.NewToolResultError(i18n.TCreateFailed(lang, "task", err))
 }
 ```
 
@@ -555,7 +552,7 @@ return mcp.NewToolResultText(fmt.Sprintf("✓ Görev oluşturuldu: %s (ID: %s)",
 **After**:
 
 ```go
-return mcp.NewToolResultText(i18n.TCreated("task", yeniGorev.Title, yeniGorev.ID))
+return mcp.NewToolResultText(i18n.TCreated(lang, "task", yeniGorev.Title, yeniGorev.ID))
 ```
 
 ### Pattern 5: Invalid Value with Valid Options
@@ -563,10 +560,10 @@ return mcp.NewToolResultText(i18n.TCreated("task", yeniGorev.Title, yeniGorev.ID
 **Before**:
 
 ```go
-validStatuses := []string{"beklemede", "devam-ediyor", "tamamlandı"}
-if !contains(validStatuses, status) {
+validStatuses := constants.GetValidTaskStatuses()
+if !slices.Contains(validStatuses, status) {
     return mcp.NewToolResultError(fmt.Sprintf(
-        "durum için geçersiz değer: '%s'. Geçerli değerler: %s",
+        "status için geçersiz değer: '%s'. Geçerli değerler: %s",
         status, strings.Join(validStatuses, ", ")))
 }
 ```
@@ -574,9 +571,9 @@ if !contains(validStatuses, status) {
 **After**:
 
 ```go
-validStatuses := []string{"beklemede", "devam-ediyor", "tamamlandı"}
-if !contains(validStatuses, status) {
-    return mcp.NewToolResultError(i18n.TInvalidValue("durum", status, validStatuses))
+validStatuses := constants.GetValidTaskStatuses()
+if !slices.Contains(validStatuses, status) {
+    return mcp.NewToolResultError(i18n.TInvalidValue(lang, "status", status, validStatuses))
 }
 ```
 
@@ -585,36 +582,28 @@ if !contains(validStatuses, status) {
 **Before**:
 
 ```go
-if durum == "" && oncelik == "" {
-    return mcp.NewToolResultError("durum veya oncelik parametresi gerekli")
+if status == "" && priority == "" {
+    return mcp.NewToolResultError("status veya priority parametresi gerekli")
 }
 ```
 
-**After** (Option 1 - Custom message still needed):
+**After** (Option 1 - the key `common.validation.one_of_required` exists in all four locale files):
 
 ```go
-if durum == "" && oncelik == "" {
-    // This specific pattern needs a dedicated key in tr.json:
-    // "validation.one_of_required": "{{.Params}} parametrelerinden en az biri gerekli"
-    return mcp.NewToolResultError(i18n.T("common.validation.one_of_required",
-        map[string]interface{}{"Params": "durum, oncelik"}))
+if status == "" && priority == "" {
+    return mcp.NewToolResultError(i18n.TWithLang(lang, "common.validation.one_of_required",
+        map[string]interface{}{"Params": "status, priority"}))
 }
 ```
 
-**After** (Option 2 - Separate checks, better UX):
+**After** (Option 2 - when both parameters are required, one message each):
 
 ```go
-// Better: Guide user to provide specific param
-params := []string{}
-if durum == "" {
-    params = append(params, "durum")
+if status == "" {
+    return mcp.NewToolResultError(i18n.TRequiredParam(lang, "status"))
 }
-if oncelik == "" {
-    params = append(params, "oncelik")
-}
-if len(params) > 0 {
-    return mcp.NewToolResultError(fmt.Sprintf("%s gerekli",
-        strings.Join(params, " veya ")))
+if priority == "" {
+    return mcp.NewToolResultError(i18n.TRequiredParam(lang, "priority"))
 }
 ```
 
@@ -623,7 +612,7 @@ if len(params) > 0 {
 **Before**:
 
 ```go
-output := "### Görev Detayları\n\n"
+output := "## 📋 Genel Bilgiler\n\n"
 output += fmt.Sprintf("**Başlık:** %s\n", gorev.Title)
 output += fmt.Sprintf("**Durum:** %s\n", gorev.Status)
 output += fmt.Sprintf("**Öncelik:** %s\n", gorev.Priority)
@@ -632,10 +621,10 @@ output += fmt.Sprintf("**Öncelik:** %s\n", gorev.Priority)
 **After**:
 
 ```go
-output := i18n.TMarkdownHeader(3, "task_details") + "\n\n"
-output += i18n.TMarkdownLabel("title", gorev.Title) + "\n"
-output += i18n.TMarkdownLabel("status", i18n.TStatus(gorev.Status)) + "\n"
-output += i18n.TMarkdownLabel("priority", i18n.TPriority(gorev.Priority)) + "\n"
+output := i18n.TWithLang(lang, "headers.generalInfo") + "\n\n"
+output += i18n.TMarkdownLabel(lang, "baslik", gorev.Title) + "\n"
+output += i18n.TMarkdownLabel(lang, "durum", i18n.TStatus(lang, gorev.Status)) + "\n"
+output += i18n.TMarkdownLabel(lang, "oncelik", i18n.TPriority(lang, gorev.Priority)) + "\n"
 ```
 
 ---
@@ -653,32 +642,33 @@ When using helper functions, pass these entity identifiers (they map to `common.
 | Tag | `"tag"` | `etiket` | `tag` |
 | Active Project | `"active_project"` | `aktif proje` | `active project` |
 | Subtask | `"subtask"` | `alt görev` | `subtask` |
-| AI Context | `"ai_context"` | `AI bağlamı` | `AI context` |
+| AI Context | `"ai_context"` | `AI context` | `AI context` |
 | Filter Profile | `"filter_profile"` | `filtre profili` | `filter profile` |
-| NLP Query | `"nlp_query"` | `NLP sorgusu` | `NLP query` |
+| NLP Query | `"nlp_query"` | `doğal dil sorgusu` | `natural language query` |
 
 **Usage Example**:
 
 ```go
 // For task operations
-i18n.TCreateFailed("task", err)           // "görev oluşturulamadı: ..."
-i18n.TEntityNotFound("project", err)      // "proje bulunamadı: ..."
-i18n.TUpdateFailed("template", err)       // "template güncellenemedi: ..."
+i18n.TCreateFailed(lang, "task", err)           // "görev oluşturulamadı: ..."
+i18n.TEntityNotFound(lang, "project", err)      // "proje bulunamadı: ..."
+i18n.TUpdateFailed(lang, "template", err)       // "template güncellenemedi: ..."
 ```
 
 ---
 
 ## Real-World Examples
 
-### Example 1: handlers.go:632 - Remove Active Project
+### Example 1: handlers.go - Remove Active Project
 
 **BEFORE**:
 
 ```go
-func (h *Handler) handleAktifProjeKaldir(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-    // ... workspace loading ...
+func (h *Handlers) AktifProjeKaldir(params map[string]interface{}) (*mcp.CallToolResult, error) {
+    lang := h.extractLanguage()
+    ctx := i18n.WithLanguage(context.Background(), lang)
 
-    if err := ws.ClearActiveProject(); err != nil {
+    if err := h.isYonetici.AktifProjeKaldir(ctx); err != nil {
         return mcp.NewToolResultError("aktif proje kaldırılamadı: " + err.Error()), nil
     }
 
@@ -689,42 +679,39 @@ func (h *Handler) handleAktifProjeKaldir(ctx context.Context, request mcp.CallTo
 **AFTER**:
 
 ```go
-func (h *Handler) handleAktifProjeKaldir(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-    // ... workspace loading ...
+func (h *Handlers) AktifProjeKaldir(params map[string]interface{}) (*mcp.CallToolResult, error) {
+    lang := h.extractLanguage()
+    ctx := i18n.WithLanguage(context.Background(), lang)
 
-    if err := ws.ClearActiveProject(); err != nil {
-        return mcp.NewToolResultError(i18n.TRemoveFailed("active_project", err)), nil
+    if err := h.isYonetici.AktifProjeKaldir(ctx); err != nil {
+        return mcp.NewToolResultError(i18n.TRemoveFailed(lang, "active_project", err)), nil
     }
 
-    return mcp.NewToolResultText(i18n.TRemoved("active_project")), nil
+    return mcp.NewToolResultText(i18n.TRemoved(lang, "active_project")), nil
 }
 ```
 
-**Changes**: 2 strings migrated using `TRemoveFailed()` and `TRemoved()`
+**Changes**: 2 strings use `TRemoveFailed(lang, ...)` and `TRemoved(lang, ...)` (matches `handlers.go`)
 
 ---
 
-### Example 2: handlers.go:652 - Bulk Update Validation
+### Example 2: handlers.go - Bulk Update Validation
 
 **BEFORE**:
 
 ```go
-func (h *Handler) handleGorevGuncellemeTopluca(ctx context.Context,
-    request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (h *Handlers) GorevBulk(params map[string]interface{}) (*mcp.CallToolResult, error) {
+    lang := h.extractLanguage()
+
     // ... argument parsing ...
-
-    durum := getString(updates, "durum")
-    oncelik := getString(updates, "oncelik")
-
-    if durum == "" && oncelik == "" {
-        return mcp.NewToolResultError("durum veya oncelik parametresi gerekli"), nil
+    idsRaw, ok := params["ids"]
+    if !ok {
+        return mcp.NewToolResultError("ids gerekli ve dizi olmalı"), nil
     }
 
-    validStatuses := []string{"beklemede", "devam-ediyor", "tamamlandı", "iptal"}
-    if durum != "" && !contains(validStatuses, durum) {
-        return mcp.NewToolResultError(fmt.Sprintf(
-            "geçersiz durum: '%s'. Geçerli değerler: %s",
-            durum, strings.Join(validStatuses, ", "))), nil
+    data, hasData := params["data"].(map[string]interface{})
+    if !hasData || len(data) == 0 {
+        return mcp.NewToolResultError("data gerekli ve obje tipinde olmalı"), nil
     }
 
     // ... rest of logic ...
@@ -734,112 +721,81 @@ func (h *Handler) handleGorevGuncellemeTopluca(ctx context.Context,
 **AFTER**:
 
 ```go
-func (h *Handler) handleGorevGuncellemeTopluca(ctx context.Context,
-    request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-    // ... argument parsing ...
-
-    durum := getString(updates, "durum")
-    oncelik := getString(updates, "oncelik")
-
-    if durum == "" && oncelik == "" {
-        // Custom validation pattern - add to tr.json if not exists
-        return mcp.NewToolResultError(i18n.T("common.validation.one_of_required",
-            map[string]interface{}{"Params": "durum, oncelik"})), nil
+func (h *Handlers) GorevBulk(params map[string]interface{}) (*mcp.CallToolResult, error) {
+    lang := h.extractLanguage()
+    operation, result := h.toolAction(params, "operation", constants.ValidBulkOperationActions)
+    if result != nil {
+        return result, nil
     }
 
-    validStatuses := []string{"beklemede", "devam-ediyor", "tamamlandı", "iptal"}
-    if durum != "" && !contains(validStatuses, durum) {
-        return mcp.NewToolResultError(i18n.TInvalidValue("durum", durum, validStatuses)), nil
+    idsRaw, ok := params["ids"]
+    if !ok {
+        return mcp.NewToolResultError(i18n.TRequiredArray(lang, "ids")), nil
+    }
+
+    data, hasData := params["data"].(map[string]interface{})
+    if operation == "update" && (!hasData || len(data) == 0) {
+        return mcp.NewToolResultError(i18n.TRequiredObject(lang, "data")), nil
     }
 
     // ... rest of logic ...
 }
 ```
 
-**Changes**: 2 strings migrated, 1 using custom pattern, 1 using `TInvalidValue()`
+**Changes**: 2 strings use `TRequiredArray(lang, ...)` and `TRequiredObject(lang, ...)` (`GorevBulk` in `handlers.go`)
 
 ---
 
-### Example 3: handlers.go:873 - Edit Task Complex Validation
+### Example 3: handlers.go - Edit Task Complex Validation
 
 **BEFORE**:
 
 ```go
-func (h *Handler) handleGorevDuzenle(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (h *Handlers) GorevDuzenle(params map[string]interface{}) (*mcp.CallToolResult, error) {
+    lang := h.extractLanguage()
+    ctx := i18n.WithLanguage(context.Background(), lang)
+
     // ... argument parsing ...
-
-    if baslik == "" && aciklama == "" && durum == "" && oncelik == "" &&
-       sonTarih == "" && len(etiketlerArray) == 0 && yeniParentID == "" {
+    if !baslikVar && !aciklamaVar && !oncelikVar && !projeVar && !sonTarihVar {
         return mcp.NewToolResultError(
-            "en az bir düzenleme alanı belirtilmeli (baslik, aciklama, durum, oncelik, " +
-                "son_tarih, etiketler, yeni_parent_id)"), nil
-    }
-
-    // ... fetch task ...
-    gorev, err := gorevStore.GetByID(gorevID)
-    if err != nil {
-        return mcp.NewToolResultError("görev bulunamadı: " + err.Error()), nil
-    }
-
-    // ... validation logic ...
-    if durum != "" {
-        validStatuses := []string{"beklemede", "devam-ediyor", "tamamlandı", "iptal"}
-        if !contains(validStatuses, durum) {
-            return mcp.NewToolResultError(fmt.Sprintf(
-                "geçersiz durum: '%s'. Geçerli değerler: %s",
-                durum, strings.Join(validStatuses, ", "))), nil
-        }
+            "en az bir alan belirtilmeli: title, description, priority, project_id, due_date"), nil
     }
 
     // ... update logic ...
-    if err := gorevStore.Update(gorev); err != nil {
-        return mcp.NewToolResultError("görev güncellenemedi: " + err.Error()), nil
+    if err != nil {
+        return mcp.NewToolResultError("görev düzenlenemedi: " + err.Error()), nil
     }
 
-    return mcp.NewToolResultText(fmt.Sprintf("✓ Görev düzenlendi: %s", gorev.Title)), nil
+    return mcp.NewToolResultText("✓ Görev düzenlendi: " + gorev.Title), nil
 }
 ```
 
 **AFTER**:
 
 ```go
-func (h *Handler) handleGorevDuzenle(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-    // ... argument parsing ...
+func (h *Handlers) GorevDuzenle(params map[string]interface{}) (*mcp.CallToolResult, error) {
+    lang := h.extractLanguage()
+    ctx := i18n.WithLanguage(context.Background(), lang)
 
-    if baslik == "" && aciklama == "" && durum == "" && oncelik == "" &&
-       sonTarih == "" && len(etiketlerArray) == 0 && yeniParentID == "" {
-        // Complex validation - needs dedicated key:
-        // "validation.at_least_one_field": "En az bir alan belirtilmeli: {{.Fields}}"
-        return mcp.NewToolResultError(i18n.T("common.validation.at_least_one_field",
+    // ... argument parsing ...
+    if !baslikVar && !aciklamaVar && !oncelikVar && !projeVar && !sonTarihVar {
+        return mcp.NewToolResultError(i18n.TWithLang(lang, "common.validation.at_least_one_field",
             map[string]interface{}{
-                "Fields": "baslik, aciklama, durum, oncelik, son_tarih, etiketler, yeni_parent_id",
+                "Fields": "title, description, priority, project_id, due_date",
             })), nil
     }
 
-    // ... fetch task ...
-    gorev, err := gorevStore.GetByID(gorevID)
-    if err != nil {
-        return mcp.NewToolResultError(i18n.TEntityNotFound("task", err)), nil
-    }
-
-    // ... validation logic ...
-    if durum != "" {
-        validStatuses := []string{"beklemede", "devam-ediyor", "tamamlandı", "iptal"}
-        if !contains(validStatuses, durum) {
-            return mcp.NewToolResultError(i18n.TInvalidValue("durum", durum, validStatuses)), nil
-        }
-    }
-
     // ... update logic ...
-    if err := gorevStore.Update(gorev); err != nil {
-        return mcp.NewToolResultError(i18n.TUpdateFailed("task", err)), nil
+    if err != nil {
+        return islemHatasi(lang, "edit", "task", err), nil
     }
 
-    return mcp.NewToolResultText(i18n.TEdited("task", gorev.Title)), nil
+    return mcp.NewToolResultText(i18n.TEdited(lang, "task", gorev.Title)), nil
 }
 ```
 
-**Changes**: 5 strings migrated, 1 custom key needed, 4 using helpers
+**Changes**: 3 strings use `TWithLang(lang, ...)`, `islemHatasi` (`TOperationFailed` with operation `"edit"`) and
+`TEdited(lang, ...)`
 
 ---
 
@@ -848,8 +804,8 @@ func (h *Handler) handleGorevDuzenle(ctx context.Context, request mcp.CallToolRe
 **BEFORE** (typical summary output):
 
 ```go
-func formatTaskSummary(gorev *modeller.Gorev) string {
-    output := "### Görev Detayları\n\n"
+func formatTaskSummary(gorev *gorev.Gorev, lang string) string {
+    output := "## 📋 Genel Bilgiler\n\n"
     output += fmt.Sprintf("**ID:** %s\n", gorev.ID)
     output += fmt.Sprintf("**Başlık:** %s\n", gorev.Title)
     output += fmt.Sprintf("**Durum:** %s\n", gorev.Status)
@@ -864,7 +820,11 @@ func formatTaskSummary(gorev *modeller.Gorev) string {
     }
 
     if len(gorev.Tags) > 0 {
-        output += fmt.Sprintf("**Etiketler:** %s\n", strings.Join(gorev.Tags, ", "))
+        etiketler := make([]string, len(gorev.Tags))
+        for i, e := range gorev.Tags {
+            etiketler[i] = e.Name
+        }
+        output += fmt.Sprintf("**Etiketler:** %s\n", strings.Join(etiketler, ", "))
     }
 
     return output
@@ -874,30 +834,34 @@ func formatTaskSummary(gorev *modeller.Gorev) string {
 **AFTER**:
 
 ```go
-func formatTaskSummary(gorev *modeller.Gorev) string {
-    output := i18n.TMarkdownHeader(3, "task_details") + "\n\n"
-    output += i18n.TMarkdownLabel("id", gorev.ID) + "\n"
-    output += i18n.TMarkdownLabel("title", gorev.Title) + "\n"
-    output += i18n.TMarkdownLabel("status", i18n.TStatus(gorev.Status)) + "\n"
-    output += i18n.TMarkdownLabel("priority", i18n.TPriority(gorev.Priority)) + "\n"
+func formatTaskSummary(gorev *gorev.Gorev, lang string) string {
+    output := i18n.TWithLang(lang, "headers.generalInfo") + "\n\n"
+    output += i18n.TMarkdownLabel(lang, "id_field", gorev.ID) + "\n"
+    output += i18n.TMarkdownLabel(lang, "baslik", gorev.Title) + "\n"
+    output += i18n.TMarkdownLabel(lang, "durum", i18n.TStatus(lang, gorev.Status)) + "\n"
+    output += i18n.TMarkdownLabel(lang, "oncelik", i18n.TPriority(lang, gorev.Priority)) + "\n"
 
     if gorev.Description != "" {
-        output += i18n.TMarkdownLabel("description", gorev.Description) + "\n"
+        output += i18n.TMarkdownLabel(lang, "aciklama", gorev.Description) + "\n"
     }
 
     if gorev.DueDate != nil {
-        output += i18n.TMarkdownLabel("due_date", gorev.DueDate.Format("2006-01-02")) + "\n"
+        output += i18n.TMarkdownLabel(lang, "son_tarih", gorev.DueDate.Format("2006-01-02")) + "\n"
     }
 
     if len(gorev.Tags) > 0 {
-        output += i18n.TMarkdownLabel("tags", strings.Join(gorev.Tags, ", ")) + "\n"
+        etiketler := make([]string, len(gorev.Tags))
+        for i, e := range gorev.Tags {
+            etiketler[i] = e.Name
+        }
+        output += i18n.TMarkdownLabel(lang, "etiketler", strings.Join(etiketler, ", ")) + "\n"
     }
 
     return output
 }
 ```
 
-**Changes**: 8 strings migrated, all using markdown helpers + `TStatus()`/`TPriority()`
+**Changes**: 8 strings use markdown helpers + `TStatus(lang, ...)`/`TPriority(lang, ...)`
 
 ---
 
@@ -918,9 +882,9 @@ return mcp.NewToolResultError(i18n.T("errors.template_not_found", nil))
 
 ```go
 // Use the generic helper with entity parameter
-return mcp.NewToolResultError(i18n.TEntityNotFound("task", err))
-return mcp.NewToolResultError(i18n.TEntityNotFound("project", err))
-return mcp.NewToolResultError(i18n.TEntityNotFound("template", err))
+return mcp.NewToolResultError(i18n.TEntityNotFound(lang, "task", err))
+return mcp.NewToolResultError(i18n.TEntityNotFound(lang, "project", err))
+return mcp.NewToolResultError(i18n.TEntityNotFound(lang, "template", err))
 ```
 
 **Why**: DRY principle - one translation key serves all entities via parameter injection.
@@ -941,7 +905,7 @@ if err != nil {
 
 ```go
 if err != nil {
-    return mcp.NewToolResultError(i18n.TCreateFailed("task", err))
+    return mcp.NewToolResultError(i18n.TCreateFailed(lang, "task", err))
 }
 ```
 
@@ -949,21 +913,21 @@ if err != nil {
 
 ---
 
-### ❌ Mistake 3: Hardcoding Entity Names in English
+### ❌ Mistake 3: Hardcoding Entity Names
 
 **DON'T DO THIS**:
 
 ```go
-return mcp.NewToolResultError(i18n.TEntityNotFound("Görev", err)) // Hardcoded Turkish
+return mcp.NewToolResultError(i18n.TEntityNotFound(lang, "Görev", err)) // Hardcoded Turkish
 ```
 
 **DO THIS INSTEAD**:
 
 ```go
-return mcp.NewToolResultError(i18n.TEntityNotFound("task", err)) // Key identifier
+return mcp.NewToolResultError(i18n.TEntityNotFound(lang, "task", err)) // Key identifier
 ```
 
-**Why**: Helper resolves `"task"` → `i18n.T("common.entities.task")` → `"görev"` (TR) or `"task"` (EN).
+**Why**: The helper resolves `"task"` through `common.entities.task` to `"görev"` (TR) or `"task"` (EN).
 
 ---
 
@@ -972,17 +936,17 @@ return mcp.NewToolResultError(i18n.TEntityNotFound("task", err)) // Key identifi
 **DON'T DO THIS** (inconsistent):
 
 ```go
-if gorevID == "" {
+if id == "" {
     return mcp.NewToolResultError(i18n.T("common.validation.required",
-        map[string]interface{}{"Param": "gorev_id"}))
+        map[string]interface{}{"Param": "id"}))
 }
 ```
 
 **DO THIS INSTEAD** (consistent):
 
 ```go
-if gorevID == "" {
-    return mcp.NewToolResultError(i18n.TRequiredParam("gorev_id"))
+if id == "" {
+    return mcp.NewToolResultError(i18n.TRequiredParam(lang, "id"))
 }
 ```
 
@@ -1001,7 +965,7 @@ output += fmt.Sprintf("**Durum:** %s\n", gorev.Status) // "beklemede" (raw value
 **DO THIS INSTEAD**:
 
 ```go
-output += i18n.TMarkdownLabel("status", i18n.TStatus(gorev.Status)) // "Beklemede" (localized)
+output += i18n.TMarkdownLabel(lang, "durum", i18n.TStatus(lang, gorev.Status)) // "Beklemede"
 ```
 
 **Why**: Status/priority values are stored as constants but should display localized.
@@ -1021,9 +985,9 @@ output += "**Durum:** " + gorev.Status + "\n"
 **DO THIS INSTEAD**:
 
 ```go
-output += i18n.TMarkdownLabel("title", gorev.Title) + "\n"
-output += i18n.TMarkdownLabel("description", gorev.Description) + "\n"
-output += i18n.TMarkdownLabel("status", i18n.TStatus(gorev.Status)) + "\n"
+output += i18n.TMarkdownLabel(lang, "baslik", gorev.Title) + "\n"
+output += i18n.TMarkdownLabel(lang, "aciklama", gorev.Description) + "\n"
+output += i18n.TMarkdownLabel(lang, "durum", i18n.TStatus(lang, gorev.Status)) + "\n"
 ```
 
 **Why**: Labels are defined once in `common.labels.*` and reused everywhere.
@@ -1032,7 +996,7 @@ output += i18n.TMarkdownLabel("status", i18n.TStatus(gorev.Status)) + "\n"
 
 ### ❌ Mistake 7: Creating Single-Use Translation Keys
 
-**DON'T ADD THIS to tr.json**:
+**DON'T ADD THIS to the locale files**:
 
 ```json
 {
@@ -1065,15 +1029,18 @@ output += i18n.TMarkdownLabel("status", i18n.TStatus(gorev.Status)) + "\n"
 
 ## Validation Checklist
 
-Before committing i18n migration changes, verify:
+Before committing changes to request messages, verify:
 
 - [ ] **No new translation keys added** unless absolutely necessary (99% should use existing `common.*`)
 - [ ] **All helpers imported**: `import "github.com/msenol/gorev/internal/i18n"`
+- [ ] **Language passed**: every helper takes `lang` first; `i18n.TWithLang(i18n.FromContext(ctx), ...)` for a
+      request message, `i18n.T(...)` only outside a request
 - [ ] **Entity identifiers correct**: `"task"`, `"project"`, not `"Görev"`, `"Proje"`
-- [ ] **Error context preserved**: All `TOperationFailed()` calls include `err` parameter
-- [ ] **Status/Priority localized**: Use `TStatus()`/`TPriority()` in output, not raw values
-- [ ] **Markdown labels consistent**: Use `TMarkdownLabel()`, not hardcoded `"**Label:**"`
+- [ ] **Error context preserved**: `TOperationFailed(lang, ...)` calls include the operation, the entity and `err`
+- [ ] **Status/Priority localized**: Use `TStatus(lang, ...)`/`TPriority(lang, ...)` in output, not raw values
+- [ ] **Markdown labels consistent**: Use `TMarkdownLabel(lang, ...)`, not hardcoded `"**Label:**"`
 - [ ] **No duplicated patterns**: Check if existing helper covers the case
+- [ ] **New keys in all four locale files**: Turkish and English, nested and flat
 - [ ] **Tests updated**: Integration tests should verify translated output
 
 ---
@@ -1081,42 +1048,44 @@ Before committing i18n migration changes, verify:
 ## Additional Resources
 
 - **Translation Files**:
-  - `internal/i18n/locales/tr.json` (lines 314-509: `common.*` structure)
-  - `internal/i18n/locales/en.json` (to be synced in Phase 1.6)
+  - `internal/i18n/locales/tr.json` and `internal/i18n/locales/tr_flat.json` (Turkish, nested and flat)
+  - `internal/i18n/locales/en.json` and `internal/i18n/locales/en_flat.json` (English, nested and flat)
 
 - **Helper Functions**:
-  - `internal/i18n/helpers.go` (lines 173-531: all DRY helpers)
-  - `internal/i18n/i18n.go` (base `T()` and `TCommon()` functions)
+  - `internal/i18n/helpers.go` (all DRY helpers)
+  - `internal/i18n/manager.go` (base `T()` and `TWithLang()` functions)
 
 - **Entity Constants**:
   - `internal/constants/constants.go` (status/priority constants)
 
 - **Task Document**:
-  - `docs/tasks/I18N_TRANSLATION_REFACTORING.md` (complete migration plan)
+  - `docs/tasks/I18N_TRANSLATION_REFACTORING.md` (the original migration plan)
 
 ---
 
 ## Quick Migration Workflow
 
-1. **Identify hardcoded string** in code
-2. **Check this document** for matching pattern
-3. **Use existing helper** if available (99% of cases)
-4. **Only if truly unique**: Add to `common.*` structure with DRY pattern
+1. **Identify the message** in code
+2. **Check this document** for the matching helper
+3. **Use the helper** with the language first (`lang` in an MCP handler, `i18n.FromContext(ctx)` elsewhere)
+4. **Only if there is no helper**: use `i18n.TWithLang(lang, "key", data)` for a request message and add the
+   key to all four locale files
 5. **Test bilingual output**: `GOREV_LANG=tr` and `GOREV_LANG=en`
-6. **Verify no duplication**: Search tr.json for similar keys before adding new ones
+6. **Verify no duplication**: Search all four locale files for similar keys before adding new ones
 
 ---
 
 ## Summary Statistics
 
-- **Total Helper Functions**: 40+
-- **Common Translation Keys**: 195+ lines (tr.json:314-509)
-- **Entity Types Supported**: 10+
+- **Helper Functions**: 68 in `internal/i18n/helpers.go` (75 exported functions with the six language functions and
+  `HasKey`)
+- **Common Translation Keys**: 199 in `common.*`, the same in all four locale files
+- **Entity Types Supported**: 33 in `common.entities`
 - **DRY Principle**: One key serves all entities via parameters
-- **Estimated Migration Impact**: ~1,200 hardcoded strings → 40 helper functions
+- **Rule**: Every message built for a request uses these helpers, or `TWithLang` for a key without one (`CLAUDE.md`)
 
 ---
 
-**Last Updated**: October 11, 2025
-**Document Version**: 1.0.0
-**Status**: Complete - Ready for Phase 2 Migration
+**Last Updated**: December 26, 2026
+**Document Version**: 1.1.0
+**Status**: Complete
