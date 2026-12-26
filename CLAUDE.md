@@ -179,7 +179,7 @@ cd gorev-vscode && npm test            # Extension tests (no coverage report)
 cd gorev-mcpserver
 go test -v ./internal/mcp/             # Test specific package
 go test -v -run TestTheFieldsOfATemplateKeepTheirRules ./... # Run single test by name
-go test -v -race -timeout 30m ./...     # Race condition detection (30 minutes, as in CI: the detector needs them)
+go test -v -race -p 1 -timeout 60m ./...  # Race condition detection (60 minutes, as in CI: the detector needs them)
 make test-coverage                     # Generate coverage report (coverage.html)
 
 # VS Code Extension Testing
