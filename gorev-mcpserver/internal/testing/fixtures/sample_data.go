@@ -12,7 +12,7 @@ type SampleProject struct {
 
 // SampleTask represents a sample task for testing
 type SampleTask struct {
-	TemplateAlias string            // Template alias: bug, feature, debt, research, test, doc
+	TemplateAlias string            // Template alias: bug, feature, debt, research, bug2, spike, performance, security, refactor
 	ProjectIndex  int               // Index into SampleProjects array
 	Values        map[string]string // Template field values
 	Status        string            // beklemede, devam_ediyor, tamamlandi, iptal

@@ -1,9 +1,10 @@
 # 🧠 NLP Processor - Advanced Natural Language Processing
 
-**Version**: v0.14.0  
+**Version**: v0.18.1  
+**Last Updated**: December 26, 2026  
 **Status**: Production Ready  
 **Languages**: Turkish 🇹🇷 | English 🇺🇸  
-**Coverage**: 95% Test Coverage
+**Coverage**: the server is at 70.7% of its statements (`make test-coverage`; goal 80%+)
 
 ---
 
@@ -22,27 +23,33 @@
 
 ## 📝 Overview
 
-The **NLP Processor** is Gorev's advanced natural language processing engine designed to interpret human language
-queries and convert them into actionable task management operations. It provides intelligent understanding of user
-intents across multiple languages with context-aware parameter extraction.
+The **NLP Processor** is the pattern-based parser in `gorev-mcpserver/internal/gorev/nlp_processor.go`. It turns a task
+query in Turkish or English into a `QueryIntent`: the action the query asks for, the filters it names, an optional
+time range and any task references. It matches fixed phrases, `key:value` forms and regular expressions; it calls no
+model and keeps no state between calls.
 
 ### 🎯 Key Capabilities
 
-- **🌐 Bilingual Processing**: Turkish and English language understanding
-- **🎯 Intent Recognition**: Smart action detection from conversational inputs
-- **📊 Context Awareness**: Parameter extraction with semantic understanding  
-- **⏰ Time Expression Parsing**: Advanced datetime handling for deadlines
-- **🔍 Filter Detection**: Automatic query filtering and categorization
-- **📖 Reference Resolution**: Task and project reference identification
-- **⚡ High Performance**: Optimized for real-time processing
+- **🌐 Bilingual Patterns**: Turkish and English phrases are matched in the same query; there is no language detection
+- **🎯 Intent Recognition**: one of seven actions (`list`, `create`, `update`, `complete`, `delete`, `search`,
+  `status`); `list` is the default
+- **⏰ Time Expression Parsing**: relative words (`bugün`/`today`, `yarın`/`tomorrow`, `dün`/`yesterday`,
+  `bu hafta`/`this week`, `gelecek hafta`/`next week`) and `YYYY-MM-DD` dates, in the processor's time zone
+- **🔍 Filter Detection**: `durum`, `oncelik` and `etiket` filters, as `key:value` forms or as phrases such as
+  `yüksek öncelikli`
+- **🔗 Task References**: numeric IDs, quoted titles and "recent" phrases, returned as `id:`, `title:` and
+  `recent:` references for the caller to resolve
+- **🏗️ Small Footprint**: the processor holds only its `*time.Location`
 
-### 🛠️ Use Cases
+### 🛠️ Where It Runs
 
-- **AI Assistant Integration**: Claude, ChatGPT, and other AI platforms
-- **Voice Commands**: Natural language voice-to-task conversion
-- **Chat Interfaces**: Conversational task management interfaces
-- **Smart Dashboards**: Intelligent query processing for dashboards
-- **API Endpoints**: RESTful natural language API endpoints
+- **`SearchEngine.Search`** (`internal/gorev/search_engine.go`): runs `ProcessQuery` on a non-empty query, merges the
+  filters it finds and searches the remaining text with FTS5 and, when needed, fuzzy matching. `gorev_search` in
+  `advanced` mode and the `search` action of `gorev_ai` reach it this way
+- **`AutoStateManager.ProcessNaturalLanguageQuery`** (`internal/gorev/auto_state_manager.go`): parses a query,
+  validates the intent, carries out the action and formats the answer. `AIContextYonetici.NLPQuery` calls it when
+  an `AutoStateManager` is attached; otherwise it falls back to the keyword matching of `basicNLPQuery`.
+  `YeniHandlers` attaches none, so the `nlp` mode of `gorev_search` uses that fallback today
 
 ---
 
@@ -51,43 +58,45 @@ intents across multiple languages with context-aware parameter extraction.
 ### 🧩 Core Components
 
 ```text
-┌─────────────────┐    ┌──────────────────┐    ┌─────────────────┐
-│   Query Input   │───▶│  NLP Processor   │───▶│  MCP Handlers   │
-│                 │    │                  │    │                 │
-│ • Natural Lang  │    │ • Intent Analysis│    │ • Task Actions  │
-│ • Turkish/Eng   │    │ • Parameter Ext  │    │ • Project Ops   │
-│ • Voice/Text    │    │ • Validation     │    │ • Template Ops  │
-└─────────────────┘    └──────────────────┘    └─────────────────┘
-                              │
-                              ▼
-                    ┌──────────────────┐
-                    │  Database Layer  │
-                    │                  │
-                    │ • Task Storage   │
-                    │ • Projects       │
-                    │ • Templates      │
-                    └──────────────────┘
+┌─────────────────┐    ┌────────────────────┐    ┌────────────────────────┐
+│   Query Input   │───▶│   NLP Processor    │───▶│  QueryIntent           │
+│                 │    │                    │    │ • action, filters      │
+│ • Turkish/Eng   │    │ • parseAction      │    │ • time range, text     │
+│ • key:value     │    │ • parseTimeExpr.   │    │ • references           │
+│ • Phrases       │    │ • searchFilters    │    │ • confidence           │
+│                 │    │ • parseTaskRefs    │    └───────────┬────────────┘
+└─────────────────┘    └────────────────────┘                │
+                                                             ▼
+                                          ┌──────────────────────────────────┐
+                                          │ Callers                          │
+                                          │ • SearchEngine (FTS5, filters)   │
+                                          │ • AutoStateManager (actions)     │
+                                          │ • AIContextYonetici.NLPQuery     │
+                                          └──────────────────────────────────┘
 ```
 
 ### 📦 Module Structure
 
-```go
+```text
 internal/gorev/
-├── nlp_processor.go           // Main NLP processor implementation
-├── nlp_processor_test.go      // Comprehensive test suite
-├── query_intent.go            // Intent definition structures
-└── language_patterns.go       // Language pattern definitions
+├── nlp_processor.go        // NLPProcessor, QueryIntent, TimeRange and the parsers
+├── nlp_processor_test.go   // tests and the two benchmarks
+├── search_engine.go        // SearchEngine calls ProcessQuery
+├── auto_state_manager.go   // ProcessNaturalLanguageQuery calls ProcessQuery
+└── ai_context_yonetici.go  // NLPQuery calls ProcessNaturalLanguageQuery or basicNLPQuery
 ```
 
 ### 🔧 Processing Pipeline
 
-1. **📝 Input Sanitization**: Clean and normalize input text
-2. **🌐 Language Detection**: Identify Turkish vs English patterns
-3. **🎯 Intent Recognition**: Classify user intent (create, list, update, etc.)
-4. **📊 Parameter Extraction**: Extract task parameters, filters, references
-5. **⏰ Time Processing**: Parse temporal expressions and dates
-6. **✅ Validation**: Validate extracted parameters and intent confidence
-7. **🔄 Response Formatting**: Generate appropriate response format
+1. **📝 Normalization**: lowercase and trim the query
+2. **⏰ Time Expressions**: `parseTimeExpressions` reads relative words and `YYYY-MM-DD` dates; sets `TimeRange` and
+   adds 0.3 to `Confidence`
+3. **🎯 Action**: `parseAction` tries multi-word patterns first, then single-word patterns, and falls back to
+   `list`; sets `Action` and adds 0.4
+4. **🔍 Filters and Text**: `searchFilters` reads `key:value` forms and phrases; sets `Filters` and the remaining
+   `Text`, and adds 0.3 when at least one filter was found
+5. **🔗 Task References**: `parseTaskReferences` sets `Parameters["task_references"]` and adds 0.2
+6. **🔄 Log and Return**: logs the query, action and confidence and returns the intent; the error is always `nil`
 
 ---
 
@@ -99,14 +108,13 @@ internal/gorev/
 
 ```go
 type QueryIntent struct {
-    Action      string                 `json:"action"`       // Detected action (create, list, update, etc.)
-    Confidence  float64               `json:"confidence"`   // Confidence score (0.0 - 1.0)
-    Language    string                `json:"language"`     // Detected language (tr/en)
-    Raw         string                `json:"raw"`          // Original query text
-    Parameters  map[string]interface{} `json:"parameters"`   // Extracted parameters
-    TimeRange   *TimeRange            `json:"time_range"`   // Temporal information
-    Filters     map[string]interface{} `json:"filters"`      // Query filters
-    References  []string              `json:"references"`   // Task/project references
+    Action     string                 `json:"action"`       // Detected action
+    Filters    map[string]interface{} `json:"filters"`      // Filters read from the query
+    Parameters map[string]interface{} `json:"parameters"`   // Holds "task_references"
+    TimeRange  *TimeRange             `json:"time_range,omitempty"`
+    Confidence float64                `json:"confidence"`   // Sum of the weights of the matches
+    Raw        string                 `json:"raw"`          // Original query text
+    Text       string                 `json:"text"`         // Query text left without its filters
 }
 ```
 
@@ -114,10 +122,10 @@ type QueryIntent struct {
 
 ```go
 type TimeRange struct {
-    Start       *time.Time `json:"start"`        // Start time for range queries
-    End         *time.Time `json:"end"`          // End time for range queries  
-    Expression  string     `json:"expression"`   // Original time expression
-    Relative    bool       `json:"relative"`     // Is relative time (today, tomorrow)
+    Start    *time.Time `json:"start,omitempty"`    // Start of the range
+    End      *time.Time `json:"end,omitempty"`      // End of the range
+    Relative string     `json:"relative,omitempty"` // today, tomorrow, yesterday, this_week,
+                                                    // next_week or specific_date
 }
 ```
 
@@ -129,7 +137,7 @@ type TimeRange struct {
 func NewNLPProcessor() *NLPProcessor
 ```
 
-Creates a new NLP processor instance with default configuration.
+Creates a processor whose `TimeZone` is `time.Local`.
 
 **Returns**: `*NLPProcessor` - Configured processor instance
 
@@ -145,7 +153,8 @@ nlp := NewNLPProcessor()
 func (nlp *NLPProcessor) ProcessQuery(query string) (*QueryIntent, error)
 ```
 
-Main processing method that analyzes natural language input and extracts actionable intent.
+Main method that matches the query against the action, time, filter and reference patterns. It never returns a
+non-nil error.
 
 **Parameters**:
 
@@ -153,8 +162,7 @@ Main processing method that analyzes natural language input and extracts actiona
 
 **Returns**:
 
-- `*QueryIntent` - Structured intent with extracted parameters
-- `error` - Processing error if any
+- `*QueryIntent` - The action, filters, text, time range, references and confidence
 
 **Example**:
 
@@ -166,7 +174,7 @@ if err != nil {
 }
 
 fmt.Printf("Action: %s, Confidence: %.2f\n", intent.Action, intent.Confidence)
-// Output: Action: create, Confidence: 0.85
+// Output: Action: create, Confidence: 0.70
 ```
 
 #### ExtractTaskContent(query string) map[string]interface{}
@@ -175,7 +183,9 @@ fmt.Printf("Action: %s, Confidence: %.2f\n", intent.Action, intent.Confidence)
 func (nlp *NLPProcessor) ExtractTaskContent(query string) map[string]interface{}
 ```
 
-Extracts task creation parameters from natural language input.
+Extracts task content from a create query: it removes the action words, splits the title from the description at
+the first `:` or ` - `, and adds a `due_date` when `parseTimeExpressions` finds a time expression. The `due_date` is
+the start of the day of that expression, in the processor's time zone, formatted as RFC 3339.
 
 **Parameters**:
 
@@ -183,29 +193,34 @@ Extracts task creation parameters from natural language input.
 
 **Returns**:
 
-- `map[string]interface{}` - Extracted task parameters
+- `map[string]interface{}` - Extracted keys: `title`, `description`, `due_date`
 
 **Example**:
 
 ```go
 content := nlp.ExtractTaskContent("Frontend geliştirme: Kullanıcı login sayfası yarın teslim")
-// Returns: {
+// Returns:
+// {
 //   "title": "Frontend geliştirme",
-//   "description": "Kullanıcı login sayfası",
-//   "due_date": "2025-09-13T00:00:00Z"
+//   "description": "Kullanıcı login sayfası yarın teslim",
+//   "due_date": "2026-12-27T00:00:00+03:00" // tomorrow 00:00 in the processor's time zone
 // }
 ```
 
-#### ValidateIntent(intent *QueryIntent) error
+#### ValidateIntent(ctx context.Context, intent *QueryIntent) error
 
 ```go
-func (nlp *NLPProcessor) ValidateIntent(intent *QueryIntent) error
+func (nlp *NLPProcessor) ValidateIntent(ctx context.Context, intent *QueryIntent) error
 ```
 
-Validates extracted intent and ensures required parameters are present.
+Checks that the intent can be acted on. It refuses a `Confidence` below 0.3, an empty `Action`, a `create` whose raw
+query names neither `görev` nor `task`, and an `update`, `complete` or `delete` without `task_references`. Its
+messages come from i18n keys (`error.queryConfidenceTooLow`, `error.noActionIdentified`,
+`error.createActionRequiresContent`, `error.actionRequiresTaskReference`).
 
 **Parameters**:
 
+- `ctx`: The context; it carries the language of the messages
 - `intent`: QueryIntent to validate
 
 **Returns**:
@@ -215,7 +230,7 @@ Validates extracted intent and ensures required parameters are present.
 **Example**:
 
 ```go
-if err := nlp.ValidateIntent(intent); err != nil {
+if err := nlp.ValidateIntent(ctx, intent); err != nil {
     return fmt.Errorf("invalid intent: %w", err)
 }
 ```
@@ -226,13 +241,16 @@ if err := nlp.ValidateIntent(intent); err != nil {
 func (nlp *NLPProcessor) FormatResponse(action string, results interface{}, lang string) string
 ```
 
-Formats response messages in appropriate language.
+Formats the answer from the Turkish and English templates of the processor. `lang` `"en"` selects English; every
+other value, including an empty one, selects Turkish. `list` and `search` read `[]*Gorev`; `create` reads a task
+title string; `update`, `complete`, `delete` and `status` read the internal `*taskActionOutcome` and write one line
+per task, followed by the reasons of the references that named no task.
 
 **Parameters**:
 
 - `action`: Action that was performed
 - `results`: Operation results
-- `lang`: Response language ("tr" or "en")
+- `lang`: Response language (`"tr"` or `"en"`)
 
 **Returns**:
 
@@ -241,8 +259,8 @@ Formats response messages in appropriate language.
 **Example**:
 
 ```go
-response := nlp.FormatResponse("create", taskResult, "tr")
-// Returns: "✓ Görev başarıyla oluşturuldu: API entegrasyonu"
+response := nlp.FormatResponse("create", "API entegrasyonu", "tr")
+// Returns: "Görev başarıyla oluşturuldu: API entegrasyonu"
 ```
 
 ---
@@ -251,211 +269,112 @@ response := nlp.FormatResponse("create", taskResult, "tr")
 
 ### 🤖 MCP Handler Integration
 
-#### Basic Integration
+`gorev_search` with `mode: "nlp"` and a required `query` (also accepted as `arama_metni`) is handled by
+`Handlers.GorevNLPQuery`. It calls `h.aiContextYonetici.NLPQuery(ctx, query)`, records the search in the history of
+the workspace and answers with a compact list, or with the no-results message.
 
 ```go
-// In MCP handlers
-func (h *Handlers) ProcessNaturalLanguageQuery(params map[string]interface{}) (*mcp.CallToolResult, error) {
-    query, ok := params["query"].(string)
-    if !ok {
-        return mcp.NewToolResultError("Query parameter required"), nil
-    }
+// In internal/mcp/handlers.go (GorevNLPQuery)
+query, result := h.toolHelpers.Validator.ValidateRequiredString(params, "query")
+if result != nil {
+    return result, nil
+}
 
-    // Initialize NLP processor
-    nlp := gorev.NewNLPProcessor()
-    
-    // Process the query
-    intent, err := nlp.ProcessQuery(query)
-    if err != nil {
-        return mcp.NewToolResultError(fmt.Sprintf("NLP processing failed: %v", err)), nil
-    }
+started := time.Now()
+tasks, err := h.aiContextYonetici.NLPQuery(ctx, query)
+if err != nil {
+    return mcp.NewToolResultError(i18n.TQueryFailed(lang, "nlp_query", err)), nil
+}
+h.aramaKaydet(ctx, query, nil, len(tasks), time.Since(started))
+```
 
-    // Validate intent
-    if err := nlp.ValidateIntent(intent); err != nil {
-        return mcp.NewToolResultError(fmt.Sprintf("Invalid intent: %v", err)), nil
-    }
+`AIContextYonetici.NLPQuery` runs `AutoStateManager.ProcessNaturalLanguageQuery` when an `AutoStateManager` is
+attached, and `basicNLPQuery` otherwise. `basicNLPQuery` matches its own keywords (`bugün`, `son oluşturduğum`,
+`yüksek öncelik`, `blokaj`, `etiket:` and others). `YeniHandlers` does not attach an `AutoStateManager`.
 
-    // Route to appropriate handler based on intent
-    switch intent.Action {
-    case "create":
-        return h.handleCreateTask(intent)
-    case "list":
-        return h.handleListTasks(intent)
-    case "update":
-        return h.handleUpdateTask(intent)
-    default:
-        return mcp.NewToolResultError(fmt.Sprintf("Unknown action: %s", intent.Action)), nil
+#### Basic Integration
+
+`SearchEngine.Search` is the production caller of the processor: it runs `ProcessQuery` on a non-empty query, merges
+the filters it finds, and uses the text that is left of them for the full-text search.
+
+```go
+// In internal/gorev/search_engine.go (Search)
+if strings.TrimSpace(options.Query) != "" {
+    if intent, err := se.nlpProcessor.ProcessQuery(options.Query); err == nil {
+        nlpIntent = intent
+
+        // Merge NLP-detected filters with provided filters
+        for key, value := range intent.Filters {
+            if _, exists := options.Filters[key]; !exists {
+                options.Filters[key] = value
+            }
+        }
+
+        // The filters of the query are applied to the results; the text that is
+        // left of the query without them is the one searched
+        options.Query = intent.Text
     }
 }
 ```
+
+A filter the caller set is not replaced by the same key from the query. `performFTSSearch` matches `options.Query`
+with FTS5 and the filters are applied in memory by `matchesFilters`; `gorev_search` mode `advanced` and `gorev_ai`
+action `search` both reach this code.
 
 #### Advanced Integration with Error Handling
 
+`AutoStateManager.ProcessNaturalLanguageQuery` runs the whole action path: parse, validate, execute and format. It
+records the query in the AI context and returns a map with the `response`, the `intent` and the `result`.
+
 ```go
-func (h *Handlers) SmartTaskProcessor(params map[string]interface{}) (*mcp.CallToolResult, error) {
-    // Extract query with fallback
-    query, ok := params["query"].(string)
-    if !ok || strings.TrimSpace(query) == "" {
-        return mcp.NewToolResultError("❌ Lütfen bir sorgu girin"), nil
-    }
-
-    // Initialize processor
-    nlp := gorev.NewNLPProcessor()
-    
-    // Process with timeout context
-    ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-    defer cancel()
-    
-    intent, err := nlp.ProcessQueryWithContext(ctx, query)
-    if err != nil {
-        // Handle different error types
-        if errors.Is(err, context.DeadlineExceeded) {
-            return mcp.NewToolResultError("⏱️ İşlem zaman aşımına uğradı"), nil
-        }
-        
-        log.Printf("NLP processing error: %v", err)
-        return mcp.NewToolResultError("🔍 Sorgu anlaşılamadı, daha net ifade edin"), nil
-    }
-
-    // Log for debugging
-    log.Printf("Processed query: %s → Action: %s, Confidence: %.2f", 
-        query, intent.Action, intent.Confidence)
-
-    // Execute action with proper error handling
-    result, err := h.executeIntent(intent)
-    if err != nil {
-        return mcp.NewToolResultError(fmt.Sprintf("❌ İşlem başarısız: %v", err)), nil
-    }
-
-    // Format response in detected language
-    response := nlp.FormatResponse(intent.Action, result, intent.Language)
-    return mcp.NewToolResultText(response), nil
+// In internal/gorev/auto_state_manager.go (ProcessNaturalLanguageQuery)
+intent, err := asm.nlpProcessor.ProcessQuery(query)
+if err != nil {
+    return nil, err
 }
+
+if err := asm.nlpProcessor.ValidateIntent(ctx, intent); err != nil {
+    return nil, err
+}
+
+result, err := asm.executeAction(ctx, intent)
+if err != nil {
+    return nil, err
+}
+
+response := asm.nlpProcessor.FormatResponse(intent.Action, result, lang)
+
+return map[string]interface{}{
+    "response": response,
+    "intent":   intent,
+    "result":   result,
+}, nil
 ```
 
-### 🎨 VS Code Extension Integration
-
-#### Command Processing
-
-```typescript
-// In VS Code extension
-export class NLPCommandProcessor {
-    private gorevClient: GorevMCPClient;
-
-    constructor(client: GorevMCPClient) {
-        this.gorevClient = client;
-    }
-
-    async processNaturalCommand(command: string): Promise<string> {
-        try {
-            const result = await this.gorevClient.callTool('nlp_process_query', {
-                query: command
-            });
-
-            if (result.isError) {
-                vscode.window.showErrorMessage(`NLP Error: ${result.content}`);
-                return '';
-            }
-
-            return result.content[0].text;
-        } catch (error) {
-            console.error('NLP processing error:', error);
-            vscode.window.showErrorMessage('Natural language processing failed');
-            return '';
-        }
-    }
-
-    // Register command handlers
-    registerCommands(context: vscode.ExtensionContext) {
-        const disposable = vscode.commands.registerCommand('gorev.nlpCommand', async () => {
-            const input = await vscode.window.showInputBox({
-                prompt: 'What would you like to do?',
-                placeHolder: 'e.g., "create task: Fix login bug by tomorrow"'
-            });
-
-            if (input) {
-                const response = await this.processNaturalCommand(input);
-                if (response) {
-                    vscode.window.showInformationMessage(response);
-                }
-            }
-        });
-
-        context.subscriptions.push(disposable);
-    }
-}
-```
+`executeAction` routes the seven actions: `list`, `create`, `update`, `complete`, `delete`, `search` and `status`.
+`create` calls `ExtractTaskContent` and `GorevOlustur`; `update` and `complete` check the rule of a change of status
+through `durumGecisiniKontrolEt`; a reference that names no task is returned in `Unresolved` and written after the
+tasks by `FormatResponse`.
 
 ---
 
 ## ⚡ Performance & Benchmarks
 
-### 📊 Performance Metrics
+The repository stores no latency, throughput or memory measurement for the processor. The package holds two
+benchmarks in `internal/gorev/nlp_processor_test.go`:
 
-| Metric | Performance | Notes |
-|--------|-------------|-------|
-| **Average Latency** | 15-25ms | Single query processing |
-| **Throughput** | 2000+ queries/sec | Concurrent processing |
-| **Memory Usage** | 5-8MB | Per processor instance |
-| **CPU Usage** | <5% | During peak processing |
-| **Cache Hit Rate** | 85% | Pattern recognition cache |
+- `BenchmarkNLPProcessor_ProcessQuery`
+- `BenchmarkNLPProcessor_ParseTimeExpressions`
 
-### 🧪 Benchmark Results
+Run them from `gorev-mcpserver`:
 
 ```bash
-# Run benchmarks
-go test -bench=. ./internal/gorev/
-
-BenchmarkNLPProcessor_ProcessQuery-8           50000    25847 ns/op     1024 B/op      15 allocs/op
-BenchmarkNLPProcessor_ExtractTaskContent-8    100000    15234 ns/op      512 B/op       8 allocs/op
-BenchmarkNLPProcessor_ParseTimeExpressions-8   75000    12456 ns/op      256 B/op       4 allocs/op
-BenchmarkNLPProcessor_FormatResponse-8         200000     5678 ns/op      128 B/op       2 allocs/op
+go test -bench=BenchmarkNLPProcessor ./internal/gorev/
 ```
 
-### 🔧 Performance Optimization Tips
-
-#### 1. **Processor Reuse**
-
-```go
-// ✅ GOOD: Reuse processor instances
-var nlpProcessor = gorev.NewNLPProcessor()
-
-func handleQuery(query string) {
-    intent, _ := nlpProcessor.ProcessQuery(query)
-    // Process intent...
-}
-
-// ❌ BAD: Create new instance each time
-func handleQueryBad(query string) {
-    nlp := gorev.NewNLPProcessor() // Expensive operation
-    intent, _ := nlp.ProcessQuery(query)
-}
-```
-
-#### 2. **Batch Processing**
-
-```go
-// ✅ GOOD: Process multiple queries efficiently
-func processBatch(queries []string) []*gorev.QueryIntent {
-    results := make([]*gorev.QueryIntent, len(queries))
-    nlp := gorev.NewNLPProcessor()
-    
-    for i, query := range queries {
-        results[i], _ = nlp.ProcessQuery(query)
-    }
-    return results
-}
-```
-
-#### 3. **Context Timeout**
-
-```go
-// ✅ GOOD: Use context for timeout control
-ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-defer cancel()
-
-intent, err := nlp.ProcessQueryWithContext(ctx, query)
-```
+`NewNLPProcessor` returns a struct holding only `TimeZone`; `ProcessQuery` allocates a new intent and new maps on
+every call and writes no shared state, so one instance can serve concurrent calls (see
+`TestNLPProcessor_ConcurrentAccess`).
 
 ---
 
@@ -463,25 +382,23 @@ intent, err := nlp.ProcessQueryWithContext(ctx, query)
 
 ### 📋 Test Coverage Overview
 
-The NLP Processor maintains **95% test coverage** across all functionality with comprehensive test suites covering:
+The tests in `internal/gorev/nlp_processor_test.go` cover `ProcessQuery`, `parseTimeExpressions`, `searchFilters`,
+`parseTaskReferences`, `ExtractTaskContent`, `FormatResponse`, `ValidateIntent`, `BuildQuery` and concurrent access;
+two benchmarks sit in the same file. `internal/gorev/ai_context_nlp_test.go` covers `AIContextYonetici.NLPQuery`,
+including the `AutoStateManager` path and the `basicNLPQuery` fallback. `internal/gorev/search_engine_fts_test.go`
+covers the FTS5 search and the filters the processor reads from a query.
 
-- **Unit Tests**: Individual method testing
-- **Integration Tests**: MCP handler integration
-- **Performance Tests**: Benchmarking and load testing
-- **Edge Case Tests**: Boundary conditions and error scenarios
-- **Language Tests**: Bilingual functionality validation
+The repository reports the coverage of the whole server: 70.7% of its statements (`make test-coverage`, goal 80%+).
+No separate figure for the NLP processor is reported.
 
 ### 🏗️ Test Structure
 
 ```text
 internal/gorev/
-├── nlp_processor_test.go              # Main test suite
-├── nlp_processor_benchmark_test.go    # Performance benchmarks  
-├── nlp_processor_integration_test.go  # Integration tests
-└── testdata/
-    ├── queries_turkish.json           # Turkish test queries
-    ├── queries_english.json           # English test queries
-    └── expected_results.json          # Expected outcomes
+├── nlp_processor.go          // implementation
+├── nlp_processor_test.go     // tests and the two benchmarks
+├── ai_context_nlp_test.go    // AIContextYonetici.NLPQuery tests
+└── search_engine_fts_test.go // FTS5 search and query filter tests
 ```
 
 ### 🧪 Example Test Cases
@@ -489,126 +406,65 @@ internal/gorev/
 #### Intent Recognition Tests
 
 ```go
-func TestNLPProcessor_ProcessQuery(t *testing.T) {
-    nlp := NewNLPProcessor()
-
-    tests := []struct {
-        name           string
-        query          string
-        expectedAction string
-        minConfidence  float64
-    }{
-        {
-            name:           "Turkish task creation",
-            query:          "yeni görev oluştur: Frontend API entegrasyonu",
-            expectedAction: "create",
-            minConfidence:  0.7,
-        },
-        {
-            name:           "English task listing",
-            query:          "show tasks with high priority",
-            expectedAction: "list",
-            minConfidence:  0.8,
-        },
-        {
-            name:           "Task completion",
-            query:          "mark task #123 as completed",
-            expectedAction: "complete",
-            minConfidence:  0.9,
-        },
-    }
-
-    for _, tt := range tests {
-        t.Run(tt.name, func(t *testing.T) {
-            intent, err := nlp.ProcessQuery(tt.query)
-            require.NoError(t, err)
-            
-            assert.Equal(t, tt.expectedAction, intent.Action)
-            assert.GreaterOrEqual(t, intent.Confidence, tt.minConfidence)
-            assert.Equal(t, tt.query, intent.Raw)
-        })
-    }
+// In internal/gorev/nlp_processor_test.go (TestNLPProcessor_ProcessQuery)
+tests := []struct {
+    name           string
+    query          string
+    expectedAction string
+    minConfidence  float64
+}{
+    {name: "Turkish task list", query: "görevleri göster", expectedAction: "list", minConfidence: 0.4},
+    {name: "English task list", query: "show tasks", expectedAction: "list", minConfidence: 0.4},
+    {name: "Turkish task creation", query: "yeni görev oluştur: Frontend API entegrasyonu",
+        expectedAction: "create", minConfidence: 0.4},
+    {name: "English task creation", query: "create task: Update user authentication",
+        expectedAction: "create", minConfidence: 0.4},
+    {name: "Turkish completion", query: "görev #123 tamamla", expectedAction: "complete", minConfidence: 0.6},
+    {name: "English completion", query: "complete task #456", expectedAction: "complete", minConfidence: 0.6},
 }
+
+// The test then checks intent.Action, intent.Confidence >= minConfidence and intent.Raw == tt.query.
 ```
 
 #### Time Expression Tests
 
 ```go
-func TestNLPProcessor_ParseTimeExpressions(t *testing.T) {
-    nlp := NewNLPProcessor()
-
-    tests := []struct {
-        name        string
-        query       string
-        expectTime  bool
-        expectType  string
-    }{
-        {
-            name:       "Turkish relative time",
-            query:      "bugün yapılması gereken görevler",
-            expectTime: true,
-            expectType: "relative",
-        },
-        {
-            name:       "English specific date",
-            query:      "tasks due on 2025-12-25",
-            expectTime: true,
-            expectType: "absolute",
-        },
-    }
-
-    for _, tt := range tests {
-        t.Run(tt.name, func(t *testing.T) {
-            intent, err := nlp.ProcessQuery(tt.query)
-            require.NoError(t, err)
-            
-            if tt.expectTime {
-                assert.NotNil(t, intent.TimeRange)
-                assert.Equal(t, tt.expectType == "relative", intent.TimeRange.Relative)
-            } else {
-                assert.Nil(t, intent.TimeRange)
-            }
-        })
-    }
+// In internal/gorev/nlp_processor_test.go (TestNLPProcessor_ParseTimeExpressions)
+tests := []struct {
+    name     string
+    query    string
+    expected bool
+}{
+    {name: "Turkish today", query: "bugün yapmam gereken görevler", expected: true},
+    {name: "English today", query: "tasks for today", expected: true},
+    {name: "Turkish tomorrow", query: "yarın deadline olan görevler", expected: true},
+    {name: "English tomorrow", query: "tasks due tomorrow", expected: true},
+    {name: "Turkish this week", query: "bu hafta tamamlanması gereken görevler", expected: true},
+    {name: "English this week", query: "tasks for this week", expected: true},
+    {name: "Specific date", query: "2025-12-25 tarihli görevler", expected: true},
+    {name: "No time expression", query: "tüm görevleri göster", expected: false},
 }
+
+// The test calls nlp.parseTimeExpressions(tt.query) and checks whether it is nil.
 ```
 
 ### 🔄 CI/CD Integration
 
 #### GitHub Actions Test Configuration
 
+The repository runs one Go workflow, `.github/workflows/go-test.yml` ("Go Test and Lint"). It works from
+`gorev-mcpserver`; `golangci-lint` v2.16.0 runs before the tests, and the tests run under the race detector with a
+coverage profile:
+
 ```yaml
-# .github/workflows/nlp-tests.yml
-name: NLP Processor Tests
+    - name: Set up Go
+      uses: actions/setup-go@v4
+      with:
+        go-version: '1.23'
+        cache-dependency-path: gorev-mcpserver/go.sum
 
-on: [push, pull_request]
-
-jobs:
-  nlp-tests:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      
-      - name: Set up Go
-        uses: actions/setup-go@v3
-        with:
-          go-version: 1.22
-          
-      - name: Run NLP Processor Tests
-        run: |
-          cd gorev-mcpserver
-          go test -v ./internal/gorev/ -run TestNLP
-          
-      - name: Run NLP Benchmarks
-        run: |
-          cd gorev-mcpserver
-          go test -bench=BenchmarkNLP ./internal/gorev/
-          
-      - name: Check Test Coverage
-        run: |
-          cd gorev-mcpserver
-          go test -coverprofile=coverage.out ./internal/gorev/
-          go tool cover -func=coverage.out
+    - name: Run tests
+      run: go test -race -p 1 -coverprofile=coverage.txt -covermode=atomic -timeout 60m ./...
 ```
 
 ---
@@ -619,132 +475,87 @@ jobs:
 
 #### 1. **Rule 15 Compliance**
 
-```go
-// ✅ GOOD: Proper error handling without suppressions
-func (nlp *NLPProcessor) ProcessQuery(query string) (*QueryIntent, error) {
-    if strings.TrimSpace(query) == "" {
-        return nil, errors.New("query cannot be empty")
-    }
-    
-    // Process query with proper error handling
-    intent, err := nlp.analyzeIntent(query)
-    if err != nil {
-        return nil, fmt.Errorf("intent analysis failed: %w", err)
-    }
-    
-    return intent, nil
-}
+`ProcessQuery` has no failure path. `ValidateIntent` builds its messages with `i18n.TWithLang` and returns them as
+errors that the caller can wrap with context:
 
-// ❌ BAD: Suppressing errors or warnings
-func processQueryBad(query string) *QueryIntent {
-    intent, _ := nlp.analyzeIntent(query) // Ignoring error
-    return intent
+```go
+// In internal/gorev/nlp_processor.go (ValidateIntent)
+if intent.Confidence < constants.ConfidenceThreshold {
+    return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.queryConfidenceTooLow",
+        map[string]interface{}{"Confidence": fmt.Sprintf("%.2f", intent.Confidence), "Query": intent.Raw}))
 }
 ```
 
 #### 2. **DRY Principles**
 
+The filter names a query can write live in one map, and one regular expression matches them:
+
 ```go
-// ✅ GOOD: Centralized pattern definitions
-var (
-    turkishCreatePatterns = []string{
-        "yeni görev oluştur",
-        "görev oluştur", 
-        "task yarat",
-    }
-    
-    englishCreatePatterns = []string{
-        "create task",
-        "new task",
-        "add task",
-    }
-)
-
-func (nlp *NLPProcessor) detectCreateIntent(query, lang string) bool {
-    patterns := englishCreatePatterns
-    if lang == "tr" {
-        patterns = turkishCreatePatterns
-    }
-    
-    return nlp.matchesAnyPattern(query, patterns)
+// In internal/gorev/nlp_processor.go
+var searchFilterKeys = map[string]string{
+    "durum":    "durum",
+    "status":   "durum",
+    "oncelik":  "oncelik",
+    "öncelik":  "oncelik",
+    "priority": "oncelik",
+    "etiket":   "etiket",
+    "tag":      "etiket",
 }
 
-// ❌ BAD: Duplicate pattern definitions
-func detectCreateIntentBad(query string) bool {
-    // Repeated patterns in multiple places
-    return strings.Contains(query, "create task") || 
-           strings.Contains(query, "new task")
-}
+var searchFilterExpression = regexp.MustCompile(
+    `(?:^|\s)(durum|status|oncelik|öncelik|priority|etiket|tag):([\p{L}\p{N}_]+)`)
 ```
+
+`searchFilterPhrases` lists the phrases that name one status or one priority. `searchFilterSpecs` in
+`search_engine.go` is the one place where the filters `gorev_search` applies, the values they take and how a task
+matches them are defined; `searchFilters` checks a status or a priority value against it before accepting it.
 
 #### 3. **Thread Safety**
 
-```go
-// ✅ GOOD: Thread-safe processor with mutex protection
-type NLPProcessor struct {
-    patterns map[string][]string
-    cache    map[string]*QueryIntent
-    mu       sync.RWMutex
-}
+`NLPProcessor` holds only its time zone, and `ProcessQuery` writes nothing to it:
 
-func (nlp *NLPProcessor) ProcessQuery(query string) (*QueryIntent, error) {
-    // Check cache first (read lock)
-    nlp.mu.RLock()
-    if cached, exists := nlp.cache[query]; exists {
-        nlp.mu.RUnlock()
-        return cached, nil
-    }
-    nlp.mu.RUnlock()
-    
-    // Process and cache result (write lock)
-    intent, err := nlp.analyzeIntent(query)
-    if err != nil {
-        return nil, err
-    }
-    
-    nlp.mu.Lock()
-    nlp.cache[query] = intent
-    nlp.mu.Unlock()
-    
-    return intent, nil
+```go
+// In internal/gorev/nlp_processor.go
+type NLPProcessor struct {
+    TimeZone *time.Location
 }
 ```
+
+`NewNLPProcessor` sets `TimeZone` to `time.Local`. `TestNLPProcessor_ConcurrentAccess` runs queries in goroutines on
+one instance.
 
 ### 🎯 Usage Recommendations
 
 #### 1. **Query Optimization**
 
-- **Keep queries specific**: "Create bug task: Login error with high priority" vs "Create task"
-- **Use natural language**: "Show urgent tasks for today" vs "list tasks status=urgent date=today"  
-- **Include context**: "Update project Alpha task #123 status to completed"
+- **Use the filters the parser knows**: `durum:beklemede`, `durum:devam_ediyor`, `durum:tamamlandi`, `durum:iptal`,
+  `oncelik:dusuk`, `oncelik:orta`, `oncelik:yuksek` and `etiket:<name>`. The English names `status:`, `priority:` and
+  `tag:` map to the same filters
+- **Use the phrases of `searchFilterPhrases`**: `yüksek öncelikli`, `düşük öncelikli`, `pending`, `in progress`,
+  `completed`, and their Turkish and English forms
+- **Use the time words of `parseTimeExpressions`**: `bugün`, `yarın`, `bu hafta`, `gelecek hafta` and their English
+  forms, or a `YYYY-MM-DD` date
+- **Use the phrases of `parseAction`**: `görevleri göster` or `show tasks` for `list`, `yeni görev oluştur` or
+  `create task` for `create`, `görev #123 tamamla` or `complete task #456` for `complete`
 
 #### 2. **Error Handling Strategy**
 
+`ProcessQuery` never fails. Check an intent with `ValidateIntent` before acting on it; it refuses a confidence below
+0.3, an empty action, a `create` without `görev`/`task`, and an `update`, `complete` or `delete` without a task
+reference:
+
 ```go
-intent, err := nlp.ProcessQuery(userInput)
-if err != nil {
-    switch {
-    case errors.Is(err, ErrLowConfidence):
-        return "Could you please be more specific about what you'd like to do?"
-    case errors.Is(err, ErrUnsupportedLanguage):
-        return "Please use Turkish or English for your request."
-    default:
-        log.Printf("NLP processing error: %v", err)
-        return "Sorry, I couldn't understand your request. Please try again."
-    }
+if err := asm.nlpProcessor.ValidateIntent(ctx, intent); err != nil {
+    return nil, err
 }
 ```
+
+The `nlp` mode of `gorev_search` answers with the message of `i18n.TQueryFailed` when `NLPQuery` returns an error.
 
 #### 3. **Language Handling**
 
-```go
-// Auto-detect and switch languages
-if intent.Language == "tr" {
-    return "✓ Görev başarıyla oluşturuldu"
-} else {
-    return "✓ Task created successfully"
-}
-```
+`QueryIntent` carries no language. `FormatResponse` selects Turkish or English from its `lang` argument (`"en"` is
+English, every other value Turkish). The parser itself matches its Turkish and English patterns against every query.
 
 ---
 
@@ -754,200 +565,52 @@ if intent.Language == "tr" {
 
 #### 1. **Low Confidence Scores**
 
-**Problem**: Queries returning confidence scores below 0.5
-
-**Symptoms**:
-
-```go
-intent.Confidence = 0.3 // Too low for reliable processing
-```
-
-**Solutions**:
-
-```go
-// ✅ Improve query specificity
-"create task"                    → confidence: 0.4
-"create bug task: login error"  → confidence: 0.8
-
-// ✅ Add context keywords
-"list tasks"                     → confidence: 0.5  
-"list urgent tasks for today"   → confidence: 0.9
-
-// ✅ Use complete sentences
-"update task"                    → confidence: 0.3
-"update task #123 priority to high" → confidence: 0.9
-```
+`Confidence` starts at 0 and adds a weight for each kind of match: `0.4` for an action, `0.3` for a time range, `0.3`
+for filters and `0.2` for task references. `parseAction` returns `list` when no pattern matches, so a query from
+`ProcessQuery` has at least 0.4. `ValidateIntent` refuses a confidence below `constants.ConfidenceThreshold` (0.3).
+A confidence of 0.4 (only the action matched) is valid; adding a filter or a time word raises it.
 
 #### 2. **Language Detection Issues**
 
-**Problem**: Wrong language detected or mixed language queries
-
-**Symptoms**:
-
-```text
-Query: "yeni task oluştur"
-Detected: English (should be Turkish)
-```
-
-**Solutions**:
-
-```go
-// ✅ Improve language indicators
-func (nlp *NLPProcessor) detectLanguage(query string) string {
-    turkishIndicators := []string{"yeni", "görev", "oluştur", "listele", "güncelle"}
-    englishIndicators := []string{"create", "task", "list", "update", "show"}
-    
-    turkishScore := nlp.countIndicators(query, turkishIndicators)
-    englishScore := nlp.countIndicators(query, englishIndicators)
-    
-    if turkishScore > englishScore {
-        return "tr"
-    }
-    return "en"
-}
-
-// ✅ Handle mixed language gracefully
-func (nlp *NLPProcessor) handleMixedLanguage(query string) (*QueryIntent, error) {
-    // Fallback to English patterns if Turkish fails
-    if intent := nlp.tryTurkishPatterns(query); intent.Confidence > 0.6 {
-        return intent, nil
-    }
-    return nlp.tryEnglishPatterns(query)
-}
-```
+There is no language detection step. `parseTimeExpressions` checks Turkish and English words in one map, and
+`parseAction` checks both word lists. Write a phrase the lists contain (`oluştur` or `create`, `bugün` or `today`);
+a query mixing words of both languages matches the patterns it actually contains.
 
 #### 3. **Time Expression Parsing Failures**
 
-**Problem**: Temporal expressions not recognized correctly
-
-**Symptoms**:
-
-```text
-"tomorrow deadline" → No time range detected
-"yarın son tarih"   → TimeRange is nil
-```
-
-**Solutions**:
-
-```go
-// ✅ Enhanced time pattern matching
-var timePatterns = map[string][]string{
-    "tr": {
-        "bugün", "yarın", "bu hafta", "gelecek hafta",
-        "\\d{4}-\\d{2}-\\d{2}", "\\d{1,2} gün sonra",
-    },
-    "en": {
-        "today", "tomorrow", "this week", "next week",
-        "\\d{4}-\\d{2}-\\d{2}", "in \\d+ days?",
-    },
-}
-
-func (nlp *NLPProcessor) parseTimeExpressions(query string) *TimeRange {
-    for _, pattern := range timePatterns[nlp.detectLanguage(query)] {
-        if matched, _ := regexp.MatchString(pattern, query); matched {
-            return nlp.extractTimeRange(pattern, query)
-        }
-    }
-    return nil
-}
-```
-
-#### 4. **Memory Usage Issues**
-
-**Problem**: High memory consumption during processing
-
-**Symptoms**:
-
-```text
-Memory usage: 50MB+ per processor instance
-Garbage collection: Frequent GC pauses
-```
-
-**Solutions**:
-
-```go
-// ✅ Implement caching with size limits
-type NLPProcessor struct {
-    cache    *lru.Cache // Use LRU cache instead of unlimited map
-    patterns sync.Map   // Use sync.Map for concurrent pattern access
-}
-
-// ✅ Cleanup resources
-func (nlp *NLPProcessor) ProcessQuery(query string) (*QueryIntent, error) {
-    defer nlp.cleanupTemporaryData() // Cleanup after processing
-    
-    // Process query...
-}
-
-// ✅ Pool processors for high-load scenarios  
-var processorPool = &sync.Pool{
-    New: func() interface{} {
-        return NewNLPProcessor()
-    },
-}
-
-func GetProcessor() *NLPProcessor {
-    return processorPool.Get().(*NLPProcessor)
-}
-
-func PutProcessor(nlp *NLPProcessor) {
-    nlp.Reset() // Clear state
-    processorPool.Put(nlp)
-}
-```
-
-### 📊 Debug Mode
-
-Enable debug logging for troubleshooting:
-
-```go
-// Enable debug mode
-nlp := NewNLPProcessor()
-nlp.SetDebugMode(true)
-
-// Logs will show:
-// DEBUG: Language detected: tr
-// DEBUG: Intent confidence: 0.85
-// DEBUG: Extracted parameters: {"title": "API task", "priority": "high"}
-// DEBUG: Time range: {Start: 2025-09-13, End: 2025-09-13}
-```
+`parseTimeExpressions` recognizes the fixed words `bugün`, `yarın`, `dün`, `bu hafta`, `gelecek hafta` and the
+English `today`, `tomorrow`, `yesterday`, `this week` and `next week`, then a `YYYY-MM-DD` date matched by
+`(\d{4}-\d{2}-\d{2})`. The words return a day or week range whose `Start` and `End` are in the processor's
+`TimeZone`; a date returns a one-day range with `Relative` set to `specific_date`. Expressions outside this list
+(for example "in 3 days") are not recognized.
 
 ### 🔍 Testing Queries
 
-Use the test query generator for validation:
+Run the processor tests and benchmarks from `gorev-mcpserver`:
 
 ```bash
-# Test specific patterns
-go run cmd/nlp-test/main.go -query "yeni görev oluştur: Test task"
+cd gorev-mcpserver
 
-# Batch test multiple queries
-go run cmd/nlp-test/main.go -file testdata/queries.txt
+# The processor and NLPQuery tests
+go test -v -run 'TestNLPProcessor|TestAIContextYonetici_NLPQuery' ./internal/gorev/
 
-# Performance test
-go run cmd/nlp-test/main.go -benchmark -queries 1000
+# The two benchmarks
+go test -bench=BenchmarkNLPProcessor ./internal/gorev/
 ```
 
 ---
 
 ## 🎯 Conclusion
 
-The NLP Processor represents a significant advancement in Gorev's natural language understanding capabilities. With
-comprehensive bilingual support, high-performance processing, and robust error handling, it provides a solid foundation
-for AI-powered task management.
-
-### 🚀 Next Steps
-
-1. **Expand Language Support**: Add more languages (Spanish, French, German)
-2. **Enhanced Context**: Improve context understanding across conversations  
-3. **Machine Learning**: Integrate ML models for better intent recognition
-4. **Voice Processing**: Add speech-to-text integration
-5. **Analytics**: Implement query analytics and optimization
+The NLP Processor parses Turkish and English task queries with fixed patterns, key:value forms and regular
+expressions into a `QueryIntent` that callers can validate and act on. Its public API is small: parsing,
+extracting task content, validating an intent, building a structured query and formatting an answer.
 
 ### 📚 Additional Resources
 
 - **[API Documentation](../api/reference.md)**: REST API endpoints
-- **[Testing Guide](testing-strategy.md)**: Comprehensive testing documentation  
-- **[Performance Tuning](testing-strategy.md)**: Optimization techniques
+- **[Testing Guide](testing-strategy.md)**: Testing documentation
+- **[Testing Strategy](testing-strategy.md)**: Test layout and commands
 - **[Contributing](contributing.md)**: How to contribute to NLP development
 
 ---

@@ -1,5 +1,8 @@
 # Multi-Workspace Implementation Summary
 
+> **A record of the multi-workspace work made for v0.16.0.** The paths and the commands below are those of that day.
+> How the binary works with workspaces is in the [Multi-Workspace Guide](../guides/features/multi-workspace.md).
+
 **Date**: 4 October 2025
 **Version**: v0.16.0
 **Status**: ✅ Complete

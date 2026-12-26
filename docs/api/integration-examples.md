@@ -1,6 +1,6 @@
 # API Integration Examples - Gorev MCP Server
 
-**Version:** v0.16.3 | **Last Updated:** October 6, 2025
+**Version:** v0.18.1 | **Last Updated:** December 26, 2026
 
 Complete integration examples for connecting to Gorev MCP Server from different programming languages and platforms.
 
@@ -28,8 +28,18 @@ Demonstrates task management using MCP protocol
 """
 
 import asyncio
+import re
+
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+
+UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
+def id_of(result):
+    """Return the ID the answer of a creation ends with"""
+    return UUID.findall(result.content[0].text)[-1]
+
 
 async def main():
     # Connect to Gorev MCP Server
@@ -48,37 +58,51 @@ async def main():
             tools_result = await session.list_tools()
             print(f"Available tools: {len(tools_result.tools)}")
 
+            # A project to work in; a task from a template goes to the active project
+            project = await session.call_tool("proje_olustur", {
+                "name": "Web App",
+                "definition": "Tasks of the web application"
+            })
+            await session.call_tool("aktif_proje", {
+                "action": "set",
+                "project_id": id_of(project)
+            })
+
             # List tasks
             tasks = await session.call_tool("gorev_listele", {
-                "durum": "devam_ediyor",
+                "status": "devam_ediyor",
                 "limit": 10
             })
-            print(f"Active tasks: {tasks.content}")
+            print(f"Active tasks: {tasks.content[0].text}")
 
-            # Create a new task from template
+            # Create a new task from the feature template
             new_task = await session.call_tool("templateden_gorev_olustur", {
                 "template_id": "feature",
-                "degerler": {
-                    "ozellik_adi": "User Authentication",
-                    "aciklama": "Implement JWT-based authentication",
-                    "oncelik": "yuksek"
+                "values": {
+                    "title": "User Authentication",
+                    "description": "Implement JWT-based authentication",
+                    "purpose": "Let users sign in once and keep their session",
+                    "users": "Every user of the workspace",
+                    "criteria": "The token is issued and checked on each request",
+                    "priority": "yuksek"
                 }
             })
-            print(f"Created task: {new_task.content}")
+            task_id = id_of(new_task)
+            print(f"Created task: {new_task.content[0].text}")
 
             # Update task status
             update = await session.call_tool("gorev_guncelle", {
-                "id": new_task.content["gorev_id"],
-                "durum": "devam_ediyor",
-                "oncelik": "yuksek"
+                "id": task_id,
+                "status": "devam_ediyor",
+                "priority": "yuksek"
             })
-            print(f"Task updated: {update.content}")
+            print(f"Task updated: {update.content[0].text}")
 
             # Get task details
             details = await session.call_tool("gorev_detay", {
-                "id": new_task.content["gorev_id"]
+                "id": task_id
             })
-            print(f"Task details: {details.content}")
+            print(f"Task details: {details.content[0].text}")
 
 if __name__ == "__main__":
     asyncio.run(main())
@@ -96,6 +120,8 @@ Direct HTTP access to daemon REST API
 import requests
 import json
 
+PROJECT_ID = "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+
 class GorevClient:
     def __init__(self, base_url="http://localhost:5082"):
         self.base_url = base_url
@@ -110,52 +136,61 @@ class GorevClient:
         """List tasks with optional filtering"""
         params = {"limit": limit}
         if status:
-            params["durum"] = status
+            params["status"] = status
 
         response = self.session.get(
-            f"{self.base_url}/api/gorevler",
+            f"{self.base_url}/api/v1/tasks",
             params=params
         )
-        return response.json()
+        return response.json()["data"]
 
-    def create_task(self, baslik, aciklama, oncelik="orta"):
-        """Create a new task"""
+    def create_task(self, title, description, priority="orta", project_id=None):
+        """Create a task from the feature template"""
         data = {
-            "baslik": baslik,
-            "aciklama": aciklama,
-            "oncelik": oncelik
+            "template_id": "feature",
+            "values": {
+                "title": title,
+                "description": description,
+                "purpose": "Deliver the requested change",
+                "users": "Workspace users",
+                "criteria": "The change is reviewed and tested",
+                "priority": priority
+            }
         }
+        if project_id:
+            data["proje_id"] = project_id
+
         response = self.session.post(
-            f"{self.base_url}/api/gorev",
+            f"{self.base_url}/api/v1/tasks/from-template",
             json=data
         )
-        return response.json()
+        return response.json()["data"]
 
-    def update_task(self, task_id, durum=None, oncelik=None):
+    def update_task(self, task_id, status=None, priority=None):
         """Update task status or priority"""
         data = {}
-        if durum:
-            data["durum"] = durum
-        if oncelik:
-            data["oncelik"] = oncelik
+        if status:
+            data["status"] = status
+        if priority:
+            data["priority"] = priority
 
         response = self.session.put(
-            f"{self.base_url}/api/gorev/{task_id}",
+            f"{self.base_url}/api/v1/tasks/{task_id}",
             json=data
         )
-        return response.json()
+        return response.json()["data"]
 
-    def search_tasks(self, query, filters=None):
-        """Advanced search with filters"""
-        data = {"query": query}
-        if filters:
-            data["filters"] = filters
+    def search_tasks(self, query, priority=None):
+        """Search tasks in the title or the description"""
+        params = {"search": query}
+        if priority:
+            params["priority"] = priority
 
-        response = self.session.post(
-            f"{self.base_url}/api/search",
-            json=data
+        response = self.session.get(
+            f"{self.base_url}/api/v1/tasks",
+            params=params
         )
-        return response.json()
+        return response.json()["data"]
 
 # Usage example
 if __name__ == "__main__":
@@ -171,16 +206,17 @@ if __name__ == "__main__":
 
     # Create task
     new_task = client.create_task(
-        baslik="Implement caching layer",
-        aciklama="Add Redis caching for API responses",
-        oncelik="yuksek"
+        title="Implement caching layer",
+        description="Add Redis caching for API responses",
+        priority="yuksek",
+        project_id=PROJECT_ID
     )
     print(f"Created task ID: {new_task['id']}")
 
     # Search tasks
     results = client.search_tasks(
         query="API",
-        filters={"oncelik": ["yuksek"]}
+        priority="yuksek"
     )
     print(f"Search results: {len(results)}")
 ```
@@ -194,17 +230,15 @@ if __name__ == "__main__":
 ```typescript
 /**
  * Gorev MCP Client - TypeScript Example
- * Demonstrates task management with type safety
+ * Demonstrates task management through the MCP tools
  */
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
-interface Task {
-  id: string;
-  baslik: string;
-  durum: "beklemede" | "devam_ediyor" | "tamamlandi";
-  oncelik: "dusuk" | "orta" | "yuksek";
+function idOf(text: string): string {
+  const ids = text.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g);
+  return ids && ids.length > 0 ? ids[ids.length - 1] : "";
 }
 
 class GorevMCPClient {
@@ -234,6 +268,19 @@ class GorevMCPClient {
     console.log("Connected to Gorev MCP Server");
   }
 
+  private async callToolText(
+    name: string,
+    args: Record<string, unknown>
+  ): Promise<string> {
+    const result = await this.client.callTool({ name, arguments: args });
+    for (const content of result.content) {
+      if (content.type === "text") {
+        return content.text;
+      }
+    }
+    return "";
+  }
+
   async listTools(): Promise<void> {
     const tools = await this.client.listTools();
     console.log(`Available tools: ${tools.tools.length}`);
@@ -242,49 +289,59 @@ class GorevMCPClient {
     });
   }
 
-  async listTasks(status?: string): Promise<Task[]> {
-    const result = await this.client.callTool("gorev_listele", {
-      durum: status,
+  async createProject(name: string, definition: string): Promise<string> {
+    const text = await this.callToolText("proje_olustur", { name, definition });
+    return idOf(text);
+  }
+
+  async setActiveProject(projectId: string): Promise<void> {
+    await this.callToolText("aktif_proje", { action: "set", project_id: projectId });
+  }
+
+  async listTasks(status?: string): Promise<string> {
+    return this.callToolText("gorev_listele", {
+      status,
       limit: 50,
     });
-
-    return JSON.parse(result.content[0].text);
   }
 
   async createTask(
-    baslik: string,
-    aciklama: string,
-    oncelik: "dusuk" | "orta" | "yuksek" = "orta"
-  ): Promise<Task> {
-    const result = await this.client.callTool("templateden_gorev_olustur", {
+    title: string,
+    description: string,
+    priority: "dusuk" | "orta" | "yuksek" = "orta"
+  ): Promise<string> {
+    const text = await this.callToolText("templateden_gorev_olustur", {
       template_id: "feature",
-      degerler: {
-        ozellik_adi: baslik,
-        aciklama: aciklama,
-        oncelik: oncelik,
+      values: {
+        title,
+        description,
+        purpose: "Deliver the requested change",
+        users: "Workspace users",
+        criteria: "The change is reviewed and tested",
+        priority,
       },
     });
 
-    return JSON.parse(result.content[0].text);
+    return idOf(text);
   }
 
   async updateTask(
     taskId: string,
-    durum?: string,
-    oncelik?: string
+    status?: string,
+    priority?: string
   ): Promise<void> {
     const params: Record<string, string> = { id: taskId };
-    if (durum) params.durum = durum;
-    if (oncelik) params.oncelik = oncelik;
+    if (status) params.status = status;
+    if (priority) params.priority = priority;
 
-    await this.client.callTool("gorev_guncelle", params);
+    await this.callToolText("gorev_guncelle", params);
   }
 
   async bulkUpdate(
     taskIds: string[],
-    data: { durum?: string; oncelik?: string }
+    data: { status?: string; priority?: string }
   ): Promise<void> {
-    await this.client.callTool("gorev_bulk", {
+    await this.callToolText("gorev_bulk", {
       operation: "update",
       ids: taskIds,
       data: data,
@@ -305,22 +362,26 @@ async function main() {
     await client.connect();
     await client.listTools();
 
+    // A project to work in; a task from a template goes to the active project
+    const projectId = await client.createProject("Web App", "Tasks of the web application");
+    await client.setActiveProject(projectId);
+
     // List tasks
     const tasks = await client.listTasks("devam_ediyor");
-    console.log(`Active tasks: ${tasks.length}`);
+    console.log(tasks);
 
     // Create task
-    const newTask = await client.createTask(
+    const newTaskId = await client.createTask(
       "Implement WebSocket notifications",
       "Add real-time notifications via WebSocket",
       "yuksek"
     );
-    console.log(`Created task: ${newTask.id}`);
+    console.log(`Created task: ${newTaskId}`);
 
     // Bulk update
-    await client.bulkUpdate([newTask.id], {
-      durum: "devam_ediyor",
-      oncelik: "yuksek",
+    await client.bulkUpdate([newTaskId], {
+      status: "devam_ediyor",
+      priority: "yuksek",
     });
     console.log("Bulk update completed");
   } finally {
@@ -342,11 +403,13 @@ import axios, { AxiosInstance } from "axios";
 
 interface GorevTask {
   id: string;
-  baslik: string;
-  aciklama: string;
-  durum: string;
-  oncelik: string;
+  title: string;
+  description: string;
+  status: string;
+  priority: string;
 }
+
+const PROJECT_ID = "6ba7b810-9dad-11d1-80b4-00c04fd430c8";
 
 class GorevAPIClient {
   private client: AxiosInstance;
@@ -366,43 +429,54 @@ class GorevAPIClient {
   }
 
   async listTasks(filters?: {
-    durum?: string;
-    oncelik?: string;
+    status?: string;
+    priority?: string;
     limit?: number;
   }): Promise<GorevTask[]> {
-    const { data } = await this.client.get("/api/gorevler", {
+    const { data } = await this.client.get("/api/v1/tasks", {
       params: filters,
     });
-    return data;
+    return data.data;
   }
 
   async createTask(task: {
-    baslik: string;
-    aciklama: string;
-    oncelik?: string;
+    title: string;
+    description: string;
+    priority?: string;
+    projectId?: string;
   }): Promise<GorevTask> {
-    const { data } = await this.client.post("/api/gorev", task);
-    return data;
+    const { data } = await this.client.post("/api/v1/tasks/from-template", {
+      template_id: "feature",
+      values: {
+        title: task.title,
+        description: task.description,
+        purpose: "Deliver the requested change",
+        users: "Workspace users",
+        criteria: "The change is reviewed and tested",
+        priority: task.priority ?? "orta",
+      },
+      proje_id: task.projectId,
+    });
+    return data.data;
   }
 
   async updateTask(
     id: string,
-    updates: { durum?: string; oncelik?: string }
+    updates: { status?: string; priority?: string }
   ): Promise<GorevTask> {
-    const { data } = await this.client.put(`/api/gorev/${id}`, updates);
-    return data;
+    const { data } = await this.client.put(`/api/v1/tasks/${id}`, updates);
+    return data.data;
   }
 
   async deleteTask(id: string): Promise<void> {
-    await this.client.delete(`/api/gorev/${id}`);
+    await this.client.delete(`/api/v1/tasks/${id}`);
   }
 
-  async advancedSearch(query: string, filters?: object): Promise<GorevTask[]> {
-    const { data } = await this.client.post("/api/search", {
-      query,
-      filters,
+  async searchTasks(query: string, priority?: string): Promise<GorevTask[]> {
+    const { data } = await this.client.get("/api/v1/tasks", {
+      params: { search: query, priority },
     });
-    return data;
+    return data.data;
   }
 }
 
@@ -416,18 +490,17 @@ async function demo() {
 
   // Create task
   const task = await client.createTask({
-    baslik: "Optimize database queries",
-    aciklama: "Add indexes and query optimization",
-    oncelik: "yuksek",
+    title: "Optimize database queries",
+    description: "Add indexes and query optimization",
+    priority: "yuksek",
+    projectId: PROJECT_ID,
   });
 
   // Update task
-  await client.updateTask(task.id, { durum: "devam_ediyor" });
+  await client.updateTask(task.id, { status: "devam_ediyor" });
 
   // Search
-  const results = await client.advancedSearch("database", {
-    oncelik: ["yuksek"],
-  });
+  const results = await client.searchTasks("database", "yuksek");
   console.log(`Found ${results.length} tasks`);
 }
 
@@ -460,12 +533,19 @@ type GorevClient struct {
 // Task represents a Gorev task
 type Task struct {
  ID        string `json:"id"`
- Baslik    string `json:"baslik"`
- Aciklama  string `json:"aciklama"`
- Durum     string `json:"durum"`
- Oncelik   string `json:"oncelik"`
+ Baslik    string `json:"title"`
+ Aciklama  string `json:"description"`
+ Durum     string `json:"status"`
+ Oncelik   string `json:"priority"`
  ProjeID   string `json:"proje_id,omitempty"`
- SonTarih  string `json:"son_tarih,omitempty"`
+ SonTarih  string `json:"due_date,omitempty"`
+}
+
+// CreateTaskRequest is the body of POST /api/v1/tasks/from-template
+type CreateTaskRequest struct {
+ TemplateID string            `json:"template_id"`
+ Values     map[string]string `json:"values"`
+ ProjeID    string            `json:"proje_id,omitempty"`
 }
 
 // NewGorevClient creates a new Gorev API client
@@ -496,7 +576,7 @@ func (c *GorevClient) HealthCheck() (bool, error) {
 
 // ListTasks retrieves tasks with optional filtering
 func (c *GorevClient) ListTasks(filters map[string]string) ([]Task, error) {
- req, err := http.NewRequest("GET", c.BaseURL+"/api/gorevler", nil)
+ req, err := http.NewRequest("GET", c.BaseURL+"/api/v1/tasks", nil)
  if err != nil {
   return nil, err
  }
@@ -514,23 +594,26 @@ func (c *GorevClient) ListTasks(filters map[string]string) ([]Task, error) {
  }
  defer resp.Body.Close()
 
- var tasks []Task
- if err := json.NewDecoder(resp.Body).Decode(&tasks); err != nil {
+ // The answer wraps the tasks in data
+ var response struct {
+  Data []Task `json:"data"`
+ }
+ if err := json.NewDecoder(resp.Body).Decode(&response); err != nil {
   return nil, err
  }
 
- return tasks, nil
+ return response.Data, nil
 }
 
-// CreateTask creates a new task
-func (c *GorevClient) CreateTask(task Task) (*Task, error) {
- body, err := json.Marshal(task)
+// CreateTask creates a new task from a template
+func (c *GorevClient) CreateTask(reqBody CreateTaskRequest) (*Task, error) {
+ body, err := json.Marshal(reqBody)
  if err != nil {
   return nil, err
  }
 
  resp, err := c.Client.Post(
-  c.BaseURL+"/api/gorev",
+  c.BaseURL+"/api/v1/tasks/from-template",
   "application/json",
   bytes.NewBuffer(body),
  )
@@ -539,12 +622,14 @@ func (c *GorevClient) CreateTask(task Task) (*Task, error) {
  }
  defer resp.Body.Close()
 
- var createdTask Task
- if err := json.NewDecoder(resp.Body).Decode(&createdTask); err != nil {
+ var response struct {
+  Data Task `json:"data"`
+ }
+ if err := json.NewDecoder(resp.Body).Decode(&response); err != nil {
   return nil, err
  }
 
- return &createdTask, nil
+ return &response.Data, nil
 }
 
 // UpdateTask updates an existing task
@@ -556,7 +641,7 @@ func (c *GorevClient) UpdateTask(id string, updates map[string]string) error {
 
  req, err := http.NewRequest(
   "PUT",
-  c.BaseURL+"/api/gorev/"+id,
+  c.BaseURL+"/api/v1/tasks/"+id,
   bytes.NewBuffer(body),
  )
  if err != nil {
@@ -578,34 +663,34 @@ func (c *GorevClient) UpdateTask(id string, updates map[string]string) error {
  return nil
 }
 
-// AdvancedSearch performs advanced search with filters
-func (c *GorevClient) AdvancedSearch(query string, filters map[string]interface{}) ([]Task, error) {
- searchReq := map[string]interface{}{
-  "query":   query,
-  "filters": filters,
- }
-
- body, err := json.Marshal(searchReq)
+// SearchTasks searches the titles and descriptions of the tasks
+func (c *GorevClient) SearchTasks(query, priority string) ([]Task, error) {
+ req, err := http.NewRequest("GET", c.BaseURL+"/api/v1/tasks", nil)
  if err != nil {
   return nil, err
  }
 
- resp, err := c.Client.Post(
-  c.BaseURL+"/api/search",
-  "application/json",
-  bytes.NewBuffer(body),
- )
+ q := req.URL.Query()
+ q.Set("search", query)
+ if priority != "" {
+  q.Set("priority", priority)
+ }
+ req.URL.RawQuery = q.Encode()
+
+ resp, err := c.Client.Do(req)
  if err != nil {
   return nil, err
  }
  defer resp.Body.Close()
 
- var tasks []Task
- if err := json.NewDecoder(resp.Body).Decode(&tasks); err != nil {
+ var response struct {
+  Data []Task `json:"data"`
+ }
+ if err := json.NewDecoder(resp.Body).Decode(&response); err != nil {
   return nil, err
  }
 
- return tasks, nil
+ return response.Data, nil
 }
 
 func main() {
@@ -620,19 +705,26 @@ func main() {
 
  // List tasks
  tasks, err := client.ListTasks(map[string]string{
-  "durum": "devam_ediyor",
-  "limit": "10",
+  "status": "devam_ediyor",
+  "limit":  "10",
  })
  if err != nil {
   panic(err)
  }
  fmt.Printf("Active tasks: %d\n", len(tasks))
 
- // Create task
- newTask, err := client.CreateTask(Task{
-  Baslik:   "Implement health metrics",
-  Aciklama: "Add Prometheus metrics endpoints",
-  Oncelik:  "yuksek",
+ // Create task from the feature template
+ newTask, err := client.CreateTask(CreateTaskRequest{
+  TemplateID: "feature",
+  Values: map[string]string{
+   "title":       "Implement health metrics",
+   "description": "Add Prometheus metrics endpoints",
+   "purpose":     "Observe the health of the service",
+   "users":       "Operations team",
+   "criteria":    "The metrics are exposed for scraping",
+   "priority":    "yuksek",
+  },
+  ProjeID: "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
  })
  if err != nil {
   panic(err)
@@ -641,18 +733,16 @@ func main() {
 
  // Update task
  err = client.UpdateTask(newTask.ID, map[string]string{
-  "durum":   "devam_ediyor",
-  "oncelik": "yuksek",
+  "status":   "devam_ediyor",
+  "priority": "yuksek",
  })
  if err != nil {
   panic(err)
  }
  fmt.Println("Task updated successfully")
 
- // Advanced search
- results, err := client.AdvancedSearch("metrics", map[string]interface{}{
-  "oncelik": []string{"yuksek"},
- })
+ // Search tasks
+ results, err := client.SearchTasks("metrics", "yuksek")
  if err != nil {
   panic(err)
  }
@@ -676,52 +766,54 @@ BASE_URL="http://localhost:5082"
 curl -X GET "$BASE_URL/api/health" | jq
 
 # List tasks
-curl -X GET "$BASE_URL/api/gorevler?durum=devam_ediyor&limit=10" | jq
+curl -X GET "$BASE_URL/api/v1/tasks?status=devam_ediyor&limit=10" | jq
 
-# Create task
-curl -X POST "$BASE_URL/api/gorev" \
+# Create a task from the feature template
+curl -X POST "$BASE_URL/api/v1/tasks/from-template" \
   -H "Content-Type: application/json" \
   -d '{
-    "baslik": "Fix memory leak",
-    "aciklama": "Profile and fix memory leak in API server",
-    "oncelik": "yuksek"
+    "template_id": "feature",
+    "values": {
+      "title": "Fix memory leak",
+      "description": "Profile and fix memory leak in API server",
+      "purpose": "Keep the API server memory flat",
+      "users": "API clients",
+      "criteria": "Memory stays flat under load",
+      "priority": "yuksek"
+    },
+    "proje_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
   }' | jq
 
 # Update task
-TASK_ID="abc12345"
-curl -X PUT "$BASE_URL/api/gorev/$TASK_ID" \
+TASK_ID="550e8400-e29b-41d4-a716-446655440000"
+curl -X PUT "$BASE_URL/api/v1/tasks/$TASK_ID" \
   -H "Content-Type: application/json" \
   -d '{
-    "durum": "devam_ediyor",
-    "oncelik": "yuksek"
+    "status": "devam_ediyor",
+    "priority": "yuksek"
   }' | jq
 
-# Advanced search
-curl -X POST "$BASE_URL/api/search" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "query": "API",
-    "filters": {
-      "durum": ["devam_ediyor"],
-      "oncelik": ["yuksek"]
-    }
-  }' | jq
+# Search tasks
+curl -X GET "$BASE_URL/api/v1/tasks?search=API&priority=yuksek" | jq
 
 # Export tasks
-curl -X POST "$BASE_URL/api/export" \
+curl -X POST "$BASE_URL/api/v1/export" \
   -H "Content-Type: application/json" \
   -d '{
-    "format": "json",
-    "include_subtasks": true
+    "output_path": "/home/user/gorev-backup.json",
+    "format": "json"
   }' | jq
 
 # Get workspace summary
-curl -X GET "$BASE_URL/api/ozet" | jq
+curl -X GET "$BASE_URL/api/v1/summary" | jq
 ```
 
 ---
 
 ## WebSocket Real-Time Updates
+
+The endpoint reads the workspace from the `workspace_id` query parameter (or the `X-Workspace-Id` header)
+and closes a connection that names none.
 
 ### JavaScript/TypeScript WebSocket Client
 
@@ -731,12 +823,18 @@ curl -X GET "$BASE_URL/api/ozet" | jq
  */
 
 class GorevWebSocketClient {
-  private ws: WebSocket;
+  private ws?: WebSocket;
+  private url: string;
   private reconnectInterval: number = 5000;
   private reconnectAttempts: number = 0;
   private maxReconnectAttempts: number = 10;
 
-  constructor(private url: string = "ws://localhost:5082/ws") {
+  constructor(
+    workspaceId: string,
+    baseUrl: string = "ws://localhost:5082/ws"
+  ) {
+    // The endpoint takes the workspace from workspace_id or X-Workspace-Id
+    this.url = `${baseUrl}?workspace_id=${encodeURIComponent(workspaceId)}`;
     this.connect();
   }
 
@@ -770,25 +868,28 @@ class GorevWebSocketClient {
 
   private handleUpdate(update: {
     type: string;
-    task_id: string;
-    project_id: string;
-    timestamp: string;
-    data: any;
+    workspace_id: string;
+    entity_id?: string;
+    entity_type?: string;
+    action?: string;
+    data?: Record<string, unknown>;
+    timestamp: number;
   }): void {
-    console.log(`Task ${update.type}:`, update.task_id);
-
     switch (update.type) {
-      case "created":
-        console.log("New task created:", update.data);
+      case "task_created":
+        console.log("New task created:", update.entity_id, update.data);
         break;
-      case "updated":
-        console.log("Task updated:", update.data);
+      case "task_updated":
+        console.log("Task updated:", update.entity_id);
         break;
-      case "deleted":
-        console.log("Task deleted:", update.task_id);
+      case "task_deleted":
+        console.log("Task deleted:", update.entity_id);
+        break;
+      case "workspace_sync":
+        console.log("Workspace sync:", update.action);
         break;
       default:
-        console.log("Unknown update type:", update.type);
+        console.log("Event:", update.type, update.entity_id);
     }
   }
 
@@ -815,8 +916,8 @@ class GorevWebSocketClient {
   }
 }
 
-// Usage
-const wsClient = new GorevWebSocketClient();
+// Usage: pass the ID of the workspace whose changes to receive
+const wsClient = new GorevWebSocketClient("default");
 
 // Keep connection alive
 process.on("SIGINT", () => {
@@ -852,9 +953,10 @@ async function robustTaskCreation() {
     while (retries > 0) {
       try {
         task = await client.createTask({
-          baslik: "Critical task",
-          aciklama: "Important work",
-          oncelik: "yuksek",
+          title: "Critical task",
+          description: "Important work",
+          priority: "yuksek",
+          projectId: "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
         });
         break;
       } catch (error) {
@@ -906,4 +1008,4 @@ async function robustTaskCreation() {
 
 ---
 
-**Last Updated:** October 6, 2025 | **Version:** v0.16.3
+**Last Updated:** December 26, 2026 | **Version:** v0.18.1

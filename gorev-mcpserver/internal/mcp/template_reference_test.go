@@ -114,7 +114,7 @@ type documentedTemplateSection struct {
 func TestTheTemplateGuideAgreesWithTheBuiltInTemplates(t *testing.T) {
 	builtIn := loadBuiltInTemplates(t)
 
-	lines := outsideFences(strings.Split(string(repositoryFile(t, templateGuidePath)), "\n"))
+	lines := outsideFences(string(repositoryFile(t, templateGuidePath)))
 
 	aliases := parseTemplateAliasTable(t, templateGuidePath, lines)
 	region, ok := sectionLines(lines, "## Default Templates", 2)

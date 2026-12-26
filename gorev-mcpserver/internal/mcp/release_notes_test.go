@@ -4,9 +4,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 
+	testinghelpers "github.com/msenol/gorev/internal/testing"
 	"github.com/stretchr/testify/require"
 )
 
@@ -86,7 +86,7 @@ func TestTheReleaseNotesHoldEveryVersionAfterThePreviousRelease(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			output, err := releaseNotes(t, path, test.arguments...)
+			output, err := testinghelpers.ReleaseNotes(t, repositoryRoot, path, test.arguments...)
 
 			if test.refuses != "" {
 				var exitError *exec.ExitError
@@ -99,28 +99,4 @@ func TestTheReleaseNotesHoldEveryVersionAfterThePreviousRelease(t *testing.T) {
 			require.Equal(t, test.want, string(output))
 		})
 	}
-}
-
-// releaseNotes runs scripts/release-notes.sh on a changelog and returns what it
-// writes, with the error of a script which refuses. The script is written in bash:
-// a test which needs it is skipped where there is none
-func releaseNotes(t *testing.T, changelog string, arguments ...string) ([]byte, error) {
-	t.Helper()
-
-	if _, err := exec.LookPath("bash"); err != nil {
-		t.Skip("scripts/release-notes.sh is written in bash")
-	}
-	script := filepath.Join(repositoryRoot, "scripts", "release-notes.sh")
-	command := exec.Command("bash", append([]string{script}, arguments...)...)
-	command.Env = append(os.Environ(), "CHANGELOG="+changelog)
-	return command.Output()
-}
-
-// newestRelease is the newest version of the changelog of the repository, the way its
-// heading writes it
-func newestRelease(t *testing.T) string {
-	t.Helper()
-	output, err := releaseNotes(t, filepath.Join(repositoryRoot, "CHANGELOG.md"), "--latest-version")
-	require.NoError(t, err)
-	return strings.TrimSpace(string(output))
 }

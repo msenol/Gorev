@@ -4,6 +4,10 @@
 **Date:** October 12, 2025
 **Status:** STABLE - Ready for Production
 
+> **A record of the first phase of the i18n work, made for v0.17.0-rc1.** The paths and the commands below are those
+> of that day. How a message is written today is in the
+> [I18n Guidelines](../../../docs/development/gelistirme.md#i18n-guidelines) of the developer guide.
+
 ---
 
 ## Summary

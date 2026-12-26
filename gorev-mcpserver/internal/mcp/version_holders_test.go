@@ -3,9 +3,9 @@ package mcp
 import (
 	"encoding/json"
 	"regexp"
-	"strings"
 	"testing"
 
+	testinghelpers "github.com/msenol/gorev/internal/testing"
 	"github.com/stretchr/testify/require"
 )
 
@@ -31,7 +31,7 @@ var jsonVersionHolders = []string{
 // textVersionHolders are the files which hold the version in their text: the literal
 // of the command line when it is built without the Makefile, the user agent of the AI
 // providers, and the release the install scripts name as an example. The pattern
-// captures the version as the file writes it, without the v
+// captures the version without its v, whether or not the file writes one
 var textVersionHolders = []struct {
 	file    string
 	pattern string
@@ -48,7 +48,7 @@ var textVersionHolders = []struct {
 // and the test of the homepages the readmes and the page of the npm package. The
 // version of v0.18.1 was written in more than forty files, and one was missed
 func TestTheVersionHoldersNameTheNewestVersion(t *testing.T) {
-	newest := strings.TrimPrefix(newestRelease(t), "v")
+	newest := testinghelpers.NewestReleaseNumber(t, repositoryRoot)
 	for _, file := range jsonVersionHolders {
 		t.Run(file, func(t *testing.T) {
 			var manifest manifestVersion

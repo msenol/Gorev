@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/msenol/gorev/internal/i18n"
 	"github.com/msenol/gorev/internal/mcp"
+	testinghelpers "github.com/msenol/gorev/internal/testing"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"github.com/stretchr/testify/assert"
@@ -27,24 +29,31 @@ const (
 )
 
 // skippedDirectories hold no page: the files of git, the worktrees of the agents,
-// the dependencies and the output of the builds
-var skippedDirectories = []string{".git", ".claude", "node_modules", "out", "dist", "binaries"}
+// the dependencies, the output of the builds and the instance of VS Code which the
+// tests of the extension download
+var skippedDirectories = []string{".git", ".claude", "node_modules", "out", "dist", "binaries", ".vscode-test"}
 
-// historicalDirectories hold the pages which show the commands of older versions
-// on purpose and say so by the name of their directory: release notes, reports
-// and the pages kept for reference
+// historicalDirectories hold the pages which show an older version or a design on
+// purpose and say so by the name of their directory: release notes, reports and the
+// pages kept for reference
 var historicalDirectories = []string{"docs/legacy", "docs/releases", "docs/reports"}
 
-// historicalFiles are the pages in their own right which show the commands of an
-// older version or of a design, with the words at their top which say so
+// historicalFiles are the pages in their own right which show the commands or the
+// version of an older release, or of a design, with the words at their top which say so
 var historicalFiles = map[string]string{
-	"CHANGELOG.md":                                     "All notable changes to Gorev will be documented in this file",
-	"docs/architecture/architecture-v2.md":             "not a description of the binary",
-	"docs/architecture/technical-specification-v2.md":  "not a description of the binary",
-	"docs/debugging/VS_CODE_CONNECTION_FIX_SUMMARY.md": "A record of a fix made for v0.9.0",
-	"docs/development/REFACTOR_ENGLISH_FIELDS.md":      "Tamamlanmış bir işin kaydı",
-	"docs/migration/v0.15-to-v0.16.md":                 "A historical guide",
-	"gorev-vscode/diagnose-extension.md":               "A record of a diagnosis made for v0.8.1",
+	"CHANGELOG.md":                                                    "All notable changes to Gorev will be documented in this file",
+	"docs/architecture/architecture-v2.md":                            "not a description of the binary",
+	"docs/architecture/technical-specification-v2.md":                 "not a description of the binary",
+	"docs/debugging/VS_CODE_CONNECTION_FIX_SUMMARY.md":                "A record of a fix made for v0.9.0",
+	"docs/development/MULTI_WORKSPACE_IMPLEMENTATION.md":              "A record of the multi-workspace work made for v0.16.0",
+	"docs/development/REFACTOR_ENGLISH_FIELDS.md":                     "Tamamlanmış bir işin kaydı",
+	"docs/development/documentation-update-report-v0.11.1-phase10.md": "A record of a documentation update made for v0.11.1",
+	"docs/development/dry-patterns-guide.md":                          "A historical guide",
+	"docs/migration/v0.15-to-v0.16.md":                                "A historical guide",
+	"gorev-mcpserver/docs/MIGRATION_GUIDE_v0.17.md":                   "A historical guide",
+	"gorev-mcpserver/docs/i18n/PHASE_1_COMPLETE.md":                   "A record of the first phase of the i18n work",
+	"gorev-vscode/diagnose-extension.md":                              "A record of a diagnosis made for v0.8.1",
+	"gorev-vscode/docs/TEMPLATE_WIZARD_v0.6.14.md":                    "A record of the template wizard made for v0.6.14",
 }
 
 // commandMention matches the binary named with a command, and with its subcommand
@@ -66,11 +75,8 @@ var flagMention = regexp.MustCompile(`(^|\s)--?([a-z][a-z0-9-]*)`)
 // argument matches a word which can be the first argument of a command
 var argument = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
-// inlineCode matches a span in backticks, htmlCode a code element
-var (
-	inlineCode = regexp.MustCompile("`([^`\n]+)`")
-	htmlCode   = regexp.MustCompile(`(?s)<code>(.*?)</code>`)
-)
+// htmlCode matches a code element of a page in HTML
+var htmlCode = regexp.MustCompile(`(?s)<code>(.*?)</code>`)
 
 // command is a command of the binary as the user sees it: the names of its
 // subcommands and of the flags it takes
@@ -81,12 +87,6 @@ type command struct {
 
 // commandsOf are the commands of the binary by their path
 type commandsOf map[string]command
-
-// codeLine is a line of code a page shows, with the number of the line
-type codeLine struct {
-	line int
-	text string
-}
 
 // newCommandsOf walks the commands of the binary as the user sees them. The flags
 // of a command are its own and the ones it inherits
@@ -194,26 +194,34 @@ func TestTheTextsNameCommandsTheBinaryHas(t *testing.T) {
 func TestTheDocumentsNameCommandsTheBinaryHas(t *testing.T) {
 	tree, tools := newCommandsOf(), toolNames()
 	for _, page := range pages(t) {
+		if isHistory(page) {
+			continue
+		}
 		raw, err := os.ReadFile(filepath.Join(repositoryRoot, page))
 		require.NoError(t, err)
-		document := string(raw)
-		if note, isOld := historicalFiles[page]; isOld {
-			require.Contains(t, top(document), note, "%s shows the commands of an older version and does not say so at its top", page)
-			continue
-		}
-		if slices.ContainsFunc(historicalDirectories, func(dir string) bool {
-			return strings.HasPrefix(page, dir+"/")
-		}) {
-			continue
-		}
-		shown := codeOf(page, document)
-		if !slices.ContainsFunc(shown, func(code codeLine) bool { return commandMention.MatchString(code.text) }) {
+		shown := codeOf(page, string(raw))
+		if !slices.ContainsFunc(shown, func(code testinghelpers.Line) bool { return commandMention.MatchString(code.Text) }) {
 			continue
 		}
 		t.Run(page, func(t *testing.T) {
 			for _, code := range shown {
-				checkCommands(t, fmt.Sprintf("%s:%d", page, code.line), code.text, tree, tools)
+				checkCommands(t, fmt.Sprintf("%s:%d", page, code.Number), code.Text, tree, tools)
 			}
+		})
+	}
+}
+
+// TestThePagesOfHistorySaySoAtTheirTop: a page of historicalFiles is left out of the
+// tests which read the pages of today. It is left out because it says at its top what
+// it is: a page which loses those words would still be left out, and nothing else
+// would say it
+func TestThePagesOfHistorySaySoAtTheirTop(t *testing.T) {
+	for _, page := range slices.Sorted(maps.Keys(historicalFiles)) {
+		t.Run(page, func(t *testing.T) {
+			raw, err := os.ReadFile(filepath.Join(repositoryRoot, page))
+			require.NoError(t, err)
+			require.Contains(t, top(string(raw)), historicalFiles[page],
+				"%s shows an older version and does not say so at its top", page)
 		})
 	}
 }
@@ -243,36 +251,47 @@ func pages(t *testing.T) []string {
 
 // top are the first lines of a page
 func top(document string) string {
-	lines := strings.Split(document, "\n")
+	lines := strings.SplitN(document, "\n", 21)
 	return strings.Join(lines[:min(len(lines), 20)], "\n")
 }
 
-// codeOf returns the code a page shows, line by line: the fenced blocks and the
-// spans in backticks of a page in Markdown, the code elements of a page in HTML.
-// The prose is left out: it names the binary without naming a command. A fence
-// may be indented, as the blocks of a list are
-func codeOf(path, document string) []codeLine {
+// isHistory tells whether a page shows an older version or a design on purpose: it is
+// in a directory kept for reference, or it is one of the pages in their own right
+// which say so at their top (see TestThePagesOfHistorySaySoAtTheirTop)
+func isHistory(page string) bool {
+	if _, isOld := historicalFiles[page]; isOld {
+		return true
+	}
+	return slices.ContainsFunc(historicalDirectories, func(dir string) bool {
+		return strings.HasPrefix(page, dir+"/")
+	})
+}
+
+// codeOf returns the code a page shows, line by line and in the order of the page:
+// the fenced blocks and the spans in backticks of a page in Markdown, the code
+// elements of a page in HTML. The prose is left out: it names the binary without
+// naming a command
+func codeOf(path, document string) []testinghelpers.Line {
 	if strings.HasSuffix(path, ".html") {
-		var found []codeLine
+		var found []testinghelpers.Line
 		for _, span := range htmlCode.FindAllStringSubmatchIndex(document, -1) {
-			found = append(found, codeLine{strings.Count(document[:span[2]], "\n") + 1, document[span[2]:span[3]]})
+			found = append(found, testinghelpers.Line{
+				Number: strings.Count(document[:span[2]], "\n") + 1,
+				Text:   document[span[2]:span[3]],
+			})
 		}
 		return found
 	}
 
-	var found []codeLine
-	inFence := false
-	for n, line := range strings.Split(document, "\n") {
-		switch {
-		case strings.HasPrefix(strings.TrimSpace(line), "```"):
-			inFence = !inFence
-		case inFence:
-			found = append(found, codeLine{n + 1, line})
-		default:
-			for _, span := range inlineCode.FindAllStringSubmatch(line, -1) {
-				found = append(found, codeLine{n + 1, span[1]})
-			}
+	var code []testinghelpers.Line
+	for _, line := range testinghelpers.Markdown(document) {
+		if line.Fenced {
+			code = append(code, line)
+			continue
+		}
+		for _, span := range testinghelpers.CodeSpans(line.Text) {
+			code = append(code, testinghelpers.Line{Number: line.Number, Text: span})
 		}
 	}
-	return found
+	return code
 }
