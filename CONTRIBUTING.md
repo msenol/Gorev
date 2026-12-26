@@ -1,7 +1,7 @@
 # Contributing to Gorev
 
 > **Version**: This documentation is valid for v0.18.1
-> **Last Updated**: December 23, 2026
+> **Last Updated**: December 26, 2026
 
 Gorev is a task management server for AI assistants (MCP) with a REST API, an embedded Web UI and a VS Code
 extension. This page is the contributor guide for the code of v0.18.1: how to set it up, how the repository is laid
@@ -287,11 +287,16 @@ example `createMCPListCommand` (`mcp_commands.go`) or `createIDECommand` (`main.
 - `TestTheTextsNameCommandsTheBinaryHas` reads the flat locale files (`tr_flat.json`, `en_flat.json`) and requires
   every command named in a text to exist with its subcommands and flags. `TestTheDocumentsNameCommandsTheBinaryHas`
   does the same for every Markdown and HTML page of the repository (outside `node_modules`, `.git`, `.claude`,
-  `out`, `dist`, `binaries`), reading the fenced blocks and the code spans; a tool after `gorev mcp call` must be
-  registered. Pages under `docs/legacy`, `docs/releases` and `docs/reports` are exempt without a note; the
-  historical files listed in `commands_test.go` have to say so at their top, or the test fails. Write a command in
-  a page only as the binary has it, and never put a prose word right after the bare name of the binary in a code
-  span.
+  `out`, `dist`, `binaries` and `.vscode-test`), reading the fenced blocks and the code spans; a tool after
+  `gorev mcp call` must be registered. Write a command in a page only as the binary has it, and never put a prose
+  word right after the bare name of the binary in a code span.
+- `TestTheVersionBannersNameTheNewestVersion` reads the same pages for a version banner, a `**Version**` label in
+  bold: a page which states a version names the newest release of the changelog. A banner is changed after the page
+  is read against the code; `TestTheHomepagesNameTheNewestVersion` holds the homepages to the same version.
+- A page which shows an older version or a design on purpose is left out of both tests. The pages of `docs/legacy`,
+  `docs/releases` and `docs/reports` say so by the name of their directory; a page in its own right has to say so
+  at its top and is listed with those words in `historicalFiles` of `gorev-mcpserver/cmd/gorev/commands_test.go`,
+  or `TestThePagesOfHistorySaySoAtTheirTop` fails.
 
 ## Adding a Database Migration
 

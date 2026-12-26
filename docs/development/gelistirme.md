@@ -436,7 +436,11 @@ denetimi olmayan satırlar elle artırılır.
 | `gorev-mcpserver/internal/ai/providers/http_client.go` | AI sağlayıcılarına giden kullanıcı aracısı (`Gorev/X.Y.Z`) | aynı test |
 | `install.sh`, `install.ps1` | iletideki örnek (`VERSION=vX.Y.Z`) | aynı test |
 | `README.md`, `README.tr.md`, `gorev-npm/README.md` | banner ve npm sayfasındaki `### vX.Y.Z` başlığı | `TestTheHomepagesNameTheNewestVersion` |
-| `gorev-vscode/README.md`, `gorev-vscode/README.tr.md`, `gorev-vscode/CHANGELOG.md`, `CLAUDE.md`, `CONTRIBUTING.md` ve `docs/` ile `gorev-mcpserver/docs/` altındaki sayfalar | rozetteki sürüm, banner ve metin | elle |
+| `**Version:**` bayrağı taşıyan her sayfa (`CLAUDE.md`, `CONTRIBUTING.md`, `docs/`, `gorev-mcpserver/docs/`, `gorev-web/README.md`) | bayrağın sürümü | `TestTheVersionBannersNameTheNewestVersion`; bayrak elle artırılır |
+| `gorev-vscode/README.md`, `gorev-vscode/README.tr.md`, `gorev-vscode/CHANGELOG.md` | rozetteki sürüm ve en yeni bölüm | elle |
+
+Eski bir sürümü bilerek anlatan sayfa bu denetimlerin dışında tutulur ve bunu tepesinde söyler. Kural ve listesi
+`CONTRIBUTING.md`'nin [Komut Ekleme](../../CONTRIBUTING.md#adding-a-cli-command) bölümündedir.
 
 `CHANGELOG.md` satırları CRLF (`\r\n`) ile biter: dosyayı satır sonlarını koruyan bir düzenleyiciyle açın.
 Yeni bir satır en çok 118 karakterdir ve bir kod aralığı iki satıra ayrılmaz.
