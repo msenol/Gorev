@@ -213,4 +213,4 @@ For detailed hosting information, see:
 
 **Last Updated:** November 22, 2025
 **Maintainer:** Gorev Project
-**Version:** 2.0 (Redesigned)
+**Release:** 2.0 (Redesigned)
