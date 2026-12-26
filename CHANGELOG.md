@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The scripts of releases which no longer exist: `build-release.sh`, `create-github-release.sh`,
   `package-vscode-extension.sh` and `update-docs-version.sh`, hard-coded to old versions, and
   `gorev-mcpserver/VERSION`, which held v0.15.23. The workflows took their place
+- Six files of layouts which are gone, at the root. `install-with-data.sh`, hard-coded to v0.14.0, installed a
+  wrapper and copied the data files; `gorev-wrapper.sh`, `start-server.sh`, `start-extension.sh` and
+  `fix-extension.sh` are helpers of the summer of 2025, two of them with the path of one machine; and
+  `checksums.txt` is the list of v0.15.8, the only file which named them. Each release carries its own
 
 ### Fixed
 
