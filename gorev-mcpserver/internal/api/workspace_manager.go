@@ -297,22 +297,6 @@ func (wm *WorkspaceManager) UpdateTaskCount(ctx context.Context, workspaceID str
 	return nil
 }
 
-// Cleanup removes workspaces that haven't been accessed recently
-func (wm *WorkspaceManager) Cleanup(maxAge time.Duration) error {
-	wm.mu.Lock()
-	defer wm.mu.Unlock()
-
-	now := time.Now()
-	for id, ws := range wm.workspaces {
-		if now.Sub(ws.LastAccessed()) > maxAge {
-			_ = ws.close(context.Background())
-			delete(wm.workspaces, id)
-		}
-	}
-
-	return nil
-}
-
 // CloseAll closes every workspace: the handlers of its MCP tools and, in the local
 // mode, its database. The one database the workspaces of the centralized mode share
 // is closed once, after them

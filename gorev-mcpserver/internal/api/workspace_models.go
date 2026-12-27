@@ -69,13 +69,8 @@ func (wc *WorkspaceContext) close(ctx context.Context) error {
 
 // Touch records that the workspace was accessed just now
 func (wc *WorkspaceContext) Touch() {
-	wc.markAccessedAt(time.Now())
-}
-
-// markAccessedAt records an access at the given time
-func (wc *WorkspaceContext) markAccessedAt(at time.Time) {
 	wc.mu.Lock()
-	wc.lastAccessed = at
+	wc.lastAccessed = time.Now()
 	wc.mu.Unlock()
 }
 
