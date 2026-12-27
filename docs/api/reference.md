@@ -376,7 +376,7 @@ gorev seed-test-data [--lang tr|en] [--minimal] [--force]
 # The tools the registry defines, with their parameters
 gorev mcp list
 
-# Call a tool: key=value pairs, a JSON value is taken as JSON; a single JSON object is taken as a whole
+# Call a tool: name=value for each parameter, or one JSON object for all of them
 gorev mcp call <tool> [param=value...] [--json] [--debug]
 gorev mcp call gorev_search mode=advanced 'filters={"durum":"beklemede","oncelik":"yuksek"}'
 gorev mcp call templateden_gorev_olustur template_id=bug 'values={"title":"Login button","module":"auth"}'
@@ -387,6 +387,12 @@ gorev mcp create-task --template=<template-id-or-alias> [--title T] [--descripti
 gorev mcp task-detail <task-id>
 gorev mcp projects
 ```
+
+Each parameter of `call` is `name=value` and takes the type which the schema of the tool declares for its
+name, the type `gorev mcp list` shows: an object or an array is JSON, a boolean is `true` or `false`, a
+number is written as JSON writes it, and a text stays as it is written, whatever it looks like. One
+argument which is a JSON object holds every parameter. A tool the server does not register, an argument
+which is not `name=value` and a value of another type are refused by name, before anything is opened.
 
 The shortcuts call the same tools with the names of their schema. `list-tasks` passes its flags to
 `gorev_listele` as `status`, `all_projects`, `limit` and `offset`. `create-task` passes its flags to

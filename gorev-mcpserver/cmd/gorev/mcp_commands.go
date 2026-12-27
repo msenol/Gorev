@@ -86,58 +86,16 @@ func createMCPCallCommand() *cobra.Command {
 		Short: i18n.T("cli.call"),
 		Args:  cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			toolName := args[0]
-			params := make(map[string]interface{})
-
-			// Try to parse as single JSON string first
-			isJSON := false
-			if len(args) == 2 {
-				var jsonParams map[string]interface{}
-				if err := json.Unmarshal([]byte(args[1]), &jsonParams); err == nil {
-					params = jsonParams
-					isJSON = true
-				}
+			tool, err := toolNamed(args[0])
+			if err != nil {
+				return err
+			}
+			params, err := argumentsOf(tool, args[1:])
+			if err != nil {
+				return err
 			}
 
-			// If not JSON, parse as key=value pairs
-			if !isJSON {
-				for i := 1; i < len(args); i++ {
-					parts := strings.SplitN(args[i], "=", 2)
-					if len(parts) == 2 {
-						key := parts[0]
-						value := parts[1]
-
-						// The values parameter takes a JSON object
-						if key == constants.ParamValues {
-							var values map[string]interface{}
-							if err := json.Unmarshal([]byte(value), &values); err == nil {
-								params[key] = values
-							} else {
-								return fmt.Errorf("%s: %w", i18n.T("error.valuesNotJSON"), err)
-							}
-							continue
-						}
-
-						// Convert boolean strings
-						switch value {
-						case "true":
-							params[key] = true
-						case "false":
-							params[key] = false
-						default:
-							// Try to parse as JSON for nested objects
-							var jsonValue interface{}
-							if err := json.Unmarshal([]byte(value), &jsonValue); err == nil {
-								params[key] = jsonValue
-							} else {
-								params[key] = value
-							}
-						}
-					}
-				}
-			}
-
-			result, err := callTool(toolName, params)
+			result, err := callTool(tool.Name, params)
 			if err != nil {
 				return err
 			}

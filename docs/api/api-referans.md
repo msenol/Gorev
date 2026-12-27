@@ -388,7 +388,7 @@ gorev seed-test-data [--lang tr|en] [--minimal] [--force]
 # Kayıt defterinin tanımladığı araçlar, parametreleriyle
 gorev mcp list
 
-# Araç çağır: anahtar=değer çiftleri, JSON olan değer JSON olarak alınır; tek bir JSON nesnesi bütünüyle alınır
+# Araç çağır: her parametre ad=değer, ya da her biri tek bir JSON objesinde
 gorev mcp call <araç> [param=değer...] [--json] [--debug]
 gorev mcp call gorev_search mode=advanced 'filters={"durum":"beklemede","oncelik":"yuksek"}'
 gorev mcp call templateden_gorev_olustur template_id=bug 'values={"title":"Login butonu","module":"auth"}'
@@ -399,6 +399,12 @@ gorev mcp create-task --template=<şablon-id-ya-da-takma-ad> [--title B] [--desc
 gorev mcp task-detail <görev-id>
 gorev mcp projects
 ```
+
+`call` içinde her parametre `ad=değer` biçimindedir ve değer, aracın şemasının o ad için bildirdiği türü
+alır; bunu `gorev mcp list` gösterir: bir obje ya da dizi JSON'dur, bir boolean `true` ya da `false`
+olur, bir sayı JSON'un yazdığı gibi yazılır, bir metin ise nasıl görünürse görünsün yazıldığı gibi kalır.
+Tek bir JSON objesi olan argüman bütün parametreleri taşır. Sunucunun kaydetmediği bir araç, `ad=değer`
+biçiminde olmayan bir argüman ve başka türde bir değer, hiçbir şey açılmadan adıyla geri çevrilir.
 
 Kısayollar aynı araçları şemalarındaki adlarla çağırır. `list-tasks`, bayraklarını `gorev_listele` aracına
 `status`, `all_projects`, `limit` ve `offset` olarak geçirir. `create-task`, bayraklarını

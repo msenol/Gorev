@@ -337,7 +337,8 @@ gorev mcp call gorev_listele status=beklemede all_projects=true limit=20
 ```
 
 `gorev mcp list-tasks` is the shortcut for `gorev_listele`; it lists tasks of all projects by default (up to 50).
-`gorev mcp call` passes any tool its parameters under the names `gorev mcp list` shows.
+`gorev mcp call` passes any tool its parameters as `name=value`, each with the type `gorev mcp list`
+shows for its name.
 
 **AI Assistant**: ask `Show me all my tasks` or `List the pending tasks`.
 
