@@ -210,7 +210,7 @@ npm run build                          # Build production bundle
 npm run preview                        # Preview production build
 
 # Note: Web UI is automatically embedded in Go binary via build-web target
-# The production build goes to gorev-mcpserver/binaries/web-ui/
+# The production build goes to gorev-mcpserver/cmd/gorev/web/dist/, which the binary embeds
 ```
 
 ### VS Code Extension Development
