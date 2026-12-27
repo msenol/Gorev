@@ -78,10 +78,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and its PID was given to another process, a daemon started under another home directory passed for the
   daemon of the lock, and `gorev daemon-status` reported it with the PID of that other process. Such a lock
   file is removed by `gorev daemon-status` and gives way to the next start
-- A daemon which ends removes only the lock file it wrote. It removed whatever file it found there, the lock
-  of a daemon which took over while it ran included
+- A daemon which ends removes only the lock file it wrote. It removed whatever file it found there: the lock
+  of a daemon which took over while it ran, and a file it could not read, whose writer is not known. Such a
+  file stays, and the daemon logs the error of the read
 - `CLAUDE.md` said that the production build goes to `gorev-mcpserver/binaries/web-ui/`: the configuration of
   Vite writes it to `gorev-mcpserver/cmd/gorev/web/dist/`, which the binary embeds
+- A look at a lock file reaches the daemon it names directly. The request went through a proxy which the
+  environment names and followed redirects. Where `GOREV_API_HOST` names an address other than the loopback, a
+  proxy which refused the connection passed for an address where nothing listens, and the lock file of a daemon
+  which was hung gave way to the next start; one which answered passed for a daemon which may be hung, and a
+  daemon behind a redirect passed for the daemon of the lock. The health check of the other callers is as it was
+- The reason a start is refused is the answer as it is: a daemon runs already, or a process which may be the
+  daemon, hung, holds the lock file. The second came wrapped in two steps which did not fail,
+  `failed to create the lock file: failed to write the lock file:`, and the first was unwrapped in a special
+  case of the command
 
 ### Tests
 
@@ -109,6 +119,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The look at a lock file, which every reader of it goes by, is pinned in its eight cases, and a daemon which
   runs in the test process is ended with the signal of `gorev daemon-stop` after another lock file was put in
   the place of its own
+- The look at a lock file is tried with a proxy of the environment set and a redirect to another daemon: it
+  asked the proxy and followed the redirect before. A request whose connection is ended without an answer, and
+  one where the client gives up, say that the connection was not refused
+- The client of `gorev mcp-proxy` in the local mode is tried to answer with the reason in both languages, after
+  one request to the daemon, and to run no binary
+- A test of a detached start gives it a script in place of the binary it forks, and ends with the assertion
+  that nothing was forked: without it, a failing check forked the test binary as a daemon, with the whole test
+  suite in it
+- The release of a lock file leaves one which is no lock file and one which cannot be read, with the error of
+  the read, and both refusals of a claim are the answer of the claim as they are, in the package and at the
+  command
 
 ## [v0.18.1] - 2026-12-25
 
