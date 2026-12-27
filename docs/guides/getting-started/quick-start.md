@@ -443,7 +443,7 @@ The binary has these thirteen commands:
 | `mcp-proxy` | MCP proxy to the daemon: detects or starts it, registers the workspace, forwards stdio calls |
 | `seed-test-data` | Seed the database with sample data (`--minimal`, `--force`, `--lang`) |
 | `serve` | Start the MCP server over stdio and the REST API and Web UI |
-| `template` | Task templates: `aliases`, `init`, `list [category]`, `show <template-id>` |
+| `template` | Task templates: `aliases`, `init`, `list [category]`, `show <template-id-or-alias>` |
 | `version` | Show version and build information |
 
 Every command takes `--lang tr` or `--lang en`, and `-h` or `--help`. `serve` takes `--api-port`, `--no-api`,

@@ -363,7 +363,7 @@ gorev mcp-proxy [--debug]
 
 ```bash
 gorev init [--global]          # Create .gorev/gorev.db in the current directory, or ~/.gorev/gorev.db
-gorev template list [kategori]
+gorev template list [category]
 gorev template show <template-id-or-alias>
 gorev template init            # Create the default templates that are missing
 gorev template aliases

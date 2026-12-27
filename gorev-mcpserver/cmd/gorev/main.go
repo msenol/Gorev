@@ -320,7 +320,7 @@ func newRootCommand() *cobra.Command {
 	}
 
 	templateListCmd := &cobra.Command{
-		Use:   "list [kategori]",
+		Use:   "list [category]",
 		Short: i18n.T("cli.templateList"),
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -333,7 +333,7 @@ func newRootCommand() *cobra.Command {
 	}
 
 	templateShowCmd := &cobra.Command{
-		Use:   "show <template-id>",
+		Use:   "show <template-id-or-alias>",
 		Short: i18n.T("cli.templateShow"),
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {

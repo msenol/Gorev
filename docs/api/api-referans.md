@@ -375,7 +375,7 @@ gorev mcp-proxy [--debug]
 
 ```bash
 gorev init [--global]          # Geçerli dizine .gorev/gorev.db, ya da ~/.gorev/gorev.db oluştur
-gorev template list [kategori]
+gorev template list [category]
 gorev template show <şablon-id-ya-da-takma-ad>
 gorev template init            # Eksik varsayılan şablonları oluştur
 gorev template aliases
