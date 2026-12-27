@@ -40,6 +40,10 @@ func (s *APIServer) handleMCPToolCall(c *fiber.Ctx) error {
 	ctx := s.getContextFromRequest(c)
 	wsCtx, err := s.workspaceManager.GetWorkspaceContext(ctx, workspaceID.(string))
 	if err != nil {
+		// A daemon has no workspace of its own for the tool to run on
+		if s.isYonetici == nil {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": s.noWorkspace(c).Message})
+		}
 		// The workspace is not registered: the tool runs on the workspace of the
 		// server itself, as the REST handlers do. The context is there for the
 		// events of the request, which name the workspace it asked for

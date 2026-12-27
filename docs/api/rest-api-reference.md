@@ -1,6 +1,6 @@
 # REST API Reference
 
-**Last Updated:** 17 December 2026
+**Last Updated:** 27 December 2026
 **API Version:** v1
 **Base URL:** `http://localhost:5082/api/v1`
 **Framework:** Fiber (Go)
@@ -36,6 +36,8 @@ Every request is answered for one workspace:
 
 - Without an `X-Workspace-Id` header, or with the ID of a workspace that is not
   registered, the server answers for the workspace of the directory it was started in.
+  The daemon is started in no such directory: there such a request is answered `400`
+  without the header and `404` with the ID of a workspace that is not registered.
 - With the ID of a registered workspace, the server answers for that workspace.
 
 The Web UI and the extension send `X-Workspace-Id` with every request. The endpoints
@@ -1212,7 +1214,8 @@ unknown format, mode or conflict resolution, a file that does not exist or is no
 Call an MCP tool over HTTP. The body holds the arguments of the tool. The tool runs on the workspace the
 header names: each registered workspace has its own handlers, with its file watcher, from its registration to
 the end of the server: they are closed when it is unregistered and when the server shuts down, with its
-database. A request which names no registered workspace runs on the workspace of the server itself.
+database. A request which names no registered workspace runs on the workspace of the server itself; the daemon
+has none, and answers `404`.
 
 ```bash
 curl -X POST http://localhost:5082/api/v1/mcp/gorev_listele \
@@ -1232,7 +1235,7 @@ curl -X POST http://localhost:5082/api/v1/mcp/gorev_listele \
 ```
 
 **Errors:** `400` without the `X-Workspace-Id` header, `404` for a tool the server does
-not know, `500` when the tool fails.
+not know or, on the daemon, for a workspace that is not registered, `500` when the tool fails.
 
 ---
 

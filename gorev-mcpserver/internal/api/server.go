@@ -292,7 +292,10 @@ func (s *APIServer) getTasks(c *fiber.Ctx) error {
 	}
 
 	// Call business logic with workspace context
-	iy := s.getIsYoneticiFromContext(c)
+	iy, err := s.workspaceOf(c)
+	if err != nil {
+		return err
+	}
 	ctx := s.getContextFromRequest(c)
 	gorevler, err := iy.GorevListele(ctx, filters)
 	if err != nil {
@@ -317,7 +320,10 @@ func (s *APIServer) getTask(c *fiber.Ctx) error {
 	}
 
 	// Get task details, named as every route names one, by a full or a short ID
-	iy := s.getIsYoneticiFromContext(c)
+	iy, err := s.workspaceOf(c)
+	if err != nil {
+		return err
+	}
 	ctx := s.getContextFromRequest(c)
 	task, err := gorevBul(ctx, iy, id)
 	if err != nil {
@@ -382,7 +388,10 @@ func (s *APIServer) updateTask(c *fiber.Ctx) error {
 	// Handle task updates - use GorevGuncelle with params map and workspace context
 	// Note: API accepts Turkish field names but DB columns are English since v0.17.0
 	// Mapping: durum -> status, proje_id -> project_id, oncelik -> priority
-	iy := s.getIsYoneticiFromContext(c)
+	iy, err := s.workspaceOf(c)
+	if err != nil {
+		return err
+	}
 	ctx := s.getContextFromRequest(c)
 	vy := iy.VeriYonetici()
 
@@ -454,7 +463,10 @@ func (s *APIServer) deleteTask(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "Task ID is required")
 	}
 
-	iy := s.getIsYoneticiFromContext(c)
+	iy, err := s.workspaceOf(c)
+	if err != nil {
+		return err
+	}
 	ctx := s.getContextFromRequest(c)
 	task, err := gorevBul(ctx, iy, id)
 	if err != nil {
@@ -495,7 +507,10 @@ func (s *APIServer) createTaskFromTemplate(c *fiber.Ctx) error {
 		degerler = req.Values
 	}
 
-	iy := s.getIsYoneticiFromContext(c)
+	iy, err := s.workspaceOf(c)
+	if err != nil {
+		return err
+	}
 	ctx := s.getContextFromRequest(c)
 	vy := iy.VeriYonetici()
 
@@ -537,20 +552,30 @@ func (s *APIServer) createTaskFromTemplate(c *fiber.Ctx) error {
 	})
 }
 
-// getIsYoneticiFromContext extracts workspace-specific IsYonetici from Fiber context
-// Falls back to global isYonetici if workspace context is not available (backward compatibility)
-func (s *APIServer) getIsYoneticiFromContext(c *fiber.Ctx) *gorev.IsYonetici {
-	isYonetici := middleware.GetIsYonetici(c)
-	if isYonetici == nil {
-		return s.isYonetici
+// workspaceOf gives the manager of the workspace a request answers for: the one the
+// request names, else the one of the directory the server was started in. A daemon
+// is started in no such directory: a request of it which names no registered
+// workspace is answered with the mistake of the request, in the language of the
+// request, in place of a manager which is not there
+func (s *APIServer) workspaceOf(c *fiber.Ctx) (*gorev.IsYonetici, error) {
+	if iy, ok := c.Locals("is_yonetici").(*gorev.IsYonetici); ok {
+		return iy, nil
 	}
-
-	iy, ok := isYonetici.(*gorev.IsYonetici)
-	if !ok {
-		return s.isYonetici
+	if s.isYonetici != nil {
+		return s.isYonetici, nil
 	}
+	return nil, s.noWorkspace(c)
+}
 
-	return iy
+// noWorkspace is the answer to a request which names no registered workspace, on a
+// server which has no workspace of a directory of its own: the request names none,
+// or one which is not registered
+func (s *APIServer) noWorkspace(c *fiber.Ctx) *fiber.Error {
+	lang := i18n.FromContext(s.getContextFromRequest(c))
+	if id := middleware.GetWorkspaceID(c); id != "" {
+		return fiber.NewError(fiber.StatusNotFound, i18n.TWithLang(lang, "error.workspaceNotFound", map[string]interface{}{"ID": id}))
+	}
+	return fiber.NewError(fiber.StatusBadRequest, i18n.TWithLang(lang, "error.workspaceRequired"))
 }
 
 // getContextFromRequest stores the language of the request in the context when the
@@ -570,7 +595,10 @@ func (s *APIServer) getContextFromRequest(c *fiber.Ctx) context.Context {
 
 // getProjects retrieves all projects
 func (s *APIServer) getProjects(c *fiber.Ctx) error {
-	iy := s.getIsYoneticiFromContext(c)
+	iy, err := s.workspaceOf(c)
+	if err != nil {
+		return err
+	}
 	ctx := s.getContextFromRequest(c)
 
 	projeler, err := iy.ProjeListele(ctx)
@@ -592,7 +620,10 @@ func (s *APIServer) getProject(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "Project ID is required")
 	}
 
-	iy := s.getIsYoneticiFromContext(c)
+	iy, err := s.workspaceOf(c)
+	if err != nil {
+		return err
+	}
 	ctx := s.getContextFromRequest(c)
 	proje, err := iy.VeriYonetici().ProjeGetir(ctx, id)
 	if err != nil {
@@ -620,7 +651,10 @@ func (s *APIServer) createProject(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "Project name is required")
 	}
 
-	iy := s.getIsYoneticiFromContext(c)
+	iy, err := s.workspaceOf(c)
+	if err != nil {
+		return err
+	}
 	ctx := s.getContextFromRequest(c)
 
 	// Create project using business logic
@@ -648,7 +682,10 @@ func (s *APIServer) getProjectTasks(c *fiber.Ctx) error {
 		"proje_id": projeID,
 	}
 
-	iy := s.getIsYoneticiFromContext(c)
+	iy, err := s.workspaceOf(c)
+	if err != nil {
+		return err
+	}
 	ctx := s.getContextFromRequest(c)
 	gorevler, err := iy.GorevListele(ctx, filters)
 	if err != nil {
@@ -672,7 +709,10 @@ func (s *APIServer) activateProject(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "Project ID is required")
 	}
 
-	iy := s.getIsYoneticiFromContext(c)
+	iy, err := s.workspaceOf(c)
+	if err != nil {
+		return err
+	}
 	ctx := s.getContextFromRequest(c)
 	if err := projectNotFound(ctx, iy.VeriYonetici(), projeID); err != nil {
 		return err
@@ -698,7 +738,10 @@ func (s *APIServer) activateProject(c *fiber.Ctx) error {
 func (s *APIServer) getTemplates(c *fiber.Ctx) error {
 	kategori := c.Query("kategori")
 
-	iy := s.getIsYoneticiFromContext(c)
+	iy, err := s.workspaceOf(c)
+	if err != nil {
+		return err
+	}
 	ctx := s.getContextFromRequest(c)
 	templateler, err := iy.VeriYonetici().TemplateListele(ctx, kategori)
 	if err != nil {
@@ -714,7 +757,10 @@ func (s *APIServer) getTemplates(c *fiber.Ctx) error {
 
 // initializeTemplates creates default templates (TR/EN pairs) in the database
 func (s *APIServer) initializeTemplates(c *fiber.Ctx) error {
-	iy := s.getIsYoneticiFromContext(c)
+	iy, err := s.workspaceOf(c)
+	if err != nil {
+		return err
+	}
 	ctx := s.getContextFromRequest(c)
 
 	// Call the business logic to initialize templates
@@ -730,7 +776,10 @@ func (s *APIServer) initializeTemplates(c *fiber.Ctx) error {
 
 // getSummary retrieves system-wide summary statistics
 func (s *APIServer) getSummary(c *fiber.Ctx) error {
-	iy := s.getIsYoneticiFromContext(c)
+	iy, err := s.workspaceOf(c)
+	if err != nil {
+		return err
+	}
 	ctx := s.getContextFromRequest(c)
 
 	// Get all tasks
@@ -934,7 +983,10 @@ func (s *APIServer) getSubtasks(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "Parent task ID is required")
 	}
 
-	iy := s.getIsYoneticiFromContext(c)
+	iy, err := s.workspaceOf(c)
+	if err != nil {
+		return err
+	}
 	ctx := s.getContextFromRequest(c)
 
 	// The parent is named as every route names one, by a full or a short ID
@@ -981,7 +1033,10 @@ func (s *APIServer) createSubtask(c *fiber.Ctx) error {
 	etiketler := splitTags(req.Tags)
 
 	// Create subtask using business logic with workspace context
-	iy := s.getIsYoneticiFromContext(c)
+	iy, err := s.workspaceOf(c)
+	if err != nil {
+		return err
+	}
 	ctx := s.getContextFromRequest(c)
 	parent, err := gorevBul(ctx, iy, parentID)
 	if err != nil {
@@ -1015,7 +1070,10 @@ func (s *APIServer) changeParent(c *fiber.Ctx) error {
 
 	// Change parent using business logic with workspace context. The task and its new
 	// parent are named as every route names one, by a full or a short ID
-	iy := s.getIsYoneticiFromContext(c)
+	iy, err := s.workspaceOf(c)
+	if err != nil {
+		return err
+	}
 	ctx := s.getContextFromRequest(c)
 	task, err := gorevBul(ctx, iy, taskID)
 	if err != nil {
@@ -1054,7 +1112,10 @@ func (s *APIServer) getHierarchy(c *fiber.Ctx) error {
 	}
 
 	// Get hierarchy using business logic with workspace context
-	iy := s.getIsYoneticiFromContext(c)
+	iy, err := s.workspaceOf(c)
+	if err != nil {
+		return err
+	}
 	ctx := s.getContextFromRequest(c)
 	task, err := gorevBul(ctx, iy, taskID)
 	if err != nil {
@@ -1078,7 +1139,10 @@ func (s *APIServer) getDependencies(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "Task ID is required")
 	}
 
-	iy := s.getIsYoneticiFromContext(c)
+	iy, err := s.workspaceOf(c)
+	if err != nil {
+		return err
+	}
 	ctx := s.getContextFromRequest(c)
 
 	// The task is named as every route names one, by a full or a short ID
@@ -1153,7 +1217,10 @@ func (s *APIServer) addDependency(c *fiber.Ctx) error {
 	}
 
 	// Add dependency using business logic with workspace context
-	iy := s.getIsYoneticiFromContext(c)
+	iy, err := s.workspaceOf(c)
+	if err != nil {
+		return err
+	}
 	ctx := s.getContextFromRequest(c)
 	// Both ends of the dependency have to exist, each named as every route names a
 	// task, by a full or a short ID
@@ -1189,7 +1256,10 @@ func (s *APIServer) removeDependency(c *fiber.Ctx) error {
 
 	// Remove dependency using VeriYonetici with workspace context. Both tasks are
 	// named as every route names one, by a full or a short ID
-	iy := s.getIsYoneticiFromContext(c)
+	iy, err := s.workspaceOf(c)
+	if err != nil {
+		return err
+	}
 	ctx := s.getContextFromRequest(c)
 	hedef, err := gorevBul(ctx, iy, hedefID)
 	if err != nil {
@@ -1215,7 +1285,10 @@ func (s *APIServer) removeDependency(c *fiber.Ctx) error {
 
 // getActiveProject retrieves the currently active project
 func (s *APIServer) getActiveProject(c *fiber.Ctx) error {
-	iy := s.getIsYoneticiFromContext(c)
+	iy, err := s.workspaceOf(c)
+	if err != nil {
+		return err
+	}
 	ctx := s.getContextFromRequest(c)
 	aktifProjeID, err := iy.VeriYonetici().AktifProjeGetir(ctx)
 	if err != nil {
@@ -1244,7 +1317,10 @@ func (s *APIServer) getActiveProject(c *fiber.Ctx) error {
 
 // removeActiveProject removes the active project setting
 func (s *APIServer) removeActiveProject(c *fiber.Ctx) error {
-	iy := s.getIsYoneticiFromContext(c)
+	iy, err := s.workspaceOf(c)
+	if err != nil {
+		return err
+	}
 	ctx := s.getContextFromRequest(c)
 	if err := iy.VeriYonetici().AktifProjeKaldir(ctx); err != nil {
 		return fmt.Errorf("failed to remove active project: %w", err)

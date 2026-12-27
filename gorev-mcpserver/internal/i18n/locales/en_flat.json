@@ -229,6 +229,7 @@
   "error.gorevDirCreateFailed": "failed to create .gorev directory: {{.Error}}",
   "error.workspaceDbInitFailed": "failed to initialize database for workspace {{.Name}}: {{.Error}}",
   "error.workspaceNotFound": "workspace not found: {{.ID}}",
+  "error.workspaceRequired": "the X-Workspace-Id header is required: this server answers for registered workspaces only",
   "error.unexpectedWorkspaceType": "unexpected workspace type",
   "error.dbCloseFailed": "failed to close database",
   "error.handlersCloseFailed": "failed to close the MCP handlers",

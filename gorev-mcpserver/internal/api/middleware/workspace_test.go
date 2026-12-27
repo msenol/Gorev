@@ -40,9 +40,9 @@ func appWithTheMiddleware(getter WorkspaceGetter) *fiber.App {
 }
 
 // TestTheMiddlewareLogsNothingForARequest pins that the middleware writes no line
-// to the log for a request. It wrote three for every request of the REST API: the
-// request with its headers, the workspace which was found and the manager which was
-// taken out of it
+// to the log for a request, whichever workspace it names. It wrote three for every
+// request of the REST API: the request with its headers, the workspace which was found
+// and the manager taken out of it, and one more for a workspace which is not registered
 func TestTheMiddlewareLogsNothingForARequest(t *testing.T) {
 	var lines bytes.Buffer
 	previous := log.Writer()
@@ -50,7 +50,7 @@ func TestTheMiddlewareLogsNothingForARequest(t *testing.T) {
 	t.Cleanup(func() { log.SetOutput(previous) })
 
 	app := appWithTheMiddleware(workspaces{workspace: standingIn{}})
-	for _, workspace := range []string{"one", ""} {
+	for _, workspace := range []string{"one", "no-such-workspace", ""} {
 		req := httptest.NewRequest(fiber.MethodGet, "/tasks", nil)
 		req.Header.Set("X-Workspace-Id", workspace)
 
@@ -58,28 +58,8 @@ func TestTheMiddlewareLogsNothingForARequest(t *testing.T) {
 
 		require.NoError(t, err)
 		require.NoError(t, resp.Body.Close())
-		assert.Equal(t, fiber.StatusOK, resp.StatusCode)
+		assert.Equal(t, fiber.StatusOK, resp.StatusCode, "the request which names %q goes on", workspace)
 	}
 
-	assert.Empty(t, lines.String(), "the log of two requests")
-}
-
-// TestTheMiddlewareNamesAWorkspaceWhichIsNotRegistered pins that a request which
-// names a workspace the getter does not know is told of it in the log: the request
-// goes on, and nothing else says why it found no workspace
-func TestTheMiddlewareNamesAWorkspaceWhichIsNotRegistered(t *testing.T) {
-	var lines bytes.Buffer
-	previous := log.Writer()
-	log.SetOutput(&lines)
-	t.Cleanup(func() { log.SetOutput(previous) })
-
-	app := appWithTheMiddleware(workspaces{})
-
-	req := httptest.NewRequest(fiber.MethodGet, "/tasks", nil)
-	req.Header.Set("X-Workspace-Id", "no-such-workspace")
-	resp, err := app.Test(req)
-
-	require.NoError(t, err)
-	require.NoError(t, resp.Body.Close())
-	assert.Contains(t, lines.String(), "no-such-workspace")
+	assert.Empty(t, lines.String(), "the log of three requests")
 }

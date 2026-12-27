@@ -1,6 +1,6 @@
 # Sequence Diagrams - Gorev Daemon
 
-**Version:** v0.18.1 | **Last Updated:** December 27, 2026
+**Version:** v0.18.1 | **Last Updated:** December 28, 2026
 
 Detailed sequence diagrams showing the flow of operations in Gorev daemon architecture.
 
@@ -439,8 +439,9 @@ Local mode is the default: every workspace has its own `.gorev/gorev.db`, its ID
 SHA-256 of the absolute path in hex, and a registration of a path that is not a directory answers 400. In
 `centralized` mode (`--mode centralized` or `GOREV_MODE=centralized`) all workspaces share `CentralizedDBPath`
 (default `/data/gorev.db`); the ID comes from `workspace_id`, else the path hash, else the name, and queries are
-isolated by the `workspace_id` column. The middleware looks up only `X-Workspace-Id`; an unknown ID is logged and
-leaves the request without a workspace context, and REST handlers then fall back to the server's own `IsYonetici`.
+isolated by the `workspace_id` column. The middleware looks up only `X-Workspace-Id`; an unknown ID leaves the
+request without a workspace context. REST handlers then fall back to the server's own `IsYonetici`, and on a daemon,
+which has none, answer `400` without the header and `404` for an unknown ID.
 
 ---
 
@@ -520,4 +521,4 @@ benchmark run behind those figures for the current code. The Go benchmarks that 
 
 ---
 
-**Last Updated:** December 27, 2026 | **Version:** v0.18.1
+**Last Updated:** December 28, 2026 | **Version:** v0.18.1

@@ -2,7 +2,6 @@ package middleware
 
 import (
 	"context"
-	"log"
 
 	"github.com/gofiber/fiber/v2"
 )
@@ -27,14 +26,11 @@ func WorkspaceMiddleware(getter WorkspaceGetter) fiber.Handler {
 		c.Locals("workspace_path", workspacePath)
 		c.Locals("workspace_name", workspaceName)
 
-		// If workspace ID is provided, try to load the workspace context
+		// A workspace which is named and registered gives its manager to the handlers.
+		// One which is not registered is left out: the handler answers the request with
+		// it, as it answers a request which names no workspace
 		if workspaceID != "" {
-			workspace, err := getter.GetWorkspace(c.UserContext(), workspaceID)
-			if err != nil {
-				log.Printf("[Workspace Middleware] ❌ Failed to get workspace %s: %v", workspaceID, err)
-				// Don't fail the request, just log the error
-				// This allows workspace registration requests to proceed
-			} else {
+			if workspace, err := getter.GetWorkspace(c.UserContext(), workspaceID); err == nil {
 				// Store workspace context in Fiber locals for handlers to access
 				c.Locals("workspace", workspace)
 

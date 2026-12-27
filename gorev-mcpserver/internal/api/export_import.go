@@ -14,7 +14,10 @@ import (
 // wrong comes back as a gorev.InvalidInputError, which the error handler answers
 // with 400.
 func (s *APIServer) exportData(c *fiber.Ctx) error {
-	iy := s.getIsYoneticiFromContext(c)
+	iy, err := s.workspaceOf(c)
+	if err != nil {
+		return err
+	}
 	ctx := s.getContextFromRequest(c)
 
 	options := gorev.DefaultExportOptions("")
@@ -48,7 +51,10 @@ func (s *APIServer) exportData(c *fiber.Ctx) error {
 // what the file holds and where it conflicts with the workspace, and changes nothing.
 // A field the body leaves out keeps the default of an import.
 func (s *APIServer) importData(c *fiber.Ctx) error {
-	iy := s.getIsYoneticiFromContext(c)
+	iy, err := s.workspaceOf(c)
+	if err != nil {
+		return err
+	}
 	ctx := s.getContextFromRequest(c)
 
 	options := gorev.DefaultImportOptions("")

@@ -144,8 +144,9 @@ ve seçer.
 `api.NewAPIServer` Fiber uygulamasını şu sırayla kurar: `recover`, istek günlüğü, CORS (`localhost:5000`–`5003`
 için izin verir; çalışma alanı başlıklarını da kabul eder) ve `middleware.WorkspaceMiddleware`. Ara katman
 `X-Workspace-Id` başlığını okur, `WorkspaceManager.GetWorkspace` ile çalışma alanını bulur ve `is_yonetici`
-değerini Fiber lokallerine yazar. `getIsYoneticiFromContext` bu değeri kullanır; yoksa `serve` sürecinde
-kurulan legacy `isYonetici`'ye düşer.
+değerini Fiber lokallerine yazar. `workspaceOf` bu değeri kullanır; yoksa sunucunun başlatıldığı dizinin,
+`serve` sürecinde kurulan `isYonetici`'ye düşer. Daemon'da böyle bir dizin yoktur: orada çalışma alanı
+adlandırmayan istek `400`, kayıtlı olmayan bir çalışma alanı adlandıran istek `404` alır.
 
 Rotalar, köprü rotası `/api/v1/mcp/*` dahil, `internal/api/server.go` içindeki `setupRoutes` ile,
 WebSocket rotaları `registerWebSocketRoutes` ile kaydedilir. Rotaların tam listesi ve JSON yanıtları

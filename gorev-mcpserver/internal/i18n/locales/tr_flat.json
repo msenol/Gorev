@@ -287,6 +287,7 @@
   "error.gorevDirCreateFailed": ".gorev dizini oluşturulamadı: {{.Error}}",
   "error.workspaceDbInitFailed": "workspace {{.Name}} için veritabanı başlatılamadı: {{.Error}}",
   "error.workspaceNotFound": "workspace bulunamadı: {{.ID}}",
+  "error.workspaceRequired": "X-Workspace-Id başlığı zorunludur: bu sunucu yalnızca kayıtlı çalışma alanları için yanıt verir",
   "error.unexpectedWorkspaceType": "beklenmeyen workspace tipi",
   "error.dbCloseFailed": "veritabanı kapatılamadı",
   "error.handlersCloseFailed": "MCP handler'ları kapatılamadı",
