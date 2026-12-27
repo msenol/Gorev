@@ -1,6 +1,6 @@
 # Daemon Architecture - Gorev MCP Server
 
-**Version:** v0.18.1 | **Last Updated:** December 26, 2026 | **Status:** Production
+**Version:** v0.18.1 | **Last Updated:** December 27, 2026 | **Status:** Production
 
 ---
 
@@ -199,9 +199,10 @@ if err != nil {
     return fmt.Errorf("%s: %w", i18n.T("error.lockFileCreateFailed"), err)
 }
 
-// 2. Register cleanup on exit
+// 2. Release the lock on exit, while the file is the daemon's own: one which
+// names another process is the lock of a daemon which took over, and stays
 defer func() {
-    if err := daemon.RemoveLockFile(); err != nil {
+    if err := daemon.ReleaseLockFile(os.Getpid()); err != nil {
         log.Printf("Warning: Failed to remove lock file: %v", err)
     }
 }()
@@ -210,14 +211,26 @@ defer func() {
 apiServer := newAPIServer(port, nil)
 ```
 
-A lock file counts as the lock of a daemon which runs when the process it names is there and it answers
-`/api/health`, or when it was written less than ten seconds ago: a daemon which is still starting keeps its file.
-Any other lock file gives way: the next start replaces it, and `gorev daemon-status` removes it. The claim,
-`gorev daemon --detach`, `gorev daemon-status` and the `gorev mcp-proxy` client go by this one rule. `gorev daemon
---detach` names the daemon which runs already in place of starting a second one, and reports the daemon it started
-by the lock file, which names the daemon that answers. The client of the proxy waits for a daemon which is still
-starting instead of starting another one. The lock file is made whole or not at all, so that a daemon which
-starts at the same moment, or a `gorev daemon-status`, never reads a part of it.
+A look at a lock file, `LockFile.look()`, says what became of the daemon it names, from its process and from what
+answers at its address. The claim, `gorev daemon --detach`, `gorev daemon-status` and the `gorev mcp-proxy` client
+go by this one look:
+
+| What the look finds | `gorev daemon-status` | A start |
+|---|---|---|
+| The daemon answers there and names the process of the lock, or no process as a daemon of an older version does | Running | `A daemon runs already`; nothing is started |
+| The lock was written less than ten seconds ago: a daemon which is still starting | Running until it answers | The same |
+| The process of the lock is gone | Not running: `stale lock file found`; the file is removed | Takes the file |
+| Another daemon answers there | Not running, naming both processes; the file is removed | Takes the file |
+| Nothing listens at the address, and the process of the lock runs | Not running, naming the process; the file is kept | Takes the file |
+| Something may be taking connections at the address without answering: the daemon may be hung | Not running, naming the process; the file is kept | Refused with the reason: the daemon which would start could not claim the file |
+
+`gorev daemon-status` never removes the lock file of a process which runs and answers nothing: nothing proves that
+the process is not the daemon. A start takes that file only where nothing listens at its address, which is the
+case of a daemon which crashed and whose PID was given since to another process. `gorev daemon --detach` names
+the daemon which runs already in place of starting a second one, and reports the daemon it started by the lock
+file, which names the daemon that answers. The client of the proxy waits for a daemon which is still starting
+instead of starting another one. The lock file is made whole or not at all, so that a daemon which starts at the
+same moment, or a `gorev daemon-status`, never reads a part of it.
 
 `gorev daemon-stop` signals the process of the lock only when it is known to be the daemon: the daemon answers
 `/api/health` with the PID of the lock, or as one of an older version, which names no process, or the lock was
@@ -227,15 +240,13 @@ which crashed may have been given to another process since.
 ### Client Discovery
 
 ```go
-// internal/daemon/lockfile.go - a lock file counts as the lock of a daemon which runs
-// when the process it names is there and it answers /api/health, or when it was
-// written less than DaemonStartWait (10 seconds) ago
-func (l *LockFile) IsRunning() bool {
-    return IsProcessRunning(l.PID) && (l.starting() || IsDaemonHealthy(l.DaemonURL))
-}
+// internal/daemon/lockfile.go - one look at a lock file says what became of the
+// daemon it names, from its process and from what answers at its address
+func (l *LockFile) look() lockLook
 
-// internal/daemon/health.go - GetDaemonInfo reads the lock file, removes a stale one
-// (its process is gone) or an unhealthy one, and returns the lock otherwise
+// internal/daemon/health.go - GetDaemonInfo answers the lock of the daemon which runs,
+// or the reason why none does. It removes a lock file whose process is gone or at
+// whose address another daemon answers, and keeps the others
 lock, err := daemon.GetDaemonInfo()
 ```
 
@@ -257,8 +268,10 @@ connection, then requires `GET /api/v1/health` to answer `status: "ok"`
 
 2. **Lock Acquisition**
    - `daemon.CreateLockFile(pid, port, version)`: fails with `*daemon.RunningError` naming the URL of a
-     daemon which runs already
-   - Register cleanup with `defer daemon.RemoveLockFile()`
+     daemon which runs already, or with `*daemon.HeldError` when a process which may be the daemon, hung,
+     holds the lock file
+   - Register cleanup with `defer daemon.ReleaseLockFile(pid)`, which leaves a lock file which names another
+     process
    - Register signal handlers for SIGINT and SIGTERM
 
 3. **Service Initialization**
@@ -295,10 +308,10 @@ func (s *APIServer) Shutdown(ctx context.Context) error {
 }
 ```
 
-The deferred `daemon.RemoveLockFile()` then removes the lock file. There is no shutdown broadcast to WebSocket
-clients; their connections end with the server. `gorev daemon-stop` sends SIGTERM to the process only when
-`lock.ProcessToSignal()` knows it is the daemon, waits up to 30 seconds (`daemonStopWait`), and sends SIGKILL when
-the process is still running.
+The deferred `daemon.ReleaseLockFile(pid)` then removes the lock file, unless it names another process by then.
+There is no shutdown broadcast to WebSocket clients; their connections end with the server. `gorev daemon-stop`
+sends SIGTERM to the process only when `lock.ProcessToSignal()` knows it is the daemon, waits up to 30 seconds
+(`daemonStopWait`), and sends SIGKILL when the process is still running.
 
 ### Health Monitoring
 
@@ -380,7 +393,8 @@ port conflicts.
    runs `<GOREV_SERVER_PATH or gorev> daemon --detach --port <port>` and waits 15 seconds; `docker` runs
    `docker-compose -f <GOREV_DOCKER_COMPOSE_FILE or ./docker-compose.yml> up -d` and waits 30 seconds; `auto`
    tries remote when `GOREV_API_HOST` names another machine, then Docker when `docker-compose.yml` is there,
-   then local.
+   then local. Where the lock file is held by a process which may be the daemon, hung, `local` answers with the
+   reason and runs no binary.
 2. `findWorkspaceRoot(cwd)` walks up from the working directory to the nearest `.gorev` directory, or falls
    back to the home directory.
 3. `POST /api/v1/workspaces/register` with `{"path": ..., "name": ...}` gives the workspace context
@@ -867,6 +881,26 @@ Use 'curl http://localhost:5082/api/health' to check status
 status 1. To start the daemon with other arguments, stop the one that runs first: `gorev daemon-stop`, then
 `gorev daemon --detach`.
 
+#### 7. The lock file names a process which answers nothing
+
+**Cause:** The process of the lock file runs and nothing answers at its address. The daemon may be hung, or it
+crashed and its PID was given to another process since, after an unclean shutdown for one
+
+**Solution:**
+
+```text
+$ gorev --lang en daemon-status
+❌ Daemon Status: NOT RUNNING
+   Reason: nothing answers at http://localhost:5082, and the process 12345 the lock file names runs: the daemon
+   may be hung, and its lock file is kept. Look at it with `ps -p 12345` and end it yourself if it is the daemon
+```
+
+The lock file is kept: nothing proves that the process is not the daemon. Where nothing listens at the address,
+the reason ends with `nothing listens at its address. The lock file is kept, and the next start replaces it`: the
+next `gorev daemon --detach` or `gorev mcp-proxy` takes the file. Where something takes connections there without
+answering, a start is refused with the reason: look at the process, end it yourself if it is the daemon, then
+start again.
+
 ### Debug Logging
 
 ```bash
@@ -908,4 +942,4 @@ curl http://localhost:5082/api/v1/ws/stats | jq
 
 ---
 
-**Document Version:** 1.1 | **Last Updated:** December 26, 2026 | **Maintained By:** Mehmet Şenol
+**Document Version:** 1.2 | **Last Updated:** December 27, 2026 | **Maintained By:** Mehmet Şenol

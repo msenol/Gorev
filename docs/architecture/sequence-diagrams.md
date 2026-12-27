@@ -1,6 +1,6 @@
 # Sequence Diagrams - Gorev Daemon
 
-**Version:** v0.18.1 | **Last Updated:** December 26, 2026
+**Version:** v0.18.1 | **Last Updated:** December 27, 2026
 
 Detailed sequence diagrams showing the flow of operations in Gorev daemon architecture.
 
@@ -21,6 +21,8 @@ sequenceDiagram
     alt Lock names a running daemon
         Lock-->>CLI: PID, port, daemon URL, version, start time
         CLI-->>User: Daemon already running
+    else Lock is held by a process which may be the daemon, hung
+        CLI-->>User: Error: nothing answers at the address; the process is named
     else No daemon is known to run
         CLI->>Daemon: fork gorev daemon --port <port> --lang <lang>
         Daemon->>Lock: CreateLockFile(pid, port, version)
@@ -49,7 +51,8 @@ sequenceDiagram
 ```
 
 The lock file lives at `~/.gorev-daemon/.lock`; `CreateLockFile` claims it exclusively, and a lock which names a
-running daemon is left as it is. The daemon removes its lock file when it shuts down. The default port is 5082
+running daemon is left as it is, and so is one held by a process which may be the daemon, hung. The daemon removes
+its lock file when it shuts down, unless it names another process by then. The default port is 5082
 (`GOREV_API_PORT` or `--port`); `GOREV_API_HOST` names the bind address and defaults to the loopback interface.
 The fork passes the language of the caller (`--lang`) to the daemon.
 
@@ -370,7 +373,7 @@ sequenceDiagram
     WS-->>API: Joined close errors
     API->>API: globalHandlers.Close() when they were created
     API-->>Daemon: Joined errors or nil
-    Daemon->>Lock: RemoveLockFile() (defer)
+    Daemon->>Lock: ReleaseLockFile(pid) (defer)
     alt Shutdown returned an error
         Daemon-->>User: Exit with the wrapped error
     else No error
@@ -517,4 +520,4 @@ benchmark run behind those figures for the current code. The Go benchmarks that 
 
 ---
 
-**Last Updated:** December 26, 2026 | **Version:** v0.18.1
+**Last Updated:** December 27, 2026 | **Version:** v0.18.1
