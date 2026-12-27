@@ -363,7 +363,9 @@ son görevleri ve etkileşimleri SQLite'ta tutar; bir görev görüntülendiğin
 ## Dosya Takibi
 
 Dosya izleyici `internal/gorev/file_watcher.go` içindeki `FileWatcher` türüdür ve `fsnotify` kullanır.
-`NewFileWatcher` izleyiciyi kurar, kayıtlı izlemeleri yükler ve olay işleyici goroutine'i başlatır. Varsayılan
+`NewFileWatcher` izleyiciyi kurar ve kayıtlı izlemeleri yükler. Daha önce dosya izlemiş bir çalışma alanı için
+çekirdek izleyicisi (`inotify`) ve olay işleyici goroutine'i hemen başlar; hiçbir yol izlemeyen bir çalışma alanı
+için ilk yol eklendiğinde başlar: bir kullanıcı sınırlı sayıda `inotify` örneği tutabilir. Varsayılan
 `FileWatcherConfig` (`DefaultFileWatcherConfig`) şunlardır: `.go`, `.js`, `.ts`, `.py`,
 `.java`, `.cpp`, `.c`, `.h`, `.md`, `.txt`, `.json`, `.yaml`, `.yml` uzantıları; `node_modules`, `.git`,
 `.vscode`, `vendor`, `build`, `dist`, `*.tmp`, `*.log`, `*.swp` ignore kalıpları; 500 ms debounce;
