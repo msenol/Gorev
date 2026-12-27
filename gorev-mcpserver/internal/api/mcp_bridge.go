@@ -338,13 +338,6 @@ func extractTaskIDFromResult(result interface{}) string {
 	return ""
 }
 
-// registerMCPBridgeRoutes registers MCP bridge endpoints
-func (s *APIServer) registerMCPBridgeRoutes() {
-	// MCP bridge endpoint - handles all MCP tool calls from proxy
-	// Use wildcard to support slash-separated methods like "tools/list"
-	s.app.Post("/api/v1/mcp/*", s.handleMCPToolCall)
-}
-
 // registerWebSocketRoutes registers WebSocket endpoints for real-time updates
 func (s *APIServer) registerWebSocketRoutes() {
 	// WebSocket endpoint - handles real-time updates

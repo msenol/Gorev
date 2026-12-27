@@ -147,7 +147,7 @@ için izin verir; çalışma alanı başlıklarını da kabul eder) ve `middlewa
 değerini Fiber lokallerine yazar. `getIsYoneticiFromContext` bu değeri kullanır; yoksa `serve` sürecinde
 kurulan legacy `isYonetici`'ye düşer.
 
-Rotalar `internal/api/server.go` içindeki `setupRoutes` ile, köprü rotası `registerMCPBridgeRoutes` ile,
+Rotalar, köprü rotası `/api/v1/mcp/*` dahil, `internal/api/server.go` içindeki `setupRoutes` ile,
 WebSocket rotaları `registerWebSocketRoutes` ile kaydedilir. Rotaların tam listesi ve JSON yanıtları
 [REST API referansındadır](../api/rest-api-reference.md). Rota işleyicileri çoğunlukla `IsYonetici`
 yöntemlerini çağırır; bazıları (`getSummary`, `getTemplates`, aktif proje uçları gibi) `VeriYonetici`'ye

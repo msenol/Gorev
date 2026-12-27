@@ -207,7 +207,7 @@ Rule 15 of `CLAUDE.md` is the standard of the project: zero tolerance for shortc
 `NewAPIServer(port string, isYonetici *gorev.IsYonetici) *APIServer` (`internal/api/server.go`) creates the Fiber
 app, installs `recover.New()`, `logger.New(...)`, `cors.New(...)` and `middleware.WorkspaceMiddleware` (in that
 order), then calls `setupRoutes`: `/api/health` outside the version group, then the routes on
-`api := s.app.Group("/api/v1")`; `registerMCPBridgeRoutes` (`mcp_bridge.go`) adds `/api/v1/mcp/*`,
+`api := s.app.Group("/api/v1")`, the route of the MCP bridge `/api/v1/mcp/*` among them;
 `registerWebSocketRoutes` adds `/ws` and `/api/v1/ws/stats`, and `ServeStaticFiles` (`static.go`) mounts the Web UI
 from `WebDistFS` after the API routes. Follow the project routes (`getProjects`, `getProject`, `createProject`) or
 the export routes (`exportData`, `importData` in `export_import.go`).

@@ -117,9 +117,6 @@ func NewAPIServer(port string, isYonetici *gorev.IsYonetici) *APIServer {
 	// Setup routes
 	server.setupRoutes()
 
-	// Register MCP bridge routes (for proxy support)
-	server.registerMCPBridgeRoutes()
-
 	// Register WebSocket routes
 	server.registerWebSocketRoutes()
 
@@ -218,7 +215,8 @@ func (s *APIServer) setupRoutes() {
 	api.Post("/export", s.exportData)
 	api.Post("/import", s.importData)
 
-	// MCP Protocol routes (for AI assistant integration)
+	// The route of the MCP bridge: every call of the proxy comes here. The
+	// wildcard takes a method with a slash in it, as `tools/list`
 	api.Post("/mcp/*", s.handleMCPToolCall)
 
 	// Note: Static web UI is served by ServeStaticFiles() called from main.go after server creation
