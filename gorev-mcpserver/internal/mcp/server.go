@@ -30,13 +30,6 @@ func ServeSunucu(s *server.MCPServer) error {
 	return server.ServeStdio(s)
 }
 
-// NewServer creates a new MCP server with the given handlers
-func NewServer(handlers *Handlers) *server.MCPServer {
-	s := server.NewMCPServer("gorev", "1.0.0")
-	handlers.RegisterTools(s)
-	return s
-}
-
 // ListTools returns the tools the registry defines, with their descriptions and
 // their schemas in the language of the process: what the server answers to a
 // tools/list request
