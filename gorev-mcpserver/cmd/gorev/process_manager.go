@@ -28,6 +28,15 @@ func getOrStartDaemon() (string, error) {
 		log.Printf("The daemon at %s does not answer: starting one", lock.DaemonURL)
 	}
 
+	startLocal := handleLocalMode
+	var held *daemon.HeldError
+	if errors.As(err, &held) {
+		// A daemon started on this machine now could not claim the lock file: the
+		// reason of the one look at it is the answer. The remote and docker modes
+		// start a daemon elsewhere, which still can
+		startLocal = func() (string, error) { return "", held }
+	}
+
 	// Get connection mode from environment
 	mode := getConnectionMode()
 
@@ -37,11 +46,11 @@ func getOrStartDaemon() (string, error) {
 	case "docker":
 		return handleDockerMode()
 	case "local":
-		return handleLocalMode()
+		return startLocal()
 	case "auto":
 		fallthrough
 	default:
-		return handleAutoMode()
+		return handleAutoMode(handleLocalMode)
 	}
 }
 
@@ -91,15 +100,8 @@ func handleDockerMode() (string, error) {
 	return daemonURL, nil
 }
 
-// handleLocalMode starts local gorev binary. Where the lock file is held by a
-// process which may be the daemon, hung, the binary could not claim it: the
-// reason of the lock file is the answer, in place of the failure of the binary
+// handleLocalMode starts local gorev binary
 func handleLocalMode() (string, error) {
-	var held *daemon.HeldError
-	if _, err := daemon.GetDaemonInfo(); errors.As(err, &held) {
-		return "", err
-	}
-
 	serverPath := getEnvDefault("GOREV_SERVER_PATH", "")
 	if serverPath == "" {
 		// Try to find in PATH
@@ -122,8 +124,9 @@ func handleLocalMode() (string, error) {
 	return daemonURL, nil
 }
 
-// handleAutoMode tries auto-detection and best effort
-func handleAutoMode() (string, error) {
+// handleAutoMode tries auto-detection and best effort. A daemon on this machine is
+// the last resort: startLocal starts it
+func handleAutoMode(startLocal func() (string, error)) (string, error) {
 	// 1. The remote mode, when GOREV_API_HOST names a daemon on another machine
 	if daemon.IsAnotherMachine(daemon.APIHost()) {
 		return handleRemoteMode()
@@ -141,7 +144,7 @@ func handleAutoMode() (string, error) {
 
 	// 3. Try local binary
 	log.Printf("🔍 Trying local mode...")
-	return handleLocalMode()
+	return startLocal()
 }
 
 // getEnvDefault returns environment variable or default value

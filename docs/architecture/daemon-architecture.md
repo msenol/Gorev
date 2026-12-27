@@ -392,8 +392,8 @@ port conflicts.
    runs `<GOREV_SERVER_PATH or gorev> daemon --detach --port <port>` and waits 15 seconds; `docker` runs
    `docker-compose -f <GOREV_DOCKER_COMPOSE_FILE or ./docker-compose.yml> up -d` and waits 30 seconds; `auto`
    tries remote when `GOREV_API_HOST` names another machine, then Docker when `docker-compose.yml` is there,
-   then local. Where the lock file is held by a process which may be the daemon, hung, `local` answers with the
-   reason and runs no binary.
+   then local. Where the look at the lock file finds it held by a process which may be the daemon, hung, `local`
+   and the last resort of `auto` answer with the reason of that look and run no binary.
 2. `findWorkspaceRoot(cwd)` walks up from the working directory to the nearest `.gorev` directory, or falls
    back to the home directory.
 3. `POST /api/v1/workspaces/register` with `{"path": ..., "name": ...}` gives the workspace context
