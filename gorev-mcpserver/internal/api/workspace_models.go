@@ -35,6 +35,11 @@ type WorkspaceContext struct {
 	EventEmitter ws.EventEmitter `json:"-"`          // Event emitter for real-time updates (not serialized)
 	CreatedAt    time.Time       `json:"created_at"` // When workspace was registered
 
+	// sharedDatabase says that the database is the one every workspace of the
+	// centralized mode shares. It belongs to the server, which closes it once when
+	// it closes its workspaces (see WorkspaceManager.CloseAll), not to the workspace
+	sharedDatabase bool
+
 	// mu guards the fields below, which keep changing while the workspace is in use:
 	// lastAccessed on every lookup, taskCount on every update. They are read and
 	// written only through the accessors below.
@@ -43,9 +48,9 @@ type WorkspaceContext struct {
 	taskCount    int       // Cached task count for UI
 }
 
-// close releases what the workspace holds: its MCP handlers, then its database.
-// What could not be closed is named in the error, in the language of the context,
-// and keeps its cause
+// close releases what the workspace holds: its MCP handlers, then its database,
+// when the database is the workspace's own. What could not be closed is named in
+// the error, in the language of the context, and keeps its cause
 func (wc *WorkspaceContext) close(ctx context.Context) error {
 	lang := i18n.FromContext(ctx)
 	var errs []error
@@ -54,7 +59,7 @@ func (wc *WorkspaceContext) close(ctx context.Context) error {
 			errs = append(errs, fmt.Errorf("%s: %w", i18n.TWithLang(lang, "error.handlersCloseFailed"), err))
 		}
 	}
-	if wc.VeriYonetici != nil {
+	if wc.VeriYonetici != nil && !wc.sharedDatabase {
 		if err := wc.VeriYonetici.Kapat(); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", i18n.TWithLang(lang, "error.dbCloseFailed"), err))
 		}
