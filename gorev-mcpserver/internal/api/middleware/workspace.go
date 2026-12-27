@@ -22,10 +22,6 @@ func WorkspaceMiddleware(getter WorkspaceGetter) fiber.Handler {
 		workspacePath := c.Get("X-Workspace-Path")
 		workspaceName := c.Get("X-Workspace-Name")
 
-		// Log ALL requests for debugging (including empty headers)
-		log.Printf("[Workspace Middleware] %s %s | Headers: ID=%q, Path=%q, Name=%q",
-			c.Method(), c.Path(), workspaceID, workspacePath, workspaceName)
-
 		// Store workspace identifiers in context
 		c.Locals("workspace_id", workspaceID)
 		c.Locals("workspace_path", workspacePath)
@@ -39,7 +35,6 @@ func WorkspaceMiddleware(getter WorkspaceGetter) fiber.Handler {
 				// Don't fail the request, just log the error
 				// This allows workspace registration requests to proceed
 			} else {
-				log.Printf("[Workspace Middleware] ✓ Found workspace %s, storing in context", workspaceID)
 				// Store workspace context in Fiber locals for handlers to access
 				c.Locals("workspace", workspace)
 
@@ -50,11 +45,7 @@ func WorkspaceMiddleware(getter WorkspaceGetter) fiber.Handler {
 				}
 
 				if wg, ok := workspace.(isYoneticiGetter); ok {
-					isYonetici := wg.GetIsYonetici()
-					log.Printf("[Workspace Middleware] ✓ Extracted IsYonetici, type: %T", isYonetici)
-					c.Locals("is_yonetici", isYonetici)
-				} else {
-					log.Printf("[Workspace Middleware] ❌ Workspace doesn't implement GetIsYonetici() any, type: %T", workspace)
+					c.Locals("is_yonetici", wg.GetIsYonetici())
 				}
 			}
 		}
