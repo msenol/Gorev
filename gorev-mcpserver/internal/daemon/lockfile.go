@@ -292,6 +292,16 @@ func IsProcessRunning(pid int) bool {
 	return false
 }
 
+// ReleaseLockFile removes the daemon lock file unless it names another process:
+// a daemon which ends releases its own lock, and leaves the lock of a daemon
+// which took over while it ran. A lock file that is not there is no error
+func ReleaseLockFile(pid int) error {
+	if lock, err := ReadLockFile(); err == nil && lock.PID != pid {
+		return nil
+	}
+	return RemoveLockFile()
+}
+
 // RemoveLockFile removes the daemon lock file; one that is not there is no error
 func RemoveLockFile() error {
 	lockPath := GetLockFilePath()

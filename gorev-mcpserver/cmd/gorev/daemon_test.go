@@ -227,6 +227,34 @@ func TestADaemonDoesNotStartWhereTheLockIsHeld(t *testing.T) {
 	lockFileUnchanged(t, before)
 }
 
+// TestADaemonWhichEndsLeavesALockWhichIsNotItsOwn pins that a daemon which ends
+// removes the lock file only while it is its own. The daemon removed whatever
+// file it found there: when its lock file gave way while it ran to the lock of a
+// daemon which started after it, that daemon lost its lock file with the end of
+// the first. A daemon runs in the test process, on a port of its own, and is
+// ended with the signal the daemon-stop command sends
+func TestADaemonWhichEndsLeavesALockWhichIsNotItsOwn(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the daemon is stopped with a signal, which Windows does not give")
+	}
+	testinghelpers.UseTempHome(t)
+	port := testinghelpers.FreePort(t)
+	ended := make(chan error, 1)
+	go func() { ended <- runDaemon(port) }()
+	// The daemon answers, so it listens for the signal which ends it
+	require.NoError(t, waitForStartedDaemon(port))
+
+	// The lock of another daemon in its place
+	other, err := json.MarshalIndent(daemon.LockFile{PID: 4242, Port: port, DaemonURL: daemon.APIURL(port)}, "", "  ")
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(daemon.GetLockFilePath(), other, 0644))
+
+	require.NoError(t, syscall.Kill(os.Getpid(), syscall.SIGTERM))
+	require.NoError(t, <-ended)
+
+	assert.Equal(t, other, lockFileBytes(t), "the lock file of another daemon is left as it is")
+}
+
 // TestTheStartedDaemonIsLookedForWhereItListens pins that a detached start waits
 // for the daemon at the address GOREV_API_HOST names. It waited on localhost, and
 // reported as failed a start whose daemon listened on one address of its machine

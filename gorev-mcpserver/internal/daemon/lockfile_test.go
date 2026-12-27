@@ -433,6 +433,40 @@ func TestCreateLockFileWaitsForALockFileBeingWritten(t *testing.T) {
 	assert.Equal(t, os.Getpid(), refused.Running.PID)
 }
 
+// TestReleaseLockFile pins that a daemon which ends releases the lock file only
+// while it is its own: one which names another process is left as it was, and
+// one that is not there is no error
+func TestReleaseLockFile(t *testing.T) {
+	t.Run("its own", func(t *testing.T) {
+		testinghelpers.UseTempHome(t)
+		writeLockFile(t, 4242, "5082")
+
+		require.NoError(t, ReleaseLockFile(4242))
+
+		_, err := os.Stat(GetLockFilePath())
+		assert.True(t, errors.Is(err, os.ErrNotExist), "%v", err)
+	})
+
+	t.Run("the lock of another process", func(t *testing.T) {
+		testinghelpers.UseTempHome(t)
+		writeLockFile(t, 4242, "5082")
+		before, err := os.ReadFile(GetLockFilePath())
+		require.NoError(t, err)
+
+		require.NoError(t, ReleaseLockFile(4243))
+
+		after, err := os.ReadFile(GetLockFilePath())
+		require.NoError(t, err)
+		assert.Equal(t, before, after, "the lock file of another process is left as it was")
+	})
+
+	t.Run("not there", func(t *testing.T) {
+		testinghelpers.UseTempHome(t)
+
+		assert.NoError(t, ReleaseLockFile(4242))
+	})
+}
+
 // TestLockFileLook pins the look which every reader of a lock file goes by: what
 // became of the daemon a lock file names, from its process and from what answers
 // at its address. What answers names the process of the lock, or no process as a

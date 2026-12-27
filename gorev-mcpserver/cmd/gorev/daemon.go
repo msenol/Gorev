@@ -71,8 +71,10 @@ func runDaemon(port string) error {
 		}
 		return fmt.Errorf("%s: %w", i18n.T("error.lockFileCreateFailed"), err)
 	}
+	// Its own lock file goes when the daemon ends: one which names another daemon
+	// stays (see daemon.ReleaseLockFile)
 	defer func() {
-		if err := daemon.RemoveLockFile(); err != nil {
+		if err := daemon.ReleaseLockFile(os.Getpid()); err != nil {
 			log.Printf("Warning: Failed to remove lock file: %v", err)
 		}
 	}()
