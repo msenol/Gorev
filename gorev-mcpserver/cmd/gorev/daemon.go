@@ -62,14 +62,11 @@ func runDaemon(port string) error {
 	cfg := config.GetGlobalConfig()
 	log.Printf("🚀 Starting Gorev Daemon on port %s (mode: %s)...", port, cfg.Mode)
 
-	// Claim the lock file: one daemon runs under a home directory, and one which
-	// runs already keeps its lock file
+	// Claim the lock file: one daemon runs under a home directory. A daemon which
+	// runs already, or a process which may be the daemon, hung, keeps its lock
+	// file: the refusal names it and is the answer as it is
 	if err := daemon.CreateLockFile(os.Getpid(), port, version); err != nil {
-		var running *daemon.RunningError
-		if errors.As(err, &running) {
-			return running
-		}
-		return fmt.Errorf("%s: %w", i18n.T("error.lockFileCreateFailed"), err)
+		return err
 	}
 	// Its own lock file goes when the daemon ends: one which names another daemon
 	// stays (see daemon.ReleaseLockFile)

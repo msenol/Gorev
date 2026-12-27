@@ -200,9 +200,9 @@ func TestDetachedDaemonNamesTheLockWhichIsHeld(t *testing.T) {
 
 // TestADaemonDoesNotStartWhereTheLockIsHeld pins that a daemon does not claim a
 // lock file which is held by a process which may be the daemon, hung: the start
-// answers with the reason, in the language of the process, and the lock file
-// stays as it was. The claim gave way to it, as to the lock of a daemon which is
-// gone
+// answers with the reason as it is, in the language of the process, and the lock
+// file stays as it was. The claim gave way to it, as to the lock of a daemon which
+// is gone. The reason came wrapped in two messages of steps which did not fail
 func TestADaemonDoesNotStartWhereTheLockIsHeld(t *testing.T) {
 	testinghelpers.UseTempHome(t)
 	held := heldLockFile(t, http.StatusServiceUnavailable)
@@ -223,6 +223,7 @@ func TestADaemonDoesNotStartWhereTheLockIsHeld(t *testing.T) {
 		var refused *daemon.HeldError
 		require.ErrorAs(t, err, &refused)
 		assert.Equal(t, held, refused.Held)
+		assert.EqualError(t, err, i18n.T("error.daemonHeld", map[string]interface{}{"URL": held.DaemonURL, "PID": held.PID}))
 	})
 	lockFileUnchanged(t, before)
 }

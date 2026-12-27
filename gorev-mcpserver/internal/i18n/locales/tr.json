@@ -130,7 +130,6 @@
     "serverStart": "Sunucu başlatılamadı: {{.Error}}",
     "mcpServerCreateFailed": "MCP sunucusu oluşturulamadı",
     "mcpServerFailed": "MCP sunucusu hata verdi",
-    "lockFileCreateFailed": "kilit dosyası oluşturulamadı",
     "daemonServerFailed": "daemon sunucusu hata verdi",
     "daemonShutdownFailed": "daemon kapatılamadı",
     "executablePathFailed": "çalıştırılabilir dosyanın yolu alınamadı",

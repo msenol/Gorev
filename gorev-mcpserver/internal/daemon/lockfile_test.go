@@ -311,7 +311,8 @@ func TestCreateLockFileLeavesTheLockOfADaemonWhichRuns(t *testing.T) {
 		var refused *RunningError
 		require.ErrorAs(t, err, &refused)
 		assert.Equal(t, running, refused.Running)
-		assert.EqualError(t, refused, i18n.T("error.daemonAlreadyRunning", map[string]interface{}{"URL": running.DaemonURL}))
+		// The refusal is the answer as it is: no step failed
+		assert.EqualError(t, err, i18n.T("error.daemonAlreadyRunning", map[string]interface{}{"URL": running.DaemonURL}))
 	})
 	after, err := os.ReadFile(GetLockFilePath())
 	require.NoError(t, err)
@@ -342,7 +343,8 @@ func TestCreateLockFileLeavesTheLockWhichIsHeld(t *testing.T) {
 				var refused *HeldError
 				require.ErrorAs(t, err, &refused)
 				assert.Equal(t, held, refused.Held)
-				assert.EqualError(t, refused, i18n.T("error.daemonHeld", map[string]interface{}{"URL": held.DaemonURL, "PID": os.Getpid()}))
+				// The refusal is the answer as it is: no step failed
+				assert.EqualError(t, err, i18n.T("error.daemonHeld", map[string]interface{}{"URL": held.DaemonURL, "PID": os.Getpid()}))
 				after, err := os.ReadFile(GetLockFilePath())
 				require.NoError(t, err)
 				assert.Equal(t, before, after, "the lock file which is held is left as it was")

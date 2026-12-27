@@ -127,6 +127,12 @@ func (l *LockFile) ProcessToSignal() (*os.Process, error) {
 	return process, nil
 }
 
+// lockRefusal is a refusal to claim the lock file, because a daemon may be running
+// under the home directory. The message of a refusal is the answer to give as it is
+type lockRefusal interface {
+	refusedLock()
+}
+
 // RunningError says that a daemon runs under the home directory already, at the
 // address its lock file names. Running is that lock file
 type RunningError struct {
@@ -136,6 +142,8 @@ type RunningError struct {
 func (e *RunningError) Error() string {
 	return i18n.T("error.daemonAlreadyRunning", map[string]interface{}{"URL": e.Running.DaemonURL})
 }
+
+func (e *RunningError) refusedLock() {}
 
 // HeldError says that the lock file is held by a process which may be the daemon,
 // hung: it runs and answers nothing at the address of the lock, where something
@@ -147,6 +155,8 @@ type HeldError struct {
 func (e *HeldError) Error() string {
 	return i18n.T("error.daemonHeld", map[string]interface{}{"URL": e.Held.DaemonURL, "PID": e.Held.PID})
 }
+
+func (e *HeldError) refusedLock() {}
 
 // GetLockFilePath returns the absolute path to the daemon lock file
 func GetLockFilePath() string {
@@ -186,6 +196,12 @@ func CreateLockFile(pid int, port, version string) error {
 	}
 
 	if err := claimLockFile(data); err != nil {
+		// A daemon runs under the home directory, or a process which may be the
+		// daemon holds the lock file: the refusal is the answer as it is
+		var refusal lockRefusal
+		if errors.As(err, &refusal) {
+			return err
+		}
 		return fmt.Errorf("%s: %w", i18n.T("error.lockFileWriteFailed"), err)
 	}
 

@@ -327,7 +327,6 @@
   "error.serverStart": "Failed to start server: {{.Error}}",
   "error.mcpServerCreateFailed": "failed to create the MCP server",
   "error.mcpServerFailed": "MCP server failed",
-  "error.lockFileCreateFailed": "failed to create the lock file",
   "error.daemonServerFailed": "the daemon server failed",
   "error.daemonShutdownFailed": "the daemon failed to shut down",
   "error.executablePathFailed": "failed to get the executable path",

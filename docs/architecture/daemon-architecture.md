@@ -189,14 +189,11 @@ The lock file ensures **single daemon instance** per user and provides **service
 ```go
 // 1. Daemon startup: claim the lock file (cmd/gorev/daemon.go)
 // CreateLockFile is exclusive: of two daemons which start at once, only one gets
-// the file. The lock file of a daemon which runs is left as it is
-err := daemon.CreateLockFile(os.Getpid(), port, version)
-if err != nil {
-    var running *daemon.RunningError
-    if errors.As(err, &running) {
-        return running
-    }
-    return fmt.Errorf("%s: %w", i18n.T("error.lockFileCreateFailed"), err)
+// the file. The lock file of a daemon which runs is left as it is, and so is one
+// held by a process which may be the daemon, hung: each refusal is the answer as
+// it is
+if err := daemon.CreateLockFile(os.Getpid(), port, version); err != nil {
+    return err
 }
 
 // 2. Release the lock on exit, while the file is the daemon's own: one which
@@ -241,7 +238,9 @@ which crashed may have been given to another process since.
 
 ```go
 // internal/daemon/lockfile.go - one look at a lock file says what became of the
-// daemon it names, from its process and from what answers at its address
+// daemon it names, from its process and from what answers at its address. The
+// look reaches that daemon itself: through no proxy of the environment and behind
+// no redirect
 func (l *LockFile) look() lockLook
 
 // internal/daemon/health.go - GetDaemonInfo answers the lock of the daemon which runs,
