@@ -1,7 +1,7 @@
 # Template System Guide
 
 **Version**: v0.18.1
-**Last Updated**: December 22, 2026
+**Last Updated**: December 28, 2026
 **Feature Status**: Production Ready ✅
 
 ---
@@ -807,7 +807,7 @@ Error: invalid value for field 'environment': 'prod'. Valid values: development,
 **Date Fields**:
 
 A `date` field takes a date in `YYYY-MM-DD` form; another form is refused with `invalid due date format (must be
-YYYY-MM-DD)`, followed by the parse error for the given text. A `due_date` value also becomes the task's due date.
+YYYY-MM-DD)`, followed by the parse error for the given text.
 
 **Default Values**:
 
@@ -824,6 +824,13 @@ YYYY-MM-DD)`, followed by the parse error for the given text. A `due_date` value
 An optional field left out takes its default before the placeholders are replaced, and an empty value when it has
 none: the task holds no placeholder. A required field is not filled
 from its default: it has to be supplied, and the `--priority` flag of `gorev mcp create-task` supplies `priority`.
+
+**Fields of the Task**:
+
+A value named `priority`, `due_date`, `tags` or `project_id` gives the task its priority, due date, tags or project,
+whether or not the template has a field of that name. The built-in templates have fields of the first three names,
+so their `due_date` becomes the due date of the task. A date field of another name, `deadline` for one, stays in the
+text of the task. Without a `project_id` value the task goes to the active project.
 
 ### Multi-Language Support
 

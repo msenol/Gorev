@@ -3,7 +3,7 @@
 Kayıt defterinin (registry) kaydettiği **27 MCP aracı** için eksiksiz referans: 11 temel, 7 birleşik, 4 dosya izleme
 ve 5 özel araç.
 
-**Son Güncelleme:** 25 Aralık 2026 | **Sürüm:** v0.18.1
+**Son Güncelleme:** 28 Aralık 2026 | **Sürüm:** v0.18.1
 
 Kayıt defteri (`internal/mcp/tool_registry.go`) her aracın şemasını tanımlar. Bu referans, İngilizce referansın
 ([`docs/api/MCP_TOOLS_REFERENCE.md`](../../docs/api/MCP_TOOLS_REFERENCE.md)) Türkçe karşılığıdır: parametreleri
@@ -283,7 +283,12 @@ Kullanılabilir görev şablonlarını listeler.
   yerleşik her şablonda `priority` olduğu gibi varsayılanı olsa da verilir; zorunlu olmayan bir alan
   verilmezse varsayılanı kullanılır, varsayılanı yoksa boş değer alır; böylece görevde yer tutucu kalmaz
 
-Görev aktif projeye gider. Aktif proje yoksa çağrı başarısız olur.
+Değerler arasında `priority`, `due_date`, `tags` ya da `project_id` adlı biri göreve önceliğini, bitiş tarihini,
+etiketlerini ya da projesini verir; şablonda bu adda bir alan olmasa bile: yerleşik şablonların ilk üç adda alanları
+vardır. Başka adlı bir tarih alanı görevin metninde kalır.
+
+Görev, bir `project_id` değerinin adlandırdığı projeye gider; böyle bir değer yoksa aktif projeye. Aktif proje de yoksa
+çağrı başarısız olur.
 
 **Şemanın bildirmediği parametreler:** işleyici değerleri `degerler` adıyla da okur.
 
