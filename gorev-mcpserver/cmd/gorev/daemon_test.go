@@ -159,6 +159,7 @@ func TestADaemonDoesNotStartWhereOneRuns(t *testing.T) {
 // daemon runs already: the command reports the daemon that runs by its lock
 // file, in the language of the process, and its lock file stays as it was
 func TestDetachedDaemonNamesTheDaemonWhichRuns(t *testing.T) {
+	notForkedAsADaemon(t)
 	testinghelpers.UseTempHome(t)
 	// A server of the test stands in for the daemon, the test process for its process
 	port := healthyDaemonStandIn(t)
@@ -170,6 +171,58 @@ func TestDetachedDaemonNamesTheDaemonWhichRuns(t *testing.T) {
 		require.NoError(t, runDetachedDaemon(&out, testinghelpers.FreePort(t), "", ""))
 
 		assertDaemonRunningReported(t, &out, "http://localhost:"+port)
+	})
+	lockFileUnchanged(t, before)
+}
+
+// TestDetachedDaemonNamesTheLockWhichIsHeld pins that nothing is forked where the
+// lock file is held by a process which may be the daemon, hung: the command
+// answers with the reason at once, in the language of the process, and the lock
+// file stays as it was. It forked a daemon which could not claim the lock file,
+// and reported a daemon which did not become ready
+func TestDetachedDaemonNamesTheLockWhichIsHeld(t *testing.T) {
+	notForkedAsADaemon(t)
+	testinghelpers.UseTempHome(t)
+	held := heldLockFile(t, http.StatusServiceUnavailable)
+	before := lockFileBytes(t)
+
+	testinghelpers.InTheLanguages(t, func(t *testing.T) {
+		var out bytes.Buffer
+		err := runDetachedDaemon(&out, held.Port, "", "")
+
+		var refused *daemon.HeldError
+		require.ErrorAs(t, err, &refused)
+		assert.Equal(t, held, refused.Held)
+		assert.Empty(t, out.String(), "no daemon is reported")
+	})
+	lockFileUnchanged(t, before)
+}
+
+// TestADaemonDoesNotStartWhereTheLockIsHeld pins that a daemon does not claim a
+// lock file which is held by a process which may be the daemon, hung: the start
+// answers with the reason, in the language of the process, and the lock file
+// stays as it was. The claim gave way to it, as to the lock of a daemon which is
+// gone
+func TestADaemonDoesNotStartWhereTheLockIsHeld(t *testing.T) {
+	testinghelpers.UseTempHome(t)
+	held := heldLockFile(t, http.StatusServiceUnavailable)
+	before := lockFileBytes(t)
+
+	testinghelpers.InTheLanguages(t, func(t *testing.T) {
+		// A daemon which starts keeps runDaemon from returning: it is given a
+		// moment to answer
+		done := make(chan error, 1)
+		go func() { done <- runDaemon(held.Port) }()
+		var err error
+		select {
+		case err = <-done:
+		case <-time.After(3 * time.Second):
+			t.Fatal("a daemon was started where the lock file is held")
+		}
+
+		var refused *daemon.HeldError
+		require.ErrorAs(t, err, &refused)
+		assert.Equal(t, held, refused.Held)
 	})
 	lockFileUnchanged(t, before)
 }
@@ -287,6 +340,43 @@ func lockFileOf(t *testing.T, pid int, port string) *daemon.LockFile {
 	return lock
 }
 
+// agedLockFileOf writes the lock file of a daemon whose process is pid, answers
+// on port, and started a while ago: its process has had the time to answer, so
+// the lock alone no longer vouches for it
+func agedLockFileOf(t *testing.T, pid int, port string) *daemon.LockFile {
+	t.Helper()
+	lock := lockFileOf(t, pid, port)
+	lock.StartTime = time.Now().Add(-2 * daemon.DaemonStartWait)
+	data, err := json.MarshalIndent(lock, "", "  ")
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(daemon.GetLockFilePath(), data, 0644))
+	// As a reader sees it
+	lock, err = daemon.ReadLockFile()
+	require.NoError(t, err)
+	return lock
+}
+
+// heldLockFile writes the lock file of a daemon which is held: the test process
+// stands in for its process, a server of the test answers its health check with
+// status, and the daemon started a while ago. A process which may be the daemon,
+// hung
+func heldLockFile(t *testing.T, status int) *daemon.LockFile {
+	t.Helper()
+	return agedLockFileOf(t, os.Getpid(),
+		testinghelpers.PortOfDaemonStandingIn(t, testinghelpers.DaemonStandingIn(t, status)))
+}
+
+// notForkedAsADaemon ends a test which a detached start forked. The start runs
+// the binary it was started from: in a test that is the test binary, which runs
+// its tests again with the arguments of the daemon. A start which was to fork
+// nothing and forked must not fork in turn, test after test
+func notForkedAsADaemon(t *testing.T) {
+	t.Helper()
+	if len(os.Args) > 1 && os.Args[1] == "daemon" {
+		t.Skip("forked by a detached start")
+	}
+}
+
 // startChild starts a process of the test that ends on SIGTERM, or one that
 // ignores the signal until it is killed; it is reaped as soon as it ends, so that
 // it is not seen running after its death, and it is killed when the test ends
@@ -333,22 +423,11 @@ func TestStopDaemonSignalsOnlyTheDaemonOfTheLock(t *testing.T) {
 	require.NoError(t, i18n.Initialize())
 	t.Cleanup(func() { _ = daemon.RemoveLockFile() })
 
-	// agedLock writes the lock of a daemon which started a while ago: its process
-	// has had the time to answer, so the lock alone no longer vouches for it
-	agedLock := func(t *testing.T, pid int, port string) *daemon.LockFile {
-		t.Helper()
-		lock := lockFileOf(t, pid, port)
-		lock.StartTime = time.Now().Add(-2 * daemon.DaemonStartWait)
-		data, err := json.MarshalIndent(lock, "", "  ")
-		require.NoError(t, err)
-		require.NoError(t, os.WriteFile(daemon.GetLockFilePath(), data, 0644))
-		return lock
-	}
 	// stopped stops the child through the lock of a daemon which answers as standing
 	// does, and fails unless the child ended
 	stopped := func(t *testing.T, child *exec.Cmd, standing *httptest.Server) {
 		t.Helper()
-		lock := agedLock(t, child.Process.Pid, testinghelpers.PortOfDaemonStandingIn(t, standing))
+		lock := agedLockFileOf(t, child.Process.Pid, testinghelpers.PortOfDaemonStandingIn(t, standing))
 
 		var out bytes.Buffer
 		require.NoError(t, stopDaemon(&out, lock, 5*time.Second))
@@ -369,7 +448,7 @@ func TestStopDaemonSignalsOnlyTheDaemonOfTheLock(t *testing.T) {
 
 	t.Run("a process which is not known to be the daemon", func(t *testing.T) {
 		child := startChild(t, false)
-		lock := agedLock(t, child.Process.Pid, testinghelpers.FreePort(t))
+		lock := agedLockFileOf(t, child.Process.Pid, testinghelpers.FreePort(t))
 
 		testinghelpers.InTheLanguages(t, func(t *testing.T) {
 			var out bytes.Buffer

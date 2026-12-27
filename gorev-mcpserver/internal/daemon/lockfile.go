@@ -63,17 +63,14 @@ type lockLook struct {
 	answering int
 }
 
-// IsRunning says whether the lock file names a daemon which runs: its process
-// is there, and it was written too recently to have to answer, or what answers
-// at its address names that process, or no process as a daemon of an older
-// version does. A lock file can name the PID of a daemon which crashed, given
-// since to another process: what answers at its address is looked at too
-func (l *LockFile) IsRunning() bool {
-	return l.look().state.running()
-}
-
 // look says what became of the daemon a lock file names, from its process and
-// from what answers at its address
+// from what answers at its address: the daemon runs, or was started a moment ago;
+// or its process is gone; or another daemon answers at its address; or its
+// process is there and answers nothing. In the last case nothing listens at the
+// address, or something may be taking connections there: the daemon may be hung.
+// Every reader of a lock file goes by this look. A lock file can name the PID of
+// a daemon which crashed, given since to another process: what answers names the
+// process of the lock, or no process as a daemon of an older version does
 func (l *LockFile) look() lockLook {
 	if !IsProcessRunning(l.PID) {
 		return lockLook{state: lockGone}
@@ -93,8 +90,6 @@ func (l *LockFile) look() lockLook {
 	case answered.PID != 0 && answered.PID != l.PID:
 		return lockLook{state: lockReplaced, answering: answered.PID}
 	}
-	// The daemon names the process of the lock, or is of an older version, which
-	// names none
 	return lockLook{state: lockRunning}
 }
 
@@ -145,6 +140,17 @@ func (e *RunningError) Error() string {
 	return i18n.T("error.daemonAlreadyRunning", map[string]interface{}{"URL": e.Running.DaemonURL})
 }
 
+// HeldError says that the lock file is held by a process which may be the daemon,
+// hung: it runs and answers nothing at the address of the lock, where something
+// takes connections. A start could not claim the file. Held is that lock file
+type HeldError struct {
+	Held *LockFile
+}
+
+func (e *HeldError) Error() string {
+	return i18n.T("error.daemonHeld", map[string]interface{}{"URL": e.Held.DaemonURL, "PID": e.Held.PID})
+}
+
 // GetLockFilePath returns the absolute path to the daemon lock file
 func GetLockFilePath() string {
 	return filepath.Join(homedir.DaemonDir(), ".lock")
@@ -156,10 +162,13 @@ const lockWriteWait = 2 * time.Second
 
 // CreateLockFile claims the lock file for the daemon process. One daemon runs
 // under a home directory: a lock file which names a daemon which runs is left
-// as it is, and the claim fails with a *RunningError. One which names no daemon
-// gives way. The claim is exclusive, so that of two daemons which start at once
-// only one succeeds. The other errors name the step that failed in the language
-// of the process and keep the cause
+// as it is, and the claim fails with a *RunningError. So is one held by a
+// process which may be the daemon, hung, and the claim fails with a *HeldError.
+// One which names no daemon which could answer at its address gives way: its
+// process is gone, another daemon answers there, or nothing listens there. The
+// claim is exclusive, so that of two daemons which start at once only one
+// succeeds. The other errors name the step that failed in the language of the
+// process and keep the cause
 func CreateLockFile(pid int, port, version string) error {
 	// Ensure directory exists
 	if err := os.MkdirAll(filepath.Dir(GetLockFilePath()), 0755); err != nil {
@@ -187,11 +196,11 @@ func CreateLockFile(pid int, port, version string) error {
 }
 
 // claimLockFile puts data in the lock file unless the file there names a daemon
-// which runs. The file appears whole or not at all, so that no process reads a
-// part of it. A file which is no lock file was written a moment ago by a server
-// of an older version, which is still writing it, or names nothing: the first is
-// given time to be whole, the second gives way like the lock of a daemon which
-// is gone
+// which runs, or is held by a process which may be the daemon. The file appears
+// whole or not at all, so that no process reads a part of it. A file which is no
+// lock file was written a moment ago by a server of an older version, which is
+// still writing it, or names nothing: the first is given time to be whole, the
+// second gives way like the lock of a daemon which is gone
 func claimLockFile(data []byte) error {
 	lockPath := GetLockFilePath()
 	deadline := time.Now().Add(lockWriteWait)
@@ -219,13 +228,20 @@ func claimLockFile(data []byte) error {
 		}
 
 		running, readErr := ReadLockFile()
-		switch {
-		case readErr != nil && time.Since(info.ModTime()) < lockWriteWait && time.Now().Before(deadline):
+		if readErr != nil && time.Since(info.ModTime()) < lockWriteWait && time.Now().Before(deadline) {
 			// Written a moment ago and not whole yet
 			time.Sleep(lockWriteWait / 40)
 			continue
-		case readErr == nil && running.IsRunning():
-			return &RunningError{Running: running}
+		}
+		if readErr == nil {
+			looked := running.look()
+			switch {
+			case looked.state.running():
+				return &RunningError{Running: running}
+			case looked.state == lockHeld:
+				return &HeldError{Held: running}
+			}
+			// Gone, replaced or abandoned: the lock file gives way
 		}
 		if gaveWay++; gaveWay > 2 {
 			return err

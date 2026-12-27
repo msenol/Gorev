@@ -91,8 +91,15 @@ func handleDockerMode() (string, error) {
 	return daemonURL, nil
 }
 
-// handleLocalMode starts local gorev binary
+// handleLocalMode starts local gorev binary. Where the lock file is held by a
+// process which may be the daemon, hung, the binary could not claim it: the
+// reason of the lock file is the answer, in place of the failure of the binary
 func handleLocalMode() (string, error) {
+	var held *daemon.HeldError
+	if _, err := daemon.GetDaemonInfo(); errors.As(err, &held) {
+		return "", err
+	}
+
 	serverPath := getEnvDefault("GOREV_SERVER_PATH", "")
 	if serverPath == "" {
 		// Try to find in PATH

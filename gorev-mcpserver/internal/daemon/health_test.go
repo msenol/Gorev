@@ -227,8 +227,10 @@ func TestWaitForDaemonTimesOut(t *testing.T) {
 // TestGetDaemonInfo pins what GetDaemonInfo answers in the language of the
 // process: the daemon that runs, and why none does. A lock file which names no
 // daemon which could answer there is removed on the way, and a failure to do so is
-// named too. The lock file of a process which runs and answers nothing is kept. A
-// daemon which is still starting keeps its lock file
+// named too. The lock file of a process which runs and answers nothing is kept,
+// and where something may be taking connections at its address the error is a
+// *HeldError, on which a start is refused. A daemon which is still starting keeps
+// its lock file
 func TestGetDaemonInfo(t *testing.T) {
 	require.False(t, IsProcessRunning(noPID), "the PID of a stale lock file is not running")
 
@@ -333,8 +335,10 @@ func TestGetDaemonInfo(t *testing.T) {
 
 		// The process of the lock runs and nothing answers there: the lock file is
 		// kept. The command removed it: a daemon which was hung, or busy for a
-		// moment, lost its lock file, and with it the way to stop it
-		kept := func(t *testing.T, standing *httptest.Server, message string) {
+		// moment, lost its lock file, and with it the way to stop it. Where
+		// something may be taking connections at the address, the error is a
+		// *HeldError: a start is refused on that lock file
+		kept := func(t *testing.T, standing *httptest.Server, message string) error {
 			t.Helper()
 			testinghelpers.UseTempHome(t)
 			written := agedLockFile(t, os.Getpid(), testinghelpers.PortOfDaemonStandingIn(t, standing))
@@ -343,25 +347,34 @@ func TestGetDaemonInfo(t *testing.T) {
 
 			assert.Nil(t, lock)
 			assert.EqualError(t, err, i18n.T(message, map[string]interface{}{"URL": written.DaemonURL, "PID": os.Getpid()}))
-			remaining, err := ReadLockFile()
-			require.NoError(t, err, "its lock file is kept")
+			remaining, readErr := ReadLockFile()
+			require.NoError(t, readErr, "its lock file is kept")
 			assert.Equal(t, written, remaining)
+			return err
+		}
+		held := func(t *testing.T, standing *httptest.Server) {
+			t.Helper()
+			var refused *HeldError
+			require.ErrorAs(t, kept(t, standing, "error.daemonHeld"), &refused, "a start is refused on this lock file")
 		}
 
 		t.Run("something answers there without passing the health check", func(t *testing.T) {
-			kept(t, testinghelpers.DaemonStandingIn(t, http.StatusServiceUnavailable), "error.daemonHeld")
+			held(t, testinghelpers.DaemonStandingIn(t, http.StatusServiceUnavailable))
 		})
 
 		t.Run("something takes connections there without answering", func(t *testing.T) {
-			kept(t, hungStandingIn(t), "error.daemonHeld")
+			held(t, hungStandingIn(t))
 		})
 
 		t.Run("nothing listens at its address", func(t *testing.T) {
 			// A daemon which crashed, after an unclean shutdown for one, whose PID
-			// was given since to another process
+			// was given since to another process: a start takes its lock file
 			closed := testinghelpers.DaemonStandingIn(t, http.StatusOK)
 			closed.Close()
-			kept(t, closed, "error.daemonAbandoned")
+			err := kept(t, closed, "error.daemonAbandoned")
+
+			var refused *HeldError
+			assert.False(t, errors.As(err, &refused), "a start is not refused on this lock file")
 		})
 	})
 }

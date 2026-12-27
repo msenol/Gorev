@@ -58,6 +58,8 @@ func TestDockerModeNamesAFailingCompose(t *testing.T) {
 // that fails with the hint to install gorev, in both languages. A script stands in
 // for the binary, so no daemon is started
 func TestLocalModeNamesAFailingBinary(t *testing.T) {
+	// The lock file of the daemon lives under the home directory: not under the real one
+	testinghelpers.UseTempHome(t)
 	require.NoError(t, i18n.Initialize())
 	t.Cleanup(func() { _ = i18n.SetLanguage("") })
 
@@ -77,6 +79,8 @@ func TestLocalModeNamesAFailingBinary(t *testing.T) {
 // starts the daemon on GOREV_API_PORT. It started it on the default port whatever
 // the variable said, although the remote mode already looked for it on the other one
 func TestLocalModeStartsTheDaemonOnThePortOfTheEnvironment(t *testing.T) {
+	// The lock file of the daemon lives under the home directory: not under the real one
+	testinghelpers.UseTempHome(t)
 	require.NoError(t, i18n.Initialize())
 	server := fakeCommandPath(t, "gorev")
 	fakeCommand(t, server, 1)
@@ -93,6 +97,8 @@ func TestLocalModeStartsTheDaemonOnThePortOfTheEnvironment(t *testing.T) {
 // local binary follows. Its failure is the one reported. Scripts stand in for both
 // commands, so nothing is started
 func TestAutoModeFallsBackToTheLocalBinary(t *testing.T) {
+	// The lock file of the daemon lives under the home directory: not under the real one
+	testinghelpers.UseTempHome(t)
 	require.NoError(t, i18n.Initialize())
 	t.Cleanup(func() { _ = i18n.SetLanguage("") })
 	t.Setenv(daemon.EnvAPIHost, "localhost")
@@ -128,6 +134,8 @@ func TestAutoModeFallsBackToTheLocalBinary(t *testing.T) {
 // 0.0.0.0 went there: the daemon which runs on this machine was not looked for.
 // A script stands in for the binary, and a server for the daemon it is told to start
 func TestAutoModeLooksForAnotherMachineOnlyWhenToldSo(t *testing.T) {
+	// The lock file of the daemon lives under the home directory: not under the real one
+	testinghelpers.UseTempHome(t)
 	require.NoError(t, i18n.Initialize())
 	t.Cleanup(func() { _ = i18n.SetLanguage("") })
 	testinghelpers.Chdir(t, t.TempDir())
@@ -203,6 +211,32 @@ func TestADaemonWhichIsStillStartingIsUsed(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "http://localhost:"+port, daemonURL)
 	assert.NoFileExists(t, server+".args", "no second daemon is started")
+}
+
+// TestLocalModeNamesTheLockWhichIsHeld pins that the local mode does not run the
+// binary where the lock file is held by a process which may be the daemon, hung:
+// a daemon which was started could not claim the lock file. The mode answered
+// with the failure of the binary and a hint to install. A script stands in for
+// the binary, so nothing is started
+func TestLocalModeNamesTheLockWhichIsHeld(t *testing.T) {
+	testinghelpers.UseTempHome(t)
+	server := fakeCommandPath(t, "gorev")
+	fakeCommand(t, server, 1)
+	t.Setenv("GOREV_SERVER_PATH", server)
+
+	// A server of the test answers the health check of the daemon with a failure:
+	// no daemon is waited for on the default port
+	t.Setenv("GOREV_API_PORT", testinghelpers.PortOfDaemonStandingIn(t, testinghelpers.DaemonStandingIn(t, http.StatusServiceUnavailable)))
+	held := heldLockFile(t, http.StatusServiceUnavailable)
+
+	testinghelpers.InTheLanguages(t, func(t *testing.T) {
+		_, err := handleLocalMode()
+
+		var refused *daemon.HeldError
+		require.ErrorAs(t, err, &refused)
+		assert.Equal(t, held, refused.Held)
+		assert.NoFileExists(t, server+".args", "the binary was not run")
+	})
 }
 
 // fakeCommandPath returns the path of a script of the name in a directory of its

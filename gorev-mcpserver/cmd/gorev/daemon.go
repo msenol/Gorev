@@ -148,10 +148,17 @@ func waitForStartedDaemon(port string) error {
 
 // runDetachedDaemon starts a daemon in the background and reports it to w. A
 // daemon which runs under the home directory already is reported in its place:
-// the daemon this process would fork could not claim the lock file
+// the daemon this process would fork could not claim the lock file. One which is
+// held by a process which may be the daemon, hung, ends the start with its
+// reason: the daemon could not claim that file either
 func runDetachedDaemon(w io.Writer, port, mode, dbPath string) error {
-	if lock, err := daemon.GetDaemonInfo(); err == nil {
+	lock, err := daemon.GetDaemonInfo()
+	var held *daemon.HeldError
+	switch {
+	case err == nil:
 		return writeDaemonRunning(w, lock)
+	case errors.As(err, &held):
+		return held
 	}
 
 	// Get current executable path

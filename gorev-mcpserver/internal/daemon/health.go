@@ -94,7 +94,7 @@ func GetDaemonInfo() (*LockFile, error) {
 	// that it is not the daemon: its lock file is kept
 	switch looked.state {
 	case lockHeld:
-		return nil, errors.New(i18n.T("error.daemonHeld", map[string]interface{}{"URL": lock.DaemonURL, "PID": lock.PID}))
+		return nil, &HeldError{Held: lock}
 	case lockAbandoned:
 		return nil, errors.New(i18n.T("error.daemonAbandoned", map[string]interface{}{"URL": lock.DaemonURL, "PID": lock.PID}))
 	}
