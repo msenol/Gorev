@@ -23,7 +23,7 @@ func TestServeSunucu(t *testing.T) {
 
 	isYonetici, cleanup := testinghelpers.SetupTestEnvironmentWithConfig(t, config)
 	defer cleanup()
-	mcpServer, err := YeniMCPSunucu(isYonetici)
+	mcpServer, err := YeniMCPSunucu(isYonetici, "test")
 	require.NoError(t, err)
 
 	// We can't actually test stdio serving without a real stdio connection
@@ -140,7 +140,7 @@ func TestYeniMCPSunucu_EdgeCases(t *testing.T) {
 				}
 			}()
 
-			mcpServer, err := YeniMCPSunucu(isYonetici)
+			mcpServer, err := YeniMCPSunucu(isYonetici, "test")
 
 			if tt.expectError {
 				assert.Error(t, err)

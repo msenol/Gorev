@@ -441,7 +441,7 @@ func runServer() error {
 	// Start MCP server in a goroutine
 	mcpErrChan := make(chan error, 1)
 	go func() {
-		sunucu, err := mcp.YeniMCPSunucuWithDebug(isYonetici, debugFlag)
+		sunucu, err := mcp.YeniMCPSunucuWithDebug(isYonetici, debugFlag, version)
 		if err != nil {
 			mcpErrChan <- fmt.Errorf("%s: %w", i18n.T("error.mcpServerCreateFailed"), err)
 			return

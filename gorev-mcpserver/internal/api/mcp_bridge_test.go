@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	mcpgo "github.com/mark3labs/mcp-go/mcp"
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
@@ -45,6 +46,36 @@ func TestMCPBridgeListsTheRegisteredTools(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, listed)
 	assert.JSONEq(t, string(listed), string(body.Tools))
+}
+
+// TestTheBridgeNamesTheVersionOfTheBuildInInitialize pins that the answer of the
+// bridge to initialize names the version of the build the server was told of, and
+// "dev" when it was told none, as the health check does. It answered v0.16.1 whatever
+// the build was, and named a protocol version of its own
+func TestTheBridgeNamesTheVersionOfTheBuildInInitialize(t *testing.T) {
+	server, _ := newInMemoryTestServer(t)
+	initialize := func() map[string]interface{} {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/mcp/initialize", strings.NewReader("{}"))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Workspace-Id", "ws-1")
+		resp, err := server.app.Test(req, -1)
+		require.NoError(t, err)
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		var result map[string]interface{}
+		require.NoError(t, json.NewDecoder(resp.Body).Decode(&result))
+		return result
+	}
+	serverInfo := func() map[string]interface{} {
+		info, _ := initialize()["serverInfo"].(map[string]interface{})
+		return info
+	}
+
+	assert.Equal(t, "gorev", serverInfo()["name"])
+	assert.Equal(t, "dev", serverInfo()["version"], "a server that was told no version")
+	assert.Equal(t, mcpgo.LATEST_PROTOCOL_VERSION, initialize()["protocolVersion"], "the protocol version of the library of the server")
+
+	server.SetVersion("v0.18.1")
+	assert.Equal(t, "v0.18.1", serverInfo()["version"])
 }
 
 // TestLanguageEndpointChangesTheLanguageOfTheServer pins that POST /api/v1/language

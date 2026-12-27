@@ -23,7 +23,7 @@ func TestMCPServerCreation(t *testing.T) {
 	defer cleanup()
 
 	// Test basic server creation
-	mcpServer, err := mcphandlers.YeniMCPSunucu(isYonetici)
+	mcpServer, err := mcphandlers.YeniMCPSunucu(isYonetici, "test")
 	require.NoError(t, err)
 	assert.NotNil(t, mcpServer)
 }
@@ -35,7 +35,7 @@ func TestMCPServerCreationWithDebug(t *testing.T) {
 	defer cleanup()
 
 	// Test server creation with debug
-	mcpServer, err := mcphandlers.YeniMCPSunucuWithDebug(isYonetici, true)
+	mcpServer, err := mcphandlers.YeniMCPSunucuWithDebug(isYonetici, true, "test")
 	require.NoError(t, err)
 	assert.NotNil(t, mcpServer)
 }
@@ -43,7 +43,7 @@ func TestMCPServerCreationWithDebug(t *testing.T) {
 // TestMCPServerCreationNilManager tests server creation with nil manager
 func TestMCPServerCreationNilManager(t *testing.T) {
 	// Test with nil manager - should still create server but without functionality
-	mcpServer, err := mcphandlers.YeniMCPSunucu(nil)
+	mcpServer, err := mcphandlers.YeniMCPSunucu(nil, "test")
 	require.NoError(t, err)
 	assert.NotNil(t, mcpServer)
 }
@@ -121,7 +121,7 @@ func TestMCPServerToolRegistration(t *testing.T) {
 	defer cleanup()
 
 	// Create MCP server
-	_, err := mcphandlers.YeniMCPSunucu(isYonetici)
+	_, err := mcphandlers.YeniMCPSunucu(isYonetici, "test")
 	require.NoError(t, err)
 
 	// Test that we can list tools (this will verify registration)
@@ -471,7 +471,7 @@ func TestMCPServerInitializationSequence(t *testing.T) {
 		isYonetici := gorev.YeniIsYonetici(vy)
 
 		// Create MCP server
-		_, err2 := mcphandlers.YeniMCPSunucu(isYonetici)
+		_, err2 := mcphandlers.YeniMCPSunucu(isYonetici, "test")
 		require.NoError(t, err2, "MCP server should be created successfully")
 	})
 }

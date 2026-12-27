@@ -22,7 +22,7 @@ func TestYeniMCPSunucu(t *testing.T) {
 	defer cleanup()
 
 	// Create MCP server
-	server, err := YeniMCPSunucu(isYonetici)
+	server, err := YeniMCPSunucu(isYonetici, "test")
 	require.NoError(t, err)
 	assert.NotNil(t, server)
 
@@ -44,7 +44,7 @@ func TestMCPServerIntegration(t *testing.T) {
 	defer cleanup()
 
 	// Create and test MCP server
-	server, err := YeniMCPSunucu(isYonetici)
+	server, err := YeniMCPSunucu(isYonetici, "test")
 	require.NoError(t, err)
 
 	// Test that handlers are properly initialized
@@ -71,7 +71,7 @@ func TestMCPServerMetadata(t *testing.T) {
 	}
 	isYonetici, cleanup := testinghelpers.SetupTestEnvironmentWithConfig(t, config)
 	defer cleanup()
-	server, err := YeniMCPSunucu(isYonetici)
+	server, err := YeniMCPSunucu(isYonetici, "test")
 	require.NoError(t, err)
 
 	// Test server was created with correct metadata

@@ -259,15 +259,16 @@ func (s *APIServer) dispatchMCPTool(ctx context.Context, handlers *mcp.Handlers,
 
 	// MCP Protocol methods
 	case "initialize":
-		// Return proper MCP initialize response
+		// What the server tells of itself: the protocol version of its library, and
+		// the version of its build, as the health check names it
 		result = map[string]interface{}{
-			"protocolVersion": "2024-11-05",
+			"protocolVersion": mcpgo.LATEST_PROTOCOL_VERSION,
 			"capabilities": map[string]interface{}{
 				"tools": map[string]interface{}{},
 			},
 			"serverInfo": map[string]interface{}{
 				"name":    "gorev",
-				"version": "0.16.1",
+				"version": s.buildVersion(),
 			},
 		}
 		err = nil
