@@ -105,25 +105,23 @@ func (l *LockFile) starting() bool {
 // another daemon answers at the address of the lock, or nothing does
 func (l *LockFile) ProcessToSignal() (*os.Process, error) {
 	looked := l.look()
-	if looked.state == lockGone {
-		return nil, errors.New(i18n.T("error.staleLockFileFound", map[string]interface{}{"PID": l.PID}))
+	if !looked.state.running() {
+		switch looked.state {
+		case lockGone:
+			return nil, errors.New(i18n.T("error.staleLockFileFound", map[string]interface{}{"PID": l.PID}))
+		case lockReplaced:
+			return nil, errors.New(i18n.T("error.daemonIsAnotherProcess", map[string]interface{}{
+				"URL": l.DaemonURL, "PID": looked.answering, "Locked": l.PID,
+			}))
+		default:
+			// lockHeld, lockAbandoned
+			return nil, errors.New(i18n.T("error.daemonNotKnown", map[string]interface{}{"PID": l.PID, "URL": l.DaemonURL}))
+		}
 	}
 	process, err := os.FindProcess(l.PID)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", i18n.T("error.daemonProcessNotFound"), err)
 	}
-
-	switch looked.state {
-	case lockReplaced:
-		return nil, errors.New(i18n.T("error.daemonIsAnotherProcess", map[string]interface{}{
-			"URL": l.DaemonURL, "PID": looked.answering, "Locked": l.PID,
-		}))
-	case lockHeld, lockAbandoned:
-		return nil, errors.New(i18n.T("error.daemonNotKnown", map[string]interface{}{"PID": l.PID, "URL": l.DaemonURL}))
-	}
-	// The daemon names the process of the lock, or is of an older version which
-	// The lock was written a moment ago, or the daemon names the process of the
-	// lock, or no process
 	return process, nil
 }
 
@@ -265,6 +263,15 @@ func claimLockFile(data []byte) error {
 	}
 }
 
+// lockFileNotFound is the error of a read of a lock file which is not there. It
+// says so in the language of the process, and is an os.ErrNotExist all the same:
+// which tells it from a lock file which is there and cannot be read
+type lockFileNotFound struct{}
+
+func (lockFileNotFound) Error() string { return i18n.T("error.lockFileNotFound") }
+
+func (lockFileNotFound) Unwrap() error { return os.ErrNotExist }
+
 // ReadLockFile reads and parses the daemon lock file. A lock file that is not
 // there, one that cannot be read and one that cannot be parsed are told apart
 // by the message, in the language of the process; the two latter keep the cause
@@ -274,7 +281,7 @@ func ReadLockFile() (*LockFile, error) {
 	data, err := os.ReadFile(lockPath)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil, errors.New(i18n.T("error.lockFileNotFound"))
+			return nil, lockFileNotFound{}
 		}
 		return nil, fmt.Errorf("%s: %w", i18n.T("error.lockFileReadFailed"), err)
 	}
@@ -305,11 +312,20 @@ func IsProcessRunning(pid int) bool {
 	return false
 }
 
-// ReleaseLockFile removes the daemon lock file unless it names another process:
-// a daemon which ends releases its own lock, and leaves the lock of a daemon
-// which took over while it ran. A lock file that is not there is no error
+// ReleaseLockFile removes the daemon lock file when it names the process which
+// ends: a daemon releases its own lock, and leaves the lock of a daemon which took
+// over while it ran. A lock file that is not there is no error. One which is there
+// and cannot be read, or is no lock file, names no process: it may be the lock of
+// another daemon, so it is left as it is and the error of the read is given
 func ReleaseLockFile(pid int) error {
-	if lock, err := ReadLockFile(); err == nil && lock.PID != pid {
+	lock, err := ReadLockFile()
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if lock.PID != pid {
 		return nil
 	}
 	return RemoveLockFile()

@@ -75,7 +75,7 @@ Web arayüzünü ve MCP köprüsünü çalıştırır. `runDaemon` şunları yap
    Web arayüzü `ServeStaticFiles` ile bağlanır. Sunucu `daemon.APIAddress` ile `GOREV_API_HOST`'un
    adlandırdığı adreste dinler; değişken yoksa yalnız `127.0.0.1` üzerinde.
 3. `SIGINT` ya da `SIGTERM` gelince API sunucusu 30 saniye içinde kapatılır ve daemon kendi yazdığı kilit
-   dosyasını siler (`daemon.ReleaseLockFile`); o arada başka bir süreci adlandıran dosya kalır.
+   dosyasını siler (`daemon.ReleaseLockFile`); o arada başka bir süreci adlandıran ya da okunamayan dosya kalır.
 
 `--detach` verilmişse komut önce `daemon.GetDaemonInfo` ile çalışan bir daemon olup olmadığına bakar; varsa
 onu yazar ve yeni bir süreç başlatmaz. Yoksa kendini `daemon --port ... --mode ... --db-path ... --lang ...`

@@ -270,7 +270,7 @@ connection, then requires `GET /api/v1/health` to answer `status: "ok"`
      daemon which runs already, or with `*daemon.HeldError` when a process which may be the daemon, hung,
      holds the lock file
    - Register cleanup with `defer daemon.ReleaseLockFile(pid)`, which leaves a lock file which names another
-     process
+     process, and one which cannot be read: who wrote it is not known
    - Register signal handlers for SIGINT and SIGTERM
 
 3. **Service Initialization**
@@ -307,7 +307,8 @@ func (s *APIServer) Shutdown(ctx context.Context) error {
 }
 ```
 
-The deferred `daemon.ReleaseLockFile(pid)` then removes the lock file, unless it names another process by then.
+The deferred `daemon.ReleaseLockFile(pid)` then removes the lock file, unless it names another process by then,
+or cannot be read: who wrote it is not known, and the daemon logs the error of the read.
 There is no shutdown broadcast to WebSocket clients; their connections end with the server. `gorev daemon-stop`
 sends SIGTERM to the process only when `lock.ProcessToSignal()` knows it is the daemon, waits up to 30 seconds
 (`daemonStopWait`), and sends SIGKILL when the process is still running.

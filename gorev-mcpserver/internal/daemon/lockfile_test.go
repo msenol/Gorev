@@ -192,6 +192,7 @@ func TestReadLockFileFailures(t *testing.T) {
 
 			assert.Nil(t, lock)
 			assert.EqualError(t, err, i18n.T("error.lockFileNotFound"))
+			assert.ErrorIs(t, err, os.ErrNotExist, "the error says in any language what the look found")
 			_, statErr := os.Stat(GetLockFilePath())
 			assert.True(t, errors.Is(statErr, os.ErrNotExist), "nothing is written where nothing was read: %v", statErr)
 		})
@@ -436,8 +437,9 @@ func TestCreateLockFileWaitsForALockFileBeingWritten(t *testing.T) {
 }
 
 // TestReleaseLockFile pins that a daemon which ends releases the lock file only
-// while it is its own: one which names another process is left as it was, and
-// one that is not there is no error
+// while it is known to be its own: one which names another process is left as it
+// was, and one that is not there is no error. One which cannot be read names no
+// process: the release removed it, as it removed every file it could not read
 func TestReleaseLockFile(t *testing.T) {
 	t.Run("its own", func(t *testing.T) {
 		testinghelpers.UseTempHome(t)
@@ -467,6 +469,35 @@ func TestReleaseLockFile(t *testing.T) {
 
 		assert.NoError(t, ReleaseLockFile(4242))
 	})
+
+	// Whose lock a file is cannot be told from a file which cannot be read: it may
+	// be the lock of another daemon, and is left as it is, with the error of the read
+	t.Run("not a lock file", func(t *testing.T) {
+		// A lock file written by hand: the directory of the lock file is made first
+		testinghelpers.UseTempHome(t)
+		require.NoError(t, os.MkdirAll(filepath.Dir(GetLockFilePath()), 0755))
+		require.NoError(t, os.WriteFile(GetLockFilePath(), []byte("not a lock file"), 0644))
+
+		err := ReleaseLockFile(4242)
+
+		var syntax *json.SyntaxError
+		assert.True(t, errors.As(testinghelpers.CauseOf(t, err, i18n.T("error.lockFileParseFailed")), &syntax), "%v", err)
+		left, readErr := os.ReadFile(GetLockFilePath())
+		require.NoError(t, readErr, "the file is left")
+		assert.Equal(t, "not a lock file", string(left))
+	})
+
+	t.Run("one it cannot read", asOwner(func(t *testing.T) {
+		testinghelpers.UseTempHome(t)
+		writeLockFile(t, 4242, "5082")
+		require.NoError(t, os.Chmod(GetLockFilePath(), 0000))
+
+		err := ReleaseLockFile(4242)
+
+		assert.True(t, errors.Is(testinghelpers.CauseOf(t, err, i18n.T("error.lockFileReadFailed")), os.ErrPermission), "%v", err)
+		_, statErr := os.Stat(GetLockFilePath())
+		require.NoError(t, statErr, "the file is left")
+	}))
 }
 
 // TestLockFileLook pins the look which every reader of a lock file goes by: what
