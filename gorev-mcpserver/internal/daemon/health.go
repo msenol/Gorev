@@ -66,34 +66,39 @@ func WaitForDaemon(daemonURL string, timeout time.Duration) error {
 
 // GetDaemonInfo returns daemon information if running, or an error that says
 // why none does, in the language of the process: no lock file could be read,
-// the lock file is stale (its process is gone) or the daemon fails its health
-// check. A stale lock file and the lock file of an unhealthy daemon are removed
-// on the way. A daemon which was started a moment ago counts as running before
-// it answers (see LockFile.IsRunning)
+// the lock file is stale (its process is gone), another daemon answers at its
+// address, or the daemon fails its health check. A lock file which names no
+// daemon which answers there is removed on the way. A daemon which was started
+// a moment ago counts as running before it answers (see LockFile.IsRunning)
 func GetDaemonInfo() (*LockFile, error) {
 	lock, err := ReadLockFile()
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", i18n.T("error.lockFileReadFailed"), err)
 	}
 
-	// Verify process is running
-	if !IsProcessRunning(lock.PID) {
-		// Stale lock file
-		if err := RemoveLockFile(); err != nil {
-			return nil, fmt.Errorf("%s: %w", i18n.T("error.staleLockFileRemoveFailed", map[string]interface{}{"PID": lock.PID}), err)
-		}
-		return nil, errors.New(i18n.T("error.staleLockFileFound", map[string]interface{}{"PID": lock.PID}))
+	looked := lock.look()
+	// The daemon is healthy, or was started a moment ago: its process was found
+	// by the look
+	if looked.state.running() {
+		return lock, nil
 	}
 
-	// The daemon is healthy, or was started a moment ago: its process was found
-	// above
-	if !lock.IsRunning() {
-		// Process running but daemon unhealthy
+	// Process running but daemon unhealthy
+	if looked.state == lockUnanswered {
 		if err := RemoveLockFile(); err != nil {
 			return nil, fmt.Errorf("%s: %w", i18n.T("error.unhealthyDaemonLockRemoveFailed", map[string]interface{}{"URL": lock.DaemonURL}), err)
 		}
 		return nil, errors.New(i18n.T("error.daemonUnhealthy", map[string]interface{}{"URL": lock.DaemonURL}))
 	}
 
-	return lock, nil
+	// The lock file names no daemon which could answer there: stale
+	if err := RemoveLockFile(); err != nil {
+		return nil, fmt.Errorf("%s: %w", i18n.T("error.staleLockFileRemoveFailed", map[string]interface{}{"PID": lock.PID}), err)
+	}
+	if looked.state == lockReplaced {
+		return nil, errors.New(i18n.T("error.lockFileNamesAnotherProcess", map[string]interface{}{
+			"URL": lock.DaemonURL, "PID": looked.answering, "Locked": lock.PID,
+		}))
+	}
+	return nil, errors.New(i18n.T("error.staleLockFileFound", map[string]interface{}{"PID": lock.PID}))
 }

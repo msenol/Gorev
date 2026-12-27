@@ -239,11 +239,41 @@ func TestGetDaemonInfo(t *testing.T) {
 			assert.Equal(t, stale, remaining)
 		}))
 
+		t.Run("another daemon answers at the address of the lock", func(t *testing.T) {
+			testinghelpers.UseTempHome(t)
+			// The lock of a daemon which crashed, whose PID another process has
+			// since: the daemon at its address runs under another home directory
+			server := testinghelpers.DaemonStandingInAs(t, 4242)
+			stale := agedLockFile(t, os.Getpid(), testinghelpers.PortOfDaemonStandingIn(t, server))
+
+			lock, err := GetDaemonInfo()
+
+			assert.Nil(t, lock)
+			assert.EqualError(t, err, i18n.T("error.lockFileNamesAnotherProcess", map[string]interface{}{
+				"URL": stale.DaemonURL, "PID": 4242, "Locked": os.Getpid(),
+			}))
+			// The file names no daemon which answers there: it is gone
+			_, err = ReadLockFile()
+			assert.EqualError(t, err, i18n.T("error.lockFileNotFound"))
+		})
+
 		t.Run("healthy daemon", func(t *testing.T) {
 			testinghelpers.UseTempHome(t)
 			// The test process stands in for the process of the daemon
 			server := testinghelpers.DaemonStandingIn(t, http.StatusOK)
 			written := writeLockFile(t, os.Getpid(), testinghelpers.PortOfDaemonStandingIn(t, server))
+
+			lock, err := GetDaemonInfo()
+
+			require.NoError(t, err)
+			assert.Equal(t, written, lock)
+		})
+
+		t.Run("a daemon of an older version, naming no process", func(t *testing.T) {
+			testinghelpers.UseTempHome(t)
+			// The health check of v0.18.0 named no process: its answer counts for the daemon
+			server := testinghelpers.DaemonStandingInWith(t, `{"status":"healthy","version":"0.18.0","uptime":42}`)
+			written := agedLockFile(t, os.Getpid(), testinghelpers.PortOfDaemonStandingIn(t, server))
 
 			lock, err := GetDaemonInfo()
 

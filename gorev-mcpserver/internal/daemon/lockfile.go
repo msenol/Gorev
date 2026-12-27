@@ -27,10 +27,67 @@ type LockFile struct {
 // is written: one which was written less than this ago counts as running
 const DaemonStartWait = 10 * time.Second
 
+// lockState is what a look at a lock file found about the daemon it names, see
+// LockFile.look
+type lockState int
+
+const (
+	// The process of the lock is gone
+	lockGone lockState = iota
+	// The lock was written a moment ago: too recently to tell
+	lockStarting
+	// The daemon answers at the address of the lock and names the process of the
+	// lock, or no process, as a daemon of an older version does
+	lockRunning
+	// Another process answers at the address of the lock
+	lockReplaced
+	// The process is there and nothing answers
+	lockUnanswered
+)
+
+// running says whether a look found a daemon which runs
+func (s lockState) running() bool {
+	return s == lockStarting || s == lockRunning
+}
+
+// lockLook is what a look at a lock file found
+type lockLook struct {
+	state lockState
+
+	// answering is the process which answers at the address of the lock, when
+	// another daemon does
+	answering int
+}
+
 // IsRunning says whether the lock file names a daemon which runs: its process
-// is there, and it answers or was written too recently to have to
+// is there, and it was written too recently to have to answer, or what answers
+// at its address names that process, or no process as a daemon of an older
+// version does. A lock file can name the PID of a daemon which crashed, given
+// since to another process: what answers at its address is looked at too
 func (l *LockFile) IsRunning() bool {
-	return IsProcessRunning(l.PID) && (l.starting() || IsDaemonHealthy(l.DaemonURL))
+	return l.look().state.running()
+}
+
+// look says what became of the daemon a lock file names, from its process and
+// from what answers at its address
+func (l *LockFile) look() lockLook {
+	if !IsProcessRunning(l.PID) {
+		return lockLook{state: lockGone}
+	}
+	// Written a moment ago: too recently for another process to have taken the PID
+	// of a daemon which is gone
+	if l.starting() {
+		return lockLook{state: lockStarting}
+	}
+
+	answered := askHealth(l.DaemonURL)
+	switch {
+	case !answered.Answered:
+		return lockLook{state: lockUnanswered}
+	case answered.PID != 0 && answered.PID != l.PID:
+		return lockLook{state: lockReplaced, answering: answered.PID}
+	}
+	return lockLook{state: lockRunning}
 }
 
 // starting says whether the lock file was written too recently for the daemon it
@@ -45,10 +102,10 @@ func (l *LockFile) starting() bool {
 // none, or the lock was written a moment ago, too recently for another process to
 // have taken the PID of a daemon which is gone. Otherwise nothing is given, and the
 // error says why, in the language of the process: the process of the lock is gone,
-// another process answers at the address of the lock, or nothing does. A lock file
-// can name the PID of a daemon which crashed, given since to another process
+// another daemon answers at the address of the lock, or nothing does
 func (l *LockFile) ProcessToSignal() (*os.Process, error) {
-	if !IsProcessRunning(l.PID) {
+	looked := l.look()
+	if looked.state == lockGone {
 		return nil, errors.New(i18n.T("error.staleLockFileFound", map[string]interface{}{"PID": l.PID}))
 	}
 	process, err := os.FindProcess(l.PID)
@@ -56,22 +113,15 @@ func (l *LockFile) ProcessToSignal() (*os.Process, error) {
 		return nil, fmt.Errorf("%s: %w", i18n.T("error.daemonProcessNotFound"), err)
 	}
 
-	// Written a moment ago: too recently for another process to have taken the PID
-	// of a daemon which is gone
-	if l.starting() {
-		return process, nil
-	}
-
-	answered := askHealth(l.DaemonURL)
-	switch {
-	case !answered.Answered:
-		return nil, errors.New(i18n.T("error.daemonNotKnown", map[string]interface{}{"PID": l.PID, "URL": l.DaemonURL}))
-	case answered.PID != 0 && answered.PID != l.PID:
+	switch looked.state {
+	case lockReplaced:
 		return nil, errors.New(i18n.T("error.daemonIsAnotherProcess", map[string]interface{}{
-			"URL": l.DaemonURL, "PID": answered.PID, "Locked": l.PID,
+			"URL": l.DaemonURL, "PID": looked.answering, "Locked": l.PID,
 		}))
+	case lockUnanswered:
+		return nil, errors.New(i18n.T("error.daemonNotKnown", map[string]interface{}{"PID": l.PID, "URL": l.DaemonURL}))
 	}
-	// The daemon names the process of the lock, or is of an older version, which
+	// The daemon names the process of the lock, or is of an older version which
 	// names none
 	return process, nil
 }
