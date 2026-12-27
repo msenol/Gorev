@@ -126,6 +126,10 @@ func runDaemon(port string) error {
 	return nil
 }
 
+// executable gives the path of the binary the process runs. A detached start runs
+// it again, as the daemon
+var executable = os.Executable
+
 // detachedDaemonArgs names the arguments of the daemon this process forks: the
 // ones it was given and the language it resolved, so that the daemon answers in it
 func detachedDaemonArgs(port, mode, dbPath string) []string {
@@ -160,8 +164,7 @@ func runDetachedDaemon(w io.Writer, port, mode, dbPath string) error {
 		return held
 	}
 
-	// Get current executable path
-	exePath, err := os.Executable()
+	exePath, err := executable()
 	if err != nil {
 		return fmt.Errorf("%s: %w", i18n.T("error.executablePathFailed"), err)
 	}

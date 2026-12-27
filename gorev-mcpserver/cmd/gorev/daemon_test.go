@@ -159,7 +159,7 @@ func TestADaemonDoesNotStartWhereOneRuns(t *testing.T) {
 // daemon runs already: the command reports the daemon that runs by its lock
 // file, in the language of the process, and its lock file stays as it was
 func TestDetachedDaemonNamesTheDaemonWhichRuns(t *testing.T) {
-	notForkedAsADaemon(t)
+	binary := binaryToStart(t)
 	testinghelpers.UseTempHome(t)
 	// A server of the test stands in for the daemon, the test process for its process
 	port := healthyDaemonStandIn(t)
@@ -173,6 +173,7 @@ func TestDetachedDaemonNamesTheDaemonWhichRuns(t *testing.T) {
 		assertDaemonRunningReported(t, &out, "http://localhost:"+port)
 	})
 	lockFileUnchanged(t, before)
+	assert.NoFileExists(t, binary+".args", "nothing was forked")
 }
 
 // TestDetachedDaemonNamesTheLockWhichIsHeld pins that nothing is forked where the
@@ -181,7 +182,7 @@ func TestDetachedDaemonNamesTheDaemonWhichRuns(t *testing.T) {
 // file stays as it was. It forked a daemon which could not claim the lock file,
 // and reported a daemon which did not become ready
 func TestDetachedDaemonNamesTheLockWhichIsHeld(t *testing.T) {
-	notForkedAsADaemon(t)
+	binary := binaryToStart(t)
 	testinghelpers.UseTempHome(t)
 	held := heldLockFile(t, http.StatusServiceUnavailable)
 	before := lockFileBytes(t)
@@ -193,9 +194,11 @@ func TestDetachedDaemonNamesTheLockWhichIsHeld(t *testing.T) {
 		var refused *daemon.HeldError
 		require.ErrorAs(t, err, &refused)
 		assert.Equal(t, held, refused.Held)
+		assert.EqualError(t, err, i18n.T("error.daemonHeld", map[string]interface{}{"URL": held.DaemonURL, "PID": held.PID}))
 		assert.Empty(t, out.String(), "no daemon is reported")
 	})
 	lockFileUnchanged(t, before)
+	assert.NoFileExists(t, binary+".args", "nothing was forked")
 }
 
 // TestADaemonDoesNotStartWhereTheLockIsHeld pins that a daemon does not claim a
@@ -395,15 +398,20 @@ func heldLockFile(t *testing.T, status int) *daemon.LockFile {
 		testinghelpers.PortOfDaemonStandingIn(t, testinghelpers.DaemonStandingIn(t, status)))
 }
 
-// notForkedAsADaemon ends a test which a detached start forked. The start runs
-// the binary it was started from: in a test that is the test binary, which runs
-// its tests again with the arguments of the daemon. A start which was to fork
-// nothing and forked must not fork in turn, test after test
-func notForkedAsADaemon(t *testing.T) {
+// binaryToStart makes a detached start find a script of the test in place of the
+// binary it would fork, and gives the script. The script leaves its arguments next
+// to itself when it runs: a start which was to fork nothing must leave none there.
+// The binary a detached start really forks is the one the process runs: the test
+// binary in a test, which would run its tests again as the daemon
+func binaryToStart(t *testing.T) string {
 	t.Helper()
-	if len(os.Args) > 1 && os.Args[1] == "daemon" {
-		t.Skip("forked by a detached start")
-	}
+	binary := fakeCommandPath(t, "gorev")
+	fakeCommand(t, binary, 1)
+
+	previous := executable
+	executable = func() (string, error) { return binary, nil }
+	t.Cleanup(func() { executable = previous })
+	return binary
 }
 
 // startChild starts a process of the test that ends on SIGTERM, or one that
