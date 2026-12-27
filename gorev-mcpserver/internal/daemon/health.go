@@ -14,6 +14,17 @@ import (
 // healthClient asks a daemon for its health check. It gives up after two seconds
 var healthClient = &http.Client{Timeout: 2 * time.Second}
 
+// lockClient asks the daemon which a lock file names for its health check, and
+// gives up after two seconds too. It reaches that daemon itself: through no proxy
+// of the environment and behind no redirect. What answers at the address of a lock
+// file says which daemon it is, and a connection refused there says that nothing
+// listens: a proxy in between would answer for another
+var lockClient = &http.Client{
+	Timeout:       2 * time.Second,
+	Transport:     &http.Transport{},
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
+
 // health is what answered the health check of a daemon
 type health struct {
 	// Answered says whether the check succeeded: a daemon answered there
@@ -27,11 +38,11 @@ type health struct {
 	Refused bool
 }
 
-// askHealth makes one request to the health check of the daemon at daemonURL and
-// gives what answered. Where nothing answers, or what answers fails the check,
-// the health is not Answered
-func askHealth(daemonURL string) health {
-	response, err := healthClient.Get(daemonURL + "/api/health")
+// askHealth makes one request, through client, to the health check of the daemon
+// at daemonURL and gives what answered. Where nothing answers, or what answers
+// fails the check, the health is not Answered
+func askHealth(client *http.Client, daemonURL string) health {
+	response, err := client.Get(daemonURL + "/api/health")
 	if err != nil {
 		return health{Refused: errors.Is(err, syscall.ECONNREFUSED)}
 	}
@@ -51,7 +62,7 @@ func askHealth(daemonURL string) health {
 
 // IsDaemonHealthy checks if daemon at given URL is responding to health checks
 func IsDaemonHealthy(daemonURL string) bool {
-	return askHealth(daemonURL).Answered
+	return askHealth(healthClient, daemonURL).Answered
 }
 
 // WaitForDaemon waits for daemon to be ready at given URL with timeout. The
@@ -72,11 +83,12 @@ func WaitForDaemon(daemonURL string, timeout time.Duration) error {
 // GetDaemonInfo returns daemon information if running, or an error that says
 // why none does, in the language of the process: no lock file could be read,
 // the lock file is stale (its process is gone), another daemon answers at its
-// address, or the daemon does not answer. A lock file which names no daemon
-// which could answer there is removed on the way. The lock file of a process
-// which runs and answers nothing is kept: the daemon may be hung, and a start
-// decides about its file itself (see LockFile.IsRunning). A daemon which was
-// started a moment ago counts as running before it answers
+// address, or the daemon does not answer. A stale lock file and one at whose
+// address another daemon answers are removed on the way. The lock file of a
+// process which runs and answers nothing is kept, since nothing proves that the
+// process is not the daemon; a start decides about that file itself (see
+// LockFile.look). A daemon which was started a moment ago counts as running
+// before it answers
 func GetDaemonInfo() (*LockFile, error) {
 	lock, err := ReadLockFile()
 	if err != nil {

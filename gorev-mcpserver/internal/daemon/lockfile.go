@@ -64,13 +64,10 @@ type lockLook struct {
 }
 
 // look says what became of the daemon a lock file names, from its process and
-// from what answers at its address: the daemon runs, or was started a moment ago;
-// or its process is gone; or another daemon answers at its address; or its
-// process is there and answers nothing. In the last case nothing listens at the
-// address, or something may be taking connections there: the daemon may be hung.
-// Every reader of a lock file goes by this look. A lock file can name the PID of
-// a daemon which crashed, given since to another process: what answers names the
-// process of the lock, or no process as a daemon of an older version does
+// from what answers at its address. Every reader of a lock file goes by it. A
+// lock file can name the PID of a daemon which crashed, given since to another
+// process: what answers names the process of the lock, or no process as a
+// daemon of an older version does
 func (l *LockFile) look() lockLook {
 	if !IsProcessRunning(l.PID) {
 		return lockLook{state: lockGone}
@@ -81,7 +78,7 @@ func (l *LockFile) look() lockLook {
 		return lockLook{state: lockStarting}
 	}
 
-	answered := askHealth(l.DaemonURL)
+	answered := askHealth(lockClient, l.DaemonURL)
 	switch {
 	case !answered.Answered && answered.Refused:
 		return lockLook{state: lockAbandoned}

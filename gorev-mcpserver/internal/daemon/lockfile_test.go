@@ -329,7 +329,7 @@ func TestCreateLockFileLeavesTheLockWhichIsHeld(t *testing.T) {
 	testinghelpers.InTheLanguages(t, func(t *testing.T) {
 		for name, standing := range map[string]*httptest.Server{
 			"something answers there without passing the health check": testinghelpers.DaemonStandingIn(t, http.StatusServiceUnavailable),
-			"something takes connections there without answering":      hungStandingIn(t),
+			"something takes connections there without answering":      silentStandingIn(t),
 		} {
 			t.Run(name, func(t *testing.T) {
 				testinghelpers.UseTempHome(t)
@@ -478,7 +478,7 @@ func TestLockFileLook(t *testing.T) {
 	older := testinghelpers.DaemonStandingInWith(t, `{"status":"healthy","version":"0.18.0","uptime":42}`)
 	another := testinghelpers.DaemonStandingInAs(t, 4242)
 	sick := testinghelpers.DaemonStandingIn(t, http.StatusServiceUnavailable)
-	hung := hungStandingIn(t)
+	hung := silentStandingIn(t)
 	silent := testinghelpers.DaemonStandingIn(t, http.StatusOK)
 	silentURL := silent.URL
 	silent.Close()

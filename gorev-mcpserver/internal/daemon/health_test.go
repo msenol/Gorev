@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -43,9 +44,10 @@ func TestIsDaemonHealthy(t *testing.T) {
 
 // TestAskHealth pins what the health check of a daemon answers: the process it
 // names, none for a daemon of an older version which names none, and nothing where
-// nothing answers or the check fails
+// nothing answers, where the connection is ended without an answer, or the check
+// fails. A request which failed says whether its connection was refused
 func TestAskHealth(t *testing.T) {
-	answered := askHealth(testinghelpers.DaemonStandingInAs(t, 4242).URL)
+	answered := askHealth(healthClient, testinghelpers.DaemonStandingInAs(t, 4242).URL)
 	assert.True(t, answered.Answered)
 	assert.Equal(t, 4242, answered.PID)
 
@@ -55,7 +57,7 @@ func TestAskHealth(t *testing.T) {
 		"an answer which is no JSON":   testinghelpers.DaemonStandingInWith(t, "not json"),
 	} {
 		t.Run(name, func(t *testing.T) {
-			answered := askHealth(standing.URL)
+			answered := askHealth(healthClient, standing.URL)
 			assert.True(t, answered.Answered, "a daemon answered")
 			assert.Zero(t, answered.PID, "and names no process")
 		})
@@ -64,30 +66,50 @@ func TestAskHealth(t *testing.T) {
 	closed := testinghelpers.DaemonStandingIn(t, http.StatusOK)
 	closed.Close()
 	sick := testinghelpers.DaemonStandingIn(t, http.StatusServiceUnavailable)
-	hung := hungStandingIn(t)
+	silent := silentStandingIn(t)
 	for name, standing := range map[string]*httptest.Server{
-		"a failing status":  sick,
-		"nothing answers":   closed,
-		"no answer in time": hung,
+		"a failing status":             sick,
+		"nothing answers":              closed,
+		"the connection ends silently": silent,
 	} {
 		t.Run(name, func(t *testing.T) {
-			answered := askHealth(standing.URL)
+			answered := askHealth(healthClient, standing.URL)
 			assert.False(t, answered.Answered)
 			assert.Zero(t, answered.PID)
 		})
 	}
 
 	// Nothing listens at the address of the server which was closed: its connection
-	// is refused. Where the check fails, or no answer comes in time, something takes
-	// connections there
-	assert.True(t, askHealth(closed.URL).Refused, "nothing listens at the address")
-	assert.False(t, askHealth(sick.URL).Refused)
-	assert.False(t, askHealth(hung.URL).Refused)
+	// is refused. Where the check fails, or the connection is ended without an
+	// answer, something takes connections there
+	assert.True(t, askHealth(healthClient, closed.URL).Refused, "nothing listens at the address")
+	assert.False(t, askHealth(healthClient, sick.URL).Refused)
+	assert.False(t, askHealth(healthClient, silent.URL).Refused)
+
+	// A daemon which keeps a connection silent makes the client give up: that is
+	// no refusal either
+	impatient := &http.Client{Timeout: 50 * time.Millisecond}
+	assert.False(t, askHealth(impatient, hungStandingIn(t).URL).Refused)
+}
+
+// silentStandingIn starts a server that stands in for a daemon which takes a
+// connection and ends it without an answer. A request fails there at once, where
+// a daemon which keeps the connection silent makes the client give up (see
+// hungStandingIn)
+func silentStandingIn(t *testing.T) *httptest.Server {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		connection, _, err := w.(http.Hijacker).Hijack()
+		if err == nil {
+			_ = connection.Close()
+		}
+	}))
+	t.Cleanup(server.Close)
+	return server
 }
 
 // hungStandingIn starts a server that stands in for a daemon which is hung: it
-// takes connections and never answers. The health check gives up at once for the
-// rest of the test, so that it does not wait for the two seconds of its client
+// takes connections, keeps them and never answers. It is closed when the test ends
 func hungStandingIn(t *testing.T) *httptest.Server {
 	t.Helper()
 	release := make(chan struct{})
@@ -99,10 +121,6 @@ func hungStandingIn(t *testing.T) *httptest.Server {
 	}))
 	t.Cleanup(server.Close)
 	t.Cleanup(func() { close(release) })
-
-	previous := healthClient
-	healthClient = &http.Client{Timeout: 50 * time.Millisecond}
-	t.Cleanup(func() { healthClient = previous })
 	return server
 }
 
@@ -182,6 +200,50 @@ func TestProcessToSignalIsGivenOnlyForTheDaemonOfTheLock(t *testing.T) {
 			// process is given for all that, as no process 0 runs
 			refused(t, writeLockFile(t, 0, "5082"), "error.staleLockFileFound", map[string]interface{}{"PID": 0})
 		})
+	})
+}
+
+// TestTheLookAtALockFileReachesTheDaemonDirectly pins that the look at a lock
+// file asks the daemon it names itself: through no proxy of the environment and
+// behind no redirect. A proxy which refused the connection passed for an address
+// where nothing listens, and a daemon behind a redirect for the daemon of the lock
+func TestTheLookAtALockFileReachesTheDaemonDirectly(t *testing.T) {
+	aWhileAgo := time.Now().Add(-2 * DaemonStartWait)
+
+	t.Run("through no proxy of the environment", func(t *testing.T) {
+		// A proxy of the environment which answers every request it is asked
+		var asked atomic.Int32
+		proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			asked.Add(1)
+			w.WriteHeader(http.StatusBadGateway)
+		}))
+		t.Cleanup(proxy.Close)
+		t.Setenv("HTTP_PROXY", proxy.URL)
+		t.Setenv("NO_PROXY", "")
+		t.Setenv("http_proxy", proxy.URL)
+		t.Setenv("no_proxy", "")
+
+		// The address of the lock names a machine by a name which resolves nowhere
+		lock := LockFile{PID: os.Getpid(), DaemonURL: "http://gorev.invalid:5082", StartTime: aWhileAgo}
+
+		looked := lock.look()
+
+		assert.Zero(t, asked.Load(), "the proxy of the environment was not asked")
+		assert.False(t, looked.state.running())
+	})
+
+	t.Run("behind no redirect", func(t *testing.T) {
+		// Another daemon behind a redirect from the address of the lock
+		target := testinghelpers.DaemonStandingInAs(t, 4242)
+		redirect := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, target.URL+r.URL.Path, http.StatusFound)
+		}))
+		t.Cleanup(redirect.Close)
+		lock := LockFile{PID: os.Getpid(), DaemonURL: redirect.URL, StartTime: aWhileAgo}
+
+		looked := lock.look()
+
+		assert.Equal(t, lockHeld, looked.state, "the address of the lock answers a redirect, which is no daemon")
 	})
 }
 
@@ -363,7 +425,7 @@ func TestGetDaemonInfo(t *testing.T) {
 		})
 
 		t.Run("something takes connections there without answering", func(t *testing.T) {
-			held(t, hungStandingIn(t))
+			held(t, silentStandingIn(t))
 		})
 
 		t.Run("nothing listens at its address", func(t *testing.T) {
