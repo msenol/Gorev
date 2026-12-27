@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http/httptest"
+	"os"
 	"testing"
 	"time"
 
@@ -44,7 +45,8 @@ func TestAPIServerCreation(t *testing.T) {
 	assert.NotNil(t, server.isYonetici)
 }
 
-// TestHealthCheckAPI tests the health check endpoint
+// TestHealthCheckAPI tests the health check endpoint: what the route of the
+// server answers, its status, its process and the time
 func TestHealthCheckAPI(t *testing.T) {
 	server := setupBasicTestServer(t)
 
@@ -60,6 +62,7 @@ func TestHealthCheckAPI(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "ok", result["status"])
+	assert.EqualValues(t, os.Getpid(), result["pid"])
 	assert.NotNil(t, result["time"])
 }
 
