@@ -1,7 +1,7 @@
 # Sistem Mimarisi
 
 > **Sürüm**: v0.18.1
-> **Son Güncelleme**: 23 Aralık 2026
+> **Son Güncelleme**: 27 Aralık 2026
 
 Bu sayfa, Gorev v0.18.1 kodunun bileşenlerini ve bir isteğin bileşenler arasında nasıl ilerlediğini anlatır.
 Araçların, rotaların ve komutların ayrıntısı için bağlantılı sayfalara bakın.
@@ -68,20 +68,27 @@ Web arayüzünü ve MCP köprüsünü çalıştırır. `runDaemon` şunları yap
 1. `daemon.CreateLockFile` ile `~/.gorev-daemon/.lock` dosyasını dışlamalı olarak sahiplenir. Dosya sürecin
    PID'sini, portu, başlangıç zamanını, `daemon.APIURL` ile kurulan `daemon_url` ve `version` alanlarını
    tutar. Var olan kilit çalışan bir daemon'u adlandırıyorsa dosya olduğu gibi kalır ve daemon
-   `*daemon.RunningError` ile başlamadan çıkar. Dosya `atomicfile.CreateExclusive` ile yazılır: ya bütünüyle
+   `*daemon.RunningError` ile başlamadan çıkar; süreç vardır ama adresinde yanıt veren yoksa (daemon
+   kilitlenmiş olabilir) `*daemon.HeldError` ile. Dosya `atomicfile.CreateExclusive` ile yazılır: ya bütünüyle
    ya da hiç görünmez, bu yüzden aynı anda başlayan bir daemon ya da `daemon-status` yarım dosya okumaz.
 2. `newAPIServer(port, nil)` ile çok çalışma alanlı sunucuyu kurar; legacy `IsYonetici` `nil`'dir. Gömülü
    Web arayüzü `ServeStaticFiles` ile bağlanır. Sunucu `daemon.APIAddress` ile `GOREV_API_HOST`'un
    adlandırdığı adreste dinler; değişken yoksa yalnız `127.0.0.1` üzerinde.
-3. `SIGINT` ya da `SIGTERM` gelince API sunucusu 30 saniye içinde kapatılır ve kilit dosyası silinir.
+3. `SIGINT` ya da `SIGTERM` gelince API sunucusu 30 saniye içinde kapatılır ve daemon kendi yazdığı kilit
+   dosyasını siler (`daemon.ReleaseLockFile`); o arada başka bir süreci adlandıran ya da okunamayan dosya kalır.
 
 `--detach` verilmişse komut önce `daemon.GetDaemonInfo` ile çalışan bir daemon olup olmadığına bakar; varsa
 onu yazar ve yeni bir süreç başlatmaz. Yoksa kendini `daemon --port ... --mode ... --db-path ... --lang ...`
 bağımsız değişkenleriyle yeniden çalıştırır, `daemon.WaitForDaemon` ile `/api/health` ucunu
 `daemon.DaemonStartWait` (10 saniye) boyunca yoklar ve sonucu kilit dosyasındaki PID'ye göre bildirir.
-`LockFile.IsRunning` tek kuraldır: kilidin adlandırdığı süreç vardır ve daemon ya `/api/health` ucunda yanıt
-verir ya da kilit 10 saniyeden kısa süre önce yazılmıştır. `daemon-status` bu kurala göre kilit dosyasını
-okur, başka türlü dosyayı siler. `daemon-stop`, kilidin sürecine `SIGTERM` göndermeden önce sürecin daemon
+Kilit dosyasına tek bir bakış (`LockFile.look`) karar verir; claim, `gorev daemon --detach`, `daemon-status`
+ve `gorev mcp-proxy` istemcisi bu bakışa göre okur. Kilit, adlandırdığı süreç vardır ve daemon `/api/health`
+ucunda o süreci adlandırarak yanıt verir (eski bir sürümün daemon'u hiçbir süreci adlandırmaz) ya da kilit
+10 saniyeden kısa süre önce yazılmışsa çalışan bir daemon'un kilididir. Süreç yoksa ya da adresinde başka bir
+daemon yanıt veriyorsa `daemon-status` dosyayı siler. Süreç vardır ama yanıt veren yoksa dosyayı silmez:
+adresinde dinleyen yoksa bir sonraki başlatma dosyayı değiştirir (çöken bir daemon'un PID'si o arada başka bir
+sürece verilmiştir); adres bağlantıları aldığı halde yanıt vermiyorsa daemon kilitlenmiş olabilir ve başlatma
+sebebini yazarak reddedilir. `daemon-stop`, kilidin sürecine `SIGTERM` göndermeden önce sürecin daemon
 olduğunu bilir (`LockFile.ProcessToSignal`): daemon `/api/health` ucunda kilidin PID'sini adlandırarak ya da
 daha eski bir sürüm olarak, hiçbir süreci adlandırmadan yanıt verir, ya da kilit 10 saniyeden kısa süre önce
 yazılmıştır. Başka türlü hiçbir sürece sinyal göndermez ve nedenini söyler; çöken bir daemon'un PID'si başka bir

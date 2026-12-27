@@ -1,7 +1,7 @@
 # Troubleshooting Guide
 
 > **Version**: This documentation is valid for v0.18.1
-> **Last Updated**: December 23, 2026
+> **Last Updated**: December 27, 2026
 
 Common issues and solutions for the Gorev MCP server, REST API, Web UI and VS Code extension.
 
@@ -616,17 +616,28 @@ Otherwise it picks how to find the daemon from `GOREV_MCP_CONNECTION_MODE` (`aut
    ```
 
    and removes the stale lock. The next `gorev daemon --detach` or `mcp-proxy` starts without anyone removing the file
-   by hand. A lock whose PID is running but whose health check fails answers:
+   by hand. With no lock file the reason is `failed to read the lock file: lock file not found`. When another
+   daemon answers at the address of the lock, the reason names both processes and the file is removed as well.
+
+   A lock whose process runs and answers nothing is kept: nothing proves that the process is not the daemon.
+   Where nothing listens at the address, the reason ends with `nothing listens at its address. The lock file is
+   kept, and the next start replaces it`. That is the lock of a daemon which crashed after an unclean shutdown,
+   whose PID another process has since: the next `gorev daemon --detach` or `mcp-proxy` takes the file. Where
+   something takes connections at the address without answering, the daemon may be hung:
 
    ```text
    ❌ Daemon Status: NOT RUNNING
-      Reason: the daemon at http://localhost:5082 is unhealthy
+      Reason: nothing answers at http://localhost:5082, and the process 12345 the lock file names runs: the daemon
+   may be hung, and its lock file is kept. Look at it with `ps -p 12345` and end it yourself if it is the daemon
    ```
 
-   and is removed as well. With no lock file the reason is `failed to read the lock file: lock file not found`.
+   A start is then refused with the same reason: look at the process, end it yourself if it is the daemon, then
+   start again.
+
    A daemon which was started less than ten seconds ago counts as running until it answers: `gorev daemon-status`
-   answers `RUNNING` for it and its lock file stays. `gorev daemon --detach` goes by the same rule: with a daemon
-   which runs it answers `A daemon runs already` with the PID and the URL of that daemon, and starts nothing.
+   answers `RUNNING` for it and its lock file stays. `gorev daemon --detach` goes by the same look at the lock
+   file: with a daemon which runs it answers `A daemon runs already` with the PID and the URL of that daemon,
+   and starts nothing.
 4. `mcp-proxy` registers the workspace whose `.gorev` directory it finds walking up from the current directory;
    when it finds none, it registers your home directory. Start the MCP client inside a workspace initialized with
    `gorev init` so tasks go to the intended `.gorev/gorev.db`.
@@ -1006,7 +1017,10 @@ Open an issue at https://github.com/msenol/gorev/issues with:
 | `failed to save export file: ...` / `Import failed: ...` | Bad path, format, mode, missing file | Pass a file `output_path`, `format` json/csv, `import_mode` merge; check the file exists |
 | `stale lock file found (PID ... not running)` | A crashed daemon left `.lock` | `gorev daemon-status` removes it, or start a new daemon/proxy; do not delete other users' locks |
 | `nothing answers at http://..., and the process ... is not known to be the daemon: nothing was signalled` | `gorev daemon-stop` found a lock written more than ten seconds ago whose process is there and answers nothing | Look at the process with `ps -p <PID>`; end it yourself if it is the daemon |
-| `the daemon at http://... is the process ..., not the process ... the lock file names: nothing was signalled` | Another daemon answers at the address of the lock: started under another home directory, or in a container | Stop that one where it was started; the lock of the daemon which is gone gives way at the next start |
+| `the daemon at http://... is the process ..., not the process ... the lock file names: nothing was signalled` | Another daemon answers at the address of the lock: started under another home directory, or in a container | Stop that one where it was started; `gorev daemon-status` removes the lock file of the daemon which is gone |
+| `the daemon at http://... is the process ..., not the process ... the lock file names: the lock file was removed` | Another daemon answers at the address of the lock, which named a daemon which is gone | Nothing to remove: the next start takes the port only once that daemon is stopped |
+| `nothing answers at http://..., and the process ... the lock file names runs: nothing listens at its address. The lock file is kept, and the next start replaces it` | The lock names a process which serves nothing there: a daemon which crashed and whose PID another process has since | Nothing to remove: the next `gorev daemon --detach` or `mcp-proxy` takes the lock file |
+| `nothing answers at http://..., and the process ... the lock file names runs: the daemon may be hung, and its lock file is kept` | The lock names a process which runs and answers nothing while something takes connections at its address | Look at the process with `ps -p <PID>`; end it yourself if it is the daemon, then start again |
 
 ---
 

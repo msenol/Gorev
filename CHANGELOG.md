@@ -32,6 +32,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   wrapper and copied the data files; `gorev-wrapper.sh`, `start-server.sh`, `start-extension.sh` and
   `fix-extension.sh` are helpers of the summer of 2025, two of them with the path of one machine; and
   `checksums.txt` is the list of v0.15.8, the only file which named them. Each release carries its own
+- `gorev-mcpserver/binaries/linux-amd64/gorev`, an ELF binary of v0.15.5 of 17 MB which was tracked since
+  2025-09-19, and the 25 files under `gorev-npm/node_modules/`, which were tracked since v0.15.8 although
+  `.gitignore` excludes them. Nothing referred to the binary: it leaves with its file. The files of
+  `node_modules` stay on disk
 
 ### Fixed
 
@@ -63,6 +67,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it runs it for 60. The comment of `TemplateAlias` in the fixtures of the tests names the nine templates which
   exist, and the snippet of the testing strategy which quotes it follows
 - The README of the website calls its `2.0 (Redesigned)` a release, where its line said a version of Gorev
+- `gorev daemon-status` no longer removes the lock file of a process which runs and answers nothing. It took
+  the file of a daemon which was hung, or busy for more than two seconds, and with it the way to find the
+  daemon and to stop it. The file is kept, and the reason names the process. A start replaces it only where
+  nothing listens at its address, which heals the lock of a daemon which crashed and whose PID another process
+  has since. Where something takes connections there without answering, the start is refused with the reason,
+  and `gorev daemon --detach` and the local mode of `gorev mcp-proxy` answer with it at once
+- A lock file is the lock of a running daemon only when what answers at its address names the process of the
+  lock, or no process as a daemon of an older version does. Whatever answered counted: after a daemon crashed
+  and its PID was given to another process, a daemon started under another home directory passed for the
+  daemon of the lock, and `gorev daemon-status` reported it with the PID of that other process. Such a lock
+  file is removed by `gorev daemon-status` and gives way to the next start
+- A daemon which ends removes only the lock file it wrote. It removed whatever file it found there: the lock
+  of a daemon which took over while it ran, and a file it could not read, whose writer is not known. Such a
+  file stays, and the daemon logs the error of the read
+- `CLAUDE.md` said that the production build goes to `gorev-mcpserver/binaries/web-ui/`: the configuration of
+  Vite writes it to `gorev-mcpserver/cmd/gorev/web/dist/`, which the binary embeds
+- A look at a lock file reaches the daemon it names directly. The request went through a proxy which the
+  environment names and followed redirects. Where `GOREV_API_HOST` names an address other than the loopback, a
+  proxy which refused the connection passed for an address where nothing listens, and the lock file of a daemon
+  which was hung gave way to the next start; one which answered passed for a daemon which may be hung, and a
+  daemon behind a redirect passed for the daemon of the lock. The health check of the other callers is as it was
+- The reason a start is refused is the answer as it is: a daemon runs already, or a process which may be the
+  daemon, hung, holds the lock file. The second came wrapped in two steps which did not fail,
+  `failed to create the lock file: failed to write the lock file:`, and the first was unwrapped in a special
+  case of the command
 
 ### Tests
 
@@ -85,6 +114,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one reader of the banner serves the tests of the banners and of the homepages, and one runner of
   `scripts/release-notes.sh` reads the newest release for every package. The tests of the commands no longer
   walk the instance of VS Code which the tests of the extension download
+- `TestTheRepositoryTracksNoExecutable` reads the first bytes of every file which git tracks and fails on an
+  executable, ELF, Mach-O or PE. It named the binary of v0.15.5 before it left
+- The look at a lock file, which every reader of it goes by, is pinned in its eight cases, and a daemon which
+  runs in the test process is ended with the signal of `gorev daemon-stop` after another lock file was put in
+  the place of its own
+- The look at a lock file is tried with a proxy of the environment set and a redirect to another daemon: it
+  asked the proxy and followed the redirect before. A request whose connection is ended without an answer, and
+  one where the client gives up, say that the connection was not refused
+- The client of `gorev mcp-proxy` in the local mode is tried to answer with the reason in both languages, after
+  one request to the daemon, and to run no binary
+- A test of a detached start gives it a script in place of the binary it forks, and ends with the assertion
+  that nothing was forked: without it, a failing check forked the test binary as a daemon, with the whole test
+  suite in it
+- The release of a lock file leaves one which is no lock file and one which cannot be read, with the error of
+  the read, and both refusals of a claim are the answer of the claim as they are, in the package and at the
+  command
 
 ## [v0.18.1] - 2026-12-25
 

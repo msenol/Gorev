@@ -62,17 +62,16 @@ func runDaemon(port string) error {
 	cfg := config.GetGlobalConfig()
 	log.Printf("🚀 Starting Gorev Daemon on port %s (mode: %s)...", port, cfg.Mode)
 
-	// Claim the lock file: one daemon runs under a home directory, and one which
-	// runs already keeps its lock file
+	// Claim the lock file: one daemon runs under a home directory. A daemon which
+	// runs already, or a process which may be the daemon, hung, keeps its lock
+	// file: the refusal names it and is the answer as it is
 	if err := daemon.CreateLockFile(os.Getpid(), port, version); err != nil {
-		var running *daemon.RunningError
-		if errors.As(err, &running) {
-			return running
-		}
-		return fmt.Errorf("%s: %w", i18n.T("error.lockFileCreateFailed"), err)
+		return err
 	}
+	// Its own lock file goes when the daemon ends: one which names another daemon
+	// stays (see daemon.ReleaseLockFile)
 	defer func() {
-		if err := daemon.RemoveLockFile(); err != nil {
+		if err := daemon.ReleaseLockFile(os.Getpid()); err != nil {
 			log.Printf("Warning: Failed to remove lock file: %v", err)
 		}
 	}()
@@ -127,6 +126,10 @@ func runDaemon(port string) error {
 	return nil
 }
 
+// executable gives the path of the binary the process runs. A detached start runs
+// it again, as the daemon
+var executable = os.Executable
+
 // detachedDaemonArgs names the arguments of the daemon this process forks: the
 // ones it was given and the language it resolved, so that the daemon answers in it
 func detachedDaemonArgs(port, mode, dbPath string) []string {
@@ -148,14 +151,20 @@ func waitForStartedDaemon(port string) error {
 
 // runDetachedDaemon starts a daemon in the background and reports it to w. A
 // daemon which runs under the home directory already is reported in its place:
-// the daemon this process would fork could not claim the lock file
+// the daemon this process would fork could not claim the lock file. One which is
+// held by a process which may be the daemon, hung, ends the start with its
+// reason: the daemon could not claim that file either
 func runDetachedDaemon(w io.Writer, port, mode, dbPath string) error {
-	if lock, err := daemon.GetDaemonInfo(); err == nil {
+	lock, err := daemon.GetDaemonInfo()
+	var held *daemon.HeldError
+	switch {
+	case err == nil:
 		return writeDaemonRunning(w, lock)
+	case errors.As(err, &held):
+		return held
 	}
 
-	// Get current executable path
-	exePath, err := os.Executable()
+	exePath, err := executable()
 	if err != nil {
 		return fmt.Errorf("%s: %w", i18n.T("error.executablePathFailed"), err)
 	}

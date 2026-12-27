@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -191,6 +192,7 @@ func TestReadLockFileFailures(t *testing.T) {
 
 			assert.Nil(t, lock)
 			assert.EqualError(t, err, i18n.T("error.lockFileNotFound"))
+			assert.ErrorIs(t, err, os.ErrNotExist, "the error says in any language what the look found")
 			_, statErr := os.Stat(GetLockFilePath())
 			assert.True(t, errors.Is(statErr, os.ErrNotExist), "nothing is written where nothing was read: %v", statErr)
 		})
@@ -310,16 +312,52 @@ func TestCreateLockFileLeavesTheLockOfADaemonWhichRuns(t *testing.T) {
 		var refused *RunningError
 		require.ErrorAs(t, err, &refused)
 		assert.Equal(t, running, refused.Running)
-		assert.EqualError(t, refused, i18n.T("error.daemonAlreadyRunning", map[string]interface{}{"URL": running.DaemonURL}))
+		// The refusal is the answer as it is: no step failed
+		assert.EqualError(t, err, i18n.T("error.daemonAlreadyRunning", map[string]interface{}{"URL": running.DaemonURL}))
 	})
 	after, err := os.ReadFile(GetLockFilePath())
 	require.NoError(t, err)
 	assert.Equal(t, before, after, "the lock file of the daemon which runs is left as it was")
 }
 
+// TestCreateLockFileLeavesTheLockWhichIsHeld pins that the claim leaves the lock
+// file of a process which may be the daemon, hung: its process runs, and
+// something takes connections at the address of the lock without answering. The
+// claim fails with a *HeldError which names the process. The claim gave way to
+// it as to the lock of a daemon which is gone: the daemon which was started
+// failed on the port the hung one keeps, and the hung daemon was left with no
+// lock file
+func TestCreateLockFileLeavesTheLockWhichIsHeld(t *testing.T) {
+	testinghelpers.InTheLanguages(t, func(t *testing.T) {
+		for name, standing := range map[string]*httptest.Server{
+			"something answers there without passing the health check": testinghelpers.DaemonStandingIn(t, http.StatusServiceUnavailable),
+			"something takes connections there without answering":      silentStandingIn(t),
+		} {
+			t.Run(name, func(t *testing.T) {
+				testinghelpers.UseTempHome(t)
+				held := agedLockFile(t, os.Getpid(), testinghelpers.PortOfDaemonStandingIn(t, standing))
+				before, err := os.ReadFile(GetLockFilePath())
+				require.NoError(t, err)
+
+				err = CreateLockFile(4242, "5083", "v0.18.0")
+
+				var refused *HeldError
+				require.ErrorAs(t, err, &refused)
+				assert.Equal(t, held, refused.Held)
+				// The refusal is the answer as it is: no step failed
+				assert.EqualError(t, err, i18n.T("error.daemonHeld", map[string]interface{}{"URL": held.DaemonURL, "PID": os.Getpid()}))
+				after, err := os.ReadFile(GetLockFilePath())
+				require.NoError(t, err)
+				assert.Equal(t, before, after, "the lock file which is held is left as it was")
+			})
+		}
+	})
+}
+
 // TestCreateLockFileTakesTheLockOfADaemonWhichIsGone pins that a lock file
-// which names no daemon gives way: one whose process is gone, and one which is
-// not a lock file
+// which names no daemon which could answer there gives way: one whose process is
+// gone, one at whose address another daemon answers, one at whose address nothing
+// listens, and one which is not a lock file
 func TestCreateLockFileTakesTheLockOfADaemonWhichIsGone(t *testing.T) {
 	t.Run("the process is gone", func(t *testing.T) {
 		testinghelpers.UseTempHome(t)
@@ -331,6 +369,34 @@ func TestCreateLockFileTakesTheLockOfADaemonWhichIsGone(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, os.Getpid(), lock.PID)
 		assert.Equal(t, "5083", lock.Port)
+	})
+
+	t.Run("another daemon answers at its address", func(t *testing.T) {
+		testinghelpers.UseTempHome(t)
+		// The lock of a daemon which crashed, whose PID another process has since
+		server := testinghelpers.DaemonStandingInAs(t, 4242)
+		agedLockFile(t, os.Getpid(), testinghelpers.PortOfDaemonStandingIn(t, server))
+
+		require.NoError(t, CreateLockFile(4243, "5083", "v0.18.0"))
+
+		lock, err := ReadLockFile()
+		require.NoError(t, err)
+		assert.Equal(t, 4243, lock.PID)
+	})
+
+	t.Run("nothing listens at its address", func(t *testing.T) {
+		testinghelpers.UseTempHome(t)
+		// The lock of a daemon which crashed, after an unclean shutdown for one,
+		// whose PID another process has since
+		closed := testinghelpers.DaemonStandingIn(t, http.StatusOK)
+		closed.Close()
+		agedLockFile(t, os.Getpid(), testinghelpers.PortOfDaemonStandingIn(t, closed))
+
+		require.NoError(t, CreateLockFile(4243, "5083", "v0.18.0"))
+
+		lock, err := ReadLockFile()
+		require.NoError(t, err)
+		assert.Equal(t, 4243, lock.PID)
 	})
 
 	t.Run("the file is not a lock file", func(t *testing.T) {
@@ -370,12 +436,82 @@ func TestCreateLockFileWaitsForALockFileBeingWritten(t *testing.T) {
 	assert.Equal(t, os.Getpid(), refused.Running.PID)
 }
 
-// TestLockFileIsRunning pins what says that a lock file names a daemon which
-// runs: its process is there, and it answers or was written too recently to
-// have to. A lock file written a while ago, whose process is there and answers
-// nothing, names none
-func TestLockFileIsRunning(t *testing.T) {
+// TestReleaseLockFile pins that a daemon which ends releases the lock file only
+// while it is known to be its own: one which names another process is left as it
+// was, and one that is not there is no error. One which cannot be read names no
+// process: the release removed it, as it removed every file it could not read
+func TestReleaseLockFile(t *testing.T) {
+	t.Run("its own", func(t *testing.T) {
+		testinghelpers.UseTempHome(t)
+		writeLockFile(t, 4242, "5082")
+
+		require.NoError(t, ReleaseLockFile(4242))
+
+		_, err := os.Stat(GetLockFilePath())
+		assert.True(t, errors.Is(err, os.ErrNotExist), "%v", err)
+	})
+
+	t.Run("the lock of another process", func(t *testing.T) {
+		testinghelpers.UseTempHome(t)
+		writeLockFile(t, 4242, "5082")
+		before, err := os.ReadFile(GetLockFilePath())
+		require.NoError(t, err)
+
+		require.NoError(t, ReleaseLockFile(4243))
+
+		after, err := os.ReadFile(GetLockFilePath())
+		require.NoError(t, err)
+		assert.Equal(t, before, after, "the lock file of another process is left as it was")
+	})
+
+	t.Run("not there", func(t *testing.T) {
+		testinghelpers.UseTempHome(t)
+
+		assert.NoError(t, ReleaseLockFile(4242))
+	})
+
+	// Whose lock a file is cannot be told from a file which cannot be read: it may
+	// be the lock of another daemon, and is left as it is, with the error of the read
+	t.Run("not a lock file", func(t *testing.T) {
+		// A lock file written by hand: the directory of the lock file is made first
+		testinghelpers.UseTempHome(t)
+		require.NoError(t, os.MkdirAll(filepath.Dir(GetLockFilePath()), 0755))
+		require.NoError(t, os.WriteFile(GetLockFilePath(), []byte("not a lock file"), 0644))
+
+		err := ReleaseLockFile(4242)
+
+		var syntax *json.SyntaxError
+		assert.True(t, errors.As(testinghelpers.CauseOf(t, err, i18n.T("error.lockFileParseFailed")), &syntax), "%v", err)
+		left, readErr := os.ReadFile(GetLockFilePath())
+		require.NoError(t, readErr, "the file is left")
+		assert.Equal(t, "not a lock file", string(left))
+	})
+
+	t.Run("one it cannot read", asOwner(func(t *testing.T) {
+		testinghelpers.UseTempHome(t)
+		writeLockFile(t, 4242, "5082")
+		require.NoError(t, os.Chmod(GetLockFilePath(), 0000))
+
+		err := ReleaseLockFile(4242)
+
+		assert.True(t, errors.Is(testinghelpers.CauseOf(t, err, i18n.T("error.lockFileReadFailed")), os.ErrPermission), "%v", err)
+		_, statErr := os.Stat(GetLockFilePath())
+		require.NoError(t, statErr, "the file is left")
+	}))
+}
+
+// TestLockFileLook pins the look which every reader of a lock file goes by: what
+// became of the daemon a lock file names, from its process and from what answers
+// at its address. What answers names the process of the lock, or no process as a
+// daemon of an older version does. The look trusted whatever answered there: after
+// a daemon crashed and its PID was given to another process, a daemon started
+// under another home directory passed for the daemon of the lock
+func TestLockFileLook(t *testing.T) {
 	healthy := testinghelpers.DaemonStandingIn(t, http.StatusOK)
+	older := testinghelpers.DaemonStandingInWith(t, `{"status":"healthy","version":"0.18.0","uptime":42}`)
+	another := testinghelpers.DaemonStandingInAs(t, 4242)
+	sick := testinghelpers.DaemonStandingIn(t, http.StatusServiceUnavailable)
+	hung := silentStandingIn(t)
 	silent := testinghelpers.DaemonStandingIn(t, http.StatusOK)
 	silentURL := silent.URL
 	silent.Close()
@@ -383,18 +519,28 @@ func TestLockFileIsRunning(t *testing.T) {
 	aWhileAgo := now.Add(-2 * DaemonStartWait)
 
 	tests := []struct {
-		name string
-		lock LockFile
-		runs bool
+		name  string
+		lock  LockFile
+		state lockState
 	}{
-		{"the process is gone", LockFile{PID: noPID, DaemonURL: healthy.URL, StartTime: now}, false},
-		{"written a moment ago, nothing answers yet", LockFile{PID: os.Getpid(), DaemonURL: silentURL, StartTime: now}, true},
-		{"written a while ago, nothing answers", LockFile{PID: os.Getpid(), DaemonURL: silentURL, StartTime: aWhileAgo}, false},
-		{"written a while ago, it answers", LockFile{PID: os.Getpid(), DaemonURL: healthy.URL, StartTime: aWhileAgo}, true},
+		{"the process is gone", LockFile{PID: noPID, DaemonURL: healthy.URL, StartTime: now}, lockGone},
+		{"written a moment ago, nothing answers yet", LockFile{PID: os.Getpid(), DaemonURL: silentURL, StartTime: now}, lockStarting},
+		{"written a while ago, it answers naming the process of the lock", LockFile{PID: os.Getpid(), DaemonURL: healthy.URL, StartTime: aWhileAgo}, lockRunning},
+		{"written a while ago, a daemon of an older version answers, naming no process", LockFile{PID: os.Getpid(), DaemonURL: older.URL, StartTime: aWhileAgo}, lockRunning},
+		{"written a while ago, another process answers", LockFile{PID: os.Getpid(), DaemonURL: another.URL, StartTime: aWhileAgo}, lockReplaced},
+		{"written a while ago, the health check fails", LockFile{PID: os.Getpid(), DaemonURL: sick.URL, StartTime: aWhileAgo}, lockHeld},
+		{"written a while ago, nothing answers in time", LockFile{PID: os.Getpid(), DaemonURL: hung.URL, StartTime: aWhileAgo}, lockHeld},
+		{"written a while ago, nothing listens at its address", LockFile{PID: os.Getpid(), DaemonURL: silentURL, StartTime: aWhileAgo}, lockAbandoned},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.runs, tt.lock.IsRunning())
+			looked := tt.lock.look()
+
+			assert.Equal(t, tt.state, looked.state)
+			// The process which another daemon names is told with it
+			if tt.state == lockReplaced {
+				assert.Equal(t, 4242, looked.answering)
+			}
 		})
 	}
 }

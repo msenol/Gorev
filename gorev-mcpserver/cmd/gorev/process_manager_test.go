@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/msenol/gorev/internal/daemon"
@@ -106,7 +107,7 @@ func TestAutoModeFallsBackToTheLocalBinary(t *testing.T) {
 
 	// Without a compose file in the directory the local binary is run at once
 	testinghelpers.Chdir(t, t.TempDir())
-	_, err := handleAutoMode()
+	_, err := handleAutoMode(handleLocalMode)
 	assert.Error(t, err)
 	assert.NoFileExists(t, compose+".args", "docker-compose was not run")
 
@@ -115,7 +116,7 @@ func TestAutoModeFallsBackToTheLocalBinary(t *testing.T) {
 	require.NoError(t, os.WriteFile("docker-compose.yml", []byte("services: {}\n"), 0644))
 	for _, lang := range []string{"en", "tr"} {
 		require.NoError(t, i18n.SetLanguage(lang))
-		_, err := handleAutoMode()
+		_, err := handleAutoMode(handleLocalMode)
 		assert.EqualError(t, err, i18n.T("error.localDaemonStartFailed")+": exit status 1. "+i18n.T("messages.installGorevHint"), lang)
 	}
 	assert.Equal(t, "-f ./docker-compose.yml up -d", calledWith(t, compose), "the compose file of the directory")
@@ -156,7 +157,7 @@ func TestAutoModeLooksForAnotherMachineOnlyWhenToldSo(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Setenv(daemon.EnvAPIHost, test.host)
 
-			daemonURL, err := handleAutoMode()
+			daemonURL, err := handleAutoMode(handleLocalMode)
 			require.NoError(t, err, "the daemon of this machine is used")
 			assert.Equal(t, test.url, daemonURL)
 			assert.Equal(t, "daemon --detach --port "+port, calledWith(t, server), "the binary was run as a daemon")
@@ -203,6 +204,42 @@ func TestADaemonWhichIsStillStartingIsUsed(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "http://localhost:"+port, daemonURL)
 	assert.NoFileExists(t, server+".args", "no second daemon is started")
+}
+
+// TestTheProxyClientNamesTheLockWhichIsHeld pins that the client of the proxy
+// does not start a daemon where the lock file is held by a process which may be
+// the daemon, hung: it answers with the reason of the one look it takes at the
+// lock file, in the language of the process. It went on to start one, which could
+// not claim the lock file, and reported the failure of the binary and a hint to
+// install. A script stands in for the binary, so nothing is started
+func TestTheProxyClientNamesTheLockWhichIsHeld(t *testing.T) {
+	// The lock file of the daemon lives under the home directory: not under the real one
+	testinghelpers.UseTempHome(t)
+	// The local mode: no docker is tried
+	t.Setenv("GOREV_MCP_CONNECTION_MODE", "local")
+	server := fakeCommandPath(t, "gorev")
+	fakeCommand(t, server, 1)
+	t.Setenv("GOREV_SERVER_PATH", server)
+
+	// The daemon at the address of the lock fails its health check: every look at
+	// the lock file asks it
+	var asks atomic.Int32
+	standing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asks.Add(1)
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	t.Cleanup(standing.Close)
+	held := agedLockFileOf(t, os.Getpid(), testinghelpers.PortOfDaemonStandingIn(t, standing))
+
+	testinghelpers.InTheLanguages(t, func(t *testing.T) {
+		_, err := getOrStartDaemon()
+
+		var refused *daemon.HeldError
+		require.ErrorAs(t, err, &refused)
+		assert.EqualError(t, err, i18n.T("error.daemonHeld", map[string]interface{}{"URL": held.DaemonURL, "PID": held.PID}))
+		assert.Equal(t, int32(1), asks.Swap(0), "the lock file is looked at once")
+		assert.NoFileExists(t, server+".args", "the binary was not run")
+	})
 }
 
 // fakeCommandPath returns the path of a script of the name in a directory of its
