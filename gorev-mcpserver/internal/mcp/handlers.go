@@ -112,10 +112,10 @@ func (h *Handlers) extractLanguage() string {
 }
 
 // toolAction returns the value of the parameter that routes a unified tool, an
-// action, a mode or an operation. The second value is the answer of the tool when
-// the parameter is missing or names none of the valid ones.
-func (h *Handlers) toolAction(params map[string]interface{}, param string, valid []string) (string, *mcp.CallToolResult) {
-	lang := h.extractLanguage()
+// action, a mode or an operation, in the language the handler took at the start of
+// the call. The second value is the answer of the tool when the parameter is missing
+// or names none of the valid ones.
+func (h *Handlers) toolAction(lang string, params map[string]interface{}, param string, valid []string) (string, *mcp.CallToolResult) {
 	value, _ := params[param].(string)
 	if value == "" {
 		return "", mcp.NewToolResultError(i18n.TValidation(lang, "param_required_with_values", param, map[string]interface{}{
@@ -2721,7 +2721,7 @@ func (h *Handlers) IDEUpdateExtension(params map[string]interface{}) (*mcp.CallT
 func (h *Handlers) installLatestExtension(params map[string]interface{}, header, summary string) (*mcp.CallToolResult, error) {
 	lang := h.extractLanguage()
 	ctx := ideContext(lang)
-	ideType, result := h.toolAction(params, "ide_type", constants.IDETypesWithAll)
+	ideType, result := h.toolAction(lang, params, "ide_type", constants.IDETypesWithAll)
 	if result != nil {
 		return result, nil
 	}
@@ -2767,7 +2767,7 @@ func (h *Handlers) installLatestExtension(params map[string]interface{}, header,
 func (h *Handlers) IDEUninstallExtension(params map[string]interface{}) (*mcp.CallToolResult, error) {
 	lang := h.extractLanguage()
 	ctx := ideContext(lang)
-	ideType, result := h.toolAction(params, "ide_type", constants.IDETypes)
+	ideType, result := h.toolAction(lang, params, "ide_type", constants.IDETypes)
 	if result != nil {
 		return result, nil
 	}
@@ -3179,7 +3179,8 @@ func (h *Handlers) aramaKaydet(ctx context.Context, query string, filters map[st
 // AktifProje - Unified handler for active project operations
 // Replaces: AktifProjeAyarla, AktifProjeGoster, AktifProjeKaldir
 func (h *Handlers) AktifProje(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	action, result := h.toolAction(params, "action", constants.ValidActiveProjectActions)
+	lang := h.extractLanguage()
+	action, result := h.toolAction(lang, params, "action", constants.ValidActiveProjectActions)
 	if result != nil {
 		return result, nil
 	}
@@ -3201,7 +3202,7 @@ func (h *Handlers) AktifProje(params map[string]interface{}) (*mcp.CallToolResul
 // Replaces: GorevBulkTransition, GorevBulkTag, GorevBatchUpdate
 func (h *Handlers) GorevBulk(params map[string]interface{}) (*mcp.CallToolResult, error) {
 	lang := h.extractLanguage()
-	operation, result := h.toolAction(params, "operation", constants.ValidBulkOperationActions)
+	operation, result := h.toolAction(lang, params, "operation", constants.ValidBulkOperationActions)
 	if result != nil {
 		return result, nil
 	}
@@ -3312,7 +3313,8 @@ func (h *Handlers) GorevBulk(params map[string]interface{}) (*mcp.CallToolResult
 // GorevHierarchy - Unified handler for hierarchy operations
 // Replaces: GorevAltGorevOlustur, GorevUstDegistir, GorevHiyerarsiGoster
 func (h *Handlers) GorevHierarchy(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	action, result := h.toolAction(params, "action", constants.ValidHierarchyActions)
+	lang := h.extractLanguage()
+	action, result := h.toolAction(lang, params, "action", constants.ValidHierarchyActions)
 	if result != nil {
 		return result, nil
 	}
@@ -3345,12 +3347,12 @@ func (h *Handlers) GorevHierarchy(params map[string]interface{}) (*mcp.CallToolR
 // GorevFilterProfile saves, loads, lists or deletes the filter profiles of the
 // workspace
 func (h *Handlers) GorevFilterProfile(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	action, result := h.toolAction(params, "action", constants.ValidFilterProfileActions)
+	lang := h.extractLanguage()
+	action, result := h.toolAction(lang, params, "action", constants.ValidFilterProfileActions)
 	if result != nil {
 		return result, nil
 	}
 
-	lang := h.extractLanguage()
 	switch action {
 	case constants.ActionSave:
 		return h.filterProfileKaydet(lang, params)
@@ -3369,7 +3371,8 @@ func (h *Handlers) GorevFilterProfile(params map[string]interface{}) (*mcp.CallT
 // IDEManage - Unified handler for IDE extension management
 // Replaces: IDEDetect, IDEInstallExtension, IDEUninstallExtension, IDEExtensionStatus, IDEUpdateExtension
 func (h *Handlers) IDEManage(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	action, result := h.toolAction(params, "action", constants.ValidIDEActions)
+	lang := h.extractLanguage()
+	action, result := h.toolAction(lang, params, "action", constants.ValidIDEActions)
 	if result != nil {
 		return result, nil
 	}
@@ -3394,7 +3397,8 @@ func (h *Handlers) IDEManage(params map[string]interface{}) (*mcp.CallToolResult
 // GorevContext - Unified handler for AI context operations
 // Replaces: GorevSetActive, GorevGetActive, GorevRecent, GorevContextSummary
 func (h *Handlers) GorevContext(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	action, result := h.toolAction(params, "action", constants.ValidContextActions)
+	lang := h.extractLanguage()
+	action, result := h.toolAction(lang, params, "action", constants.ValidContextActions)
 	if result != nil {
 		return result, nil
 	}
@@ -3418,7 +3422,8 @@ func (h *Handlers) GorevContext(params map[string]interface{}) (*mcp.CallToolRes
 // GorevSearch - Unified handler for search operations
 // Replaces: GorevNLPQuery, GorevSearchAdvanced, GorevSearchHistory
 func (h *Handlers) GorevSearch(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	mode, result := h.toolAction(params, "mode", constants.ValidSearchModes)
+	lang := h.extractLanguage()
+	mode, result := h.toolAction(lang, params, "mode", constants.ValidSearchModes)
 	if result != nil {
 		return result, nil
 	}
@@ -3446,7 +3451,8 @@ func (h *Handlers) GorevSearch(params map[string]interface{}) (*mcp.CallToolResu
 // Requires AI provider configuration to function properly; status reports whether
 // the project has one
 func (h *Handlers) GorevAI(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	action, result := h.toolAction(params, "action", constants.ValidAIActions)
+	lang := h.extractLanguage()
+	action, result := h.toolAction(lang, params, "action", constants.ValidAIActions)
 	if result != nil {
 		return result, nil
 	}
