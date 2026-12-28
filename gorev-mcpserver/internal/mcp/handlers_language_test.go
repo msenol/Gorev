@@ -42,11 +42,14 @@ func setupLanguageHandlers(t *testing.T) (*Handlers, testinghelpers.LinksOfATask
 }
 
 // switchLanguageWhile changes the language of the process from one to the other
-// without pause until done is closed, and says on started when it is at it. A
-// client of a daemon can change the language at run time, while a tool builds
-// its answer
-func switchLanguageWhile(started chan<- struct{}, done <-chan struct{}) {
+// without pause, and says on started when it is at it. A client of a daemon can
+// change the language at run time, while a tool builds its answer. stop ends the
+// changing and gives the hand back once it has ended: a round which was begun is
+// finished first, and could else change the language under the next call
+func switchLanguageWhile() (started <-chan struct{}, stop func()) {
+	atIt, done, ended := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	go func() {
+		defer close(ended)
 		for round := 0; ; round++ {
 			select {
 			case <-done:
@@ -56,10 +59,14 @@ func switchLanguageWhile(started chan<- struct{}, done <-chan struct{}) {
 			_ = i18n.SetLanguage("en")
 			_ = i18n.SetLanguage("tr")
 			if round == 2 {
-				close(started)
+				close(atIt)
 			}
 		}
 	}()
+	return atIt, func() {
+		close(done)
+		<-ended
+	}
 }
 
 // linesOf gives the lines of a text which hold something
@@ -141,11 +148,10 @@ func TestAnAnswerIsBuiltInTheLanguageItTookWhenTheCallCame(t *testing.T) {
 			require.False(t, turkish.IsError, "%s", TextOf(turkish))
 
 			for round := 0; round < 5; round++ {
-				started, done := make(chan struct{}), make(chan struct{})
-				switchLanguageWhile(started, done)
+				started, stop := switchLanguageWhile()
 				<-started
 				answer, err := handlers.CallTool(call.tool, call.params)
-				close(done)
+				stop()
 				require.NoError(t, err)
 				require.False(t, answer.IsError, "%s", TextOf(answer))
 
