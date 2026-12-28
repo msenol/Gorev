@@ -983,7 +983,9 @@ func TestAFileWatcherHoldsNoInotifyInstanceUntilItWatches(t *testing.T) {
 
 // TestAFileWatcherWatchesAgainThePathsSavedBefore pins that a file watcher made
 // over a workspace whose tasks watched files before takes its instance of inotify
-// then, and watches their paths again
+// then, and watches their paths again. A path which nothing can watch, as one
+// whose directory is gone, is not one of the paths of its task: it was listed
+// although the file system did not watch it
 func TestAFileWatcherWatchesAgainThePathsSavedBefore(t *testing.T) {
 	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
 	require.NoError(t, err)
@@ -996,7 +998,9 @@ func TestAFileWatcherWatchesAgainThePathsSavedBefore(t *testing.T) {
 	require.NoError(t, vy.GorevKaydet(ctx, task))
 	dir := t.TempDir()
 	watched := filepath.Join(dir, "file.go")
+	gone := filepath.Join(t.TempDir(), "gone", "file.go")
 	require.NoError(t, vy.GorevDosyaYoluEkle(ctx, task.ID, watched))
+	require.NoError(t, vy.GorevDosyaYoluEkle(ctx, task.ID, gone))
 
 	before := inotifyInstances(t)
 	fw, err := NewFileWatcher(vy, DefaultFileWatcherConfig())
@@ -1004,7 +1008,8 @@ func TestAFileWatcherWatchesAgainThePathsSavedBefore(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, fw.Close()) })
 
 	assert.Equal(t, before+1, inotifyInstances(t), "the watcher is made for the paths saved before")
-	assert.Equal(t, []string{watched}, fw.GetTaskPaths(task.ID))
+	assert.Equal(t, []string{watched}, fw.GetTaskPaths(task.ID), "the path whose directory is gone is not watched")
+	assert.NotContains(t, fw.GetWatchedPaths(), gone)
 	require.NotNil(t, fw.watcher)
-	assert.Contains(t, fw.watcher.WatchList(), dir, "a file is watched through its directory")
+	assert.Equal(t, []string{dir}, fw.watcher.WatchList(), "a file is watched through its directory")
 }

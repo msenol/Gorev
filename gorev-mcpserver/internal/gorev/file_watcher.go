@@ -98,14 +98,24 @@ func NewFileWatcher(veriYonetici VeriYoneticiInterface, config FileWatcherConfig
 	}
 
 	// The workspace watched files before: its watcher is made now, to watch them
-	// again. One which watched none makes it when a path is first watched
+	// again. One which watched none makes it when a path is first watched. The
+	// paths are remembered under the lock, as they are when a path is added later:
+	// the loop of the events reads them under it
+	fw.mu.Lock()
+	defer fw.mu.Unlock()
 	watcher, err := fw.watch()
 	if err != nil {
 		cancel()
 		return nil, err
 	}
 	for _, watch := range saved {
-		fw.addWatch(watcher, watch)
+		// A path which nothing can watch, as one whose directory is gone, is not
+		// remembered: no event would tell of its changes
+		if err := fw.askToWatch(watcher, watch.path); err != nil {
+			log.Printf("Warning: failed to watch again %s for task %s: %v", watch.path, watch.taskID, err)
+			continue
+		}
+		fw.rememberWatch(watch.taskID, watch.path)
 	}
 
 	log.Printf("Loaded %d file watches from database", len(saved))
@@ -129,24 +139,25 @@ func (fw *FileWatcher) watch() (*fsnotify.Watcher, error) {
 	return watcher, nil
 }
 
-// savedWatch is a path a task watches, with the path the file system is asked to
-// watch for it
+// savedWatch is a path a task watches
 type savedWatch struct {
-	taskID    string
-	path      string
-	watchPath string
+	taskID string
+	path   string
 }
 
-// addWatch asks the file system to watch for a path and remembers which task it is
-// for
-func (fw *FileWatcher) addWatch(watcher *fsnotify.Watcher, watch savedWatch) {
-	if err := watcher.Add(watch.watchPath); err != nil {
-		if !strings.Contains(err.Error(), "already watching") {
-			log.Printf("Warning: failed to add watch for %s: %v", watch.watchPath, err)
-		}
+// askToWatch asks the file system to watch for a path a task watches. A path it
+// watches already is no error. The caller holds fw.mu
+func (fw *FileWatcher) askToWatch(watcher *fsnotify.Watcher, path string) error {
+	if err := watcher.Add(fw.pathToWatch(path)); err != nil && !strings.Contains(err.Error(), "already watching") {
+		return err
 	}
-	fw.watchedPaths[watch.path] = append(fw.watchedPaths[watch.path], watch.taskID)
-	fw.taskPaths[watch.taskID] = append(fw.taskPaths[watch.taskID], watch.path)
+	return nil
+}
+
+// rememberWatch remembers which task a path is watched for. The caller holds fw.mu
+func (fw *FileWatcher) rememberWatch(taskID, path string) {
+	fw.watchedPaths[path] = append(fw.watchedPaths[path], taskID)
+	fw.taskPaths[taskID] = append(fw.taskPaths[taskID], path)
 }
 
 // pathToWatch gives the path the file system is asked to watch for a path a task
@@ -178,27 +189,20 @@ func (fw *FileWatcher) AddTaskPath(ctx context.Context, taskID string, path stri
 		log.Printf("Path %s doesn't exist yet, will monitor for creation", cleanPath)
 	}
 
-	// Ask the file system to watch for the path: a file is watched through its
-	// directory. The watcher is made for the first path
+	// Ask the file system to watch for the path. The watcher is made for the first path
 	watcher, err := fw.watch()
 	if err != nil {
 		return err
 	}
-	if err := watcher.Add(fw.pathToWatch(cleanPath)); err != nil {
-		// Ignore "already watching" errors
-		if !strings.Contains(err.Error(), "already watching") {
-			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.watcherAddFailed", map[string]interface{}{"Error": err}))
-		}
+	if err := fw.askToWatch(watcher, cleanPath); err != nil {
+		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.watcherAddFailed", map[string]interface{}{"Error": err}))
 	}
 
 	// Save to database for persistence
 	if err := fw.veriYonetici.GorevDosyaYoluEkle(ctx, taskID, cleanPath); err != nil {
 		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.pathSaveFailed", map[string]interface{}{"Error": err}))
 	}
-
-	// Update internal mappings
-	fw.watchedPaths[cleanPath] = append(fw.watchedPaths[cleanPath], taskID)
-	fw.taskPaths[taskID] = append(fw.taskPaths[taskID], cleanPath)
+	fw.rememberWatch(taskID, cleanPath)
 
 	log.Printf("Added path %s for task %s", cleanPath, taskID)
 	return nil
@@ -570,8 +574,7 @@ func (fw *FileWatcher) GetStats() map[string]interface{} {
 	}
 }
 
-// watchesSavedInDatabase gives the paths the tasks of the workspace watched before,
-// each with the path the file system is asked to watch for it
+// watchesSavedInDatabase gives the paths the tasks of the workspace watched before
 func (fw *FileWatcher) watchesSavedInDatabase() ([]savedWatch, error) {
 	// Get all unique task IDs from database
 	db, err := fw.veriYonetici.GetDB()
@@ -604,8 +607,7 @@ func (fw *FileWatcher) watchesSavedInDatabase() ([]savedWatch, error) {
 			continue
 		}
 
-		cleanPath := filepath.Clean(filePath)
-		saved = append(saved, savedWatch{taskID: taskID, path: cleanPath, watchPath: fw.pathToWatch(cleanPath)})
+		saved = append(saved, savedWatch{taskID: taskID, path: filepath.Clean(filePath)})
 	}
 
 	if err := rows.Err(); err != nil {
