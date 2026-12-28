@@ -144,7 +144,7 @@ Add to your Cursor MCP configuration:
 
 | Variable | Description | Default | Values |
 |----------|-------------|---------|--------|
-| `GOREV_LANG` | Language of the tools, the templates and the command line | `tr` | `tr`, `en` |
+| `GOREV_LANG` | Language of the tools, the templates and the command line | `the prefix of LANG, else tr` | `tr`, `en` |
 | `GOREV_DB_PATH` | Custom database path | Auto-detected | Any valid path |
 | `GOREV_API_PORT` | Port of the REST API and the Web UI | `5082` | A free port |
 | `GOREV_API_HOST` | Address the REST API and the Web UI listen on | `127.0.0.1` | An address of this machine; `0.0.0.0` or `::` for every interface |

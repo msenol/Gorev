@@ -31,7 +31,7 @@ func setupTestEnvironment(t *testing.T) (*server.MCPServer, *Handlers, func()) {
 	}
 	isYonetici, cleanup := testinghelpers.SetupTestEnvironmentWithConfig(t, config)
 
-	mcpServer, err := YeniMCPSunucu(isYonetici)
+	mcpServer, err := YeniMCPSunucu(isYonetici, "test")
 	require.NoError(t, err)
 
 	handlers := YeniHandlers(isYonetici)

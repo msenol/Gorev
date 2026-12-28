@@ -112,17 +112,18 @@ func (wm *WorkspaceManager) RegisterWorkspaceByID(ctx context.Context, workspace
 
 	// Create workspace context
 	workspace := &WorkspaceContext{
-		ID:           workspaceID,
-		Name:         name,
-		Path:         "", // No local path in centralized mode
-		DatabasePath: config.GetGlobalConfig().CentralizedDBPath,
-		VeriYonetici: wm.centralizedDB, // Shared DB
-		IsYonetici:   isYonetici,
-		Handlers:     mcp.YeniHandlers(isYonetici),
-		EventEmitter: eventEmitter,
-		CreatedAt:    time.Now(),
-		lastAccessed: time.Now(),
-		taskCount:    taskCount,
+		ID:             workspaceID,
+		Name:           name,
+		Path:           "", // No local path in centralized mode
+		DatabasePath:   config.GetGlobalConfig().CentralizedDBPath,
+		VeriYonetici:   wm.centralizedDB,
+		sharedDatabase: true,
+		IsYonetici:     isYonetici,
+		Handlers:       mcp.YeniHandlers(isYonetici),
+		EventEmitter:   eventEmitter,
+		CreatedAt:      time.Now(),
+		lastAccessed:   time.Now(),
+		taskCount:      taskCount,
 	}
 
 	wm.workspaces[workspaceID] = workspace
@@ -296,24 +297,9 @@ func (wm *WorkspaceManager) UpdateTaskCount(ctx context.Context, workspaceID str
 	return nil
 }
 
-// Cleanup removes workspaces that haven't been accessed recently
-func (wm *WorkspaceManager) Cleanup(maxAge time.Duration) error {
-	wm.mu.Lock()
-	defer wm.mu.Unlock()
-
-	now := time.Now()
-	for id, ws := range wm.workspaces {
-		if now.Sub(ws.LastAccessed()) > maxAge {
-			_ = ws.close(context.Background())
-			delete(wm.workspaces, id)
-		}
-	}
-
-	return nil
-}
-
-// CloseAll closes every workspace: the handlers of its MCP tools and its database
-// connection
+// CloseAll closes every workspace: the handlers of its MCP tools and, in the local
+// mode, its database. The one database the workspaces of the centralized mode share
+// is closed once, after them
 func (wm *WorkspaceManager) CloseAll() error {
 	wm.mu.Lock()
 	defer wm.mu.Unlock()
@@ -322,6 +308,11 @@ func (wm *WorkspaceManager) CloseAll() error {
 	for id, ws := range wm.workspaces {
 		if err := ws.close(context.Background()); err != nil {
 			closeErrors = append(closeErrors, errors.New(i18n.T("error.workspaceCloseFailed", map[string]interface{}{"ID": id, "Error": err})))
+		}
+	}
+	if wm.centralizedDB != nil {
+		if err := wm.centralizedDB.Kapat(); err != nil {
+			closeErrors = append(closeErrors, fmt.Errorf("%s: %w", i18n.T("error.dbCloseFailed"), err))
 		}
 	}
 

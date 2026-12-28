@@ -38,8 +38,25 @@ var (
 	dbPathFlag     string
 )
 
-// getDatabasePath returns the correct path to database file
+// getDatabasePath returns the path of the database: one which is there (see
+// findDatabasePath), else the path where a new one is made, under GOREV_ROOT, in
+// the project root or in the directory of the process
 func getDatabasePath() string {
+	return databasePath(true)
+}
+
+// findDatabasePath returns the path of a database which is there: the one
+// GOREV_DB_PATH names, else a workspace database next to the directory of the
+// process and in its three parents, else the one of the home directory, else one
+// next to the executable or under GOREV_ROOT. None gives "": a command which only
+// reads a database makes none, and answers that there is none
+func findDatabasePath() string {
+	return databasePath(false)
+}
+
+// databasePath looks for a database as findDatabasePath says. Without one it gives
+// where a new database is made when create is set, else ""
+func databasePath(create bool) string {
 	// First priority: GOREV_DB_PATH environment variable (can be set by any MCP client)
 	if dbPath := os.Getenv("GOREV_DB_PATH"); dbPath != "" {
 		// Clean the path and make it absolute if not already
@@ -48,6 +65,14 @@ func getDatabasePath() string {
 			if cwd, err := os.Getwd(); err == nil {
 				cleanPath = filepath.Join(cwd, cleanPath)
 			}
+		}
+		// The database the variable names is not there yet: only a command which
+		// makes one goes on to it
+		if !create {
+			if _, err := os.Stat(cleanPath); err != nil {
+				return ""
+			}
+			return cleanPath
 		}
 		// Ensure the directory exists
 		if dir := filepath.Dir(cleanPath); dir != "" {
@@ -92,8 +117,12 @@ func getDatabasePath() string {
 	// Get the executable path
 	exePath, err := os.Executable()
 	if err != nil {
-		// Fallback to current directory
-		return "gorev.db"
+		// Without the path of the executable no database is looked for next to it:
+		// a new one is made in the directory of the process
+		if create {
+			return "gorev.db"
+		}
+		return ""
 	}
 
 	// Get the directory of the executable
@@ -128,6 +157,11 @@ func getDatabasePath() string {
 			// Found existing database
 			return cleanPath
 		}
+	}
+
+	// No existing database: a command which only reads one has nothing to read
+	if !create {
+		return ""
 	}
 
 	// If no existing database found, determine where to create a new one
@@ -216,11 +250,25 @@ func main() {
 	}
 
 	rootCmd := newRootCommand()
-	if err := rootCmd.Execute(); err != nil {
-		// Nothing is left to report a failed report to: the exit code says it failed
-		_ = writeError(os.Stderr, err)
-		os.Exit(1)
+	os.Exit(execute(rootCmd, os.Stderr))
+}
+
+// execute runs the command line and gives the exit status. A command line which
+// is not well formed is reported by cobra, with its usage. A command which ran
+// and failed is reported once, to w, in the language of the process and without
+// the usage: its failure says what went wrong, and the usage is for a command
+// line which cobra refuses
+func execute(rootCmd *cobra.Command, w io.Writer) int {
+	failed, err := rootCmd.ExecuteC()
+	if err == nil {
+		return 0
 	}
+	// A command which ran leaves its report to the process (see newRootCommand)
+	if failed.SilenceErrors {
+		// Nothing is left to report a failed report to: the exit code says it failed
+		_ = writeError(w, err)
+	}
+	return 1
 }
 
 // writeError reports a failed command to w in the language of the process
@@ -256,7 +304,14 @@ func newRootCommand() *cobra.Command {
 		Long:    i18n.T("cli.appLongDescription"),
 		Example: i18n.T("cli.appExamples"),
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
-			return resolveLanguage(cmd)
+			if err := resolveLanguage(cmd); err != nil {
+				return err
+			}
+			// The command line is well formed from here, so the usage is not what
+			// helps with what fails next. A command which ran leaves its report to
+			// the process, which names the failure once, in the language
+			cmd.SilenceUsage, cmd.SilenceErrors = true, true
+			return nil
 		},
 	}
 
@@ -320,7 +375,7 @@ func newRootCommand() *cobra.Command {
 	}
 
 	templateListCmd := &cobra.Command{
-		Use:   "list [kategori]",
+		Use:   "list [category]",
 		Short: i18n.T("cli.templateList"),
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -333,7 +388,7 @@ func newRootCommand() *cobra.Command {
 	}
 
 	templateShowCmd := &cobra.Command{
-		Use:   "show <template-id>",
+		Use:   "show <template-id-or-alias>",
 		Short: i18n.T("cli.templateShow"),
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -441,7 +496,7 @@ func runServer() error {
 	// Start MCP server in a goroutine
 	mcpErrChan := make(chan error, 1)
 	go func() {
-		sunucu, err := mcp.YeniMCPSunucuWithDebug(isYonetici, debugFlag)
+		sunucu, err := mcp.YeniMCPSunucuWithDebug(isYonetici, debugFlag, version)
 		if err != nil {
 			mcpErrChan <- fmt.Errorf("%s: %w", i18n.T("error.mcpServerCreateFailed"), err)
 			return

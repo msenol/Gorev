@@ -323,7 +323,8 @@ Her pull request'te ve `main`/`develop` dallarına her push'ta üç GitHub Actio
 
 - **`go-test.yml`**: Web UI derlemesi, `golangci-lint` v2.16.0, ardından Go testleri yarış dedektörüyle
   (Test Stratejisi bölümündeki komut) ve `coverage.txt` yüklemesi.
-- **`docs-quality.yml`**: `npm run lint:md:check` (`.markdownlint.json`), `npm run docs:links`,
+- **`docs-quality.yml`**: `npm run lint:md:check` (`.markdownlint.json`), `./scripts/check-links.sh` (depo
+  içindeki bağlantılar; hedefi olmayan bir bağlantı denetimi düşürür), `npm run docs:links`,
   `npm run docs:spelling` (`cspell.json`), `./scripts/validate-docs.sh --versions --verbose`, gerekli belge
   dosyaları denetimi ve `./scripts/validate-docs.sh --verbose`.
 - **`vscode-extension.yml`**: `gorev-vscode` içinde `npm ci` ve `xvfb-run -a npm test`.

@@ -54,11 +54,13 @@ func TestDockerModeNamesAFailingCompose(t *testing.T) {
 	assert.Equal(t, "-f /nowhere/docker-compose.yml up -d", calledWith(t, compose))
 }
 
-// TestLocalModeNamesAFailingBinary pins that the local mode runs the binary of the
-// environment as a detached daemon on the port of the REST API, and names a binary
-// that fails with the hint to install gorev, in both languages. A script stands in
-// for the binary, so no daemon is started
-func TestLocalModeNamesAFailingBinary(t *testing.T) {
+// TestLocalModeNamesADaemonWhichRefusedToStart pins that the local mode runs the
+// binary of the environment as a detached daemon on the port of the REST API, and
+// names a binary which fails with what it printed, as the docker mode does: what
+// the daemon said was thrown away, and the hint to install gorev took its place.
+// That hint is for a binary which is not there. A script stands in for the binary,
+// so no daemon is started
+func TestLocalModeNamesADaemonWhichRefusedToStart(t *testing.T) {
 	require.NoError(t, i18n.Initialize())
 	t.Cleanup(func() { _ = i18n.SetLanguage("") })
 
@@ -69,9 +71,33 @@ func TestLocalModeNamesAFailingBinary(t *testing.T) {
 	for _, lang := range []string{"en", "tr"} {
 		require.NoError(t, i18n.SetLanguage(lang))
 		_, err := handleLocalMode()
-		assert.EqualError(t, err, i18n.T("error.localDaemonStartFailed")+": exit status 1. "+i18n.T("messages.installGorevHint"), lang)
+		assert.EqualError(t, err, i18n.T("error.localDaemonStartFailed")+": exit status 1\n"+
+			i18n.T("messages.commandOutput", map[string]interface{}{"Output": server + " daemon --detach --port 5082\n"}), lang)
 	}
 	assert.Equal(t, "daemon --detach --port 5082", calledWith(t, server))
+
+	t.Run("a binary which is not there", func(t *testing.T) {
+		missing := filepath.Join(t.TempDir(), "gorev")
+		t.Setenv("GOREV_SERVER_PATH", missing)
+
+		for _, lang := range []string{"en", "tr"} {
+			require.NoError(t, i18n.SetLanguage(lang))
+			_, err := handleLocalMode()
+			assert.EqualError(t, err, i18n.T("error.localDaemonStartFailed")+": fork/exec "+missing+
+				": no such file or directory. "+i18n.T("messages.installGorevHint"), lang)
+		}
+	})
+
+	t.Run("a binary of no path, which PATH does not hold", func(t *testing.T) {
+		t.Setenv("GOREV_SERVER_PATH", "gorev-no-such-binary")
+
+		for _, lang := range []string{"en", "tr"} {
+			require.NoError(t, i18n.SetLanguage(lang))
+			_, err := handleLocalMode()
+			assert.EqualError(t, err, i18n.T("error.localDaemonStartFailed")+
+				`: exec: "gorev-no-such-binary": executable file not found in $PATH. `+i18n.T("messages.installGorevHint"), lang)
+		}
+	})
 }
 
 // TestLocalModeStartsTheDaemonOnThePortOfTheEnvironment pins that the local mode
@@ -117,7 +143,8 @@ func TestAutoModeFallsBackToTheLocalBinary(t *testing.T) {
 	for _, lang := range []string{"en", "tr"} {
 		require.NoError(t, i18n.SetLanguage(lang))
 		_, err := handleAutoMode(handleLocalMode)
-		assert.EqualError(t, err, i18n.T("error.localDaemonStartFailed")+": exit status 1. "+i18n.T("messages.installGorevHint"), lang)
+		assert.EqualError(t, err, i18n.T("error.localDaemonStartFailed")+": exit status 1\n"+
+			i18n.T("messages.commandOutput", map[string]interface{}{"Output": server + " daemon --detach --port 5082\n"}), lang)
 	}
 	assert.Equal(t, "-f ./docker-compose.yml up -d", calledWith(t, compose), "the compose file of the directory")
 }

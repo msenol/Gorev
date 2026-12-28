@@ -5,13 +5,16 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/fsnotify/fsnotify"
+	"github.com/google/uuid"
 	"github.com/msenol/gorev/internal/constants"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -72,8 +75,10 @@ func TestNewFileWatcher(t *testing.T) {
 		t.Error("VeriYonetici not set correctly")
 	}
 
-	if fw.watcher == nil {
-		t.Error("FSNotify watcher not created")
+	// The watcher of the file system is made when the first path is watched, not
+	// before (see TestAFileWatcherHoldsNoInotifyInstanceUntilItWatches)
+	if fw.watcher != nil {
+		t.Error("The watcher of the file system was made before a path was watched")
 	}
 
 	if fw.watchedPaths == nil {
@@ -924,4 +929,87 @@ func TestFileWatcher_ConcurrentOperations(t *testing.T) {
 	if remainingTasks != numGoroutines/2 {
 		t.Errorf("Expected %d remaining tasks, got %d", numGoroutines/2, remainingTasks)
 	}
+}
+
+// inotifyInstances counts the instances of inotify the process holds. A user may
+// hold a limited number of them, 128 by default on Linux
+func inotifyInstances(t *testing.T) int {
+	t.Helper()
+	descriptors, err := os.ReadDir("/proc/self/fd")
+	if err != nil {
+		t.Skipf("this system does not tell which descriptors the process holds: %v", err)
+	}
+	count := 0
+	for _, descriptor := range descriptors {
+		target, err := os.Readlink(filepath.Join("/proc/self/fd", descriptor.Name()))
+		if err != nil {
+			continue // closed since the directory was read
+		}
+		// The descriptor of an instance is an anonymous one, "anon_inode:inotify"
+		if strings.HasSuffix(target, ":inotify") {
+			count++
+		}
+	}
+	return count
+}
+
+// TestAFileWatcherHoldsNoInotifyInstanceUntilItWatches pins that a file watcher
+// takes an instance of inotify from the kernel when the first path is watched, not
+// when it is made. Every registered workspace makes a watcher, and few watch a file:
+// a user may hold 128 instances, and the workspace after them found no watcher
+func TestAFileWatcherHoldsNoInotifyInstanceUntilItWatches(t *testing.T) {
+	before := inotifyInstances(t)
+
+	var watchers []*FileWatcher
+	for range 3 {
+		fw, err := NewFileWatcher(NewMockVeriYonetici(), DefaultFileWatcherConfig())
+		require.NoError(t, err)
+		t.Cleanup(func() { require.NoError(t, fw.Close()) })
+		watchers = append(watchers, fw)
+	}
+	require.Equal(t, before, inotifyInstances(t), "three watchers which watch nothing")
+
+	require.NoError(t, watchers[0].AddTaskPath(context.Background(), "task-1", filepath.Join(t.TempDir(), "file.go")))
+	assert.Equal(t, before+1, inotifyInstances(t), "the first path watched takes one instance")
+
+	for _, other := range watchers[1:] {
+		require.NoError(t, other.Close())
+	}
+	assert.Equal(t, before+1, inotifyInstances(t), "a watcher which never watched frees nothing")
+
+	require.NoError(t, watchers[0].Close())
+	assert.Equal(t, before, inotifyInstances(t), "the watcher which watched gives its instance back")
+}
+
+// TestAFileWatcherWatchesAgainThePathsSavedBefore pins that a file watcher made
+// over a workspace whose tasks watched files before takes its instance of inotify
+// then, and watches their paths again. A path which nothing can watch, as one
+// whose directory is gone, is not one of the paths of its task: it was listed
+// although the file system did not watch it
+func TestAFileWatcherWatchesAgainThePathsSavedBefore(t *testing.T) {
+	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
+	ctx := context.Background()
+	task := &Gorev{
+		ID: uuid.New().String(), Title: "A task which watches a file", Status: "beklemede", Priority: "orta",
+		CreatedAt: time.Now(), UpdatedAt: time.Now(),
+	}
+	require.NoError(t, vy.GorevKaydet(ctx, task))
+	dir := t.TempDir()
+	watched := filepath.Join(dir, "file.go")
+	gone := filepath.Join(t.TempDir(), "gone", "file.go")
+	require.NoError(t, vy.GorevDosyaYoluEkle(ctx, task.ID, watched))
+	require.NoError(t, vy.GorevDosyaYoluEkle(ctx, task.ID, gone))
+
+	before := inotifyInstances(t)
+	fw, err := NewFileWatcher(vy, DefaultFileWatcherConfig())
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, fw.Close()) })
+
+	assert.Equal(t, before+1, inotifyInstances(t), "the watcher is made for the paths saved before")
+	assert.Equal(t, []string{watched}, fw.GetTaskPaths(task.ID), "the path whose directory is gone is not watched")
+	assert.NotContains(t, fw.GetWatchedPaths(), gone)
+	require.NotNil(t, fw.watcher)
+	assert.Equal(t, []string{dir}, fw.watcher.WatchList(), "a file is watched through its directory")
 }

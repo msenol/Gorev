@@ -65,7 +65,7 @@ func setupTestEnvironmentWithTemplate(t *testing.T) (*server.MCPServer, *Handler
 	err = veriYonetici.AktifProjeAyarla(context.Background(), proje.ID)
 	require.NoError(t, err)
 
-	mcpServer, err := YeniMCPSunucu(isYonetici)
+	mcpServer, err := YeniMCPSunucu(isYonetici, "test")
 	require.NoError(t, err)
 	handlers := YeniHandlers(isYonetici)
 

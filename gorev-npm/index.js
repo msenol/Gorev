@@ -57,14 +57,10 @@ function runServer() {
             args.push('serve');
         }
 
-        // Spawn the Gorev binary
+        // Spawn the Gorev binary. The environment is passed as it is: the binary
+        // takes the language of the process from it, as the binary run alone does
         const child = spawn(binaryPath, args, {
             stdio: 'inherit', // Pass through stdin, stdout, stderr
-            env: {
-                ...process.env,
-                // Set default language to Turkish if not specified
-                GOREV_LANG: process.env.GOREV_LANG || 'tr'
-            }
         });
 
         // Handle process termination
@@ -120,7 +116,7 @@ function showHelp() {
     console.log('  --version, -v  Show version');
     console.log('');
     console.log('Environment Variables:');
-    console.log('  GOREV_LANG     Language (tr/en, default: tr)');
+    console.log('  GOREV_LANG     Language (tr/en; without it the prefix of LANG, else tr)');
     console.log('  GOREV_DB_PATH  Custom database path');
     console.log('');
     console.log('MCP Configuration Example:');

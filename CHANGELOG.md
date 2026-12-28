@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A page which states its version states the newest release, and a page which keeps the version of an older
   release says so at its top: `CONTRIBUTING.md` states the rule next to the tests which read the pages, and the
   table of the developer guide names the test which reads the banners
+- The npm package takes the language from the environment as the binary does: `GOREV_LANG`, else the prefix of
+  `LANG`, else Turkish. Its wrapper set Turkish when `GOREV_LANG` named none, whatever `LANG` said: a user whose
+  `LANG` named English had Turkish from the package and English from the binary
 
 ### Removed
 
@@ -36,6 +39,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   2025-09-19, and the 25 files under `gorev-npm/node_modules/`, which were tracked since v0.15.8 although
   `.gitignore` excludes them. Nothing referred to the binary: it leaves with its file. The files of
   `node_modules` stay on disk
+- Code which nothing called: the cleanup of the workspaces which were not accessed for a while, the third
+  constructor of the MCP server and the second registration of the route of the MCP bridge. A workspace stays
+  registered until it is unregistered or the server ends, as the pages tell
+- The second path of the search in natural language, which no server ever entered, and the automatic state
+  manager it existed for. The path read a query as an action and carried it out, create, update, complete or
+  delete, and looked at nothing of the text of a search: a query for `remove the last task` would have removed
+  a task through `gorev_search`, which asks for no confirmation. The manager held state transitions and
+  inactivity timers which nothing ran. The search in natural language keeps its one path: its own phrases,
+  then the words of the query in the titles and the descriptions
+- `VeriYonetici.GorevOlustur`, which made a task without a template and which only the removed path of
+  the natural language search called
 
 ### Fixed
 
@@ -92,6 +106,81 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   daemon, hung, holds the lock file. The second came wrapped in two steps which did not fail,
   `failed to create the lock file: failed to write the lock file:`, and the first was unwrapped in a special
   case of the command
+- A daemon answers a request of the REST API which names no workspace with `400`, and one which names a
+  workspace which is not registered with `404`, in the language of the request. Every handler of a daemon took a
+  manager which was not there, and the request ended in a 500. The MCP bridge ran the tool on handlers made for
+  no workspace, with the same end. A server started in the directory of a workspace answers for it as before.
+  The middleware of the workspace writes nothing to the log now: it wrote three lines for every request of
+  the API
+- A workspace of the centralized mode leaves the shared database open when it is unregistered. Each of them
+  closed it, so the first to go took the database of every other with it, and each failed from then on with
+  `sql: database is closed`
+- `initialize` names the version of the build, on the bridge and on the server of stdio. The bridge answered
+  0.16.1 and the server of stdio 1.0.0, whatever the build was
+- A file watcher takes an instance of `inotify` when its first path is watched. Every registered workspace made
+  a watcher, and each took an instance when it was made: a user may hold 128, and the workspace after those
+  found no file watcher
+- The pages say which values of a template give the task its own fields: `priority`, `due_date`, `tags` and
+  `project_id`, whether or not the template has fields of those names. The template guide said it of `due_date`
+  alone, and the three documents of the tools said it of none
+- The usage of `gorev template list` names its argument `[category]`, the one placeholder written in Turkish,
+  and `gorev template show` says that it takes the alias of a template too: `<template-id-or-alias>`
+- `gorev mcp call` gives every value the type which the schema of the tool declares for its name. It guessed
+  the type from the text: a query for `404` reached `gorev_search` as a number, and the tool answered that the
+  query was missing. An object or an array is JSON of that kind, a boolean is `true` or `false`, a number is
+  written as JSON writes it, and a text stays as it is written. An argument which is not `name=value`, a tool
+  which is not registered and a value of another type are refused by name before anything is opened: the
+  argument was ignored in silence, and a tool which is not registered was answered only after the database
+  was opened, and so made
+- A tool builds its whole answer in the language of the call. 121 messages of the handlers were read from the
+  process at each message, while the rest of the answer took the language once: a daemon which changed its
+  language while an answer was built could answer in two languages. Nine or ten of ten tools answered in two
+  languages before the change
+- A command which ran is reported once, without the usage. Every failure of the command line was printed
+  twice, by cobra and by the process, and the usage followed the failure of a command which had run. A command
+  line which is not well formed is reported by cobra with its usage, as before
+- The local mode names what the daemon printed when it refused to start, as the docker mode names the output
+  of a compose which fails. It threw the output away and answered `exit status 1` with the hint to install
+  gorev. The hint is for a binary which is not there now
+- `~` in the path of an export or of an import is the home directory of the process, as the rest of the
+  server reads it. It was read from the entry of the user: with a `HOME` of its own, as a service or a
+  container sets, an export to `~/backup.json` went to another directory, and where the user has no entry it
+  failed to say which directory `~` is
+- `gorev mcp call`, `list-tasks`, `task-detail` and `projects` make no database when they find none. They left
+  an empty `gorev.db` in the directory, and answered from it with no template and no project. Without a
+  database they say so, and that `gorev init` makes one
+- On Windows the lock file of a running daemon was read as stale, and `gorev daemon-stop` failed: a process
+  was asked for with a signal, which Windows does not give. A process is asked whether it has ended there now,
+  and a connection which is refused is known there. `gorev daemon-stop` kills the daemon at once on Windows,
+  since no signal reaches it, and leaves the lock for the next look to find stale. Nothing of this ran on
+  Windows: the module and its tests are built for it
+- A key of an AI provider which an older version wrote in clear is sealed when its database is opened, and no
+  longer at the first read of its record. A record whose key cannot be sealed keeps it, and is named in the log
+  once: it was named at every read
+- The 91 links of the three pages under `docs/legacy/tr` lead to the pages which hold their content today.
+  `scripts/check-links.sh` says that it counts the external links and does not check them, takes a directory
+  for a target and reads the link of a badge. It goes on past a broken link, and it runs in
+  `scripts/validate-docs.sh` and as a step of the documentation workflow: a link between the pages which leads
+  nowhere fails the check now
+- The docker mode of the extension runs the compose file of `gorev.dockerComposeFile`. It read
+  `gorev.serverPath` for the file, the path of the binary of the local mode, and fell back to
+  `./docker-compose.yml`
+- The form of a task in the Web UI gives the description of a template its four rows. It knew the field by its
+  Turkish name, `aciklama`, and the fields of the templates are named in English
+- A query in natural language is answered as its phrase asks, and the same way at every run. `yüksek öncelik`
+  gave the pending tasks, of any priority: it gives the tasks of high priority. `tamamlanmamış` gave the pending
+  tasks alone: it gives the tasks which are not completed, pending or in progress. `blokaj` gave no task and no
+  error when the data layer failed: it gives the error. Where a query held two of its phrases, the one answered
+  was chosen in the order of a map, which changes at every run: the one which the query names first answers
+- The action a query names is read from one table, by the phrase the query names first, as a word of its own.
+  The single words were tried in the order of a map, and a phrase of several words named an action only when a
+  list apart held it, wherever it stood in the query: `revize et`, `iptal et`, `look for` and `how is` name one
+  now. A word inside a longer one named an action, as `ekle` did in `bekleyen`, and so did the key of a
+  `key:value` form: neither does now
+- Of two time words in one query for the advanced search, the time was chosen in the order of a map, which
+  changes at every run: the one which the query names first names the time
+- A path which a task watched before and which nothing can watch any more, as one whose directory is gone,
+  was listed among the paths of the task although the file system did not watch it: it is not listed now
 
 ### Tests
 
@@ -130,6 +219,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The release of a lock file leaves one which is no lock file and one which cannot be read, with the error of
   the read, and both refusals of a claim are the answer of the claim as they are, in the package and at the
   command
+- A test changes the language of the process without pause while ten tools answer, and wants every line of an
+  answer in one language
+- A test vets the module and its tests for Windows. The tests of the command line did not compile there: one
+  sent a signal with `syscall.Kill`. A test of the Windows files stops a daemon there; it was compiled and ran
+  nowhere
+- A test opens a database which an older version left with two keys in clear and reads both sealed, and another
+  reads that a record whose key cannot be sealed is named in the log once
+- A test of the Web UI reads the rows which the form of a task gives to the description of a template and to
+  its title
+- The health check is asked of the route of the server: a stand-in application with a health route of its own
+  was asked before
+- A test pins that a query in natural language changes no task: six queries which read as an action make,
+  change and remove none
+- Tests pin that a phrase of a query in natural language is answered as it asks, at every run, and that the
+  action of a query is the one it names first, as a word of its own
 
 ## [v0.18.1] - 2026-12-25
 

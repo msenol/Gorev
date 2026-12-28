@@ -258,9 +258,9 @@ func createDaemonStopCommand() *cobra.Command {
 	}
 }
 
-// stopDaemon ends the process of the daemon with a SIGTERM and waits up to wait
-// for it to stop; a process still running after that is killed. Each step is
-// written to w. The process of the lock is signalled only when it is known to be
+// stopDaemon asks the process of the daemon to end (see askToEnd) and waits up
+// to wait for it to stop; a process still running after that is killed. Each step
+// is written to w. The process of the lock is ended only when it is known to be
 // the daemon (see daemon.LockFile.ProcessToSignal): a lock file can name the PID
 // of a daemon which is gone, given since to another process
 func stopDaemon(w io.Writer, lock *daemon.LockFile, wait time.Duration) error {
@@ -273,12 +273,11 @@ func stopDaemon(w io.Writer, lock *daemon.LockFile, wait time.Duration) error {
 		return err
 	}
 
-	// Send SIGTERM for graceful shutdown
-	if err := process.Signal(syscall.SIGTERM); err != nil {
-		return fmt.Errorf("%s: %w", i18n.T("error.daemonStopSignalFailed"), err)
+	if err := askToEnd(process); err != nil {
+		return err
 	}
 
-	// Wait for process to exit
+	// Wait for the process to end
 	for deadline := time.Now().Add(wait); time.Now().Before(deadline); {
 		if !daemon.IsProcessRunning(lock.PID) {
 			_, err := fmt.Fprintln(w, i18n.T("cli.daemonStopped"))
@@ -287,7 +286,7 @@ func stopDaemon(w io.Writer, lock *daemon.LockFile, wait time.Duration) error {
 		time.Sleep(time.Second)
 	}
 
-	// Force kill if still running
+	// A process still running after the wait is killed
 	if _, err := fmt.Fprintln(w, i18n.T("cli.daemonForceKill")); err != nil {
 		return err
 	}

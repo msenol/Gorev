@@ -337,7 +337,8 @@ gorev mcp call gorev_listele status=beklemede all_projects=true limit=20
 ```
 
 `gorev mcp list-tasks` is the shortcut for `gorev_listele`; it lists tasks of all projects by default (up to 50).
-`gorev mcp call` passes any tool its parameters under the names `gorev mcp list` shows.
+`gorev mcp call` passes any tool its parameters as `name=value`, each with the type `gorev mcp list`
+shows for its name.
 
 **AI Assistant**: ask `Show me all my tasks` or `List the pending tasks`.
 
@@ -443,7 +444,7 @@ The binary has these thirteen commands:
 | `mcp-proxy` | MCP proxy to the daemon: detects or starts it, registers the workspace, forwards stdio calls |
 | `seed-test-data` | Seed the database with sample data (`--minimal`, `--force`, `--lang`) |
 | `serve` | Start the MCP server over stdio and the REST API and Web UI |
-| `template` | Task templates: `aliases`, `init`, `list [category]`, `show <template-id>` |
+| `template` | Task templates: `aliases`, `init`, `list [category]`, `show <template-id-or-alias>` |
 | `version` | Show version and build information |
 
 Every command takes `--lang tr` or `--lang en`, and `-h` or `--help`. `serve` takes `--api-port`, `--no-api`,

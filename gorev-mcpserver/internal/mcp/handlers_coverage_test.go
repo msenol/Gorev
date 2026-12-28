@@ -48,8 +48,9 @@ func getTemplateIDByName(t *testing.T, handlers *Handlers, namePart string) stri
 	return ""
 }
 
-// Test for gorevOzetYazdirTamamlandi
-func TestGorevOzetYazdirTamamlandi(t *testing.T) {
+// TestGorevOzetYazdirStrikesATaskWhichIsOver pins the line of a completed or a
+// cancelled task in a list: struck through, with its title and its ID alone
+func TestGorevOzetYazdirStrikesATaskWhichIsOver(t *testing.T) {
 	_, handlers, cleanup := setupTestEnvironment(t)
 	defer cleanup()
 
@@ -59,34 +60,47 @@ func TestGorevOzetYazdirTamamlandi(t *testing.T) {
 		expected string
 	}{
 		{
-			name: "normal task",
+			name: "completed task",
 			gorev: &gorev.Gorev{
-				ID:    constants.TestTaskID,
-				Title: constants.TestTaskTitleEN,
+				ID:     constants.TestTaskID,
+				Title:  constants.TestTaskTitleEN,
+				Status: constants.TaskStatusCompleted,
+			},
+			expected: "- ~~Test Task~~ | " + constants.TestTaskShortID + "\n",
+		},
+		{
+			name: "cancelled task",
+			gorev: &gorev.Gorev{
+				ID:     constants.TestTaskID,
+				Title:  constants.TestTaskTitleEN,
+				Status: constants.TaskStatusCancelled,
 			},
 			expected: "- ~~Test Task~~ | " + constants.TestTaskShortID + "\n",
 		},
 		{
 			name: "task with special characters",
 			gorev: &gorev.Gorev{
-				ID:    "task-abcdefgh",
-				Title: "Task with | special ~ chars",
+				ID:     "task-abcdefgh",
+				Title:  "Task with | special ~ chars",
+				Status: constants.TaskStatusCompleted,
 			},
 			expected: "- ~~Task with | special ~ chars~~ | task-abc\n",
 		},
 		{
 			name: "empty title",
 			gorev: &gorev.Gorev{
-				ID:    "task-empty",
-				Title: "",
+				ID:     "task-empty",
+				Title:  "",
+				Status: constants.TaskStatusCompleted,
 			},
 			expected: "- ~~~~ | task-emp\n",
 		},
 		{
 			name: "very long title",
 			gorev: &gorev.Gorev{
-				ID:    "task-long",
-				Title: strings.Repeat("A", constants.TestLongTitleLength),
+				ID:     "task-long",
+				Title:  strings.Repeat("A", constants.TestLongTitleLength),
+				Status: constants.TaskStatusCompleted,
 			},
 			expected: fmt.Sprintf("- ~~%s~~ | task-lon\n", strings.Repeat("A", constants.TestLongTitleLength)),
 		},
@@ -94,7 +108,7 @@ func TestGorevOzetYazdirTamamlandi(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := handlers.gorevOzetYazdirTamamlandi(tt.gorev)
+			result := handlers.gorevOzetYazdir("tr", tt.gorev)
 			assert.Equal(t, tt.expected, result)
 		})
 	}
@@ -876,7 +890,7 @@ func TestGorevBagimlilikBilgisi(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := handlers.gorevBagimlilikBilgisi(tt.gorev, tt.indent)
+			result := handlers.gorevBagimlilikBilgisi("tr", tt.gorev, tt.indent)
 			assert.Equal(t, tt.expected, result)
 		})
 	}
@@ -1645,7 +1659,7 @@ func TestGorevOzetYazdir_EdgeCases(t *testing.T) {
 				DependencyCount: 0,
 			},
 			projeGoster:    true,
-			expectContains: []string{"Completed Task", "(Y)"}, // Format changed
+			expectContains: []string{"~~Completed Task~~", "task-com"}, // A task which is over is struck through
 		},
 		{
 			name: "task with very long description",
@@ -1697,7 +1711,7 @@ func TestGorevOzetYazdir_EdgeCases(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := handlers.gorevOzetYazdir(tt.gorev)
+			result := handlers.gorevOzetYazdir("tr", tt.gorev)
 
 			for _, expected := range tt.expectContains {
 				assert.Contains(t, result, expected, "Expected to find '%s' in output", expected)

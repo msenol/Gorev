@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
-	"time"
 
 	"github.com/msenol/gorev/internal/secret"
 	"github.com/stretchr/testify/assert"
@@ -128,10 +127,7 @@ func TestAKeyStoredInClearIsSealedWhenItIsFirstRead(t *testing.T) {
 	const key = "sk-or-v1-0123456789abcdef"
 
 	// The record as an older version wrote it
-	now := time.Now()
-	_, err = vy.db.Exec("INSERT INTO ai_providers (id, project_id, provider, api_key_encrypted, model, temperature, max_tokens, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		"older", project.ID, "openrouter", key, "openai/gpt-4o-mini", 0.7, 2000, now, now)
-	require.NoError(t, err)
+	recordOfAnOlderServer(t, vy, project.ID, key)
 
 	config, err := vy.AISAProviderGetir(ctx, project.ID)
 	require.NoError(t, err)

@@ -158,10 +158,10 @@ export const activateProject = async (id: string): Promise<ApiResponse<Project>>
   return data;
 };
 
-// Templates API
-export const getTemplates = async (category?: string): Promise<ApiResponse<Template[]>> => {
-  const params = category ? `?category=${encodeURIComponent(category)}` : '';
-  const { data } = await api.get(`/templates${params}`);
+// Templates API: every template. A category is not asked for: the route of the
+// templates reads `kategori`, and the page groups what it holds itself
+export const getTemplates = async (): Promise<ApiResponse<Template[]>> => {
+  const { data } = await api.get('/templates');
   return data;
 };
 

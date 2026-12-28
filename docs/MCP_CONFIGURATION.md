@@ -44,7 +44,7 @@ npx @mehmetsenol/gorev-mcp-server daemon --detach
 #### Setup
 
 No registry holds an image of Gorev. The `docker-compose.yml` at the root of a clone builds the image and starts the
-server in centralized mode: the [Docker Guide](../docker/README.md) shows the steps.
+server in centralized mode: the [Docker Guide](docker/README.md) shows the steps.
 
 #### Configuration (`.mcp.json`)
 

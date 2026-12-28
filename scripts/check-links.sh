@@ -1,7 +1,8 @@
 #!/bin/bash
 #
 # Link Checker for Gorev Documentation
-# Validates all internal and external links in markdown files
+# Validates the internal links in markdown files. The external links are counted,
+# not checked
 #
 # Usage:
 #   ./scripts/check-links.sh [--fix]
@@ -42,14 +43,17 @@ echo "Project root: $PROJECT_ROOT"
 echo "Fix mode: $FIX_MODE"
 echo ""
 
-# Function to extract links from markdown
+# Function to extract links from markdown: the target of every link, a plain one
+# [text](target) and the one a badge wraps, [![alt](image)](target). A target ends
+# at a closing bracket or at a space, where a title follows
 extract_links() {
     local file="$1"
-    # Extract markdown links: [text](url)
-    grep -oP '\[.*?\]\(\K[^)]+' "$file" 2>/dev/null || true
+    grep -oP '\]\(\K[^)\s]+' "$file" 2>/dev/null || true
 }
 
-# Function to check if file exists (relative to project root)
+# Function to check whether an internal link has a target: a file or a directory,
+# next to the file which holds the link, as the host of the pages resolves it. A
+# target which is there only from the root of the project is a broken link
 check_internal_link() {
     local link="$1"
     local source_file="$2"
@@ -63,7 +67,7 @@ check_internal_link() {
 
     # Check if absolute path from project root
     if [[ "$file_path" == /* ]]; then
-        if [ -f "$PROJECT_ROOT$file_path" ]; then
+        if [ -e "$PROJECT_ROOT$file_path" ]; then
             return 0
         else
             return 1
@@ -72,12 +76,7 @@ check_internal_link() {
 
     # Check relative path
     local full_path="$source_dir/$file_path"
-    if [ -f "$full_path" ]; then
-        return 0
-    fi
-
-    # Check from project root
-    if [ -f "$PROJECT_ROOT/$file_path" ]; then
+    if [ -e "$full_path" ]; then
         return 0
     fi
 
@@ -130,18 +129,6 @@ fix_broken_link() {
     fi
 }
 
-# Function to check external link
-check_external_link() {
-    local url="$1"
-
-    # Use curl with timeout
-    if curl -s -f -L --max-time 5 --head "$url" > /dev/null 2>&1; then
-        return 0
-    else
-        return 1
-    fi
-}
-
 echo -e "${BLUE}Scanning markdown files...${NC}"
 echo ""
 
@@ -177,9 +164,8 @@ while IFS= read -r file; do
 
         # Categorize link
         if [[ "$link" =~ ^https?:// ]]; then
-            # External link
+            # An external link is counted here; it is not checked
             EXTERNAL_LINKS=$((EXTERNAL_LINKS + 1))
-            # Skip external link checking by default (too slow)
             continue
         elif [[ "$link" =~ ^mailto: ]] || [[ "$link" =~ ^# ]]; then
             # Skip mailto and anchor-only links
@@ -195,8 +181,9 @@ while IFS= read -r file; do
                 echo -e "  ${RED}✗${NC} Broken: $link"
                 BROKEN_LINKS=$((BROKEN_LINKS + 1))
 
-                # Attempt fix
-                fix_broken_link "$link" "$file"
+                # Attempt fix. What it answers is not the end of the check: the
+                # links which follow are looked at all the same
+                fix_broken_link "$link" "$file" || true
             fi
         fi
     done <<< "$links"
@@ -209,7 +196,7 @@ echo -e "${BLUE}  Summary${NC}"
 echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 echo ""
 echo "Total links checked: $TOTAL_LINKS"
-echo "External links (skipped): $EXTERNAL_LINKS"
+echo "External links (not checked): $EXTERNAL_LINKS"
 echo -e "${RED}Broken links: $BROKEN_LINKS${NC}"
 
 if [ "$FIX_MODE" = true ] && [ "$FIXED_LINKS" -gt 0 ]; then

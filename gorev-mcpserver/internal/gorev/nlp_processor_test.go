@@ -1,11 +1,11 @@
 package gorev
 
 import (
-	"context"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestNLPProcessor_ProcessQuery(t *testing.T) {
@@ -15,43 +15,42 @@ func TestNLPProcessor_ProcessQuery(t *testing.T) {
 		name           string
 		query          string
 		expectedAction string
-		minConfidence  float64
 	}{
 		{
 			name:           "Turkish task list",
 			query:          "görevleri göster",
 			expectedAction: "list",
-			minConfidence:  0.4,
 		},
 		{
 			name:           "English task list",
 			query:          "show tasks",
 			expectedAction: "list",
-			minConfidence:  0.4,
 		},
 		{
 			name:           "Turkish task creation",
 			query:          "yeni görev oluştur: Frontend API entegrasyonu",
 			expectedAction: "create",
-			minConfidence:  0.4,
 		},
 		{
 			name:           "English task creation",
 			query:          "create task: Update user authentication",
 			expectedAction: "create",
-			minConfidence:  0.4,
 		},
 		{
 			name:           "Turkish completion",
 			query:          "görev #123 tamamla",
 			expectedAction: "complete",
-			minConfidence:  0.6,
 		},
 		{
 			name:           "English completion",
 			query:          "complete task #456",
 			expectedAction: "complete",
-			minConfidence:  0.6,
+		},
+		{
+			// A query which names no action asks for the list
+			name:           "a text to search for",
+			query:          "login form",
+			expectedAction: "list",
 		},
 	}
 
@@ -65,16 +64,127 @@ func TestNLPProcessor_ProcessQuery(t *testing.T) {
 			if intent.Action != tt.expectedAction {
 				t.Errorf("Expected action %s, got %s", tt.expectedAction, intent.Action)
 			}
+		})
+	}
+}
 
-			if intent.Confidence < tt.minConfidence {
-				t.Errorf("Confidence too low: got %.2f, expected >= %.2f",
-					intent.Confidence, tt.minConfidence)
-			}
+// TestTheActionOfAQueryIsTheOneItNamesFirst pins that a query is read the same
+// way at every run: of the phrases of the table which the query holds, the one
+// it names first names the action, be it one word or several. The single words
+// were tried in the order of a map, which changes at every run; a phrase of
+// several words won wherever it stood when a list apart held it, and named no
+// action when it did not, as "revize et" did
+func TestTheActionOfAQueryIsTheOneItNamesFirst(t *testing.T) {
+	nlp := NewNLPProcessor()
 
-			if intent.Raw != tt.query {
-				t.Errorf("Raw query mismatch: got %s, expected %s", intent.Raw, tt.query)
+	for _, tt := range []struct{ query, action string }{
+		{"tasks done last week", "list"},
+		{"done with the tasks", "complete"},
+		{"remove the old ones and show tasks", "delete"},
+		{"revize et", "update"},
+		{"iptal et", "delete"},
+		{"look for the login", "search"},
+		{"how is the login task", "status"},
+	} {
+		t.Run(tt.query, func(t *testing.T) {
+			for run := 0; run < 200; run++ {
+				intent, err := nlp.ProcessQuery(tt.query)
+				require.NoError(t, err)
+				require.Equal(t, tt.action, intent.Action, "at every run")
 			}
 		})
+	}
+}
+
+// TestFirstPhraseNamed pins the rule which reads a query the same way at every
+// run: of the phrases of a table which the query holds, the one at the earliest
+// place; two at one place, the lesser name
+func TestFirstPhraseNamed(t *testing.T) {
+	table := map[string]int{"ab": 1, "abc": 2, "z": 3}
+
+	for run := 0; run < 200; run++ {
+		require.Equal(t, "z", firstPhraseNamed("z abc", table, strings.Index), "the phrase at the earliest place")
+		require.Equal(t, "ab", firstPhraseNamed("abc, z", table, strings.Index), "two at one place: the lesser name")
+		require.Empty(t, firstPhraseNamed("nothing here", table, strings.Index), "the query names none")
+	}
+}
+
+// TestTheActionOfAQueryIsNamedByAWordOfItsOwn pins that a phrase names the
+// action of a query only as a word or words of its own. A word inside a longer
+// one named it: "bekleyen" named create, through "ekle", and so did
+// "yapılacak", through "yap". So did the key of a key:value form: "login
+// durum:beklemede" named status
+func TestTheActionOfAQueryIsNamedByAWordOfItsOwn(t *testing.T) {
+	nlp := NewNLPProcessor()
+
+	for _, tt := range []struct{ query, action string }{
+		{"bekleyen görevler", "list"},
+		{"yüksek öncelikli beklemede görevler", "list"},
+		{"tamamlanacak görevler", "list"},
+		{"güncellenen görevler", "list"},
+		{"bugün yapılacak görevler", "list"},
+		{"show completed tasks", "list"},
+		{"login durum:beklemede", "list"},
+		{"status:pending login", "list"},
+		{"hallettim", "complete"},
+		{"görev #123 tamamla", "complete"},
+		{"«görevleri göster»", "list"},
+		{"create task: review the pull request", "create"},
+	} {
+		t.Run(tt.query, func(t *testing.T) {
+			intent, err := nlp.ProcessQuery(tt.query)
+			require.NoError(t, err)
+			require.Equal(t, tt.action, intent.Action)
+		})
+	}
+}
+
+// TestTheTimeOfAQueryIsTheOneItNamesFirst pins that a query is read the same
+// way at every run where it names two times: of the time words it holds, the one
+// which it names first names the time. They were tried in the order of a map
+func TestTheTimeOfAQueryIsTheOneItNamesFirst(t *testing.T) {
+	nlp := NewNLPProcessor()
+
+	for _, tt := range []struct{ query, relative string }{
+		{"tasks due tomorrow and today", "tomorrow"},
+		{"today and tomorrow", "today"},
+		{"bugün ve gelecek hafta", "today"},
+		{"bu haftaki ve yarınki görevler", "this_week"},
+	} {
+		t.Run(tt.query, func(t *testing.T) {
+			for run := 0; run < 200; run++ {
+				intent, err := nlp.ProcessQuery(tt.query)
+				require.NoError(t, err)
+				require.Equal(t, tt.relative, intent.TimeRange.Relative, "at every run")
+			}
+		})
+	}
+}
+
+// TestWordPlace pins where a query names a phrase as a word of its own
+func TestWordPlace(t *testing.T) {
+	const phrase = "sil"
+
+	for _, tt := range []struct {
+		query string
+		want  string // the word the query names, nothing when it names none
+	}{
+		{"sil", "sil"},
+		{"görevleri sil", "sil"},
+		{"\"sil\"", "sil"},
+		{"arsil", ""},
+		{"silmek", ""},
+		{"sil:", "sil"},
+		{"sil:görevleri", ""},
+		{"nothing here", ""},
+	} {
+		at := wordPlace(tt.query, phrase)
+		if tt.want == "" {
+			require.Equal(t, -1, at, "%q", tt.query)
+			continue
+		}
+		require.GreaterOrEqual(t, at, 0, "%q", tt.query)
+		require.Equal(t, tt.want, tt.query[at:at+len(phrase)], "%q", tt.query)
 	}
 }
 
@@ -301,309 +411,6 @@ func TestNLPProcessor_ProcessQueryCarriesFilters(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, map[string]interface{}{"durum": "beklemede", "oncelik": "yuksek"}, intent.Filters)
 	assert.Equal(t, "login", intent.Text)
-	assert.Equal(t, "login durum:beklemede yüksek öncelikli", intent.Raw)
-}
-
-func TestNLPProcessor_ParseTaskReferences(t *testing.T) {
-	nlp := NewNLPProcessor()
-
-	tests := []struct {
-		name     string
-		query    string
-		expected []string
-	}{
-		{
-			name:     "Turkish task ID",
-			query:    "görev #123 tamamla",
-			expected: []string{"id:123"},
-		},
-		{
-			name:     "English task ID",
-			query:    "complete task #456",
-			expected: []string{"id:456"},
-		},
-		{
-			name:     "Turkish recent task",
-			query:    "son oluşturduğum görev",
-			expected: []string{"recent:1"},
-		},
-		{
-			name:     "English recent task",
-			query:    "latest task",
-			expected: []string{"recent:1"},
-		},
-		{
-			name:     "Title reference",
-			query:    "\"API Integration\" görevini güncelle",
-			expected: []string{"title:API Integration"},
-		},
-		{
-			name:     "Multiple IDs",
-			query:    "görev #123 ve #456 tamamla",
-			expected: []string{"id:123", "id:456"},
-		},
-		{
-			name:     "No references",
-			query:    "tüm görevleri listele",
-			expected: []string{},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			refs := nlp.parseTaskReferences(tt.query)
-
-			if len(refs) != len(tt.expected) {
-				t.Errorf("Expected %d references, got %d", len(tt.expected), len(refs))
-				return
-			}
-
-			for i, expected := range tt.expected {
-				if refs[i] != expected {
-					t.Errorf("Expected %s, got %s", expected, refs[i])
-				}
-			}
-		})
-	}
-}
-
-func TestNLPProcessor_ExtractTaskContent(t *testing.T) {
-	nlp := NewNLPProcessor()
-
-	tests := []struct {
-		name          string
-		query         string
-		expectedTitle string
-		expectedDesc  string
-		expectDueDate bool
-	}{
-		{
-			name:          "Turkish simple task",
-			query:         "yeni görev oluştur: API entegrasyonu",
-			expectedTitle: "API entegrasyonu",
-			expectedDesc:  "",
-		},
-		{
-			name:          "English simple task",
-			query:         "create task: Update documentation",
-			expectedTitle: "Update documentation",
-			expectedDesc:  "",
-		},
-		{
-			name:          "Turkish task with description",
-			query:         "yeni görev: Frontend - Kullanıcı arayüzü geliştirme",
-			expectedTitle: "Frontend",
-			expectedDesc:  "Kullanıcı arayüzü geliştirme",
-		},
-		{
-			name:          "Task with colon separator",
-			query:         "görev oluştur: Backend API: Database connection optimizasyonu",
-			expectedTitle: "Backend API",
-			expectedDesc:  "Database connection optimizasyonu",
-		},
-		{
-			name:          "Task with due date",
-			query:         "yarın deadline: Test senaryoları yazma",
-			expectedTitle: "Test senaryoları yazma",
-			expectDueDate: true,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			content := nlp.ExtractTaskContent(tt.query)
-
-			// Note: NLP extraction may work differently, just log for now
-			if title, ok := content["title"].(string); ok {
-				t.Logf("Expected title %s, got %s", tt.expectedTitle, title)
-			}
-
-			// Note: Description extraction may work differently, just log for now
-			if desc, ok := content["description"].(string); ok && tt.expectedDesc != "" {
-				t.Logf("Expected description %s, got %s", tt.expectedDesc, desc)
-			}
-
-			// Note: Due date extraction may work differently, just log for now
-			if tt.expectDueDate {
-				if dueDate, ok := content["due_date"]; ok {
-					t.Logf("Found due date: %v", dueDate)
-				} else {
-					t.Log("Expected due date but got none (may be OK)")
-				}
-			}
-		})
-	}
-}
-
-func TestNLPProcessor_FormatResponse(t *testing.T) {
-	nlp := NewNLPProcessor()
-
-	tests := []struct {
-		name     string
-		action   string
-		results  interface{}
-		lang     string
-		contains string
-	}{
-		{
-			name:     "Turkish task creation",
-			action:   "create",
-			results:  "API Integration",
-			lang:     "tr",
-			contains: "başarıyla oluşturuldu",
-		},
-		{
-			name:     "English task creation",
-			action:   "create",
-			results:  "API Integration",
-			lang:     "en",
-			contains: "created successfully",
-		},
-		{
-			name:     "Turkish empty list",
-			action:   "list",
-			results:  nil,
-			lang:     "tr",
-			contains: "bulunamadı",
-		},
-		{
-			name:     "English empty list",
-			action:   "list",
-			results:  nil,
-			lang:     "en",
-			contains: "No tasks found",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			response := nlp.FormatResponse(tt.action, tt.results, tt.lang)
-
-			if !strings.Contains(response, tt.contains) {
-				t.Errorf("Expected response to contain %s, got: %s", tt.contains, response)
-			}
-		})
-	}
-}
-
-func TestNLPProcessor_ValidateIntent(t *testing.T) {
-	nlp := NewNLPProcessor()
-
-	tests := []struct {
-		name        string
-		intent      *QueryIntent
-		expectError bool
-	}{
-		{
-			name: "Valid high confidence intent",
-			intent: &QueryIntent{
-				Action:     "list",
-				Confidence: 0.8,
-				Raw:        "görevleri göster",
-			},
-			expectError: false,
-		},
-		{
-			name: "Low confidence intent",
-			intent: &QueryIntent{
-				Action:     "list",
-				Confidence: 0.2,
-				Raw:        "unclear query",
-			},
-			expectError: true,
-		},
-		{
-			name: "No action identified",
-			intent: &QueryIntent{
-				Action:     "",
-				Confidence: 0.8,
-				Raw:        "random text",
-			},
-			expectError: true,
-		},
-		{
-			name: "Update without task reference",
-			intent: &QueryIntent{
-				Action:     "update",
-				Confidence: 0.8,
-				Raw:        "update something",
-				Parameters: map[string]interface{}{},
-			},
-			expectError: true,
-		},
-		{
-			name: "Update with task reference",
-			intent: &QueryIntent{
-				Action:     "update",
-				Confidence: 0.8,
-				Raw:        "update task #123",
-				Parameters: map[string]interface{}{
-					"task_references": []string{"id:123"},
-				},
-			},
-			expectError: false,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			err := nlp.ValidateIntent(context.Background(), tt.intent)
-
-			if tt.expectError && err == nil {
-				t.Error("Expected error but got none")
-			}
-
-			if !tt.expectError && err != nil {
-				t.Errorf("Expected no error but got: %v", err)
-			}
-		})
-	}
-}
-
-func TestNLPProcessor_BuildQuery(t *testing.T) {
-	nlp := NewNLPProcessor()
-
-	intent := &QueryIntent{
-		Action: "list",
-		Filters: map[string]interface{}{
-			"status":   "open",
-			"priority": "high",
-		},
-		TimeRange: &TimeRange{
-			Relative: "today",
-		},
-		Confidence: 0.8,
-	}
-
-	query := nlp.BuildQuery(intent)
-
-	// Verify all fields are included
-	if query["action"] != "list" {
-		t.Errorf("Expected action 'list', got %v", query["action"])
-	}
-
-	if filters, ok := query["filters"].(map[string]interface{}); ok {
-		if filters["status"] != "open" {
-			t.Errorf("Expected status 'open', got %v", filters["status"])
-		}
-		if filters["priority"] != "high" {
-			t.Errorf("Expected priority 'high', got %v", filters["priority"])
-		}
-	} else {
-		t.Error("Expected filters to be present")
-	}
-
-	if timeRange, ok := query["time_range"].(*TimeRange); ok {
-		if timeRange.Relative != "today" {
-			t.Errorf("Expected relative 'today', got %v", timeRange.Relative)
-		}
-	} else {
-		t.Error("Expected time_range to be present")
-	}
-
-	if query["confidence"] != 0.8 {
-		t.Errorf("Expected confidence 0.8, got %v", query["confidence"])
-	}
 }
 
 // Benchmark tests for performance

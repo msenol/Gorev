@@ -142,6 +142,17 @@ check_links() {
 
     cd "$PROJECT_ROOT"
 
+    # The links between the pages of the repository: each one next to the page
+    # which holds it, as the host of the pages resolves it. What the checker
+    # prints is shown when a link leads nowhere
+    local internal_links
+    if ! internal_links=$("$PROJECT_ROOT/scripts/check-links.sh" 2>&1); then
+        echo "$internal_links"
+        log_error "A link between the pages of the repository leads nowhere (the lines above name them)"
+        return 1
+    fi
+    log_verbose "The links between the pages of the repository lead somewhere"
+
     # Same configuration as the workflow's link job
     local link_check_config="$PROJECT_ROOT/.github/link-check-config.json"
 

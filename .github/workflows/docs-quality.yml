@@ -50,6 +50,12 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@v4
 
+    # The links between the pages of the repository, each one next to the page which
+    # holds it: a link which leads nowhere fails the check. The checker needs the
+    # checkout alone
+    - name: Check internal links
+      run: ./scripts/check-links.sh
+
     - name: Setup Node.js
       uses: actions/setup-node@v4
       with:
@@ -59,7 +65,10 @@ jobs:
     - name: Install dependencies
       run: npm ci
 
-    - name: Check internal links
+    # Every link of the pages under docs which docs:links names, the external ones
+    # among them. The network answers what it answers: the step reports and the job
+    # goes on
+    - name: Check the links of the pages under docs
       run: npm run docs:links
       continue-on-error: true
 

@@ -129,8 +129,15 @@ func runConcurrently(t *testing.T, count int, op func() ([]*Gorev, error)) {
 // the test ends.
 func openFileVeriYonetici(t *testing.T) *VeriYonetici {
 	t.Helper()
+	return openVeriYoneticiAt(t, filepath.Join(t.TempDir(), "gorev.db"))
+}
 
-	vy, err := YeniVeriYonetici(filepath.Join(t.TempDir(), "gorev.db"), constants.TestMigrationsPath)
+// openVeriYoneticiAt opens the database at path, with every migration of the files,
+// and closes it when the test ends
+func openVeriYoneticiAt(t *testing.T, path string) *VeriYonetici {
+	t.Helper()
+
+	vy, err := YeniVeriYonetici(path, constants.TestMigrationsPath)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		require.NoError(t, vy.Kapat())

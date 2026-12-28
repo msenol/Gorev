@@ -1485,6 +1485,6 @@ IDE extension'ını son sürüme günceller.
 
 ## 📚 İlgili Dokümantasyon
 
-- [Kullanım Kılavuzu](usage.md) - Pratik kullanım örnekleri
-- [Örnekler](../../tr/ornekler.md) - Gerçek dünya senaryoları
+- [Kullanım Kılavuzu](../../guides/user/usage.md) - Pratik kullanım örnekleri
+- [Örnekler](ornekler.md) - Gerçek dünya senaryoları
 - [API Referansı](../../api/reference.md) - Programatik erişim

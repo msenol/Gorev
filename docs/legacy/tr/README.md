@@ -4,11 +4,11 @@
 
 <div align="center">
 
-🇹🇷 **Türkçe** | **[🇺🇸 English Documentation](../en/README.md)**
+🇹🇷 **Türkçe** | **[🇺🇸 English Documentation](../../en/README.md)**
 
-[![Kapsam](https://img.shields.io/badge/Kapsam-90%25-brightgreen?style=flat-square)](../development/testing-strategy.md)
-[![Güvenlik](https://img.shields.io/badge/Güvenlik-A+-green?style=flat-square)](../security/thread-safety.md)
-[![Performans](https://img.shields.io/badge/Yanıt-25ms-blue?style=flat-square)](../development/testing-strategy.md)
+[![Kapsam](https://img.shields.io/badge/Kapsam-90%25-brightgreen?style=flat-square)](../../development/testing-strategy.md)
+[![Güvenlik](https://img.shields.io/badge/Güvenlik-A+-green?style=flat-square)](../../security/thread-safety.md)
+[![Performans](https://img.shields.io/badge/Yanıt-25ms-blue?style=flat-square)](../../development/testing-strategy.md)
 
 **Doğal Dil İşleme ile AI Destekli Görev Yönetimi**
 
@@ -33,7 +33,7 @@ gorev serve
 # Claude Desktop veya VS Code ile bağlanın
 ```
 
-**Sonraki Adımlar**: [Detaylı Kurulum Rehberi](kurulum.md) | [İlk Adımlar Öğreticisi](ilk-adimlar.md)
+**Sonraki Adımlar**: [Detaylı Kurulum Rehberi](kurulum.md) | [İlk Adımlar Öğreticisi](../../guides/getting-started/quick-start.md)
 
 ---
 
@@ -42,41 +42,41 @@ gorev serve
 ### 🎯 **Başlangıç**
 
 - **[Kurulum Rehberi](kurulum.md)** - Platform-özel kurulum talimatları
-- **[İlk Adımlar](ilk-adimlar.md)** - Temel kullanım ve kurulum öğreticisi
-- **[Hızlı Referans](hizli-referans.md)** - Temel komutlar ve işlemler
-- **[Konfigürasyon](konfigürasyon.md)** - Sistem yapılandırması ve özelleştirme
+- **[İlk Adımlar](../../guides/getting-started/quick-start.md)** - Temel kullanım ve kurulum öğreticisi
+- **[Hızlı Referans](../../guides/user/mcp-tools.md)** - Temel komutlar ve işlemler
+- **[Konfigürasyon](../../MCP_CONFIGURATION.md)** - Sistem yapılandırması ve özelleştirme
 
 ### 👤 **Kullanıcı Rehberleri**
 
-- **[MCP Araçları Referansı](../guides/user/mcp-tools.md)** - Kapsamlı MCP araç dokümantasyonu
-- **[VS Code Eklentisi](../guides/user/vscode-extension.md)** - VS Code entegrasyonu rehberi
-- **[AI Entegrasyonu](../guides/user/usage.md)** - Claude, GPT ve AI asistan kullanımı
-- **[Doğal Dil İşleme](nlp-kullanimi.md)** - NLP özelliklerini etkili kullanma
-- **[Şablonlar ve İş Akışları](sablonlar.md)** - Şablon sistemi ve iş akışı otomasyonu
-- **[Proje Yönetimi](proje-yonetimi.md)** - Gelişmiş proje organizasyonu
+- **[MCP Araçları Referansı](../../guides/user/mcp-tools.md)** - Kapsamlı MCP araç dokümantasyonu
+- **[VS Code Eklentisi](../../guides/user/vscode-extension.md)** - VS Code entegrasyonu rehberi
+- **[AI Entegrasyonu](../../guides/user/usage.md)** - Claude, GPT ve AI asistan kullanımı
+- **[Doğal Dil İşleme](../../guides/user/usage.md)** - NLP özelliklerini etkili kullanma
+- **[Şablonlar ve İş Akışları](../../guides/features/template-system.md)** - Şablon sistemi ve iş akışı otomasyonu
+- **[Proje Yönetimi](../../guides/user/mcp-tools.md)** - Gelişmiş proje organizasyonu
 
 ### 🏗️ **Geliştirici Dokümantasyonu**
 
-- **[Sistem Mimarisi v2.0](../development/architecture-v2.md)** - Kapsamlı sistem tasarımı
-- **[NLP İşlemci](../development/nlp-processor.md)** - Doğal dil işleme motoru
-- **[Test Stratejisi](../development/testing-strategy.md)** - Kapsamlı test yaklaşımı
-- **[API Referansı](api-referansi.md)** - Kapsamlı API dokümantasyonu
-- **[Katkıda Bulunma Rehberi](../development/contributing.md)** - Gorev'e katkıda bulunma
-- **[Geliştirme Kurulumu](gelistirme-kurulumu.md)** - Geliştirici ortamı yapılandırması
+- **[Sistem Mimarisi v2.0](../../architecture/architecture-v2.md)** - Kapsamlı sistem tasarımı
+- **[NLP İşlemci](../../development/nlp-processor.md)** - Doğal dil işleme motoru
+- **[Test Stratejisi](../../development/testing-strategy.md)** - Kapsamlı test yaklaşımı
+- **[API Referansı](../../api/api-referans.md)** - Kapsamlı API dokümantasyonu
+- **[Katkıda Bulunma Rehberi](../../development/contributing.md)** - Gorev'e katkıda bulunma
+- **[Geliştirme Kurulumu](../../development/gelistirme.md)** - Geliştirici ortamı yapılandırması
 
 ### 🔐 **Güvenlik ve Performans**
 
-- **[Güvenlik Rehberi](../security/thread-safety.md)** - Güvenlik en iyi uygulamaları
-- **[Test Stratejisi](../development/testing-strategy.md)** - Performans ve test stratejileri
-- **[Hata Ayıklama](../debugging/)** - Sistem hata ayıklama rehberi
-- **[En İyi Uygulamalar](en-iyi-uygulamalar.md)** - Production dağıtım en iyi uygulamaları
+- **[Güvenlik Rehberi](../../security/thread-safety.md)** - Güvenlik en iyi uygulamaları
+- **[Test Stratejisi](../../development/testing-strategy.md)** - Performans ve test stratejileri
+- **[Hata Ayıklama](../../debugging/)** - Sistem hata ayıklama rehberi
+- **[En İyi Uygulamalar](../../guides/user/usage.md)** - Production dağıtım en iyi uygulamaları
 
 ### 🚀 **Dağıtım ve Operasyonlar**
 
-- **[Geliştirme Rehberi](../development/contributing.md)** - Production dağıtım rehberi
-- **[Mimari Rehberi](../architecture/technical-specification-v2.md)** - Sistem mimarisi
-- **[API Referansı](../api/MCP_TOOLS_REFERENCE.md)** - MCP araçları referansı
-- **[Mimari İnceleme](../architecture/architecture-v2.md)** - Sistem mimarisi detayları
+- **[Geliştirme Rehberi](../../development/contributing.md)** - Production dağıtım rehberi
+- **[Mimari Rehberi](../../architecture/technical-specification-v2.md)** - Sistem mimarisi
+- **[API Referansı](../../api/MCP_TOOLS_REFERENCE.md)** - MCP araçları referansı
+- **[Mimari İnceleme](../../architecture/architecture-v2.md)** - Sistem mimarisi detayları
 
 ---
 
@@ -161,30 +161,30 @@ func GorevOlusturKotu(baslik string) *Gorev {
 ### 🆕 **Yeni Kullanıcılar**
 
 1. **[Kurulum Rehberi](kurulum.md)** - Gorev'i çalışır hale getirin
-2. **[İlk Adımlar](ilk-adimlar.md)** - İlk görevlerinizi oluşturun
-3. **[VS Code Eklentisi](../guides/user/vscode-extension.md)** - Görsel arayüz kurulumu
-4. **[Kullanım Rehberi](../guides/user/usage.md)** - AI entegrasyonu ve kullanım
+2. **[İlk Adımlar](../../guides/getting-started/quick-start.md)** - İlk görevlerinizi oluşturun
+3. **[VS Code Eklentisi](../../guides/user/vscode-extension.md)** - Görsel arayüz kurulumu
+4. **[Kullanım Rehberi](../../guides/user/usage.md)** - AI entegrasyonu ve kullanım
 
 ### 💼 **İleri Düzey Kullanıcılar**
 
-1. **[Proje Yönetimi](proje-yonetimi.md)** - Gelişmiş organizasyon
-2. **[Şablonlar ve İş Akışları](sablonlar.md)** - Otomasyon ve verimlilik
-3. **[Doğal Dil İşleme](nlp-kullanimi.md)** - Gelişmiş NLP özellikleri
-4. **[Test ve Performans](../development/testing-strategy.md)** - Ölçek için ayarlama
+1. **[Proje Yönetimi](../../guides/user/mcp-tools.md)** - Gelişmiş organizasyon
+2. **[Şablonlar ve İş Akışları](../../guides/features/template-system.md)** - Otomasyon ve verimlilik
+3. **[Doğal Dil İşleme](../../guides/user/usage.md)** - Gelişmiş NLP özellikleri
+4. **[Test ve Performans](../../development/testing-strategy.md)** - Ölçek için ayarlama
 
 ### 👩‍💻 **Geliştiriciler**
 
-1. **[Sistem Mimarisi](../development/architecture-v2.md)** - Sistemi anlayın
-2. **[Geliştirme Kurulumu](gelistirme-kurulumu.md)** - Katkıda bulunan ortamı
-3. **[Test Stratejisi](../development/testing-strategy.md)** - Kalite güvencesi
-4. **[Katkıda Bulunma Rehberi](../development/contributing.md)** - Katkı yapın
+1. **[Sistem Mimarisi](../../architecture/architecture-v2.md)** - Sistemi anlayın
+2. **[Geliştirme Kurulumu](../../development/gelistirme.md)** - Katkıda bulunan ortamı
+3. **[Test Stratejisi](../../development/testing-strategy.md)** - Kalite güvencesi
+4. **[Katkıda Bulunma Rehberi](../../development/contributing.md)** - Katkı yapın
 
 ### 🏢 **Sistem Yöneticileri**
 
-1. **[Kurulum Rehberi](../guides/getting-started/installation.md)** - Kurumsal kurulum
-2. **[Güvenlik Rehberi](../security/thread-safety.md)** - Güvenlik gereksinimleri
-3. **[Hata Ayıklama](../debugging/)** - Operasyonel hata ayıklama
-4. **[Geliştirme Rehberi](../development/contributing.md)** - Veri koruması ve geliştirme
+1. **[Kurulum Rehberi](../../guides/getting-started/installation.md)** - Kurumsal kurulum
+2. **[Güvenlik Rehberi](../../security/thread-safety.md)** - Güvenlik gereksinimleri
+3. **[Hata Ayıklama](../../debugging/)** - Operasyonel hata ayıklama
+4. **[Geliştirme Rehberi](../../development/contributing.md)** - Veri koruması ve geliştirme
 
 ---
 
@@ -195,23 +195,23 @@ func GorevOlusturKotu(baslik string) *Gorev {
 #### **Göreve Göre**
 
 - **Kurulum**: [Kurulum Rehberi](kurulum.md)
-- **Görev Oluşturma**: [İlk Adımlar](ilk-adimlar.md#gorev-olusturma)
-- **AI Kullanımı**: [Kullanım Rehberi](../guides/user/usage.md)
-- **Sorun Giderme**: [Sorun Giderme Rehberi](sorun-giderme.md)
+- **Görev Oluşturma**: [İlk Adımlar](../../guides/getting-started/quick-start.md)
+- **AI Kullanımı**: [Kullanım Rehberi](../../guides/user/usage.md)
+- **Sorun Giderme**: [Sorun Giderme Rehberi](../../guides/getting-started/troubleshooting.md)
 
 #### **Teknolojiye Göre**
 
-- **VS Code**: [Eklenti Rehberi](../guides/user/vscode-extension.md)
-- **Claude Desktop**: [Kullanım Rehberi](../guides/user/usage.md)
-- **Docker**: [Kurulum Rehberi](../guides/getting-started/installation.md)
-- **API**: [MCP Araçları](../api/MCP_TOOLS_REFERENCE.md)
+- **VS Code**: [Eklenti Rehberi](../../guides/user/vscode-extension.md)
+- **Claude Desktop**: [Kullanım Rehberi](../../guides/user/usage.md)
+- **Docker**: [Kurulum Rehberi](../../guides/getting-started/installation.md)
+- **API**: [MCP Araçları](../../api/MCP_TOOLS_REFERENCE.md)
 
 #### **Konuya Göre**
 
-- **Performans**: [Test Stratejisi](../development/testing-strategy.md)
-- **Güvenlik**: [Güvenlik Rehberi](../security/thread-safety.md)
-- **Test**: [Test Stratejisi](../development/testing-strategy.md)
-- **Mimari**: [Sistem Tasarımı](../development/architecture-v2.md)
+- **Performans**: [Test Stratejisi](../../development/testing-strategy.md)
+- **Güvenlik**: [Güvenlik Rehberi](../../security/thread-safety.md)
+- **Test**: [Test Stratejisi](../../development/testing-strategy.md)
+- **Mimari**: [Sistem Tasarımı](../../architecture/architecture-v2.md)
 
 ---
 
@@ -221,20 +221,20 @@ func GorevOlusturKotu(baslik string) *Gorev {
 
 | Asistan | Durum | Kurulum Rehberi | Özellikler |
 |---------|-------|-----------------|------------|
-| **Claude Desktop** | ✅ Tam Destek | [Kullanım Rehberi](../guides/user/usage.md) | NLP, AI Entegrasyon |
-| **VS Code Extension** | ✅ Tam Destek | [VS Code Rehberi](../guides/user/vscode-extension.md) | Kod Entegrasyonu |
-| **MCP Araçları** | ✅ Tam Destek | [MCP Referansı](../api/MCP_TOOLS_REFERENCE.md) | Temel Komutlar |
-| **API Kullanımı** | ✅ Tam Destek | [API Referansı](../api/reference.md) | MCP Entegrasyonu |
-| **Cursor** | ✅ Tam Destek | [Kullanım Rehberi](../guides/user/usage.md) | Kod Asistanı |
+| **Claude Desktop** | ✅ Tam Destek | [Kullanım Rehberi](../../guides/user/usage.md) | NLP, AI Entegrasyon |
+| **VS Code Extension** | ✅ Tam Destek | [VS Code Rehberi](../../guides/user/vscode-extension.md) | Kod Entegrasyonu |
+| **MCP Araçları** | ✅ Tam Destek | [MCP Referansı](../../api/MCP_TOOLS_REFERENCE.md) | Temel Komutlar |
+| **API Kullanımı** | ✅ Tam Destek | [API Referansı](../../api/reference.md) | MCP Entegrasyonu |
+| **Cursor** | ✅ Tam Destek | [Kullanım Rehberi](../../guides/user/usage.md) | Kod Asistanı |
 
 ### 💻 **Geliştirme Araçları**
 
 | Araç | Entegrasyon | Dokümantasyon | Amaç |
 |------|-------------|---------------|------|
-| **VS Code** | Native Eklenti | [Eklenti Rehberi](../guides/user/vscode-extension.md) | Görsel Arayüz |
-| **CLI** | Dahili | [CLI Referansı](cli-referansi.md) | Komut Satırı |
-| **REST API** | Mevcut | [API Referansı](api-referansi.md) | Özel Entegrasyon |
-| **Docker** | Resmi İmajlar | [Kurulum Rehberi](../guides/getting-started/installation.md) | Konteynerleştirme |
+| **VS Code** | Native Eklenti | [Eklenti Rehberi](../../guides/user/vscode-extension.md) | Görsel Arayüz |
+| **CLI** | Dahili | [CLI Referansı](../../api/reference.md) | Komut Satırı |
+| **REST API** | Mevcut | [API Referansı](../../api/api-referans.md) | Özel Entegrasyon |
+| **Docker** | Resmi İmajlar | [Kurulum Rehberi](../../guides/getting-started/installation.md) | Konteynerleştirme |
 
 ---
 
@@ -255,7 +255,7 @@ func GorevOlusturKotu(baslik string) *Gorev {
 - **Son Güncelleme**: 18 Eylül 2025
 - **Sonraki İnceleme**: 26 Eylül 2025
 - **Bakım Görevlileri**: [@msenol](https://github.com/msenol), Claude AI Asistanı
-- **Katkıda Bulunanlar**: [Tam Liste](../development/contributors.md)
+- **Katkıda Bulunanlar**: [Tam Liste](../../development/contributing.md)
 
 ---
 
@@ -274,7 +274,7 @@ Bu dokümantasyonu daha iyi hale getirmeye yardımcı olun:
 
 1. **Hızlı Düzeltmeler**: GitHub'da doğrudan düzenleyin ve PR gönderin
 2. **Büyük Değişiklikler**: Önce tartışma için issue açın
-3. **Yeni İçerik**: [Katkıda Bulunma Rehberimizi](../development/contributing.md) takip edin
+3. **Yeni İçerik**: [Katkıda Bulunma Rehberimizi](../../development/contributing.md) takip edin
 4. **Çeviriler**: Diğer dillere çeviri yapma konusunda yardım edin
 
 #### **Kalite Kontrol Listesi**
@@ -296,15 +296,15 @@ Dokümantasyon değişikliklerini göndermeden önce:
 
 - **[GitHub Deposu](https://github.com/msenol/gorev)** - Kaynak kod ve sürümler
 - **[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode)** - Resmi eklenti
-- **[Sürüm Notları](../../RELEASE_NOTES_v0.14.0.md)** - Son sürüm değişiklikleri
-- **[Güvenlik Raporu](../../SECURITY_PERFORMANCE_REPORT.md)** - Güvenlik analizi
+- **[Sürüm Notları](../../releases/RELEASE_NOTES_v0.14.0.md)** - Son sürüm değişiklikleri
+- **[Güvenlik Raporu](../../reports/SECURITY_PERFORMANCE_REPORT.md)** - Güvenlik analizi
 
 ### 📖 **Dahili Referanslar**
 
-- **[İngilizce Dokümantasyon](../en/README.md)** - Kapsamlı İngilizce dokümanlar
-- **[Geliştirme Dokümanları](../development/)** - Teknik dokümantasyon
-- **[Güvenlik Rehberleri](../security/)** - Güvenlik en iyi uygulamaları
-- **[Performans Rehberleri](../performance/)** - Optimizasyon kaynakları
+- **[İngilizce Dokümantasyon](../../en/README.md)** - Kapsamlı İngilizce dokümanlar
+- **[Geliştirme Dokümanları](../../development/)** - Teknik dokümantasyon
+- **[Güvenlik Rehberleri](../../security/)** - Güvenlik en iyi uygulamaları
+- **[Performans Rehberleri](../../reports/)** - Optimizasyon kaynakları
 
 ---
 
@@ -313,29 +313,29 @@ Dokümantasyon değişikliklerini göndermeden önce:
 ### 🚀 **Hızlı Başlangıç Yolu (30 dakika)**
 
 1. ⚡ [Kurulum](kurulum.md) (10 dk)
-2. 📝 [İlk görev oluşturma](ilk-adimlar.md) (10 dk)
-3. 🤖 [AI kullanımı](../guides/user/usage.md) (10 dk)
+2. 📝 [İlk görev oluşturma](../../guides/getting-started/quick-start.md) (10 dk)
+3. 🤖 [AI kullanımı](../../guides/user/usage.md) (10 dk)
 
 ### 📚 **Kapsamlı Öğrenme Yolu (2 saat)**
 
-1. 📖 [Temel kavramlar](temel-kavramlar.md) (20 dk)
-2. 🎨 [VS Code eklentisi](../guides/user/vscode-extension.md) (30 dk)
-3. 🧠 [NLP kullanımı](nlp-kullanimi.md) (30 dk)
-4. 📋 [Şablonlar ve otomatizasyon](sablonlar.md) (40 dk)
+1. 📖 [Temel kavramlar](../../guides/getting-started/quick-start.md) (20 dk)
+2. 🎨 [VS Code eklentisi](../../guides/user/vscode-extension.md) (30 dk)
+3. 🧠 [NLP kullanımı](../../guides/user/usage.md) (30 dk)
+4. 📋 [Şablonlar ve otomatizasyon](../../guides/features/template-system.md) (40 dk)
 
 ### 🏗️ **Geliştirici Yolu (1 gün)**
 
-1. 🏛️ [Sistem mimarisi](../development/architecture-v2.md) (2 saat)
-2. 🧪 [Test stratejisi](../development/testing-strategy.md) (2 saat)
-3. 🛠️ [Geliştirme kurulumu](gelistirme-kurulumu.md) (2 saat)
-4. 🤝 [İlk katkı](../development/contributing.md) (2 saat)
+1. 🏛️ [Sistem mimarisi](../../architecture/architecture-v2.md) (2 saat)
+2. 🧪 [Test stratejisi](../../development/testing-strategy.md) (2 saat)
+3. 🛠️ [Geliştirme kurulumu](../../development/gelistirme.md) (2 saat)
+4. 🤝 [İlk katkı](../../development/contributing.md) (2 saat)
 
 ### 🏢 **Yönetici Yolu (4 saat)**
 
-1. 🚀 [Kurulum rehberi](../guides/getting-started/installation.md) (1.5 saat)
-2. 🔐 [Güvenlik rehberi](../security/thread-safety.md) (1 saat)
-3. 📊 [Hata ayıklama](../debugging/) (1 saat)
-4. 💾 [Test stratejisi](../development/testing-strategy.md) (30 dk)
+1. 🚀 [Kurulum rehberi](../../guides/getting-started/installation.md) (1.5 saat)
+2. 🔐 [Güvenlik rehberi](../../security/thread-safety.md) (1 saat)
+3. 📊 [Hata ayıklama](../../debugging/) (1 saat)
+4. 💾 [Test stratejisi](../../development/testing-strategy.md) (30 dk)
 
 ---
 
@@ -374,6 +374,6 @@ Gorev Ekibi tarafından ❤️ ile yapıldı | Claude (Anthropic) tarafından ge
 
 📚 *Rule 15 ve DRY İlkelerini Takip Eden Profesyonel Dokümantasyon*
 
-**🌟 [GitHub'da Yıldızla](https://github.com/msenol/gorev) | 📦 [Son Sürümü İndir](https://github.com/msenol/gorev/releases/latest) | 🤝 [Katkıda Bulun](../development/contributing.md)**
+**🌟 [GitHub'da Yıldızla](https://github.com/msenol/gorev) | 📦 [Son Sürümü İndir](https://github.com/msenol/gorev/releases/latest) | 🤝 [Katkıda Bulun](../../development/contributing.md)**
 
 </div>

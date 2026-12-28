@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
 	"os/exec"
@@ -110,9 +111,10 @@ func handleLocalMode() (string, error) {
 
 	log.Printf("📦 Starting local daemon from: %s", serverPath)
 
-	cmd := exec.Command(serverPath, "daemon", "--detach", "--port", apiPort())
-	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("%s: %w. %s", i18n.T("error.localDaemonStartFailed"), err, i18n.T("messages.installGorevHint"))
+	// A daemon which refuses to start says why in what it prints
+	output, err := exec.Command(serverPath, "daemon", "--detach", "--port", apiPort()).CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("%s: %w%s", i18n.T("error.localDaemonStartFailed"), err, whyALocalStartFailed(err, output))
 	}
 
 	daemonURL := localDaemonURL()
@@ -122,6 +124,25 @@ func handleLocalMode() (string, error) {
 
 	log.Printf("✅ Local daemon started: %s", daemonURL)
 	return daemonURL, nil
+}
+
+// whyALocalStartFailed completes the failure of a local start with what says why:
+// the hint to install gorev when the binary is not there, else what the daemon
+// printed, when it printed something
+func whyALocalStartFailed(err error, output []byte) string {
+	switch {
+	case binaryNotFound(err):
+		return ". " + i18n.T("messages.installGorevHint")
+	case len(output) > 0:
+		return "\n" + i18n.T("messages.commandOutput", map[string]interface{}{"Output": string(output)})
+	}
+	return ""
+}
+
+// binaryNotFound says whether a command which could not start did so because its
+// binary is not there: neither at the path given nor on PATH
+func binaryNotFound(err error) bool {
+	return errors.Is(err, exec.ErrNotFound) || errors.Is(err, fs.ErrNotExist)
 }
 
 // handleAutoMode tries auto-detection and best effort. A daemon on this machine is

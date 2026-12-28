@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	mcpgo "github.com/mark3labs/mcp-go/mcp"
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
@@ -45,6 +46,36 @@ func TestMCPBridgeListsTheRegisteredTools(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, listed)
 	assert.JSONEq(t, string(listed), string(body.Tools))
+}
+
+// TestTheBridgeNamesTheVersionOfTheBuildInInitialize pins that the answer of the
+// bridge to initialize names the version of the build the server was told of, and
+// "dev" when it was told none, as the health check does. It answered v0.16.1 whatever
+// the build was, and named a protocol version of its own
+func TestTheBridgeNamesTheVersionOfTheBuildInInitialize(t *testing.T) {
+	server, _ := newInMemoryTestServer(t)
+	initialize := func() map[string]interface{} {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/mcp/initialize", strings.NewReader("{}"))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Workspace-Id", "ws-1")
+		resp, err := server.app.Test(req, -1)
+		require.NoError(t, err)
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		var result map[string]interface{}
+		require.NoError(t, json.NewDecoder(resp.Body).Decode(&result))
+		return result
+	}
+	serverInfo := func() map[string]interface{} {
+		info, _ := initialize()["serverInfo"].(map[string]interface{})
+		return info
+	}
+
+	assert.Equal(t, "gorev", serverInfo()["name"])
+	assert.Equal(t, "dev", serverInfo()["version"], "a server that was told no version")
+	assert.Equal(t, mcpgo.LATEST_PROTOCOL_VERSION, initialize()["protocolVersion"], "the protocol version of the library of the server")
+
+	server.SetVersion("v0.18.1")
+	assert.Equal(t, "v0.18.1", serverInfo()["version"])
 }
 
 // TestLanguageEndpointChangesTheLanguageOfTheServer pins that POST /api/v1/language
@@ -220,12 +251,30 @@ func waitForWatchers(t *testing.T, n int) {
 	require.Equal(t, n, watchersRunning(), "file watchers running")
 }
 
+// watchAFile makes the task watch a file through the bridge, for the workspace a
+// request names. The file watcher of a workspace is made for the first path it
+// watches: one which watches no file runs none
+func watchAFile(t *testing.T, server *APIServer, workspaceID string, task *gorev.Gorev, file string) {
+	t.Helper()
+	body := fmt.Sprintf(`{"task_id":%q,"file_path":%q}`, task.ID, file)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/mcp/gorev_file_watch_add", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Workspace-Id", workspaceID)
+	resp, err := server.app.Test(req, -1)
+	require.NoError(t, err)
+	answer, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode, "gorev_file_watch_add: %s", answer)
+}
+
 // TestAWorkspaceClosesItsHandlersWithIt pins the life of the handlers of a
-// workspace: each workspace has its own, with its file watcher, and they stop
-// when it is unregistered and when the manager closes every workspace
+// workspace: each workspace has its own, with its file watcher, which runs from the
+// first path it watches and stops when it is unregistered and when the manager
+// closes every workspace
 func TestAWorkspaceClosesItsHandlersWithIt(t *testing.T) {
-	require.NoError(t, i18n.Initialize())
-	manager := NewWorkspaceManager()
+	server, _ := newInMemoryTestServer(t)
+	manager := server.workspaceManager
+	t.Cleanup(func() { require.NoError(t, manager.CloseAll()) })
 	before := watchersRunning()
 
 	first, err := manager.RegisterWorkspace(context.Background(), t.TempDir(), "first")
@@ -233,6 +282,11 @@ func TestAWorkspaceClosesItsHandlersWithIt(t *testing.T) {
 	second, err := manager.RegisterWorkspace(context.Background(), t.TempDir(), "second")
 	require.NoError(t, err)
 	require.NotSame(t, first.Handlers, second.Handlers, "a workspace has handlers of its own")
+	require.Equal(t, before, watchersRunning(), "a workspace which watches no file runs no file watcher")
+
+	for _, workspace := range []*WorkspaceContext{first, second} {
+		watchAFile(t, server, workspace.ID, pendingTask(t, workspace.IsYonetici), filepath.Join(t.TempDir(), "notes.md"))
+	}
 	waitForWatchers(t, before+2)
 
 	require.NoError(t, manager.UnregisterWorkspace(context.Background(), first.ID))
@@ -250,6 +304,7 @@ func TestTheServerClosesItsOwnHandlersWithIt(t *testing.T) {
 	before := watchersRunning()
 
 	require.Same(t, server.globalMCPHandlers(), server.globalMCPHandlers())
+	watchAFile(t, server, "ws-1", pendingTask(t, server.isYonetici), filepath.Join(t.TempDir(), "notes.md"))
 	waitForWatchers(t, before+1)
 
 	require.NoError(t, server.Shutdown(context.Background()))
@@ -264,8 +319,9 @@ func TestTheServerClosesTheWorkspacesWithIt(t *testing.T) {
 	server, _ := newInMemoryTestServer(t)
 	before := watchersRunning()
 
-	_, err := server.workspaceManager.RegisterWorkspace(context.Background(), t.TempDir(), "project")
+	workspace, err := server.workspaceManager.RegisterWorkspace(context.Background(), t.TempDir(), "project")
 	require.NoError(t, err)
+	watchAFile(t, server, workspace.ID, pendingTask(t, workspace.IsYonetici), filepath.Join(t.TempDir(), "notes.md"))
 	waitForWatchers(t, before+1)
 
 	require.NoError(t, server.Shutdown(context.Background()))

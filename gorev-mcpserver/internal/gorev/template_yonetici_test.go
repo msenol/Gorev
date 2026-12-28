@@ -397,3 +397,57 @@ func TestTheFieldsOfATemplateKeepTheirRules(t *testing.T) {
 		})
 	}
 }
+
+// TestTheValuesNamedForTheTaskGiveTheTaskItsOwnFields pins the convention of the
+// names: a value named priority, due_date, tags or project_id gives the task its
+// priority, due date, tags or project, whether or not the template has a field of
+// that name. A date field of another name stays in the text of the task
+func TestTheValuesNamedForTheTaskGiveTheTaskItsOwnFields(t *testing.T) {
+	ctx := context.Background()
+	vy := openFileVeriYonetici(t)
+	proje, err := vy.ProjeOlustur(ctx, "Templates", "")
+	require.NoError(t, err)
+	other, err := vy.ProjeOlustur(ctx, "Other", "")
+	require.NoError(t, err)
+	require.NoError(t, vy.AktifProjeAyarla(ctx, proje.ID))
+
+	template := &GorevTemplate{
+		ID:                  "named-for-the-task",
+		Name:                "Named for the task",
+		Alias:               "named-for-the-task",
+		Active:              true,
+		DefaultTitle:        "{{title}}",
+		DescriptionTemplate: "{{title}}\nDeadline: {{deadline}}\nDue: {{due_date}}",
+		Fields: []TemplateAlan{
+			{Name: "title", Type: "text", Required: true},
+			{Name: "deadline", Type: "date", Required: true},
+		},
+	}
+	require.NoError(t, vy.TemplateOlustur(ctx, template))
+
+	// A date field of another name stays in the text of the task
+	gorev, err := vy.TemplatedenGorevOlustur(ctx, template.ID, map[string]string{"title": "A", "deadline": "2026-12-31"})
+	require.NoError(t, err)
+	assert.Nil(t, gorev.DueDate, "the field deadline is not the due date of the task")
+	assert.Equal(t, constants.PriorityMedium, gorev.Priority)
+	assert.Equal(t, proje.ID, gorev.ProjeID, "without a project the task goes to the active project")
+	assert.Empty(t, gorev.Tags)
+	assert.Contains(t, gorev.Description, "Deadline: 2026-12-31")
+
+	// The names of the task give the task its own, though the template has no field
+	// of those names
+	gorev, err = vy.TemplatedenGorevOlustur(ctx, template.ID, map[string]string{
+		"title": "A", "deadline": "2026-12-31", "due_date": "2027-01-15", "priority": "yuksek",
+		"tags": "one,two", "project_id": other.ID,
+	})
+	require.NoError(t, err)
+	require.NotNil(t, gorev.DueDate)
+	assert.Equal(t, "2027-01-15", gorev.DueDate.Format(constants.DateFormatISO))
+	assert.Equal(t, constants.PriorityHigh, gorev.Priority)
+	assert.Equal(t, other.ID, gorev.ProjeID)
+	names := make([]string, 0, len(gorev.Tags))
+	for _, etiket := range gorev.Tags {
+		names = append(names, etiket.Name)
+	}
+	assert.ElementsMatch(t, []string{"one", "two"}, names)
+}

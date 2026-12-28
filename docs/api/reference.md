@@ -358,12 +358,14 @@ gorev mcp-proxy [--debug]
   database for every workspace, at `--db-path` or `/data/gorev.db`. The environment variables
   `GOREV_MODE` and `GOREV_DB_PATH` say the same.
 - `daemon` takes the same `--port` as `serve` does with `--api-port`.
+- `daemon-stop` asks the daemon to end and waits up to 30 seconds before killing it. Windows sends no signal to
+  a process: there the daemon is killed at once.
 
 ### Database and Templates
 
 ```bash
 gorev init [--global]          # Create .gorev/gorev.db in the current directory, or ~/.gorev/gorev.db
-gorev template list [kategori]
+gorev template list [category]
 gorev template show <template-id-or-alias>
 gorev template init            # Create the default templates that are missing
 gorev template aliases
@@ -376,7 +378,7 @@ gorev seed-test-data [--lang tr|en] [--minimal] [--force]
 # The tools the registry defines, with their parameters
 gorev mcp list
 
-# Call a tool: key=value pairs, a JSON value is taken as JSON; a single JSON object is taken as a whole
+# Call a tool: name=value for each parameter, or one JSON object for all of them
 gorev mcp call <tool> [param=value...] [--json] [--debug]
 gorev mcp call gorev_search mode=advanced 'filters={"durum":"beklemede","oncelik":"yuksek"}'
 gorev mcp call templateden_gorev_olustur template_id=bug 'values={"title":"Login button","module":"auth"}'
@@ -387,6 +389,12 @@ gorev mcp create-task --template=<template-id-or-alias> [--title T] [--descripti
 gorev mcp task-detail <task-id>
 gorev mcp projects
 ```
+
+Each parameter of `call` is `name=value` and takes the type which the schema of the tool declares for its
+name, the type `gorev mcp list` shows: an object or an array is JSON, a boolean is `true` or `false`, a
+number is written as JSON writes it, and a text stays as it is written, whatever it looks like. One
+argument which is a JSON object holds every parameter. A tool the server does not register, an argument
+which is not `name=value` and a value of another type are refused by name, before anything is opened.
 
 The shortcuts call the same tools with the names of their schema. `list-tasks` passes its flags to
 `gorev_listele` as `status`, `all_projects`, `limit` and `offset`. `create-task` passes its flags to
@@ -452,8 +460,10 @@ another user: configure the provider again there.
 The database is looked for in this order, and the first one found is used: the file `GOREV_DB_PATH`
 names; `.gorev/gorev.db` in the current directory and in its parents up to three levels up;
 `~/.gorev/gorev.db`; `gorev.db` under `GOREV_ROOT` when it is set, then next to the binary and in a few
-directories above it. When none exists, a new database is created under `GOREV_ROOT`, in the project
-root the binary sits in, or in the current directory.
+directories above it. When none exists, a new database is made under `GOREV_ROOT`, in the project
+root the binary sits in, or in the current directory, by the commands which make one, as `init` and
+`serve`. The commands of `gorev mcp` read a database and make none: where there is none they say so,
+and that `gorev init` makes it.
 
 `mcp-proxy` finds the daemon through its lock file (`~/.gorev-daemon/.lock`). Without a daemon it
 starts one the way `GOREV_MCP_CONNECTION_MODE` says: `remote` connects to `GOREV_API_HOST` and

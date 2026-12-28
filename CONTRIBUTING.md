@@ -1,7 +1,7 @@
 # Contributing to Gorev
 
 > **Version**: This documentation is valid for v0.18.1
-> **Last Updated**: December 26, 2026
+> **Last Updated**: December 27, 2026
 
 Gorev is a task management server for AI assistants (MCP) with a REST API, an embedded Web UI and a VS Code
 extension. This page is the contributor guide for the code of v0.18.1: how to set it up, how the repository is laid
@@ -207,7 +207,7 @@ Rule 15 of `CLAUDE.md` is the standard of the project: zero tolerance for shortc
 `NewAPIServer(port string, isYonetici *gorev.IsYonetici) *APIServer` (`internal/api/server.go`) creates the Fiber
 app, installs `recover.New()`, `logger.New(...)`, `cors.New(...)` and `middleware.WorkspaceMiddleware` (in that
 order), then calls `setupRoutes`: `/api/health` outside the version group, then the routes on
-`api := s.app.Group("/api/v1")`; `registerMCPBridgeRoutes` (`mcp_bridge.go`) adds `/api/v1/mcp/*`,
+`api := s.app.Group("/api/v1")`, the route of the MCP bridge `/api/v1/mcp/*` among them;
 `registerWebSocketRoutes` adds `/ws` and `/api/v1/ws/stats`, and `ServeStaticFiles` (`static.go`) mounts the Web UI
 from `WebDistFS` after the API routes. Follow the project routes (`getProjects`, `getProject`, `createProject`) or
 the export routes (`exportData`, `importData` in `export_import.go`).
@@ -217,7 +217,10 @@ the export routes (`exportData`, `importData` in `export_import.go`).
    ```go
    // MyRoute is a route of your own
    func (s *APIServer) myRoute(c *fiber.Ctx) error {
-       iy := s.getIsYoneticiFromContext(c) // the workspace's IsYonetici, else the global one
+       iy, err := s.workspaceOf(c)        // the workspace of the request, else the error to answer
+       if err != nil {
+           return err
+       }
        ctx := s.getContextFromRequest(c)  // Accept-Language (tr or en) in the context
        // parse c.Params(...) / c.BodyParser(&req), call iy.<Method>(ctx, ...)
        return c.JSON(fiber.Map{"success": true, "data": result})
@@ -234,8 +237,10 @@ the export routes (`exportData`, `importData` in `export_import.go`).
 3. The workspace comes from the headers `X-Workspace-Id`, `X-Workspace-Path` and `X-Workspace-Name`, which
    `WorkspaceMiddleware` (`middleware/workspace.go`) stores in Fiber locals (`workspace_id`, `workspace_path`,
    `workspace_name`), loads with `WorkspaceManager.GetWorkspace` and stores its `IsYonetici` under `is_yonetici`.
-   `getIsYoneticiFromContext` reads it and falls back to the global manager; an unknown workspace is logged and the
-   request goes on. `GetWorkspaceID`, `GetWorkspacePath`, `GetWorkspaceName` and `GetIsYonetici` read the locals.
+   `workspaceOf` reads it and falls back to the manager of the directory the server was started in. A daemon has
+   none: there `workspaceOf` gives the error to answer, `400` for a request which names no workspace and `404` for
+   one which is not registered. `GetWorkspaceID`, `GetWorkspacePath`, `GetWorkspaceName` and `GetIsYonetici` read
+   the locals.
 
 4. Return errors from the handler: the Fiber `ErrorHandler` of `NewAPIServer` maps a `gorev.InvalidInputError`
    (through `gorev.IsInvalidInput`) to 400, a `*fiber.Error` (from `fiber.NewError`) to its status, else 500, with
@@ -459,9 +464,9 @@ Three workflows run on every pull request (and on a push to `main` and `develop`
 - `.github/workflows/go-test.yml`: builds the Web UI with `.github/actions/web-ui`, downloads and verifies the Go
   modules, runs `golangci-lint` v2.16.0 and runs
   `go test -race -p 1 -coverprofile=coverage.txt -covermode=atomic -timeout 60m ./...`.
-- `.github/workflows/docs-quality.yml`: runs `npm run lint:md:check`, `npm run docs:links`, `npm run docs:spelling`,
-  `./scripts/validate-docs.sh --versions --verbose`, a check that the release notes of the newest version can be
-  read and a documentation structure check, then `./scripts/validate-docs.sh --verbose`.
+- `.github/workflows/docs-quality.yml`: runs `npm run lint:md:check`, `./scripts/check-links.sh`, `npm run docs:links`,
+  `npm run docs:spelling`, `./scripts/validate-docs.sh --versions --verbose`, a check that the release notes of
+  the newest version can be read and a documentation structure check, then `./scripts/validate-docs.sh --verbose`.
 - `.github/workflows/vscode-extension.yml`: runs `npm ci` and `xvfb-run -a npm test` in `gorev-vscode` (compile,
   lint, then the unit suite in the extension host).
 

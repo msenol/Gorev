@@ -18,9 +18,8 @@ pattern for Gorev:
 
 ```go
 type AIContextYonetici struct {
-    veriYonetici     VeriYoneticiInterface
-    autoStateManager *AutoStateManager
-    mu               sync.RWMutex // Protects concurrent access to context operations
+    veriYonetici VeriYoneticiInterface
+    mu           sync.RWMutex // Protects concurrent access to context operations
 }
 ```
 

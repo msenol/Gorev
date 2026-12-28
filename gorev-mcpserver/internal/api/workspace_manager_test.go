@@ -312,59 +312,6 @@ func TestUpdateTaskCount(t *testing.T) {
 	}
 }
 
-func TestCleanup(t *testing.T) {
-	wm := NewWorkspaceManager()
-
-	// Create workspace
-	workspaceDir := setupTestWorkspaceDir(t)
-	ws, err := wm.RegisterWorkspace(context.Background(), workspaceDir, "Test")
-	if err != nil {
-		t.Fatalf("RegisterWorkspace failed: %v", err)
-	}
-
-	// Set last accessed to old time
-	ws.markAccessedAt(time.Now().Add(-2 * time.Hour))
-
-	// Cleanup workspaces older than 1 hour
-	err = wm.Cleanup(1 * time.Hour)
-	if err != nil {
-		t.Fatalf("Cleanup failed: %v", err)
-	}
-
-	// Workspace should be removed
-	workspaces := wm.ListWorkspaces()
-	if len(workspaces) != 0 {
-		t.Errorf("Expected 0 workspaces after cleanup, got %d", len(workspaces))
-	}
-}
-
-func TestCleanup_RecentWorkspace(t *testing.T) {
-	wm := NewWorkspaceManager()
-
-	// Create workspace
-	workspaceDir := setupTestWorkspaceDir(t)
-	ws, err := wm.RegisterWorkspace(context.Background(), workspaceDir, "Test")
-	if err != nil {
-		t.Fatalf("RegisterWorkspace failed: %v", err)
-	}
-
-	// Last accessed is recent (now)
-	// Cleanup workspaces older than 1 hour - should not remove this one
-	err = wm.Cleanup(1 * time.Hour)
-	if err != nil {
-		t.Fatalf("Cleanup failed: %v", err)
-	}
-
-	// Workspace should still exist
-	workspaces := wm.ListWorkspaces()
-	if len(workspaces) != 1 {
-		t.Errorf("Expected 1 workspace after cleanup, got %d", len(workspaces))
-	}
-	if workspaces[0].ID != ws.ID {
-		t.Error("Wrong workspace remained after cleanup")
-	}
-}
-
 func TestCloseAll(t *testing.T) {
 	wm := NewWorkspaceManager()
 

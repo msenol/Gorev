@@ -445,11 +445,6 @@ func (m *MockVeriYoneticiAI) GorevListele(ctx context.Context, filters map[strin
 	return args.Get(0).([]*Gorev), args.Error(1)
 }
 
-func (m *MockVeriYoneticiAI) GorevOlustur(ctx context.Context, params map[string]interface{}) (string, error) {
-	args := m.Called(params)
-	return args.String(0), args.Error(1)
-}
-
 func (m *MockVeriYoneticiAI) GorevBagimlilikGetir(ctx context.Context, taskID string) ([]*Gorev, error) {
 	args := m.Called(taskID)
 	return args.Get(0).([]*Gorev), args.Error(1)
@@ -953,7 +948,8 @@ func TestNLPQuery(t *testing.T) {
 			query: "tamamlanmamış görevler",
 			mockTasks: []*Gorev{
 				{ID: "1", Title: "Task 1", Status: "beklemede"},
-				{ID: "2", Title: "Task 2", Status: "beklemede"},
+				{ID: "2", Title: "Task 2", Status: "devam_ediyor"},
+				{ID: "3", Title: "Task 3", Status: "tamamlandi"},
 			},
 			expectedLen: 2,
 		},
@@ -996,9 +992,12 @@ func TestNLPQuery(t *testing.T) {
 
 			// Setup mock based on query type
 			if strings.Contains(tt.query, "yüksek öncelik") {
-				mockVeriYonetici.On("GorevleriGetir", "beklemede", "", "").Return(tt.mockTasks, nil)
+				// Every task is read and the ones of high priority are kept
+				mockVeriYonetici.On("GorevleriGetir", "", "", "").Return(tt.mockTasks, nil)
 			} else if strings.Contains(tt.query, "tamamlanmamış") {
-				mockVeriYonetici.On("GorevleriGetir", "beklemede", "", "").Return(tt.mockTasks, nil)
+				// Each status which is not completed is read on its own
+				mockVeriYonetici.On("GorevleriGetir", "beklemede", "", "").Return(tt.mockTasks[:1], nil)
+				mockVeriYonetici.On("GorevleriGetir", "devam_ediyor", "", "").Return(tt.mockTasks[1:2], nil)
 			} else if strings.Contains(tt.query, "acil") {
 				mockVeriYonetici.On("GorevleriGetir", "", "", "acil").Return(tt.mockTasks, nil)
 			} else if strings.Contains(tt.query, "etiket:") {
@@ -1376,7 +1375,7 @@ func (m *MockVeriYoneticiAI) AramaGecmisiGetir(ctx context.Context, workspaceID 
 
 // TestAnInteractionCountsInTheSummaryOfTheSession checks which counter of the summary of
 // a session an interaction counts in: the actions of one call on a task, and the ones
-// the batch processor and the NLP processor record
+// the batch processor records
 func TestAnInteractionCountsInTheSummaryOfTheSession(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -1387,7 +1386,6 @@ func TestAnInteractionCountsInTheSummaryOfTheSession(t *testing.T) {
 		{name: "a view", action: constants.InteractionViewed, want: oturumDegisikligiYok},
 		{name: "the active task set", action: constants.InteractionSetActive, want: oturumDegisikligiYok},
 		{name: "a task created", action: constants.InteractionCreated, want: oturumOlusturdu},
-		{name: "a task created from a sentence", action: nlpIleOlusturma, context: "{}", want: oturumOlusturdu},
 		{name: "a task edited", action: constants.InteractionUpdated, context: "{}", want: oturumGuncelledi},
 		{name: "a task completed", action: constants.InteractionCompleted, want: oturumTamamladi},
 		{name: "a batch update", action: topluGuncelleme, context: "{}", want: oturumGuncelledi},

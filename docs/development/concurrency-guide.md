@@ -21,9 +21,8 @@ The `AIContextYonetici` implements the canonical concurrent access pattern for G
 
 ```go
 type AIContextYonetici struct {
-    veriYonetici     VeriYoneticiInterface
-    autoStateManager *AutoStateManager
-    mu               sync.RWMutex
+    veriYonetici VeriYoneticiInterface
+    mu           sync.RWMutex
 }
 ```
 

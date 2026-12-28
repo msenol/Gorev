@@ -310,8 +310,11 @@ func (s *APIServer) Shutdown(ctx context.Context) error {
 The deferred `daemon.ReleaseLockFile(pid)` then removes the lock file, unless it names another process by then,
 or cannot be read: who wrote it is not known, and the daemon logs the error of the read.
 There is no shutdown broadcast to WebSocket clients; their connections end with the server. `gorev daemon-stop`
-sends SIGTERM to the process only when `lock.ProcessToSignal()` knows it is the daemon, waits up to 30 seconds
-(`daemonStopWait`), and sends SIGKILL when the process is still running.
+ends the process only when `lock.ProcessToSignal()` knows it is the daemon: with SIGTERM, which the daemon
+answers by releasing its lock file, then waits up to 30 seconds (`daemonStopWait`) before killing a process which
+still runs. Windows sends no signal to a process: there the daemon is killed at once and keeps its lock file,
+which the next look finds stale. `IsProcessRunning` sends signal 0 on Unix and asks a process whether it has
+ended on Windows.
 
 ### Health Monitoring
 

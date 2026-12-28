@@ -207,8 +207,10 @@ Last line with newline
 `workflow_dispatch`, with Node.js 22 (`NODE_VERSION: '22'`). Its jobs:
 
 - **lint-markdown**: `npm ci`, then `npm run lint:md:check`
-- **check-links**: `npm run docs:links` (`markdown-link-check docs/**/*.md`, with `continue-on-error: true`), and
-  external checks of `README.md` and `docs/README.md` with `npx markdown-link-check ... || true`
+- **check-links**: `./scripts/check-links.sh`, which reads the links between the pages of the repository next to
+  the page which holds each one and fails on a link which leads nowhere; then `npm run docs:links`
+  (`markdown-link-check docs/**/*.md`, with `continue-on-error: true`), and external checks of `README.md` and
+  `docs/README.md` with `npx markdown-link-check ... || true`
 - **spell-check**: `npm run docs:spelling` (`cspell '**/*.md'` with `cspell.json`)
 - **version-consistency**: `./scripts/validate-docs.sh --versions --verbose`, then
   `scripts/release-notes.sh --latest-version` and `scripts/release-notes.sh "$VERSION"` to check that the release
@@ -353,10 +355,13 @@ The root `package.json` defines:
 ### `scripts/validate-docs.sh`
 
 `scripts/validate-docs.sh` checks dependencies, required files, Markdown linting, version consistency, spelling and
-links. It adds the root `node_modules/.bin` to `PATH` and accepts `--fix`, `--verbose` and `--versions` (versions
-only). Version consistency compares the `VERSION` of `gorev-mcpserver/Makefile`, the version of
-`gorev-npm/package.json`, the two versions in `server.json` and the newest entry of `CHANGELOG.md` read by
-`scripts/release-notes.sh --latest-version`. The spelling check uses `cspell.json` (language `en,tr-tr`).
+links. The link check runs `scripts/check-links.sh` first, so that a link between the pages of the repository
+which leads nowhere fails it; `markdown-link-check` then reads the links of `README.md` and of the pages two levels
+under `docs/` with `.github/link-check-config.json`. It adds the root `node_modules/.bin` to `PATH` and accepts
+`--fix`, `--verbose` and `--versions` (versions only). Version consistency compares the `VERSION` of
+`gorev-mcpserver/Makefile`, the version of `gorev-npm/package.json`, the two versions in `server.json` and the
+newest entry of `CHANGELOG.md` read by `scripts/release-notes.sh --latest-version`. The spelling check uses
+`cspell.json` (language `en,tr-tr`).
 
 ---
 

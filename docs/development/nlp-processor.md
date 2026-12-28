@@ -1,7 +1,7 @@
 # 🧠 NLP Processor - Advanced Natural Language Processing
 
 **Version**: v0.18.1  
-**Last Updated**: December 26, 2026  
+**Last Updated**: December 28, 2026  
 **Status**: Production Ready  
 **Languages**: Turkish 🇹🇷 | English 🇺🇸  
 **Coverage**: the server is at 70.7% of its statements (`make test-coverage`; goal 80%+)
@@ -23,22 +23,19 @@
 
 ## 📝 Overview
 
-The **NLP Processor** is the pattern-based parser in `gorev-mcpserver/internal/gorev/nlp_processor.go`. It turns a task
-query in Turkish or English into a `QueryIntent`: the action the query asks for, the filters it names, an optional
-time range and any task references. It matches fixed phrases, `key:value` forms and regular expressions; it calls no
-model and keeps no state between calls.
+The **NLP Processor** is the pattern-based parser in `gorev-mcpserver/internal/gorev/nlp_processor.go`. It turns a
+query in Turkish or English into a `QueryIntent`: the filters it names, an optional time range and the text which
+is left to search for. It matches fixed phrases, `key:value` forms and regular expressions; it calls no model and
+keeps no state between calls.
 
 ### 🎯 Key Capabilities
 
 - **🌐 Bilingual Patterns**: Turkish and English phrases are matched in the same query; there is no language detection
-- **🎯 Intent Recognition**: one of seven actions (`list`, `create`, `update`, `complete`, `delete`, `search`,
-  `status`); `list` is the default
+- **🎯 Action**: the action the query names, `list` when it names none. The search reads it for its suggestions
 - **⏰ Time Expression Parsing**: relative words (`bugün`/`today`, `yarın`/`tomorrow`, `dün`/`yesterday`,
   `bu hafta`/`this week`, `gelecek hafta`/`next week`) and `YYYY-MM-DD` dates, in the processor's time zone
 - **🔍 Filter Detection**: `durum`, `oncelik` and `etiket` filters, as `key:value` forms or as phrases such as
   `yüksek öncelikli`
-- **🔗 Task References**: numeric IDs, quoted titles and "recent" phrases, returned as `id:`, `title:` and
-  `recent:` references for the caller to resolve
 - **🏗️ Small Footprint**: the processor holds only its `*time.Location`
 
 ### 🛠️ Where It Runs
@@ -46,10 +43,9 @@ model and keeps no state between calls.
 - **`SearchEngine.Search`** (`internal/gorev/search_engine.go`): runs `ProcessQuery` on a non-empty query, merges the
   filters it finds and searches the remaining text with FTS5 and, when needed, fuzzy matching. `gorev_search` in
   `advanced` mode and the `search` action of `gorev_ai` reach it this way
-- **`AutoStateManager.ProcessNaturalLanguageQuery`** (`internal/gorev/auto_state_manager.go`): parses a query,
-  validates the intent, carries out the action and formats the answer. `AIContextYonetici.NLPQuery` calls it when
-  an `AutoStateManager` is attached; otherwise it falls back to the keyword matching of `basicNLPQuery`.
-  `YeniHandlers` attaches none, so the `nlp` mode of `gorev_search` uses that fallback today
+- **`AIContextYonetici.NLPQuery`** (`internal/gorev/ai_context_yonetici.go`): the `nlp` mode of `gorev_search`. It
+  goes through no processor: it matches the phrases of its own, then searches for the words of the query in the
+  titles and the descriptions of the tasks (see [Integration Guide](#-integration-guide))
 
 ---
 
@@ -60,18 +56,16 @@ model and keeps no state between calls.
 ```text
 ┌─────────────────┐    ┌────────────────────┐    ┌────────────────────────┐
 │   Query Input   │───▶│   NLP Processor    │───▶│  QueryIntent           │
-│                 │    │                    │    │ • action, filters      │
-│ • Turkish/Eng   │    │ • parseAction      │    │ • time range, text     │
-│ • key:value     │    │ • parseTimeExpr.   │    │ • references           │
-│ • Phrases       │    │ • searchFilters    │    │ • confidence           │
-│                 │    │ • parseTaskRefs    │    └───────────┬────────────┘
+│                 │    │                    │    │                        │
+│ • Turkish/Eng   │    │ • parseAction      │    │ • action, filters      │
+│ • key:value     │    │ • parseTimeExpr.   │    │ • time range, text     │
+│ • Phrases       │    │ • searchFilters    │    └───────────┬────────────┘
 └─────────────────┘    └────────────────────┘                │
                                                              ▼
                                           ┌──────────────────────────────────┐
-                                          │ Callers                          │
-                                          │ • SearchEngine (FTS5, filters)   │
-                                          │ • AutoStateManager (actions)     │
-                                          │ • AIContextYonetici.NLPQuery     │
+                                          │ SearchEngine                    │
+                                          │ FTS5 and fuzzy search of Text,  │
+                                          │ the filters applied in memory   │
                                           └──────────────────────────────────┘
 ```
 
@@ -82,21 +76,19 @@ internal/gorev/
 ├── nlp_processor.go        // NLPProcessor, QueryIntent, TimeRange and the parsers
 ├── nlp_processor_test.go   // tests and the two benchmarks
 ├── search_engine.go        // SearchEngine calls ProcessQuery
-├── auto_state_manager.go   // ProcessNaturalLanguageQuery calls ProcessQuery
-└── ai_context_yonetici.go  // NLPQuery calls ProcessNaturalLanguageQuery or basicNLPQuery
+└── ai_context_yonetici.go  // NLPQuery matches its own phrases and searches for words
 ```
 
 ### 🔧 Processing Pipeline
 
 1. **📝 Normalization**: lowercase and trim the query
-2. **⏰ Time Expressions**: `parseTimeExpressions` reads relative words and `YYYY-MM-DD` dates; sets `TimeRange` and
-   adds 0.3 to `Confidence`
-3. **🎯 Action**: `parseAction` tries multi-word patterns first, then single-word patterns, and falls back to
-   `list`; sets `Action` and adds 0.4
+2. **⏰ Time Expressions**: `parseTimeExpressions` reads relative words and `YYYY-MM-DD` dates, of two words in one
+   query the one which the query names first, and sets `TimeRange`
+3. **🎯 Action**: `parseAction` looks for the phrases of `actionOfPhrase` in the query, as words of their own: the
+   one which the query names first names the action, and a query which names none asks for `list`; sets `Action`
 4. **🔍 Filters and Text**: `searchFilters` reads `key:value` forms and phrases; sets `Filters` and the remaining
-   `Text`, and adds 0.3 when at least one filter was found
-5. **🔗 Task References**: `parseTaskReferences` sets `Parameters["task_references"]` and adds 0.2
-6. **🔄 Log and Return**: logs the query, action and confidence and returns the intent; the error is always `nil`
+   `Text`
+5. **🔄 Log and Return**: logs the query and the action and returns the intent; the error is always `nil`
 
 ---
 
@@ -108,13 +100,10 @@ internal/gorev/
 
 ```go
 type QueryIntent struct {
-    Action     string                 `json:"action"`       // Detected action
-    Filters    map[string]interface{} `json:"filters"`      // Filters read from the query
-    Parameters map[string]interface{} `json:"parameters"`   // Holds "task_references"
-    TimeRange  *TimeRange             `json:"time_range,omitempty"`
-    Confidence float64                `json:"confidence"`   // Sum of the weights of the matches
-    Raw        string                 `json:"raw"`          // Original query text
-    Text       string                 `json:"text"`         // Query text left without its filters
+    Action    string                 `json:"action"`                 // Detected action, list by default
+    Filters   map[string]interface{} `json:"filters"`                // Filters read from the query
+    TimeRange *TimeRange             `json:"time_range,omitempty"`   // The time the query names
+    Text      string                 `json:"text"`                   // Query text left without its filters
 }
 ```
 
@@ -153,8 +142,7 @@ nlp := NewNLPProcessor()
 func (nlp *NLPProcessor) ProcessQuery(query string) (*QueryIntent, error)
 ```
 
-Main method that matches the query against the action, time, filter and reference patterns. It never returns a
-non-nil error.
+Main method that matches the query against the action, time and filter patterns. It never returns a non-nil error.
 
 **Parameters**:
 
@@ -162,105 +150,19 @@ non-nil error.
 
 **Returns**:
 
-- `*QueryIntent` - The action, filters, text, time range, references and confidence
+- `*QueryIntent` - The action, the filters, the time range and the text which is left
 
 **Example**:
 
 ```go
-intent, err := nlp.ProcessQuery("yeni görev oluştur: API entegrasyonu yarın deadline ile")
+intent, err := nlp.ProcessQuery("görevleri göster durum:beklemede")
 if err != nil {
     log.Printf("Processing error: %v", err)
     return
 }
 
-fmt.Printf("Action: %s, Confidence: %.2f\n", intent.Action, intent.Confidence)
-// Output: Action: create, Confidence: 0.70
-```
-
-#### ExtractTaskContent(query string) map[string]interface{}
-
-```go
-func (nlp *NLPProcessor) ExtractTaskContent(query string) map[string]interface{}
-```
-
-Extracts task content from a create query: it removes the action words, splits the title from the description at
-the first `:` or ` - `, and adds a `due_date` when `parseTimeExpressions` finds a time expression. The `due_date` is
-the start of the day of that expression, in the processor's time zone, formatted as RFC 3339.
-
-**Parameters**:
-
-- `query`: Natural language task description
-
-**Returns**:
-
-- `map[string]interface{}` - Extracted keys: `title`, `description`, `due_date`
-
-**Example**:
-
-```go
-content := nlp.ExtractTaskContent("Frontend geliştirme: Kullanıcı login sayfası yarın teslim")
-// Returns:
-// {
-//   "title": "Frontend geliştirme",
-//   "description": "Kullanıcı login sayfası yarın teslim",
-//   "due_date": "2026-12-27T00:00:00+03:00" // tomorrow 00:00 in the processor's time zone
-// }
-```
-
-#### ValidateIntent(ctx context.Context, intent *QueryIntent) error
-
-```go
-func (nlp *NLPProcessor) ValidateIntent(ctx context.Context, intent *QueryIntent) error
-```
-
-Checks that the intent can be acted on. It refuses a `Confidence` below 0.3, an empty `Action`, a `create` whose raw
-query names neither `görev` nor `task`, and an `update`, `complete` or `delete` without `task_references`. Its
-messages come from i18n keys (`error.queryConfidenceTooLow`, `error.noActionIdentified`,
-`error.createActionRequiresContent`, `error.actionRequiresTaskReference`).
-
-**Parameters**:
-
-- `ctx`: The context; it carries the language of the messages
-- `intent`: QueryIntent to validate
-
-**Returns**:
-
-- `error` - Validation error or nil if valid
-
-**Example**:
-
-```go
-if err := nlp.ValidateIntent(ctx, intent); err != nil {
-    return fmt.Errorf("invalid intent: %w", err)
-}
-```
-
-#### FormatResponse(action string, results interface{}, lang string) string
-
-```go
-func (nlp *NLPProcessor) FormatResponse(action string, results interface{}, lang string) string
-```
-
-Formats the answer from the Turkish and English templates of the processor. `lang` `"en"` selects English; every
-other value, including an empty one, selects Turkish. `list` and `search` read `[]*Gorev`; `create` reads a task
-title string; `update`, `complete`, `delete` and `status` read the internal `*taskActionOutcome` and write one line
-per task, followed by the reasons of the references that named no task.
-
-**Parameters**:
-
-- `action`: Action that was performed
-- `results`: Operation results
-- `lang`: Response language (`"tr"` or `"en"`)
-
-**Returns**:
-
-- `string` - Formatted response message
-
-**Example**:
-
-```go
-response := nlp.FormatResponse("create", "API entegrasyonu", "tr")
-// Returns: "Görev başarıyla oluşturuldu: API entegrasyonu"
+fmt.Printf("Action: %s, Filters: %v, Text: %s\n", intent.Action, intent.Filters, intent.Text)
+// Output: Action: list, Filters: map[durum:beklemede], Text: görevleri göster
 ```
 
 ---
@@ -288,11 +190,28 @@ if err != nil {
 h.aramaKaydet(ctx, query, nil, len(tasks), time.Since(started))
 ```
 
-`AIContextYonetici.NLPQuery` runs `AutoStateManager.ProcessNaturalLanguageQuery` when an `AutoStateManager` is
-attached, and `basicNLPQuery` otherwise. `basicNLPQuery` matches its own keywords (`bugün`, `son oluşturduğum`,
-`yüksek öncelik`, `blokaj`, `etiket:` and others). `YeniHandlers` does not attach an `AutoStateManager`.
+`AIContextYonetici.NLPQuery` matches the phrases of its own: those of the AI context (`bugün`, `son oluşturduğum`,
+`son oluşturulan`) and those of a listing (`yüksek öncelik`, `tamamlanmamış`, `devam eden`, `tamamlanan`,
+`acil`, `gecikmiş`, `blokaj`); each is answered as it asks, `yüksek öncelik` by the tasks of high priority. Where a
+query holds two of them, the one which the query names first answers. A query which names none of them and a tag,
+with `etiket:` or `tag:`, is answered by the tasks which hold it; one which names a project, with `proje:` or
+`project:`, by none; every other one by the tasks whose title or description holds each of its words.
 
-#### Basic Integration
+The phrase which a query names first is read by one rule for this table and for the phrases which name an action
+of the advanced search (`firstPhraseNamed` in `nlp_processor.go`): of the phrases which the query holds, the one at
+the earliest place, two at one place the lesser name, so that a query is read the same way at every run. A phrase
+of the AI context holds inside a longer word, as `yüksek öncelik` does in `yüksek öncelikli`. A phrase which names
+an action has to be a word or words of its own (`wordPlace`): `bekleyen` names no action through `ekle`, and the
+key of a `key:value` form names none, as `durum` does not in `durum:beklemede`.
+
+A query in natural language only reads. `TestASearchInNaturalLanguageChangesNoTask`, in
+`internal/gorev/ai_context_search_test.go`, pins that a query which reads as an action, as `remove the last task`
+does, makes, changes and removes no task. `TestAPhraseOfAQueryIsAnsweredAsItAsks`, in
+`internal/gorev/ai_context_query_rules_test.go`, pins that `yüksek öncelik` gives the tasks of high priority, that
+`tamamlanmamış` gives the tasks which are not completed, that of two phrases the one named first answers and that
+`blokaj` gives the error of the data layer.
+
+### 🔍 SearchEngine Integration
 
 `SearchEngine.Search` is the production caller of the processor: it runs `ProcessQuery` on a non-empty query, merges
 the filters it finds, and uses the text that is left of them for the full-text search.
@@ -321,41 +240,6 @@ A filter the caller set is not replaced by the same key from the query. `perform
 with FTS5 and the filters are applied in memory by `matchesFilters`; `gorev_search` mode `advanced` and `gorev_ai`
 action `search` both reach this code.
 
-#### Advanced Integration with Error Handling
-
-`AutoStateManager.ProcessNaturalLanguageQuery` runs the whole action path: parse, validate, execute and format. It
-records the query in the AI context and returns a map with the `response`, the `intent` and the `result`.
-
-```go
-// In internal/gorev/auto_state_manager.go (ProcessNaturalLanguageQuery)
-intent, err := asm.nlpProcessor.ProcessQuery(query)
-if err != nil {
-    return nil, err
-}
-
-if err := asm.nlpProcessor.ValidateIntent(ctx, intent); err != nil {
-    return nil, err
-}
-
-result, err := asm.executeAction(ctx, intent)
-if err != nil {
-    return nil, err
-}
-
-response := asm.nlpProcessor.FormatResponse(intent.Action, result, lang)
-
-return map[string]interface{}{
-    "response": response,
-    "intent":   intent,
-    "result":   result,
-}, nil
-```
-
-`executeAction` routes the seven actions: `list`, `create`, `update`, `complete`, `delete`, `search` and `status`.
-`create` calls `ExtractTaskContent` and `GorevOlustur`; `update` and `complete` check the rule of a change of status
-through `durumGecisiniKontrolEt`; a reference that names no task is returned in `Unresolved` and written after the
-tasks by `FormatResponse`.
-
 ---
 
 ## ⚡ Performance & Benchmarks
@@ -372,7 +256,7 @@ Run them from `gorev-mcpserver`:
 go test -bench=BenchmarkNLPProcessor ./internal/gorev/
 ```
 
-`NewNLPProcessor` returns a struct holding only `TimeZone`; `ProcessQuery` allocates a new intent and new maps on
+`NewNLPProcessor` returns a struct holding only `TimeZone`; `ProcessQuery` allocates a new intent and a new map on
 every call and writes no shared state, so one instance can serve concurrent calls (see
 `TestNLPProcessor_ConcurrentAccess`).
 
@@ -382,11 +266,12 @@ every call and writes no shared state, so one instance can serve concurrent call
 
 ### 📋 Test Coverage Overview
 
-The tests in `internal/gorev/nlp_processor_test.go` cover `ProcessQuery`, `parseTimeExpressions`, `searchFilters`,
-`parseTaskReferences`, `ExtractTaskContent`, `FormatResponse`, `ValidateIntent`, `BuildQuery` and concurrent access;
-two benchmarks sit in the same file. `internal/gorev/ai_context_nlp_test.go` covers `AIContextYonetici.NLPQuery`,
-including the `AutoStateManager` path and the `basicNLPQuery` fallback. `internal/gorev/search_engine_fts_test.go`
-covers the FTS5 search and the filters the processor reads from a query.
+The tests in `internal/gorev/nlp_processor_test.go` cover `ProcessQuery`, the phrase of a query which names its
+action as a word of its own, `firstPhraseNamed`, `wordPlace`, `parseTimeExpressions`, `searchFilters`, the filters
+an intent carries and concurrent access; two benchmarks sit in the same file. `internal/gorev/ai_context_nlp_test.go`
+covers `AIContextYonetici.NLPQuery`, `internal/gorev/ai_context_query_rules_test.go` that a phrase of it is answered
+as it asks, and `internal/gorev/ai_context_search_test.go` that such a query changes no task.
+`internal/gorev/search_engine_fts_test.go` covers the FTS5 search and the filters the processor reads from a query.
 
 The repository reports the coverage of the whole server: 70.7% of its statements (`make test-coverage`, goal 80%+).
 No separate figure for the NLP processor is reported.
@@ -395,10 +280,12 @@ No separate figure for the NLP processor is reported.
 
 ```text
 internal/gorev/
-├── nlp_processor.go          // implementation
-├── nlp_processor_test.go     // tests and the two benchmarks
-├── ai_context_nlp_test.go    // AIContextYonetici.NLPQuery tests
-└── search_engine_fts_test.go // FTS5 search and query filter tests
+├── nlp_processor.go            // implementation
+├── nlp_processor_test.go       // tests and the two benchmarks
+├── ai_context_nlp_test.go      // AIContextYonetici.NLPQuery tests
+├── ai_context_query_rules_test.go // a phrase of a query is answered as it asks
+├── ai_context_search_test.go   // a search in natural language changes no task
+└── search_engine_fts_test.go   // FTS5 search and query filter tests
 ```
 
 ### 🧪 Example Test Cases
@@ -411,19 +298,18 @@ tests := []struct {
     name           string
     query          string
     expectedAction string
-    minConfidence  float64
 }{
-    {name: "Turkish task list", query: "görevleri göster", expectedAction: "list", minConfidence: 0.4},
-    {name: "English task list", query: "show tasks", expectedAction: "list", minConfidence: 0.4},
+    {name: "Turkish task list", query: "görevleri göster", expectedAction: "list"},
+    {name: "English task list", query: "show tasks", expectedAction: "list"},
     {name: "Turkish task creation", query: "yeni görev oluştur: Frontend API entegrasyonu",
-        expectedAction: "create", minConfidence: 0.4},
+        expectedAction: "create"},
     {name: "English task creation", query: "create task: Update user authentication",
-        expectedAction: "create", minConfidence: 0.4},
-    {name: "Turkish completion", query: "görev #123 tamamla", expectedAction: "complete", minConfidence: 0.6},
-    {name: "English completion", query: "complete task #456", expectedAction: "complete", minConfidence: 0.6},
+        expectedAction: "create"},
+    {name: "Turkish completion", query: "görev #123 tamamla", expectedAction: "complete"},
+    {name: "English completion", query: "complete task #456", expectedAction: "complete"},
 }
 
-// The test then checks intent.Action, intent.Confidence >= minConfidence and intent.Raw == tt.query.
+// The test then checks intent.Action.
 ```
 
 #### Time Expression Tests
@@ -475,16 +361,8 @@ coverage profile:
 
 #### 1. **Rule 15 Compliance**
 
-`ProcessQuery` has no failure path. `ValidateIntent` builds its messages with `i18n.TWithLang` and returns them as
-errors that the caller can wrap with context:
-
-```go
-// In internal/gorev/nlp_processor.go (ValidateIntent)
-if intent.Confidence < constants.ConfidenceThreshold {
-    return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.queryConfidenceTooLow",
-        map[string]interface{}{"Confidence": fmt.Sprintf("%.2f", intent.Confidence), "Query": intent.Raw}))
-}
-```
+`ProcessQuery` has no failure path. It reads a query and gives an intent, and nothing of what it finds is acted on
+by the processor itself.
 
 #### 2. **DRY Principles**
 
@@ -509,6 +387,8 @@ var searchFilterExpression = regexp.MustCompile(
 `searchFilterPhrases` lists the phrases that name one status or one priority. `searchFilterSpecs` in
 `search_engine.go` is the one place where the filters `gorev_search` applies, the values they take and how a task
 matches them are defined; `searchFilters` checks a status or a priority value against it before accepting it.
+`actionOfPhrase` gives the action each phrase asks for, and `firstPhraseNamed` is the one rule which reads a table
+of phrases.
 
 #### 3. **Thread Safety**
 
@@ -526,8 +406,6 @@ one instance.
 
 ### 🎯 Usage Recommendations
 
-#### 1. **Query Optimization**
-
 - **Use the filters the parser knows**: `durum:beklemede`, `durum:devam_ediyor`, `durum:tamamlandi`, `durum:iptal`,
   `oncelik:dusuk`, `oncelik:orta`, `oncelik:yuksek` and `etiket:<name>`. The English names `status:`, `priority:` and
   `tag:` map to the same filters
@@ -535,27 +413,13 @@ one instance.
   `completed`, and their Turkish and English forms
 - **Use the time words of `parseTimeExpressions`**: `bugün`, `yarın`, `bu hafta`, `gelecek hafta` and their English
   forms, or a `YYYY-MM-DD` date
-- **Use the phrases of `parseAction`**: `görevleri göster` or `show tasks` for `list`, `yeni görev oluştur` or
-  `create task` for `create`, `görev #123 tamamla` or `complete task #456` for `complete`
 
-#### 2. **Error Handling Strategy**
+### 🎯 Error Handling and Language
 
-`ProcessQuery` never fails. Check an intent with `ValidateIntent` before acting on it; it refuses a confidence below
-0.3, an empty action, a `create` without `görev`/`task`, and an `update`, `complete` or `delete` without a task
-reference:
+`ProcessQuery` never fails. The `nlp` mode of `gorev_search` answers with the message of `i18n.TQueryFailed` when
+`NLPQuery` returns the error of the data layer.
 
-```go
-if err := asm.nlpProcessor.ValidateIntent(ctx, intent); err != nil {
-    return nil, err
-}
-```
-
-The `nlp` mode of `gorev_search` answers with the message of `i18n.TQueryFailed` when `NLPQuery` returns an error.
-
-#### 3. **Language Handling**
-
-`QueryIntent` carries no language. `FormatResponse` selects Turkish or English from its `lang` argument (`"en"` is
-English, every other value Turkish). The parser itself matches its Turkish and English patterns against every query.
+`QueryIntent` carries no language. The parser matches its Turkish and English patterns against every query.
 
 ---
 
@@ -563,20 +427,14 @@ English, every other value Turkish). The parser itself matches its Turkish and E
 
 ### 🚨 Common Issues and Solutions
 
-#### 1. **Low Confidence Scores**
-
-`Confidence` starts at 0 and adds a weight for each kind of match: `0.4` for an action, `0.3` for a time range, `0.3`
-for filters and `0.2` for task references. `parseAction` returns `list` when no pattern matches, so a query from
-`ProcessQuery` has at least 0.4. `ValidateIntent` refuses a confidence below `constants.ConfidenceThreshold` (0.3).
-A confidence of 0.4 (only the action matched) is valid; adding a filter or a time word raises it.
-
-#### 2. **Language Detection Issues**
+#### 1. **Language Detection Issues**
 
 There is no language detection step. `parseTimeExpressions` checks Turkish and English words in one map, and
-`parseAction` checks both word lists. Write a phrase the lists contain (`oluştur` or `create`, `bugün` or `today`);
+`parseAction` reads the phrases of both languages from one table. Write a phrase they contain (`oluştur` or
+`create`, `bugün` or `today`);
 a query mixing words of both languages matches the patterns it actually contains.
 
-#### 3. **Time Expression Parsing Failures**
+#### 2. **Time Expression Parsing Failures**
 
 `parseTimeExpressions` recognizes the fixed words `bugün`, `yarın`, `dün`, `bu hafta`, `gelecek hafta` and the
 English `today`, `tomorrow`, `yesterday`, `this week` and `next week`, then a `YYYY-MM-DD` date matched by
@@ -591,8 +449,8 @@ Run the processor tests and benchmarks from `gorev-mcpserver`:
 ```bash
 cd gorev-mcpserver
 
-# The processor and NLPQuery tests
-go test -v -run 'TestNLPProcessor|TestAIContextYonetici_NLPQuery' ./internal/gorev/
+# The processor, the query in natural language and the search which changes nothing
+go test -v -run 'TestNLPProcessor|TestAIContextYonetici_.*NLP|TestASearchInNaturalLanguage' ./internal/gorev/
 
 # The two benchmarks
 go test -bench=BenchmarkNLPProcessor ./internal/gorev/
@@ -602,9 +460,9 @@ go test -bench=BenchmarkNLPProcessor ./internal/gorev/
 
 ## 🎯 Conclusion
 
-The NLP Processor parses Turkish and English task queries with fixed patterns, key:value forms and regular
-expressions into a `QueryIntent` that callers can validate and act on. Its public API is small: parsing,
-extracting task content, validating an intent, building a structured query and formatting an answer.
+The NLP Processor parses Turkish and English task queries with fixed patterns, `key:value` forms and regular
+expressions into a `QueryIntent`. Its public API is small: `ProcessQuery` and the two types it works with. The
+advanced search reads the intent; a query in natural language changes no task.
 
 ### 📚 Additional Resources
 

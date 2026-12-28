@@ -26,7 +26,7 @@ Bir görevi bulmanın üç yolu var; soruya en yakın olanı seçin:
 **1. Duruma, etikete ya da teslim tarihine göre listele** (`gorev_listele`): aktif projenin
 `devam_ediyor` görevleri, `bug` etiketli görevler, gelecek hafta teslim olanlar.
 
-**2. Bir cümleyle sor** (`gorev_search`, `mode=nlp`): "yüksek öncelikli beklemede görevler".
+**2. Bir cümleyle sor** (`gorev_search`, `mode=nlp`): "yüksek öncelikli görevler".
 
 **3. Metin ve filtrelerle ara** (`gorev_search`, `mode=advanced`): başlıkta ya da açıklamada "login"
 geçen, `yuksek` öncelikli görevler.
@@ -42,28 +42,35 @@ ulaşıldığını gösterir.
 
 ### Mod: nlp
 
-Doğal dildeki bir soruyu anlar. Sorgudan sunucunun okuyabildiği filtreler çıkarılır, geri kalan metin
-başlık ve açıklamada aranır.
+Türkçe kalıpları tanır ve kalıbın sorduğu görevleri verir:
+
+| Sorgudaki kalıp       | Verdiği görevler                                  |
+|-----------------------|---------------------------------------------------|
+| `bugün`               | Oturumun bugün uğraştığı görevler                 |
+| `son oluşturduğum`    | En son oluşturulan görev                          |
+| `son oluşturulan`     | En son oluşturulan görevler, en çok beş           |
+| `yüksek öncelik`      | Yüksek öncelikli görevler, durumu ne olursa olsun |
+| `tamamlanmamış`       | Beklemede ve devam eden görevler                  |
+| `devam eden`          | Devam eden görevler                               |
+| `tamamlanan`          | Tamamlanan görevler                               |
+| `acil`                | Önümüzdeki yedi gün içinde teslim olacak görevler |
+| `gecikmiş`            | Teslim tarihi geçmiş görevler                     |
+| `blokaj`              | Tamamlanmamış bir görevi bekleyen görevler        |
+| `etiket:ad`, `tag:ad` | Bu etiketi taşıyan görevler                       |
 
 ```json
 {
   "name": "gorev_search",
   "arguments": {
     "mode": "nlp",
-    "query": "yüksek öncelikli beklemede görevler"
+    "query": "yüksek öncelikli görevler"
   }
 }
 ```
 
-**Sorgudan okunanlar:**
-
-- `anahtar:değer` biçimi: `durum:`, `status:`, `oncelik:`, `öncelik:`, `priority:`, `etiket:` ve `tag:`.
-  Değer, aramanın bildiği bir durum ya da öncelik olmalıdır; örneğin `durum:devam_ediyor`.
-- Durum ve öncelik adlandıran kalıplar, Türkçe ve İngilizce: "yüksek öncelik", "high priority", "bekleyen",
-  "pending", "devam eden", "in progress", "tamamlanan", "completed", "iptal edilen", "cancelled".
-
-Bir filtrenin ilk biçimi uygulanır; sayılmayan bir biçim metin içinde kalır ve aranır. Örneğin
-"login görevlerini göster"de filtre yoktur; "login" başlık ve açıklamada aranır.
+`yüksek öncelikli` gibi bir sözcük de `yüksek öncelik` kalıbını taşır. Sorguda iki kalıp geçerse önce geçen
+yanıtlar. Hiçbiri geçmiyorsa başlık ya da açıklama sorgudaki her sözcüğü içeren görevler verilir;
+`proje:` ya da `project:` ile başlayan bir sorgu görev vermez. Sorgu yalnız okur: hiçbir görevi değiştirmez.
 
 **Yanıt**, bulunan görevleri durumu, önceliği, projesi, etiketleri ve son tarihiyle listeler; sonuç yoksa
 bunu söyler.
@@ -108,7 +115,13 @@ verilirse sonuçlar hem metni hem filtreleri karşılar. Tamamlanan görevler de
 ```
 
 Bu, `filters` olarak `{"durum": "devam_ediyor", "oncelik": "yuksek", "etiket": "frontend"}` vermekle
-aynıdır. Metin ve filtre birlikte gerekiyorsa `query`'ye yalnızca metni, filtrelere ayrıntıyı verin:
+aynıdır. Değer, aramanın bildiği bir durum ya da öncelik olmalıdır; örneğin `durum:devam_ediyor`. Durum ve
+öncelik adlandıran kalıplar da filtreye çevrilir, Türkçe ve İngilizce: "yüksek öncelik", "high priority",
+"bekleyen", "pending", "devam eden", "in progress", "tamamlanan", "completed", "iptal edilen", "cancelled".
+Bir filtrenin ilk biçimi uygulanır; sayılmayan bir biçim metin içinde kalır ve aranır. Filtre olmayan bir
+sorguda, örneğin `login görevlerini göster`de, sözcükler başlık, açıklama ve etiketlerde aranır.
+
+Metin ve filtre birlikte gerekiyorsa `query`'ye yalnızca metni, filtrelere ayrıntıyı verin:
 
 ```json
 {
@@ -446,7 +459,7 @@ Aynı araçlar `gorev mcp call` ile çağrılır; değer JSON ise JSON olarak al
 
 ```bash
 # Doğal dil
-gorev mcp call gorev_search mode=nlp 'query=yüksek öncelikli beklemede görevler'
+gorev mcp call gorev_search mode=nlp 'query=yüksek öncelikli görevler'
 
 # Filtrelerle
 gorev mcp call gorev_search mode=advanced \

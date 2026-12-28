@@ -435,7 +435,12 @@ Seçilen şablonu kullanarak özelleştirilmiş bir görev oluşturur.
 | `template_id` | string | ✅ | Şablonun ID'si ya da takma adı. Yerleşik şablonlar `bug`, `feature`, `debt`, `research`, `bug2`, `spike`, `performance`, `security` ve `refactor` takma adlarıyla çağrılır | - |
 | `values` | object | ✅ | Şablonun zorunlu her alanı için bir değer. Alan adları `template_listele`'in gösterdiği adlardır ve her dilde aynıdır; `select` alanı seçeneklerinden birini alır. Zorunlu bir alan, yerleşik her şablonda `priority` olduğu gibi varsayılanı olsa da verilir; zorunlu olmayan bir alan verilmezse varsayılanı kullanılır, varsayılanı yoksa boş değer alır; böylece görevde yer tutucu kalmaz | - |
 
-Görev aktif projeye gider. Aktif proje yoksa çağrı başarısız olur.
+Değerler arasında `priority`, `due_date`, `tags` ya da `project_id` adlı biri göreve önceliğini, bitiş tarihini,
+etiketlerini ya da projesini verir; şablonda bu adda bir alan olmasa bile: yerleşik şablonların ilk üç adda alanları
+vardır. Başka adlı bir tarih alanı görevin metninde kalır.
+
+Görev, bir `project_id` değerinin adlandırdığı projeye gider; böyle bir değer yoksa aktif projeye. Aktif proje de yoksa
+çağrı başarısız olur.
 
 **Şemanın bildirmediği parametreler:** işleyici değerleri `degerler` adıyla da okur.
 
@@ -927,9 +932,7 @@ Doğal dil sorgularını anlar:
 }
 ```
 
-Durumun değişmesini isteyen bir sorgu da `gorev_guncelle`'deki durum geçişi kurallarına uyar: bitmemiş bir
-görevi bekleyen görev başlatılmaz, bitmemiş alt görevi olan görev tamamlanmaz; o zaman sorgu hiçbir görevi
-değiştirmez ve bir arama olarak yanıtlanır.
+Bir sorgu yalnız okur: hiçbir görevi değiştirmez. Sorgunun adlandırdığı çalışma alanının görevleriyle yanıtlanır.
 
 ### Mod: advanced
 

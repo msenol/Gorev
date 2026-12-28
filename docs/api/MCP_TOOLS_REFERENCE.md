@@ -2,7 +2,7 @@
 
 Complete reference for the **27 MCP tools** the registry registers: 11 core, 7 unified, 4 file watcher and 5 special.
 
-**Last Updated**: December 25, 2026
+**Last Updated**: December 28, 2026
 
 The registry (`gorev-mcpserver/internal/mcp/tool_registry.go`) defines the schema of every tool. This reference
 names the parameters the way the schemas do, with the values of their enums. A test,
@@ -298,7 +298,11 @@ task is left as it is.
   that is not required takes its default when it is left out, and an empty value when it has none, so that the
   task holds no placeholder
 
-The task goes to the active project. Without an active project the call fails.
+Of the values, one named `priority`, `due_date`, `tags` or `project_id` gives the task its priority, due date,
+tags or project, whether or not the template has a field of that name: the built-in templates have fields of the
+first three names. A date field of another name stays in the text of the task.
+
+The task goes to the project a `project_id` value names, else to the active project. Without either the call fails.
 
 **Beyond the schema**: the handler also reads the values under the name `degerler`.
 
@@ -770,10 +774,7 @@ Understands natural language queries:
 }
 ```
 
-A query which asks to change the status of tasks obeys the rules of a change of status, the ones of
-`gorev_guncelle`: a task which waits for a task that is not completed is not started, and a task with
-a subtask that is not completed does not complete. The query then changes none of the tasks and is
-answered as a search.
+A query only reads: it changes no task. It is answered with the tasks of the workspace which the query names.
 
 **Mode: advanced**
 

@@ -92,7 +92,8 @@ sebebini yazarak reddedilir. `daemon-stop`, kilidin sürecine `SIGTERM` gönderm
 olduğunu bilir (`LockFile.ProcessToSignal`): daemon `/api/health` ucunda kilidin PID'sini adlandırarak ya da
 daha eski bir sürüm olarak, hiçbir süreci adlandırmadan yanıt verir, ya da kilit 10 saniyeden kısa süre önce
 yazılmıştır. Başka türlü hiçbir sürece sinyal göndermez ve nedenini söyler; çöken bir daemon'un PID'si başka bir
-sürece verilmiş olabilir. Sinyalden sonra 30 saniye bekler ve kapanmayan süreci öldürür.
+sürece verilmiş olabilir. Sinyalden sonra 30 saniye bekler ve kapanmayan süreci öldürür. Windows'ta süreçlere
+sinyal gönderilmez: daemon orada hemen öldürülür ve kilit dosyası kalır; bir sonraki bakış onu eski bulur.
 
 Çalışma alanları bellekte tutulur: `POST /api/v1/workspaces/register` isteği `WorkspaceManager` üzerinden bir
 `WorkspaceContext` oluşturur. Yerel kipte veritabanı `<path>/.gorev/gorev.db` dosyasıdır; çalışma alanı ID'si
@@ -144,10 +145,11 @@ ve seçer.
 `api.NewAPIServer` Fiber uygulamasını şu sırayla kurar: `recover`, istek günlüğü, CORS (`localhost:5000`–`5003`
 için izin verir; çalışma alanı başlıklarını da kabul eder) ve `middleware.WorkspaceMiddleware`. Ara katman
 `X-Workspace-Id` başlığını okur, `WorkspaceManager.GetWorkspace` ile çalışma alanını bulur ve `is_yonetici`
-değerini Fiber lokallerine yazar. `getIsYoneticiFromContext` bu değeri kullanır; yoksa `serve` sürecinde
-kurulan legacy `isYonetici`'ye düşer.
+değerini Fiber lokallerine yazar. `workspaceOf` bu değeri kullanır; yoksa sunucunun başlatıldığı dizinin,
+`serve` sürecinde kurulan `isYonetici`'ye düşer. Daemon'da böyle bir dizin yoktur: orada çalışma alanı
+adlandırmayan istek `400`, kayıtlı olmayan bir çalışma alanı adlandıran istek `404` alır.
 
-Rotalar `internal/api/server.go` içindeki `setupRoutes` ile, köprü rotası `registerMCPBridgeRoutes` ile,
+Rotalar, köprü rotası `/api/v1/mcp/*` dahil, `internal/api/server.go` içindeki `setupRoutes` ile,
 WebSocket rotaları `registerWebSocketRoutes` ile kaydedilir. Rotaların tam listesi ve JSON yanıtları
 [REST API referansındadır](../api/rest-api-reference.md). Rota işleyicileri çoğunlukla `IsYonetici`
 yöntemlerini çağırır; bazıları (`getSummary`, `getTemplates`, aktif proje uçları gibi) `VeriYonetici`'ye
@@ -362,7 +364,9 @@ son görevleri ve etkileşimleri SQLite'ta tutar; bir görev görüntülendiğin
 ## Dosya Takibi
 
 Dosya izleyici `internal/gorev/file_watcher.go` içindeki `FileWatcher` türüdür ve `fsnotify` kullanır.
-`NewFileWatcher` izleyiciyi kurar, kayıtlı izlemeleri yükler ve olay işleyici goroutine'i başlatır. Varsayılan
+`NewFileWatcher` izleyiciyi kurar ve kayıtlı izlemeleri yükler. Daha önce dosya izlemiş bir çalışma alanı için
+çekirdek izleyicisi (`inotify`) ve olay işleyici goroutine'i hemen başlar; hiçbir yol izlemeyen bir çalışma alanı
+için ilk yol eklendiğinde başlar: bir kullanıcı sınırlı sayıda `inotify` örneği tutabilir. Varsayılan
 `FileWatcherConfig` (`DefaultFileWatcherConfig`) şunlardır: `.go`, `.js`, `.ts`, `.py`,
 `.java`, `.cpp`, `.c`, `.h`, `.md`, `.txt`, `.json`, `.yaml`, `.yml` uzantıları; `node_modules`, `.git`,
 `.vscode`, `vendor`, `build`, `dist`, `*.tmp`, `*.log`, `*.swp` ignore kalıpları; 500 ms debounce;

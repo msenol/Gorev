@@ -40,6 +40,11 @@ func (s *APIServer) handleMCPToolCall(c *fiber.Ctx) error {
 	ctx := s.getContextFromRequest(c)
 	wsCtx, err := s.workspaceManager.GetWorkspaceContext(ctx, workspaceID.(string))
 	if err != nil {
+		if s.onADaemon() {
+			// A daemon has no workspace of its own for the tool to run on
+			answer := s.noWorkspace(c)
+			return c.Status(answer.Code).JSON(fiber.Map{"error": answer.Message})
+		}
 		// The workspace is not registered: the tool runs on the workspace of the
 		// server itself, as the REST handlers do. The context is there for the
 		// events of the request, which name the workspace it asked for
@@ -255,15 +260,16 @@ func (s *APIServer) dispatchMCPTool(ctx context.Context, handlers *mcp.Handlers,
 
 	// MCP Protocol methods
 	case "initialize":
-		// Return proper MCP initialize response
+		// What the server tells of itself: the protocol version of its library, and
+		// the version of its build, as the health check names it
 		result = map[string]interface{}{
-			"protocolVersion": "2024-11-05",
+			"protocolVersion": mcpgo.LATEST_PROTOCOL_VERSION,
 			"capabilities": map[string]interface{}{
 				"tools": map[string]interface{}{},
 			},
 			"serverInfo": map[string]interface{}{
 				"name":    "gorev",
-				"version": "0.16.1",
+				"version": s.buildVersion(),
 			},
 		}
 		err = nil
@@ -336,13 +342,6 @@ func extractTaskIDFromResult(result interface{}) string {
 		}
 	}
 	return ""
-}
-
-// registerMCPBridgeRoutes registers MCP bridge endpoints
-func (s *APIServer) registerMCPBridgeRoutes() {
-	// MCP bridge endpoint - handles all MCP tool calls from proxy
-	// Use wildcard to support slash-separated methods like "tools/list"
-	s.app.Post("/api/v1/mcp/*", s.handleMCPToolCall)
 }
 
 // registerWebSocketRoutes registers WebSocket endpoints for real-time updates

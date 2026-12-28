@@ -47,9 +47,8 @@ type AIContextSummary struct {
 
 // AIContextYonetici manages AI context and interactions
 type AIContextYonetici struct {
-	veriYonetici     VeriYoneticiInterface
-	autoStateManager *AutoStateManager
-	mu               sync.RWMutex // Protects concurrent access to context operations
+	veriYonetici VeriYoneticiInterface
+	mu           sync.RWMutex // Protects concurrent access to context operations
 }
 
 // YeniAIContextYonetici creates a new AI context manager
@@ -57,11 +56,6 @@ func YeniAIContextYonetici(vy VeriYoneticiInterface) *AIContextYonetici {
 	return &AIContextYonetici{
 		veriYonetici: vy,
 	}
-}
-
-// SetAutoStateManager sets the auto state manager for enhanced integration
-func (acy *AIContextYonetici) SetAutoStateManager(asm *AutoStateManager) {
-	acy.autoStateManager = asm
 }
 
 // SetActiveTask sets the active task for the AI session. The task is named as every
@@ -275,10 +269,9 @@ const (
 	oturumTamamladi
 )
 
-// The actions of the interactions which the batch processor and the NLP processor record,
-// besides the actions of one call on one task (constants.Interaction...)
+// The actions of the interactions which the batch processor records, besides
+// the actions of one call on one task (constants.Interaction...)
 const (
-	nlpIleOlusturma    = "nlp_create"
 	topluGuncelleme    = "batch_update"
 	topluDurumDegisimi = "bulk_status_change"
 	topluEtiketIslemi  = "bulk_tag_operation"
@@ -289,7 +282,7 @@ const (
 // view, a search or a deletion counts in none of them
 func (i *AIInteraction) oturumEylemi() oturumEylemi {
 	switch i.ActionType {
-	case constants.InteractionCreated, nlpIleOlusturma:
+	case constants.InteractionCreated:
 		return oturumOlusturdu
 	case constants.InteractionCompleted:
 		return oturumTamamladi
@@ -529,32 +522,15 @@ func (acy *AIContextYonetici) BatchUpdate(ctx context.Context, updates []BatchUp
 	return result, nil
 }
 
-// NLPQuery performs natural language query on tasks
+// NLPQuery answers a query in natural language with the tasks it asks for. A query
+// which holds one of the phrases of the AI context, as "bugün" or "son
+// oluşturduğum", or of a listing, as "yüksek öncelik", "tamamlanan" or
+// "gecikmiş", is answered as that phrase asks; of two phrases in one query, the
+// one which the query names first answers. One which names a tag, with "etiket:"
+// or "tag:", gives the tasks which hold it; one which names a project gives none.
+// Every other query gives the tasks whose title or description holds each of its
+// words
 func (acy *AIContextYonetici) NLPQuery(ctx context.Context, query string) ([]*Gorev, error) {
-	// Use enhanced NLP processing if auto state manager is available
-	if acy.autoStateManager != nil {
-		result, err := acy.autoStateManager.ProcessNaturalLanguageQuery(ctx, query, "")
-		if err != nil {
-			// Fallback to basic NLP processing
-			return acy.basicNLPQuery(ctx, query)
-		}
-
-		// Extract tasks from the structured result
-		if resultMap, ok := result.(map[string]interface{}); ok {
-			if tasksResult, ok := resultMap["result"]; ok {
-				if tasks, ok := tasksResult.([]*Gorev); ok {
-					return tasks, nil
-				}
-			}
-		}
-	}
-
-	// Fallback to basic NLP processing
-	return acy.basicNLPQuery(ctx, query)
-}
-
-// basicNLPQuery performs basic natural language query processing
-func (acy *AIContextYonetici) basicNLPQuery(ctx context.Context, query string) ([]*Gorev, error) {
 	// Normalize the query to lowercase for easier matching
 	normalizedQuery := strings.ToLower(query)
 
@@ -577,12 +553,21 @@ func (acy *AIContextYonetici) basicNLPQuery(ctx context.Context, query string) (
 			return acy.getLastCreatedTasks(ctx, constants.RecentlyCreatedCount)
 		},
 		"yüksek öncelik": func() ([]*Gorev, error) {
-			// High priority tasks
-			return acy.veriYonetici.GorevleriGetir(ctx, constants.TaskStatusPending, "", "")
+			// Tasks of high priority, whatever their status
+			return acy.tasksWhich(ctx, func(task *Gorev) bool { return task.Priority == constants.PriorityHigh })
 		},
 		"tamamlanmamış": func() ([]*Gorev, error) {
-			// Incomplete tasks
-			return acy.veriYonetici.GorevleriGetir(ctx, constants.TaskStatusPending, "", "")
+			// The tasks which are not completed, pending or in progress: each
+			// status is read from the database, and no completed task is
+			pending, err := acy.veriYonetici.GorevleriGetir(ctx, constants.TaskStatusPending, "", "")
+			if err != nil {
+				return nil, err
+			}
+			running, err := acy.veriYonetici.GorevleriGetir(ctx, constants.TaskStatusInProgress, "", "")
+			if err != nil {
+				return nil, err
+			}
+			return append(pending, running...), nil
 		},
 		"devam eden": func() ([]*Gorev, error) {
 			// In progress tasks
@@ -593,8 +578,11 @@ func (acy *AIContextYonetici) basicNLPQuery(ctx context.Context, query string) (
 			return acy.veriYonetici.GorevleriGetir(ctx, constants.TaskStatusCompleted, "", "")
 		},
 		"blokaj": func() ([]*Gorev, error) {
-			// Blocked tasks
-			gorevler, _ := acy.veriYonetici.GorevleriGetir(ctx, "", "", "")
+			// The tasks which wait for a task that is not completed
+			gorevler, err := acy.veriYonetici.GorevleriGetir(ctx, "", "", "")
+			if err != nil {
+				return nil, err
+			}
 			bagimlilikSayilariniIsaretle(acy.veriYonetici, gorevler)
 			var blocked []*Gorev
 			for _, g := range gorevler {
@@ -614,11 +602,10 @@ func (acy *AIContextYonetici) basicNLPQuery(ctx context.Context, query string) (
 		},
 	}
 
-	// Check for keyword matches
-	for pattern, handler := range patterns {
-		if strings.Contains(normalizedQuery, pattern) {
-			return handler()
-		}
+	// Of the phrases the query holds, the one it names first answers
+	// A phrase holds inside a longer word, as "yüksek öncelik" does in "yüksek öncelikli"
+	if phrase := firstPhraseNamed(normalizedQuery, patterns, strings.Index); phrase != "" {
+		return patterns[phrase]()
 	}
 
 	// Check for tag queries
@@ -627,21 +614,14 @@ func (acy *AIContextYonetici) basicNLPQuery(ctx context.Context, query string) (
 		parts := strings.Split(normalizedQuery, ":")
 		if len(parts) > 1 {
 			tagName := strings.TrimSpace(parts[1])
-			// Filter by tag - we need to filter the results manually
-			allTasks, err := acy.veriYonetici.GorevleriGetir(ctx, "", "", "")
-			if err != nil {
-				return nil, err
-			}
-			var taggedTasks []*Gorev
-			for _, task := range allTasks {
+			return acy.tasksWhich(ctx, func(task *Gorev) bool {
 				for _, tag := range task.Tags {
 					if strings.EqualFold(tag.Name, tagName) {
-						taggedTasks = append(taggedTasks, task)
-						break
+						return true
 					}
 				}
-			}
-			return taggedTasks, nil
+				return false
+			})
 		}
 	}
 
@@ -652,36 +632,38 @@ func (acy *AIContextYonetici) basicNLPQuery(ctx context.Context, query string) (
 		return []*Gorev{}, nil
 	}
 
-	// Default: search in task titles and descriptions
+	// Default: the tasks whose title or description holds each word of the query
+	words := strings.Fields(normalizedQuery)
+	return acy.tasksWhich(ctx, func(task *Gorev) bool {
+		taskText := strings.ToLower(task.Title + " " + task.Description)
+		for _, term := range words {
+			if !strings.Contains(taskText, term) {
+				return false
+			}
+		}
+		return true
+	})
+}
+
+// Helper functions for NLP queries
+
+// tasksWhich gives the tasks which keep holds: every task is read, and the ones
+// which keep holds are given. The listing of the data layer filters by a status
+// alone, and a tag is not a word of a listing
+func (acy *AIContextYonetici) tasksWhich(ctx context.Context, keep func(*Gorev) bool) ([]*Gorev, error) {
 	allTasks, err := acy.veriYonetici.GorevleriGetir(ctx, "", "", "")
 	if err != nil {
 		return nil, err
 	}
 
-	var matchedTasks []*Gorev
-	searchTerms := strings.Fields(normalizedQuery)
-
+	var kept []*Gorev
 	for _, task := range allTasks {
-		taskText := strings.ToLower(task.Title + " " + task.Description)
-		matched := true
-
-		// Check if all search terms are present
-		for _, term := range searchTerms {
-			if !strings.Contains(taskText, term) {
-				matched = false
-				break
-			}
-		}
-
-		if matched {
-			matchedTasks = append(matchedTasks, task)
+		if keep(task) {
+			kept = append(kept, task)
 		}
 	}
-
-	return matchedTasks, nil
+	return kept, nil
 }
-
-// Helper functions for NLP queries
 
 func (acy *AIContextYonetici) getTodayInteractions(ctx context.Context) ([]*AIInteraction, error) {
 	return acy.veriYonetici.AITodayInteractionlariGetir(ctx)

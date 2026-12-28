@@ -370,12 +370,14 @@ gorev mcp-proxy [--debug]
   tüm çalışma alanları için tek veritabanı tutar, `--db-path` ile verilen ya da `/data/gorev.db`
   dosyasında. `GOREV_MODE` ve `GOREV_DB_PATH` ortam değişkenleri de aynısını söyler.
 - `daemon`, `serve` komutunun `--api-port` bayrağının yerine `--port` alır.
+- `daemon-stop` daemon'dan bitmesini ister ve 30 saniye bekler, sonra öldürür. Windows süreçlere sinyal
+  göndermez; orada daemon hemen öldürülür.
 
 ### Veritabanı ve Şablonlar
 
 ```bash
 gorev init [--global]          # Geçerli dizine .gorev/gorev.db, ya da ~/.gorev/gorev.db oluştur
-gorev template list [kategori]
+gorev template list [category]
 gorev template show <şablon-id-ya-da-takma-ad>
 gorev template init            # Eksik varsayılan şablonları oluştur
 gorev template aliases
@@ -388,7 +390,7 @@ gorev seed-test-data [--lang tr|en] [--minimal] [--force]
 # Kayıt defterinin tanımladığı araçlar, parametreleriyle
 gorev mcp list
 
-# Araç çağır: anahtar=değer çiftleri, JSON olan değer JSON olarak alınır; tek bir JSON nesnesi bütünüyle alınır
+# Araç çağır: her parametre ad=değer, ya da her biri tek bir JSON objesinde
 gorev mcp call <araç> [param=değer...] [--json] [--debug]
 gorev mcp call gorev_search mode=advanced 'filters={"durum":"beklemede","oncelik":"yuksek"}'
 gorev mcp call templateden_gorev_olustur template_id=bug 'values={"title":"Login butonu","module":"auth"}'
@@ -399,6 +401,12 @@ gorev mcp create-task --template=<şablon-id-ya-da-takma-ad> [--title B] [--desc
 gorev mcp task-detail <görev-id>
 gorev mcp projects
 ```
+
+`call` içinde her parametre `ad=değer` biçimindedir ve değer, aracın şemasının o ad için bildirdiği türü
+alır; bunu `gorev mcp list` gösterir: bir obje ya da dizi JSON'dur, bir boolean `true` ya da `false`
+olur, bir sayı JSON'un yazdığı gibi yazılır, bir metin ise nasıl görünürse görünsün yazıldığı gibi kalır.
+Tek bir JSON objesi olan argüman bütün parametreleri taşır. Sunucunun kaydetmediği bir araç, `ad=değer`
+biçiminde olmayan bir argüman ve başka türde bir değer, hiçbir şey açılmadan adıyla geri çevrilir.
 
 Kısayollar aynı araçları şemalarındaki adlarla çağırır. `list-tasks`, bayraklarını `gorev_listele` aracına
 `status`, `all_projects`, `limit` ve `offset` olarak geçirir. `create-task`, bayraklarını
@@ -464,7 +472,8 @@ Veritabanı şu sırayla aranır, bulunan ilk dosya kullanılır: `GOREV_DB_PATH
 geçerli dizindeki ve üç düzey yukarıya kadar olan üst dizinlerdeki `.gorev/gorev.db`; `~/.gorev/gorev.db`;
 `GOREV_ROOT` verilmişse onun altındaki `gorev.db`, sonra ikilinin yanındaki ve birkaç üst dizinindeki
 `gorev.db`. Hiçbiri yoksa `GOREV_ROOT` altında, ikilinin içinde bulunduğu proje kökünde ya da geçerli
-dizinde yeni bir veritabanı kurulur.
+dizinde, veritabanı yapan komutlar (`init`, `serve`) tarafından yeni bir veritabanı kurulur. `gorev mcp`
+komutları veritabanını okur ve yapmaz: yoksa bunu söylerler ve `gorev init`'in yaptığını bildirirler.
 
 `mcp-proxy` daemon'ı kilit dosyasıyla (`~/.gorev-daemon/.lock`) bulur. Daemon yoksa
 `GOREV_MCP_CONNECTION_MODE`'un dediği gibi bir tane başlatır: `remote`, `GOREV_API_HOST` ve

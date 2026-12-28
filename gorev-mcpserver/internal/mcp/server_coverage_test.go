@@ -1,8 +1,11 @@
 package mcp
 
 import (
+	"context"
+	"encoding/json"
 	"testing"
 
+	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/gorev"
@@ -23,7 +26,7 @@ func TestServeSunucu(t *testing.T) {
 
 	isYonetici, cleanup := testinghelpers.SetupTestEnvironmentWithConfig(t, config)
 	defer cleanup()
-	mcpServer, err := YeniMCPSunucu(isYonetici)
+	mcpServer, err := YeniMCPSunucu(isYonetici, "test")
 	require.NoError(t, err)
 
 	// We can't actually test stdio serving without a real stdio connection
@@ -34,42 +37,6 @@ func TestServeSunucu(t *testing.T) {
 	// So we'll just verify it exists and is not nil
 	var serveFn = ServeSunucu
 	assert.NotNil(t, serveFn)
-}
-
-// Test for NewServer
-func TestNewServer(t *testing.T) {
-	// Create test handlers
-	config := &testinghelpers.TestDatabaseConfig{
-		UseMemoryDB:     true,
-		MigrationsPath:  constants.TestMigrationsPath,
-		CreateTemplates: false,
-		InitializeI18n:  true,
-	}
-
-	isYonetici, cleanup := testinghelpers.SetupTestEnvironmentWithConfig(t, config)
-	defer cleanup()
-
-	handlers := YeniHandlers(isYonetici)
-
-	// Test NewServer
-	mcpServer := NewServer(handlers)
-	assert.NotNil(t, mcpServer)
-
-	// Verify server properties
-	// Note: MCP server doesn't expose Name/Version as public fields
-	assert.NotNil(t, mcpServer)
-
-	// Test with nil handlers (should not panic)
-	defer func() {
-		if r := recover(); r != nil {
-			// Expected to panic with nil handlers
-			assert.NotNil(t, r)
-		}
-	}()
-
-	// This might panic, which is expected
-	nilServer := NewServer(nil)
-	assert.NotNil(t, nilServer) // This line may not be reached if it panics
 }
 
 // TestListTools pins that the list is the one the registry registers: what the
@@ -140,7 +107,7 @@ func TestYeniMCPSunucu_EdgeCases(t *testing.T) {
 				}
 			}()
 
-			mcpServer, err := YeniMCPSunucu(isYonetici)
+			mcpServer, err := YeniMCPSunucu(isYonetici, "test")
 
 			if tt.expectError {
 				assert.Error(t, err)
@@ -178,82 +145,68 @@ func TestServerToolRegistration(t *testing.T) {
 	assert.NotNil(t, mcpServer)
 }
 
-// Test concurrent server creation
-func TestConcurrentServerCreation(t *testing.T) {
-	// Create shared veri yonetici
+// toolsOf asks the server for its tools, as a client does, and gives them
+func toolsOf(t *testing.T, sunucu *server.MCPServer) []mcp.Tool {
+	t.Helper()
+	answer := sunucu.HandleMessage(context.Background(), json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	response, ok := answer.(mcp.JSONRPCResponse)
+	require.True(t, ok, "%T", answer)
+	result, ok := response.Result.(mcp.ListToolsResult)
+	require.True(t, ok, "%T", response.Result)
+	return result.Tools
+}
+
+// TestServersCreatedConcurrentlyHoldEveryTool pins that servers which are made at
+// the same time, each with handlers of its own, each list every tool the registry
+// registers
+func TestServersCreatedConcurrentlyHoldEveryTool(t *testing.T) {
 	config := &testinghelpers.TestDatabaseConfig{
 		UseMemoryDB:     true,
 		MigrationsPath:  constants.TestMigrationsPath,
 		CreateTemplates: false,
 		InitializeI18n:  true,
 	}
-
 	isYonetici, cleanup := testinghelpers.SetupTestEnvironmentWithConfig(t, config)
 	defer cleanup()
 
-	// Test concurrent server creation
-	serverCount := constants.TestIterationSmall
-	servers := make([]*server.MCPServer, serverCount)
-	// errors := make([]error, serverCount) // unused
-
-	// Create servers concurrently
-	done := make(chan bool, serverCount)
-	for i := 0; i < serverCount; i++ {
+	count := constants.TestIterationSmall
+	servers := make([]*server.MCPServer, count)
+	errs := make(chan error, count)
+	for i := range count {
 		go func(idx int) {
-			defer func() { done <- true }()
-
-			// Each goroutine creates its own handlers
-			handlers := YeniHandlers(isYonetici)
-			servers[idx] = NewServer(handlers)
+			var err error
+			servers[idx], err = YeniMCPSunucu(isYonetici, "test")
+			errs <- err
 		}(i)
 	}
-
-	// Wait for all goroutines
-	for i := 0; i < serverCount; i++ {
-		<-done
+	for range count {
+		require.NoError(t, <-errs)
 	}
 
-	// Verify all servers were created successfully
-	for i, srv := range servers {
-		assert.NotNil(t, srv, "Server %d should not be nil", i)
+	for i, sunucu := range servers {
+		assert.Len(t, toolsOf(t, sunucu), len(ListTools()), "server %d", i)
 	}
 }
 
-// Test server with different configurations
-func TestServerConfigurations(t *testing.T) {
-	// Test with in-memory database
-	config1 := &testinghelpers.TestDatabaseConfig{
-		UseMemoryDB:     true,
-		MigrationsPath:  constants.TestMigrationsPath,
-		CreateTemplates: false,
-		InitializeI18n:  true,
+// TestAServerListsEveryToolOverEitherKindOfDatabase pins that the server lists
+// every tool the registry registers over an in-memory database and over a file
+func TestAServerListsEveryToolOverEitherKindOfDatabase(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		config *testinghelpers.TestDatabaseConfig
+	}{
+		{"an in-memory database", &testinghelpers.TestDatabaseConfig{
+			UseMemoryDB: true, MigrationsPath: constants.TestMigrationsPath, InitializeI18n: true}},
+		{"a file database", &testinghelpers.TestDatabaseConfig{
+			UseTempFile: true, MigrationsPath: constants.TestMigrationsPath, InitializeI18n: true}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			isYonetici, cleanup := testinghelpers.SetupTestEnvironmentWithConfig(t, tc.config)
+			defer cleanup()
+
+			sunucu, err := YeniMCPSunucu(isYonetici, "test")
+			require.NoError(t, err)
+			assert.Len(t, toolsOf(t, sunucu), len(ListTools()))
+		})
 	}
-
-	isYonetici1, cleanup1 := testinghelpers.SetupTestEnvironmentWithConfig(t, config1)
-	defer cleanup1()
-
-	handlers1 := YeniHandlers(isYonetici1)
-	server1 := NewServer(handlers1)
-	assert.NotNil(t, server1)
-
-	// Test with file database
-	config2 := &testinghelpers.TestDatabaseConfig{
-		UseMemoryDB:     false,
-		UseTempFile:     true,
-		MigrationsPath:  constants.TestMigrationsPath,
-		CreateTemplates: false,
-		InitializeI18n:  true,
-	}
-
-	isYonetici2, cleanup2 := testinghelpers.SetupTestEnvironmentWithConfig(t, config2)
-	defer cleanup2()
-
-	handlers2 := YeniHandlers(isYonetici2)
-	server2 := NewServer(handlers2)
-	assert.NotNil(t, server2)
-
-	// Both servers should have the same configuration
-	// Note: Can't directly compare Name/Version as they're not public
-	assert.NotNil(t, server1)
-	assert.NotNil(t, server2)
 }
