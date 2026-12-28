@@ -70,10 +70,10 @@ type VeriYoneticiInterface interface {
 	AIEtkilemasimKaydet(ctx context.Context, taskID string, interactionType, data, sessionID string) error
 	GorevSonAIEtkilesiminiGuncelle(ctx context.Context, taskID string, timestamp time.Time) error
 
-	// Additional methods for NLP and auto state management
+	// A task in detail, a listing with filters, the tasks a task waits for, and the
+	// database itself
 	GorevDetay(ctx context.Context, taskID string) (*Gorev, error)
 	GorevListele(ctx context.Context, filters map[string]interface{}) ([]*Gorev, error)
-	GorevOlustur(ctx context.Context, params map[string]interface{}) (string, error)
 	GorevBagimlilikGetir(ctx context.Context, taskID string) ([]*Gorev, error)
 	GetDB() (*sql.DB, error)
 

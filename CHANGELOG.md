@@ -48,6 +48,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a task through `gorev_search`, which asks for no confirmation. The manager held state transitions and
   inactivity timers which nothing ran. The search in natural language keeps its one path: its own phrases,
   then the words of the query in the titles and the descriptions
+- `VeriYonetici.GorevOlustur`, which made a task without a template and which only the removed path of
+  the natural language search called
 
 ### Fixed
 

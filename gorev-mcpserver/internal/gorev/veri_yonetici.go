@@ -403,48 +403,6 @@ func hasEtiket(gorev *Gorev, tag string) bool {
 	return false
 }
 
-// GorevOlustur creates a new task
-func (vy *VeriYonetici) GorevOlustur(ctx context.Context, params map[string]interface{}) (string, error) {
-	gorev := &Gorev{
-		ID:        uuid.New().String(),
-		Status:    constants.TaskStatusPending,
-		CreatedAt: time.Now(),
-		UpdatedAt: time.Now(),
-	}
-
-	if v, ok := params["title"]; ok {
-		if s, ok := v.(string); ok {
-			gorev.Title = s
-		}
-	}
-	if v, ok := params["description"]; ok {
-		if s, ok := v.(string); ok {
-			gorev.Description = s
-		}
-	}
-	if v, ok := params["priority"]; ok {
-		if s, ok := v.(string); ok {
-			gorev.Priority = s
-		}
-	}
-	if v, ok := params["proje_id"]; ok {
-		if s, ok := v.(string); ok {
-			gorev.ProjeID = s
-		}
-	}
-	if v, ok := params["parent_id"]; ok {
-		if s, ok := v.(string); ok {
-			gorev.ParentID = s
-		}
-	}
-
-	if err := vy.GorevKaydet(ctx, gorev); err != nil {
-		return "", err
-	}
-
-	return gorev.ID, nil
-}
-
 // GorevDetay retrieves detailed task information
 func (vy *VeriYonetici) GorevDetay(ctx context.Context, taskID string) (*Gorev, error) {
 	return vy.GorevGetir(ctx, taskID)

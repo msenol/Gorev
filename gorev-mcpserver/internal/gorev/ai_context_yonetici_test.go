@@ -445,11 +445,6 @@ func (m *MockVeriYoneticiAI) GorevListele(ctx context.Context, filters map[strin
 	return args.Get(0).([]*Gorev), args.Error(1)
 }
 
-func (m *MockVeriYoneticiAI) GorevOlustur(ctx context.Context, params map[string]interface{}) (string, error) {
-	args := m.Called(params)
-	return args.String(0), args.Error(1)
-}
-
 func (m *MockVeriYoneticiAI) GorevBagimlilikGetir(ctx context.Context, taskID string) ([]*Gorev, error) {
 	args := m.Called(taskID)
 	return args.Get(0).([]*Gorev), args.Error(1)

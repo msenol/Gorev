@@ -411,9 +411,6 @@ func (h *Handlers) templateOrnekDegerler(lang string, template *gorev.GorevTempl
 	return strings.Join(ornekler, ", ")
 }
 
-// GorevOlustur - DEPRECATED: Template kullanımı artık zorunludur
-// GorevOlustur was removed in v0.11.1 - use TemplatedenGorevOlustur instead
-
 // GorevListele görevleri listeler
 func (h *Handlers) GorevListele(params map[string]interface{}) (*mcp.CallToolResult, error) {
 	lang := h.extractLanguage()
@@ -794,7 +791,7 @@ func (h *Handlers) GorevDetay(params map[string]interface{}) (*mcp.CallToolResul
 	baglantilar, baglantiHatasi := h.isYonetici.VeriYonetici().BaglantilariGorevlerleGetir(ctx, gorev.ID)
 	tamamlanmamislar := baglantilariSay(gorev, baglantilar)
 
-	// Auto-state management: record the view and potentially transition the state
+	// The view is recorded for the AI context, and starts a task which is pending
 	h.recordTaskView(ctx, gorev.ID)
 
 	// Markdown formatında detaylı görev bilgisi
@@ -1954,7 +1951,7 @@ func (h *Handlers) GorevSetActive(params map[string]interface{}) (*mcp.CallToolR
 		return islemHatasi(lang, "set", "active_task", err), nil
 	}
 
-	// Also record task view for auto-state management
+	// The view is recorded for the AI context, and starts a task which is pending
 	h.recordTaskView(ctx, taskID)
 
 	return mcp.NewToolResultText(i18n.TSet(lang, "active_task", taskID)), nil
@@ -4034,8 +4031,9 @@ func (h *Handlers) etkilesimKaydet(ctx context.Context, taskID, action string) {
 	}
 }
 
-// recordTaskView records that a task was viewed, for the auto-state management. It is
-// best effort: a failure is logged and must not fail the request.
+// recordTaskView records that a task was viewed, for the AI context (gorev_context): a
+// task which is pending and held back by nothing starts. It is best effort: a failure is
+// logged and must not fail the request.
 func (h *Handlers) recordTaskView(ctx context.Context, taskID string) {
 	if err := h.aiContextYonetici.RecordTaskView(ctx, taskID); err != nil {
 		slog.Warn("Failed to record the view of a task", "taskID", taskID, "error", err)
