@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -38,6 +39,11 @@ type VeriYonetici struct {
 	db           *sql.DB
 	eventEmitter EventEmitter
 	workspaceID  string // Workspace ID for event emission
+
+	// keysInClear holds the records of AI providers which hold their key in
+	// clear and could not be sealed, once that was said in the log: once is
+	// enough for a record
+	keysInClear sync.Map
 }
 
 // maxOpenConns is the size of the connection pool that every query shares
@@ -114,8 +120,9 @@ func YeniVeriYoneticiWithEmbeddedMigrationsAndEventEmitter(dbYolu string, migrat
 	})
 }
 
-// newVeriYonetici opens the database at dbYolu, configures it for concurrent access and
-// hands it to migrate. When one of these steps fails, the database is closed again.
+// newVeriYonetici opens the database at dbYolu, configures it for concurrent access,
+// migrates it and seals the keys of the AI providers which it holds in clear. When
+// the database cannot be opened, configured or migrated, it is closed again.
 func newVeriYonetici(dbYolu string, eventEmitter EventEmitter, workspaceID string, migrate func(*VeriYonetici) error) (*VeriYonetici, error) {
 	db, err := sql.Open("sqlite", dbYolu)
 	if err != nil {
@@ -144,6 +151,7 @@ func newVeriYonetici(dbYolu string, eventEmitter EventEmitter, workspaceID strin
 	if err := migrate(vy); err != nil {
 		return nil, errors.New(i18n.T("error.migrationFailed", map[string]interface{}{"Error": err}))
 	}
+	vy.sealClearAPIKeys(context.Background())
 
 	ready = true
 	return vy, nil
@@ -2361,10 +2369,48 @@ func (vy *VeriYonetici) AISAProviderGetir(ctx context.Context, projectID string)
 	return &config, nil
 }
 
-// sealClearAPIKey seals the key of a record which holds it in clear, so that the
-// database holds no key in clear once the record was read. The record keeps its
-// time of update: it was not changed by its user. A key which cannot be sealed is
-// given in clear all the same
+// sealClearAPIKeys seals the key of every record of the database which holds it
+// in clear. It runs when the database is opened: a key which an older version of
+// the server left in clear does not wait for its first read. A record which
+// cannot be read or sealed keeps its key, that is said in the log, and the
+// server goes on
+func (vy *VeriYonetici) sealClearAPIKeys(ctx context.Context) {
+	const query = "SELECT id, project_id, api_key_encrypted FROM ai_providers"
+	records, err := vy.db.QueryContext(ctx, query)
+	if err != nil {
+		log.Printf("The keys of the AI providers could not be read to seal the ones held in clear: %v", err)
+		return
+	}
+
+	// Every record is read before one is written: the read holds a connection
+	// of the pool
+	var clear []*AIProviderYap
+	for records.Next() {
+		var record AIProviderYap
+		if err := records.Scan(&record.ID, &record.ProjectID, &record.APIKey); err != nil {
+			log.Printf("A configuration of an AI provider could not be read to seal its key: %v", err)
+			continue
+		}
+		if !secret.Sealed(record.APIKey) {
+			clear = append(clear, &record)
+		}
+	}
+	_ = records.Close()
+	if err := records.Err(); err != nil {
+		log.Printf("The keys of the AI providers could not be read to seal the ones held in clear: %v", err)
+		return
+	}
+
+	for _, record := range clear {
+		vy.sealClearAPIKey(ctx, record)
+	}
+}
+
+// sealClearAPIKey seals the key of a record which holds it in clear: when the
+// database is opened (see sealClearAPIKeys), or when the record is read and was
+// written in clear since. The record keeps its time of update: it was not changed
+// by its user. A key which cannot be sealed is given in clear all the same, and
+// that is said in the log once for a record
 func (vy *VeriYonetici) sealClearAPIKey(ctx context.Context, config *AIProviderYap) {
 	sealed, err := sealAPIKey(config.APIKey)
 	if err == nil {
@@ -2374,7 +2420,9 @@ func (vy *VeriYonetici) sealClearAPIKey(ctx context.Context, config *AIProviderY
 			return
 		}
 	}
-	log.Printf("The key of the AI provider of the project %s is held in clear and could not be sealed: %v", config.ProjectID, err)
+	if _, said := vy.keysInClear.LoadOrStore(config.ID, true); !said {
+		log.Printf("The key of the AI provider of the project %s is held in clear and could not be sealed: %v", config.ProjectID, err)
+	}
 }
 
 // AISAConfigureKontrol checks if AI is configured for a project
