@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/user"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -21,8 +20,9 @@ import (
 	"github.com/msenol/gorev/internal/i18n"
 )
 
-// NormalizePath normalizes a file path by expanding home directory (~)
-// and converting relative paths to absolute paths
+// NormalizePath normalizes a file path by expanding home directory (~) and
+// converting relative paths to absolute paths. The home directory is the one of
+// the process, HOME: the daemon directory and the default database read it there
 func NormalizePath(path string) (string, error) {
 	if path == "" {
 		return "", fmt.Errorf("path cannot be empty")
@@ -30,11 +30,11 @@ func NormalizePath(path string) (string, error) {
 
 	// Expand home directory (~)
 	if strings.HasPrefix(path, "~/") {
-		usr, err := user.Current()
+		home, err := os.UserHomeDir()
 		if err != nil {
 			return "", fmt.Errorf("failed to get home directory: %w", err)
 		}
-		path = filepath.Join(usr.HomeDir, path[2:])
+		path = filepath.Join(home, path[2:])
 	}
 
 	// Convert relative paths to absolute
