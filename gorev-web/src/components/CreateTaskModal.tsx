@@ -4,6 +4,14 @@ import { useMutation } from '@tanstack/react-query';
 import { createTaskFromTemplate } from '@/api/client';
 import type { Template, Project } from '@/types';
 
+// The names a template gives its description: the templates name it in English,
+// and did in Turkish before that
+const DESCRIPTION_FIELDS = ['description', 'aciklama'];
+
+// isDescription says whether a field of a template is its description: a long
+// text, with a field of four rows where every other text field has two
+const isDescription = (fieldName: string): boolean => DESCRIPTION_FIELDS.includes(fieldName);
+
 interface CreateTaskModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -162,7 +170,7 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                             setFormData({ ...formData, [field.name]: e.target.value })
                           }
                           required={field.required}
-                          rows={field.name === 'aciklama' ? 4 : 2}
+                          rows={isDescription(field.name) ? 4 : 2}
                           data-testid={`field-${field.name}`}
                           className="input-field"
                           placeholder={field.description}

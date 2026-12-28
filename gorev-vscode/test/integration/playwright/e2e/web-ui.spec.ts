@@ -543,3 +543,19 @@ test.describe('Web UI - Language', () => {
     expect(asked[0]).toBe(`${origin}/api/v1/language`);
   });
 });
+
+test.describe('Web UI - Task form', () => {
+  // The description of a template has a field of four rows, where every other text
+  // field has two. The fields of the templates are named in English, and the form
+  // gave the four rows to the Turkish name of the description alone
+  test('gives the description of a template a field of four rows', async ({ page }) => {
+    await page.goto(BASE_URL);
+    await page.getByTestId('create-task-button').click();
+
+    const modal = page.getByTestId('create-task-modal');
+    await modal.getByTestId('template-option').filter({ hasText: 'Bug' }).first().click();
+
+    await expect(modal.getByTestId('field-description')).toHaveAttribute('rows', '4');
+    await expect(modal.getByTestId('field-title')).toHaveAttribute('rows', '2');
+  });
+});
