@@ -481,10 +481,12 @@ suite('UnifiedServerManager Test Suite', () => {
       assert.deepStrictEqual(spawn.firstCall.args.slice(0, 2), ['gorev', ['serve', '--debug']]);
     });
 
-    test('runs docker-compose in the docker mode, through a shell', async () => {
+    test('runs docker-compose with the file of gorev.dockerComposeFile in the docker mode, through a shell', async () => {
       const port = await unusedPort();
       config.values['gorev.connectionMode'] = 'docker';
-      config.values['gorev.serverPath'] = '/work/stack.yml';
+      // The path of the server is the one of the local mode: the docker mode has a setting of its own
+      config.values['gorev.serverPath'] = path.join(TestHelper.EXTENSION_ROOT, 'package.json');
+      config.values['gorev.dockerComposeFile'] = '/work/stack.yml';
       createManager(port);
       mockAxios.onGet('/health').reply(200, HEALTHY);
 
@@ -497,6 +499,22 @@ suite('UnifiedServerManager Test Suite', () => {
         ['-f', '/work/stack.yml', 'up', '-d'],
       ]);
       assert.strictEqual(spawn.firstCall.args[2].shell, true);
+    });
+
+    test('runs docker-compose with the file of the directory when the setting names none', async () => {
+      const port = await unusedPort();
+      config.values['gorev.connectionMode'] = 'docker';
+      createManager(port);
+      mockAxios.onGet('/health').reply(200, HEALTHY);
+
+      const ready = manager.initialize();
+      await serverTakesThePort(port);
+      await ready;
+
+      assert.deepStrictEqual(spawn.firstCall.args.slice(0, 2), [
+        'docker-compose',
+        ['-f', './docker-compose.yml', 'up', '-d'],
+      ]);
     });
 
     test('warns instead of starting in the remote mode, and waits for the server', async () => {

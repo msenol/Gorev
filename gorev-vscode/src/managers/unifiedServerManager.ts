@@ -43,6 +43,7 @@ export class UnifiedServerManager extends EventEmitter {
   private readonly PORT_CHECK_RETRY_INTERVAL = 1000; // 1 second
   private readonly connectionMode: string;
   private readonly localServerPath: string | undefined;
+  private readonly composeFilePath: string;
 
   constructor(
     private readonly apiHost = 'localhost',
@@ -54,6 +55,7 @@ export class UnifiedServerManager extends EventEmitter {
     const config = vscode.workspace.getConfiguration();
     this.connectionMode = config.get<string>('gorev.connectionMode', 'auto');
     this.localServerPath = config.get<string>('gorev.serverPath', '');
+    this.composeFilePath = config.get<string>('gorev.dockerComposeFile', './docker-compose.yml');
 
     Logger.info(`[UnifiedServerManager] Connection mode: ${this.connectionMode}`);
     if (this.connectionMode === 'local') {
@@ -461,10 +463,9 @@ export class UnifiedServerManager extends EventEmitter {
           }
           useShell = false;
         } else if (this.connectionMode === 'docker') {
-          // Docker mode: use docker-compose
+          // Docker mode: use docker-compose with the file of its own setting
           command = 'docker-compose';
-          const composeFile = this.localServerPath || './docker-compose.yml';
-          args = ['-f', composeFile, 'up', '-d'];
+          args = ['-f', this.composeFilePath, 'up', '-d'];
           useShell = true;
           Logger.info(`[UnifiedServerManager] Using Docker: ${command} ${args.join(' ')}`);
         } else {
