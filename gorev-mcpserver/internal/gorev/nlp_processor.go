@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/msenol/gorev/internal/constants"
@@ -149,25 +148,24 @@ var actionOfPhrase = map[string]string{
 // names as words of their own, the one which the query names first names the
 // action. A query which names none asks for the list
 func (nlp *NLPProcessor) parseAction(query string) string {
-	if phrase, named := firstPhraseNamed(query, actionOfPhrase, wordPlace); named {
+	if phrase := firstPhraseNamed(query, actionOfPhrase, wordPlace); phrase != "" {
 		return actionOfPhrase[phrase]
 	}
 	return "list"
 }
 
-// firstPhraseNamed gives the key of a table which the query names first: of its
-// keys which the query holds, the one at the earliest place; two at one place,
-// the lesser name, so that a query is read the same way at every run. place
-// gives where a query holds a phrase, -1 when it does not. The second value
-// says whether the query names one
-func firstPhraseNamed[V any](query string, table map[string]V, place func(query, phrase string) int) (string, bool) {
+// firstPhraseNamed gives the key of a table which the query names first, and ""
+// when it names none: of its keys which the query holds, the one at the earliest
+// place; two at one place, the lesser name, so that a query is read the same way
+// at every run. place gives where a query holds a phrase, -1 when it does not
+func firstPhraseNamed[V any](query string, table map[string]V, place func(query, phrase string) int) string {
 	named, at := "", len(query)
 	for phrase := range table {
 		if first := place(query, phrase); first >= 0 && (first < at || (first == at && phrase < named)) {
 			named, at = phrase, first
 		}
 	}
-	return named, named != ""
+	return named
 }
 
 // wordPlace gives the place where a query names a phrase as words of its own,
@@ -182,7 +180,7 @@ func wordPlace(query, phrase string) int {
 		}
 		first += at
 		before, _ := utf8.DecodeLastRuneInString(query[:first])
-		if !isWordRune(before) && endsAWord(query[first+len(phrase):]) {
+		if isNotPartOfATerm(before) && endsAWord(query[first+len(phrase):]) {
 			return first
 		}
 		at = first
@@ -191,20 +189,15 @@ func wordPlace(query, phrase string) int {
 }
 
 // endsAWord says whether a phrase ends where rest begins: at the end of the
-// query, or before a rune which does not continue its word. A letter, a digit
-// and the colon of a key:value form continue it
+// query, or before a rune which is not part of a word. The colon of a key:value
+// form continues it
 func endsAWord(rest string) bool {
 	r, _ := utf8.DecodeRuneInString(rest)
 	if r == ':' {
 		next, _ := utf8.DecodeRuneInString(rest[len(":"):])
-		return !isWordRune(next)
+		return isNotPartOfATerm(next)
 	}
-	return !isWordRune(r)
-}
-
-// isWordRune says whether a rune continues a word
-func isWordRune(r rune) bool {
-	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_'
+	return isNotPartOfATerm(r)
 }
 
 // parseTimeExpressions extracts time-related information
@@ -270,10 +263,9 @@ func (nlp *NLPProcessor) parseTimeExpressions(query string) *TimeRange {
 		allPatterns[k] = v
 	}
 
-	for pattern, timeFunc := range allPatterns {
-		if strings.Contains(query, pattern) {
-			return timeFunc()
-		}
+	// Of the time words the query holds, the one it names first names the time
+	if phrase := firstPhraseNamed(query, allPatterns, strings.Index); phrase != "" {
+		return allPatterns[phrase]()
 	}
 
 	// Parse specific dates (YYYY-MM-DD format)

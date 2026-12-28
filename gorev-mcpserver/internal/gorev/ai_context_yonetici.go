@@ -557,10 +557,17 @@ func (acy *AIContextYonetici) NLPQuery(ctx context.Context, query string) ([]*Go
 			return acy.tasksWhich(ctx, func(task *Gorev) bool { return task.Priority == constants.PriorityHigh })
 		},
 		"tamamlanmamış": func() ([]*Gorev, error) {
-			// The tasks which are not completed: pending or in progress
-			return acy.tasksWhich(ctx, func(task *Gorev) bool {
-				return task.Status == constants.TaskStatusPending || task.Status == constants.TaskStatusInProgress
-			})
+			// The tasks which are not completed, pending or in progress: each
+			// status is read from the database, and no completed task is
+			pending, err := acy.veriYonetici.GorevleriGetir(ctx, constants.TaskStatusPending, "", "")
+			if err != nil {
+				return nil, err
+			}
+			running, err := acy.veriYonetici.GorevleriGetir(ctx, constants.TaskStatusInProgress, "", "")
+			if err != nil {
+				return nil, err
+			}
+			return append(pending, running...), nil
 		},
 		"devam eden": func() ([]*Gorev, error) {
 			// In progress tasks
@@ -597,7 +604,7 @@ func (acy *AIContextYonetici) NLPQuery(ctx context.Context, query string) ([]*Go
 
 	// Of the phrases the query holds, the one it names first answers
 	// A phrase holds inside a longer word, as "yüksek öncelik" does in "yüksek öncelikli"
-	if phrase, named := firstPhraseNamed(normalizedQuery, patterns, strings.Index); named {
+	if phrase := firstPhraseNamed(normalizedQuery, patterns, strings.Index); phrase != "" {
 		return patterns[phrase]()
 	}
 
@@ -607,21 +614,14 @@ func (acy *AIContextYonetici) NLPQuery(ctx context.Context, query string) ([]*Go
 		parts := strings.Split(normalizedQuery, ":")
 		if len(parts) > 1 {
 			tagName := strings.TrimSpace(parts[1])
-			// Filter by tag - we need to filter the results manually
-			allTasks, err := acy.veriYonetici.GorevleriGetir(ctx, "", "", "")
-			if err != nil {
-				return nil, err
-			}
-			var taggedTasks []*Gorev
-			for _, task := range allTasks {
+			return acy.tasksWhich(ctx, func(task *Gorev) bool {
 				for _, tag := range task.Tags {
 					if strings.EqualFold(tag.Name, tagName) {
-						taggedTasks = append(taggedTasks, task)
-						break
+						return true
 					}
 				}
-			}
-			return taggedTasks, nil
+				return false
+			})
 		}
 	}
 
@@ -632,39 +632,24 @@ func (acy *AIContextYonetici) NLPQuery(ctx context.Context, query string) ([]*Go
 		return []*Gorev{}, nil
 	}
 
-	// Default: search in task titles and descriptions
-	allTasks, err := acy.veriYonetici.GorevleriGetir(ctx, "", "", "")
-	if err != nil {
-		return nil, err
-	}
-
-	var matchedTasks []*Gorev
-	searchTerms := strings.Fields(normalizedQuery)
-
-	for _, task := range allTasks {
+	// Default: the tasks whose title or description holds each word of the query
+	words := strings.Fields(normalizedQuery)
+	return acy.tasksWhich(ctx, func(task *Gorev) bool {
 		taskText := strings.ToLower(task.Title + " " + task.Description)
-		matched := true
-
-		// Check if all search terms are present
-		for _, term := range searchTerms {
+		for _, term := range words {
 			if !strings.Contains(taskText, term) {
-				matched = false
-				break
+				return false
 			}
 		}
-
-		if matched {
-			matchedTasks = append(matchedTasks, task)
-		}
-	}
-
-	return matchedTasks, nil
+		return true
+	})
 }
 
 // Helper functions for NLP queries
 
-// tasksWhich gives the tasks which keep holds: the listing of the data layer
-// takes one status and no priority
+// tasksWhich gives the tasks which keep holds: every task is read, and the ones
+// which keep holds are given. The listing of the data layer filters by a status
+// alone, and a tag is not a word of a listing
 func (acy *AIContextYonetici) tasksWhich(ctx context.Context, keep func(*Gorev) bool) ([]*Gorev, error) {
 	allTasks, err := acy.veriYonetici.GorevleriGetir(ctx, "", "", "")
 	if err != nil {

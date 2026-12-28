@@ -82,7 +82,8 @@ internal/gorev/
 ### 🔧 Processing Pipeline
 
 1. **📝 Normalization**: lowercase and trim the query
-2. **⏰ Time Expressions**: `parseTimeExpressions` reads relative words and `YYYY-MM-DD` dates and sets `TimeRange`
+2. **⏰ Time Expressions**: `parseTimeExpressions` reads relative words and `YYYY-MM-DD` dates, of two words in one
+   query the one which the query names first, and sets `TimeRange`
 3. **🎯 Action**: `parseAction` looks for the phrases of `actionOfPhrase` in the query, as words of their own: the
    one which the query names first names the action, and a query which names none asks for `list`; sets `Action`
 4. **🔍 Filters and Text**: `searchFilters` reads `key:value` forms and phrases; sets `Filters` and the remaining

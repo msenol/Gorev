@@ -175,6 +175,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   list apart held it, wherever it stood in the query: `revize et`, `iptal et`, `look for` and `how is` name one
   now. A word inside a longer one named an action, as `ekle` did in `bekleyen`, and so did the key of a
   `key:value` form: neither does now
+- Of two time words in one query for the advanced search, the time was chosen in the order of a map, which
+  changes at every run: the one which the query names first names the time
 
 ### Tests
 

@@ -103,17 +103,9 @@ func TestFirstPhraseNamed(t *testing.T) {
 	table := map[string]int{"ab": 1, "abc": 2, "z": 3}
 
 	for run := 0; run < 200; run++ {
-		named, ok := firstPhraseNamed("z abc", table, strings.Index)
-		require.True(t, ok)
-		require.Equal(t, "z", named, "the phrase at the earliest place")
-
-		named, ok = firstPhraseNamed("abc, z", table, strings.Index)
-		require.True(t, ok)
-		require.Equal(t, "ab", named, "two at one place: the lesser name")
-
-		named, ok = firstPhraseNamed("nothing here", table, strings.Index)
-		require.False(t, ok)
-		require.Empty(t, named)
+		require.Equal(t, "z", firstPhraseNamed("z abc", table, strings.Index), "the phrase at the earliest place")
+		require.Equal(t, "ab", firstPhraseNamed("abc, z", table, strings.Index), "two at one place: the lesser name")
+		require.Empty(t, firstPhraseNamed("nothing here", table, strings.Index), "the query names none")
 	}
 }
 
@@ -143,6 +135,28 @@ func TestTheActionOfAQueryIsNamedByAWordOfItsOwn(t *testing.T) {
 			intent, err := nlp.ProcessQuery(tt.query)
 			require.NoError(t, err)
 			require.Equal(t, tt.action, intent.Action)
+		})
+	}
+}
+
+// TestTheTimeOfAQueryIsTheOneItNamesFirst pins that a query is read the same
+// way at every run where it names two times: of the time words it holds, the one
+// which it names first names the time. They were tried in the order of a map
+func TestTheTimeOfAQueryIsTheOneItNamesFirst(t *testing.T) {
+	nlp := NewNLPProcessor()
+
+	for _, tt := range []struct{ query, relative string }{
+		{"tasks due tomorrow and today", "tomorrow"},
+		{"today and tomorrow", "today"},
+		{"bugün ve gelecek hafta", "today"},
+		{"bu haftaki ve yarınki görevler", "this_week"},
+	} {
+		t.Run(tt.query, func(t *testing.T) {
+			for run := 0; run < 200; run++ {
+				intent, err := nlp.ProcessQuery(tt.query)
+				require.NoError(t, err)
+				require.Equal(t, tt.relative, intent.TimeRange.Relative, "at every run")
+			}
 		})
 	}
 }
