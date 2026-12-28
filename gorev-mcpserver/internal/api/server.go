@@ -558,13 +558,19 @@ func (s *APIServer) createTaskFromTemplate(c *fiber.Ctx) error {
 // workspace is answered with the mistake of the request, in the language of the
 // request, in place of a manager which is not there
 func (s *APIServer) workspaceOf(c *fiber.Ctx) (*gorev.IsYonetici, error) {
-	if iy, ok := c.Locals("is_yonetici").(*gorev.IsYonetici); ok {
+	if iy, ok := middleware.GetIsYonetici(c).(*gorev.IsYonetici); ok {
 		return iy, nil
 	}
-	if s.isYonetici != nil {
-		return s.isYonetici, nil
+	if s.onADaemon() {
+		return nil, s.noWorkspace(c)
 	}
-	return nil, s.noWorkspace(c)
+	return s.isYonetici, nil
+}
+
+// onADaemon says whether the server runs as a daemon: it was started in no directory
+// of a workspace, so it has no workspace of its own
+func (s *APIServer) onADaemon() bool {
+	return s.isYonetici == nil
 }
 
 // noWorkspace is the answer to a request which names no registered workspace, on a
