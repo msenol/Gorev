@@ -153,7 +153,6 @@ func TestTheNpmPageNamesTheDefaultsOfTheServer(t *testing.T) {
 	page := string(repositoryFile(t, npmPage))
 
 	rows := []struct{ variable, shown string }{
-		{i18n.LanguageEnv, i18n.DefaultLanguage},
 		{"GOREV_API_PORT", constants.DefaultAPIPort},
 		{daemon.EnvAPIHost, daemon.APIHost()},
 	}
@@ -164,6 +163,24 @@ func TestTheNpmPageNamesTheDefaultsOfTheServer(t *testing.T) {
 			require.Equal(t, row.shown, shown[1])
 		})
 	}
+}
+
+// TestTheNpmPackageLeavesTheLanguageToTheBinary pins that the npm package names
+// the rule of the binary for the language, GOREV_LANG, else the prefix of LANG,
+// else Turkish, and that its wrapper sets none. The wrapper made the language
+// Turkish when GOREV_LANG named none, whatever LANG said, and the page gave that
+// as the default: a user got Turkish from the package and English from the binary
+func TestTheNpmPackageLeavesTheLanguageToTheBinary(t *testing.T) {
+	page := string(repositoryFile(t, npmPage))
+	row := regexp.MustCompile(fmt.Sprintf(npmVariableRow, i18n.LanguageEnv)).FindStringSubmatch(page)
+	require.NotNil(t, row, "%s has no row which names %s", npmPage, i18n.LanguageEnv)
+	require.Contains(t, row[1], "LANG", "the row says where the language comes from when GOREV_LANG names none")
+	require.Contains(t, row[1], i18n.DefaultLanguage)
+
+	// The wrapper sets no language for the binary, and its help names the same rule
+	wrapper := string(repositoryFile(t, "gorev-npm/index.js"))
+	require.NotContains(t, wrapper, i18n.LanguageEnv+":")
+	require.Contains(t, wrapper, "prefix of LANG")
 }
 
 // contributedCommand is a command of the extension as its manifest defines it
