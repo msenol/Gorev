@@ -103,8 +103,10 @@ func TestDaemonCommandsAnswerInTheLanguage(t *testing.T) {
 				assert.True(t, strings.HasPrefix(err.Error(), i18n.T("error.daemonNotRunning")+":"), err.Error())
 			})
 
+			// The daemon is asked to end with a signal here; on Windows, which sends
+			// none, it is killed at once (TestStopDaemonEndsTheProcessAtOnce)
 			if runtime.GOOS == "windows" {
-				t.Skip("the daemon is stopped with a signal, which Windows does not give")
+				t.Skip("a daemon which ends on its signal, or ignores it, needs a signal")
 			}
 
 			// The lock was written a moment ago, and nothing answers at the port it
@@ -239,7 +241,7 @@ func TestADaemonDoesNotStartWhereTheLockIsHeld(t *testing.T) {
 // ended with the signal the daemon-stop command sends
 func TestADaemonWhichEndsLeavesALockWhichIsNotItsOwn(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("the daemon is stopped with a signal, which Windows does not give")
+		t.Skip("a daemon which ends on its signal needs a signal")
 	}
 	testinghelpers.UseTempHome(t)
 	port := testinghelpers.FreePort(t)
@@ -253,7 +255,9 @@ func TestADaemonWhichEndsLeavesALockWhichIsNotItsOwn(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(daemon.GetLockFilePath(), other, 0644))
 
-	require.NoError(t, syscall.Kill(os.Getpid(), syscall.SIGTERM))
+	this, err := os.FindProcess(os.Getpid())
+	require.NoError(t, err)
+	require.NoError(t, askToEnd(this))
 	require.NoError(t, <-ended)
 
 	assert.Equal(t, other, lockFileBytes(t), "the lock file of another daemon is left as it is")
@@ -452,8 +456,10 @@ func startChild(t *testing.T, ignoresTerm bool) *exec.Cmd {
 // signalled whatever process the lock file named, and killed it after the wait: the
 // PID of a daemon which crashed, given since to another process
 func TestStopDaemonSignalsOnlyTheDaemonOfTheLock(t *testing.T) {
+	// The daemon which ends here is `sleep`, sent a signal: Windows has neither,
+	// and TestStopDaemonEndsTheProcessAtOnce keeps the rule there
 	if runtime.GOOS == "windows" {
-		t.Skip("the daemon is stopped with a signal, which Windows does not give")
+		t.Skip("a daemon which ends on its signal needs a signal")
 	}
 	// The lock file of the daemon lives under the home directory: not under the real one
 	testinghelpers.UseTempHome(t)

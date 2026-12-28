@@ -370,6 +370,8 @@ gorev mcp-proxy [--debug]
   tüm çalışma alanları için tek veritabanı tutar, `--db-path` ile verilen ya da `/data/gorev.db`
   dosyasında. `GOREV_MODE` ve `GOREV_DB_PATH` ortam değişkenleri de aynısını söyler.
 - `daemon`, `serve` komutunun `--api-port` bayrağının yerine `--port` alır.
+- `daemon-stop` daemon'dan bitmesini ister ve 30 saniye bekler, sonra öldürür. Windows süreçlere sinyal
+  göndermez; orada daemon hemen öldürülür.
 
 ### Veritabanı ve Şablonlar
 

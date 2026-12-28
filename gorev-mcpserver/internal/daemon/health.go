@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"syscall"
 	"time"
 
 	"github.com/msenol/gorev/internal/i18n"
@@ -44,7 +43,7 @@ type health struct {
 func askHealth(client *http.Client, daemonURL string) health {
 	response, err := client.Get(daemonURL + "/api/health")
 	if err != nil {
-		return health{Refused: errors.Is(err, syscall.ECONNREFUSED)}
+		return health{Refused: connectionRefused(err)}
 	}
 	defer func() {
 		_ = response.Body.Close()

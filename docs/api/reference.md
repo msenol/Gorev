@@ -358,6 +358,8 @@ gorev mcp-proxy [--debug]
   database for every workspace, at `--db-path` or `/data/gorev.db`. The environment variables
   `GOREV_MODE` and `GOREV_DB_PATH` say the same.
 - `daemon` takes the same `--port` as `serve` does with `--api-port`.
+- `daemon-stop` asks the daemon to end and waits up to 30 seconds before killing it. Windows sends no signal to
+  a process: there the daemon is killed at once.
 
 ### Database and Templates
 

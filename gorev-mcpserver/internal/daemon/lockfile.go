@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"syscall"
 	"time"
 
 	"github.com/msenol/gorev/internal/atomicfile"
@@ -292,24 +291,6 @@ func ReadLockFile() (*LockFile, error) {
 	}
 
 	return &lock, nil
-}
-
-// IsProcessRunning checks if a process with given PID is running
-func IsProcessRunning(pid int) bool {
-	// Try to send signal 0 (no-op signal) to check if process exists
-	process, err := os.FindProcess(pid)
-	if err != nil {
-		return false
-	}
-
-	// On Unix systems, FindProcess always succeeds, so we need to send a signal
-	err = process.Signal(syscall.Signal(0))
-	if err == nil {
-		return true
-	}
-
-	// Process doesn't exist or we don't have permission
-	return false
 }
 
 // ReleaseLockFile removes the daemon lock file when it names the process which

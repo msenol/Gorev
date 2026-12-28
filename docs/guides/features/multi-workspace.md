@@ -204,7 +204,8 @@ When no daemon runs it prints:
 ```
 
 `gorev daemon-stop` reads the PID from the lock file, sends SIGTERM and waits for the process to end (killing it
-after 30 seconds). A lock file left by a daemon which is gone is removed by `gorev daemon-status`.
+after 30 seconds); on Windows, which sends no signal, it kills the process at once. A lock file left by a daemon
+which is gone is removed by `gorev daemon-status`.
 
 The registered workspace list lives in the daemon's memory only: after the daemon stops and starts again,
 `GET /api/v1/workspaces` returns `{"success":true,"total":0,"workspaces":[]}` until clients register again. Each

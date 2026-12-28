@@ -92,7 +92,8 @@ sebebini yazarak reddedilir. `daemon-stop`, kilidin sürecine `SIGTERM` gönderm
 olduğunu bilir (`LockFile.ProcessToSignal`): daemon `/api/health` ucunda kilidin PID'sini adlandırarak ya da
 daha eski bir sürüm olarak, hiçbir süreci adlandırmadan yanıt verir, ya da kilit 10 saniyeden kısa süre önce
 yazılmıştır. Başka türlü hiçbir sürece sinyal göndermez ve nedenini söyler; çöken bir daemon'un PID'si başka bir
-sürece verilmiş olabilir. Sinyalden sonra 30 saniye bekler ve kapanmayan süreci öldürür.
+sürece verilmiş olabilir. Sinyalden sonra 30 saniye bekler ve kapanmayan süreci öldürür. Windows'ta süreçlere
+sinyal gönderilmez: daemon orada hemen öldürülür ve kilit dosyası kalır; bir sonraki bakış onu eski bulur.
 
 Çalışma alanları bellekte tutulur: `POST /api/v1/workspaces/register` isteği `WorkspaceManager` üzerinden bir
 `WorkspaceContext` oluşturur. Yerel kipte veritabanı `<path>/.gorev/gorev.db` dosyasıdır; çalışma alanı ID'si

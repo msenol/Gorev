@@ -382,10 +382,11 @@ sequenceDiagram
 ```
 
 `gorev daemon-stop` reads the lock, checks that its PID is the daemon (`ProcessToSignal`), sends SIGTERM and polls
-`IsProcessRunning` every second for up to 30 seconds before sending SIGKILL. The daemon broadcasts no shutdown
-warning over WebSocket and does not stop the WebSocket hub or the client tracker; the connections end with the
-process. The 30-second value is the context given to `Shutdown`: when it expires, Fiber stops waiting and
-`CloseAll` still closes each workspace.
+`IsProcessRunning` every second for up to 30 seconds before sending SIGKILL. On Windows, which sends no signal,
+the process is killed at once and the poll finds it gone. The daemon broadcasts no shutdown warning over
+WebSocket and does not stop the WebSocket hub or the client tracker; the connections end with the process. The
+30-second value is the context given to `Shutdown`: when it expires, Fiber stops waiting and `CloseAll` still
+closes each workspace.
 
 ---
 
