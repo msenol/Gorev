@@ -2353,7 +2353,7 @@ func (vy *VeriYonetici) sealClearAPIKeys(ctx context.Context) {
 			clear = append(clear, &record)
 		}
 	}
-	_ = records.Close()
+	releaseCursor(records)
 	if err := records.Err(); err != nil {
 		log.Printf("The keys of the AI providers could not be read to seal the ones held in clear: %v", err)
 		return
