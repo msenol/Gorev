@@ -110,6 +110,7 @@ gorev-mcpserver/
 │   ├── gorev/
 │   │   ├── *_test.go                    # Core business logic and data layer tests
 │   │   ├── ai_context_nlp_test.go       # AI context NLP query tests
+│   │   ├── ai_context_query_rules_test.go # A phrase of a query is answered as it asks
 │   │   ├── ai_context_search_test.go    # A search in natural language changes no task
 │   │   ├── ai_context_yonetici_error_test.go     # AI context error scenarios
 │   │   ├── ai_context_yonetici_missing_test.go   # AI context fallback branches
@@ -175,7 +176,7 @@ gorev-mcpserver/
 
 ## 🆕 New Test Files Analysis
 
-### 1. **ai_context_nlp_test.go** - NLP Query Through the AI Context
+### 1. **ai_context_nlp_test.go**, **ai_context_query_rules_test.go** - NLP Query Through the AI Context
 
 **Purpose**: Test `AIContextYonetici.NLPQuery` over a mock data manager (`NewMockVeriYonetici`)
 
@@ -210,6 +211,9 @@ func TestAIContextYonetici_NLPQueryComprehensive(t *testing.T) {
 - Status, priority and blocked-task queries (`tamamlanmamış`, `devam eden`, `blokaj`)
 - Tag, project and free-text queries, case-insensitive text search and empty queries
 - Database errors and edge-case queries (long, special characters, Unicode)
+- That a phrase is answered as it asks, at every run (`TestAPhraseOfAQueryIsAnsweredAsItAsks`):
+  `yüksek öncelik` gives the tasks of high priority, `tamamlanmamış` the tasks which are not completed, of two
+  phrases in one query the one which the query names first answers, and `blokaj` gives the error of the data layer
 
 ### 2. **ai_context_yonetici_error_test.go** - AI Context Error Scenarios
 
@@ -406,6 +410,9 @@ func TestNLPProcessor_ProcessQuery(t *testing.T) {
 **Coverage Areas**:
 
 - Turkish and English queries which name an action, and one which names none
+- The action of a query is the one it names first, be the phrase one word or several, and a phrase names it
+  only as a word of its own (`TestTheActionOfAQueryIsTheOneItNamesFirst`, `TestTheActionOfAQueryIsNamedByAWordOfItsOwn`,
+  `TestFirstPhraseNamed`, `TestWordPlace`)
 - Time expressions, search filters and filters carried by the intent
 - Concurrent access and the benchmarks `BenchmarkNLPProcessor_ProcessQuery` and
   `BenchmarkNLPProcessor_ParseTimeExpressions`

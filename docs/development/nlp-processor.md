@@ -83,8 +83,8 @@ internal/gorev/
 
 1. **📝 Normalization**: lowercase and trim the query
 2. **⏰ Time Expressions**: `parseTimeExpressions` reads relative words and `YYYY-MM-DD` dates and sets `TimeRange`
-3. **🎯 Action**: `parseAction` tries multi-word patterns first, then single-word patterns, and falls back to
-   `list`; sets `Action`
+3. **🎯 Action**: `parseAction` looks for the phrases of `actionOfPhrase` in the query, as words of their own: the
+   one which the query names first names the action, and a query which names none asks for `list`; sets `Action`
 4. **🔍 Filters and Text**: `searchFilters` reads `key:value` forms and phrases; sets `Filters` and the remaining
    `Text`
 5. **🔄 Log and Return**: logs the query and the action and returns the intent; the error is always `nil`
@@ -190,13 +190,25 @@ h.aramaKaydet(ctx, query, nil, len(tasks), time.Since(started))
 ```
 
 `AIContextYonetici.NLPQuery` matches the phrases of its own: those of the AI context (`bugün`, `son oluşturduğum`,
-`son oluşturulan`), those of a listing (`tamamlanmamış`, `devam eden`, `tamamlanan`, `acil`, `gecikmiş`, `blokaj`)
-and a tag named with `etiket:` or `tag:`. A query which names none of them is answered by the tasks whose title or
-description holds each of its words; one which names a project, with `proje:` or `project:`, by none.
+`son oluşturulan`) and those of a listing (`yüksek öncelik`, `tamamlanmamış`, `devam eden`, `tamamlanan`,
+`acil`, `gecikmiş`, `blokaj`); each is answered as it asks, `yüksek öncelik` by the tasks of high priority. Where a
+query holds two of them, the one which the query names first answers. A query which names none of them and a tag,
+with `etiket:` or `tag:`, is answered by the tasks which hold it; one which names a project, with `proje:` or
+`project:`, by none; every other one by the tasks whose title or description holds each of its words.
+
+The phrase which a query names first is read by one rule for this table and for the phrases which name an action
+of the advanced search (`firstPhraseNamed` in `nlp_processor.go`): of the phrases which the query holds, the one at
+the earliest place, two at one place the lesser name, so that a query is read the same way at every run. A phrase
+of the AI context holds inside a longer word, as `yüksek öncelik` does in `yüksek öncelikli`. A phrase which names
+an action has to be a word or words of its own (`wordPlace`): `bekleyen` names no action through `ekle`, and the
+key of a `key:value` form names none, as `durum` does not in `durum:beklemede`.
 
 A query in natural language only reads. `TestASearchInNaturalLanguageChangesNoTask`, in
 `internal/gorev/ai_context_search_test.go`, pins that a query which reads as an action, as `remove the last task`
-does, makes, changes and removes no task.
+does, makes, changes and removes no task. `TestAPhraseOfAQueryIsAnsweredAsItAsks`, in
+`internal/gorev/ai_context_query_rules_test.go`, pins that `yüksek öncelik` gives the tasks of high priority, that
+`tamamlanmamış` gives the tasks which are not completed, that of two phrases the one named first answers and that
+`blokaj` gives the error of the data layer.
 
 ### 🔍 SearchEngine Integration
 
@@ -253,10 +265,11 @@ every call and writes no shared state, so one instance can serve concurrent call
 
 ### 📋 Test Coverage Overview
 
-The tests in `internal/gorev/nlp_processor_test.go` cover `ProcessQuery`, `parseTimeExpressions`, `searchFilters`,
-the filters an intent carries and concurrent access; two benchmarks sit in the same file.
-`internal/gorev/ai_context_nlp_test.go` covers `AIContextYonetici.NLPQuery`, and
-`internal/gorev/ai_context_search_test.go` that such a query changes no task.
+The tests in `internal/gorev/nlp_processor_test.go` cover `ProcessQuery`, the phrase of a query which names its
+action as a word of its own, `firstPhraseNamed`, `wordPlace`, `parseTimeExpressions`, `searchFilters`, the filters
+an intent carries and concurrent access; two benchmarks sit in the same file. `internal/gorev/ai_context_nlp_test.go`
+covers `AIContextYonetici.NLPQuery`, `internal/gorev/ai_context_query_rules_test.go` that a phrase of it is answered
+as it asks, and `internal/gorev/ai_context_search_test.go` that such a query changes no task.
 `internal/gorev/search_engine_fts_test.go` covers the FTS5 search and the filters the processor reads from a query.
 
 The repository reports the coverage of the whole server: 70.7% of its statements (`make test-coverage`, goal 80%+).
@@ -266,11 +279,12 @@ No separate figure for the NLP processor is reported.
 
 ```text
 internal/gorev/
-├── nlp_processor.go          // implementation
-├── nlp_processor_test.go     // tests and the two benchmarks
-├── ai_context_nlp_test.go    // AIContextYonetici.NLPQuery tests
-├── ai_context_search_test.go // a search in natural language changes no task
-└── search_engine_fts_test.go // FTS5 search and query filter tests
+├── nlp_processor.go            // implementation
+├── nlp_processor_test.go       // tests and the two benchmarks
+├── ai_context_nlp_test.go      // AIContextYonetici.NLPQuery tests
+├── ai_context_query_rules_test.go // a phrase of a query is answered as it asks
+├── ai_context_search_test.go   // a search in natural language changes no task
+└── search_engine_fts_test.go   // FTS5 search and query filter tests
 ```
 
 ### 🧪 Example Test Cases
@@ -372,6 +386,8 @@ var searchFilterExpression = regexp.MustCompile(
 `searchFilterPhrases` lists the phrases that name one status or one priority. `searchFilterSpecs` in
 `search_engine.go` is the one place where the filters `gorev_search` applies, the values they take and how a task
 matches them are defined; `searchFilters` checks a status or a priority value against it before accepting it.
+`actionOfPhrase` gives the action each phrase asks for, and `firstPhraseNamed` is the one rule which reads a table
+of phrases.
 
 #### 3. **Thread Safety**
 
@@ -413,7 +429,8 @@ one instance.
 #### 1. **Language Detection Issues**
 
 There is no language detection step. `parseTimeExpressions` checks Turkish and English words in one map, and
-`parseAction` checks both word lists. Write a phrase the lists contain (`oluştur` or `create`, `bugün` or `today`);
+`parseAction` reads the phrases of both languages from one table. Write a phrase they contain (`oluştur` or
+`create`, `bugün` or `today`);
 a query mixing words of both languages matches the patterns it actually contains.
 
 #### 2. **Time Expression Parsing Failures**

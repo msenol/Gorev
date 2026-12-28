@@ -46,8 +46,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   manager it existed for. The path read a query as an action and carried it out, create, update, complete or
   delete, and looked at nothing of the text of a search: a query for `remove the last task` would have removed
   a task through `gorev_search`, which asks for no confirmation. The manager held state transitions and
-  inactivity timers which nothing ran. The search in natural language is answered as it was: by its own
-  phrases, then by the words of the query in the titles and the descriptions
+  inactivity timers which nothing ran. The search in natural language keeps its one path: its own phrases,
+  then the words of the query in the titles and the descriptions
 
 ### Fixed
 
@@ -165,6 +165,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `./docker-compose.yml`
 - The form of a task in the Web UI gives the description of a template its four rows. It knew the field by its
   Turkish name, `aciklama`, and the fields of the templates are named in English
+- A query in natural language is answered as its phrase asks, and the same way at every run. `yüksek öncelik`
+  gave the pending tasks, of any priority: it gives the tasks of high priority. `tamamlanmamış` gave the pending
+  tasks alone: it gives the tasks which are not completed, pending or in progress. `blokaj` gave no task and no
+  error when the data layer failed: it gives the error. Where a query held two of its phrases, the one answered
+  was chosen in the order of a map, which changes at every run: the one which the query names first answers
+- The action a query names is read from one table, by the phrase the query names first, as a word of its own.
+  The single words were tried in the order of a map, and a phrase of several words named an action only when a
+  list apart held it, wherever it stood in the query: `revize et`, `iptal et`, `look for` and `how is` name one
+  now. A word inside a longer one named an action, as `ekle` did in `bekleyen`, and so did the key of a
+  `key:value` form: neither does now
 
 ### Tests
 
@@ -216,6 +226,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   was asked before
 - A test pins that a query in natural language changes no task: six queries which read as an action make,
   change and remove none
+- Tests pin that a phrase of a query in natural language is answered as it asks, at every run, and that the
+  action of a query is the one it names first, as a word of its own
 
 ## [v0.18.1] - 2026-12-25
 

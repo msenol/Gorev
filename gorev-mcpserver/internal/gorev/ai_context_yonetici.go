@@ -524,11 +524,12 @@ func (acy *AIContextYonetici) BatchUpdate(ctx context.Context, updates []BatchUp
 
 // NLPQuery answers a query in natural language with the tasks it asks for. A query
 // which holds one of the phrases of the AI context, as "bugün" or "son
-// oluşturduğum", or a state of a listing, as "yüksek öncelik", "tamamlanan" or
-// "gecikmiş", is answered as that phrase asks; one which names a tag, with
-// "etiket:" or "tag:", gives the tasks which hold it; one which names a project
-// gives none. Every other query gives the tasks whose title or description holds
-// each of its words
+// oluşturduğum", or of a listing, as "yüksek öncelik", "tamamlanan" or
+// "gecikmiş", is answered as that phrase asks; of two phrases in one query, the
+// one which the query names first answers. One which names a tag, with "etiket:"
+// or "tag:", gives the tasks which hold it; one which names a project gives none.
+// Every other query gives the tasks whose title or description holds each of its
+// words
 func (acy *AIContextYonetici) NLPQuery(ctx context.Context, query string) ([]*Gorev, error) {
 	// Normalize the query to lowercase for easier matching
 	normalizedQuery := strings.ToLower(query)
@@ -552,12 +553,14 @@ func (acy *AIContextYonetici) NLPQuery(ctx context.Context, query string) ([]*Go
 			return acy.getLastCreatedTasks(ctx, constants.RecentlyCreatedCount)
 		},
 		"yüksek öncelik": func() ([]*Gorev, error) {
-			// High priority tasks
-			return acy.veriYonetici.GorevleriGetir(ctx, constants.TaskStatusPending, "", "")
+			// Tasks of high priority, whatever their status
+			return acy.tasksWhich(ctx, func(task *Gorev) bool { return task.Priority == constants.PriorityHigh })
 		},
 		"tamamlanmamış": func() ([]*Gorev, error) {
-			// Incomplete tasks
-			return acy.veriYonetici.GorevleriGetir(ctx, constants.TaskStatusPending, "", "")
+			// The tasks which are not completed: pending or in progress
+			return acy.tasksWhich(ctx, func(task *Gorev) bool {
+				return task.Status == constants.TaskStatusPending || task.Status == constants.TaskStatusInProgress
+			})
 		},
 		"devam eden": func() ([]*Gorev, error) {
 			// In progress tasks
@@ -568,8 +571,11 @@ func (acy *AIContextYonetici) NLPQuery(ctx context.Context, query string) ([]*Go
 			return acy.veriYonetici.GorevleriGetir(ctx, constants.TaskStatusCompleted, "", "")
 		},
 		"blokaj": func() ([]*Gorev, error) {
-			// Blocked tasks
-			gorevler, _ := acy.veriYonetici.GorevleriGetir(ctx, "", "", "")
+			// The tasks which wait for a task that is not completed
+			gorevler, err := acy.veriYonetici.GorevleriGetir(ctx, "", "", "")
+			if err != nil {
+				return nil, err
+			}
 			bagimlilikSayilariniIsaretle(acy.veriYonetici, gorevler)
 			var blocked []*Gorev
 			for _, g := range gorevler {
@@ -589,11 +595,10 @@ func (acy *AIContextYonetici) NLPQuery(ctx context.Context, query string) ([]*Go
 		},
 	}
 
-	// Check for keyword matches
-	for pattern, handler := range patterns {
-		if strings.Contains(normalizedQuery, pattern) {
-			return handler()
-		}
+	// Of the phrases the query holds, the one it names first answers
+	// A phrase holds inside a longer word, as "yüksek öncelik" does in "yüksek öncelikli"
+	if phrase, named := firstPhraseNamed(normalizedQuery, patterns, strings.Index); named {
+		return patterns[phrase]()
 	}
 
 	// Check for tag queries
@@ -657,6 +662,23 @@ func (acy *AIContextYonetici) NLPQuery(ctx context.Context, query string) ([]*Go
 }
 
 // Helper functions for NLP queries
+
+// tasksWhich gives the tasks which keep holds: the listing of the data layer
+// takes one status and no priority
+func (acy *AIContextYonetici) tasksWhich(ctx context.Context, keep func(*Gorev) bool) ([]*Gorev, error) {
+	allTasks, err := acy.veriYonetici.GorevleriGetir(ctx, "", "", "")
+	if err != nil {
+		return nil, err
+	}
+
+	var kept []*Gorev
+	for _, task := range allTasks {
+		if keep(task) {
+			kept = append(kept, task)
+		}
+	}
+	return kept, nil
+}
 
 func (acy *AIContextYonetici) getTodayInteractions(ctx context.Context) ([]*AIInteraction, error) {
 	return acy.veriYonetici.AITodayInteractionlariGetir(ctx)

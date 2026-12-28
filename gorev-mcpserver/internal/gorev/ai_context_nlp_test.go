@@ -159,16 +159,23 @@ func TestAIContextYonetici_NLPQueryComprehensive(t *testing.T) {
 		{
 			name:          "High priority query",
 			query:         "yüksek öncelik",
-			expectedCount: 2, // Returns pending tasks (mock behavior)
+			expectedCount: 1,
 			expectedTasks: []string{},
-			description:   "Should return high priority tasks",
+			description:   "Gives the tasks of high priority, whatever their status",
 		},
 		{
 			name:          "Incomplete tasks query",
 			query:         "tamamlanmamış",
-			expectedCount: 2, // Returns pending tasks (mock behavior)
+			expectedCount: 3, // The two pending tasks and the one in progress
 			expectedTasks: []string{},
-			description:   "Should return incomplete tasks",
+			description:   "Gives the tasks which are not completed, pending or in progress",
+			validateResult: func(t *testing.T, tasks []*Gorev, query string) {
+				for _, task := range tasks {
+					if task.Status == constants.TaskStatusCompleted {
+						t.Errorf("A completed task is not one which is not completed, got '%s' for query '%s'", task.ID, query)
+					}
+				}
+			},
 		},
 		{
 			name:          "In progress tasks query",

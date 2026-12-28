@@ -1,9 +1,11 @@
 package gorev
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestNLPProcessor_ProcessQuery(t *testing.T) {
@@ -63,6 +65,112 @@ func TestNLPProcessor_ProcessQuery(t *testing.T) {
 				t.Errorf("Expected action %s, got %s", tt.expectedAction, intent.Action)
 			}
 		})
+	}
+}
+
+// TestTheActionOfAQueryIsTheOneItNamesFirst pins that a query is read the same
+// way at every run: of the phrases of the table which the query holds, the one
+// it names first names the action, be it one word or several. The single words
+// were tried in the order of a map, which changes at every run; a phrase of
+// several words won wherever it stood when a list apart held it, and named no
+// action when it did not, as "revize et" did
+func TestTheActionOfAQueryIsTheOneItNamesFirst(t *testing.T) {
+	nlp := NewNLPProcessor()
+
+	for _, tt := range []struct{ query, action string }{
+		{"tasks done last week", "list"},
+		{"done with the tasks", "complete"},
+		{"remove the old ones and show tasks", "delete"},
+		{"revize et", "update"},
+		{"iptal et", "delete"},
+		{"look for the login", "search"},
+		{"how is the login task", "status"},
+	} {
+		t.Run(tt.query, func(t *testing.T) {
+			for run := 0; run < 200; run++ {
+				intent, err := nlp.ProcessQuery(tt.query)
+				require.NoError(t, err)
+				require.Equal(t, tt.action, intent.Action, "at every run")
+			}
+		})
+	}
+}
+
+// TestFirstPhraseNamed pins the rule which reads a query the same way at every
+// run: of the phrases of a table which the query holds, the one at the earliest
+// place; two at one place, the lesser name
+func TestFirstPhraseNamed(t *testing.T) {
+	table := map[string]int{"ab": 1, "abc": 2, "z": 3}
+
+	for run := 0; run < 200; run++ {
+		named, ok := firstPhraseNamed("z abc", table, strings.Index)
+		require.True(t, ok)
+		require.Equal(t, "z", named, "the phrase at the earliest place")
+
+		named, ok = firstPhraseNamed("abc, z", table, strings.Index)
+		require.True(t, ok)
+		require.Equal(t, "ab", named, "two at one place: the lesser name")
+
+		named, ok = firstPhraseNamed("nothing here", table, strings.Index)
+		require.False(t, ok)
+		require.Empty(t, named)
+	}
+}
+
+// TestTheActionOfAQueryIsNamedByAWordOfItsOwn pins that a phrase names the
+// action of a query only as a word or words of its own. A word inside a longer
+// one named it: "bekleyen" named create, through "ekle", and so did
+// "yapılacak", through "yap". So did the key of a key:value form: "login
+// durum:beklemede" named status
+func TestTheActionOfAQueryIsNamedByAWordOfItsOwn(t *testing.T) {
+	nlp := NewNLPProcessor()
+
+	for _, tt := range []struct{ query, action string }{
+		{"bekleyen görevler", "list"},
+		{"yüksek öncelikli beklemede görevler", "list"},
+		{"tamamlanacak görevler", "list"},
+		{"güncellenen görevler", "list"},
+		{"bugün yapılacak görevler", "list"},
+		{"show completed tasks", "list"},
+		{"login durum:beklemede", "list"},
+		{"status:pending login", "list"},
+		{"hallettim", "complete"},
+		{"görev #123 tamamla", "complete"},
+		{"«görevleri göster»", "list"},
+		{"create task: review the pull request", "create"},
+	} {
+		t.Run(tt.query, func(t *testing.T) {
+			intent, err := nlp.ProcessQuery(tt.query)
+			require.NoError(t, err)
+			require.Equal(t, tt.action, intent.Action)
+		})
+	}
+}
+
+// TestWordPlace pins where a query names a phrase as a word of its own
+func TestWordPlace(t *testing.T) {
+	const phrase = "sil"
+
+	for _, tt := range []struct {
+		query string
+		want  string // the word the query names, nothing when it names none
+	}{
+		{"sil", "sil"},
+		{"görevleri sil", "sil"},
+		{"\"sil\"", "sil"},
+		{"arsil", ""},
+		{"silmek", ""},
+		{"sil:", "sil"},
+		{"sil:görevleri", ""},
+		{"nothing here", ""},
+	} {
+		at := wordPlace(tt.query, phrase)
+		if tt.want == "" {
+			require.Equal(t, -1, at, "%q", tt.query)
+			continue
+		}
+		require.GreaterOrEqual(t, at, 0, "%q", tt.query)
+		require.Equal(t, tt.want, tt.query[at:at+len(phrase)], "%q", tt.query)
 	}
 }
 

@@ -953,7 +953,8 @@ func TestNLPQuery(t *testing.T) {
 			query: "tamamlanmamış görevler",
 			mockTasks: []*Gorev{
 				{ID: "1", Title: "Task 1", Status: "beklemede"},
-				{ID: "2", Title: "Task 2", Status: "beklemede"},
+				{ID: "2", Title: "Task 2", Status: "devam_ediyor"},
+				{ID: "3", Title: "Task 3", Status: "tamamlandi"},
 			},
 			expectedLen: 2,
 		},
@@ -995,10 +996,9 @@ func TestNLPQuery(t *testing.T) {
 			setupBasicAIContextMocks(mockVeriYonetici)
 
 			// Setup mock based on query type
-			if strings.Contains(tt.query, "yüksek öncelik") {
-				mockVeriYonetici.On("GorevleriGetir", "beklemede", "", "").Return(tt.mockTasks, nil)
-			} else if strings.Contains(tt.query, "tamamlanmamış") {
-				mockVeriYonetici.On("GorevleriGetir", "beklemede", "", "").Return(tt.mockTasks, nil)
+			if strings.Contains(tt.query, "yüksek öncelik") || strings.Contains(tt.query, "tamamlanmamış") {
+				// Every task is read and the ones of high priority, or the ones not completed, are kept
+				mockVeriYonetici.On("GorevleriGetir", "", "", "").Return(tt.mockTasks, nil)
 			} else if strings.Contains(tt.query, "acil") {
 				mockVeriYonetici.On("GorevleriGetir", "", "", "acil").Return(tt.mockTasks, nil)
 			} else if strings.Contains(tt.query, "etiket:") {

@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/msenol/gorev/internal/constants"
 )
@@ -69,79 +71,140 @@ func (nlp *NLPProcessor) ProcessQuery(query string) (*QueryIntent, error) {
 	return intent, nil
 }
 
-// parseAction determines the main action from the query
+// actionOfPhrase gives, for a phrase of a query in Turkish or in English, the
+// action it asks for
+var actionOfPhrase = map[string]string{
+	// list
+	"görevleri göster": "list",
+	"listele":          "list",
+	"görevler":         "list",
+	"ne var":           "list",
+	"neler var":        "list",
+	"show tasks":       "list",
+	"list tasks":       "list",
+	"what tasks":       "list",
+	"tasks":            "list",
+
+	// create
+	"görev oluştur": "create",
+	"yeni görev":    "create",
+	"ekle":          "create",
+	"oluştur":       "create",
+	"yap":           "create",
+	"create task":   "create",
+	"new task":      "create",
+	"add task":      "create",
+	"make task":     "create",
+
+	// update
+	"güncelle":    "update",
+	"değiştir":    "update",
+	"düzenle":     "update",
+	"revize et":   "update",
+	"update task": "update",
+	"modify":      "update",
+	"edit":        "update",
+	"change":      "update",
+
+	// complete
+	"tamamla":       "complete",
+	"bitir":         "complete",
+	"kapat":         "complete",
+	"hallettim":     "complete",
+	"bitti":         "complete",
+	"complete task": "complete",
+	"complete":      "complete",
+	"finish":        "complete",
+	"close":         "complete",
+	"done":          "complete",
+
+	// delete
+	"sil":         "delete",
+	"kaldır":      "delete",
+	"iptal et":    "delete",
+	"delete task": "delete",
+	"delete":      "delete",
+	"remove":      "delete",
+	"cancel":      "delete",
+
+	// search
+	"ara":      "search",
+	"bul":      "search",
+	"araştır":  "search",
+	"search":   "search",
+	"find":     "search",
+	"look for": "search",
+
+	// status
+	"durum":      "status",
+	"durumu":     "status",
+	"nasıl":      "status",
+	"ne durumda": "status",
+	"status":     "status",
+	"state":      "status",
+	"how is":     "status",
+}
+
+// parseAction gives the action a query asks for: of its phrases which the query
+// names as words of their own, the one which the query names first names the
+// action. A query which names none asks for the list
 func (nlp *NLPProcessor) parseAction(query string) string {
-	actionPatterns := map[string][]string{
-		"list": {
-			"görevleri göster", "listele", "görevler", "ne var", "neler var",
-			"show tasks", "list tasks", "what tasks", "tasks",
-		},
-		"create": {
-			"görev oluştur", "yeni görev", "ekle", "oluştur", "yap",
-			"create task", "new task", "add task", "make task",
-		},
-		"update": {
-			"güncelle", "değiştir", "düzenle", "revize et",
-			"update task", "modify", "edit", "change",
-		},
-		"complete": {
-			"tamamla", "bitir", "kapat", "hallettim", "bitti",
-			"complete", "finish", "close", "done",
-		},
-		"delete": {
-			"sil", "kaldır", "iptal et",
-			"delete", "remove", "cancel",
-		},
-		"search": {
-			"ara", "bul", "araştır",
-			"search", "find", "look for",
-		},
-		"status": {
-			"durum", "durumu", "nasıl", "ne durumda",
-			"status", "state", "how is",
-		},
+	if phrase, named := firstPhraseNamed(query, actionOfPhrase, wordPlace); named {
+		return actionOfPhrase[phrase]
 	}
+	return "list"
+}
 
-	// First check for more specific multi-word patterns
-	specificPatterns := []struct {
-		action  string
-		pattern string
-	}{
-		{"create", "create task"},
-		{"create", "new task"},
-		{"create", "add task"},
-		{"create", "make task"},
-		{"create", "görev oluştur"},
-		{"create", "yeni görev"},
-		{"update", "update task"},
-		{"list", "show tasks"},
-		{"list", "list tasks"},
-		{"list", "görevleri göster"},
-		{"complete", "complete task"},
-		{"delete", "delete task"},
-	}
-
-	// Check specific patterns first
-	for _, sp := range specificPatterns {
-		if strings.Contains(query, sp.pattern) {
-			return sp.action
+// firstPhraseNamed gives the key of a table which the query names first: of its
+// keys which the query holds, the one at the earliest place; two at one place,
+// the lesser name, so that a query is read the same way at every run. place
+// gives where a query holds a phrase, -1 when it does not. The second value
+// says whether the query names one
+func firstPhraseNamed[V any](query string, table map[string]V, place func(query, phrase string) int) (string, bool) {
+	named, at := "", len(query)
+	for phrase := range table {
+		if first := place(query, phrase); first >= 0 && (first < at || (first == at && phrase < named)) {
+			named, at = phrase, first
 		}
 	}
+	return named, named != ""
+}
 
-	// Then check single word patterns
-	for action, patterns := range actionPatterns {
-		for _, pattern := range patterns {
-			// Skip patterns that have already been checked as multi-word
-			if len(strings.Fields(pattern)) > 1 {
-				continue
-			}
-			if strings.Contains(query, pattern) {
-				return action
-			}
+// wordPlace gives the place where a query names a phrase as words of its own,
+// and -1 when it does not: a phrase inside a longer word names nothing, as
+// "ekle" is not named by "bekleyen", nor does the key of a key:value form,
+// as "durum" is not by "durum:beklemede"
+func wordPlace(query, phrase string) int {
+	for at := 0; at <= len(query); at++ {
+		first := strings.Index(query[at:], phrase)
+		if first < 0 {
+			return -1
 		}
+		first += at
+		before, _ := utf8.DecodeLastRuneInString(query[:first])
+		if !isWordRune(before) && endsAWord(query[first+len(phrase):]) {
+			return first
+		}
+		at = first
 	}
+	return -1
+}
 
-	return "list" // Default action
+// endsAWord says whether a phrase ends where rest begins: at the end of the
+// query, or before a rune which does not continue its word. A letter, a digit
+// and the colon of a key:value form continue it
+func endsAWord(rest string) bool {
+	r, _ := utf8.DecodeRuneInString(rest)
+	if r == ':' {
+		next, _ := utf8.DecodeRuneInString(rest[len(":"):])
+		return !isWordRune(next)
+	}
+	return !isWordRune(r)
+}
+
+// isWordRune says whether a rune continues a word
+func isWordRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_'
 }
 
 // parseTimeExpressions extracts time-related information
