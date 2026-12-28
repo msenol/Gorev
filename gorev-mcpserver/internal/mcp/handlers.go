@@ -103,9 +103,10 @@ func (h *Handlers) Close() error {
 	return nil
 }
 
-// extractLanguage returns the language of an MCP tool call: the MCP handler
-// signature carries no context, so it is the language of the process (GOREV_LANG),
-// the one rule of i18n.FromContext.
+// extractLanguage returns the language of a call of a tool, read once at the start
+// of the call: the whole answer is built in it, although the process changes its
+// language meanwhile. The handler of a tool takes no context, so it is the language
+// of the process, the one rule of i18n.FromContext.
 func (h *Handlers) extractLanguage() string {
 	return i18n.FromContext(context.Background())
 }
@@ -150,8 +151,14 @@ func (h *Handlers) gorevResponseSizeEstimate(gorev *gorev.Gorev) int {
 	return size
 }
 
-// gorevOzetYazdir bir görevi özet formatta yazdırır (ProjeGorevleri için)
-func (h *Handlers) gorevOzetYazdir(g *gorev.Gorev) string {
+// gorevOzetYazdir bir görevi özet formatta yazar: başlığı, önceliği ve tek satırda
+// ne taşıdığı. Tamamlanmış ya da iptal edilmiş bir görev üstü çizili olarak yalnız
+// başlığı ve ID'si ile yazılır
+func (h *Handlers) gorevOzetYazdir(lang string, g *gorev.Gorev) string {
+	if g.Status == constants.TaskStatusCompleted || g.Status == constants.TaskStatusCancelled {
+		return fmt.Sprintf("- ~~%s~~ | %s\n", g.Title, TaskIDFormat.FormatShortID(g.ID))
+	}
+
 	// Öncelik kısaltması
 	oncelik := PriorityFormat.GetPriorityShort(g.Priority)
 
@@ -176,7 +183,7 @@ func (h *Handlers) gorevOzetYazdir(g *gorev.Gorev) string {
 		}
 		details = append(details, strings.Join(etiketler, ","))
 	} else if len(g.Tags) > 2 {
-		details = append(details, i18n.T("messages.tagCount", map[string]interface{}{"Count": len(g.Tags)}))
+		details = append(details, i18n.TWithLang(lang, "messages.tagCount", map[string]interface{}{"Count": len(g.Tags)}))
 	}
 
 	if g.UncompletedDependencyCount > 0 {
@@ -191,12 +198,6 @@ func (h *Handlers) gorevOzetYazdir(g *gorev.Gorev) string {
 	metin += "\n"
 
 	return metin
-}
-
-// gorevOzetYazdirTamamlandi tamamlanmış bir görevi özet formatta yazdırır
-func (h *Handlers) gorevOzetYazdirTamamlandi(g *gorev.Gorev) string {
-	// Çok kısa format - sadece başlık ve ID
-	return fmt.Sprintf("- ~~%s~~ | %s\n", g.Title, TaskIDFormat.FormatShortID(g.ID))
 }
 
 // gorevHiyerarsiYazdir bir görevi ve alt görevlerini hiyerarşik olarak yazdırır
@@ -232,12 +233,12 @@ func (h *Handlers) gorevHiyerarsiYazdir(ctx context.Context, lang string, gorev 
 	if projeGoster && gorev.ProjeID != "" {
 		proje, _ := h.isYonetici.ProjeGetir(ctx, gorev.ProjeID)
 		if proje != nil {
-			details = append(details, i18n.T("messages.projectLabel", map[string]interface{}{"Name": proje.Name}))
+			details = append(details, i18n.TWithLang(lang, "messages.projectLabel", map[string]interface{}{"Name": proje.Name}))
 		}
 	}
 
 	if gorev.DueDate != nil {
-		details = append(details, i18n.T("messages.dateLabel", map[string]interface{}{"Date": gorev.DueDate.Format(constants.DateFormatShort)}))
+		details = append(details, i18n.TWithLang(lang, "messages.dateLabel", map[string]interface{}{"Date": gorev.DueDate.Format(constants.DateFormatShort)}))
 	}
 
 	if len(gorev.Tags) > 0 && len(gorev.Tags) <= constants.MaxTagsToDisplay {
@@ -245,9 +246,9 @@ func (h *Handlers) gorevHiyerarsiYazdir(ctx context.Context, lang string, gorev 
 		for i, etiket := range gorev.Tags {
 			etiketIsimleri[i] = etiket.Name
 		}
-		details = append(details, i18n.T("messages.tagLabel", map[string]interface{}{"Tags": strings.Join(etiketIsimleri, ",")}))
+		details = append(details, i18n.TWithLang(lang, "messages.tagLabel", map[string]interface{}{"Tags": strings.Join(etiketIsimleri, ",")}))
 	} else if len(gorev.Tags) > constants.MaxTagsToDisplay {
-		details = append(details, i18n.T("messages.tagCountLabel", map[string]interface{}{"Count": len(gorev.Tags)}))
+		details = append(details, i18n.TWithLang(lang, "messages.tagCountLabel", map[string]interface{}{"Count": len(gorev.Tags)}))
 	}
 
 	// Bağımlılık bilgileri - sadece varsa ve sıfırdan büyükse
@@ -321,12 +322,12 @@ func (h *Handlers) gorevHiyerarsiYazdirInternal(ctx context.Context, lang string
 	if projeGoster && gorev.ProjeID != "" {
 		proje, _ := h.isYonetici.ProjeGetir(ctx, gorev.ProjeID)
 		if proje != nil {
-			details = append(details, i18n.T("messages.projectLabel", map[string]interface{}{"Name": proje.Name}))
+			details = append(details, i18n.TWithLang(lang, "messages.projectLabel", map[string]interface{}{"Name": proje.Name}))
 		}
 	}
 
 	if gorev.DueDate != nil {
-		details = append(details, i18n.T("messages.dateLabel", map[string]interface{}{"Date": gorev.DueDate.Format(constants.DateFormatShort)}))
+		details = append(details, i18n.TWithLang(lang, "messages.dateLabel", map[string]interface{}{"Date": gorev.DueDate.Format(constants.DateFormatShort)}))
 	}
 
 	if len(gorev.Tags) > 0 && len(gorev.Tags) <= constants.MaxTagsToDisplay {
@@ -336,7 +337,7 @@ func (h *Handlers) gorevHiyerarsiYazdirInternal(ctx context.Context, lang string
 		}
 		details = append(details, i18n.TMarkdownLabel(lang, "etiket", strings.Join(etiketIsimleri, ", ")))
 	} else if len(gorev.Tags) > constants.MaxTagsToDisplay {
-		details = append(details, i18n.T("messages.tagCountLabel", map[string]interface{}{"Count": len(gorev.Tags)}))
+		details = append(details, i18n.TWithLang(lang, "messages.tagCountLabel", map[string]interface{}{"Count": len(gorev.Tags)}))
 	}
 
 	// Bağımlılık bilgileri - sadece varsa ve sıfırdan büyükse
@@ -353,7 +354,7 @@ func (h *Handlers) gorevHiyerarsiYazdirInternal(ctx context.Context, lang string
 	}
 
 	// Bağımlılık bilgilerini ekle (MarkdownParser için)
-	bagimlilikBilgisi := h.gorevBagimlilikBilgisi(gorev, indent+"  ")
+	bagimlilikBilgisi := h.gorevBagimlilikBilgisi(lang, gorev, indent+"  ")
 	if bagimlilikBilgisi != "" {
 		metin += bagimlilikBilgisi
 	}
@@ -374,13 +375,13 @@ func (h *Handlers) gorevHiyerarsiYazdirInternal(ctx context.Context, lang string
 }
 
 // templateZorunluAlanlariListele template'in zorunlu alanlarını listeler
-func (h *Handlers) templateZorunluAlanlariListele(template *gorev.GorevTemplate) string {
+func (h *Handlers) templateZorunluAlanlariListele(lang string, template *gorev.GorevTemplate) string {
 	var alanlar []string
 	for _, alan := range template.Fields {
 		if alan.Required {
 			tip := alan.Type
 			if alan.Type == "select" && len(alan.Options) > 0 {
-				tip = i18n.T("messages.fieldSelect", map[string]interface{}{"Options": strings.Join(alan.Options, ", ")})
+				tip = i18n.TWithLang(lang, "messages.fieldSelect", map[string]interface{}{"Options": strings.Join(alan.Options, ", ")})
 			}
 			alanlar = append(alanlar, fmt.Sprintf("- %s (%s)", alan.Name, tip))
 		}
@@ -389,7 +390,7 @@ func (h *Handlers) templateZorunluAlanlariListele(template *gorev.GorevTemplate)
 }
 
 // templateOrnekDegerler template için örnek değerler oluşturur
-func (h *Handlers) templateOrnekDegerler(template *gorev.GorevTemplate) string {
+func (h *Handlers) templateOrnekDegerler(lang string, template *gorev.GorevTemplate) string {
 	var ornekler []string
 	for _, alan := range template.Fields {
 		if alan.Required {
@@ -402,7 +403,7 @@ func (h *Handlers) templateOrnekDegerler(template *gorev.GorevTemplate) string {
 			case "date":
 				ornek = time.Now().AddDate(0, 0, 7).Format(constants.DateFormatISO) // One week from now
 			case "text":
-				ornek = i18n.T("messages.exampleLabel", map[string]interface{}{"Field": alan.Name})
+				ornek = i18n.TWithLang(lang, "messages.exampleLabel", map[string]interface{}{"Field": alan.Name})
 			}
 			ornekler = append(ornekler, fmt.Sprintf("'%s': '%s'", alan.Name, ornek))
 		}
@@ -499,7 +500,7 @@ func (h *Handlers) GorevListele(params map[string]interface{}) (*mcp.CallToolRes
 	toplamGorevSayisi := len(gorevler)
 
 	if toplamGorevSayisi == 0 {
-		mesaj := i18n.T("messages.noTasks")
+		mesaj := i18n.TWithLang(lang, "messages.noTasks")
 		if aktifProje != nil {
 			// Debug logging for OpenCode.ai issue
 			if h.debug {
@@ -508,7 +509,7 @@ func (h *Handlers) GorevListele(params map[string]interface{}) (*mcp.CallToolRes
 					"project_name", aktifProje.Name,
 					"project_id_type", fmt.Sprintf("%T", aktifProje.ID))
 			}
-			mesaj = i18n.T("messages.noTasksInProject", map[string]interface{}{"Project": aktifProje.Name})
+			mesaj = i18n.TWithLang(lang, "messages.noTasksInProject", map[string]interface{}{"Project": aktifProje.Name})
 		}
 		return mcp.NewToolResultText(mesaj), nil
 	}
@@ -533,7 +534,7 @@ func (h *Handlers) GorevListele(params map[string]interface{}) (*mcp.CallToolRes
 		// Check if offset is beyond available data
 		if offset >= toplamRootGorevSayisi {
 			// No data available at this offset - return empty result
-			return mcp.NewToolResultText(i18n.T("messages.noMoreTasks")), nil
+			return mcp.NewToolResultText(i18n.TWithLang(lang, "messages.noMoreTasks")), nil
 		}
 
 		// FIX: Pagination end calculation düzeltildi - root görev sayısına göre hesaplama
@@ -541,17 +542,17 @@ func (h *Handlers) GorevListele(params map[string]interface{}) (*mcp.CallToolRes
 		if actualEnd > toplamRootGorevSayisi {
 			actualEnd = toplamRootGorevSayisi
 		}
-		metin = i18n.T("messages.taskCount", map[string]interface{}{
+		metin = i18n.TWithLang(lang, "messages.taskCount", map[string]interface{}{
 			"Start": offset + 1,
 			"End":   actualEnd,
 			"Total": toplamRootGorevSayisi,
 		}) + "\n"
 	} else {
-		metin = i18n.T("messages.taskListCount", map[string]interface{}{"Count": toplamRootGorevSayisi}) + "\n"
+		metin = i18n.TWithLang(lang, "messages.taskListCount", map[string]interface{}{"Count": toplamRootGorevSayisi}) + "\n"
 	}
 
 	if aktifProje != nil && !allProjects {
-		metin += i18n.T("messages.projectHeader", map[string]interface{}{"Name": aktifProje.Name}) + "\n"
+		metin += i18n.TWithLang(lang, "messages.projectHeader", map[string]interface{}{"Name": aktifProje.Name}) + "\n"
 	}
 	metin += "\n"
 
@@ -585,7 +586,7 @@ func (h *Handlers) GorevListele(params map[string]interface{}) (*mcp.CallToolRes
 		if estimatedSize+gorevSize > maxResponseSize && len(gorevlerToShow) > 0 {
 			// Boyut aşılacak, daha fazla görev ekleme
 			remainingCount := len(paginatedKokGorevler) - len(gorevlerToShow)
-			metin += "\n" + i18n.T("messages.sizeWarning", map[string]interface{}{"Count": remainingCount}) + "\n"
+			metin += "\n" + i18n.TWithLang(lang, "messages.sizeWarning", map[string]interface{}{"Count": remainingCount}) + "\n"
 			break
 		}
 		estimatedSize += gorevSize
@@ -630,11 +631,11 @@ func (h *Handlers) AktifProjeAyarla(params map[string]interface{}) (*mcp.CallToo
 	proje, _ := h.isYonetici.ProjeGetir(ctx, projeID)
 	if proje != nil {
 		return mcp.NewToolResultText(
-			i18n.T("success.activeProjectSet", map[string]interface{}{"Project": proje.Name}),
+			i18n.TWithLang(lang, "success.activeProjectSet", map[string]interface{}{"Project": proje.Name}),
 		), nil
 	}
 	return mcp.NewToolResultText(
-		i18n.T("success.activeProjectSet", map[string]interface{}{"Project": projeID}),
+		i18n.TWithLang(lang, "success.activeProjectSet", map[string]interface{}{"Project": projeID}),
 	), nil
 }
 
@@ -645,17 +646,17 @@ func (h *Handlers) AktifProjeGoster(params map[string]interface{}) (*mcp.CallToo
 
 	proje, err := h.isYonetici.AktifProjeGetir(ctx)
 	if err != nil {
-		return mcp.NewToolResultError(i18n.T("error.activeProjectRetrieve", map[string]interface{}{"Error": err.Error()})), nil
+		return mcp.NewToolResultError(i18n.TWithLang(lang, "error.activeProjectRetrieve", map[string]interface{}{"Error": err.Error()})), nil
 	}
 
 	if proje == nil {
-		return mcp.NewToolResultText(i18n.T("messages.noActiveProject")), nil
+		return mcp.NewToolResultText(i18n.TWithLang(lang, "messages.noActiveProject")), nil
 	}
 
 	// Görev sayısını al
 	gorevSayisi, _ := h.isYonetici.ProjeGorevSayisi(ctx, proje.ID)
 
-	metin := i18n.T("headers.activeProject") + "\n\n"
+	metin := i18n.TWithLang(lang, "headers.activeProject") + "\n\n"
 	metin += i18n.TListItem(lang, "proje", proje.Name) + "\n"
 	metin += i18n.TListItem(lang, "id_field", proje.ID) + "\n"
 	metin += i18n.TListItem(lang, "aciklama", proje.Definition) + "\n"
@@ -697,7 +698,7 @@ func (h *Handlers) GorevGuncelle(params map[string]interface{}) (*mcp.CallToolRe
 		return result, nil
 	}
 	if status == "" && priority == "" {
-		return mcp.NewToolResultError(i18n.T("common.validation.one_of_required",
+		return mcp.NewToolResultError(i18n.TWithLang(lang, "common.validation.one_of_required",
 			map[string]interface{}{"Params": "status, priority"})), nil
 	}
 
@@ -736,7 +737,7 @@ func (h *Handlers) GorevGuncelle(params map[string]interface{}) (*mcp.CallToolRe
 	}
 
 	return mcp.NewToolResultText(
-		i18n.T("success.taskUpdatedWithChanges", map[string]interface{}{
+		i18n.TWithLang(lang, "success.taskUpdatedWithChanges", map[string]interface{}{
 			"ID":      task.ID,
 			"Changes": strings.Join(updates, ", "),
 		}),
@@ -829,7 +830,7 @@ func (h *Handlers) GorevDetay(params map[string]interface{}) (*mcp.CallToolResul
 	}
 
 	// Bağımlılık sayı bilgilerini ekle (MarkdownParser için gerekli)
-	bagimlilikBilgisi := h.gorevBagimlilikBilgisi(gorev, "")
+	bagimlilikBilgisi := h.gorevBagimlilikBilgisi(lang, gorev, "")
 	if bagimlilikBilgisi != "" {
 		metin += "\n" + bagimlilikBilgisi
 	}
@@ -942,7 +943,7 @@ func (h *Handlers) GorevDuzenle(params map[string]interface{}) (*mcp.CallToolRes
 	sonTarih, sonTarihVar := params["due_date"].(string)
 
 	if !baslikVar && !aciklamaVar && !oncelikVar && !projeVar && !sonTarihVar {
-		return mcp.NewToolResultError(i18n.T("common.validation.at_least_one_field",
+		return mcp.NewToolResultError(i18n.TWithLang(lang, "common.validation.at_least_one_field",
 			map[string]interface{}{
 				"Fields": "title, description, priority, project_id, due_date",
 			})), nil
@@ -970,7 +971,7 @@ func (h *Handlers) GorevSil(params map[string]interface{}) (*mcp.CallToolResult,
 	// Confirmation check
 	confirm := h.toolHelpers.Validator.ValidateBool(params, constants.ParamConfirm)
 	if !confirm {
-		return mcp.NewToolResultError(i18n.T("error.confirmationRequired")), nil
+		return mcp.NewToolResultError(i18n.TWithLang(lang, "error.confirmationRequired")), nil
 	}
 
 	// The task is named as every tool names one, by a full or a short ID, and goes by
@@ -1011,7 +1012,7 @@ func (h *Handlers) GorevBulkTransition(params map[string]interface{}) (*mcp.Call
 		if id, ok := idInterface.(string); ok && id != "" {
 			taskIDs[i] = id
 		} else {
-			return mcp.NewToolResultError(i18n.T("error.invalidTaskIdIndex",
+			return mcp.NewToolResultError(i18n.TWithLang(lang, "error.invalidTaskIdIndex",
 				map[string]interface{}{"Index": i})), nil
 		}
 	}
@@ -1051,20 +1052,20 @@ func (h *Handlers) GorevBulkTransition(params map[string]interface{}) (*mcp.Call
 	var response strings.Builder
 
 	if dryRun {
-		response.WriteString(i18n.T("messages.dryRunResult") + "\n\n")
+		response.WriteString(i18n.TWithLang(lang, "messages.dryRunResult") + "\n\n")
 	} else {
-		response.WriteString(i18n.T("messages.bulkStatusComplete") + "\n\n")
+		response.WriteString(i18n.TWithLang(lang, "messages.bulkStatusComplete") + "\n\n")
 	}
 
 	response.WriteString(i18n.TMarkdownLabel(lang, "hedef_durum", newStatus) + "\n")
-	response.WriteString(i18n.T("messages.processedTasks", map[string]interface{}{"Count": result_batch.TotalProcessed}) + "\n")
-	response.WriteString(i18n.T("messages.successfulTasks", map[string]interface{}{"Count": len(result_batch.Successful)}) + "\n")
-	response.WriteString(i18n.T("messages.failedTasks", map[string]interface{}{"Count": len(result_batch.Failed)}) + "\n")
-	response.WriteString(i18n.T("messages.warningTasks", map[string]interface{}{"Count": len(result_batch.Warnings)}) + "\n")
+	response.WriteString(i18n.TWithLang(lang, "messages.processedTasks", map[string]interface{}{"Count": result_batch.TotalProcessed}) + "\n")
+	response.WriteString(i18n.TWithLang(lang, "messages.successfulTasks", map[string]interface{}{"Count": len(result_batch.Successful)}) + "\n")
+	response.WriteString(i18n.TWithLang(lang, "messages.failedTasks", map[string]interface{}{"Count": len(result_batch.Failed)}) + "\n")
+	response.WriteString(i18n.TWithLang(lang, "messages.warningTasks", map[string]interface{}{"Count": len(result_batch.Warnings)}) + "\n")
 	response.WriteString(i18n.TDuration(lang, "sure", result_batch.ExecutionTime) + "\n\n")
 
 	if len(result_batch.Successful) > 0 {
-		response.WriteString(i18n.T("messages.successfulTasksHeader") + "\n")
+		response.WriteString(i18n.TWithLang(lang, "messages.successfulTasksHeader") + "\n")
 		for _, taskID := range result_batch.Successful {
 			fmt.Fprintf(&response, "- %s\n", TaskIDFormat.FormatShortID(taskID))
 		}
@@ -1072,7 +1073,7 @@ func (h *Handlers) GorevBulkTransition(params map[string]interface{}) (*mcp.Call
 	}
 
 	if len(result_batch.Failed) > 0 {
-		response.WriteString(i18n.T("messages.failedTasksHeader") + "\n")
+		response.WriteString(i18n.TWithLang(lang, "messages.failedTasksHeader") + "\n")
 		for _, failure := range result_batch.Failed {
 			fmt.Fprintf(&response, "- %s: %s\n", TaskIDFormat.FormatShortID(failure.TaskID), failure.Error)
 		}
@@ -1080,7 +1081,7 @@ func (h *Handlers) GorevBulkTransition(params map[string]interface{}) (*mcp.Call
 	}
 
 	if len(result_batch.Warnings) > 0 {
-		response.WriteString(i18n.T("messages.warningsHeader") + "\n")
+		response.WriteString(i18n.TWithLang(lang, "messages.warningsHeader") + "\n")
 	}
 
 	return mcp.NewToolResultText(response.String()), nil
@@ -1106,7 +1107,7 @@ func (h *Handlers) GorevBulkTag(params map[string]interface{}) (*mcp.CallToolRes
 		if id, ok := idInterface.(string); ok && id != "" {
 			taskIDs[i] = id
 		} else {
-			return mcp.NewToolResultError(i18n.T("error.invalidTaskIdIndex",
+			return mcp.NewToolResultError(i18n.TWithLang(lang, "error.invalidTaskIdIndex",
 				map[string]interface{}{"Index": i})), nil
 		}
 	}
@@ -1127,7 +1128,7 @@ func (h *Handlers) GorevBulkTag(params map[string]interface{}) (*mcp.CallToolRes
 		if tag, ok := tagInterface.(string); ok && tag != "" {
 			tags[i] = strings.TrimSpace(tag)
 		} else {
-			return mcp.NewToolResultError(i18n.T("error.invalidTagIndex",
+			return mcp.NewToolResultError(i18n.TWithLang(lang, "error.invalidTagIndex",
 				map[string]interface{}{"Index": i})), nil
 		}
 	}
@@ -1164,21 +1165,21 @@ func (h *Handlers) GorevBulkTag(params map[string]interface{}) (*mcp.CallToolRes
 	var response strings.Builder
 
 	if dryRun {
-		response.WriteString(i18n.T("messages.dryRunResult") + "\n\n")
+		response.WriteString(i18n.TWithLang(lang, "messages.dryRunResult") + "\n\n")
 	} else {
-		response.WriteString(i18n.T("messages.bulkTagComplete") + "\n\n")
+		response.WriteString(i18n.TWithLang(lang, "messages.bulkTagComplete") + "\n\n")
 	}
 
 	response.WriteString(i18n.TMarkdownLabel(lang, "islem", operation) + "\n")
 	response.WriteString(i18n.TMarkdownLabel(lang, "etiketler", strings.Join(tags, ", ")) + "\n")
-	response.WriteString(i18n.T("messages.processedTasks", map[string]interface{}{"Count": result_batch.TotalProcessed}) + "\n")
-	response.WriteString(i18n.T("messages.successfulTasks", map[string]interface{}{"Count": len(result_batch.Successful)}) + "\n")
-	response.WriteString(i18n.T("messages.failedTasks", map[string]interface{}{"Count": len(result_batch.Failed)}) + "\n")
-	response.WriteString(i18n.T("messages.warningTasks", map[string]interface{}{"Count": len(result_batch.Warnings)}) + "\n")
+	response.WriteString(i18n.TWithLang(lang, "messages.processedTasks", map[string]interface{}{"Count": result_batch.TotalProcessed}) + "\n")
+	response.WriteString(i18n.TWithLang(lang, "messages.successfulTasks", map[string]interface{}{"Count": len(result_batch.Successful)}) + "\n")
+	response.WriteString(i18n.TWithLang(lang, "messages.failedTasks", map[string]interface{}{"Count": len(result_batch.Failed)}) + "\n")
+	response.WriteString(i18n.TWithLang(lang, "messages.warningTasks", map[string]interface{}{"Count": len(result_batch.Warnings)}) + "\n")
 	response.WriteString(i18n.TDuration(lang, "sure", result_batch.ExecutionTime) + "\n\n")
 
 	if len(result_batch.Successful) > 0 {
-		response.WriteString(i18n.T("messages.successfulTasksHeader") + "\n")
+		response.WriteString(i18n.TWithLang(lang, "messages.successfulTasksHeader") + "\n")
 		for _, taskID := range result_batch.Successful {
 			fmt.Fprintf(&response, "- %s\n", TaskIDFormat.FormatShortID(taskID))
 		}
@@ -1186,7 +1187,7 @@ func (h *Handlers) GorevBulkTag(params map[string]interface{}) (*mcp.CallToolRes
 	}
 
 	if len(result_batch.Failed) > 0 {
-		response.WriteString(i18n.T("messages.failedTasksHeader") + "\n")
+		response.WriteString(i18n.TWithLang(lang, "messages.failedTasksHeader") + "\n")
 		for _, failure := range result_batch.Failed {
 			fmt.Fprintf(&response, "- %s: %s\n", TaskIDFormat.FormatShortID(failure.TaskID), failure.Error)
 		}
@@ -1194,7 +1195,7 @@ func (h *Handlers) GorevBulkTag(params map[string]interface{}) (*mcp.CallToolRes
 	}
 
 	if len(result_batch.Warnings) > 0 {
-		response.WriteString(i18n.T("messages.warningsHeader") + "\n")
+		response.WriteString(i18n.TWithLang(lang, "messages.warningsHeader") + "\n")
 		for _, warning := range result_batch.Warnings {
 			fmt.Fprintf(&response, "- %s: %s\n", TaskIDFormat.FormatShortID(warning.TaskID), warning.Message)
 		}
@@ -1252,12 +1253,12 @@ func (h *Handlers) GorevSuggestions(params map[string]interface{}) (*mcp.CallToo
 	// Format response
 	var output strings.Builder
 
-	output.WriteString(i18n.T("messages.smartSuggestions") + "\n\n")
-	output.WriteString(i18n.T("messages.totalSuggestions", map[string]interface{}{"Count": response.TotalCount}) + "\n")
-	output.WriteString(i18n.T("messages.performanceExecutionTime", map[string]interface{}{"Duration": response.ExecutionTime}) + "\n\n")
+	output.WriteString(i18n.TWithLang(lang, "messages.smartSuggestions") + "\n\n")
+	output.WriteString(i18n.TWithLang(lang, "messages.totalSuggestions", map[string]interface{}{"Count": response.TotalCount}) + "\n")
+	output.WriteString(i18n.TWithLang(lang, "messages.performanceExecutionTime", map[string]interface{}{"Duration": response.ExecutionTime}) + "\n\n")
 
 	if len(response.Suggestions) == 0 {
-		output.WriteString(i18n.T("messages.noSuggestionsNow") + "\n")
+		output.WriteString(i18n.TWithLang(lang, "messages.noSuggestionsNow") + "\n")
 		return mcp.NewToolResultText(output.String()), nil
 	}
 
@@ -1269,10 +1270,10 @@ func (h *Handlers) GorevSuggestions(params map[string]interface{}) (*mcp.CallToo
 
 	// Display suggestions by type
 	typeNames := map[string]string{
-		"next_action":   i18n.T("messages.suggestionTypeNextAction"),
-		"similar_task":  i18n.T("messages.suggestionTypeSimilarTask"),
-		"template":      i18n.T("messages.suggestionTypeTemplate"),
-		"deadline_risk": i18n.T("messages.suggestionTypeDeadlineRisk"),
+		"next_action":   i18n.TWithLang(lang, "messages.suggestionTypeNextAction"),
+		"similar_task":  i18n.TWithLang(lang, "messages.suggestionTypeSimilarTask"),
+		"template":      i18n.TWithLang(lang, "messages.suggestionTypeTemplate"),
+		"deadline_risk": i18n.TWithLang(lang, "messages.suggestionTypeDeadlineRisk"),
 	}
 
 	typeOrder := []string{"deadline_risk", "next_action", "similar_task", "template"}
@@ -1290,12 +1291,12 @@ func (h *Handlers) GorevSuggestions(params map[string]interface{}) (*mcp.CallToo
 			priorityEmoji := constants.GetSuggestionPriorityEmoji(suggestion.Priority)
 
 			fmt.Fprintf(&output, "### %d. %s %s\n", i+1, priorityEmoji, suggestion.Title)
-			output.WriteString(i18n.T("messages.suggestionDescription", map[string]interface{}{"Description": suggestion.Description}) + "\n")
-			output.WriteString(i18n.T("messages.suggestionAction", map[string]interface{}{"Action": suggestion.Action}) + "\n")
-			output.WriteString(i18n.T("messages.suggestionConfidence", map[string]interface{}{"Confidence": suggestion.Confidence * 100}) + "\n")
+			output.WriteString(i18n.TWithLang(lang, "messages.suggestionDescription", map[string]interface{}{"Description": suggestion.Description}) + "\n")
+			output.WriteString(i18n.TWithLang(lang, "messages.suggestionAction", map[string]interface{}{"Action": suggestion.Action}) + "\n")
+			output.WriteString(i18n.TWithLang(lang, "messages.suggestionConfidence", map[string]interface{}{"Confidence": suggestion.Confidence * 100}) + "\n")
 
 			if suggestion.TaskID != "" {
-				output.WriteString(i18n.T("messages.suggestionRelatedTask", map[string]interface{}{"TaskID": TaskIDFormat.FormatShortID(suggestion.TaskID)}) + "\n")
+				output.WriteString(i18n.TWithLang(lang, "messages.suggestionRelatedTask", map[string]interface{}{"TaskID": TaskIDFormat.FormatShortID(suggestion.TaskID)}) + "\n")
 			}
 
 			output.WriteString("\n")
@@ -1303,7 +1304,7 @@ func (h *Handlers) GorevSuggestions(params map[string]interface{}) (*mcp.CallToo
 	}
 
 	output.WriteString("---\n")
-	output.WriteString(i18n.T("messages.suggestionActionTip") + "\n")
+	output.WriteString(i18n.TWithLang(lang, "messages.suggestionActionTip") + "\n")
 
 	return mcp.NewToolResultText(output.String()), nil
 }
@@ -1318,10 +1319,10 @@ func (h *Handlers) ProjeListele(params map[string]interface{}) (*mcp.CallToolRes
 	}
 
 	if len(projeler) == 0 {
-		return mcp.NewToolResultText(i18n.T("messages.noProjects")), nil
+		return mcp.NewToolResultText(i18n.TWithLang(lang, "messages.noProjects")), nil
 	}
 
-	metin := i18n.T("headers.projectList") + "\n\n"
+	metin := i18n.TWithLang(lang, "headers.projectList") + "\n\n"
 	for _, proje := range projeler {
 		metin += fmt.Sprintf("### %s\n", proje.Name)
 		metin += i18n.TListItem(lang, "id_field", proje.ID) + "\n"
@@ -1366,41 +1367,40 @@ func baglantilariSay(g *gorev.Gorev, baglantilar []*gorev.BaglantiDetay) []strin
 }
 
 // gorevBagimlilikBilgisi görev için bağımlılık bilgilerini formatlar
-func (h *Handlers) gorevBagimlilikBilgisi(g *gorev.Gorev, indent string) string {
+func (h *Handlers) gorevBagimlilikBilgisi(lang string, g *gorev.Gorev, indent string) string {
 	bilgi := ""
 	if g.DependencyCount > 0 {
-		bilgi += indent + i18n.T("messages.dependentTaskCount", map[string]interface{}{
+		bilgi += indent + i18n.TWithLang(lang, "messages.dependentTaskCount", map[string]interface{}{
 			"Count": g.DependencyCount,
 		}) + "\n"
 		if g.UncompletedDependencyCount > 0 {
-			bilgi += indent + i18n.T("messages.incompleteDependencyCount", map[string]interface{}{
+			bilgi += indent + i18n.TWithLang(lang, "messages.incompleteDependencyCount", map[string]interface{}{
 				"Count": g.UncompletedDependencyCount,
 			}) + "\n"
 		}
 	}
 	if g.DependentOnThisCount > 0 {
-		bilgi += indent + i18n.T("messages.dependentOnThisCount", map[string]interface{}{
+		bilgi += indent + i18n.TWithLang(lang, "messages.dependentOnThisCount", map[string]interface{}{
 			"Count": g.DependentOnThisCount,
 		}) + "\n"
 	}
 	return bilgi
 }
 
-// gorevGrubu is a group of a list of tasks: the status of its tasks, the symbol of
-// its header and the line it writes each of them with
+// gorevGrubu is a group of a list of tasks: the status of its tasks and the symbol
+// of its header
 type gorevGrubu struct {
 	durum, simge string
-	satir        func(*gorev.Gorev) string
 }
 
 // gorevGruplari lists the groups of a list of tasks in their order: the tasks in
 // progress, the pending, the completed and the cancelled ones
 func (h *Handlers) gorevGruplari() []gorevGrubu {
 	return []gorevGrubu{
-		{constants.TaskStatusInProgress, "🔵", h.gorevOzetYazdir},
-		{constants.TaskStatusPending, "⚪", h.gorevOzetYazdir},
-		{constants.TaskStatusCompleted, constants.EmojiStatusCompleted, h.gorevOzetYazdirTamamlandi},
-		{constants.TaskStatusCancelled, constants.EmojiStatusCancelled, h.gorevOzetYazdirTamamlandi},
+		{constants.TaskStatusInProgress, "🔵"},
+		{constants.TaskStatusPending, "⚪"},
+		{constants.TaskStatusCompleted, constants.EmojiStatusCompleted},
+		{constants.TaskStatusCancelled, constants.EmojiStatusCancelled},
 	}
 }
 
@@ -1434,7 +1434,7 @@ func (h *Handlers) gorevGrubuBul(gruplar []gorevGrubu, durum string) gorevGrubu 
 			return grup
 		}
 	}
-	return gorevGrubu{durum: durum, simge: "?", satir: h.gorevOzetYazdir}
+	return gorevGrubu{durum: durum, simge: "?"}
 }
 
 // gorevSayfasiniYaz writes the tasks of a page of a list, group by group. The page
@@ -1449,12 +1449,12 @@ func (h *Handlers) gorevSayfasiniYaz(metin *strings.Builder, sayfa []*gorev.Gore
 		}
 		boyut += h.gorevResponseSizeEstimate(gorev)
 		if boyut > constants.MaxResponseSize && yazilan > 0 {
-			metin.WriteString(i18n.T("messages.moreTasksLimit", map[string]interface{}{
+			metin.WriteString(i18n.TWithLang(lang, "messages.moreTasksLimit", map[string]interface{}{
 				"Count": len(sayfa) - yazilan,
 			}) + "\n")
 			return
 		}
-		metin.WriteString(grup.satir(gorev))
+		metin.WriteString(h.gorevOzetYazdir(lang, gorev))
 		yazilan++
 	}
 }
@@ -1499,27 +1499,27 @@ func (h *Handlers) ProjeGorevleri(params map[string]interface{}) (*mcp.CallToolR
 	gruplar := h.gorevGruplari()
 	h.gorevleriGrupla(gorevler, gruplar)
 	if len(gorevler) == 0 {
-		return mcp.NewToolResultText(i18n.T("messages.noTasksInThisProject", map[string]interface{}{
+		return mcp.NewToolResultText(i18n.TWithLang(lang, "messages.noTasksInThisProject", map[string]interface{}{
 			"Name": proje.Name,
 		})), nil
 	}
 
 	// A page beyond the last task says so, as gorev_listele does
 	if offset >= len(gorevler) {
-		return mcp.NewToolResultText(i18n.T("messages.noMoreTasks")), nil
+		return mcp.NewToolResultText(i18n.TWithLang(lang, "messages.noMoreTasks")), nil
 	}
 
 	var metin strings.Builder
 	// Kompakt başlık
 	if len(gorevler) > limit || offset > 0 {
-		metin.WriteString(i18n.T("messages.projectTasksPage", map[string]interface{}{
+		metin.WriteString(i18n.TWithLang(lang, "messages.projectTasksPage", map[string]interface{}{
 			"Name":  proje.Name,
 			"Start": offset + 1,
 			"End":   min(offset+limit, len(gorevler)),
 			"Total": len(gorevler),
 		}) + "\n")
 	} else {
-		metin.WriteString(i18n.T("messages.taskRangeCount", map[string]interface{}{
+		metin.WriteString(i18n.TWithLang(lang, "messages.taskRangeCount", map[string]interface{}{
 			"Name":  proje.Name,
 			"Count": len(gorevler),
 		}) + "\n")
@@ -1541,16 +1541,16 @@ func (h *Handlers) OzetGoster(params map[string]interface{}) (*mcp.CallToolResul
 	}
 
 	var metin strings.Builder
-	metin.WriteString(i18n.T("headers.summaryReport") + "\n\n")
+	metin.WriteString(i18n.TWithLang(lang, "headers.summaryReport") + "\n\n")
 	metin.WriteString(i18n.TMarkdownLabel(lang, "toplam_proje", ozet.TotalProjects) + "\n")
 	metin.WriteString(i18n.TMarkdownLabel(lang, "toplam_gorev", ozet.TotalTasks) + "\n\n")
 
-	metin.WriteString(i18n.T("headers.statusDistribution") + "\n")
+	metin.WriteString(i18n.TWithLang(lang, "headers.statusDistribution") + "\n")
 	fmt.Fprintf(&metin, "- %s: %d\n", i18n.TStatus(lang, constants.TaskStatusPending), ozet.PendingTasks)
 	fmt.Fprintf(&metin, "- %s: %d\n", i18n.TStatus(lang, constants.TaskStatusInProgress), ozet.InProgressTasks)
 	fmt.Fprintf(&metin, "- %s: %d\n\n", i18n.TStatus(lang, constants.TaskStatusCompleted), ozet.CompletedTasks)
 
-	metin.WriteString(i18n.T("headers.priorityDistribution") + "\n")
+	metin.WriteString(i18n.TWithLang(lang, "headers.priorityDistribution") + "\n")
 	fmt.Fprintf(&metin, "- %s: %d\n", i18n.TPriority(lang, constants.PriorityHigh), ozet.HighPriorityTasks)
 	fmt.Fprintf(&metin, "- %s: %d\n", i18n.TPriority(lang, constants.PriorityMedium), ozet.MediumPriorityTasks)
 	fmt.Fprintf(&metin, "- %s: %d\n", i18n.TPriority(lang, constants.PriorityLow), ozet.LowPriorityTasks)
@@ -1610,10 +1610,10 @@ func (h *Handlers) TemplateListele(params map[string]interface{}) (*mcp.CallTool
 	}
 
 	if len(templates) == 0 {
-		return mcp.NewToolResultText(i18n.T("messages.noTemplates")), nil
+		return mcp.NewToolResultText(i18n.TWithLang(lang, "messages.noTemplates")), nil
 	}
 
-	metin := i18n.T("messages.templateListHeader") + "\n\n"
+	metin := i18n.TWithLang(lang, "messages.templateListHeader") + "\n\n"
 
 	// Kategorilere göre grupla
 	kategoriMap := make(map[string][]*gorev.GorevTemplate)
@@ -1653,7 +1653,7 @@ func (h *Handlers) TemplateListele(params map[string]interface{}) (*mcp.CallTool
 		}
 	}
 
-	metin += "\n" + i18n.T("messages.templateUsageTip")
+	metin += "\n" + i18n.TWithLang(lang, "messages.templateUsageTip")
 
 	return mcp.NewToolResultText(metin), nil
 }
@@ -1673,7 +1673,7 @@ func (h *Handlers) TemplatedenGorevOlustur(params map[string]interface{}) (*mcp.
 		// Fallback to Turkish parameter name
 		degerlerRaw, ok = params["degerler"].(map[string]interface{})
 		if !ok {
-			return mcp.NewToolResultError(i18n.T("common.validation.required_object", map[string]interface{}{
+			return mcp.NewToolResultError(i18n.TWithLang(lang, "common.validation.required_object", map[string]interface{}{
 				"Param": "values",
 			})), nil
 		}
@@ -1698,12 +1698,12 @@ func (h *Handlers) TemplatedenGorevOlustur(params map[string]interface{}) (*mcp.
 	}
 	h.etkilesimKaydet(ctx, gorev.ID, constants.InteractionCreated)
 
-	successMsg := i18n.T("messages.templateTaskCreated") + "\n\n"
-	successMsg += i18n.T("messages.templateLabel", map[string]interface{}{"Template": template.Name}) + "\n"
+	successMsg := i18n.TWithLang(lang, "messages.templateTaskCreated") + "\n\n"
+	successMsg += i18n.TWithLang(lang, "messages.templateLabel", map[string]interface{}{"Template": template.Name}) + "\n"
 	successMsg += i18n.TListItem(lang, "baslik", gorev.Title) + "\n"
 	successMsg += i18n.TListItem(lang, "id_field", gorev.ID) + "\n"
 	successMsg += i18n.TListItem(lang, "oncelik", gorev.Priority) + "\n\n"
-	successMsg += i18n.T("messages.detailsCommand", map[string]interface{}{"ID": gorev.ID})
+	successMsg += i18n.TWithLang(lang, "messages.detailsCommand", map[string]interface{}{"ID": gorev.ID})
 
 	return mcp.NewToolResultText(successMsg), nil
 }
@@ -1715,15 +1715,15 @@ func (h *Handlers) TemplatedenGorevOlustur(params map[string]interface{}) (*mcp.
 func (h *Handlers) sablonDegerHatasi(lang, templateID string, template *gorev.GorevTemplate, err error) *mcp.CallToolResult {
 	var eksik *gorev.TemplateValuesError
 	if errors.As(err, &eksik) && len(eksik.MissingFields) > 0 {
-		metin := i18n.T("messages.requiredFieldsMissing") + "\n\n"
-		metin += i18n.T("messages.templateLabel", map[string]interface{}{"Template": template.Name}) + "\n"
-		metin += i18n.T("messages.missingFieldsLabel", map[string]interface{}{"Fields": strings.Join(eksik.MissingFields, ", ")}) + "\n\n"
-		metin += i18n.T("messages.requiredFieldsForTemplate") + "\n"
-		metin += h.templateZorunluAlanlariListele(template) + "\n\n"
-		metin += i18n.T("messages.exampleUsage") + "\n"
-		metin += i18n.T("messages.templateUsageCommand", map[string]interface{}{
+		metin := i18n.TWithLang(lang, "messages.requiredFieldsMissing") + "\n\n"
+		metin += i18n.TWithLang(lang, "messages.templateLabel", map[string]interface{}{"Template": template.Name}) + "\n"
+		metin += i18n.TWithLang(lang, "messages.missingFieldsLabel", map[string]interface{}{"Fields": strings.Join(eksik.MissingFields, ", ")}) + "\n\n"
+		metin += i18n.TWithLang(lang, "messages.requiredFieldsForTemplate") + "\n"
+		metin += h.templateZorunluAlanlariListele(lang, template) + "\n\n"
+		metin += i18n.TWithLang(lang, "messages.exampleUsage") + "\n"
+		metin += i18n.TWithLang(lang, "messages.templateUsageCommand", map[string]interface{}{
 			"TemplateID": templateID,
-			"Values":     "{" + h.templateOrnekDegerler(template) + "}",
+			"Values":     "{" + h.templateOrnekDegerler(lang, template) + "}",
 		})
 		return mcp.NewToolResultError(metin)
 	}
@@ -1771,7 +1771,7 @@ func (h *Handlers) GorevAltGorevOlustur(params map[string]interface{}) (*mcp.Cal
 	}
 	h.etkilesimKaydet(ctx, gorev.ID, constants.InteractionCreated)
 
-	return mcp.NewToolResultText(i18n.T("success.subtaskCreated", map[string]interface{}{
+	return mcp.NewToolResultText(i18n.TWithLang(lang, "success.subtaskCreated", map[string]interface{}{
 		"Title": gorev.Title,
 		"Id":    gorev.ID,
 	})), nil
@@ -1801,9 +1801,9 @@ func (h *Handlers) GorevUstDegistir(params map[string]interface{}) (*mcp.CallToo
 	h.etkilesimKaydet(ctx, tamID, constants.InteractionUpdated)
 
 	if newParentID == "" {
-		return mcp.NewToolResultText(i18n.T("success.taskMovedToRoot")), nil
+		return mcp.NewToolResultText(i18n.TWithLang(lang, "success.taskMovedToRoot")), nil
 	}
-	return mcp.NewToolResultText(i18n.T("success.taskMovedToParent")), nil
+	return mcp.NewToolResultText(i18n.TWithLang(lang, "success.taskMovedToParent")), nil
 }
 
 // GorevHiyerarsiGoster bir görevin tam hiyerarşisini gösterir
@@ -1822,40 +1822,40 @@ func (h *Handlers) GorevHiyerarsiGoster(params map[string]interface{}) (*mcp.Cal
 	}
 
 	var sb strings.Builder
-	sb.WriteString(i18n.T("messages.hierarchyTitle", map[string]interface{}{
+	sb.WriteString(i18n.TWithLang(lang, "messages.hierarchyTitle", map[string]interface{}{
 		"Title": hiyerarsi.Gorev.Title,
 	}) + "\n\n")
 
 	// Üst görevler
 	if len(hiyerarsi.ParentTasks) > 0 {
-		sb.WriteString(i18n.T("messages.upperTaskHeader") + "\n")
+		sb.WriteString(i18n.TWithLang(lang, "messages.upperTaskHeader") + "\n")
 		for i := len(hiyerarsi.ParentTasks) - 1; i >= 0; i-- {
 			ust := hiyerarsi.ParentTasks[i]
 			fmt.Fprintf(&sb, "%s└─ %s (%s)\n", strings.Repeat("  ", len(hiyerarsi.ParentTasks)-i-1), ust.Title, ust.Status)
 		}
 		sb.WriteString(strings.Repeat("  ", len(hiyerarsi.ParentTasks)))
-		sb.WriteString(i18n.T("messages.currentTaskMarker", map[string]interface{}{
+		sb.WriteString(i18n.TWithLang(lang, "messages.currentTaskMarker", map[string]interface{}{
 			"Title": hiyerarsi.Gorev.Title,
 		}) + "\n\n")
 	}
 
 	// Alt görev istatistikleri
-	sb.WriteString(i18n.T("messages.subtaskStats") + "\n")
-	sb.WriteString(i18n.T("messages.totalSubtasks", map[string]interface{}{"Count": hiyerarsi.TotalSubtasks}) + "\n")
-	sb.WriteString(i18n.T("messages.completedSubtasks", map[string]interface{}{"Count": hiyerarsi.CompletedSubtasks}) + "\n")
-	sb.WriteString(i18n.T("messages.inProgressSubtasks", map[string]interface{}{"Count": hiyerarsi.InProgressSubtasks}) + "\n")
-	sb.WriteString(i18n.T("messages.pendingSubtasks", map[string]interface{}{
+	sb.WriteString(i18n.TWithLang(lang, "messages.subtaskStats") + "\n")
+	sb.WriteString(i18n.TWithLang(lang, "messages.totalSubtasks", map[string]interface{}{"Count": hiyerarsi.TotalSubtasks}) + "\n")
+	sb.WriteString(i18n.TWithLang(lang, "messages.completedSubtasks", map[string]interface{}{"Count": hiyerarsi.CompletedSubtasks}) + "\n")
+	sb.WriteString(i18n.TWithLang(lang, "messages.inProgressSubtasks", map[string]interface{}{"Count": hiyerarsi.InProgressSubtasks}) + "\n")
+	sb.WriteString(i18n.TWithLang(lang, "messages.pendingSubtasks", map[string]interface{}{
 		"Count": hiyerarsi.PendingSubtasks,
 		"Emoji": constants.EmojiStatusPending,
 	}) + "\n")
-	sb.WriteString(i18n.T("messages.progressPercent", map[string]interface{}{
+	sb.WriteString(i18n.TWithLang(lang, "messages.progressPercent", map[string]interface{}{
 		"Percent": fmt.Sprintf("%.1f", hiyerarsi.ProgressPercentage),
 	}) + "\n\n")
 
 	// Doğrudan alt görevler
 	altGorevler, err := h.isYonetici.AltGorevleriGetir(ctx, hiyerarsi.Gorev.ID)
 	if err == nil && len(altGorevler) > 0 {
-		sb.WriteString(i18n.T("messages.directSubtasks") + "\n")
+		sb.WriteString(i18n.TWithLang(lang, "messages.directSubtasks") + "\n")
 		for _, alt := range altGorevler {
 			durum := h.toolHelpers.Formatter.GetStatusEmoji(alt.Status)
 			fmt.Fprintf(&sb, "- %s %s (ID: %s)\n", durum, alt.Title, alt.ID)
@@ -1927,7 +1927,7 @@ func (h *Handlers) CallTool(toolName string, params map[string]interface{}) (*mc
 		return h.GorevAI(params)
 
 	default:
-		return mcp.NewToolResultError(i18n.T("error.unknownTool", map[string]interface{}{"Tool": toolName})), nil
+		return mcp.NewToolResultError(i18n.TWithLang(h.extractLanguage(), "error.unknownTool", map[string]interface{}{"Tool": toolName})), nil
 	}
 }
 
@@ -2394,14 +2394,15 @@ func (h *Handlers) GorevFileWatchStats(params map[string]interface{}) (*mcp.Call
 
 // GorevExport exports task data to a file
 func (h *Handlers) GorevExport(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	ctx := context.Background()
+	lang := h.extractLanguage()
+	ctx := i18n.WithLanguage(context.Background(), lang)
 	if h.debug {
 		slog.Debug("GorevExport called", "params", params)
 	}
 
 	// Parse parameters
 	if params == nil {
-		noArgsMsg := i18n.T("error.noArguments", nil)
+		noArgsMsg := i18n.TWithLang(lang, "error.noArguments", nil)
 		if noArgsMsg == "error.noArguments" {
 			noArgsMsg = "No arguments provided"
 		}
@@ -2464,16 +2465,16 @@ func (h *Handlers) GorevExport(params map[string]interface{}) (*mcp.CallToolResu
 	// Export data
 	exportData, err := h.isYonetici.ExportData(ctx, options)
 	if err != nil {
-		return mcp.NewToolResultError(i18n.T("error.exportFailed", map[string]interface{}{"Error": err})), nil
+		return mcp.NewToolResultError(i18n.TWithLang(lang, "error.exportFailed", map[string]interface{}{"Error": err})), nil
 	}
 
 	// Save to file
 	if err := h.isYonetici.SaveExportToFile(ctx, exportData, options); err != nil {
-		return mcp.NewToolResultError(i18n.T("error.exportSaveFailed", map[string]interface{}{"Error": err})), nil
+		return mcp.NewToolResultError(i18n.TWithLang(lang, "error.exportSaveFailed", map[string]interface{}{"Error": err})), nil
 	}
 
 	// Create summary
-	summary := i18n.T("export.success", map[string]interface{}{
+	summary := i18n.TWithLang(lang, "export.success", map[string]interface{}{
 		"Format":    options.Format,
 		"Path":      outputPath,
 		"Tasks":     exportData.Metadata.TotalTasks,
@@ -2487,14 +2488,15 @@ func (h *Handlers) GorevExport(params map[string]interface{}) (*mcp.CallToolResu
 
 // GorevImport imports task data from a file
 func (h *Handlers) GorevImport(params map[string]interface{}) (*mcp.CallToolResult, error) {
-	ctx := context.Background()
+	lang := h.extractLanguage()
+	ctx := i18n.WithLanguage(context.Background(), lang)
 	if h.debug {
 		slog.Debug("GorevImport called", "params", params)
 	}
 
 	// Parse parameters
 	if params == nil {
-		noArgsMsg := i18n.T("error.noArguments", nil)
+		noArgsMsg := i18n.TWithLang(lang, "error.noArguments", nil)
 		if noArgsMsg == "error.noArguments" {
 			noArgsMsg = "No arguments provided"
 		}
@@ -2533,64 +2535,64 @@ func (h *Handlers) GorevImport(params map[string]interface{}) (*mcp.CallToolResu
 	// Import data
 	result, err := h.isYonetici.ImportData(ctx, options)
 	if err != nil {
-		return mcp.NewToolResultError(i18n.T("error.importFailed", map[string]interface{}{"Error": err})), nil
+		return mcp.NewToolResultError(i18n.TWithLang(lang, "error.importFailed", map[string]interface{}{"Error": err})), nil
 	}
 
 	// Create summary
 	var summary strings.Builder
 	if options.DryRun {
-		fmt.Fprintf(&summary, "🔍 **%s**\n\n", i18n.T("import.dryRunResults", nil))
+		fmt.Fprintf(&summary, "🔍 **%s**\n\n", i18n.TWithLang(lang, "import.dryRunResults", nil))
 	} else {
-		fmt.Fprintf(&summary, "✅ **%s**\n\n", i18n.T("import.success", nil))
+		fmt.Fprintf(&summary, "✅ **%s**\n\n", i18n.TWithLang(lang, "import.success", nil))
 	}
 
-	fmt.Fprintf(&summary, "📊 **%s**\n", i18n.T("import.statistics", nil))
+	fmt.Fprintf(&summary, "📊 **%s**\n", i18n.TWithLang(lang, "import.statistics", nil))
 	if options.DryRun {
 		// A dry run imports nothing: it reports what the file holds
-		fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.tasksInFile", nil), result.TotalTasks)
-		fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.projectsInFile", nil), result.TotalProjects)
+		fmt.Fprintf(&summary, "- %s: %d\n", i18n.TWithLang(lang, "import.tasksInFile", nil), result.TotalTasks)
+		fmt.Fprintf(&summary, "- %s: %d\n", i18n.TWithLang(lang, "import.projectsInFile", nil), result.TotalProjects)
 	} else {
-		fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.importedTasks", nil), result.ImportedTasks)
-		fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.importedProjects", nil), result.ImportedProjects)
-		fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.importedTags", nil), result.ImportedTags)
-		fmt.Fprintf(&summary, "- %s: %d\n", i18n.T("import.importedTemplates", nil), result.ImportedTemplates)
+		fmt.Fprintf(&summary, "- %s: %d\n", i18n.TWithLang(lang, "import.importedTasks", nil), result.ImportedTasks)
+		fmt.Fprintf(&summary, "- %s: %d\n", i18n.TWithLang(lang, "import.importedProjects", nil), result.ImportedProjects)
+		fmt.Fprintf(&summary, "- %s: %d\n", i18n.TWithLang(lang, "import.importedTags", nil), result.ImportedTags)
+		fmt.Fprintf(&summary, "- %s: %d\n", i18n.TWithLang(lang, "import.importedTemplates", nil), result.ImportedTemplates)
 	}
 
-	writeImportFindings(&summary, result)
+	writeImportFindings(&summary, result, lang)
 
 	return mcp.NewToolResultText(summary.String()), nil
 }
 
 // writeImportFindings adds the conflicts, the errors and the warnings of an import
 // to its summary
-func writeImportFindings(summary *strings.Builder, result *gorev.ImportResult) {
+func writeImportFindings(summary *strings.Builder, result *gorev.ImportResult, lang string) {
 	if len(result.Conflicts) > 0 {
-		fmt.Fprintf(summary, "\n⚠️ **%s (%d)**\n", i18n.T("import.conflicts", nil), len(result.Conflicts))
+		fmt.Fprintf(summary, "\n⚠️ **%s (%d)**\n", i18n.TWithLang(lang, "import.conflicts", nil), len(result.Conflicts))
 		for i, conflict := range result.Conflicts {
 			if i < 5 { // Show max 5 conflicts
 				fmt.Fprintf(summary, "- %s %s: %s\n",
 					cases.Title(language.Und).String(conflict.Type),
-					i18n.T("import.conflictResolution", nil),
+					i18n.TWithLang(lang, "import.conflictResolution", nil),
 					conflict.Resolution)
 			}
 		}
 		if len(result.Conflicts) > 5 {
 			fmt.Fprintf(summary, "... %s %d %s\n",
-				i18n.T("import.and", nil),
+				i18n.TWithLang(lang, "import.and", nil),
 				len(result.Conflicts)-5,
-				i18n.T("import.moreConflicts", nil))
+				i18n.TWithLang(lang, "import.moreConflicts", nil))
 		}
 	}
 
 	if len(result.Errors) > 0 {
-		fmt.Fprintf(summary, "\n❌ **%s**\n", i18n.T("import.errors", nil))
+		fmt.Fprintf(summary, "\n❌ **%s**\n", i18n.TWithLang(lang, "import.errors", nil))
 		for _, errMsg := range result.Errors {
 			fmt.Fprintf(summary, "- %s\n", errMsg)
 		}
 	}
 
 	if len(result.Warnings) > 0 {
-		fmt.Fprintf(summary, "\n⚠️ **%s**\n", i18n.T("import.warnings", nil))
+		fmt.Fprintf(summary, "\n⚠️ **%s**\n", i18n.TWithLang(lang, "import.warnings", nil))
 		for _, warning := range result.Warnings {
 			fmt.Fprintf(summary, "- %s\n", warning)
 		}
