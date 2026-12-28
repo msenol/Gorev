@@ -757,9 +757,7 @@ Doğal dil sorgularını anlar:
 }
 ```
 
-Durumun değişmesini isteyen bir sorgu da `gorev_guncelle`'deki durum geçişi kurallarına uyar: bitmemiş bir
-görevi bekleyen görev başlatılmaz, bitmemiş alt görevi olan görev tamamlanmaz; o zaman sorgu hiçbir görevi
-değiştirmez ve bir arama olarak yanıtlanır.
+Bir sorgu yalnız okur: hiçbir görevi değiştirmez. Sorgunun adlandırdığı çalışma alanının görevleriyle yanıtlanır.
 
 **Mod: advanced**
 

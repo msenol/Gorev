@@ -163,21 +163,6 @@ const (
 	// ConfidenceVeryLow for minimal confidence suggestions
 	ConfidenceVeryLow = 0.3
 
-	// ConfidenceThreshold minimum confidence for suggestions
-	ConfidenceThreshold = 0.3
-
-	// ConfidenceWeightHigh for high-importance NLP factors
-	ConfidenceWeightHigh = 0.4
-
-	// ConfidenceWeightMedium for medium-importance NLP factors
-	ConfidenceWeightMedium = 0.3
-
-	// ConfidenceWeightLow for low-importance NLP factors
-	ConfidenceWeightLow = 0.2
-
-	// ConfidenceWeightMinimal for minimal confidence adjustments
-	ConfidenceWeightMinimal = 0.1
-
 	// DefaultConfidence when no specific confidence can be calculated
 	DefaultConfidence = 0.5
 )

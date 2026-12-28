@@ -110,9 +110,9 @@ This roadmap outlines the planned development path for the Gorev task management
   - ✅ Add columns: `last_ai_interaction`, `estimated_hours`, `actual_hours`
 - **Auto-State Management:**
 
-  - ✅ Auto-transition to "devam_ediyor" when task accessed (AutoStateManager)
-  - ✅ Auto-transition to "beklemede" after 30min inactivity
-  - ✅ Parent task completion check when subtasks complete
+  - ✅ Auto-transition to "devam_ediyor" when task accessed
+  - 🔲 Auto-transition to "beklemede" after 30min inactivity (never run by the server)
+  - 🔲 Parent task completion check when subtasks complete (never run by the server)
   - 🔲 Git commit integration for status updates (Phase 3)
 
 ##### ✅ Phase 2: Natural Language & Batch Operations (Completed)
@@ -162,7 +162,7 @@ This roadmap outlines the planned development path for the Gorev task management
 - ✅ Active task ratio: AI context system implemented (auto-state transitions)
 - ✅ Context switches: Persistent context with set_active/get_active
 - ✅ Batch operations: gorev_batch_update implemented
-- ✅ Auto-state accuracy: AutoStateManager with dependency checks
+- ✅ Auto-state accuracy: a task starts when it is viewed only while nothing holds it back
 
 ### Medium Priority
 

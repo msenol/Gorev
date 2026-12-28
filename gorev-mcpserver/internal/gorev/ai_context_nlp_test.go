@@ -387,52 +387,11 @@ func TestAIContextYonetici_NLPQueryComprehensive(t *testing.T) {
 	}
 }
 
-// TestNLPQueryWithAutoStateManager tests NLPQuery integration with AutoStateManager
-func TestAIContextYonetici_NLPQueryWithAutoStateManager(t *testing.T) {
-	vy := NewMockVeriYonetici()
-	acy := YeniAIContextYonetici(vy)
-
-	// Set up AutoStateManager
-	asm := YeniAutoStateManager(vy)
-	acy.SetAutoStateManager(asm)
-	asm.SetAIContextManager(acy)
-
-	// Create a test task
-	testTask := &Gorev{
-		ID:          "auto-test-1",
-		Title:       "AutoStateManager test",
-		Description: "Test task for AutoStateManager integration",
-		Status:      constants.TaskStatusPending,
-		Priority:    constants.PriorityMedium,
-		CreatedAt:   time.Now(),
-		UpdatedAt:   time.Now(),
-	}
-	vy.gorevler["auto-test-1"] = testTask
-
-	// Test with AutoStateManager integration
-	result, err := acy.NLPQuery(context.Background(), "show me all tasks")
-
-	if err != nil {
-		t.Errorf("Unexpected error with AutoStateManager: %v", err)
-		return
-	}
-
-	// Should get structured result from AutoStateManager
-	if len(result) == 0 {
-		t.Error("Expected results from AutoStateManager integration")
-	}
-
-	// Test fallback when AutoStateManager fails
-	// This is harder to test without modifying the AutoStateManager to fail
-	// In real scenario, we'd test this by making the AutoStateManager return an error
-}
-
-// TestBasicNLPQuery tests the fallback basic NLP functionality
+// TestAIContextYonetici_BasicNLPQueryFallback tests the keyword matching and the
+// word search which answer a query in natural language
 func TestAIContextYonetici_BasicNLPQueryFallback(t *testing.T) {
 	vy := NewMockVeriYonetici()
 	acy := YeniAIContextYonetici(vy)
-
-	// Don't set AutoStateManager - should fall back to basicNLPQuery
 
 	// Create test tasks
 	task := &Gorev{

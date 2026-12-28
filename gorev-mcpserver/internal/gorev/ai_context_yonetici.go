@@ -47,9 +47,8 @@ type AIContextSummary struct {
 
 // AIContextYonetici manages AI context and interactions
 type AIContextYonetici struct {
-	veriYonetici     VeriYoneticiInterface
-	autoStateManager *AutoStateManager
-	mu               sync.RWMutex // Protects concurrent access to context operations
+	veriYonetici VeriYoneticiInterface
+	mu           sync.RWMutex // Protects concurrent access to context operations
 }
 
 // YeniAIContextYonetici creates a new AI context manager
@@ -57,11 +56,6 @@ func YeniAIContextYonetici(vy VeriYoneticiInterface) *AIContextYonetici {
 	return &AIContextYonetici{
 		veriYonetici: vy,
 	}
-}
-
-// SetAutoStateManager sets the auto state manager for enhanced integration
-func (acy *AIContextYonetici) SetAutoStateManager(asm *AutoStateManager) {
-	acy.autoStateManager = asm
 }
 
 // SetActiveTask sets the active task for the AI session. The task is named as every
@@ -275,10 +269,9 @@ const (
 	oturumTamamladi
 )
 
-// The actions of the interactions which the batch processor and the NLP processor record,
-// besides the actions of one call on one task (constants.Interaction...)
+// The actions of the interactions which the batch processor records, besides
+// the actions of one call on one task (constants.Interaction...)
 const (
-	nlpIleOlusturma    = "nlp_create"
 	topluGuncelleme    = "batch_update"
 	topluDurumDegisimi = "bulk_status_change"
 	topluEtiketIslemi  = "bulk_tag_operation"
@@ -289,7 +282,7 @@ const (
 // view, a search or a deletion counts in none of them
 func (i *AIInteraction) oturumEylemi() oturumEylemi {
 	switch i.ActionType {
-	case constants.InteractionCreated, nlpIleOlusturma:
+	case constants.InteractionCreated:
 		return oturumOlusturdu
 	case constants.InteractionCompleted:
 		return oturumTamamladi
@@ -529,32 +522,14 @@ func (acy *AIContextYonetici) BatchUpdate(ctx context.Context, updates []BatchUp
 	return result, nil
 }
 
-// NLPQuery performs natural language query on tasks
+// NLPQuery answers a query in natural language with the tasks it asks for. A query
+// which holds one of the phrases of the AI context, as "bugün" or "son
+// oluşturduğum", or a state of a listing, as "yüksek öncelik", "tamamlanan" or
+// "gecikmiş", is answered as that phrase asks; one which names a tag, with
+// "etiket:" or "tag:", gives the tasks which hold it; one which names a project
+// gives none. Every other query gives the tasks whose title or description holds
+// each of its words
 func (acy *AIContextYonetici) NLPQuery(ctx context.Context, query string) ([]*Gorev, error) {
-	// Use enhanced NLP processing if auto state manager is available
-	if acy.autoStateManager != nil {
-		result, err := acy.autoStateManager.ProcessNaturalLanguageQuery(ctx, query, "")
-		if err != nil {
-			// Fallback to basic NLP processing
-			return acy.basicNLPQuery(ctx, query)
-		}
-
-		// Extract tasks from the structured result
-		if resultMap, ok := result.(map[string]interface{}); ok {
-			if tasksResult, ok := resultMap["result"]; ok {
-				if tasks, ok := tasksResult.([]*Gorev); ok {
-					return tasks, nil
-				}
-			}
-		}
-	}
-
-	// Fallback to basic NLP processing
-	return acy.basicNLPQuery(ctx, query)
-}
-
-// basicNLPQuery performs basic natural language query processing
-func (acy *AIContextYonetici) basicNLPQuery(ctx context.Context, query string) ([]*Gorev, error) {
 	// Normalize the query to lowercase for easier matching
 	normalizedQuery := strings.ToLower(query)
 

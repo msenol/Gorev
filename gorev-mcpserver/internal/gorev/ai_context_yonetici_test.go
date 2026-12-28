@@ -1376,7 +1376,7 @@ func (m *MockVeriYoneticiAI) AramaGecmisiGetir(ctx context.Context, workspaceID 
 
 // TestAnInteractionCountsInTheSummaryOfTheSession checks which counter of the summary of
 // a session an interaction counts in: the actions of one call on a task, and the ones
-// the batch processor and the NLP processor record
+// the batch processor records
 func TestAnInteractionCountsInTheSummaryOfTheSession(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -1387,7 +1387,6 @@ func TestAnInteractionCountsInTheSummaryOfTheSession(t *testing.T) {
 		{name: "a view", action: constants.InteractionViewed, want: oturumDegisikligiYok},
 		{name: "the active task set", action: constants.InteractionSetActive, want: oturumDegisikligiYok},
 		{name: "a task created", action: constants.InteractionCreated, want: oturumOlusturdu},
-		{name: "a task created from a sentence", action: nlpIleOlusturma, context: "{}", want: oturumOlusturdu},
 		{name: "a task edited", action: constants.InteractionUpdated, context: "{}", want: oturumGuncelledi},
 		{name: "a task completed", action: constants.InteractionCompleted, want: oturumTamamladi},
 		{name: "a batch update", action: topluGuncelleme, context: "{}", want: oturumGuncelledi},

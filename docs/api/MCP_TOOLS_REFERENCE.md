@@ -774,10 +774,7 @@ Understands natural language queries:
 }
 ```
 
-A query which asks to change the status of tasks obeys the rules of a change of status, the ones of
-`gorev_guncelle`: a task which waits for a task that is not completed is not started, and a task with
-a subtask that is not completed does not complete. The query then changes none of the tasks and is
-answered as a search.
+A query only reads: it changes no task. It is answered with the tasks of the workspace which the query names.
 
 **Mode: advanced**
 

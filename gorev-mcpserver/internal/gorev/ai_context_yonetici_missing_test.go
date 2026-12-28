@@ -9,23 +9,6 @@ import (
 	"github.com/msenol/gorev/internal/constants"
 )
 
-// TestAIContextYonetici_SetAutoStateManager tests the SetAutoStateManager function
-func TestAIContextYonetici_SetAutoStateManager(t *testing.T) {
-	vy := NewMockVeriYonetici()
-	acy := YeniAIContextYonetici(vy)
-
-	// Create a mock AutoStateManager
-	asm := &AutoStateManager{}
-
-	// Test setting auto state manager
-	acy.SetAutoStateManager(asm)
-
-	// Verify it was set
-	if acy.autoStateManager != asm {
-		t.Error("AutoStateManager was not set correctly")
-	}
-}
-
 // TestAIContextYonetici_RecordInteraction tests the public RecordInteraction function
 func TestAIContextYonetici_RecordInteraction(t *testing.T) {
 	vy := NewMockVeriYonetici()

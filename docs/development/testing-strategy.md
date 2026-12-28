@@ -110,9 +110,9 @@ gorev-mcpserver/
 │   ├── gorev/
 │   │   ├── *_test.go                    # Core business logic and data layer tests
 │   │   ├── ai_context_nlp_test.go       # AI context NLP query tests
+│   │   ├── ai_context_search_test.go    # A search in natural language changes no task
 │   │   ├── ai_context_yonetici_error_test.go     # AI context error scenarios
 │   │   ├── ai_context_yonetici_missing_test.go   # AI context fallback branches
-│   │   ├── auto_state_manager_test.go             # Automatic state transitions and timers
 │   │   ├── batch_processor_tag_delete_test.go     # Bulk tag and delete operations
 │   │   ├── batch_processor_test.go                # Bulk status transitions
 │   │   ├── file_watcher_test.go                   # File system monitoring
@@ -209,7 +209,6 @@ func TestAIContextYonetici_NLPQueryComprehensive(t *testing.T) {
 - Queries for today's interactions, last created and recently created tasks
 - Status, priority and blocked-task queries (`tamamlanmamış`, `devam eden`, `blokaj`)
 - Tag, project and free-text queries, case-insensitive text search and empty queries
-- `AutoStateManager` integration and the fallback `basicNLPQuery` path
 - Database errors and edge-case queries (long, special characters, Unicode)
 
 ### 2. **ai_context_yonetici_error_test.go** - AI Context Error Scenarios
@@ -242,7 +241,7 @@ func TestAIContextYonetici_GetContext_ErrorHandling(t *testing.T) {
 
 ### 3. **ai_context_yonetici_missing_test.go** - Fallback Paths and Missing Dependencies
 
-**Purpose**: Test the branches of `AIContextYonetici` that run without an `AutoStateManager` or over errors
+**Purpose**: Test the branches of `AIContextYonetici` which run with a data layer which holds little, and over errors
 
 **Key Test Cases**:
 
@@ -269,35 +268,36 @@ func TestAIContextYonetici_NLPQueryBasic(t *testing.T) {
 
 **Coverage Areas**:
 
-- `SetAutoStateManager` and the fallback to `basicNLPQuery` when no manager is set
 - Public `RecordInteraction` persistence
 - `getTodayInteractions`, `getTasksFromInteractions` and `getLastCreatedTasks` ordering
-- Text, tag and project searches of the basic query branch
+- Text, tag and project searches of the query in natural language
 - Database errors from `NLPQuery`
 
-### 4. **auto_state_manager_test.go** - Automatic Task State Management
+### 4. **ai_context_search_test.go** - A Search Changes No Task
 
-**Purpose**: Test `AutoStateManager`, which moves tasks between statuses on AI context events and timers
+**Purpose**: Pin that a query in natural language only reads
 
 **Key Test Cases**:
 
 ```go
-func TestYeniAutoStateManager(t *testing.T) {
+func TestASearchInNaturalLanguageChangesNoTask(t *testing.T) {
     vy := NewMockVeriYonetici()
-    asm := YeniAutoStateManager(vy)
+    acy := YeniAIContextYonetici(vy)
+    before := howTheTasksStand(vy)
 
-    if asm.inactivityTimer != 30*time.Minute {
-        t.Errorf("Expected default inactivity timer to be 30 minutes, got %v", asm.inactivityTimer)
+    for _, query := range []string{"show the last task I closed", "remove the last task",
+        "complete task #1", "create task: review the pull request", "tasks done last week", "görev #2 tamamla"} {
+        tasks, err := acy.NLPQuery(context.Background(), query)
+        require.NoError(t, err)
+        assert.Equal(t, before, howTheTasksStand(vy), "no task was made, changed or removed")
     }
 }
 ```
 
 **Coverage Areas**:
 
-- Automatic transitions to `devam_ediyor` and back to `beklemede`, with timers
-- `OnTaskAccessed`, `OnTaskCompleted`, inactivity configuration, cleanup and timer management
-- Parent completion and dependency checks before a status change
-- Natural language queries through the manager, including task references and list filters
+- Queries which read as an action, in English and in Turkish: no task is made, changed or removed
+- The answer of such a query names tasks which were there
 
 ### 5. **batch_processor_tag_delete_test.go** - Bulk Tag and Delete Operations
 
@@ -390,28 +390,23 @@ func TestFileWatcher_AddTaskPath(t *testing.T) {
 
 ### 8. **nlp_processor_test.go** - Natural Language Processing
 
-**Purpose**: Validate `NLPProcessor` intent recognition, parsing and formatting, with benchmarks
+**Purpose**: Validate what `NLPProcessor` reads from a query, with benchmarks
 
 **Key Test Cases**:
 
 ```go
 func TestNLPProcessor_ProcessQuery(t *testing.T) {
     nlp := NewNLPProcessor()
-    query := "yeni görev oluştur: Frontend API entegrasyonu"
-    intent, err := nlp.ProcessQuery(query)
+    intent, err := nlp.ProcessQuery("show tasks")
     require.NoError(t, err)
-    assert.Equal(t, "create", intent.Action)
-    assert.GreaterOrEqual(t, intent.Confidence, 0.4)
-    assert.Equal(t, query, intent.Raw)
+    assert.Equal(t, "list", intent.Action)
 }
 ```
 
 **Coverage Areas**:
 
-- Turkish and English queries for listing, creating and completing tasks
+- Turkish and English queries which name an action, and one which names none
 - Time expressions, search filters and filters carried by the intent
-- Task references and task content extraction
-- Response formatting, intent validation and query building
 - Concurrent access and the benchmarks `BenchmarkNLPProcessor_ProcessQuery` and
   `BenchmarkNLPProcessor_ParseTimeExpressions`
 

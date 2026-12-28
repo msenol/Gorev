@@ -1,9 +1,6 @@
 package gorev
 
 import (
-	"context"
-	"errors"
-	"fmt"
 	"log"
 	"regexp"
 	"slices"
@@ -11,10 +8,10 @@ import (
 	"time"
 
 	"github.com/msenol/gorev/internal/constants"
-	"github.com/msenol/gorev/internal/i18n"
 )
 
-// NLPProcessor handles natural language queries for task management
+// NLPProcessor reads a query in natural language for the search: the filters it
+// asks for, the time it names and what is left to search for
 type NLPProcessor struct {
 	TimeZone *time.Location
 }
@@ -26,14 +23,16 @@ func NewNLPProcessor() *NLPProcessor {
 	}
 }
 
-// QueryIntent represents the parsed intent from natural language
+// QueryIntent is what a query in natural language asks for
 type QueryIntent struct {
-	Action     string                 `json:"action"`
-	Filters    map[string]interface{} `json:"filters"`
-	Parameters map[string]interface{} `json:"parameters"`
-	TimeRange  *TimeRange             `json:"time_range,omitempty"`
-	Confidence float64                `json:"confidence"`
-	Raw        string                 `json:"raw"`
+	// Action is the action of the query; list is the one a query asks for which
+	// names none
+	Action string `json:"action"`
+	// Filters are the filters of the search which the query asks for, in the
+	// shape the search applies them
+	Filters map[string]interface{} `json:"filters"`
+	// TimeRange is the time the query names, when it names one
+	TimeRange *TimeRange `json:"time_range,omitempty"`
 	// Text is the query without the filter forms and phrases that became Filters
 	Text string `json:"text"`
 }
@@ -45,45 +44,27 @@ type TimeRange struct {
 	Relative string     `json:"relative,omitempty"`
 }
 
-// ProcessQuery analyzes natural language and returns structured intent
+// ProcessQuery reads a query in natural language and gives what it asks for:
+// the time it names, the filters of the search in it and the text which is
+// left of the query without them
 func (nlp *NLPProcessor) ProcessQuery(query string) (*QueryIntent, error) {
 	intent := &QueryIntent{
-		Filters:    make(map[string]interface{}),
-		Parameters: make(map[string]interface{}),
-		Confidence: 0.0,
-		Raw:        query,
+		Filters: make(map[string]interface{}),
 	}
 
 	// Normalize query
 	normalized := strings.ToLower(strings.TrimSpace(query))
 
 	// Parse time expressions first
-	if timeRange := nlp.parseTimeExpressions(normalized); timeRange != nil {
-		intent.TimeRange = timeRange
-		intent.Confidence += constants.ConfidenceWeightMedium
-	}
+	intent.TimeRange = nlp.parseTimeExpressions(normalized)
 
 	// Parse action intent
-	action := nlp.parseAction(normalized)
-	if action != "" {
-		intent.Action = action
-		intent.Confidence += constants.ConfidenceWeightHigh
-	}
+	intent.Action = nlp.parseAction(normalized)
 
 	// Parse the filters of the query; what is left of it is the text to search for
 	intent.Filters, intent.Text = nlp.searchFilters(normalized)
-	if len(intent.Filters) > 0 {
-		intent.Confidence += constants.ConfidenceWeightMedium
-	}
 
-	// Parse task references
-	if refs := nlp.parseTaskReferences(normalized); len(refs) > 0 {
-		intent.Parameters["task_references"] = refs
-		intent.Confidence += constants.ConfidenceWeightLow
-	}
-
-	log.Printf("NLP Query processed: %s -> Action: %s, Confidence: %.2f",
-		query, intent.Action, intent.Confidence)
+	log.Printf("NLP Query processed: %s -> Action: %s", query, intent.Action)
 
 	return intent, nil
 }
@@ -337,227 +318,4 @@ func (nlp *NLPProcessor) searchFilters(query string) (map[string]interface{}, st
 	}
 
 	return filters, strings.Join(strings.Fields(text), " ")
-}
-
-// parseTaskReferences extracts references to specific tasks
-func (nlp *NLPProcessor) parseTaskReferences(query string) []string {
-	var references []string
-
-	// Task ID references
-	idRegex := regexp.MustCompile(`(?:görev |task )?\#?(\d+)`)
-	if matches := idRegex.FindAllStringSubmatch(query, -1); len(matches) > 0 {
-		for _, match := range matches {
-			if len(match) > 1 {
-				references = append(references, "id:"+match[1])
-			}
-		}
-	}
-
-	// Recent task references
-	recentPatterns := []string{
-		"son oluşturduğum", "son görev", "en son", "last task", "latest task",
-		"recent task", "son eklediğim",
-	}
-
-	for _, pattern := range recentPatterns {
-		if strings.Contains(query, pattern) {
-			references = append(references, "recent:1")
-			break
-		}
-	}
-
-	// Title-based references
-	titleRegex := regexp.MustCompile(`"([^"]+)"`)
-	if matches := titleRegex.FindAllStringSubmatch(query, -1); len(matches) > 0 {
-		for _, match := range matches {
-			if len(match) > 1 {
-				references = append(references, "title:"+match[1])
-			}
-		}
-	}
-
-	return references
-}
-
-// BuildQuery converts NLP intent back to structured query
-func (nlp *NLPProcessor) BuildQuery(intent *QueryIntent) map[string]interface{} {
-	query := make(map[string]interface{})
-
-	if intent.Action != "" {
-		query["action"] = intent.Action
-	}
-
-	if len(intent.Filters) > 0 {
-		query["filters"] = intent.Filters
-	}
-
-	if intent.TimeRange != nil {
-		query["time_range"] = intent.TimeRange
-	}
-
-	if len(intent.Parameters) > 0 {
-		query["parameters"] = intent.Parameters
-	}
-
-	query["confidence"] = intent.Confidence
-
-	return query
-}
-
-// FormatResponse generates a natural language response
-func (nlp *NLPProcessor) FormatResponse(action string, results interface{}, lang string) string {
-	if lang == "" {
-		lang = "tr" // Default to Turkish
-	}
-
-	templates := map[string]map[string]string{
-		"tr": {
-			"list_empty":       "Belirtilen kriterlere uygun görev bulunamadı.",
-			"list_found":       "%d görev bulundu.",
-			"create_success":   "Görev başarıyla oluşturuldu: %s",
-			"update_success":   "Görev güncellendi: %s",
-			"complete_success": "Görev tamamlandı: %s",
-			"delete_success":   "Görev silindi: %s",
-			"status_success":   "Görev: %s (%s)",
-			"error":            "İşlem sırasında hata oluştu: %s",
-		},
-		"en": {
-			"list_empty":       "No tasks found matching the specified criteria.",
-			"list_found":       "Found %d tasks.",
-			"create_success":   "Task created successfully: %s",
-			"update_success":   "Task updated: %s",
-			"complete_success": "Task completed: %s",
-			"delete_success":   "Task deleted: %s",
-			"status_success":   "Task: %s (%s)",
-			"error":            "Error occurred during operation: %s",
-		},
-	}
-
-	template := templates[lang]
-	if template == nil {
-		template = templates["tr"]
-	}
-
-	switch action {
-	case "list", "search":
-		tasks, _ := results.([]*Gorev)
-		if len(tasks) == 0 {
-			return template["list_empty"]
-		}
-		return fmt.Sprintf(template["list_found"], len(tasks))
-
-	case "create":
-		if title, ok := results.(string); ok {
-			return fmt.Sprintf(template["create_success"], title)
-		}
-		return template["create_success"]
-
-	case "update", "complete", "delete":
-		outcome, _ := results.(*taskActionOutcome)
-		lines := make([]string, 0, len(outcome.Tasks)+len(outcome.Unresolved))
-		for _, task := range outcome.Tasks {
-			lines = append(lines, fmt.Sprintf(template[action+"_success"], task.Title))
-		}
-		return joinOutcome(lines, outcome)
-
-	case "status":
-		outcome, _ := results.(*taskActionOutcome)
-		lines := make([]string, 0, len(outcome.Tasks)+len(outcome.Unresolved))
-		for _, task := range outcome.Tasks {
-			lines = append(lines, fmt.Sprintf(template["status_success"], task.Title, task.Status))
-		}
-		return joinOutcome(lines, outcome)
-
-	default:
-		if err, ok := results.(error); ok {
-			return fmt.Sprintf(template["error"], err.Error())
-		}
-		return template["error"]
-	}
-}
-
-// joinOutcome adds one line per reference that named no task to the lines of an
-// action's outcome, so that nothing the query asked for goes unmentioned
-func joinOutcome(lines []string, outcome *taskActionOutcome) string {
-	for _, unresolved := range outcome.Unresolved {
-		lines = append(lines, unresolved.Reason)
-	}
-	return strings.Join(lines, "\n")
-}
-
-// ValidateIntent checks if the parsed intent is actionable
-func (nlp *NLPProcessor) ValidateIntent(ctx context.Context, intent *QueryIntent) error {
-	if intent.Confidence < constants.ConfidenceThreshold {
-		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.queryConfidenceTooLow", map[string]interface{}{"Confidence": fmt.Sprintf("%.2f", intent.Confidence), "Query": intent.Raw}))
-	}
-
-	if intent.Action == "" {
-		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.noActionIdentified", map[string]interface{}{"Query": intent.Raw}))
-	}
-
-	// Validate action-specific requirements
-	switch intent.Action {
-	case "create":
-		// Create actions should have some content indication
-		if !strings.Contains(strings.ToLower(intent.Raw), "görev") &&
-			!strings.Contains(strings.ToLower(intent.Raw), "task") {
-			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.createActionRequiresContent"))
-		}
-	case "update", "complete", "delete":
-		// These actions need task reference
-		if refs, ok := intent.Parameters["task_references"]; !ok || len(refs.([]string)) == 0 {
-			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.actionRequiresTaskReference", map[string]interface{}{"Action": intent.Action}))
-		}
-	}
-
-	return nil
-}
-
-// ExtractTaskContent extracts task content from natural language
-func (nlp *NLPProcessor) ExtractTaskContent(query string) map[string]interface{} {
-	content := make(map[string]interface{})
-
-	// Extract title (usually the main part after action words)
-	normalized := strings.ToLower(query)
-
-	// Remove action words to get the content
-	actionWords := []string{
-		"görev oluştur", "yeni görev", "ekle", "oluştur", "yap",
-		"create task", "new task", "add task", "make task",
-	}
-
-	title := query
-	for _, action := range actionWords {
-		if strings.Contains(normalized, action) {
-			parts := strings.Split(query, action)
-			if len(parts) > 1 {
-				title = strings.TrimSpace(parts[1])
-				break
-			}
-		}
-	}
-
-	// Clean title
-	title = strings.Trim(title, `"'`)
-	if title != "" {
-		content["title"] = title
-	}
-
-	// Extract description if separated by colon or dash
-	if strings.Contains(title, ":") {
-		parts := strings.SplitN(title, ":", 2)
-		content["title"] = strings.TrimSpace(parts[0])
-		content["description"] = strings.TrimSpace(parts[1])
-	} else if strings.Contains(title, " - ") {
-		parts := strings.SplitN(title, " - ", 2)
-		content["title"] = strings.TrimSpace(parts[0])
-		content["description"] = strings.TrimSpace(parts[1])
-	}
-
-	// Extract due date from time expressions
-	if timeRange := nlp.parseTimeExpressions(normalized); timeRange != nil && timeRange.Start != nil {
-		content["due_date"] = timeRange.Start.Format("2006-01-02T15:04:05Z07:00")
-	}
-
-	return content
 }

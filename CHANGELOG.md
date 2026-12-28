@@ -42,6 +42,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Code which nothing called: the cleanup of the workspaces which were not accessed for a while, the third
   constructor of the MCP server and the second registration of the route of the MCP bridge. A workspace stays
   registered until it is unregistered or the server ends, as the pages tell
+- The second path of the search in natural language, which no server ever entered, and the automatic state
+  manager it existed for. The path read a query as an action and carried it out, create, update, complete or
+  delete, and looked at nothing of the text of a search: a query for `remove the last task` would have removed
+  a task through `gorev_search`, which asks for no confirmation. The manager held state transitions and
+  inactivity timers which nothing ran. The search in natural language is answered as it was: by its own
+  phrases, then by the words of the query in the titles and the descriptions
 
 ### Fixed
 
@@ -208,6 +214,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its title
 - The health check is asked of the route of the server: a stand-in application with a health route of its own
   was asked before
+- A test pins that a query in natural language changes no task: six queries which read as an action make,
+  change and remove none
 
 ## [v0.18.1] - 2026-12-25
 
