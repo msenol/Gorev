@@ -458,8 +458,10 @@ another user: configure the provider again there.
 The database is looked for in this order, and the first one found is used: the file `GOREV_DB_PATH`
 names; `.gorev/gorev.db` in the current directory and in its parents up to three levels up;
 `~/.gorev/gorev.db`; `gorev.db` under `GOREV_ROOT` when it is set, then next to the binary and in a few
-directories above it. When none exists, a new database is created under `GOREV_ROOT`, in the project
-root the binary sits in, or in the current directory.
+directories above it. When none exists, a new database is made under `GOREV_ROOT`, in the project
+root the binary sits in, or in the current directory, by the commands which make one, as `init` and
+`serve`. The commands of `gorev mcp` read a database and make none: where there is none they say so,
+and that `gorev init` makes it.
 
 `mcp-proxy` finds the daemon through its lock file (`~/.gorev-daemon/.lock`). Without a daemon it
 starts one the way `GOREV_MCP_CONNECTION_MODE` says: `remote` connects to `GOREV_API_HOST` and

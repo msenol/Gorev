@@ -38,8 +38,25 @@ var (
 	dbPathFlag     string
 )
 
-// getDatabasePath returns the correct path to database file
+// getDatabasePath returns the path of the database: one which is there (see
+// findDatabasePath), else the path where a new one is made, under GOREV_ROOT, in
+// the project root or in the directory of the process
 func getDatabasePath() string {
+	return databasePath(true)
+}
+
+// findDatabasePath returns the path of a database which is there: the one
+// GOREV_DB_PATH names, else a workspace database next to the directory of the
+// process and in its three parents, else the one of the home directory, else one
+// next to the executable or under GOREV_ROOT. None gives "": a command which only
+// reads a database makes none, and answers that there is none
+func findDatabasePath() string {
+	return databasePath(false)
+}
+
+// databasePath looks for a database as findDatabasePath says. Without one it gives
+// where a new database is made when create is set, else ""
+func databasePath(create bool) string {
 	// First priority: GOREV_DB_PATH environment variable (can be set by any MCP client)
 	if dbPath := os.Getenv("GOREV_DB_PATH"); dbPath != "" {
 		// Clean the path and make it absolute if not already
@@ -48,6 +65,14 @@ func getDatabasePath() string {
 			if cwd, err := os.Getwd(); err == nil {
 				cleanPath = filepath.Join(cwd, cleanPath)
 			}
+		}
+		// The database the variable names is not there yet: only a command which
+		// makes one goes on to it
+		if !create {
+			if _, err := os.Stat(cleanPath); err != nil {
+				return ""
+			}
+			return cleanPath
 		}
 		// Ensure the directory exists
 		if dir := filepath.Dir(cleanPath); dir != "" {
@@ -92,8 +117,12 @@ func getDatabasePath() string {
 	// Get the executable path
 	exePath, err := os.Executable()
 	if err != nil {
-		// Fallback to current directory
-		return "gorev.db"
+		// Without the path of the executable no database is looked for next to it:
+		// a new one is made in the directory of the process
+		if create {
+			return "gorev.db"
+		}
+		return ""
 	}
 
 	// Get the directory of the executable
@@ -128,6 +157,11 @@ func getDatabasePath() string {
 			// Found existing database
 			return cleanPath
 		}
+	}
+
+	// No existing database: a command which only reads one has nothing to read
+	if !create {
+		return ""
 	}
 
 	// If no existing database found, determine where to create a new one

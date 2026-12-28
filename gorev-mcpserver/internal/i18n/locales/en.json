@@ -194,6 +194,7 @@
     "pathSaveFailed": "failed to save path to database: {{.Error}}",
     "taskGetFailed": "failed to get task {{.TaskID}}: {{.Error}}",
     "databaseGetFailed": "failed to get database: {{.Error}}",
+    "databaseNotFound": "no database was found here: run `gorev init` first, or name a database in GOREV_DB_PATH",
     "filePathQueryFailed": "failed to query file paths: {{.Error}}",
     "rowIterationError": "row iteration error: {{.Error}}",
     "activeProjectRetrieve": "failed to retrieve active project: {{.Error}}",

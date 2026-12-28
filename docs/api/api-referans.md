@@ -470,7 +470,8 @@ Veritabanı şu sırayla aranır, bulunan ilk dosya kullanılır: `GOREV_DB_PATH
 geçerli dizindeki ve üç düzey yukarıya kadar olan üst dizinlerdeki `.gorev/gorev.db`; `~/.gorev/gorev.db`;
 `GOREV_ROOT` verilmişse onun altındaki `gorev.db`, sonra ikilinin yanındaki ve birkaç üst dizinindeki
 `gorev.db`. Hiçbiri yoksa `GOREV_ROOT` altında, ikilinin içinde bulunduğu proje kökünde ya da geçerli
-dizinde yeni bir veritabanı kurulur.
+dizinde, veritabanı yapan komutlar (`init`, `serve`) tarafından yeni bir veritabanı kurulur. `gorev mcp`
+komutları veritabanını okur ve yapmaz: yoksa bunu söylerler ve `gorev init`'in yaptığını bildirirler.
 
 `mcp-proxy` daemon'ı kilit dosyasıyla (`~/.gorev-daemon/.lock`) bulur. Daemon yoksa
 `GOREV_MCP_CONNECTION_MODE`'un dediği gibi bir tane başlatır: `remote`, `GOREV_API_HOST` ve

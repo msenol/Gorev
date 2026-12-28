@@ -213,9 +213,13 @@ func createMCPProjectsCommand() *cobra.Command {
 }
 
 // callTool opens the database of the workspace, calls the tool in this process and
-// returns its answer
+// returns its answer. A workspace which has no database yet is named as such: the
+// commands of `gorev mcp` make none, `gorev init` does
 func callTool(toolName string, params map[string]interface{}) (*mcpgo.CallToolResult, error) {
-	dbPath := getDatabasePath()
+	dbPath := findDatabasePath()
+	if dbPath == "" {
+		return nil, errors.New(i18n.T("error.databaseNotFound"))
+	}
 	if debugMode {
 		fmt.Fprintf(os.Stderr, "Debug: Using database: %s\n", dbPath)
 		fmt.Fprintf(os.Stderr, "Debug: Calling tool %s with params: %v\n", toolName, params)

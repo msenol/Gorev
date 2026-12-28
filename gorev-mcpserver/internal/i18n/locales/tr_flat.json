@@ -249,6 +249,7 @@
   "error.pathSaveFailed": "yol veritabanına kaydedilemedi: {{.Error}}",
   "error.taskGetFailed": "görev {{.TaskID}} getirilemedi: {{.Error}}",
   "error.databaseGetFailed": "veritabanı getirilemedi: {{.Error}}",
+  "error.databaseNotFound": "burada veritabanı bulunamadı: önce `gorev init` çalıştırın ya da bir veritabanını GOREV_DB_PATH ile adlandırın",
   "error.filePathQueryFailed": "dosya yolu sorgulanamadı: {{.Error}}",
   "error.rowIterationError": "satır okuma hatası: {{.Error}}",
   "error.activeProjectRetrieve": "aktif proje getirilemedi: {{.Error}}",
