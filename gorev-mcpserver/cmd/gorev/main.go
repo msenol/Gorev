@@ -216,11 +216,25 @@ func main() {
 	}
 
 	rootCmd := newRootCommand()
-	if err := rootCmd.Execute(); err != nil {
-		// Nothing is left to report a failed report to: the exit code says it failed
-		_ = writeError(os.Stderr, err)
-		os.Exit(1)
+	os.Exit(execute(rootCmd, os.Stderr))
+}
+
+// execute runs the command line and gives the exit status. A command line which
+// is not well formed is reported by cobra, with its usage. A command which ran
+// and failed is reported once, to w, in the language of the process and without
+// the usage: its failure says what went wrong, and the usage is for a command
+// line which cobra refuses
+func execute(rootCmd *cobra.Command, w io.Writer) int {
+	failed, err := rootCmd.ExecuteC()
+	if err == nil {
+		return 0
 	}
+	// A command which ran leaves its report to the process (see newRootCommand)
+	if failed.SilenceErrors {
+		// Nothing is left to report a failed report to: the exit code says it failed
+		_ = writeError(w, err)
+	}
+	return 1
 }
 
 // writeError reports a failed command to w in the language of the process
@@ -256,7 +270,14 @@ func newRootCommand() *cobra.Command {
 		Long:    i18n.T("cli.appLongDescription"),
 		Example: i18n.T("cli.appExamples"),
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
-			return resolveLanguage(cmd)
+			if err := resolveLanguage(cmd); err != nil {
+				return err
+			}
+			// The command line is well formed from here, so the usage is not what
+			// helps with what fails next. A command which ran leaves its report to
+			// the process, which names the failure once, in the language
+			cmd.SilenceUsage, cmd.SilenceErrors = true, true
+			return nil
 		},
 	}
 
