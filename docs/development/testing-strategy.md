@@ -607,6 +607,7 @@ display, which `xvfb-run -a` gives it. The documentation workflow checks the Mar
 ```yaml
 # .github/workflows/docs-quality.yml
 - run: npm run lint:md:check
+- run: ./scripts/check-links.sh
 - run: npm run docs:links
 - run: npm run docs:spelling
 - run: ./scripts/validate-docs.sh --versions --verbose

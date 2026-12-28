@@ -464,9 +464,9 @@ Three workflows run on every pull request (and on a push to `main` and `develop`
 - `.github/workflows/go-test.yml`: builds the Web UI with `.github/actions/web-ui`, downloads and verifies the Go
   modules, runs `golangci-lint` v2.16.0 and runs
   `go test -race -p 1 -coverprofile=coverage.txt -covermode=atomic -timeout 60m ./...`.
-- `.github/workflows/docs-quality.yml`: runs `npm run lint:md:check`, `npm run docs:links`, `npm run docs:spelling`,
-  `./scripts/validate-docs.sh --versions --verbose`, a check that the release notes of the newest version can be
-  read and a documentation structure check, then `./scripts/validate-docs.sh --verbose`.
+- `.github/workflows/docs-quality.yml`: runs `npm run lint:md:check`, `./scripts/check-links.sh`, `npm run docs:links`,
+  `npm run docs:spelling`, `./scripts/validate-docs.sh --versions --verbose`, a check that the release notes of
+  the newest version can be read and a documentation structure check, then `./scripts/validate-docs.sh --verbose`.
 - `.github/workflows/vscode-extension.yml`: runs `npm ci` and `xvfb-run -a npm test` in `gorev-vscode` (compile,
   lint, then the unit suite in the extension host).
 
