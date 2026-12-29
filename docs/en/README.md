@@ -14,13 +14,14 @@ international users and contributors.
 ### 👥 [User Guide](../guides/user/)
 
 - [Usage Guide](../guides/user/usage.md) - Detailed usage examples and workflows
-- [MCP Tools Reference](../guides/user/mcp-tools.md) - Complete reference for all 36 MCP tools
+- [MCP Tools Reference](../guides/user/mcp-tools.md) - Complete reference for the 27 MCP tools
 - [VS Code Extension](../../gorev-vscode/README.md) - Visual interface documentation
 - [Troubleshooting](../debugging/) - Common issues and solutions
 
 ### 🛠 [Development](../development/)
 
-- [Architecture](../architecture/architecture-v2.md) - System design and technical overview
+- [Daemon Architecture](../architecture/daemon-architecture.md) - What the binary does: the daemon and its clients
+- [Architecture v2](../architecture/architecture-v2.md) - A design, not a description of the binary
 - [Contributing](../development/contributing.md) - How to contribute to the project
 - [Testing Guide](../development/testing-strategy.md) - Testing strategies and guidelines
 - [Extending Gorev](../../CONTRIBUTING.md) - An MCP tool, a REST route, a command or a migration

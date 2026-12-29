@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Twenty-two pages written between June and October 2025 which record an older version (release notes, reports,
   plans and summaries) read as pages of today. Each says at its top what it is, and the tests which read the
   pages leave it out
+- The English documentation index offered the design of the architecture v2 as the system architecture and
+  did not list the page which describes the binary. It leads to the Daemon Architecture now and calls v2 a
+  design. The index and the homepages also offered the roadmap of June 2025 as the complete history of the
+  project: they call it a record and lead to the changelog
 
 ### Tests
 

@@ -97,9 +97,10 @@ they cannot drift from the server.
 
 | Guide | Description | Audience |
 |-------|-------------|----------|
-| [System Architecture](architecture/architecture-v2.md) | Technical architecture details | Developers |
+| [Daemon Architecture](architecture/daemon-architecture.md) | What the binary does: the daemon, its clients and the REST API | Developers |
+| [Architecture v2](architecture/architecture-v2.md) | A design, not a description of the binary | Developers |
 | [Contributing Guide](development/contributing.md) | How to contribute to Gorev | Contributors |
-| [Development History](development/TASKS.md) | Complete project history | Developers |
+| [Task Roadmap of June 2025](development/TASKS.md) | A record of the project at v0.7.0-beta.1 | Developers |
 | [Roadmap](../ROADMAP.md) | Development roadmap and future plans | All |
 
 ### Migration & Upgrades
@@ -190,9 +191,10 @@ docs/
 ├── migration/                        # Migration guides
 │   └── v0.15-to-v0.16.md            # v0.15 → v0.16 migration
 ├── architecture/                     # Architecture documentation
-│   └── architecture-v2.md           # System architecture
+│   ├── daemon-architecture.md       # What the binary does: the daemon, its clients and the REST API
+│   └── architecture-v2.md           # A design, not a description of the binary
 ├── development/                      # Development documentation
-│   ├── TASKS.md                     # Development history
+│   ├── TASKS.md                     # A record of the project at v0.7.0-beta.1
 │   └── contributing.md              # Contributing guide
 ├── user-guide/                      # Guides kept from earlier versions
 │   └── advanced-search-guide.md     # Search and filter profiles (TR)
@@ -229,10 +231,10 @@ docs/
 
 **Developers (Contributing)**
 
-1. Read architecture: [System Architecture](architecture/architecture-v2.md)
+1. Read architecture: [Daemon Architecture](architecture/daemon-architecture.md)
 2. Review contributing guide: [Contributing Guide](development/contributing.md)
 3. Understand MCP tools: [MCP Tools Reference](api/MCP_TOOLS_REFERENCE.md)
-4. Check development history: [Development History](development/TASKS.md)
+4. Read the history of the project: [Changelog](../CHANGELOG.md)
 
 **AI Assistant Users (Claude, Copilot, etc.)**
 

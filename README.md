@@ -503,7 +503,8 @@ For detailed documentation, see the [docs/](docs/) folder:
   [Daemon Architecture](docs/architecture/daemon-architecture.md) describes what the binary does
 - 💻 [Contributing Guide](CONTRIBUTING.md) - How to contribute
 - 🗺️ [Roadmap](ROADMAP.md) - Development roadmap and future plans
-- 📚 [Development History](docs/development/TASKS.md) - Complete project history
+- 📚 [Task Roadmap of June 2025](docs/development/TASKS.md) - a record of the project at v0.7.0-beta.1; every
+  version is in the [changelog](CHANGELOG.md)
 
 ### AI Assistant Documentation
 
