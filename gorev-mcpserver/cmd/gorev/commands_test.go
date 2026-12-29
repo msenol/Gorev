@@ -49,6 +49,7 @@ var historicalFiles = map[string]string{
 	"docs/development/REFACTOR_ENGLISH_FIELDS.md":                     "Tamamlanmış bir işin kaydı",
 	"docs/development/documentation-update-report-v0.11.1-phase10.md": "A record of a documentation update made for v0.11.1",
 	"docs/development/dry-patterns-guide.md":                          "A historical guide",
+	"docs/guides/user/vscode-extension.md":                            "Eski bir sürümün kaydı",
 	"docs/migration/v0.15-to-v0.16.md":                                "A historical guide",
 	"gorev-mcpserver/docs/MIGRATION_GUIDE_v0.17.md":                   "A historical guide",
 	"gorev-mcpserver/docs/i18n/PHASE_1_COMPLETE.md":                   "A record of the first phase of the i18n work",

@@ -1275,7 +1275,7 @@ The version has no release of its own: it ships with v0.18.0.
 
 - [Daemon Architecture](../architecture/daemon-architecture.md)
 - [MCP Configuration Examples](../guides/mcp-config-examples.md)
-- [VS Code Extension Guide](../guides/user/vscode-extension.md)
+- [VS Code extension](../../gorev-vscode/README.md)
 - [MCP Tools, the user guide](../guides/user/mcp-tools.md) (Turkish)
 - [MCP Araçları, the reference in Turkish](../../gorev-mcpserver/docs/mcp-araclari.md)
 - [CHANGELOG](../../CHANGELOG.md)

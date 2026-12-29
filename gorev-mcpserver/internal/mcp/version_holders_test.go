@@ -30,16 +30,23 @@ var jsonVersionHolders = []string{
 
 // textVersionHolders are the files which hold the version in their text: the literal
 // of the command line when it is built without the Makefile, the user agent of the AI
-// providers, and the release the install scripts name as an example. The pattern
-// captures the version without its v, whether or not the file writes one
+// providers, the release the install scripts name as an example, the badge of a page
+// of the extension and the heading which opens the changelog of the extension. The
+// pattern captures the version without its v, whether or not the file writes one
 var textVersionHolders = []struct {
 	file    string
 	pattern string
+	// newestAlone reads the first match alone: a changelog goes on through every
+	// version below the newest
+	newestAlone bool
 }{
-	{"gorev-mcpserver/cmd/gorev/main.go", `(?m)^\s*version\s*=\s*"v(\d+\.\d+\.\d+)"`},
-	{"gorev-mcpserver/internal/ai/providers/http_client.go", `Gorev/(\d+\.\d+\.\d+)`},
-	{"install.sh", `v(\d+\.\d+\.\d+)`},
-	{"install.ps1", `v(\d+\.\d+\.\d+)`},
+	{"gorev-mcpserver/cmd/gorev/main.go", `(?m)^\s*version\s*=\s*"v(\d+\.\d+\.\d+)"`, false},
+	{"gorev-mcpserver/internal/ai/providers/http_client.go", `Gorev/(\d+\.\d+\.\d+)`, false},
+	{"install.sh", `v(\d+\.\d+\.\d+)`, false},
+	{"install.ps1", `v(\d+\.\d+\.\d+)`, false},
+	{"gorev-vscode/README.md", `Version-(\d+\.\d+\.\d+)-`, false},
+	{"gorev-vscode/README.tr.md", `Version-(\d+\.\d+\.\d+)-`, false},
+	{"gorev-vscode/CHANGELOG.md", `(?m)^## \[(\d+\.\d+\.\d+)\]`, true},
 }
 
 // TestTheVersionHoldersNameTheNewestVersion reads the files which hold the version of
@@ -65,6 +72,9 @@ func TestTheVersionHoldersNameTheNewestVersion(t *testing.T) {
 			shown := []string{}
 			for _, match := range regexp.MustCompile(holder.pattern).FindAllStringSubmatch(string(repositoryFile(t, holder.file)), -1) {
 				shown = append(shown, match[1])
+				if holder.newestAlone {
+					break
+				}
 			}
 			requireNewestVersion(t, holder.file, newest, shown)
 		})

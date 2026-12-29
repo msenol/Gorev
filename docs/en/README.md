@@ -15,7 +15,7 @@ international users and contributors.
 
 - [Usage Guide](../guides/user/usage.md) - Detailed usage examples and workflows
 - [MCP Tools Reference](../guides/user/mcp-tools.md) - Complete reference for all 36 MCP tools
-- [VS Code Extension](../guides/user/vscode-extension.md) - Visual interface documentation
+- [VS Code Extension](../../gorev-vscode/README.md) - Visual interface documentation
 - [Troubleshooting](../debugging/) - Common issues and solutions
 
 ### 🛠 [Development](../development/)

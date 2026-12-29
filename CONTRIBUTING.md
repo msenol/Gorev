@@ -295,9 +295,11 @@ example `createMCPListCommand` (`mcp_commands.go`) or `createIDECommand` (`main.
   `out`, `dist`, `binaries` and `.vscode-test`), reading the fenced blocks and the code spans; a tool after
   `gorev mcp call` must be registered. Write a command in a page only as the binary has it, and never put a prose
   word right after the bare name of the binary in a code span.
-- `TestTheVersionBannersNameTheNewestVersion` reads the same pages for a version banner, a `**Version**` label in
-  bold: a page which states a version names the newest release of the changelog. A banner is changed after the page
-  is read against the code; `TestTheHomepagesNameTheNewestVersion` holds the homepages to the same version.
+- `TestTheVersionBannersNameTheNewestVersion` reads the same pages for a version banner, a label in bold:
+  `Version`, `Versiyon`, `Sürüm`, `Geçerli Olduğu Sürüm` or `Applies to`, with the colon inside the bold or
+  after it, which `versionLabel` of `internal/testing/markdown.go` matches. A page which states a version names
+  the newest release of the changelog, and a banner is changed after the page is read against the code;
+  `TestTheHomepagesNameTheNewestVersion` holds the homepages to the same version.
 - A page which shows an older version or a design on purpose is left out of both tests. The pages of `docs/legacy`,
   `docs/releases` and `docs/reports` say so by the name of their directory; a page in its own right has to say so
   at its top and is listed with those words in `historicalFiles` of `gorev-mcpserver/cmd/gorev/commands_test.go`,
