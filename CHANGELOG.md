@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   was left behind
 - `TestTheVersionBannersNameTheNewestVersion` reads a banner labelled `**Versiyon**`, `**Sürüm**`,
   `**Geçerli Olduğu Sürüm**` or `**Applies to**` too: nine more pages state their version this way
+- `TestTheVersionBannersNameTheNewestVersion` reads the first heading of a page next to its banners, and is
+  named `TestThePagesOfTodayNameTheNewestVersion`: a title which names versions names the newest release among
+  them. Ten of the pages above carried an older version in their title
 
 ## [v0.19.0] - 2026-12-29
 

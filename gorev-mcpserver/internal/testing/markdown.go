@@ -14,8 +14,18 @@ var inlineCode = regexp.MustCompile("`([^`\n]+)`")
 // what it applies to
 var versionLabel = regexp.MustCompile(`\*\*(?:Version|Versiyon|Sürüm|Geçerli Olduğu Sürüm|Applies to):?\*\*[: ]*`)
 
-// firstVersion matches the first version a text names, with a v or without one
+// firstVersion matches a version a text names, with a v or without one
 var firstVersion = regexp.MustCompile(`\bv?(\d+\.\d+\.\d+)`)
+
+// versionIn returns the first version a text names, without its v, or an empty
+// text when it names none
+func versionIn(text string) string {
+	version := firstVersion.FindStringSubmatch(text)
+	if version == nil {
+		return ""
+	}
+	return version[1]
+}
 
 // Line is a line of a page with its number, as an editor numbers the lines from
 // 1, and whether the line is inside a code fence
@@ -63,13 +73,28 @@ func VersionBanners(document string) []string {
 			continue
 		}
 		for _, after := range versionLabel.Split(inlineCode.ReplaceAllString(line.Text, ""), -1)[1:] {
-			version := firstVersion.FindStringSubmatch(after)
-			if version == nil {
-				found = append(found, "")
-			} else {
-				found = append(found, version[1])
-			}
+			found = append(found, versionIn(after))
 		}
 	}
 	return found
+}
+
+// TitleVersions returns every version a page in Markdown names in its first
+// heading of the first level, without its v. It returns nil when the heading
+// names none or the page has none. A heading inside a code fence is not the
+// title of the page
+func TitleVersions(document string) []string {
+	for _, line := range Markdown(document) {
+		if line.Fenced {
+			continue
+		}
+		if heading := strings.TrimSpace(line.Text); strings.HasPrefix(heading, "# ") {
+			var found []string
+			for _, version := range firstVersion.FindAllStringSubmatch(heading, -1) {
+				found = append(found, version[1])
+			}
+			return found
+		}
+	}
+	return nil
 }

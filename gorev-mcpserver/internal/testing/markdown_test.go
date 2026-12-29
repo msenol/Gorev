@@ -73,3 +73,28 @@ func TestVersionBannersAreReadInEveryForm(t *testing.T) {
 		})
 	}
 }
+
+// TestTitleVersions: a page states its version in its first heading, in every
+// version the heading names
+func TestTitleVersions(t *testing.T) {
+	tests := []struct {
+		name     string
+		document string
+		versions []string
+	}{
+		{"a version with its v", "# Release v0.6.1 - L10n System Fix\n", []string{"0.6.1"}},
+		{"no v", "# CHANGELOG 0.14.1\n", []string{"0.14.1"}},
+		{"every version of a range", "# Migration Guide: v0.18.0 → v0.19.0\n", []string{"0.18.0", "0.19.0"}},
+		{"a version only in a lower heading", "# Change Log\n\n## [0.19.0]\n", nil},
+		{"a page without a heading of the first level", "## Overview\n", nil},
+		{"the first heading alone", "# Release v0.5.0\n\n# Release v0.6.0\n", []string{"0.5.0"}},
+		{"a version in a fence before the title", "```\n# Linux/macOS\n```\n# Title\n", nil},
+		{"a number which is not a version", "# Architecture v2.0\n", nil},
+		{"a badge before the title", "[![Build](https://img.shields.io/badge/x-1.2.3-blue)](u)\n\n# Title\n", nil},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			assert.Equal(t, test.versions, TitleVersions(test.document))
+		})
+	}
+}

@@ -216,13 +216,9 @@ func TestTheTextsNameCommandsTheBinaryHas(t *testing.T) {
 // the commands of an older version on purpose says so at its top
 func TestTheDocumentsNameCommandsTheBinaryHas(t *testing.T) {
 	tree, tools := newCommandsOf(), toolNames()
-	for _, page := range pages(t) {
-		if isHistory(page) {
-			continue
-		}
-		raw, err := os.ReadFile(filepath.Join(repositoryRoot, page))
-		require.NoError(t, err)
-		shown := codeOf(page, string(raw))
+	documents := pagesOfToday(t)
+	for _, page := range slices.Sorted(maps.Keys(documents)) {
+		shown := codeOf(page, documents[page])
 		if !slices.ContainsFunc(shown, func(code testinghelpers.Line) bool { return commandMention.MatchString(code.Text) }) {
 			continue
 		}
@@ -276,6 +272,21 @@ func pages(t *testing.T) []string {
 func top(document string) string {
 	lines := strings.SplitN(document, "\n", 21)
 	return strings.Join(lines[:min(len(lines), 20)], "\n")
+}
+
+// pagesOfToday are the pages which are not history, with their text
+func pagesOfToday(t *testing.T) map[string]string {
+	t.Helper()
+	found := map[string]string{}
+	for _, page := range pages(t) {
+		if isHistory(page) {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(repositoryRoot, page))
+		require.NoError(t, err)
+		found[page] = string(raw)
+	}
+	return found
 }
 
 // isHistory tells whether a page shows an older version or a design on purpose: it is
