@@ -1,7 +1,7 @@
 # Gorev API Reference
 
 **Last Updated**: December 18, 2026
-**Applies to**: v0.18.1
+**Applies to**: v0.19.0
 
 The data models of the Gorev server, its command line, its configuration, its internationalization and
 its database. The two interfaces that hand out the data models are documented apart, and this page does

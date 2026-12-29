@@ -1,6 +1,6 @@
 # 🧪 Gorev Testing Strategy - Comprehensive Test Infrastructure
 
-**Version**: v0.18.1
+**Version**: v0.19.0
 **Last Updated**: December 26, 2026
 **Coverage**: Server 70.7% of statements (goal 80%+) | VS Code extension: no coverage report
 **Status**: Production Ready

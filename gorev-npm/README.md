@@ -10,6 +10,18 @@
 
 ## ✨ What's New
 
+### v0.19.0
+
+**A search only reads** - A query in natural language changes no task, and it is answered as its phrase asks, the
+same way at every run: `yüksek öncelik` gives the tasks of high priority and `tamamlanmamış` those which are
+pending or in progress.
+
+**The language of the environment** - The package takes its language from `GOREV_LANG`, else from the prefix of
+`LANG`, as the binary does.
+
+**The lock of the daemon** - `gorev daemon-status` keeps the lock file of a daemon which runs and answers nothing,
+where it took it before.
+
 ### v0.18.1
 
 **The REST API on `127.0.0.1`** - From this version on a program on another machine reaches the REST API and the

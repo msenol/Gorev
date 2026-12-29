@@ -1,6 +1,6 @@
 # Web UI Guide
 
-**Version**: v0.18.1
+**Version**: v0.19.0
 **Last Updated**: December 26, 2026
 **Feature Status**: Embedded in the server binary; the page shows a heavy-development warning banner
 

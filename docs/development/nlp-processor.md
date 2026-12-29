@@ -1,6 +1,6 @@
 # 🧠 NLP Processor - Advanced Natural Language Processing
 
-**Version**: v0.18.1  
+**Version**: v0.19.0  
 **Last Updated**: December 28, 2026  
 **Status**: Production Ready  
 **Languages**: Turkish 🇹🇷 | English 🇺🇸  

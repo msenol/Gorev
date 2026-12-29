@@ -5,7 +5,13 @@ All notable changes to Gorev will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [v0.19.0] - 2026-12-29
+
+A query in natural language only reads from this version on: `gorev_search` changes no task, and it is
+answered as its phrase asks, the same way at every run. `install.ps1` runs on Windows as the README tells a
+user to run it, and a failed install no longer ends the shell. `gorev daemon-status` keeps the lock file of a
+daemon which runs and answers nothing, where it took it before, and a start which is refused names the reason.
+The npm package takes its language from the environment, as the binary does.
 
 ### Changed
 

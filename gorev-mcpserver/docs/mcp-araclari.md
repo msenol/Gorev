@@ -1,9 +1,9 @@
-# MCP Araçları Referansı - v0.18.1
+# MCP Araçları Referansı - v0.19.0
 
 Kayıt defterinin (registry) kaydettiği **27 MCP aracı** için eksiksiz referans: 11 temel, 7 birleşik, 4 dosya izleme
 ve 5 özel araç.
 
-**Son Güncelleme:** 28 Aralık 2026 | **Sürüm:** v0.18.1
+**Son Güncelleme:** 29 Aralık 2026 | **Sürüm:** v0.19.0
 
 Kayıt defteri (`internal/mcp/tool_registry.go`) her aracın şemasını tanımlar. Bu referans, İngilizce referansın
 ([`docs/api/MCP_TOOLS_REFERENCE.md`](../../docs/api/MCP_TOOLS_REFERENCE.md)) Türkçe karşılığıdır: parametreleri
@@ -1177,7 +1177,7 @@ Daemon, tek bir örnek çalıştığından emin olmak ve servis keşfi için bir
   "port": "5082",
   "start_time": "2026-12-18T10:30:00Z",
   "daemon_url": "http://localhost:5082",
-  "version": "0.18.1"
+  "version": "0.19.0"
 }
 ```
 
@@ -1280,6 +1280,15 @@ endpoint'i `ws://localhost:5082/ws` deneyseldir: görev güncellemelerini canlı
 ---
 
 ## 📊 Sürüm Geçmişi
+
+### v0.19.0 (29 Aralık 2026) - Doğal Dilde Bir Sorgu Yalnız Okur
+
+- **gorev_search** (`nlp`): bir sorgu hiçbir görevi değiştirmez ve bir kalıp her koşuda aynı şekilde yanıtlanır:
+  `yüksek öncelik` yüksek öncelikli görevleri, `tamamlanmamış` beklemede ve devam eden görevleri verir. Bir sorgu
+  bir işlemi adlandırıyorsa, kendi başına bir sözcük olarak ilk adlandırdığı işlem okunur
+- **Her araç**: yanıtın tamamı çağrının dilinde kurulur; `initialize` derlemenin sürümünü söyler
+- **gorev_file_watch_list**: dosya sisteminin artık izleyemediği bir yol listelenmez
+- **gorev_export**, **gorev_import**: yoldaki `~` sürecin ana dizinidir
 
 ### v0.18.1 (25 Aralık 2026) - Süzülen Alt Görev Üstünün Altında Gösterilir; Sağlayıcının Anahtarı Mühürlenir
 

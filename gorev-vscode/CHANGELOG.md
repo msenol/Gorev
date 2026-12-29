@@ -2,6 +2,19 @@
 
 All notable changes to the "gorev-vscode" extension will be documented in this file.
 
+## [0.19.0] - 2026-12-29
+
+### Fixed
+
+- The docker mode runs the compose file of `gorev.dockerComposeFile`. It read `gorev.serverPath`, the path of the
+  binary of the local mode, and fell back to `./docker-compose.yml`
+- The local mode names what the daemon printed when it refused to start, as the docker mode names the output of
+  a compose which fails
+
+The version follows the server's v0.19.0, which the extension starts in its automatic mode. That server answers a
+query in natural language without changing a task, and keeps the lock file of a daemon which runs and answers
+nothing.
+
 ## [0.18.1] - 2026-12-25
 
 Nothing changed in the code of the extension since 0.18.0; the version follows the server's v0.18.1, which the
