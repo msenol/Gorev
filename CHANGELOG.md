@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ROADMAP.md` and `docs/development/ROADMAP.md` are the plan of September 2025, which v0.16.0 to v0.19.0
   overtook: both say so at their top, and the tests which read the pages of today leave them out. The homepages
   and the documentation index call the roadmap a record instead of the future plans
+- `docs/guides/features/multi-workspace.md` named `gorev.serverPath` as the setting which gives the compose file
+  of the `docker` mode of the extension; the setting is `gorev.dockerComposeFile`
 
 ### Tests
 

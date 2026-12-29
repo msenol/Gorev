@@ -343,7 +343,7 @@ other folders are ignored.
 The settings involved (from `gorev-vscode/package.json`):
 
 - `gorev.connectionMode` (default `auto`): `auto`, `local` (the binary named by `gorev.serverPath`), `docker`
-  (the command `docker-compose` with the compose file named by `gorev.serverPath`, else `./docker-compose.yml`)
+  (the command `docker-compose` with the compose file named by `gorev.dockerComposeFile`, else `./docker-compose.yml`)
   or `remote` (using `gorev.serverUrl`, `gorev.apiHost`, `gorev.apiPort`).
 - `gorev.workspaceId` (default empty): the ID of the workspace. On the first connection the extension registers the
   folder (`path`, `name`, `workspace_id: ""`), receives the server-generated ID and stores it in the workspace
