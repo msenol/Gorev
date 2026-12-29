@@ -1,6 +1,6 @@
 # Geliştirici Rehberi
 
-**Version:** v0.18.1
+**Version:** v0.19.0
 **Last Updated:** 2026-12-23
 
 ---
@@ -474,7 +474,7 @@ cd gorev-mcpserver && make build-all
 make release-build               # cd gorev-mcpserver && make build-all
 
 # Tek platform (Web UI önce derlenmiş olmalı)
-./scripts/build-binary.sh 0.18.1 linux amd64 dist/gorev-linux-amd64
+./scripts/build-binary.sh 0.19.0 linux amd64 dist/gorev-linux-amd64
 
 # Docker imajı (kökteki Dockerfile önce Web UI'yi, sonra sunucuyu derler)
 make docker-build

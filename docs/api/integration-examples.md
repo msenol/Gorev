@@ -1,6 +1,6 @@
 # API Integration Examples - Gorev MCP Server
 
-**Version:** v0.18.1 | **Last Updated:** December 26, 2026
+**Version:** v0.19.0 | **Last Updated:** December 26, 2026
 
 Complete integration examples for connecting to Gorev MCP Server from different programming languages and platforms.
 
@@ -1008,4 +1008,4 @@ async function robustTaskCreation() {
 
 ---
 
-**Last Updated:** December 26, 2026 | **Version:** v0.18.1
+**Last Updated:** December 26, 2026 | **Version:** v0.19.0

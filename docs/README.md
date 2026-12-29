@@ -1,7 +1,7 @@
 # Gorev Documentation
 
-**Version:** v0.18.1
-**Last Updated:** December 25, 2026
+**Version:** v0.19.0
+**Last Updated:** December 29, 2026
 **Primary Language:** English
 **Secondary Language:** Turkish (see [Legacy Documentation](#secondary-language-turkish))
 
@@ -288,7 +288,15 @@ docs/
 
 ## 🔄 Version History
 
-### v0.18.1 (December 25, 2026) - Current
+### v0.19.0 (December 29, 2026) - Current
+
+- A query in natural language changes no task through `gorev_search`
+- `gorev daemon-status` keeps the lock file of a daemon which runs and answers nothing
+- A daemon answers a request whose workspace is missing or not registered with `400` or `404`, in place of `500`
+- The npm package takes its language from the environment, as the binary does
+- `install.ps1` runs on Windows; the docker mode of the extension runs `gorev.dockerComposeFile`
+
+### v0.18.1 (December 25, 2026)
 
 - The REST API listens on `127.0.0.1` unless `GOREV_API_HOST` names another address
 - The key of an AI provider is sealed before it is stored, with a key file outside the database

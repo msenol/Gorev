@@ -1,8 +1,8 @@
-# MCP Tools Reference - v0.18.1
+# MCP Tools Reference - v0.19.0
 
 Complete reference for the **27 MCP tools** the registry registers: 11 core, 7 unified, 4 file watcher and 5 special.
 
-**Last Updated**: December 28, 2026
+**Last Updated**: December 29, 2026
 
 The registry (`gorev-mcpserver/internal/mcp/tool_registry.go`) defines the schema of every tool. This reference
 names the parameters the way the schemas do, with the values of their enums. A test,
@@ -1181,6 +1181,16 @@ Reasoning: The form has three endpoints to adapt and a test suite to update.
 
 ## 📊 Version History
 
+### v0.19.0 (December 29, 2026) - A Search in Natural Language Only Reads
+
+- **gorev_search** (`nlp`): a query changes no task, and a phrase is answered as it asks, the same way at every
+  run: `yüksek öncelik` gives the tasks of high priority and `tamamlanmamış` those which are pending or in
+  progress. The action of a query is the phrase it names first, as a word of its own
+- **Every tool**: a whole answer is built in the language of the call, and `initialize` names the version of the
+  build
+- **gorev_file_watch_list**: a path which the file system cannot watch any more is not listed
+- **gorev_export**, **gorev_import**: `~` in a path is the home directory of the process
+
 ### v0.18.1 (December 25, 2026) - A Kept Subtask Is Shown Under Its Parent, and the Key of a Provider Is Sealed
 
 - **gorev_listele**: a subtask which `status`, `filter` or `tag` keeps is shown under its parent, and that one
@@ -1272,4 +1282,4 @@ The version has no release of its own: it ships with v0.18.0.
 
 ---
 
-**Note**: This documentation reflects v0.18.1, checked against the registry and the handlers.
+**Note**: This documentation reflects v0.19.0, checked against the registry and the handlers.

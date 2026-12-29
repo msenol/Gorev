@@ -1,6 +1,6 @@
 # Sequence Diagrams - Gorev Daemon
 
-**Version:** v0.18.1 | **Last Updated:** December 28, 2026
+**Version:** v0.19.0 | **Last Updated:** December 28, 2026
 
 Detailed sequence diagrams showing the flow of operations in Gorev daemon architecture.
 
@@ -522,4 +522,4 @@ benchmark run behind those figures for the current code. The Go benchmarks that 
 
 ---
 
-**Last Updated:** December 28, 2026 | **Version:** v0.18.1
+**Last Updated:** December 28, 2026 | **Version:** v0.19.0

@@ -1,6 +1,6 @@
 # DRY Pattern Library: The i18n Helpers
 
-**Version**: v0.18.1
+**Version**: v0.19.0
 **Last Updated**: December 26, 2026
 **Purpose**: Reference guide to the i18n helpers which build the messages of a request in its language
 

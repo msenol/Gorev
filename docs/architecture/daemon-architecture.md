@@ -1,6 +1,6 @@
 # Daemon Architecture - Gorev MCP Server
 
-**Version:** v0.18.1 | **Last Updated:** December 27, 2026 | **Status:** Production
+**Version:** v0.19.0 | **Last Updated:** December 27, 2026 | **Status:** Production
 
 ---
 
@@ -180,7 +180,7 @@ The lock file ensures **single daemon instance** per user and provides **service
   "port": "5082",
   "start_time": "2026-12-23T10:30:00Z",
   "daemon_url": "http://localhost:5082",
-  "version": "v0.18.1"
+  "version": "v0.19.0"
 }
 ```
 
@@ -323,7 +323,7 @@ ended on Windows.
 $ curl http://localhost:5082/api/health
 {
   "status": "healthy",
-  "version": "v0.18.1",
+  "version": "v0.19.0",
   "pid": 12345,
   "uptime": 8130.5,
   "time": 1764930000
@@ -873,7 +873,7 @@ A daemon runs already
    PID: 12345
    URL: http://localhost:5082
    Port: 5082
-   Version: v0.18.1
+   Version: v0.19.0
    Started: 2026-12-23T10:30:00+01:00
    Uptime: 2m0s
    Lock file: /home/user/.gorev-daemon/.lock

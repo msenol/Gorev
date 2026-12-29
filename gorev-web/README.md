@@ -2,7 +2,7 @@
 
 Modern React + TypeScript web interface for Gorev task management system.
 
-**Version:** v0.18.1 | **License:** MIT
+**Version:** v0.19.0 | **License:** MIT
 
 ## 📋 Overview
 

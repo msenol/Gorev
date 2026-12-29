@@ -1,6 +1,6 @@
 # Markdown Linting Guide
 
-**Version:** v0.18.1 | **Last Updated:** December 26, 2026
+**Version:** v0.19.0 | **Last Updated:** December 26, 2026
 
 This document describes the markdown linting setup for Gorev project documentation.
 
@@ -429,4 +429,4 @@ Quick lookup:
 
 ---
 
-**Last Updated:** December 26, 2026 | **Version:** v0.18.1
+**Last Updated:** December 26, 2026 | **Version:** v0.19.0
