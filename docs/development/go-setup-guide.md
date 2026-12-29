@@ -6,7 +6,10 @@ Bu doküman Gorev projesi için Go development environment'ın kurulumunu açık
 
 Gorev projesi aşağıdaki gereksinimleri karşılamalıdır:
 
-- **Go Version**: 1.21 veya üzeri
+- **Go Version**: 1.23.2 veya üzeri (`gorev-mcpserver/go.mod`: `go 1.23.2`, `toolchain go1.23.5`)
+- **Node.js**: 18+ ve npm (gorev-vscode ve gorev-web için)
+- **golangci-lint**: v2 (CI v2.16.0 kullanır)
+- **Make** ve **Git**
 - **Platform**: Linux, macOS, Windows
 - **WSL**: Windows kullanıcıları için WSL2 desteklenir
 
@@ -15,14 +18,14 @@ Gorev projesi aşağıdaki gereksinimleri karşılamalıdır:
 ### Option 1: Official Binary (Recommended)
 
 ```bash
-# Latest Go version'u indirin (Linux/WSL)
-wget https://go.dev/dl/go1.21.5.linux-amd64.tar.gz
+# Go 1.23.5'i indirin (Linux/WSL)
+wget https://go.dev/dl/go1.23.5.linux-amd64.tar.gz
 
 # Önceki kurulumu temizleyin
 sudo rm -rf /usr/local/go
 
 # Yeni version'u yükleyin
-sudo tar -C /usr/local -xzf go1.21.5.linux-amd64.tar.gz
+sudo tar -C /usr/local -xzf go1.23.5.linux-amd64.tar.gz
 
 # PATH'e ekleyin (bash/zsh)
 echo 'export PATH=$PATH:/usr/local/go/bin' >> ~/.bashrc
@@ -60,7 +63,7 @@ g install latest
 ```bash
 # Go version kontrol
 go version
-# Expected: go version go1.21.5 linux/amd64
+# Expected: go version go1.23.5 linux/amd64 or newer
 
 # GOPATH kontrol
 go env GOPATH
@@ -80,15 +83,13 @@ go env
 # Code formatting
 go install golang.org/x/tools/cmd/goimports@latest
 
-# Linting (optional but recommended)
-go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
-
-# Test coverage
-go install golang.org/x/tools/cmd/cover@latest
-
-# Database migrations (used in project)
-go install -tags 'postgres sqlite3' github.com/golang-migrate/migrate/v4/cmd/migrate@latest
+# Linting (required: make lint and CI use v2)
+go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 ```
+
+Test coverage Go ile birlikte gelir (`go tool cover`); `make test-coverage` bunu kullanır. Veritabanı
+migration'ları `gorev-mcpserver/internal/veri/migrations` altında gömülüdür ve sunucu açılışta bunları uygular
+(`migrateDBWithFS`); ayrı bir migration aracı kurulmaz.
 
 ## 🚀 Proje Build ve Test
 
@@ -115,7 +116,8 @@ make all
 
 ```bash
 # Server geliştirme
-make server-run          # Server'ı debug mode'da çalıştır
+make server-run          # Sunucuyu derleyip ./gorev serve ile çalıştır
+make dev-server          # Sunucuyu debug modda çalıştır (./gorev serve --debug)
 make server-test         # Unit testleri çalıştır
 make server-coverage     # Coverage raporunu oluştur
 
@@ -131,19 +133,8 @@ make pre-commit          # Commit öncesi tüm kontroller
 
 ### VS Code Integration
 
-`.vscode/settings.json`:
-
-```json
-{
-    "go.gopath": "${env:GOPATH}",
-    "go.goroot": "${env:GOROOT}",
-    "go.formatTool": "goimports",
-    "go.lintTool": "golangci-lint",
-    "go.testFlags": ["-v", "-race"],
-    "go.coverOnSave": true,
-    "go.coverageDisplayFormat": "highlight"
-}
-```
+Bu projenin VS Code ayarları için [Geliştirici Rehberi](gelistirme.md#vs-code-setup) sayfasındaki "VS Code Setup"
+bölümüne bakın. Bu depoda `.vscode/settings.json` tutulmaz (`.vscode/` `.gitignore` içindedir).
 
 ## 🐛 Troubleshooting
 
@@ -223,7 +214,7 @@ export PATH=$PATH:$GOROOT/bin:$GOBIN
 
 # Gorev Project
 export GOREV_LANG=tr                    # Default language
-export GOREV_DB_PATH="./gorev.db"      # Database path
+# export GOREV_DB_PATH="./gorev.db"     # İsteğe bağlı: varsayılan .gorev/gorev.db ya da ~/.gorev/gorev.db
 
 # Performance
 export GOCACHE=$HOME/.cache/go-build
@@ -240,4 +231,5 @@ export GOSUMDB=sum.golang.org
 
 ---
 
-Bu guide'ı takip ettikten sonra `make all` komutu başarıyla çalışmalıdır. Sorun yaşarsanız GitHub Issues'da bildirebilirsiniz.
+Bu guide'ı takip ettikten sonra `make all` komutu başarıyla çalışmalıdır. Sorun yaşarsanız GitHub Issues'da
+bildirebilirsiniz.

@@ -100,8 +100,9 @@ Eklentinin bağlantı modu `gorev.connectionMode` ayarıyla seçilir: `auto` (va
 }
 ```
 
-`local` modunda `gorev.serverPath` ikilinin yolunu verir; `docker` modunda `docker-compose` komutu, `gorev.serverPath`
-ile verilen ya da `./docker-compose.yml` dosyasını çalıştırır. Ayrıntılar için
+`local` modunda `gorev.serverPath` ikilinin yolunu verir (verilmezse `PATH` içindeki `gorev` kullanılır).
+`docker` modunda `gorev.dockerComposeFile` ayarının verdiği dosya (varsayılan `./docker-compose.yml`)
+`docker-compose -f <dosya> up -d` ile çalıştırılır. Ayrıntılar için
 [VS Code Extension Guide](../../gorev-vscode/README.md) sayfasına bakın.
 
 ## 🏗️ Proje Mimarisi
@@ -144,6 +145,9 @@ bu dizini `cmd/gorev/web_embed.go` içindeki `//go:embed web/dist` ile gömer. `
 - **`i18n/`**: iki dil (TR/EN), `locales/` altındaki dört mesaj dosyası
 - **`veri/`**: gömülü SQL migration'ları (`migrations/`, 000001–000019)
 - **`testing/`**: test veritabanı kurulumu, fikstürler ve yardımcılar
+- **`atomicfile/`**: atomik yazım; okuyucu bir dosyanın ya eski ya da yeni içeriğini görür
+- **`homedir/`**: `~/.gorev-daemon` dizini (kilit dosyası ve AI anahtarı)
+- **`secret/`**: AI sağlayıcı anahtarlarının veritabanına yazılmadan önce mühürlenmesi
 
 **`cmd/gorev/`**: cobra komutları (`serve`, `init`, `mcp`, `mcp-proxy`, `daemon`, `daemon-status`,
 `daemon-stop`, `ide`, `template`, `seed-test-data`, `version`, `completion`, `help`) ve daemon/süreç yönetimi.
@@ -445,7 +449,8 @@ Eski bir sürümü bilerek anlatan sayfa bu denetimlerin dışında tutulur ve b
 `CONTRIBUTING.md`'nin [Komut Ekleme](../../CONTRIBUTING.md#adding-a-cli-command) bölümündedir.
 
 `CHANGELOG.md` satırları CRLF (`\r\n`) ile biter: dosyayı satır sonlarını koruyan bir düzenleyiciyle açın.
-Yeni bir satır en çok 118 karakterdir ve bir kod aralığı iki satıra ayrılmaz.
+Yeni bir satır en çok 118 karakterdir ve bir kod aralığı iki satıra ayrılmaz; bu bir yazım kuralıdır, denetimi
+yoktur.
 
 ```bash
 # Sürüm tutarlılığı (kök dizinden)
@@ -455,7 +460,7 @@ Yeni bir satır en çok 118 karakterdir ve bir kod aralığı iki satıra ayrıl
 ./scripts/release-notes.sh --latest-version
 
 # Sürümü taşıyan dosyaları ve sayfaları okuyan testler
-cd gorev-mcpserver && go test ./internal/mcp/
+cd gorev-mcpserver && go test ./internal/mcp/ ./cmd/gorev/
 ```
 
 `--versions` beş sürümün hepsini okur: bulunamayan ya da sürüm yazmayan bir dosya denetimi düşürür. Etiket iş

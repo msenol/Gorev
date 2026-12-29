@@ -20,6 +20,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   did not list the page which describes the binary. It leads to the Daemon Architecture now and calls v2 a
   design. The index and the homepages also offered the roadmap of June 2025 as the complete history of the
   project: they call it a record and lead to the changelog
+- The developer guides under `docs/development/` were read against the code. `debugging-guide.md` described the
+  architecture before the daemon and a markdown parser the extension does not have; `web-ui-development.md` named
+  an environment variable, a build output, a four-step task wizard and test scripts which do not exist;
+  `concurrency-guide.md` and `testing-guide.md` showed helpers and types of v0.11.1 which no longer compile, and
+  workflows which do not exist; `go-setup-guide.md` asked for Go 1.21 and a migration tool the project does not
+  use; `gelistirme.md` ran the test of the page banners in the wrong package and named `gorev.serverPath` for the
+  docker mode; `marketplace-publishing.md` told to raise the version with `vsce publish minor|patch`, which fails
+  the version checks. `testing-strategy.md` quotes the real tests now, and the notice of `dry-patterns-guide.md`
+  covers the whole page. `gelistirme.md` and `CONTRIBUTING.md` name the three packages of `internal/` they left
+  out. `nlp-processor.md`, `markdown-linting.md` and `contributing.md` were read and are accurate
 
 ### Tests
 
@@ -31,6 +41,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TestTheVersionBannersNameTheNewestVersion` reads the first heading of a page next to its banners, and is
   named `TestThePagesOfTodayNameTheNewestVersion`: a title which names versions names the newest release among
   them. Ten of the pages above carried an older version in their title
+- `TestTheGuidesNameEveryPackageOfTheServer` reads the packages of `gorev-mcpserver/internal` and the two guides
+  which list them: `atomicfile`, `homedir` and `secret` were named by neither
 
 ## [v0.19.0] - 2026-12-29
 

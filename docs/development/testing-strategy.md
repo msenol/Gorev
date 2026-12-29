@@ -1,7 +1,7 @@
 # 🧪 Gorev Testing Strategy - Comprehensive Test Infrastructure
 
 **Version**: v0.19.0
-**Last Updated**: December 26, 2026
+**Last Updated**: December 29, 2026
 **Coverage**: Server 70.7% of statements (goal 80%+) | VS Code extension: no coverage report
 **Status**: Production Ready
 **Compliance**: Rule 15 Compliant
@@ -188,19 +188,51 @@ func TestAIContextYonetici_NLPQueryComprehensive(t *testing.T) {
     acy := YeniAIContextYonetici(vy)
     now := time.Now()
 
-    vy.gorevler["pending-1"] = &Gorev{ID: "pending-1", Title: "Fix urgent bug",
-        Status: constants.TaskStatusPending, Priority: constants.PriorityHigh,
-        CreatedAt: now, UpdatedAt: now}
-    vy.todayInteractions = []*AIInteraction{
-        {ID: "int-1", GorevID: "pending-1", ActionType: "view", Timestamp: now},
+    // ... pending-1, progress-1, completed-1 and recent-1 are stored, pending-1 waits
+    // for progress-1, and pending-1 and progress-1 have interactions today
+
+    testCases := []struct {
+        name           string
+        query          string
+        expectedCount  int
+        expectedTasks  []string // Task IDs we expect to find
+        description    string
+        validateResult func(t *testing.T, tasks []*Gorev, query string)
+    }{
+        {
+            name:          "Today interactions query",
+            query:         "bugün",
+            expectedCount: 2,
+            expectedTasks: []string{"pending-1", "progress-1"},
+            description:   "Should return tasks interacted with today",
+            validateResult: func(t *testing.T, tasks []*Gorev, query string) {
+                taskIDs := make(map[string]bool)
+                for _, task := range tasks {
+                    taskIDs[task.ID] = true
+                }
+                if !taskIDs["pending-1"] || !taskIDs["progress-1"] {
+                    t.Errorf("Expected tasks from today's interactions for query '%s'", query)
+                }
+            },
+        },
+        // ... the other cases
     }
 
-    result, err := acy.NLPQuery(context.Background(), "bugün")
-    if err != nil {
-        t.Errorf("Unexpected error for query: %v", err)
-    }
-    if len(result) != 1 {
-        t.Errorf("Expected 1 task, got %d", len(result))
+    for _, tc := range testCases {
+        t.Run(tc.name, func(t *testing.T) {
+            result, err := acy.NLPQuery(context.Background(), tc.query)
+            if err != nil {
+                t.Errorf("Unexpected error for query '%s': %v", tc.query, err)
+                return
+            }
+            if len(result) != tc.expectedCount {
+                t.Errorf("Expected %d tasks for query '%s', got %d. Description: %s",
+                    tc.expectedCount, tc.query, len(result), tc.description)
+            }
+            if tc.validateResult != nil {
+                tc.validateResult(t, result, tc.query)
+            }
+        })
     }
 }
 ```
@@ -313,18 +345,45 @@ func TestASearchInNaturalLanguageChangesNoTask(t *testing.T) {
 func TestBatchProcessor_BulkTagOperation(t *testing.T) {
     vy := NewMockVeriYonetici()
     bp := NewBatchProcessor(vy)
-    for _, id := range []string{"task-1", "task-2"} {
-        vy.gorevler[id] = &Gorev{ID: id, Title: "Task", Status: "beklemede",
-            Priority: "orta", CreatedAt: time.Now(), UpdatedAt: time.Now()}
-    }
+    acy := YeniAIContextYonetici(vy)
+    bp.SetAIContextManager(acy)
 
-    result, err := bp.BulkTagOperation(context.Background(), BulkTagOperationRequest{
-        TaskIDs:   []string{"task-1", "task-2"},
-        Tags:      []string{"important", "frontend"},
-        Operation: "add",
-    })
-    require.NoError(t, err)
-    assert.Len(t, result.Successful, 2)
+    // ... task-1, task-2 and task-3 are stored, and task-3 has the tag "existing"
+
+    testCases := []struct {
+        name           string
+        request        BulkTagOperationRequest
+        expectedResult struct {
+            successful  int
+            failed      int
+            warnings    int
+            errorResult bool
+        }
+        description string
+    }{
+        {
+            name: "Add tags to tasks",
+            request: BulkTagOperationRequest{
+                TaskIDs:   []string{"task-1", "task-2"},
+                Tags:      []string{"important", "frontend"},
+                Operation: "add",
+            },
+            expectedResult: struct {
+                successful  int
+                failed      int
+                warnings    int
+                errorResult bool
+            }{
+                successful:  2,
+                failed:      0,
+                warnings:    0,
+                errorResult: false,
+            },
+            description: "Should add tags to tasks that don't have them",
+        },
+        // ... remove, replace, no changes needed, invalid operation, dry run and
+        // non-existent task cases, each run through bp.BulkTagOperation
+    }
 }
 ```
 
@@ -344,18 +403,39 @@ func TestBatchProcessor_BulkTagOperation(t *testing.T) {
 func TestBulkStatusTransition_Basic(t *testing.T) {
     vy := NewMockVeriYonetici()
     bp := NewBatchProcessor(vy)
-    vy.gorevler["task-1"] = &Gorev{ID: "task-1", Title: "Task 1",
-        Status: constants.TaskStatusPending, CreatedAt: time.Now()}
-    vy.gorevler["task-2"] = &Gorev{ID: "task-2", Title: "Task 2",
-        Status: constants.TaskStatusPending, CreatedAt: time.Now()}
 
-    result, err := bp.BulkStatusTransition(context.Background(), BulkStatusTransitionRequest{
-        TaskIDs:   []string{"task-1", "task-2"},
-        NewStatus: constants.TaskStatusInProgress,
-    })
-    require.NoError(t, err)
-    assert.Len(t, result.Successful, 2)
-    assert.Empty(t, result.Failed)
+    // ... task-1 and task-2 are pending, and task-3 is completed
+
+    testCases := []struct {
+        name               string
+        request            BulkStatusTransitionRequest
+        expectedSuccessful int
+        expectedFailed     int
+        expectedWarnings   int
+        expectError        bool
+    }{
+        {
+            name: "Valid status transition - pending to in progress",
+            request: BulkStatusTransitionRequest{
+                TaskIDs:   []string{"task-1", "task-2"},
+                NewStatus: constants.TaskStatusInProgress,
+            },
+            expectedSuccessful: 2,
+            expectedFailed:     0,
+            expectedWarnings:   0,
+        },
+        {
+            name: "Invalid status transition - pending to completed",
+            request: BulkStatusTransitionRequest{
+                TaskIDs:   []string{"task-1"},
+                NewStatus: constants.TaskStatusCompleted,
+            },
+            expectedSuccessful: 0, // This transition is not allowed by validateStatusTransition
+            expectedFailed:     1, // Should fail validation
+            expectedWarnings:   0,
+        },
+        // ... empty list, non-existent task, already-in-target, mixed and invalid status cases
+    }
 }
 ```
 
@@ -426,20 +506,53 @@ func TestNLPProcessor_ProcessQuery(t *testing.T) {
 **Philosophy**: Systematic test case organization with comprehensive coverage
 
 `internal/mcp/test_helpers_test.go` wraps the pattern in `TestCase`, `ValidationTestCase` and
-`HandlerTestCase`, run by `runTableDrivenTest`.
+`HandlerTestCase`, run by `runTableDrivenTest`, `ValidationTestRunner` and `HandlerTestRunner`.
 
 ```go
 func TestNLPProcessor_ProcessQuery(t *testing.T) {
     nlp := NewNLPProcessor()
+
     tests := []struct {
         name           string
         query          string
         expectedAction string
-        minConfidence  float64
     }{
-        {"Turkish task list", "görevleri göster", "list", 0.4},
-        {"Turkish task creation", "yeni görev oluştur: Frontend API entegrasyonu", "create", 0.4},
-        {"Turkish completion", "görev #123 tamamla", "complete", 0.6},
+        {
+            name:           "Turkish task list",
+            query:          "görevleri göster",
+            expectedAction: "list",
+        },
+        {
+            name:           "English task list",
+            query:          "show tasks",
+            expectedAction: "list",
+        },
+        {
+            name:           "Turkish task creation",
+            query:          "yeni görev oluştur: Frontend API entegrasyonu",
+            expectedAction: "create",
+        },
+        {
+            name:           "English task creation",
+            query:          "create task: Update user authentication",
+            expectedAction: "create",
+        },
+        {
+            name:           "Turkish completion",
+            query:          "görev #123 tamamla",
+            expectedAction: "complete",
+        },
+        {
+            name:           "English completion",
+            query:          "complete task #456",
+            expectedAction: "complete",
+        },
+        {
+            // A query which names no action asks for the list
+            name:           "a text to search for",
+            query:          "login form",
+            expectedAction: "list",
+        },
     }
 
     for _, tt := range tests {
@@ -451,9 +564,6 @@ func TestNLPProcessor_ProcessQuery(t *testing.T) {
             if intent.Action != tt.expectedAction {
                 t.Errorf("Expected action %s, got %s", tt.expectedAction, intent.Action)
             }
-            if intent.Confidence < tt.minConfidence {
-                t.Errorf("Confidence too low: %.2f", intent.Confidence)
-            }
         })
     }
 }
@@ -463,10 +573,10 @@ func TestNLPProcessor_ProcessQuery(t *testing.T) {
 
 **Philosophy**: Ensure thread safety under concurrent load
 
-`internal/mcp/concurrency_test.go` provides `RunConcurrencyTest`, which runs an operation `Goroutines` times
-per goroutine, collects the errors under a mutex and fails the test when the failures exceed
-`AllowedFailures`; `internal/gorev/veri_yonetici_test.go` runs its own goroutine tests over the real data layer
-(see Load Testing).
+`internal/mcp/concurrency_test.go` provides `RunConcurrencyTest`, which runs an operation in each of
+`Goroutines` goroutines, `OperationsPerGoroutine` times per goroutine, collects the errors under a
+mutex and fails the test when the failures exceed `AllowedFailures`; `internal/gorev/veri_yonetici_test.go`
+runs its own goroutine tests over the real data layer (see Load Testing).
 
 ```go
 func TestConcurrentToolRegistration(t *testing.T) {
@@ -623,8 +733,9 @@ of `CLAUDE.md`, not a failing check in CI. The gates that run are:
 
 - `go-test.yml` fails on a lint or test failure and uploads `coverage.txt` as an artifact
 - `vscode-extension.yml` fails when compile, lint or the extension-host suite fails
-- `docs-quality.yml` fails on `npm run lint:md:check`, `npm run docs:spelling`, the version consistency check and
-  the required documentation files; the link job runs with `continue-on-error: true`
+- `docs-quality.yml` fails on `npm run lint:md:check`, `npm run docs:spelling`, the version consistency check,
+  the required documentation files and a broken internal link in `./scripts/check-links.sh`; the
+  `npm run docs:links` step and the external link checks run with `continue-on-error: true` / `|| true`
 - No workflow runs a duplication check such as `cpd`
 
 ### 📊 Test Reporting and Metrics
@@ -699,7 +810,7 @@ func BenchmarkNLPProcessor_ParseTimeExpressions(b *testing.B) {
 
 `internal/gorev/veri_yonetici_test.go` holds `BenchmarkVeriYonetici_GorevKaydet`,
 `BenchmarkVeriYonetici_GorevleriGetir`, `BenchmarkVeriYonetici_ProjeKaydet` and
-`BenchmarkVeriYonetici_GorevGuncelle`; `internal/mcp/benchmark_test.go` holds the handler benchmarks.
+`BenchmarkVeriYonetici_GorevGuncelle`; `internal/mcp/benchmark_test.go` holds benchmarks and no test.
 
 ```go
 func BenchmarkVeriYonetici_GorevKaydet(b *testing.B) {
@@ -817,7 +928,7 @@ func TestAIContextYonetici_GetContext_ErrorHandling(t *testing.T) {
 ```
 
 Table-driven sub-tests cover success and failure cases together, as `TestBatchProcessor_BulkTagOperation` and
-`TestBulkStatusTransition_Basic` do with their `expectedResult` tables.
+`TestBulkStatusTransition_Basic` do with their tables of expected results.
 
 #### 3. **Resource Management in Tests**
 
@@ -867,7 +978,8 @@ internal/gorev/
 └── ai_context_yonetici_test.go    # AI context tests
 ```
 
-A test file carries the tests and the benchmarks of its package; there are no separate `*_benchmark_test.go` files.
+A benchmark sits in a `_test.go` file of its package, next to the tests of what it measures;
+`internal/mcp/benchmark_test.go` holds benchmarks and no test.
 Integration tests live in `gorev-mcpserver/test/`.
 
 #### 2. **Test Helper Functions**
@@ -1167,9 +1279,9 @@ v0.14.0, together with the shared helpers and the CI workflows, provide:
 
 ### 📚 Additional Resources
 
-- **[Performance Analysis Guide](testing-guide.md)**: Detailed performance testing strategies
-- **[Development Guide](contributing.md)**: Continuous integration testing patterns
-- **[Testing Guidelines](testing-guide.md)**: Testing with external dependencies
+- **[Testing Guide](testing-guide.md)**: Extension, server, CI and performance testing procedures
+- **[Development Guide](contributing.md)**: The contributor guide, including its Writing Tests section
+- **[Concurrency Guide](concurrency-guide.md)**: Concurrent programming patterns and testing
 - **[Security Testing](../security/thread-safety.md)**: Security validation testing
 
 ---

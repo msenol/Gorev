@@ -25,17 +25,21 @@ A module that cannot be loaded fails its test: no test falls back to a mock of i
 
 ### End-to-End Tests
 
-The Playwright suites in `gorev-vscode/test/integration/playwright/` run against the real
-server, which `gorev serve` starts together with the Web UI: the API over HTTP and the Web
-UI in a browser. They are not part of `npm test`.
+The `test:workflow` and `test:e2e` Playwright suites in
+`gorev-vscode/test/integration/playwright/` run against the real server: `gorev serve` serves the
+REST API and the embedded Web UI on `http://localhost:5082`. They are not part of `npm test`.
 
 #### Running E2E Tests
 
 ```bash
-cd gorev-mcpserver && make build && cd ../gorev-vscode
-npm run test:e2e       # the API and the Web UI
-npm run test:e2e:api   # the API
-npm run test:e2e:ui    # the Web UI
+cd gorev-mcpserver && make build
+./gorev serve            # in one terminal; the suites need it on http://localhost:5082
+
+cd ../gorev-vscode       # in another terminal
+npm run test:e2e         # the API and the Web UI
+npm run test:e2e:api     # the API
+npm run test:e2e:ui      # the Web UI
+npm run test:workflow    # the task workflow
 ```
 
 The suites that need the mock server are described in the
@@ -55,17 +59,18 @@ The suites that need the mock server are described in the
 
 2. **Status Bar Controls:**
    Check for new buttons in the status bar:
-   - 🔍 Search
-   - 🔧 Filter
-   - 📑 Profiles
+   - Search
+   - Filter
+   - Profiles
+   - All Projects
 
 3. **Search Test:**
-   - Click "🔍 Search" button
+   - Click the "Search" button
    - Search for terms like "bug", "frontend", or "urgent"
    - Verify tasks are filtered correctly
 
 4. **Advanced Filter Menu:**
-   - Click "🔧 Filter" button
+   - Click the "Filter" button
    - Multi-select quick pick should open
    - Test these filters:
      - **Status**: Pending, In Progress, Completed
@@ -75,9 +80,9 @@ The suites that need the mock server are described in the
 
 5. **Filter Profiles:**
    - Select multiple filters
-   - Click Save button (💾)
+   - Click the Save Filter button (the save icon in the quick pick title bar)
    - Name the profile (e.g., "Urgent Tasks")
-   - Load saved profile from "📑 Profiles" button
+   - Load saved profile from the "Profiles" button
 
 6. **Command Palette Tests (Ctrl+Shift+P):**
    - `Gorev: Search Tasks`
@@ -87,7 +92,7 @@ The suites that need the mock server are described in the
    - `Gorev Filter: Filter by Tag`
 
 7. **Active Filter Indicator:**
-   - When filters are applied, status bar shows "🔧 X filters active"
+   - When filters are applied, status bar shows "N filter(s) active"
    - Click to clear all filters
 
 ### Test Coverage
@@ -105,17 +110,17 @@ Located in `gorev-mcpserver/internal/gorev/`:
 - `veri_yonetici_test.go` - Data layer tests
 - `is_yonetici_test.go` - Business logic tests
 - `ai_context_yonetici_test.go` - AI context thread-safety tests
-- `export_import_test.go` - Data export/import functionality tests (570+ lines, 20 test cases)
+- `export_import_test.go` - Data export/import functionality tests
 
 Located in `gorev-mcpserver/internal/mcp/`:
 
-- `handlers_test.go` - MCP protocol handler tests (all 31 tools)
+- `handlers_test.go` - MCP protocol handler tests
 - `server_test.go` - MCP server initialization tests
-- `test_helpers.go` - DRY test infrastructure (NEW)
-- `table_driven_test.go` - Table-driven test patterns (NEW)
-- `concurrency_test.go` - DRY concurrency testing (NEW)
-- `benchmark_test.go` - Standardized benchmark suite (NEW)
-- `dry_validation_test.go` - Focused validation tests (NEW)
+- `test_helpers_test.go` - DRY test infrastructure
+- `table_driven_test.go` - Table-driven test patterns
+- `concurrency_test.go` - DRY concurrency testing
+- `benchmark_test.go` - Standardized benchmark suite
+- `dry_validation_test.go` - Focused validation tests
 
 ### DRY Test Patterns
 
@@ -124,43 +129,49 @@ The testing infrastructure implements comprehensive DRY patterns to eliminate du
 #### Table-Driven Test Structure
 
 ```go
+// internal/mcp/test_helpers_test.go
 type TestCase struct {
-    Name        string
-    Args        map[string]interface{}
-    ExpectError bool
-    ErrorMsg    string
-    Setup       func(*testing.T, *MCPServer)
-    Cleanup     func(*testing.T, *MCPServer)
-    Validate    func(*testing.T, *mcp.CallToolResult)
+    Name           string
+    Input          interface{}
+    Expected       interface{}
+    ExpectedError  error
+    ShouldFail     bool
+    Setup          func() interface{}
+    Cleanup        func()
+    PreConditions  func() error
+    PostConditions func(result interface{}) error
 }
 ```
 
 #### Benchmark Configuration
 
 ```go
+// internal/mcp/benchmark_test.go
 type BenchmarkConfig struct {
-    Name        string
-    ToolName    string
-    Args        map[string]interface{}
-    Setup       func(*testing.B, *MCPServer)
-    Cleanup     func(*testing.B, *MCPServer)
-    Iterations  int
-    Parallel    bool
+    Name                   string
+    Setup                  func() interface{}
+    Cleanup                func()
+    Operation              func(interface{}) error
+    Goroutines             int
+    OperationsPerGoroutine int
+    Timeout                time.Duration
 }
 ```
 
 #### Concurrency Test Patterns
 
 ```go
+// internal/mcp/concurrency_test.go
 type ConcurrencyTestConfig struct {
-    Name         string
-    ToolName     string
-    Args         map[string]interface{}
-    Goroutines   int
-    Operations   int
-    Setup        func(*testing.T, *MCPServer)
-    Validate     func(*testing.T, []interface{})
-    ExpectRaces  bool
+    Name                   string
+    Setup                  func() interface{}
+    Cleanup                func()
+    Operation              func(interface{}) error
+    Goroutines             int
+    OperationsPerGoroutine int
+    Timeout                time.Duration
+    ExpectRaceCondition    bool
+    AllowedFailures        int
 }
 ```
 
@@ -217,22 +228,37 @@ All test files must use centralized constants from `internal/constants/test_cons
 #### Template Constants
 
 ```go
-// ✅ Correct - Use constants
+// ✅ Correct - Use the constants of the parameter names, and a built-in alias
 result, _ := handlers.TemplatedenGorevOlustur(map[string]interface{}{
-    constants.ParamTemplateID: constants.TestTemplateFeatureRequest,
-    constants.ParamDegerler: map[string]interface{}{
-        "baslik": constants.TestTaskTitleEN,
+    constants.ParamTemplateID: "feature",
+    constants.ParamValues: map[string]interface{}{
+        constants.ParamTitle: constants.TestTaskTitleEN,
+        "description":        "A task a test creates",
+        "purpose":            "Show a task created from a template",
+        "users":              "The tests",
+        "criteria":           "The task is created",
+        "priority":           constants.PriorityMedium,
     },
 })
 
-// ❌ Wrong - Hardcoded strings
+// ❌ Wrong - Hardcoded parameter names
 result, _ := handlers.TemplatedenGorevOlustur(map[string]interface{}{
-    "template_id": "feature_request",
-    "degerler": map[string]interface{}{
-        "baslik": "Test Task",
+    "template_id": "feature",
+    "values": map[string]interface{}{
+        "title":       "Test Task",
+        "description": "A task a test creates",
+        "purpose":     "Show a task created from a template",
+        "users":       "The tests",
+        "criteria":    "The task is created",
+        "priority":    "orta",
     },
 })
 ```
+
+A template is named by its alias; the built-in aliases are listed under `templateden_gorev_olustur` in
+[MCP Tools Reference](../api/MCP_TOOLS_REFERENCE.md#7-templateden_gorev_olustur). `test_constants.go` holds no
+constant for one. `constants.TestTemplateSomeID` names a template which does not exist, for the tests of the answer
+to a template that is not found. Every required field of the template takes a value, `priority` among them.
 
 #### Test Iteration Constants
 
@@ -261,16 +287,16 @@ params := map[string]interface{}{
 ```go
 // ✅ Correct - Use predefined concurrency levels
 config := ConcurrencyTestConfig{
-    Goroutines: constants.TestConcurrencyLarge, // 50
-    Operations: constants.TestIterationMedium,  // 50
-    Timeout:    constants.TestTimeoutLargeSeconds * time.Second,
+    Goroutines:             constants.TestConcurrencyLarge, // 50
+    OperationsPerGoroutine: constants.TestIterationMedium,  // 50
+    Timeout:                constants.TestTimeoutLargeSeconds * time.Second,
 }
 
 // ❌ Wrong - Hardcoded concurrency values
 config := ConcurrencyTestConfig{
-    Goroutines: 50,
-    Operations: 50,
-    Timeout:    30 * time.Second,
+    Goroutines:             50,
+    OperationsPerGoroutine: 50,
+    Timeout:                30 * time.Second,
 }
 ```
 
@@ -287,7 +313,7 @@ defer env.Cleanup()
 
 // Use helper functions for common operations
 projectID := CreateTestProject(t, env, constants.TestProjectNameEN, constants.TestProjectDescriptionEN)
-taskID := CreateTestTask(t, env, constants.TestTemplateFeatureRequest, taskValues)
+taskID := CreateTestTask(t, env, "feature", taskValues) // taskValues holds a value for every required field
 ```
 
 #### Table-Driven Test Patterns
@@ -303,7 +329,7 @@ testCases := []TestCase{
     },
 }
 
-TableDrivenTest(t, "ValidationTest", testCases, testFunc)
+runTableDrivenTest(t, "ValidationTest", testCases, testFunc)
 ```
 
 ### Rule 15 Compliance in Tests
@@ -331,56 +357,29 @@ vscode.commands.executeCommand('gorev.debug.seedTestData');
 MCP Server:
 
 ```bash
-# Use SQL directly
-sqlite3 gorev.db
-INSERT INTO projeler (id, isim, tanim) VALUES ('test-1', 'Test Project', 'Test Description');
-INSERT INTO gorevler (id, baslik, proje_id, durum, oncelik) VALUES ('task-1', 'Test Task', 'test-1', 'beklemede', 'yuksek');
+# Fill the workspace database with sample data (its flags are listed by --help)
+./gorev seed-test-data
 ```
 
 ### Cleaning Test Data
 
 ```bash
 # Remove database
-rm -f gorev.db
+rm -f .gorev/gorev.db
 
 # Or clean specific tables
-sqlite3 gorev.db "DELETE FROM gorevler; DELETE FROM projeler;"
+sqlite3 .gorev/gorev.db "DELETE FROM gorevler; DELETE FROM projeler;"
 ```
 
 ## Continuous Integration
 
 ### GitHub Actions Workflow
 
-```yaml
-name: Tests
-on: [push, pull_request]
-
-jobs:
-  test-mcp-server:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-go@v4
-        with:
-          go-version: '1.22'
-      - name: Run tests
-        run: |
-          cd gorev-mcpserver
-          make test
-          
-  test-vscode-extension:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-node@v3
-        with:
-          node-version: '18'
-      - name: Install and test
-        run: |
-          cd gorev-vscode
-          npm install
-          npm test
-```
+The workflows are in `.github/workflows/`: `go-test.yml` ("Go Test and Lint") runs the tests of
+`gorev-mcpserver` with the race detector, `vscode-extension.yml` ("VS Code Extension") runs
+`xvfb-run -a npm test` in `gorev-vscode`. The three workflows which run on every pull request, and
+what each of them checks, are listed in
+[CONTRIBUTING.md](../../CONTRIBUTING.md#before-a-commit-and-a-pull-request).
 
 ## Race Condition Testing (v0.11.1+)
 
@@ -414,65 +413,9 @@ go test -race -p 1 -coverprofile=coverage.txt -covermode=atomic -timeout 60m ./.
 
 ### Concurrent Testing Patterns
 
-#### Standard Race Condition Test Pattern
-
-```go
-func TestComponentName_ConcurrentAccess(t *testing.T) {
-    // Setup component under test
-    component := setupTestComponent()
-    
-    // Error collection
-    errors := make(chan error, 100)
-    const numGoroutines = 50
-    const operationsPerGoroutine = 10
-    
-    // Launch concurrent operations
-    for i := 0; i < numGoroutines; i++ {
-        go func(id int) {
-            defer func() {
-                if r := recover(); r != nil {
-                    errors <- fmt.Errorf("goroutine %d panicked: %v", id, r)
-                }
-            }()
-            
-            for j := 0; j < operationsPerGoroutine; j++ {
-                if err := component.ConcurrentOperation(); err != nil {
-                    errors <- fmt.Errorf("goroutine %d operation failed: %w", id, err)
-                    return
-                }
-            }
-        }(i)
-    }
-    
-    // Wait and collect results
-    time.Sleep(100 * time.Millisecond)
-    close(errors)
-    
-    var collectedErrors []error
-    for err := range errors {
-        collectedErrors = append(collectedErrors, err)
-    }
-    
-    assert.Empty(t, collectedErrors, "No race conditions should occur")
-}
-```
-
-#### AI Context Manager Example
-
-The `TestAIContextRaceCondition` in `ai_context_yonetici_test.go` demonstrates comprehensive concurrent testing:
-
-```go
-func TestAIContextRaceCondition(t *testing.T) {
-    // Test demonstrates 50 goroutines performing 500 total operations
-    // Mix of read and write operations:
-    // - SetActiveTask (write)
-    // - GetActiveTask (read)
-    // - GetContext (read)
-    // - GetRecentTasks (read)
-    
-    // Verifies no race conditions occur under high concurrency
-}
-```
+The patterns are in the [Concurrency Guide](concurrency-guide.md): a `sync.WaitGroup` waits for every goroutine,
+the errors are collected from a channel closed after the wait, and the test runs under `-race`. The test of the AI
+context manager is `TestAIContextRaceCondition` (`internal/gorev/ai_context_yonetici_test.go`).
 
 ### Load Testing for Concurrency
 
@@ -534,28 +477,6 @@ When testing concurrent components:
 - [ ] **Performance**: No significant degradation under concurrency
 - [ ] **Deadlock Detection**: Tests complete without hanging
 
-### Integration with CI/CD
-
-#### GitHub Actions Race Detection
-
-```yaml
-name: Race Condition Tests
-on: [push, pull_request]
-
-jobs:
-  race-detection:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-go@v4
-        with:
-          go-version: '1.22'
-      - name: Run race detector
-        run: |
-          cd gorev-mcpserver
-          go test -race -timeout=10m ./...
-```
-
 ## Best Practices
 
 1. **Test Isolation**
@@ -564,13 +485,14 @@ jobs:
    - Don't rely on test execution order
 
 2. **Mock External Dependencies**
-   - Mock VS Code API in unit tests
+   - Stub the parts of the VS Code API a test touches (`helper.setupCommonStubs()`) in the real
+     extension host
    - Mock MCP server responses
    - Use test doubles for database
 
 3. **Test Naming**
    - Use descriptive test names
-   - Follow pattern: `should_expectedBehavior_when_condition`
+   - Follow the naming of the suite: `TestSubject_Behaviour` in Go, descriptive `suite`/`it` names in gorev-vscode
 
 4. **Test Coverage**
    - Aim for >80% coverage
@@ -635,11 +557,11 @@ After the major refactoring in v0.11.1, ensure that architectural improvements m
 
 #### 1. Tool Registration Testing
 
-Verify that the new `ToolRegistry` pattern correctly registers all 25 MCP tools:
+Verify that the new `ToolRegistry` pattern correctly registers all 27 MCP tools:
 
 ```bash
-# Test tool registration
-./gorev mcp list | wc -l  # Should show 25 tools
+# Test tool registration (mcp list prints each tool with its description and parameters)
+./gorev mcp list | grep -c '^[a-z_][a-z_0-9]*$'  # Should show 27 tools
 
 # Test specific tool categories
 ./gorev mcp list | grep -E "(gorev_|proje_|template_|aktif_|ozet_)"
@@ -652,16 +574,16 @@ Test the extracted helper classes individually:
 ```go
 func TestParameterValidator(t *testing.T) {
     validator := NewParameterValidator()
-    
+
     // Test required string validation
-    result, err := validator.ValidateRequiredString(params, "test_param")
-    assert.NoError(t, err)
+    result, toolResult := validator.ValidateRequiredString(params, "test_param")
+    assert.Nil(t, toolResult)
     assert.Equal(t, "expected_value", result)
 }
 
 func TestTaskFormatter(t *testing.T) {
     formatter := NewTaskFormatter()
-    
+
     // Test status emoji formatting
     emoji := formatter.GetStatusEmoji("tamamlandi")
     assert.Equal(t, "✅", emoji)
@@ -720,15 +642,16 @@ The new tool registry pattern should be tested to ensure:
 
 ```go
 func TestToolRegistryCategories(t *testing.T) {
-    handler := setupTestHandler()
-    registry := NewToolRegistry(handler)
-    server := setupTestMCPServer()
-    
-    registry.RegisterAllTools(server)
-    
+    env := SetupTestEnvironment(t)
+    t.Cleanup(func() { _ = env.DataManager.Kapat() })
+
+    s := server.NewMCPServer("test", "1.0.0")
+    registry := NewToolRegistry(env.Handlers)
+    registry.RegisterAllTools(s)
+
     // Verify all categories registered
-    tools := server.GetRegisteredTools()
-    assert.Len(t, tools, 25)  // Expected tool count
+    tools := registeredTools(t, s)
+    assert.Len(t, tools, 27)  // Expected tool count
 }
 ```
 

@@ -30,27 +30,32 @@ type AIContextYonetici struct {
 
 ```go
 // Public API with synchronization
-func (acy *AIContextYonetici) SetActiveTask(taskID string) error {
+func (acy *AIContextYonetici) SetActiveTask(ctx context.Context, taskID string) error {
     acy.mu.Lock()
     defer acy.mu.Unlock()
-    
-    context, err := acy.getContextUnsafe()
+
+    gorev, err := acy.veriYonetici.GorevGetir(ctx, taskID)
     if err != nil {
-        context = &AIContext{
+        return err
+    }
+
+    current, err := acy.getContextUnsafe(ctx)
+    if err != nil {
+        current = &AIContext{
             RecentTasks: []string{},
             SessionData: make(map[string]interface{}),
         }
     }
-    
-    context.ActiveTaskID = taskID
-    context.LastUpdated = time.Now()
-    
-    return acy.saveContextUnsafe(context)
+
+    current.ActiveTaskID = gorev.ID
+    current.LastUpdated = time.Now()
+
+    return acy.saveContextUnsafe(ctx, current)
 }
 
 // Internal unsafe methods for use within locks
-func (acy *AIContextYonetici) getContextUnsafe() (*AIContext, error) {
-    return acy.veriYonetici.AIContextGetir()
+func (acy *AIContextYonetici) getContextUnsafe(ctx context.Context) (*AIContext, error) {
+    return acy.veriYonetici.AIContextGetir(ctx)
 }
 ```
 
@@ -65,56 +70,69 @@ func (acy *AIContextYonetici) getContextUnsafe() (*AIContext, error) {
 All MCP handlers must be thread-safe since multiple clients can invoke tools simultaneously:
 
 ```go
-func (h *GorevHandlers) GorevSetActive(args map[string]interface{}) (*mcp.CallToolResult, error) {
-    taskID, exists := args["task_id"].(string)
-    if !exists {
-        return mcp.NewToolResultError("INVALID_ARGS", "task_id gerekli"), nil
+func (h *Handlers) GorevSetActive(params map[string]interface{}) (*mcp.CallToolResult, error) {
+    lang := h.extractLanguage()
+    ctx := i18n.WithLanguage(context.Background(), lang)
+
+    taskID, result := h.toolHelpers.Validator.ValidateTaskIDField(params, "task_id")
+    if result != nil {
+        return result, nil
     }
-    
+
     // Thread-safe call to AI context manager
-    if err := h.aiContextYonetici.SetActiveTask(taskID); err != nil {
-        return mcp.NewToolResultError("SET_ACTIVE_FAILED", err.Error()), nil
+    if err := h.aiContextYonetici.SetActiveTask(ctx, taskID); err != nil {
+        return islemHatasi(lang, "set", "active_task", err), nil
     }
-    
-    return mcp.NewToolResultText(i18n.T("success.activeTaskSet", map[string]interface{}{
-        "TaskID": taskID,
-    })), nil
+
+    // The view is recorded for the AI context, and starts a task which is pending
+    h.recordTaskView(ctx, taskID)
+
+    return mcp.NewToolResultText(i18n.TSet(lang, "active_task", taskID)), nil
 }
 ```
 
 ### 3. Database Connection Safety
 
-Gorev uses SQLite with proper concurrent access configuration:
+Gorev uses SQLite with proper concurrent access configuration. `configureSQLiteForConcurrency`
+(`internal/gorev/veri_yonetici.go`) opens the database and sets:
 
 ```go
-// Connection configuration for concurrent access
-db, err := sql.Open("sqlite3", "gorev.db?_journal_mode=WAL&_sync=NORMAL&_cache_size=1000")
+// Connection configuration for concurrent access (driver: modernc.org/sqlite)
+db, err := sql.Open("sqlite", dbYolu)
 if err != nil {
     return err
 }
 
+// Configure SQLite for concurrent access
+if _, err := db.Exec("PRAGMA journal_mode=WAL"); err != nil {
+    return err
+}
+if _, err := db.Exec("PRAGMA busy_timeout=10000"); err != nil {
+    return err
+}
+
 // Set connection pool parameters
-db.SetMaxOpenConns(10)
-db.SetMaxIdleConns(5)
+db.SetMaxOpenConns(5)
+db.SetMaxIdleConns(2)
 db.SetConnMaxLifetime(time.Hour)
 ```
 
 #### Transaction Pattern
 
+The data layer has no shared `AtomicUpdate` helper; each method that writes several rows opens its own transaction,
+for example `GorevSil`:
+
 ```go
-func (vy *VeriYonetici) AtomicUpdate(updates []func(*sql.Tx) error) error {
+func (vy *VeriYonetici) GorevSil(ctx context.Context, id string) error {
     tx, err := vy.db.Begin()
     if err != nil {
         return err
     }
-    defer tx.Rollback() // Safe to call even after successful commit
-    
-    for _, update := range updates {
-        if err := update(tx); err != nil {
-            return err // Rollback will be called automatically
-        }
-    }
-    
+    // Undoes the statements when the function returns before its commit; does nothing after it
+    defer func() { _ = tx.Rollback() }()
+
+    // ... run the statements on tx ...
+
     return tx.Commit()
 }
 ```
@@ -170,13 +188,17 @@ func TestNewConcurrentManager_RaceCondition(t *testing.T) {
     ncm := &NewConcurrentManager{
         data: make(map[string]interface{}),
     }
-    
+
     const numGoroutines = 50
     const operationsPerGoroutine = 100
-    
+
+    var wg sync.WaitGroup
+
     // Launch concurrent operations
     for i := 0; i < numGoroutines; i++ {
+        wg.Add(1)
         go func(id int) {
+            defer wg.Done()
             for j := 0; j < operationsPerGoroutine; j++ {
                 key := fmt.Sprintf("key-%d-%d", id, j)
                 ncm.SetData(key, fmt.Sprintf("value-%d-%d", id, j))
@@ -184,10 +206,9 @@ func TestNewConcurrentManager_RaceCondition(t *testing.T) {
             }
         }(i)
     }
-    
-    time.Sleep(100 * time.Millisecond)
-    
-    // Verify no race conditions (test passes if no panic/race detected)
+
+    // Wait for every goroutine; run with -race so a data race fails the test
+    wg.Wait()
 }
 ```
 
@@ -228,19 +249,19 @@ func (manager *ConcurrentManager) UpdateWithDatabase(key string, value interface
 #### MCP Handler Integration
 
 ```go
-func (h *GorevHandlers) NewConcurrentOperation(args map[string]interface{}) (*mcp.CallToolResult, error) {
+func (h *Handlers) NewConcurrentOperation(args map[string]interface{}) (*mcp.CallToolResult, error) {
     // Validate arguments first (outside of locks)
     key, exists := args["key"].(string)
     if !exists {
-        return mcp.NewToolResultError("INVALID_ARGS", "key required"), nil
+        return mcp.NewToolResultError("key required"), nil
     }
-    
+
     // Thread-safe operation
     result, err := h.concurrentManager.ProcessKey(key)
     if err != nil {
-        return mcp.NewToolResultError("OPERATION_FAILED", err.Error()), nil
+        return mcp.NewToolResultError(err.Error()), nil
     }
-    
+
     return mcp.NewToolResultText(result), nil
 }
 ```
@@ -265,32 +286,39 @@ go build -race ./cmd/gorev
 
 #### Custom Race Detection Tests
 
+The test of the AI context manager is `TestAIContextRaceCondition` (`internal/gorev/ai_context_yonetici_test.go`);
+this is its pattern:
+
 ```go
 func TestAIContextManager_ConcurrentAccess(t *testing.T) {
     // Test demonstrates comprehensive concurrent testing pattern
     manager := setupTestManager()
-    
+    ctx := context.Background()
+
     // Error collection channel
     errors := make(chan error, 100)
-    
+
     // Define concurrent operations
-    operations := []func(){
-        func() { manager.SetActiveTask("task-1") },
-        func() { manager.GetActiveTask() },
-        func() { manager.GetContext() },
-        func() { manager.GetRecentTasks(5) },
+    operations := []func() error{
+        func() error { return manager.SetActiveTask(ctx, "task-1") },
+        func() error { _, err := manager.GetActiveTask(ctx); return err },
+        func() error { _, err := manager.GetContext(ctx); return err },
+        func() error { _, err := manager.GetRecentTasks(ctx, 5); return err },
     }
-    
+
     // Launch concurrent goroutines
     const numGoroutines = 50
+    var wg sync.WaitGroup
     for i := 0; i < numGoroutines; i++ {
+        wg.Add(1)
         go func(id int) {
+            defer wg.Done()
             defer func() {
                 if r := recover(); r != nil {
                     errors <- fmt.Errorf("goroutine %d panicked: %v", id, r)
                 }
             }()
-            
+
             for j := 0; j < 10; j++ {
                 op := operations[j%len(operations)]
                 if err := op(); err != nil {
@@ -300,16 +328,16 @@ func TestAIContextManager_ConcurrentAccess(t *testing.T) {
             }
         }(i)
     }
-    
+
     // Wait and collect results
-    time.Sleep(200 * time.Millisecond)
+    wg.Wait()
     close(errors)
-    
+
     var collectedErrors []error
     for err := range errors {
         collectedErrors = append(collectedErrors, err)
     }
-    
+
     assert.Empty(t, collectedErrors, "No race conditions should occur")
 }
 ```
@@ -346,18 +374,19 @@ echo "Concurrent MCP test completed"
 ```go
 func BenchmarkConcurrentAccess(b *testing.B) {
     manager := setupBenchmarkManager()
-    
+    ctx := context.Background()
+
     b.ResetTimer()
     b.RunParallel(func(pb *testing.PB) {
         for pb.Next() {
             // Mix of operations
             switch rand.Intn(3) {
             case 0:
-                manager.SetActiveTask("benchmark-task")
+                _ = manager.SetActiveTask(ctx, "benchmark-task")
             case 1:
-                manager.GetActiveTask()
+                _, _ = manager.GetActiveTask(ctx)
             case 2:
-                manager.GetContext()
+                _, _ = manager.GetContext(ctx)
             }
         }
     })
@@ -384,22 +413,29 @@ func TestE2E_ConcurrentClientUsage(t *testing.T) {
             defer client.Close()
             
             // Perform sequence of operations
-            taskID := fmt.Sprintf("client-%d-task", clientID)
-            
+            // taskID is the ID that templateden_gorev_olustur answered with
+            taskID := "<id answered by templateden_gorev_olustur>"
+
             // Create task
             err := client.Call("templateden_gorev_olustur", map[string]interface{}{
-                "template_id": "default_task",
-                "degerler": map[string]string{
-                    "baslik": fmt.Sprintf("Client %d Task", clientID),
+                "template_id": "feature",
+                "values": map[string]string{
+                    "title":       fmt.Sprintf("Client %d Task", clientID),
+                    "description": "Created by a concurrent MCP client",
+                    "purpose":     "Test concurrent access",
+                    "users":       "MCP clients",
+                    "criteria":    "The task is created",
+                    "priority":    "orta",
                 },
             })
             if err != nil {
                 results <- err
                 return
             }
-            
-            // Set as active
-            err = client.Call("gorev_set_active", map[string]interface{}{
+
+            // Set as active (gorev_context replaced gorev_set_active)
+            err = client.Call("gorev_context", map[string]interface{}{
+                "action":  "set_active",
                 "task_id": taskID,
             })
             if err != nil {
@@ -425,15 +461,8 @@ func TestE2E_ConcurrentClientUsage(t *testing.T) {
 
 #### Coarse-Grained Locking (Current Pattern)
 
-```go
-// Good: Single mutex for related data
-type AIContextYonetici struct {
-    mu           sync.RWMutex
-    activeTask   string
-    recentTasks  []string
-    sessionData  map[string]interface{}
-}
-```
+The manager holds no cached copy of the context: it loads and saves it through `veriYonetici`
+(`AIContextGetir`/`AIContextKaydet`) while `mu` is held: one `sync.RWMutex` covers the related data.
 
 #### Fine-Grained Locking (When Needed)
 
@@ -452,14 +481,8 @@ type FineLockingExample struct {
 
 #### Identifying Lock Contention
 
-```go
-func init() {
-    // Enable lock profiling in development
-    if os.Getenv("GOREV_DEBUG") == "1" {
-        runtime.SetMutexProfileFraction(1)
-    }
-}
-```
+`GOREV_DEBUG` is not read by the binary; debug logs come from the `--debug` flag of `serve`, `mcp` and
+`mcp-proxy` (see `docs/api/reference.md`). Lock contention is read from a mutex profile, with the commands below.
 
 #### Profiling Commands
 
@@ -641,7 +664,8 @@ The AI Context Manager thread-safety implementation exemplifies Rule 15 complian
 - ✅ **Comprehensive**: All methods properly synchronized
 - ✅ **No Workarounds**: Clean mutex implementation, no "temporary" solutions
 - ✅ **Fully Tested**: 50-goroutine stress test with race detector
-- ✅ **Zero Breaking Changes**: Backward compatibility maintained
+- ✅ **Zero Breaking Changes at v0.11.1**: the AI context methods take `context.Context` since, and
+  `gorev_set_active` was folded into `gorev_context`
 - ✅ **Production Ready**: Handles real concurrent MCP client scenarios
 
 ## Conclusion
