@@ -1,5 +1,8 @@
 # Testing Framework Decision
 
+> **A record of the decision on the testing framework.** The paths and the numbers below are those of the day it
+> was taken.
+
 **Date**: June 30, 2025  
 **Decision**: Continue using Testify  
 **Status**: Approved

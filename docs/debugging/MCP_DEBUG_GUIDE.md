@@ -1,5 +1,11 @@
 # Gorev MCP Connection Debugging Guide
 
+> **A record of a debug made in July 2025.** The guide was written for the connection over stdio, before the daemon,
+> and the debug tools it names (`debug-wrapper.sh`, `test-mcp-server.sh`, `test-mcp-protocol.py`,
+> `cmd/gorev-debug`) are gone. How the extension reaches the daemon today is in the
+> [VS Code Integration](../architecture/daemon-architecture.md#vs-code-integration) section of the Daemon
+> Architecture.
+
 ## Overview
 
 This guide helps diagnose and fix connection issues between the VS Code extension and the MCP server.

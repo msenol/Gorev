@@ -1,5 +1,7 @@
 # Test Planı - Bug Fixes v0.16.0
 
+> **v0.16.0 için yazılmış bir test planının kaydı.** Aşağıdaki komutlar ve çıktılar o güne aittir.
+
 **Build Date**: 2025-10-04T02:13:28Z  
 **Git Commit**: 07b43a8  
 **Binary Location**: `/mnt/c/tmp/gorev-test/binaries/gorev`

@@ -1,5 +1,9 @@
 # Release Notes - Gorev VS Code Extension v0.5.0
 
+> **Release notes of v0.5.0 of the extension, written in July 2025.** The paths and the commands below are those of
+> that day. The [changelog](CHANGELOG.md) has the section of the version; what the extension does today is in its
+> [README](README.md).
+
 ## 🌍 Bilingual Support Release
 
 We're excited to announce **Gorev VS Code Extension v0.5.0**, featuring complete bilingual support for English and

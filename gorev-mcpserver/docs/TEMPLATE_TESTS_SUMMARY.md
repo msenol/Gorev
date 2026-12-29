@@ -1,5 +1,9 @@
 # Template System Test Coverage Summary
 
+> **A record of the tests of the template system.** It was written in June 2025; the paths, the commands and the
+> numbers below are those of that day. How tests are written today is in the
+> [Test Stratejisi](../../docs/development/gelistirme.md#-test-stratejisi) section of the developer guide.
+
 ## Overview
 
 Added comprehensive test coverage for the task template system in the Gorev MCP server.

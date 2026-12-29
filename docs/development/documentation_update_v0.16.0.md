@@ -1,5 +1,7 @@
 # ✅ Documentation Update Complete - v0.16.0 Bug Fixes
 
+> **A record of a documentation update made for v0.16.0.** The paths and the commands below are those of that day.
+
 **Date**: October 4, 2025  
 **Status**: ✅ All documentation updated and verified
 

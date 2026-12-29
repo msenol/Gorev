@@ -1,5 +1,9 @@
 # 🌍 i18n Translation Refactoring Task
 
+> **A record of the plan to move the texts to the i18n system.** The paths, the commands and the counts below are
+> those of the day it was written. How a message is written today is in the
+> [I18n Guidelines](../development/gelistirme.md#i18n-guidelines) of the developer guide.
+
 **Created:** 2025-10-11
 **Status:** 🚧 In Progress
 **Assignee:** AI Assistant

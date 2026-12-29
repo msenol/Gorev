@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   settings which no longer exist, and eight pages sent a reader to it as the guide of the extension. The page
   says at its top that it is the record of v0.6.1, and the pages link to the READMEs of the extension, which a
   test keeps in line with its manifest
+- Twenty-two pages written between June and October 2025 which record an older version (release notes, reports,
+  plans and summaries) read as pages of today. Each says at its top what it is, and the tests which read the
+  pages leave it out
 
 ### Tests
 

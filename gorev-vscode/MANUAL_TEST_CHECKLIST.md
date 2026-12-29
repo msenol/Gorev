@@ -1,5 +1,8 @@
 # Subtask UI Manual Test Checklist
 
+> **Eklentinin v0.8.0 sürümü için yazılmış bir elle test listesinin kaydı.** Bugünün eklentisi
+> [Türkçe README](README.tr.md)'de anlatılır.
+
 ## 🚀 Başlangıç
 
 - [ ] VS Code'u F5 ile debug modda başlat

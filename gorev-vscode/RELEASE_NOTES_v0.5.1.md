@@ -1,5 +1,9 @@
 # Gorev VS Code Extension v0.5.1 Release Notes
 
+> **Release notes of v0.5.1 of the extension.** The paths and the commands below are those of that day. The
+> [changelog](CHANGELOG.md) has the section of the version; what the extension does today is in its
+> [README](README.md).
+
 **Release Date**: August 19, 2025  
 **Compatibility**: Gorev MCP Server v0.11.1+  
 **Type**: Compatibility update with server enhancements

@@ -1,5 +1,8 @@
 # Test Coverage Improvement - Phase 1 Summary
 
+> **A record of the test coverage work of phase 1.** The paths and the numbers below are those of the day it was
+> written.
+
 **Date**: June 30, 2025  
 **Module**: gorev-mcpserver  
 **Status**: Phase 1 Completed

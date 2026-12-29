@@ -1,5 +1,10 @@
 # MCP Görev Yönetim Sistemi - AI Kullanıcı Perspektifi Analizi
 
+> **Eski bir inceleme; ikilinin bugünkü tanımı değil.** Bu belge, `gorev_olustur` aracını sayan bir sistem için
+> yazılmıştır; o araç v0.10.0'da kullanımdan kaldırıldı. Bugünün araçları
+> [MCP Araçları Referansı](../../gorev-mcpserver/docs/mcp-araclari.md)'nda, oturumun bağlamı
+> [AI Context Yönetimi](../guides/features/ai-context-management.md) rehberinde anlatılır.
+>
 > **Dokümantasyon Amacı**: Bu doküman, MCP görev yönetim sisteminin AI kullanıcıları tarafından nasıl deneyimlendiğini,
 > karşılaşılan zorlukları ve sistem iyileştirmeleri için önerileri detaylandırır. Başka bir AI'ın bu sistemi
 > geliştirirken referans olarak kullanabileceği şekilde hazırlanmıştır.

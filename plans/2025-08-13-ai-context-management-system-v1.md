@@ -1,5 +1,9 @@
 # AI Context Management & Automation System Implementation Plan
 
+> **A record of a plan made in August 2025.** The paths and the numbers below are those of that day. How the
+> context of a session is managed today is in the
+> [AI Context Management Guide](../docs/guides/features/ai-context-management.md).
+
 ## 🎯 Objective
 
 Transform Gorev into an AI-optimized task management system that solves critical issues: 77.5% tasks stuck in

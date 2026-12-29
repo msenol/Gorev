@@ -1,5 +1,8 @@
 # 🔄 CHANGELOG v0.14.1 - VS Code Extension L10n System Fix
 
+> **Release notes of v0.14.1.** The paths and the commands below are those of that day. The section of the
+> version is in the [changelog](CHANGELOG.md).
+
 **Release Date:** September 13, 2025
 **Release Type:** Hotfix
 **GitHub Release:** [v0.14.1-l10n-fix](https://github.com/msenol/Gorev/releases/tag/v0.14.1-l10n-fix)

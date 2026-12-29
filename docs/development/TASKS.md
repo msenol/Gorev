@@ -1,5 +1,9 @@
 # Gorev Project - Task Management Roadmap
 
+> **Eski bir yol haritasının kaydı.** Bu sayfa projeyi v0.7.0-beta.1'deki haliyle anlatır; görevler, komutlar ve
+> yollar haziran 2025'e aittir. Bugünün araçları
+> [MCP Araçları Referansı](../../gorev-mcpserver/docs/mcp-araclari.md)'nda anlatılır.
+
 ## 🏗️ Project Overview
 
 Gorev, MCP protokolü üzerinden AI asistanlarına görev yönetimi yetenekleri sağlayan iki modüllü bir projedir:
