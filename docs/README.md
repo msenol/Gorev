@@ -69,7 +69,7 @@ Check → **[Troubleshooting Guide](guides/getting-started/troubleshooting.md)**
 | Guide | Description | Est. Time | Audience |
 |-------|-------------|-----------|----------|
 | [MCP Configuration Examples](guides/mcp-config-examples.md) | IDE setup guides (Claude, VS Code, Cursor, Windsurf) | 10 min | AI users |
-| [VS Code Extension](guides/user/vscode-extension.md) | Extension features and usage | 15 min | VS Code users |
+| [VS Code Extension](../gorev-vscode/README.md) | Extension features and usage | 15 min | VS Code users |
 | [VS Code Export/Import](guides/user/vscode-data-export-import.md) | Data migration guide | 10 min | VS Code users |
 | [Usage Guide](guides/user/usage.md) | Detailed usage examples | 20 min | All users |
 
@@ -179,7 +179,7 @@ docs/
 │   │   └── ai-context-management.md # AI context guide
 │   ├── user/                         # User guides
 │   │   ├── usage.md                 # Usage guide
-│   │   ├── vscode-extension.md      # VS Code extension
+│   │   ├── vscode-extension.md      # The extension of v0.6.1, a record
 │   │   └── vscode-data-export-import.md # Export/import
 │   └── mcp-config-examples.md        # MCP configuration
 ├── legacy/                           # Legacy documentation
@@ -223,7 +223,7 @@ docs/
 
 **VS Code Users**
 
-1. Install extension: [VS Code Extension Guide](guides/user/vscode-extension.md)
+1. Install extension: [VS Code Extension](../gorev-vscode/README.md)
 2. Set up workspace: [Multi-Workspace Guide](guides/features/multi-workspace.md)
 3. Export/import data: [VS Code Export/Import](guides/user/vscode-data-export-import.md)
 

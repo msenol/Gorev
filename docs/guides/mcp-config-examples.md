@@ -510,7 +510,7 @@ Features:
 - **NPM Package**:
   [npmjs.com/package/@mehmetsenol/gorev-mcp-server](https://www.npmjs.com/package/@mehmetsenol/gorev-mcp-server)
 - **GitHub Repository**: [github.com/msenol/gorev](https://github.com/msenol/gorev)
-- **VS Code Extension Guide**: [docs/guides/user/vscode-extension.md](user/vscode-extension.md)
+- **VS Code Extension**: [gorev-vscode/README.md](../../gorev-vscode/README.md)
 - **VS Code Export/Import**: [docs/guides/user/vscode-data-export-import.md](user/vscode-data-export-import.md)
 
 ---

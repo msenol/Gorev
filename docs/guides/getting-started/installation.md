@@ -354,7 +354,7 @@ After installation:
 
 1. **[Quick Start Guide](../user/usage.md)** - Learn basic usage
 2. **[MCP Tools Reference](../user/mcp-tools.md)** - Complete tool documentation
-3. **[VS Code Extension Guide](../user/vscode-extension.md)** - Visual interface
+3. **[VS Code Extension](../../../gorev-vscode/README.md)** - Visual interface
 4. **[Troubleshooting](../../debugging/)** - Common issues and solutions
 
 ## 💬 Support

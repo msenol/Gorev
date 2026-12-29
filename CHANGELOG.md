@@ -5,6 +5,15 @@ All notable changes to Gorev will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `docs/guides/user/vscode-extension.md` describes the extension of v0.6.1, with thirteen commands and the
+  settings which no longer exist, and eight pages sent a reader to it as the guide of the extension. The page
+  says at its top that it is the record of v0.6.1, and the pages link to the READMEs of the extension, which a
+  test keeps in line with its manifest
+
 ## [v0.19.0] - 2026-12-29
 
 A query in natural language only reads from this version on: `gorev_search` changes no task, and it is

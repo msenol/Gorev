@@ -495,7 +495,7 @@ For detailed documentation, see the [docs/](docs/) folder:
   (11 core, 7 unified, 4 file watcher and 5 special)
 - 🔧 [MCP Configuration Examples](docs/guides/mcp-config-examples.md) - IDE setup guides
 - 📖 [Usage Guide](docs/guides/user/usage.md) - Detailed usage examples
-- 🎨 [VS Code Extension](docs/guides/user/vscode-extension.md) - Extension documentation
+- 🎨 [VS Code Extension](gorev-vscode/README.md) - Extension documentation
 
 ### Development
 

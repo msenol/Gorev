@@ -1,5 +1,9 @@
 # VS Code Extension Dokümantasyonu
 
+> **Eski bir sürümün kaydı.** Bu sayfa v0.6.1 eklentisini anlatır: komutları, ayarları ve mimarisi artık
+> yok. Bugünün eklentisi [İngilizce README](../../../gorev-vscode/README.md) ve
+> [Türkçe README](../../../gorev-vscode/README.tr.md) sayfalarında anlatılır.
+>
 > **Versiyon**: Bu dokümantasyon v0.6.1 için geçerlidir.
 > **Son Güncelleme**: 13 September 2025
 > **Marketplace**: [mehmetsenol.gorev-vscode](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode)

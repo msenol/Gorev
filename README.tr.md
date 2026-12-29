@@ -651,7 +651,7 @@ Detaylı dokümantasyon için [docs/](docs/) klasörüne bakın:
 - 🛠️ [MCP Araçları](gorev-mcpserver/docs/mcp-araclari.md) - 27 MCP aracının komple referansı (45'ten birleştirildi)
 - 🔧 [MCP Konfigürasyon Örnekleri](docs/guides/mcp-config-examples.md) - IDE kurulum kılavuzları
 - 📖 [Kullanım Kılavuzu](docs/guides/user/usage.md) - Detaylı kullanım örnekleri
-- 🎨 [VS Code Extension](docs/guides/user/vscode-extension.md) - Extension dokümantasyonu
+- 🎨 [VS Code Extension](gorev-vscode/README.tr.md) - Extension dokümantasyonu
 
 ### Geliştirme
 

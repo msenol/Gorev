@@ -466,7 +466,7 @@ none runs, in the connection mode `gorev.connectionMode` names (`auto`, `local`,
 
 An assistant that works inside VS Code uses the MCP server configured in `.vscode/mcp.json` the same way
 as any other client; see the [MCP Configuration Examples](../guides/mcp-config-examples.md). The
-[VS Code Extension Guide](../guides/user/vscode-extension.md) documents the extension itself.
+[VS Code Extension Guide](../../gorev-vscode/README.md) documents the extension itself.
 
 ---
 
