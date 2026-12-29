@@ -14,6 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   says at its top that it is the record of v0.6.1, and the pages link to the READMEs of the extension, which a
   test keeps in line with its manifest
 
+### Tests
+
+- `TestTheVersionHoldersNameTheNewestVersion` reads the badge of the two pages of the extension and the
+  heading which opens `gorev-vscode/CHANGELOG.md`: the three were raised by hand, and nothing said when one
+  was left behind
+- `TestTheVersionBannersNameTheNewestVersion` reads a banner labelled `**Versiyon**`, `**Sürüm**`,
+  `**Geçerli Olduğu Sürüm**` or `**Applies to**` too: nine more pages state their version this way
+
 ## [v0.19.0] - 2026-12-29
 
 A query in natural language only reads from this version on: `gorev_search` changes no task, and it is

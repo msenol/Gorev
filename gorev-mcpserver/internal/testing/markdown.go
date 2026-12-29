@@ -9,8 +9,10 @@ import (
 var inlineCode = regexp.MustCompile("`([^`\n]+)`")
 
 // versionLabel matches the banner of a page: the label in bold which states the
-// version the page is written for, with a colon inside the bold or after it
-var versionLabel = regexp.MustCompile(`\*\*Version:?\*\*[: ]*`)
+// version the page is written for, with a colon inside the bold or after it. The label
+// is written in English or Turkish, and names the version the page is valid for or
+// what it applies to
+var versionLabel = regexp.MustCompile(`\*\*(?:Version|Versiyon|Sürüm|Geçerli Olduğu Sürüm|Applies to):?\*\*[: ]*`)
 
 // firstVersion matches the first version a text names, with a v or without one
 var firstVersion = regexp.MustCompile(`\bv?(\d+\.\d+\.\d+)`)

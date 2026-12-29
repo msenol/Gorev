@@ -424,7 +424,7 @@ go test -race -p 1 -timeout 60m ./...
 ### Sürümü Taşıyan Dosyalar
 
 Bir sürüm aşağıdaki dosyalara yazılır. Son sütun, sürümü geride kalan bir dosyayı söyleyen denetimi adlandırır;
-denetimi olmayan satırlar elle artırılır.
+her satırın bir denetimi vardır.
 
 | Dosya | Sürüm nerede | Denetim |
 |-------|--------------|---------|
@@ -437,8 +437,8 @@ denetimi olmayan satırlar elle artırılır.
 | `gorev-mcpserver/internal/ai/providers/http_client.go` | AI sağlayıcılarına giden kullanıcı aracısı (`Gorev/X.Y.Z`) | aynı test |
 | `install.sh`, `install.ps1` | iletideki örnek (`VERSION=vX.Y.Z`) | aynı test |
 | `README.md`, `README.tr.md`, `gorev-npm/README.md` | banner ve npm sayfasındaki `### vX.Y.Z` başlığı | `TestTheHomepagesNameTheNewestVersion` |
-| `**Version:**` bayrağı taşıyan her sayfa (`CLAUDE.md`, `CONTRIBUTING.md`, `docs/`, `gorev-mcpserver/docs/`, `gorev-web/README.md`) | bayrağın sürümü | `TestTheVersionBannersNameTheNewestVersion`; bayrak elle artırılır |
-| `gorev-vscode/README.md`, `gorev-vscode/README.tr.md`, `gorev-vscode/CHANGELOG.md` | rozetteki sürüm ve en yeni bölüm | elle |
+| Sürüm bayrağı taşıyan her sayfa (`CLAUDE.md`, `CONTRIBUTING.md`, `docs/`, `gorev-mcpserver/docs/`, `gorev-web/README.md`); bayrağın etiketleri `CONTRIBUTING.md`'nin [Komut Ekleme](../../CONTRIBUTING.md#adding-a-cli-command) bölümünde | bayrağın sürümü | `TestTheVersionBannersNameTheNewestVersion`; bayrak elle artırılır |
+| `gorev-vscode/README.md`, `gorev-vscode/README.tr.md`, `gorev-vscode/CHANGELOG.md` | rozetteki sürüm ve en yeni bölüm | `TestTheVersionHoldersNameTheNewestVersion` |
 
 Eski bir sürümü bilerek anlatan sayfa bu denetimlerin dışında tutulur ve bunu tepesinde söyler. Kural ve listesi
 `CONTRIBUTING.md`'nin [Komut Ekleme](../../CONTRIBUTING.md#adding-a-cli-command) bölümündedir.
