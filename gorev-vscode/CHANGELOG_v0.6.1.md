@@ -1,5 +1,8 @@
 # Release v0.6.1 - L10n System Fix
 
+> **Release notes of v0.6.1 of the extension, written in September 2025.** The paths and the commands below are those
+> of that day. What the extension does today is in its [README](README.md).
+
 ## 🐛 Bug Fixes
 
 ### VS Code Extension Localization System Fixed

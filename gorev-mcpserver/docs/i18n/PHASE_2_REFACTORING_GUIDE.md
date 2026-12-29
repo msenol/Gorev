@@ -1,5 +1,9 @@
 # Phase 2: i18n Refactoring Guide (v0.17.0)
 
+> **A record of the second phase of the i18n work.** The paths and the commands below are those of that day. How a
+> message is written today is in the
+> [I18n Guidelines](../../../docs/development/gelistirme.md#i18n-guidelines) of the developer guide.
+
 ## Status: READY TO EXECUTE
 
 **Phase 1 Complete:** Core infrastructure stable, all tests passing

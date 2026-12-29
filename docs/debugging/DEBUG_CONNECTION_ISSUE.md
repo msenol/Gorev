@@ -1,5 +1,10 @@
 # VS Code MCP Connection Issue - Debug Report & Solution
 
+> **A record of a debug made in July 2025.** The paths, the logs and the commands below are those of that day, when
+> the extension spoke to the server over stdio. How it reaches the daemon today is in the
+> [VS Code Integration](../architecture/daemon-architecture.md#vs-code-integration) section of the Daemon
+> Architecture.
+
 ## Problem Summary
 
 The VS Code extension cannot reliably connect to the MCP server. Based on the logs, the connection initially works (we

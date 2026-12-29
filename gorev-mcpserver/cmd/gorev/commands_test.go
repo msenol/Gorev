@@ -41,20 +41,42 @@ var historicalDirectories = []string{"docs/legacy", "docs/releases", "docs/repor
 // historicalFiles are the pages in their own right which show the commands or the
 // version of an older release, or of a design, with the words at their top which say so
 var historicalFiles = map[string]string{
-	"CHANGELOG.md":                                                    "All notable changes to Gorev will be documented in this file",
+	"CHANGELOG.md":         "All notable changes to Gorev will be documented in this file",
+	"CHANGELOG_v0.14.1.md": "Release notes of v0.14.1",
+	"docs/analysis/mcp-gorev-ai-perspective-analysis.md":              "Eski bir inceleme",
 	"docs/architecture/architecture-v2.md":                            "not a description of the binary",
 	"docs/architecture/technical-specification-v2.md":                 "not a description of the binary",
+	"docs/debugging/DEBUG_CONNECTION_ISSUE.md":                        "A record of a debug made in July 2025",
+	"docs/debugging/MCP_DEBUG_GUIDE.md":                               "A record of a debug made in July 2025",
 	"docs/debugging/VS_CODE_CONNECTION_FIX_SUMMARY.md":                "A record of a fix made for v0.9.0",
 	"docs/development/MULTI_WORKSPACE_IMPLEMENTATION.md":              "A record of the multi-workspace work made for v0.16.0",
 	"docs/development/REFACTOR_ENGLISH_FIELDS.md":                     "Tamamlanmış bir işin kaydı",
+	"docs/development/REST_API_MIGRATION_SUMMARY.md":                  "A record of the move to the REST API",
+	"docs/development/TASKS.md":                                       "Eski bir yol haritasının kaydı",
+	"docs/development/V0.16.0_PROGRESS_SUMMARY.md":                    "A record of the development of v0.16.0",
+	"docs/development/V0.16.0_TEST_SUMMARY.md":                        "A record of the tests of v0.16.0",
 	"docs/development/documentation-update-report-v0.11.1-phase10.md": "A record of a documentation update made for v0.11.1",
+	"docs/development/documentation-update-report.md":                 "A record of a documentation update made for v0.11.1",
+	"docs/development/documentation_update_v0.16.0.md":                "A record of a documentation update made for v0.16.0",
 	"docs/development/dry-patterns-guide.md":                          "A historical guide",
+	"docs/development/vscode-api-migration.md":                        "A record of a plan written for v0.17.0",
+	"docs/guides/user/bug_fixes_testing_guide_v0.16.0.md":             "v0.16.0 için yazılmış bir test planının kaydı",
 	"docs/guides/user/vscode-extension.md":                            "Eski bir sürümün kaydı",
 	"docs/migration/v0.15-to-v0.16.md":                                "A historical guide",
+	"docs/tasks/I18N_TRANSLATION_REFACTORING.md":                      "A record of the plan to move the texts to the i18n system",
 	"gorev-mcpserver/docs/MIGRATION_GUIDE_v0.17.md":                   "A historical guide",
+	"gorev-mcpserver/docs/TEMPLATE_TESTS_SUMMARY.md":                  "A record of the tests of the template system",
 	"gorev-mcpserver/docs/i18n/PHASE_1_COMPLETE.md":                   "A record of the first phase of the i18n work",
+	"gorev-mcpserver/docs/i18n/PHASE_2_REFACTORING_GUIDE.md":          "A record of the second phase of the i18n work",
+	"gorev-mcpserver/docs/test-coverage-phase1-summary.md":            "A record of the test coverage work of phase 1",
+	"gorev-mcpserver/docs/testing-framework-decision.md":              "A record of the decision on the testing framework",
+	"gorev-vscode/CHANGELOG_v0.6.1.md":                                "Release notes of v0.6.1 of the extension",
+	"gorev-vscode/MANUAL_TEST_CHECKLIST.md":                           "v0.8.0 sürümü için yazılmış bir elle test listesinin kaydı",
+	"gorev-vscode/RELEASE_NOTES_v0.5.0.md":                            "Release notes of v0.5.0 of the extension",
+	"gorev-vscode/RELEASE_NOTES_v0.5.1.md":                            "Release notes of v0.5.1 of the extension",
 	"gorev-vscode/diagnose-extension.md":                              "A record of a diagnosis made for v0.8.1",
 	"gorev-vscode/docs/TEMPLATE_WIZARD_v0.6.14.md":                    "A record of the template wizard made for v0.6.14",
+	"plans/2025-08-13-ai-context-management-system-v1.md":             "A record of a plan made in August 2025",
 }
 
 // commandMention matches the binary named with a command, and with its subcommand
@@ -194,13 +216,9 @@ func TestTheTextsNameCommandsTheBinaryHas(t *testing.T) {
 // the commands of an older version on purpose says so at its top
 func TestTheDocumentsNameCommandsTheBinaryHas(t *testing.T) {
 	tree, tools := newCommandsOf(), toolNames()
-	for _, page := range pages(t) {
-		if isHistory(page) {
-			continue
-		}
-		raw, err := os.ReadFile(filepath.Join(repositoryRoot, page))
-		require.NoError(t, err)
-		shown := codeOf(page, string(raw))
+	documents := pagesOfToday(t)
+	for _, page := range slices.Sorted(maps.Keys(documents)) {
+		shown := codeOf(page, documents[page])
 		if !slices.ContainsFunc(shown, func(code testinghelpers.Line) bool { return commandMention.MatchString(code.Text) }) {
 			continue
 		}
@@ -254,6 +272,21 @@ func pages(t *testing.T) []string {
 func top(document string) string {
 	lines := strings.SplitN(document, "\n", 21)
 	return strings.Join(lines[:min(len(lines), 20)], "\n")
+}
+
+// pagesOfToday are the pages which are not history, with their text
+func pagesOfToday(t *testing.T) map[string]string {
+	t.Helper()
+	found := map[string]string{}
+	for _, page := range pages(t) {
+		if isHistory(page) {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(repositoryRoot, page))
+		require.NoError(t, err)
+		found[page] = string(raw)
+	}
+	return found
 }
 
 // isHistory tells whether a page shows an older version or a design on purpose: it is

@@ -1,5 +1,8 @@
 # REST API Migration - Implementation Summary
 
+> **A record of the move to the REST API.** The paths, the commands and the numbers below are those of the day
+> it was written. The endpoints of today are in the [REST API Reference](../api/rest-api-reference.md).
+
 **Date:** 30 September 2025
 **Branch:** `feature/unified-api-web`
 **Status:** ✅ Phase 1 Complete (API Endpoints), 📋 Phase 2 Pending (Extension Migration)

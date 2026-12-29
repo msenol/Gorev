@@ -738,5 +738,5 @@ func TestToolRegistryCategories(t *testing.T) {
 - [Go Testing Guide](https://go.dev/doc/tutorial/add-a-test)
 - [Mocha Documentation](https://mochajs.org/)
 - [Sinon.js Documentation](https://sinonjs.org/)
-- [Architecture Guide](../architecture/architecture-v2.md) - Refactoring patterns and improvements
+- [Architecture v2](../architecture/architecture-v2.md) - a design, not a description of the binary
 - [Concurrency Guide](concurrency-guide.md) - Thread-safety testing patterns

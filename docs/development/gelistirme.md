@@ -1,7 +1,7 @@
 # Geliştirici Rehberi
 
 **Version:** v0.19.0
-**Last Updated:** 2026-12-23
+**Last Updated:** 2026-12-29
 
 ---
 
@@ -437,7 +437,8 @@ her satırın bir denetimi vardır.
 | `gorev-mcpserver/internal/ai/providers/http_client.go` | AI sağlayıcılarına giden kullanıcı aracısı (`Gorev/X.Y.Z`) | aynı test |
 | `install.sh`, `install.ps1` | iletideki örnek (`VERSION=vX.Y.Z`) | aynı test |
 | `README.md`, `README.tr.md`, `gorev-npm/README.md` | banner ve npm sayfasındaki `### vX.Y.Z` başlığı | `TestTheHomepagesNameTheNewestVersion` |
-| Sürüm bayrağı taşıyan her sayfa (`CLAUDE.md`, `CONTRIBUTING.md`, `docs/`, `gorev-mcpserver/docs/`, `gorev-web/README.md`); bayrağın etiketleri `CONTRIBUTING.md`'nin [Komut Ekleme](../../CONTRIBUTING.md#adding-a-cli-command) bölümünde | bayrağın sürümü | `TestTheVersionBannersNameTheNewestVersion`; bayrak elle artırılır |
+| Sürüm bayrağı taşıyan her sayfa (`CLAUDE.md`, `CONTRIBUTING.md`, `docs/`, `gorev-mcpserver/docs/`, `gorev-web/README.md`); bayrağın etiketleri `CONTRIBUTING.md`'nin [Komut Ekleme](../../CONTRIBUTING.md#adding-a-cli-command) bölümünde | bayrağın sürümü | `TestThePagesOfTodayNameTheNewestVersion`; bayrak elle artırılır |
+| Başlığında sürüm taşıyan her sayfa (`docs/api/MCP_TOOLS_REFERENCE.md`, `gorev-mcpserver/docs/mcp-araclari.md`) | ilk başlıktaki sürüm | aynı test; başlık elle artırılır |
 | `gorev-vscode/README.md`, `gorev-vscode/README.tr.md`, `gorev-vscode/CHANGELOG.md` | rozetteki sürüm ve en yeni bölüm | `TestTheVersionHoldersNameTheNewestVersion` |
 
 Eski bir sürümü bilerek anlatan sayfa bu denetimlerin dışında tutulur ve bunu tepesinde söyler. Kural ve listesi

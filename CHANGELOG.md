@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   settings which no longer exist, and eight pages sent a reader to it as the guide of the extension. The page
   says at its top that it is the record of v0.6.1, and the pages link to the READMEs of the extension, which a
   test keeps in line with its manifest
+- Twenty-two pages written between June and October 2025 which record an older version (release notes, reports,
+  plans and summaries) read as pages of today. Each says at its top what it is, and the tests which read the
+  pages leave it out
+- The English documentation index offered the design of the architecture v2 as the system architecture and
+  did not list the page which describes the binary. It leads to the Daemon Architecture now and calls v2 a
+  design. The index and the homepages also offered the roadmap of June 2025 as the complete history of the
+  project: they call it a record and lead to the changelog
 
 ### Tests
 
@@ -21,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   was left behind
 - `TestTheVersionBannersNameTheNewestVersion` reads a banner labelled `**Versiyon**`, `**Sürüm**`,
   `**Geçerli Olduğu Sürüm**` or `**Applies to**` too: nine more pages state their version this way
+- `TestTheVersionBannersNameTheNewestVersion` reads the first heading of a page next to its banners, and is
+  named `TestThePagesOfTodayNameTheNewestVersion`: a title which names versions names the newest release among
+  them. Ten of the pages above carried an older version in their title
 
 ## [v0.19.0] - 2026-12-29
 

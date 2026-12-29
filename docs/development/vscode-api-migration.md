@@ -1,5 +1,10 @@
 # VS Code Extension: MCP to REST API Migration Guide
 
+> **A record of a plan written for v0.17.0, for the move of the extension to the REST API.** How the extension
+> reaches the daemon today is in the
+> [VS Code Integration](../architecture/daemon-architecture.md#vs-code-integration) section of the Daemon
+> Architecture; the endpoints are in the [REST API Reference](../api/rest-api-reference.md).
+
 **Created:** 30 September 2025
 **Status:** Planning Phase
 **Target Version:** v0.17.0
