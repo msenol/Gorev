@@ -30,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the version checks. `testing-strategy.md` quotes the real tests now, and the notice of `dry-patterns-guide.md`
   covers the whole page. `gelistirme.md` and `CONTRIBUTING.md` name the three packages of `internal/` they left
   out. `nlp-processor.md`, `markdown-linting.md` and `contributing.md` were read and are accurate
+- `ROADMAP.md` and `docs/development/ROADMAP.md` are the plan of September 2025, which v0.16.0 to v0.19.0
+  overtook: both say so at their top, and the tests which read the pages of today leave them out. The homepages
+  and the documentation index call the roadmap a record instead of the future plans
 
 ### Tests
 
