@@ -1,6 +1,6 @@
 # Web UI Development Guide
 
-**Last Updated:** 30 September 2025
+**Last Updated:** 29 December 2026
 **Module:** gorev-web (v0.16.0+)
 **Tech Stack:** React 18 + TypeScript + Vite + Tailwind CSS
 
@@ -13,32 +13,10 @@ with TypeScript, uses Vite for fast development, and is embedded into the Go bin
 
 ### Module Structure
 
-```text
-gorev-web/
-├── src/
-│   ├── api/
-│   │   └── client.ts              → React Query API client
-│   ├── components/
-│   │   ├── Header.tsx             → Top navigation with language switcher
-│   │   ├── Sidebar.tsx            → Project list & template shortcuts
-│   │   ├── TaskCard.tsx           → Individual task display
-│   │   ├── ProjectSelector.tsx    → Project grid view
-│   │   ├── CreateTaskModal.tsx    → Multi-step task creation wizard
-│   │   └── LanguageSwitcher.tsx   → 🌍 Language toggle (TR/EN)
-│   ├── contexts/
-│   │   └── LanguageContext.tsx    → Language state & i18n
-│   ├── types/
-│   │   └── index.ts               → TypeScript type definitions
-│   ├── App.tsx                    → Main application component
-│   ├── main.tsx                   → Entry point with providers
-│   └── index.css                  → Tailwind CSS imports
-├── public/                        → Static assets
-├── dist/                          → Build output (embedded in Go binary)
-├── package.json                   → Dependencies
-├── tsconfig.json                  → TypeScript configuration
-├── vite.config.ts                 → Vite build configuration
-└── tailwind.config.js             → Tailwind CSS configuration
-```
+The current file tree of `gorev-web` is under [Project Structure](../../gorev-web/README.md#project-structure) in the
+gorev-web README. The source lives in `gorev-web/src/`: the API client in `api/client.ts`, the components in
+`components/`, the contexts in `contexts/` and the types in `types/`. The build output is not in `gorev-web`: Vite
+writes it to `gorev-mcpserver/cmd/gorev/web/dist/`.
 
 ### Key Technologies
 
@@ -66,30 +44,36 @@ cd gorev-web
 # 2. Install dependencies
 npm install
 
-# 3. Start API server (in separate terminal)
+# 3. Build and start the API server (in a separate terminal)
 cd ../gorev-mcpserver
+make build
 ./gorev serve --api-port 5082 --debug
 
-# 4. Start development server
+# 4. Register a workspace (the VS Code extension and the MCP client register one too)
+curl -X POST http://localhost:5082/api/v1/workspaces/register \
+  -H "Content-Type: application/json" \
+  -d '{"path":"/absolute/path/to/your/project","name":"My Project"}'
+
+# 5. Start development server
 cd ../gorev-web
 npm run dev
 ```
 
-Development server will start at `http://localhost:5001` with hot reload enabled.
+Development server will start at `http://localhost:5001` with hot reload enabled. The Web UI loads the registered
+workspaces from `GET /api/v1/workspaces`; with none registered it shows "No workspaces registered. Please use VS Code
+extension or MCP client to register a workspace."
 
 ### Environment Variables
 
-Create `.env.local` for local development:
-
-```env
-VITE_API_BASE_URL=http://localhost:5082
-```
+None are required. The axios client calls the relative base URL `/api/v1`; in development the Vite dev server
+proxies `/api` to `http://localhost:5082` (`vite.config.ts`), and the production build is served from the same
+origin as the API. To use another API server while developing, change the proxy target in `vite.config.ts`.
 
 ## 📦 Component Architecture
 
 ### 1. LanguageContext & i18n
 
-**Purpose:** Manages UI language (Turkish/English) and syncs with MCP server
+**Purpose:** Manages UI language (Turkish/English) and syncs with the Gorev server
 
 **File:** `src/contexts/LanguageContext.tsx`
 
@@ -112,7 +96,7 @@ function MyComponent() {
 **Features:**
 
 - LocalStorage persistence
-- Async API sync to MCP server (`POST /api/v1/language`)
+- Async API sync to the Gorev server (`POST /api/v1/language`)
 - Translation function `t(key)` for all UI text
 - Supports Turkish (tr) and English (en)
 
@@ -129,34 +113,39 @@ function MyComponent() {
 }
 ```
 
-### 2. API Client (React Query)
+### 2. API Client (Axios + React Query)
 
-**Purpose:** Manages all HTTP requests with caching and automatic refetch
+**Purpose:** `src/api/client.ts` wraps the REST API with axios and callers use its functions through React Query
 
 **File:** `src/api/client.ts`
 
 ```typescript
-// Example: Fetch tasks
+// In a component (React Query)
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { getTasks, createTaskFromTemplate } from '../api/client';
+
+// Fetch tasks
 const { data: tasks, isLoading } = useQuery({
   queryKey: ['tasks', projectId],
-  queryFn: () => api.get(`/api/v1/tasks?proje_id=${projectId}`)
+  queryFn: () => getTasks({ proje_id: projectId })
 });
 
-// Example: Create task
+// Create task
+const queryClient = useQueryClient();
 const mutation = useMutation({
-  mutationFn: (taskData) => api.post('/api/v1/tasks/from-template', taskData),
+  mutationFn: createTaskFromTemplate,
   onSuccess: () => {
-    queryClient.invalidateQueries(['tasks']);
+    queryClient.invalidateQueries({ queryKey: ['tasks'] });
   }
 });
 ```
 
-**React Query Configuration:**
+**React Query Configuration** (`src/main.tsx`):
 
-- Stale time: 30 seconds
-- Cache time: 5 minutes
+- Stale time: 5 minutes (`staleTime: 1000 * 60 * 5`)
+- Cache time (`gcTime`): not configured (React Query's default applies)
 - Retry: 1 attempt
-- Refetch on window focus
+- Refetch on window focus: not configured (React Query's default applies)
 
 ### 3. TaskCard Component
 
@@ -169,33 +158,30 @@ const mutation = useMutation({
 - Inline status dropdown
 - Priority badge (color-coded)
 - Context menu (⋮) for edit/delete
-- Expand/collapse for long descriptions
+- Expand/collapse for the subtask list
 
 **Props:**
 
 ```typescript
 interface TaskCardProps {
   task: Task;
-  onStatusChange: (taskId: string, status: string) => void;
-  onDelete: (taskId: string) => void;
+  onUpdate: () => void;
 }
 ```
 
 ### 4. CreateTaskModal Component
 
-**Purpose:** Multi-step wizard for creating tasks from templates
+**Purpose:** Two-screen modal for creating tasks from templates
 
-**Steps:**
+**Screens:**
 
-1. Template selection (grid view with categories)
-2. Field filling (dynamic form based on template)
-3. Preview (review before creation)
-4. Confirmation (success message + quick actions)
+1. Template selection (cards showing name, category and definition)
+2. Template form (dynamic fields based on the template, with the selected project shown); the task is created on
+   submit, with no separate preview or confirmation screen
 
 **State Management:**
 
 ```typescript
-const [step, setStep] = useState(1);
 const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null);
 const [formData, setFormData] = useState<Record<string, string>>({});
 ```
@@ -208,7 +194,7 @@ const [formData, setFormData] = useState<Record<string, string>>({});
 
 - 🌍 Globe icon (Lucide)
 - Dropdown with flags (🇹🇷/🇬🇧)
-- Auto-sync with MCP server
+- Auto-sync with the Gorev server
 - LocalStorage persistence
 
 **Implementation:**
@@ -228,22 +214,13 @@ const [formData, setFormData] = useState<Record<string, string>>({});
 
 ### Endpoints Used
 
-| Endpoint | Method | Purpose |
-|----------|--------|---------|
-| `/api/v1/tasks` | GET | List tasks with filters |
-| `/api/v1/tasks/:id` | GET | Get task details |
-| `/api/v1/tasks/:id` | PUT | Update task status |
-| `/api/v1/tasks/:id` | DELETE | Delete task |
-| `/api/v1/tasks/from-template` | POST | Create task from template |
-| `/api/v1/projects` | GET | List all projects |
-| `/api/v1/projects/:id/tasks` | GET | Get project tasks |
-| `/api/v1/templates` | GET | List available templates |
-| `/api/v1/language` | GET | Get current language |
-| `/api/v1/language` | POST | Change language |
+The endpoints the Web UI calls, with their methods and purposes, are listed under
+[API Endpoints Used](../../gorev-web/README.md#api-endpoints-used) in the gorev-web README; all paths there are
+relative to the `/api/v1` base URL of `src/api/client.ts`.
 
 ### Response Format
 
-All API responses follow this structure:
+Success responses follow this structure:
 
 ```json
 {
@@ -254,14 +231,20 @@ All API responses follow this structure:
 }
 ```
 
-Error responses:
+List endpoints answer `success`, `data` and `total`; single-item endpoints answer `success` and `data`, usually
+with `message`.
+
+Most errors come from the server's error handler:
 
 ```json
 {
-  "success": false,
-  "error": "Error message"
+  "error": true,
+  "message": "Error message"
 }
 ```
+
+Some endpoints (workspace registration, language) answer `{"success": false, "error": "..."}`. The Web UI reads
+`message` first and falls back to the error's own message (`serverMessage` in `src/api/client.ts`).
 
 ## 🎨 Styling Guidelines
 
@@ -271,25 +254,25 @@ Error responses:
 
 ```css
 /* Card */
-.card { @apply bg-white rounded-lg shadow p-4 }
+.card { @apply bg-white shadow-sm border border-gray-200 rounded-lg p-4 }
 
 /* Button Primary */
-.btn-primary { @apply bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 }
+.btn-primary { @apply bg-primary-500 hover:bg-primary-600 text-white font-medium py-2 px-4 rounded-lg }
 
-/* Badge */
-.badge { @apply inline-block px-2 py-1 text-xs rounded }
+/* Badges */
+.badge { @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium }
 .badge-high { @apply bg-red-100 text-red-800 }
-.badge-medium { @apply bg-yellow-100 text-yellow-800 }
-.badge-low { @apply bg-green-100 text-green-800 }
+.badge-medium { @apply bg-orange-100 text-orange-800 }
+.badge-low { @apply bg-gray-100 text-gray-800 }
 ```
 
 ### Color Scheme
 
-- **Primary:** Blue (#3B82F6)
+- **Primary:** sky blue (`primary-500` `#0ea5e9`, `primary-600` `#0284c7`)
 - **Success:** Green (#10B981)
 - **Warning:** Yellow (#F59E0B)
 - **Error:** Red (#EF4444)
-- **Gray Scale:** 50-900 (Tailwind defaults)
+- **Gray Scale:** 50-900 (overridden in `tailwind.config.js` with slate-like values)
 
 ### Responsive Breakpoints
 
@@ -314,8 +297,7 @@ npm run dev
 
 ```bash
 npm run build
-# Output: dist/ folder
-# Automatically copied to gorev-mcpserver/cmd/gorev/web/dist/
+# Runs tsc and vite build; output goes directly to ../gorev-mcpserver/cmd/gorev/web/dist/
 ```
 
 ### Build Configuration
@@ -344,29 +326,25 @@ The built web UI is embedded using Go's `embed` package:
 
 ```go
 // cmd/gorev/web_embed.go
-//go:embed web/dist/*
-var webFS embed.FS
+//go:embed web/dist
+var WebDistFS embed.FS
 ```
 
 This allows zero-configuration deployment - users just run `npx @mehmetsenol/gorev-mcp-server serve` and the Web UI is
-automatically available at `http://localhost:5082`.
+automatically available at `http://localhost:5082`, listing the workspaces registered with that server.
 
 ## 🧪 Testing
 
-### Unit Tests (Coming Soon)
+There is no unit-test runner or Storybook setup in `gorev-web`: `package.json` defines only `dev`, `build`,
+`preview` and `lint`. The Web UI is covered by the Playwright suite of the VS Code extension:
 
 ```bash
-npm run test        # Run tests with Vitest
-npm run test:ui     # Open Vitest UI
-npm run coverage    # Generate coverage report
+cd gorev-vscode
+npm run test:e2e:ui
 ```
 
-### Component Testing with Storybook (Planned)
-
-```bash
-npm run storybook   # Start Storybook dev server
-npm run build-storybook  # Build static Storybook
-```
+The suite needs a running server on `http://localhost:5082` (`gorev serve` serves the API and the embedded Web UI)
+and registers its own workspace (`gorev-vscode/test/integration/playwright/e2e/web-ui.spec.ts`).
 
 ## 🐛 Debugging
 
@@ -437,7 +415,7 @@ Error: Cannot find module '@tanstack/react-query'
 - **Memoization:** Use `React.memo()` for expensive components
 - **Code Splitting:** Use `React.lazy()` for route-based splitting
 - **Image Optimization:** Use WebP format, lazy loading
-- **Bundle Size:** Keep `dist/` under 500KB gzipped
+- **Bundle Size:** Keep the built bundle under 500KB gzipped
 
 ### 4. Accessibility
 
@@ -448,26 +426,16 @@ Error: Cannot find module '@tanstack/react-query'
 
 ## 🔄 Continuous Integration
 
-### Pre-commit Hooks (Planned)
+### Pre-commit
 
-```bash
-# .husky/pre-commit
-npm run lint
-npm run type-check
-npm run test
-```
+There is no pre-commit hook. Before committing, run `npm run lint` (or `make web-lint` from the repository root).
 
-### CI/CD Pipeline (Planned)
+### CI/CD Pipeline
 
-```yaml
-# .github/workflows/web-ui.yml
-- name: Build Web UI
-  run: |
-    cd gorev-web
-    npm ci
-    npm run build
-    npm run test
-```
+CI builds the Web UI with the composite action `.github/actions/web-ui/action.yml` (Node 22, `npm install` and
+`npm run build` in `gorev-web`) before the Go build and test steps: it is used by
+`.github/workflows/go-test.yml`, `npm-publish.yml` and `build-release.yml`. There is no `web-ui.yml` workflow and
+`npm run test` does not exist.
 
 ## 📖 Additional Resources
 

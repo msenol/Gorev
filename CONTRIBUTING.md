@@ -86,6 +86,9 @@ gorev/
   (`VeriYoneticiInterface`), `errors.go` (`InvalidInputError`, `NotFoundError`, `IsInvalidInput`), and the business
   and data files for templates, search, NLP, export/import, AI context, file watching, filter profiles, search
   history, suggestions, IDE detection and extension installation.
+- `internal/atomicfile` (a file is written so that a reader sees its old or its new content), `internal/homedir`
+  (the `~/.gorev-daemon` directory of the lock file and the AI key), `internal/secret` (seals the key of an AI
+  provider before it is stored).
 - `internal/ai` (providers, prompts, `AIService`), `internal/config` (`ServerConfig`, `DefaultConfig`, modes `local`
   and `centralized`), `internal/constants` (`GetValidTaskStatuses`, `GetValidPriorities`, `ParamName`,
   `ParamDefinition`, `ParamValues`, `ParamTemplateID`, `ParamStatus`, `TaskListSortOrders`, `TaskListFilters`,

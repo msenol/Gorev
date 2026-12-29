@@ -502,7 +502,8 @@ For detailed documentation, see the [docs/](docs/) folder:
 - 🏗️ [System Architecture](docs/architecture/architecture-v2.md) - a design; the
   [Daemon Architecture](docs/architecture/daemon-architecture.md) describes what the binary does
 - 💻 [Contributing Guide](CONTRIBUTING.md) - How to contribute
-- 🗺️ [Roadmap](ROADMAP.md) - Development roadmap and future plans
+- 🗺️ [Roadmap of September 2025](ROADMAP.md) - the plan of that time, a record; what was built is in the
+  [changelog](CHANGELOG.md)
 - 📚 [Task Roadmap of June 2025](docs/development/TASKS.md) - a record of the project at v0.7.0-beta.1; every
   version is in the [changelog](CHANGELOG.md)
 

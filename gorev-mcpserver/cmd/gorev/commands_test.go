@@ -41,8 +41,10 @@ var historicalDirectories = []string{"docs/legacy", "docs/releases", "docs/repor
 // historicalFiles are the pages in their own right which show the commands or the
 // version of an older release, or of a design, with the words at their top which say so
 var historicalFiles = map[string]string{
-	"CHANGELOG.md":         "All notable changes to Gorev will be documented in this file",
-	"CHANGELOG_v0.14.1.md": "Release notes of v0.14.1",
+	"CHANGELOG.md":                "All notable changes to Gorev will be documented in this file",
+	"CHANGELOG_v0.14.1.md":        "Release notes of v0.14.1",
+	"ROADMAP.md":                  "A record of the plan of September 2025",
+	"docs/development/ROADMAP.md": "A record of the plan of September 2025",
 	"docs/analysis/mcp-gorev-ai-perspective-analysis.md":              "Eski bir inceleme",
 	"docs/architecture/architecture-v2.md":                            "not a description of the binary",
 	"docs/architecture/technical-specification-v2.md":                 "not a description of the binary",

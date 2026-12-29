@@ -46,41 +46,18 @@ vsce login mehmetsenol
 
 ## 3. Prepare Extension for Publishing
 
-### Update package.json
+### Check package.json
 
-Ensure all required fields are present:
+`gorev-vscode/package.json` is checked in; check that the required fields are present rather than rewriting the
+manifest: the name, the publisher, the icon, the repository, the categories, the localized `displayName` and
+`description` (`%displayName%` and `%description%`, filled from `package.nls.json` and `package.nls.tr.json`) and
+the version of the release.
 
-```json
-{
-  "name": "gorev-vscode",
-  "displayName": "Gorev",
-  "description": "Powerful task management for VS Code powered by MCP protocol",
-  "version": "0.3.0",
-  "publisher": "mehmetsenol",
-  "icon": "media/icon.png",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/msenol/gorev"
-  },
-  "categories": ["Other"],
-  "keywords": ["task", "todo", "project management", "mcp", "gorev"]
-}
-```
+### Check `.vscodeignore`
 
-### Create/Update `.vscodeignore`
-
-```gitignore
-.vscode/**
-.vscode-test/**
-src/**
-.gitignore
-.yarnrc
-tsconfig.json
-webpack.config.js
-*.vsix
-test/**
-.eslintrc.json
-```
+`gorev-vscode/.vscodeignore` is checked in; keep it rather than replacing it with a short list. It excludes the
+sources, the tests and the test workspace, the development and configuration files, the documentation and the
+build artifacts, and trims `node_modules`.
 
 ### Ensure Icon Requirements
 
@@ -97,22 +74,21 @@ cd gorev-vscode
 vsce package
 
 # This creates a .vsix file
-# Test it locally:
-code --install-extension gorev-vscode-0.3.0.vsix
+# Test it locally (the name of the file vsce package created):
+code --install-extension gorev-vscode-<version>.vsix
 ```
 
 ## 5. Publish to Marketplace
 
+In this repository the version is raised in every file that holds it before the release is tagged; see
+[the developer guide](gelistirme.md) (Sürümü Taşıyan Dosyalar and Etiketten Önce) for the holders and the
+steps. Do not use `vsce publish minor|patch` or `npm version` here: they change the extension package alone and
+fail the repository's version checks. After the tag, publish the version already in `package.json` from
+`gorev-vscode`:
+
 ```bash
-# Publish current version
-vsce publish
-
-# Or publish with version bump
-vsce publish minor  # 0.3.0 → 0.4.0
-vsce publish patch  # 0.3.0 → 0.3.1
-
-# Or specify exact version
-vsce publish 0.3.0
+# Publish the version already in package.json (vsce publish, no bump)
+npm run publish
 ```
 
 ## 6. Post-Publishing
@@ -141,13 +117,8 @@ code --install-extension mehmetsenol.gorev-vscode
 
 ### Publishing Updates
 
-```bash
-# Update version in package.json
-npm version patch  # or minor/major
-
-# Publish update
-vsce publish
-```
+The steps are those of [Publish to Marketplace](#5-publish-to-marketplace): raise the version in every file that
+holds it before the release tag, then run `npm run publish` from `gorev-vscode` after the tag.
 
 ### Monitor Statistics
 

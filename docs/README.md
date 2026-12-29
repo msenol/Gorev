@@ -101,7 +101,7 @@ they cannot drift from the server.
 | [Architecture v2](architecture/architecture-v2.md) | A design, not a description of the binary | Developers |
 | [Contributing Guide](development/contributing.md) | How to contribute to Gorev | Contributors |
 | [Task Roadmap of June 2025](development/TASKS.md) | A record of the project at v0.7.0-beta.1 | Developers |
-| [Roadmap](../ROADMAP.md) | Development roadmap and future plans | All |
+| [Roadmap of September 2025](../ROADMAP.md) | The plan of that time, a record | All |
 
 ### Migration & Upgrades
 
@@ -345,7 +345,7 @@ docs/
 - IDE extension management
 - Multi-IDE support
 
-See [ROADMAP.md](../ROADMAP.md) for future plans.
+See [ROADMAP.md](../ROADMAP.md) for the plan of September 2025, a record.
 
 ---
 

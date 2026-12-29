@@ -658,7 +658,7 @@ Detaylı dokümantasyon için [docs/](docs/) klasörüne bakın:
 - 🏗️ [Sistem Mimarisi](docs/architecture/architecture-v2.md) - bir tasarım; ikilinin yaptığını
   [Daemon Mimarisi](docs/architecture/daemon-architecture.md) anlatır
 - 💻 [Katkı Kılavuzu](CONTRIBUTING.md) - Nasıl katkıda bulunulur
-- 🗺️ [Yol Haritası](ROADMAP.md) - Geliştirme planları
+- 🗺️ [Eylül 2025 Yol Haritası](ROADMAP.md) - o dönemin planı, bir kayıt; yapılanlar [changelog](CHANGELOG.md)'da
 - 📚 [Haziran 2025 Yol Haritası](docs/development/TASKS.md) - projenin v0.7.0-beta.1'deki hali, bugün bir kayıt;
   tüm sürümler [changelog](CHANGELOG.md)'da
 - 🚀 **[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=mehmetsenol.gorev-vscode)** -

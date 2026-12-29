@@ -1,6 +1,9 @@
 # 🗺️ Gorev Roadmap
 
-This roadmap outlines the planned development path for the Gorev task management system.
+> **A record of the plan of September 2025.** This roadmap was written after v0.15.0; its timeline (Q3 2025 to
+> Q2 2026) has passed and the releases since then took other paths. What was built is in the
+> [changelog](../../CHANGELOG.md); this page is not a list of what is planned, and some of its items were never
+> built.
 
 ## 🔨 Active Development Tasks
 
