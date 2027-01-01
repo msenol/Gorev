@@ -46,6 +46,21 @@ func TestGetDatabasePath(t *testing.T) {
 		assert.Equal(t, dbPath, got)
 	})
 
+	// The --db-path flag of serve and daemon: it names the database ahead of
+	// the environment, in the local mode too, where only the centralized
+	// configuration read it and the flag was silently ignored
+	t.Run("the database --db-path names", func(t *testing.T) {
+		named := filepath.Join(t.TempDir(), "named.db")
+		t.Setenv("GOREV_DB_PATH", filepath.Join(t.TempDir(), "other.db"))
+		applyDBPathFlag(named)
+
+		assert.Equal(t, named, getDatabasePath(), "a database is made where the flag says")
+		assert.Equal(t, "", findDatabasePath(), "a reader finds none where the flag says and there is none yet")
+
+		require.NoError(t, os.WriteFile(named, nil, 0644))
+		assert.Equal(t, named, findDatabasePath())
+	})
+
 	t.Run("workspace database in current directory", func(t *testing.T) {
 		// Leave the repository checkout so that only the workspace created here is found
 		workspaceTempDir := t.TempDir()

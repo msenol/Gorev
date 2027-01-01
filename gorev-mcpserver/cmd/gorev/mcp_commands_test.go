@@ -230,6 +230,32 @@ func TestMCPCreateTaskCreatesTheTask(t *testing.T) {
 	assert.EqualError(t, cmd.Execute(), i18n.T("error.fieldValueExpected", map[string]interface{}{"Value": "module"}))
 }
 
+// TestMCPCreateTaskWithoutPriorityTakesTheDefaultOfTheTemplate pins that a
+// create-task without --priority does not invent one: the priority of the
+// security template only takes yuksek and defaults to it, so a task from it
+// without the flag is created with yuksek instead of being refused for orta
+func TestMCPCreateTaskWithoutPriorityTakesTheDefaultOfTheTemplate(t *testing.T) {
+	englishProcess(t)
+	dbPath := workspaceWithTemplates(t)
+
+	printed := runCommand(t, createMCPCreateTaskCommand(),
+		"--template", "security",
+		"--title", "Injection in the login form",
+		"--description", "The form takes SQL in the user field",
+		"--value", "vulnerability_type=SQL Injection",
+		"--value", "severity=critical",
+		"--value", "affected_components=Login form",
+		"--value", "potential_impact=Every account",
+		"--value", "mitigation_steps=Parameterize the query",
+		"--value", "testing_requirements=A penetration test",
+	)
+	assert.Contains(t, printed, i18n.T("messages.templateTaskCreated"), printed)
+
+	tasks := tasksOf(t, dbPath)
+	require.Len(t, tasks, 1)
+	assert.Equal(t, constants.PriorityHigh, tasks[0].Priority)
+}
+
 // TestMCPListTasksFlagsReachTheTool pins that the flags of "mcp list-tasks" are the
 // parameters of gorev_listele. The command sent them under names the tool does not
 // take, and its numbers as text, so no flag had an effect

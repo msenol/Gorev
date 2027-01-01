@@ -1,7 +1,7 @@
 # Template System Guide
 
 **Version**: v0.19.0
-**Last Updated**: December 28, 2026
+**Last Updated**: January 1, 2027
 **Feature Status**: Production Ready ✅
 
 ---
@@ -98,7 +98,8 @@ options:
 The server lists the templates of the language of the process (`--lang en` or `GOREV_LANG=en`).
 
 Every built-in template requires the `priority` field. It has a default, but a required field has to be given even
-when it has a default; the `--priority` flag of `gorev mcp create-task` supplies it (default `orta`). Every example
+when it has a default; a field `gorev mcp create-task` was not given takes the default of the template (the
+`--priority` flag supplies it when given). Every example
 below runs with `--lang en`, so it uses the English template, and assumes an active project (set one with
 `gorev --lang en mcp call aktif_proje action=set project_id=` and the ID that `gorev --lang en mcp projects`
 prints).

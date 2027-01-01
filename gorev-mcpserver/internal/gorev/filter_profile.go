@@ -121,7 +121,7 @@ func (vy *VeriYonetici) FilterProfileKaydet(ctx context.Context, workspaceID, na
 func (vy *VeriYonetici) FilterProfileIDileGetir(ctx context.Context, workspaceID string, id int) (*FilterProfile, error) {
 	lang := i18n.FromContext(ctx)
 
-	profile, err := scanFilterProfile(vy.db.QueryRowContext(ctx,
+	profile, err := scanFilterProfile(vy.executor().QueryRowContext(ctx,
 		"SELECT "+filterProfileColumns+" FROM filter_profiles WHERE id = ? AND workspace_id = ?",
 		id, storedWorkspaceID(workspaceID)), lang)
 	switch {
@@ -137,7 +137,7 @@ func (vy *VeriYonetici) FilterProfileIDileGetir(ctx context.Context, workspaceID
 func (vy *VeriYonetici) FilterProfileIsimIleGetir(ctx context.Context, workspaceID, name string) (*FilterProfile, error) {
 	lang := i18n.FromContext(ctx)
 
-	profile, err := scanFilterProfile(vy.db.QueryRowContext(ctx,
+	profile, err := scanFilterProfile(vy.executor().QueryRowContext(ctx,
 		"SELECT "+filterProfileColumns+" FROM filter_profiles WHERE name = ? AND workspace_id = ?",
 		name, storedWorkspaceID(workspaceID)), lang)
 	switch {
@@ -153,7 +153,7 @@ func (vy *VeriYonetici) FilterProfileIsimIleGetir(ctx context.Context, workspace
 func (vy *VeriYonetici) FilterProfileleriGetir(ctx context.Context, workspaceID string) ([]*FilterProfile, error) {
 	lang := i18n.FromContext(ctx)
 
-	rows, err := vy.db.QueryContext(ctx,
+	rows, err := vy.executor().QueryContext(ctx,
 		"SELECT "+filterProfileColumns+" FROM filter_profiles WHERE workspace_id = ? ORDER BY name",
 		storedWorkspaceID(workspaceID))
 	if err != nil {
@@ -180,7 +180,7 @@ func (vy *VeriYonetici) FilterProfileleriGetir(ctx context.Context, workspaceID 
 func (vy *VeriYonetici) FilterProfileSil(ctx context.Context, workspaceID string, id int) error {
 	lang := i18n.FromContext(ctx)
 
-	result, err := vy.db.ExecContext(ctx, "DELETE FROM filter_profiles WHERE id = ? AND workspace_id = ?", id, storedWorkspaceID(workspaceID))
+	result, err := vy.executor().ExecContext(ctx, "DELETE FROM filter_profiles WHERE id = ? AND workspace_id = ?", id, storedWorkspaceID(workspaceID))
 	if err != nil {
 		return errors.New(i18n.TDeleteFailed(lang, "filter_profile", err))
 	}
@@ -199,7 +199,7 @@ func (vy *VeriYonetici) FilterProfileSil(ctx context.Context, workspaceID string
 func (vy *VeriYonetici) FilterProfileKullanildi(ctx context.Context, workspaceID string, id int) error {
 	lang := i18n.FromContext(ctx)
 
-	result, err := vy.db.ExecContext(ctx,
+	result, err := vy.executor().ExecContext(ctx,
 		"UPDATE filter_profiles SET use_count = use_count + 1, last_used_at = ? WHERE id = ? AND workspace_id = ?",
 		time.Now(), id, storedWorkspaceID(workspaceID))
 	if err != nil {
@@ -221,7 +221,7 @@ func (vy *VeriYonetici) filterProfileIDByName(ctx context.Context, workspaceID, 
 	lang := i18n.FromContext(ctx)
 
 	var id int
-	err := vy.db.QueryRowContext(ctx,
+	err := vy.executor().QueryRowContext(ctx,
 		"SELECT id FROM filter_profiles WHERE name = ? AND workspace_id = ?", name, workspaceID).Scan(&id)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
@@ -236,7 +236,7 @@ func (vy *VeriYonetici) filterProfileIDByName(ctx context.Context, workspaceID, 
 func (vy *VeriYonetici) filterProfileEkle(ctx context.Context, workspaceID, name, description, filtersJSON string) (int, error) {
 	lang := i18n.FromContext(ctx)
 
-	result, err := vy.db.ExecContext(ctx, `
+	result, err := vy.executor().ExecContext(ctx, `
 		INSERT INTO filter_profiles (name, description, filters, is_default, workspace_id, created_at, updated_at)
 		VALUES (?, ?, ?, FALSE, ?, ?, ?)`,
 		name, description, filtersJSON, workspaceID, time.Now(), time.Now())
@@ -255,7 +255,7 @@ func (vy *VeriYonetici) filterProfileEkle(ctx context.Context, workspaceID, name
 func (vy *VeriYonetici) filterProfileGuncelle(ctx context.Context, id int, description, filtersJSON string) error {
 	lang := i18n.FromContext(ctx)
 
-	_, err := vy.db.ExecContext(ctx,
+	_, err := vy.executor().ExecContext(ctx,
 		"UPDATE filter_profiles SET description = ?, filters = ?, updated_at = ? WHERE id = ?",
 		description, filtersJSON, time.Now(), id)
 	if err != nil {

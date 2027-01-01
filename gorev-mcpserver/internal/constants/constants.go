@@ -139,9 +139,6 @@ const (
 	// DateTimeFormatMinute is the datetime to the minute
 	DateTimeFormatMinute = "2006-01-02 15:04"
 
-	// DateFormatDisplay is the human-readable date format
-	DateFormatDisplay = "02 Jan 2006, 15:04"
-
 	// DateFormatShort is the short date format for compact display
 	DateFormatShort = "02/01"
 )

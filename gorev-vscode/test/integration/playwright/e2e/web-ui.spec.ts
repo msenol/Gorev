@@ -558,4 +558,30 @@ test.describe('Web UI - Task form', () => {
     await expect(modal.getByTestId('field-description')).toHaveAttribute('rows', '4');
     await expect(modal.getByTestId('field-title')).toHaveAttribute('rows', '2');
   });
+
+  // The form shows the default of a field it holds, priority included, so the
+  // submit sends what is shown: leaving the select untouched created nothing
+  // and answered that the required priority was missing
+  test('sends the default a field shows when it is left untouched', async ({ page }) => {
+    await page.goto(BASE_URL);
+    await page.getByRole('button', { name: /Web UI Project/ }).first().click();
+    await page.getByTestId('create-task-button').click();
+
+    const modal = page.getByTestId('create-task-modal');
+    await modal.getByTestId('template-option').filter({ hasText: 'Bug Report' }).filter({ hasNotText: 'v2' }).click();
+
+    await modal.getByTestId('field-title').fill('Login fails');
+    await modal.getByTestId('field-description').fill('The login page answers 404');
+    await modal.getByTestId('field-module').fill('auth');
+    await modal.getByTestId('field-environment').selectOption('production');
+    await modal.getByTestId('field-steps').fill('Open the login page');
+    await modal.getByTestId('field-expected').fill('A form');
+    await modal.getByTestId('field-actual').fill('An error');
+    // The priority select is left untouched, on the default it shows.
+
+    await modal.getByTestId('submit-task-button').click();
+
+    await expect(modal).toBeHidden({ timeout: 10000 });
+    await expect(page.getByText('Login fails').first()).toBeVisible();
+  });
 });

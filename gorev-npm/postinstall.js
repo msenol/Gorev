@@ -69,6 +69,12 @@ function getPlatformInfo() {
             throw new Error(`Unsupported architecture: ${arch}`);
     }
 
+    // No workflow builds windows-arm64: downloading it would fail with a
+    // missing release file. Refuse it as unsupported, as the wrapper does.
+    if (platform === 'win32' && goArch === 'arm64') {
+        throw new Error(`Unsupported platform: ${platform}-${arch}`);
+    }
+
     downloadName = `gorev-${goPlatform}-${goArch}${platform === 'win32' ? '.exe' : ''}`;
     const platformDir = `${goPlatform}-${goArch}`;
 
@@ -295,3 +301,7 @@ async function main() {
 if (require.main === module) {
     main();
 }
+
+module.exports = {
+    getPlatformInfo
+};

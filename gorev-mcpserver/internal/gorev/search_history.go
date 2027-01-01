@@ -54,7 +54,7 @@ func (vy *VeriYonetici) AramaGecmisiKaydet(ctx context.Context, workspaceID, que
 		filtersJSON = string(encoded)
 	}
 
-	_, err := vy.db.ExecContext(ctx, `
+	_, err := vy.executor().ExecContext(ctx, `
 		INSERT INTO search_history (query, filters, result_count, execution_time_ms, workspace_id, created_at)
 		VALUES (?, ?, ?, ?, ?, ?)`,
 		query, filtersJSON, resultCount, executionTime.Milliseconds(), storedWorkspaceID(workspaceID), time.Now())
@@ -69,7 +69,7 @@ func (vy *VeriYonetici) AramaGecmisiKaydet(ctx context.Context, workspaceID, que
 func (vy *VeriYonetici) AramaGecmisiGetir(ctx context.Context, workspaceID string, limit int) ([]*SearchHistoryEntry, error) {
 	lang := i18n.FromContext(ctx)
 
-	rows, err := vy.db.QueryContext(ctx, `
+	rows, err := vy.executor().QueryContext(ctx, `
 		SELECT id, query, filters, result_count, execution_time_ms, created_at
 		FROM search_history
 		WHERE workspace_id = ?

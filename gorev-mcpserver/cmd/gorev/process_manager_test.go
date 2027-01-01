@@ -35,13 +35,15 @@ func calledWith(t testing.TB, path string) string {
 }
 
 // TestDockerModeNamesAFailingCompose pins that the docker mode runs the compose
-// file of the environment and names a compose that fails with its output, in both
-// languages. A script stands in for docker-compose, so nothing is started
+// file of the environment as "docker compose", the subcommand current Docker
+// ships, and names a compose that fails with its output, in both languages. A
+// script stands in for docker, so nothing is started; the separate
+// docker-compose binary current Docker no longer installs was what ran here
 func TestDockerModeNamesAFailingCompose(t *testing.T) {
 	require.NoError(t, i18n.Initialize())
 	t.Cleanup(func() { _ = i18n.SetLanguage("") })
 
-	compose := fakeCommandPath(t, "docker-compose")
+	compose := fakeCommandPath(t, "docker")
 	fakeCommand(t, compose, 3)
 	t.Setenv("GOREV_DOCKER_COMPOSE_FILE", "/nowhere/docker-compose.yml")
 
@@ -49,9 +51,9 @@ func TestDockerModeNamesAFailingCompose(t *testing.T) {
 		require.NoError(t, i18n.SetLanguage(lang))
 		_, err := handleDockerMode()
 		assert.EqualError(t, err, i18n.T("error.dockerComposeFailed")+": exit status 3\n"+
-			i18n.T("messages.commandOutput", map[string]interface{}{"Output": compose + " -f /nowhere/docker-compose.yml up -d\n"}), lang)
+			i18n.T("messages.commandOutput", map[string]interface{}{"Output": compose + " compose -f /nowhere/docker-compose.yml up -d\n"}), lang)
 	}
-	assert.Equal(t, "-f /nowhere/docker-compose.yml up -d", calledWith(t, compose))
+	assert.Equal(t, "compose -f /nowhere/docker-compose.yml up -d", calledWith(t, compose))
 }
 
 // TestLocalModeNamesADaemonWhichRefusedToStart pins that the local mode runs the
@@ -125,7 +127,7 @@ func TestAutoModeFallsBackToTheLocalBinary(t *testing.T) {
 	t.Setenv(daemon.EnvAPIHost, "localhost")
 	t.Setenv("GOREV_DOCKER_COMPOSE_FILE", "")
 
-	compose := fakeCommandPath(t, "docker-compose")
+	compose := fakeCommandPath(t, "docker")
 	fakeCommand(t, compose, 1)
 	server := fakeCommandPath(t, "gorev")
 	fakeCommand(t, server, 1)
@@ -135,7 +137,7 @@ func TestAutoModeFallsBackToTheLocalBinary(t *testing.T) {
 	testinghelpers.Chdir(t, t.TempDir())
 	_, err := handleAutoMode(handleLocalMode)
 	assert.Error(t, err)
-	assert.NoFileExists(t, compose+".args", "docker-compose was not run")
+	assert.NoFileExists(t, compose+".args", "docker compose was not run")
 
 	// With one, the compose runs first
 	testinghelpers.Chdir(t, t.TempDir())
@@ -146,7 +148,7 @@ func TestAutoModeFallsBackToTheLocalBinary(t *testing.T) {
 		assert.EqualError(t, err, i18n.T("error.localDaemonStartFailed")+": exit status 1\n"+
 			i18n.T("messages.commandOutput", map[string]interface{}{"Output": server + " daemon --detach --port 5082\n"}), lang)
 	}
-	assert.Equal(t, "-f ./docker-compose.yml up -d", calledWith(t, compose), "the compose file of the directory")
+	assert.Equal(t, "compose -f ./docker-compose.yml up -d", calledWith(t, compose), "the compose file of the directory")
 }
 
 // TestAutoModeLooksForAnotherMachineOnlyWhenToldSo pins that the automatic mode

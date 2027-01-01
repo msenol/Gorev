@@ -42,6 +42,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   their workspace and are stored under it; the built-in ones stand under `default` and are shared. The active
   project is still one row: a workspace reads and clears it only when it is its own project, and setting its
   own overwrites the row
+- A field takes the default its template gives it, in the places which fill a template: the Web UI form showed
+  the default of every field it held and sent only what was typed, so leaving the priority select untouched was
+  answered with the required fields missing; and `gorev mcp create-task` always sent `orta`, which the `security`
+  template refuses, as its priority only takes `yuksek`. The form sends what it shows, and the command fills
+  what it was not given with the defaults of the template
+- `gorev_import` is atomic: it ran step by step on the pooled connection, so a step which failed left what the
+  steps before it wrote in the workspace, reported as imported. It runs in one transaction now, and a failed
+  step rolls every step back. An export names the version of the build which wrote it and the schema version
+  of the database it read, where it named `v0.11.1` and `1.9` since then
+- Answers name the language and the moment they are given in, and starts name their cause: `proje_listele`
+  and the last-update line of `gorev_detay` printed English month abbreviations in both languages, the hints
+  which teach `templateden_gorev_olustur` named `degerler` where the registry names `values`, and
+  `GET /api/v1/ws/stats` answered the start time of the process as its timestamp. A detached daemon start
+  keeps what the forked daemon prints in a log file by its lock file, and a failed start names its last lines,
+  where the output went to the null device and only the timeout was reported
+- `gorev serve --db-path` and `gorev daemon --db-path` are honoured in the local mode too: the flag reached
+  only the centralized configuration, and the local server opened the database it found by itself. The docker
+  mode runs `docker compose` in the proxy and in the extension, where the separate `docker-compose` binary
+  current Docker no longer installs was run. The npm package refuses `windows-arm64` as unsupported in the
+  wrapper and in its postinstall, where it named a binary no workflow builds
 
 ### Tests
 
@@ -59,6 +79,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `TestAWorkspaceSeesOnlyItsOwnProjects`, `TestASummaryCountsOnlyItsOwnWorkspace` and
   `TestAWorkspaceListsOnlyItsOwnTemplates` (package `gorev`), and `TestRESTRoutesAnswerOnlyForTheirOwnWorkspace`
   (package `api`): two workspaces in one shared database answer each with its own records only
+- `TestAnExportNamesTheVersionOfTheBuildAndTheSchema` and `TestAFailedImportLeavesNothingBehind` (package
+  `gorev`): an export names the build and the schema, and a failed import leaves nothing behind
+- `TestTheTimestampOfTheWebSocketStatsIsNow` (package `api`), `TestProjeListeleNamesTheMonthInTheLanguageOfTheAnswer`
+  and `TestTheExampleOfAMissingFieldNamesValues` (package `mcp`), `TestTheTemplateHintsNameValues` (package
+  `i18n`) and `TestMCPCreateTaskWithoutPriorityTakesTheDefaultOfTheTemplate` (package `main`): the answers of
+  the server name their language, their moment and their parameters
+- `TestGetDatabasePath` names the database `--db-path` names ahead of the environment, and
+  `TestADetachedStartNamesWhatTheChildSaid` reads the cause of a failed start from the log file of the daemon:
+  a start says where it writes and what stopped it
+- The npm package has tests (`index.test.js`, run by its test script): the platform names of the wrapper and
+  of the postinstall, `windows-arm64` refused among them
+- The Playwright suite (`sends the default a field shows when it is left untouched`): a task from the Web UI
+  form with its priority select untouched is created with the default shown
 
 ## [v0.19.0] - 2026-12-29
 

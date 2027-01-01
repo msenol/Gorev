@@ -1,7 +1,7 @@
 # Troubleshooting Guide
 
 > **Version**: This documentation is valid for v0.19.0
-> **Last Updated**: December 27, 2026
+> **Last Updated**: January 1, 2027
 
 Common issues and solutions for the Gorev MCP server, REST API, Web UI and VS Code extension.
 
@@ -701,7 +701,7 @@ Required fields for this template:
 - priority (select [dusuk, orta, yuksek])
 ```
 
-The output ends with an example `templateden_gorev_olustur template_id='bug' degerler={...}`. A `select` value outside
+The output ends with an example `templateden_gorev_olustur template_id='bug' values={...}`. A `select` value outside
 its options fails on its own:
 
 ```text
@@ -710,7 +710,8 @@ Error: invalid value for field 'environment': 'prod'. Valid values: development,
 
 **Cause**: The template names its fields; they are English names in every language (`title`, `module`, ...). A field
 marked `(required)` is required even when it has a default: `priority` has default `orta` but must be sent when
-calling the tool directly. The `create-task` shortcut sends `--priority orta` by default.
+calling the tool directly. The `create-task` shortcut sends the default of the template when `--priority` is
+not given.
 
 **Solutions**:
 

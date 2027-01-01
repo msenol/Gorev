@@ -1209,7 +1209,7 @@ dosyayı olduğu gibi bırakır. Yeni dosya yalnızca sahibi tarafından okunabi
 | Parametre | Tip | Zorunlu | Açıklama | Varsayılan |
 |-----------|-----|---------|----------|------------|
 | `file_path` | string | ✅ | Sunucunun çalıştığı makinedeki bir JSON dışa aktarma dosyasının yolu | - |
-| `import_mode` | string | ❌ | (merge), tek mod. Bir içe aktarma çalışma alanının verisini hiçbir zaman değiştirmez | `merge` |
+| `import_mode` | string | ❌ | (merge), tek mod. Bir içe aktarma çalışma alanının verisini hiçbir zaman değiştirmez; tek bir işlemde çalışır, başarısız bir adım her adımı geri alır | `merge` |
 | `conflict_resolution` | string | ❌ | (skip\|overwrite\|prompt), aşağıya bakın | `skip` |
 | `preserve_ids` | boolean | ❌ | Dosyanın ID'leri korunsun. Verilmezse dosyadaki her şey yeni ID'ler alır, kayıtlar arasındaki başvurular bunları izler | `false` |
 | `dry_run` | boolean | ❌ | Dosyanın ne tuttuğunu ve neyin var olduğunu raporla, hiçbir şeyi değiştirme | `false` |

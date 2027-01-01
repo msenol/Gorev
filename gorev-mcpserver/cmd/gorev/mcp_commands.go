@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -172,20 +173,68 @@ func createMCPCreateTaskCommand() *cobra.Command {
 				degerler[name] = value
 			}
 
-			return callMCPTool("templateden_gorev_olustur", map[string]interface{}{
+			// The database is opened once: to read the template whose
+			// defaults fill what the flags did not give (the priority of
+			// the security template is yuksek; a hard-coded orta was
+			// refused by it), and to call the tool on the same manager
+			dbPath := findDatabasePath()
+			if dbPath == "" {
+				return errors.New(i18n.T("error.databaseNotFound"))
+			}
+			if debugMode {
+				fmt.Fprintf(os.Stderr, "Debug: Using database: %s\n", dbPath)
+			}
+			veriYonetici, err := openVeriYonetici(dbPath)
+			if err != nil {
+				return fmt.Errorf("%s: %w", i18n.T("error.dataManagerCreate"), err)
+			}
+			defer func() { _ = veriYonetici.Kapat() }()
+
+			fillTemplateDefaults(cmd.Context(), veriYonetici, degerler, templateID)
+
+			params := map[string]interface{}{
 				constants.ParamTemplateID: templateID,
 				constants.ParamValues:     degerler,
-			})
+			}
+			if debugMode {
+				fmt.Fprintf(os.Stderr, "Debug: Calling tool %s with params: %v\n", "templateden_gorev_olustur", params)
+			}
+			result, err := callToolOnManager(veriYonetici, "templateden_gorev_olustur", params)
+			if err != nil {
+				return err
+			}
+			return printToolResult(os.Stdout, result, false)
 		},
 	}
 
 	cmd.Flags().StringVar(&templateID, "template", "", i18n.T("flags.templateIdOrAlias"))
 	cmd.Flags().StringVar(&title, "title", "", i18n.T("flags.title"))
 	cmd.Flags().StringVar(&description, "description", "", i18n.T("flags.taskDescription"))
-	cmd.Flags().StringVar(&priority, "priority", constants.PriorityMedium, i18n.T("flags.priority"))
+	cmd.Flags().StringVar(&priority, "priority", "", i18n.T("flags.priority"))
 	cmd.Flags().StringArrayVar(&values, "value", nil, i18n.T("flags.fieldValue"))
 
 	return cmd
+}
+
+// fillTemplateDefaults gives every field of the template that degerler does
+// not have the default the template gives it, as the Web UI submits the
+// default it shows. It is a convenience before the tool call on the same
+// manager, not a validation: the call itself checks the values and names
+// what is missing or wrong, so a template this helper cannot read leaves
+// the values as they are and the call reports it
+func fillTemplateDefaults(ctx context.Context, veriYonetici *gorev.VeriYonetici, degerler map[string]interface{}, templateID string) {
+	template, err := veriYonetici.TemplateIDVeyaAliasIleGetir(ctx, templateID)
+	if err != nil {
+		return
+	}
+	for _, alan := range template.Fields {
+		if alan.Default == "" {
+			continue
+		}
+		if _, given := degerler[alan.Name]; !given {
+			degerler[alan.Name] = alan.Default
+		}
+	}
 }
 
 func createMCPTaskDetailCommand() *cobra.Command {
@@ -231,6 +280,13 @@ func callTool(toolName string, params map[string]interface{}) (*mcpgo.CallToolRe
 	}
 	defer func() { _ = veriYonetici.Kapat() }()
 
+	return callToolOnManager(veriYonetici, toolName, params)
+}
+
+// callToolOnManager calls the tool on a data manager which is already open:
+// a command which reads the database itself before calling (create-task
+// reads its template to fill the defaults) opens it once and answers here
+func callToolOnManager(veriYonetici *gorev.VeriYonetici, toolName string, params map[string]interface{}) (*mcpgo.CallToolResult, error) {
 	handlers := mcp.YeniHandlers(gorev.YeniIsYonetici(veriYonetici))
 	result, err := handlers.CallTool(toolName, params)
 	if err != nil {

@@ -463,9 +463,9 @@ export class UnifiedServerManager extends EventEmitter {
           }
           useShell = false;
         } else if (this.connectionMode === 'docker') {
-          // Docker mode: use docker-compose with the file of its own setting
-          command = 'docker-compose';
-          args = ['-f', this.composeFilePath, 'up', '-d'];
+          // Docker mode: use docker compose with the file of its own setting
+          command = 'docker';
+          args = ['compose', '-f', this.composeFilePath, 'up', '-d'];
           useShell = true;
           Logger.info(`[UnifiedServerManager] Using Docker: ${command} ${args.join(' ')}`);
         } else {

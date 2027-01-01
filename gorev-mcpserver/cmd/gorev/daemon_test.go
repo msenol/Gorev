@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"syscall"
@@ -201,6 +202,32 @@ func TestDetachedDaemonNamesTheLockWhichIsHeld(t *testing.T) {
 	})
 	lockFileUnchanged(t, before)
 	assert.NoFileExists(t, binary+".args", "nothing was forked")
+}
+
+// TestADetachedStartNamesWhatTheChildSaid pins that what the forked daemon
+// prints is kept, in a log file by the lock file, and named when it does not
+// come up: a start which failed used to report only that it failed, its cause
+// written where nobody could read it
+func TestADetachedStartNamesWhatTheChildSaid(t *testing.T) {
+	require.NoError(t, i18n.Initialize())
+	binary := fakeCommandPath(t, "gorev")
+	script := "#!/bin/sh\necho 'the database is locked' >&2\nexit 1\n"
+	require.NoError(t, os.WriteFile(binary, []byte(script), 0755))
+	previous := executable
+	executable = func() (string, error) { return binary, nil }
+	t.Cleanup(func() { executable = previous })
+
+	home := testinghelpers.UseTempHome(t)
+
+	var out bytes.Buffer
+	err := runDetachedDaemon(&out, testinghelpers.FreePort(t), "", "")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "the database is locked", "the start names what the child said")
+
+	logFile := filepath.Join(home, ".gorev-daemon", "daemon.log")
+	data, readErr := os.ReadFile(logFile)
+	require.NoError(t, readErr, "what the child said is kept in the log file")
+	assert.Contains(t, string(data), "the database is locked")
 }
 
 // TestADaemonDoesNotStartWhereTheLockIsHeld pins that a daemon does not claim a

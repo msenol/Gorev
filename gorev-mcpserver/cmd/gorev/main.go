@@ -38,6 +38,17 @@ var (
 	dbPathFlag     string
 )
 
+// applyDBPathFlag records the database a --db-path flag of serve or daemon
+// named, ahead of the GOREV_DB_PATH the environment already held: the
+// resolution reads the variable, as the extension sets it for the server it
+// starts. The flag is answered in the local mode too this way, where it
+// only reached the centralized configuration and was otherwise ignored
+func applyDBPathFlag(path string) {
+	if err := os.Setenv("GOREV_DB_PATH", path); err != nil {
+		log.Printf("Warning: the environment could not record the database path %s: %v", path, err)
+	}
+}
+
 // getDatabasePath returns the path of the database: one which is there (see
 // findDatabasePath), else the path where a new one is made, under GOREV_ROOT, in
 // the project root or in the directory of the process
@@ -54,33 +65,34 @@ func findDatabasePath() string {
 	return databasePath(false)
 }
 
+// namedDatabasePath resolves a database a caller named, by the --db-path
+// flag or by GOREV_DB_PATH: made absolute against the directory of the
+// process. The database it names is not there yet: only a command which
+// makes one goes on to it, and the directory is made for it
+func namedDatabasePath(dbPath string, create bool) string {
+	cleanPath := filepath.Clean(dbPath)
+	if !filepath.IsAbs(cleanPath) {
+		if cwd, err := os.Getwd(); err == nil {
+			cleanPath = filepath.Join(cwd, cleanPath)
+		}
+	}
+	if !create {
+		if _, err := os.Stat(cleanPath); err != nil {
+			return ""
+		}
+		return cleanPath
+	}
+	_ = os.MkdirAll(filepath.Dir(cleanPath), 0755)
+	return cleanPath
+}
+
 // databasePath looks for a database as findDatabasePath says. Without one it gives
 // where a new database is made when create is set, else ""
 func databasePath(create bool) string {
-	// First priority: GOREV_DB_PATH environment variable (can be set by any MCP client)
+	// First priority: GOREV_DB_PATH (can be set by any MCP client, and by
+	// the --db-path flag ahead of it, see applyDBPathFlag)
 	if dbPath := os.Getenv("GOREV_DB_PATH"); dbPath != "" {
-		// Clean the path and make it absolute if not already
-		cleanPath := filepath.Clean(dbPath)
-		if !filepath.IsAbs(cleanPath) {
-			if cwd, err := os.Getwd(); err == nil {
-				cleanPath = filepath.Join(cwd, cleanPath)
-			}
-		}
-		// The database the variable names is not there yet: only a command which
-		// makes one goes on to it
-		if !create {
-			if _, err := os.Stat(cleanPath); err != nil {
-				return ""
-			}
-			return cleanPath
-		}
-		// Ensure the directory exists
-		if dir := filepath.Dir(cleanPath); dir != "" {
-			if err := os.MkdirAll(dir, 0755); err == nil {
-				return cleanPath
-			}
-		}
-		return cleanPath
+		return namedDatabasePath(dbPath, create)
 	}
 
 	// Second priority: check for workspace database in current working directory
@@ -249,6 +261,10 @@ func main() {
 		fmt.Fprintf(os.Stderr, "Warning: Failed to initialize i18n: %v\n", err)
 	}
 
+	// The records the server writes name the version of the build, as an
+	// export does: the version is known here and in no lower layer
+	gorev.SetBuildVersion(version)
+
 	rootCmd := newRootCommand()
 	os.Exit(execute(rootCmd, os.Stderr))
 }
@@ -328,6 +344,7 @@ func newRootCommand() *cobra.Command {
 			}
 			if dbPathFlag != "" {
 				cfg.CentralizedDBPath = dbPathFlag
+				applyDBPathFlag(dbPathFlag)
 			}
 			cfg.Port = apiPortFlag
 			cfg.AllowLocalPaths = cfg.Mode == config.ModeLocal

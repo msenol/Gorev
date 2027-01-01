@@ -163,12 +163,17 @@ func (iy *IsYonetici) ExportData(ctx context.Context, options ExportOptions) (*E
 		return nil, err
 	}
 
+	semaSurumu, err := iy.veriYonetici.SemaSurumu(ctx)
+	if err != nil {
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.schemaVersionFailed", map[string]interface{}{"Error": err}))
+	}
+
 	exportData := &ExportFormat{
-		Version: "v0.11.1",
+		Version: BuildVersion(),
 		Metadata: ExportMetadata{
 			ExportDate:      time.Now(),
-			GorevVersion:    "v0.11.1",
-			DatabaseVersion: "1.9", // Current migration version
+			GorevVersion:    BuildVersion(),
+			DatabaseVersion: semaSurumu,
 			ExportedBy:      "gorev_export",
 			Description:     i18n.TWithLang(i18n.FromContext(ctx), "export.generatedDescription", nil),
 		},
@@ -536,10 +541,16 @@ func (iy *IsYonetici) ImportData(ctx context.Context, options ImportOptions) (*I
 		return result, nil
 	}
 
-	// The data manager offers no way to run its methods in one transaction (each of
-	// them writes on the pooled connection it gets, and some open a transaction of
-	// their own), so the import runs step by step: a step that fails is reported in
-	// result.Errors and leaves what the steps before it wrote.
+	// The import runs in one transaction, on a copy of the data manager which
+	// reads and writes in it: a step which fails is reported in result.Errors
+	// and the transaction is rolled back, so the steps before it leave
+	// nothing behind. The methods the steps call join the transaction
+	// instead of committing their own.
+	clone, commit, rollback, err := iy.veriYonetici.TransaksiyonBaslat(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin the import transaction: %w", err)
+	}
+	kopya := YeniIsYoneticiWithWorkspaceID(clone, iy.workspaceID)
 
 	// In the order of the references between the records: a task names its project,
 	// a task-tag link names its task and its tag, a dependency names its two tasks.
@@ -548,59 +559,96 @@ func (iy *IsYonetici) ImportData(ctx context.Context, options ImportOptions) (*I
 		return i18n.TWithLang(i18n.FromContext(ctx), key, map[string]interface{}{"Error": err})
 	}
 
-	imported, conflicts, err := iy.importProjects(ctx, importData.Projects, options, plan)
-	if err != nil {
-		result.Errors = append(result.Errors, mesaj("import.projectsFailed", err))
-		result.Success = false
-	} else {
-		result.ImportedProjects = imported
-		result.Conflicts = append(result.Conflicts, conflicts...)
+	// The counts are the import's own until the transaction commits: they
+	// are published in the result only then, so a rolled-back import reports
+	// nothing written. A required step which fails ends the import there:
+	// what follows would only write work the rollback undoes.
+	var ithalProjeler, ithalEtiketler, ithalTemplateler, ithalGorevler int
+
+	if result.Success {
+		imported, conflicts, err := kopya.importProjects(ctx, importData.Projects, options, plan)
+		if err != nil {
+			result.Errors = append(result.Errors, mesaj("import.projectsFailed", err))
+			result.Success = false
+		} else {
+			ithalProjeler = imported
+			result.Conflicts = append(result.Conflicts, conflicts...)
+		}
 	}
 
-	imported, err = iy.importTags(ctx, importData.Tags, plan)
-	if err != nil {
-		result.Errors = append(result.Errors, mesaj("import.tagsFailed", err))
-		result.Success = false
-	} else {
-		result.ImportedTags = imported
+	if result.Success {
+		imported, err := kopya.importTags(ctx, importData.Tags, plan)
+		if err != nil {
+			result.Errors = append(result.Errors, mesaj("import.tagsFailed", err))
+			result.Success = false
+		} else {
+			ithalEtiketler = imported
+		}
 	}
 
-	imported, conflicts, err = iy.importTemplates(ctx, importData.Templates, options, plan)
-	if err != nil {
-		result.Errors = append(result.Errors, mesaj("import.templatesFailed", err))
-		result.Success = false
-	} else {
-		result.ImportedTemplates = imported
-		result.Conflicts = append(result.Conflicts, conflicts...)
+	if result.Success {
+		imported, conflicts, err := kopya.importTemplates(ctx, importData.Templates, options, plan)
+		if err != nil {
+			result.Errors = append(result.Errors, mesaj("import.templatesFailed", err))
+			result.Success = false
+		} else {
+			ithalTemplateler = imported
+			result.Conflicts = append(result.Conflicts, conflicts...)
+		}
 	}
 
 	// The tasks the import created and the ones it overwrote: the file defines their tags
-	olusturulan, uzerineYazilan, conflicts, gorevHatasi := iy.importTasks(ctx, importData.Tasks, options, plan)
-	if gorevHatasi != nil {
-		result.Errors = append(result.Errors, mesaj("import.tasksFailed", gorevHatasi))
-		result.Success = false
-	} else {
-		result.Conflicts = append(result.Conflicts, conflicts...)
+	var olusturulan, uzerineYazilan []string
+	if result.Success {
+		var conflicts []ConflictResolution
+		var gorevHatasi error
+		olusturulan, uzerineYazilan, conflicts, gorevHatasi = kopya.importTasks(ctx, importData.Tasks, options, plan)
+		if gorevHatasi != nil {
+			result.Errors = append(result.Errors, mesaj("import.tasksFailed", gorevHatasi))
+			result.Success = false
+		} else {
+			ithalGorevler = len(olusturulan) + len(uzerineYazilan)
+			result.Conflicts = append(result.Conflicts, conflicts...)
+		}
 	}
-	result.ImportedTasks = len(olusturulan) + len(uzerineYazilan)
 
-	// A step after the tasks that fails is reported, the rest of the import stands
-	if err := iy.importTaskTagAssociations(ctx, importData.TaskTags, plan, olusturulan, uzerineYazilan); err != nil {
-		result.Warnings = append(result.Warnings, mesaj("import.taskTagsFailed", err))
+	// A step after the tasks that fails is reported as a warning; its work
+	// still commits with the import, as one that is left skipped is reported.
+	if result.Success {
+		if err := kopya.importTaskTagAssociations(ctx, importData.TaskTags, plan, olusturulan, uzerineYazilan); err != nil {
+			result.Warnings = append(result.Warnings, mesaj("import.taskTagsFailed", err))
+		}
 	}
 
 	// A dependency names two tasks of the file and an AI interaction names one: both
 	// are written once all of the tasks are in the workspace
-	if gorevHatasi == nil {
-		uyarilar, err := iy.importDependencies(ctx, importData.Dependencies, plan)
+	if result.Success {
+		uyarilar, err := kopya.importDependencies(ctx, importData.Dependencies, plan)
 		if err != nil {
 			result.Warnings = append(result.Warnings, mesaj("import.dependenciesFailed", err))
 		}
 		result.Warnings = append(result.Warnings, uyarilar...)
-		if err := iy.importAIContext(ctx, importData.AIContext, plan, olusturulan); err != nil {
+		if err := kopya.importAIContext(ctx, importData.AIContext, plan, olusturulan); err != nil {
 			result.Warnings = append(result.Warnings, mesaj("import.aiContextFailed", err))
 		}
 	}
+
+	// Commit, or roll the whole import back. The conflicts stand either way,
+	// as the report of what the import ran into.
+	if !result.Success {
+		_ = rollback()
+		return result, nil
+	}
+	if err := commit(); err != nil {
+		result.Errors = append(result.Errors, mesaj("import.commitFailed", err))
+		result.Success = false
+		_ = rollback()
+		return result, nil
+	}
+	result.ImportedProjects = ithalProjeler
+	result.ImportedTags = ithalEtiketler
+	result.ImportedTemplates = ithalTemplateler
+	result.ImportedTasks = ithalGorevler
 
 	return result, nil
 }

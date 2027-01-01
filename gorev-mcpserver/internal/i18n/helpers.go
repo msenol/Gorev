@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/msenol/gorev/internal/constants"
 )
@@ -540,6 +541,15 @@ func TDuration(lang string, labelKey string, duration interface{}) string {
 func TListItem(lang string, labelKey string, value interface{}) string {
 	label := TLabel(lang, labelKey)
 	return fmt.Sprintf("- **%s:** %v", label, value)
+}
+
+// FormatDate writes a date the way a reader of the language expects
+// ("15 Haz 2026, 10:30" in Turkish, "15 Jun 2026, 10:30" in English): the
+// month is a key of the bundles, because a Go layout names it in English in
+// every language
+func FormatDate(lang string, t time.Time) string {
+	month := TWithLang(lang, fmt.Sprintf("date.month%d", int(t.Month())), nil)
+	return fmt.Sprintf("%02d %s %d, %02d:%02d", t.Day(), month, t.Year(), t.Hour(), t.Minute())
 }
 
 // ==================== STATUS/PRIORITY TRANSLATIONS ====================

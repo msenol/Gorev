@@ -85,7 +85,7 @@ func handleDockerMode() (string, error) {
 
 	log.Printf("🐳 Starting Gorev with Docker (compose: %s)...", composeFile)
 
-	cmd := exec.Command("docker-compose", "-f", composeFile, "up", "-d")
+	cmd := exec.Command("docker", "compose", "-f", composeFile, "up", "-d")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("%s: %w\n%s", i18n.T("error.dockerComposeFailed"), err,
@@ -154,7 +154,7 @@ func handleAutoMode(startLocal func() (string, error)) (string, error) {
 	}
 
 	// 2. Try docker if docker-compose.yml exists
-	if _, err := exec.LookPath("docker-compose"); err == nil {
+	if _, err := exec.LookPath("docker"); err == nil {
 		if _, err := os.Stat("./docker-compose.yml"); err == nil {
 			log.Printf("📄 Found docker-compose.yml, trying Docker mode...")
 			if daemonURL, err := handleDockerMode(); err == nil {
