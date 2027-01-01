@@ -35,6 +35,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the documentation index call the roadmap a record instead of the future plans
 - `docs/guides/features/multi-workspace.md` named `gorev.serverPath` as the setting which gives the compose file
   of the `docker` mode of the extension; the setting is `gorev.dockerComposeFile`
+- In the centralized mode only the task list was filtered by the workspace: a workspace read the projects,
+  the tasks by ID, the templates and the summary of every workspace in the shared database, and changed and
+  deleted their tasks by ID. Every read and write of the managers and of the REST routes is scoped by the
+  workspace now, and a record of another workspace is answered as one that is not there. Templates hand out
+  their workspace and are stored under it; the built-in ones stand under `default` and are shared. The active
+  project is still one row: a workspace reads and clears it only when it is its own project, and setting its
+  own overwrites the row
 
 ### Tests
 
@@ -48,6 +55,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   them. Ten of the pages above carried an older version in their title
 - `TestTheGuidesNameEveryPackageOfTheServer` reads the packages of `gorev-mcpserver/internal` and the two guides
   which list them: `atomicfile`, `homedir` and `secret` were named by neither
+- `TestAWorkspaceReadsATaskByIDOnlyInItsOwnWorkspace`, `TestAWorkspaceDoesNotWriteATaskOfAnotherWorkspace`,
+  `TestAWorkspaceSeesOnlyItsOwnProjects`, `TestASummaryCountsOnlyItsOwnWorkspace` and
+  `TestAWorkspaceListsOnlyItsOwnTemplates` (package `gorev`), and `TestRESTRoutesAnswerOnlyForTheirOwnWorkspace`
+  (package `api`): two workspaces in one shared database answer each with its own records only
 
 ## [v0.19.0] - 2026-12-29
 
