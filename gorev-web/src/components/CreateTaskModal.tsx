@@ -9,6 +9,13 @@ import type { Template, Project } from '@/types';
 // four rows, where every other text field has two
 const DESCRIPTION_FIELDS = ['description', 'aciklama'];
 
+// The value a field shows, and therefore the value the submit sends: what
+// was typed, else the default the template gives the field. One expression
+// for the inputs and the submit, so what is shown stays what is sent.
+function fieldValue(field: Template['fields'][number], formData: Record<string, string>): string {
+  return formData[field.name] || field.default || '';
+}
+
 interface CreateTaskModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -52,7 +59,7 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
     // nothing, and the server names what is missing.
     const values: Record<string, string> = {};
     for (const field of selectedTemplate.fields) {
-      const value = formData[field.name] || field.default || '';
+      const value = fieldValue(field, formData);
       if (value) {
         values[field.name] = value;
       }
@@ -147,7 +154,7 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
 
                       {field.type === 'select' ? (
                         <select
-                          value={formData[field.name] || field.default || ''}
+                          value={fieldValue(field, formData)}
                           onChange={(e) =>
                             setFormData({ ...formData, [field.name]: e.target.value })
                           }
@@ -165,7 +172,7 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                       ) : field.type === 'date' ? (
                         <input
                           type="date"
-                          value={formData[field.name] || field.default || ''}
+                          value={fieldValue(field, formData)}
                           onChange={(e) =>
                             setFormData({ ...formData, [field.name]: e.target.value })
                           }
@@ -175,7 +182,7 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                         />
                       ) : (
                         <textarea
-                          value={formData[field.name] || field.default || ''}
+                          value={fieldValue(field, formData)}
                           onChange={(e) =>
                             setFormData({ ...formData, [field.name]: e.target.value })
                           }
