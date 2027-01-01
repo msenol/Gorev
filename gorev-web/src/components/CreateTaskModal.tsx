@@ -45,10 +45,23 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
       return;
     }
 
+    // What the form shows is what is sent: a field left untouched holds
+    // its default in the input and nothing in formData, and the server
+    // requires the value the reader saw (priority has a default in every
+    // built-in template). An untouched field without a default sends
+    // nothing, and the server names what is missing.
+    const values: Record<string, string> = {};
+    for (const field of selectedTemplate.fields) {
+      const value = formData[field.name] || field.default || '';
+      if (value) {
+        values[field.name] = value;
+      }
+    }
+
     createMutation.mutate({
       template_id: selectedTemplate.id,
       proje_id: selectedProject.id,
-      values: formData,
+      values,
     });
   };
 
