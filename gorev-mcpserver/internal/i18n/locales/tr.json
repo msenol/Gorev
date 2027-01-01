@@ -2,6 +2,20 @@
   "lang": {
     "code": "tr"
   },
+  "date": {
+    "month1": "Oca",
+    "month2": "Şub",
+    "month3": "Mar",
+    "month4": "Nis",
+    "month5": "May",
+    "month6": "Haz",
+    "month7": "Tem",
+    "month8": "Ağu",
+    "month9": "Eyl",
+    "month10": "Eki",
+    "month11": "Kas",
+    "month12": "Ara"
+  },
   "cli": {
     "appDescription": "Güçlü ve esnek görev yönetimi MCP sunucusu",
     "appLongDescription": "Gorev, Model Context Protocol (MCP) üzerinden AI asistanlarına\ngörev yönetimi yetenekleri sağlayan modern bir sunucudur.\n\n🚀 Claude Code, VS Code, Cursor, Windsurf ve diğer MCP uyumlu editörlerle uyumlu",

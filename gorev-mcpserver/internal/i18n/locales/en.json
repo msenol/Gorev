@@ -2,6 +2,20 @@
   "lang": {
     "code": "en"
   },
+  "date": {
+    "month1": "Jan",
+    "month2": "Feb",
+    "month3": "Mar",
+    "month4": "Apr",
+    "month5": "May",
+    "month6": "Jun",
+    "month7": "Jul",
+    "month8": "Aug",
+    "month9": "Sep",
+    "month10": "Oct",
+    "month11": "Nov",
+    "month12": "Dec"
+  },
   "cli": {
     "appDescription": "Powerful and flexible task management MCP server",
     "appLongDescription": "Gorev is a modern task management server that provides task management\ncapabilities to AI assistants via Model Context Protocol (MCP).\n\n🚀 Compatible with Claude Code, VS Code, Cursor, Windsurf and other MCP-compatible editors",

@@ -910,7 +910,7 @@ func (h *Handlers) GorevDetay(params map[string]interface{}) (*mcp.CallToolResul
 
 	metin += "\n\n---\n"
 	metin += "\n*" + i18n.TWithLang(lang, "messages.lastUpdate", map[string]interface{}{
-		"Date": gorev.UpdatedAt.Format(constants.DateFormatDisplay),
+		"Date": i18n.FormatDate(lang, gorev.UpdatedAt),
 	}) + "*"
 
 	return mcp.NewToolResultText(metin), nil
@@ -1326,7 +1326,7 @@ func (h *Handlers) ProjeListele(params map[string]interface{}) (*mcp.CallToolRes
 		if proje.Definition != "" {
 			metin += i18n.TListItem(lang, "tanim", proje.Definition) + "\n"
 		}
-		metin += i18n.TListItem(lang, "olusturma", proje.CreatedAt.Format(constants.DateFormatDisplay)) + "\n"
+		metin += i18n.TListItem(lang, "olusturma", i18n.FormatDate(lang, proje.CreatedAt)) + "\n"
 
 		// Her proje için görev sayısını göster
 		gorevSayisi, err := h.isYonetici.ProjeGorevSayisi(ctx, proje.ID)
