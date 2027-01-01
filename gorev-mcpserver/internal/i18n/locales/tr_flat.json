@@ -316,6 +316,7 @@
   "error.exportSaveFailed": "Dışa aktarma dosyası kaydedilemedi: {{.Error}}",
   "error.importFailed": "İçe aktarma başarısız: {{.Error}}",
   "error.failedToExportProjects": "Projeler dışa aktarılamadı: {{.Error}}",
+  "error.schemaVersionFailed": "Şema sürümü okunamadı: {{.Error}}",
   "error.failedToExportTasks": "Görevler dışa aktarılamadı: {{.Error}}",
   "error.failedToExportTags": "Etiketler dışa aktarılamadı: {{.Error}}",
   "error.failedToExportTemplates": "Template'ler dışa aktarılamadı: {{.Error}}",

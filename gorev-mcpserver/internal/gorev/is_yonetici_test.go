@@ -412,6 +412,10 @@ func (m *MockVeriYonetici) AktifProjeGetir(ctx context.Context) (string, error) 
 	return m.aktifProjeID, nil
 }
 
+func (m *MockVeriYonetici) SemaSurumu(ctx context.Context) (string, error) {
+	return "19", nil
+}
+
 func (m *MockVeriYonetici) AktifProjeKaldir(ctx context.Context) error {
 	if m.shouldFailAktifProje {
 		return errors.New("mock error")

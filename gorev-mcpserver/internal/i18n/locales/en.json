@@ -292,6 +292,7 @@
     "failedToExportDependencies": "Failed to export dependencies: {{.Error}}",
     "failedToExportAIContext": "Failed to export the AI context: {{.Error}}",
     "failedToExportProjects": "Failed to export projects: {{.Error}}",
+    "schemaVersionFailed": "The schema version could not be read: {{.Error}}",
     "failedToExportTags": "Failed to export tags: {{.Error}}",
     "failedToExportTaskTags": "Failed to export task tags: {{.Error}}",
     "failedToExportTasks": "Failed to export tasks: {{.Error}}",

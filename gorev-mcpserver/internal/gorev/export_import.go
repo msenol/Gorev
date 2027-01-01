@@ -163,12 +163,17 @@ func (iy *IsYonetici) ExportData(ctx context.Context, options ExportOptions) (*E
 		return nil, err
 	}
 
+	semaSurumu, err := iy.veriYonetici.SemaSurumu(ctx)
+	if err != nil {
+		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.schemaVersionFailed", map[string]interface{}{"Error": err}))
+	}
+
 	exportData := &ExportFormat{
-		Version: "v0.11.1",
+		Version: BuildVersion(),
 		Metadata: ExportMetadata{
 			ExportDate:      time.Now(),
-			GorevVersion:    "v0.11.1",
-			DatabaseVersion: "1.9", // Current migration version
+			GorevVersion:    BuildVersion(),
+			DatabaseVersion: semaSurumu,
 			ExportedBy:      "gorev_export",
 			Description:     i18n.TWithLang(i18n.FromContext(ctx), "export.generatedDescription", nil),
 		},

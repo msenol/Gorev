@@ -160,6 +160,11 @@ func (m *MockVeriYoneticiAI) AktifProjeGetir(ctx context.Context) (string, error
 	return args.String(0), args.Error(1)
 }
 
+func (m *MockVeriYoneticiAI) SemaSurumu(ctx context.Context) (string, error) {
+	args := m.Called()
+	return args.String(0), args.Error(1)
+}
+
 func (m *MockVeriYoneticiAI) AktifProjeKaldir(ctx context.Context) error {
 	args := m.Called()
 	return args.Error(0)

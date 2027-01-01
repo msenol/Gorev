@@ -34,6 +34,9 @@ type VeriYoneticiInterface interface {
 	AktifProjeAyarla(ctx context.Context, projeID string) error
 	AktifProjeGetir(ctx context.Context) (string, error)
 	AktifProjeKaldir(ctx context.Context) error
+	// SemaSurumu answers the version of the schema of the database: the
+	// highest migration applied to it, as its text
+	SemaSurumu(ctx context.Context) (string, error)
 	BaglantiEkle(ctx context.Context, baglanti *Baglanti) error
 	BaglantiEkleYoksa(ctx context.Context, baglanti *Baglanti) error
 	BaglantiSil(ctx context.Context, kaynakID, hedefID string) error

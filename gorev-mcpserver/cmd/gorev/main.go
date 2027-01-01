@@ -249,6 +249,10 @@ func main() {
 		fmt.Fprintf(os.Stderr, "Warning: Failed to initialize i18n: %v\n", err)
 	}
 
+	// The records the server writes name the version of the build, as an
+	// export does: the version is known here and in no lower layer
+	gorev.SetBuildVersion(version)
+
 	rootCmd := newRootCommand()
 	os.Exit(execute(rootCmd, os.Stderr))
 }

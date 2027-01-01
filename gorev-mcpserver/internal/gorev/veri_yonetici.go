@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -258,6 +259,17 @@ func (vy *VeriYonetici) migrateDB(migrationsYolu string) error {
 	}
 
 	return nil
+}
+
+// SemaSurumu answers the version of the schema of the database: the highest
+// migration applied to it, as its text ("19" when the migrations up to 19 ran).
+// A database with no migration applied answers "0"
+func (vy *VeriYonetici) SemaSurumu(ctx context.Context) (string, error) {
+	var version int
+	if err := vy.db.QueryRowContext(ctx, "SELECT COALESCE(MAX(version), 0) FROM schema_migrations").Scan(&version); err != nil {
+		return "", fmt.Errorf("schema version: %w", err)
+	}
+	return strconv.Itoa(version), nil
 }
 
 // migrationCalistir runs the statements of a migration and writes its record in one
