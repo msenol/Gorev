@@ -631,7 +631,7 @@ func (s *APIServer) getProject(c *fiber.Ctx) error {
 		return err
 	}
 	ctx := s.getContextFromRequest(c)
-	proje, err := iy.VeriYonetici().ProjeGetir(ctx, id)
+	proje, err := iy.ProjeGetir(ctx, id)
 	if err != nil {
 		return fiber.NewError(fiber.StatusNotFound, fmt.Sprintf("failed to get project with ID %s: %v", id, err))
 	}
@@ -720,15 +720,15 @@ func (s *APIServer) activateProject(c *fiber.Ctx) error {
 		return err
 	}
 	ctx := s.getContextFromRequest(c)
-	if err := projectNotFound(ctx, iy.VeriYonetici(), projeID); err != nil {
-		return err
+	if _, err := iy.ProjeGetir(ctx, projeID); err != nil {
+		return fiber.NewError(fiber.StatusNotFound, fmt.Sprintf("project with ID %s not found", projeID))
 	}
-	if err := iy.VeriYonetici().AktifProjeAyarla(ctx, projeID); err != nil {
+	if err := iy.AktifProjeAyarla(ctx, projeID); err != nil {
 		return fmt.Errorf("failed to activate project with ID %s: %w", projeID, err)
 	}
 
 	// Return updated project
-	proje, err := iy.VeriYonetici().ProjeGetir(ctx, projeID)
+	proje, err := iy.ProjeGetir(ctx, projeID)
 	if err != nil {
 		return fmt.Errorf("failed to get activated project with ID %s: %w", projeID, err)
 	}
@@ -749,7 +749,7 @@ func (s *APIServer) getTemplates(c *fiber.Ctx) error {
 		return err
 	}
 	ctx := s.getContextFromRequest(c)
-	templateler, err := iy.VeriYonetici().TemplateListele(ctx, kategori)
+	templateler, err := iy.TemplateListele(ctx, kategori)
 	if err != nil {
 		return fmt.Errorf("failed to list templates with category '%s': %w", kategori, err)
 	}
@@ -788,30 +788,26 @@ func (s *APIServer) getSummary(c *fiber.Ctx) error {
 	}
 	ctx := s.getContextFromRequest(c)
 
-	// Get all tasks
-	allTasks, err := iy.VeriYonetici().GorevleriGetir(ctx, "", "", "")
+	// Get the tasks of the workspace
+	allTasks, err := iy.GorevListele(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("failed to get tasks: %w", err)
 	}
 
-	// Get all projects
-	projects, err := iy.VeriYonetici().ProjeleriGetir(ctx)
+	// Get the projects of the workspace
+	projects, err := iy.ProjeListele(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to get projects: %w", err)
 	}
 
-	// Get templates
-	templates, err := iy.VeriYonetici().TemplateListele(ctx, "")
+	// Get the templates the workspace may use
+	templates, err := iy.TemplateListele(ctx, "")
 	if err != nil {
 		return fmt.Errorf("failed to get templates: %w", err)
 	}
 
-	// Get active project
-	activeProjectID, _ := iy.VeriYonetici().AktifProjeGetir(ctx)
-	var activeProject *gorev.Proje
-	if activeProjectID != "" {
-		activeProject, _ = iy.VeriYonetici().ProjeGetir(ctx, activeProjectID)
-	}
+	// Get the active project of the workspace
+	activeProject, _ := iy.AktifProjeGetir(ctx)
 
 	// Calculate statistics
 	statusCounts := map[string]int{
@@ -1098,7 +1094,7 @@ func (s *APIServer) changeParent(c *fiber.Ctx) error {
 	}
 
 	// Get updated task
-	gorev, err := iy.VeriYonetici().GorevGetir(ctx, task.ID)
+	gorev, err := iy.GorevGetir(ctx, task.ID)
 	if err != nil {
 		return fiber.NewError(fiber.StatusNotFound, fmt.Sprintf("failed to get updated task with ID %s: %v", taskID, err))
 	}
@@ -1296,23 +1292,17 @@ func (s *APIServer) getActiveProject(c *fiber.Ctx) error {
 		return err
 	}
 	ctx := s.getContextFromRequest(c)
-	aktifProjeID, err := iy.VeriYonetici().AktifProjeGetir(ctx)
+	proje, err := iy.AktifProjeGetir(ctx)
 	if err != nil {
 		return fiber.NewError(fiber.StatusNotFound, fmt.Sprintf("failed to get active project: %v", err))
 	}
 
-	if aktifProjeID == "" {
+	if proje == nil {
 		return c.JSON(fiber.Map{
 			"success": true,
 			"data":    nil,
 			"message": "No active project set",
 		})
-	}
-
-	// Get full project details
-	proje, err := iy.VeriYonetici().ProjeGetir(ctx, aktifProjeID)
-	if err != nil {
-		return fiber.NewError(fiber.StatusNotFound, fmt.Sprintf("failed to get active project details: %v", err))
 	}
 
 	return c.JSON(fiber.Map{
@@ -1328,7 +1318,7 @@ func (s *APIServer) removeActiveProject(c *fiber.Ctx) error {
 		return err
 	}
 	ctx := s.getContextFromRequest(c)
-	if err := iy.VeriYonetici().AktifProjeKaldir(ctx); err != nil {
+	if err := iy.AktifProjeKaldir(ctx); err != nil {
 		return fmt.Errorf("failed to remove active project: %w", err)
 	}
 

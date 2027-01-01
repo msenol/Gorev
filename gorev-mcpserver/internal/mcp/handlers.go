@@ -2244,7 +2244,7 @@ func fileWatchUnavailable(lang string) *mcp.CallToolResult {
 
 // gorevAdiYazar answers the task with its title when the workspace has it, else with its ID only
 func (h *Handlers) gorevAdiYazar(ctx context.Context, lang, taskID string) string {
-	if task, err := h.isYonetici.VeriYonetici().GorevGetir(ctx, taskID); err == nil {
+	if task, err := h.isYonetici.GorevGetir(ctx, taskID); err == nil {
 		return i18n.TWithLang(lang, "messages.fileWatchTaskEntry", map[string]interface{}{"Title": task.Title, "Id": taskID})
 	}
 	return i18n.TWithLang(lang, "messages.taskId", map[string]interface{}{"Id": taskID})
@@ -3741,7 +3741,7 @@ func (h *Handlers) GorevAIAnalyze(params map[string]interface{}) (*mcp.CallToolR
 	}
 
 	// Get project details
-	proje, err := h.isYonetici.VeriYonetici().ProjeGetir(ctx, projectID)
+	proje, err := h.isYonetici.ProjeGetir(ctx, projectID)
 	if err != nil {
 		return aiFailure(lang, "error.projectNotFound", err), nil
 	}

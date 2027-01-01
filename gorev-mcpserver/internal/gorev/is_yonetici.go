@@ -471,6 +471,13 @@ func (iy *IsYonetici) AktifProjeGetir(ctx context.Context) (*Proje, error) {
 }
 
 func (iy *IsYonetici) AktifProjeKaldir(ctx context.Context) error {
+	// The active project stands in one row for every workspace in the centralized
+	// mode: clearing it takes only the project of this workspace.
+	if aktifID, err := iy.veriYonetici.AktifProjeGetir(ctx); err == nil && aktifID != "" {
+		if proje, err := iy.veriYonetici.ProjeGetir(ctx, aktifID); err == nil && !iy.projectBelongsToWorkspace(proje) {
+			return nil
+		}
+	}
 	return iy.veriYonetici.AktifProjeKaldir(ctx)
 }
 

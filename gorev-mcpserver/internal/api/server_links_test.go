@@ -65,9 +65,10 @@ func TestTheTaskDetailListsTheTasksWaitingForIt(t *testing.T) {
 	assert.Empty(t, giden.HedefBaslik)
 	assert.Empty(t, giden.HedefDurum)
 
-	// The task itself is read once, for its subtasks not at all, and its links once with
-	// the tasks at their ends
-	assert.Equal(t, 1, sayan.TaskReads, "no task is read per link")
+	// The task itself is read once, and once more to check that its subtasks are the
+	// ones of its workspace, and its links once with the tasks at their ends: no task
+	// is read per link
+	assert.Equal(t, 2, sayan.TaskReads, "no task is read per link")
 	assert.Equal(t, 1, sayan.LinksWithTasksReads)
 }
 
