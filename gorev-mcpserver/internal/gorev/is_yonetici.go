@@ -485,10 +485,7 @@ func (iy *IsYonetici) AktifProjeKaldir(ctx context.Context) error {
 	// mode: clearing it takes only the project of this workspace. No active project
 	// of this workspace, set or of another workspace, is a no-op.
 	aktif, err := iy.AktifProjeGetir(ctx)
-	if err != nil {
-		return err
-	}
-	if aktif == nil {
+	if err == nil && aktif == nil {
 		return nil
 	}
 	return iy.veriYonetici.AktifProjeKaldir(ctx)
