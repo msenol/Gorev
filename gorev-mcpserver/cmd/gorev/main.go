@@ -36,6 +36,11 @@ var (
 	noAPIFlag      bool
 	serverModeFlag string
 	dbPathFlag     string
+	// dbPathOverride is the database the --db-path flag of serve or daemon
+	// named: ahead of GOREV_DB_PATH and of every looked-for database, in the
+	// local mode too, where the flag only reached the centralized
+	// configuration and was otherwise ignored
+	dbPathOverride string
 )
 
 // getDatabasePath returns the path of the database: one which is there (see
@@ -54,33 +59,41 @@ func findDatabasePath() string {
 	return databasePath(false)
 }
 
+// namedDatabasePath resolves a database a caller named, by the --db-path
+// flag or by GOREV_DB_PATH: made absolute against the directory of the
+// process. The database it names is not there yet: only a command which
+// makes one goes on to it, and the directory is made for it
+func namedDatabasePath(dbPath string, create bool) string {
+	cleanPath := filepath.Clean(dbPath)
+	if !filepath.IsAbs(cleanPath) {
+		if cwd, err := os.Getwd(); err == nil {
+			cleanPath = filepath.Join(cwd, cleanPath)
+		}
+	}
+	if !create {
+		if _, err := os.Stat(cleanPath); err != nil {
+			return ""
+		}
+		return cleanPath
+	}
+	if dir := filepath.Dir(cleanPath); dir != "" {
+		if err := os.MkdirAll(dir, 0755); err == nil {
+			return cleanPath
+		}
+	}
+	return cleanPath
+}
+
 // databasePath looks for a database as findDatabasePath says. Without one it gives
 // where a new database is made when create is set, else ""
 func databasePath(create bool) string {
-	// First priority: GOREV_DB_PATH environment variable (can be set by any MCP client)
+	// First priority: the database --db-path named, else GOREV_DB_PATH
+	// (can be set by any MCP client)
+	if dbPathOverride != "" {
+		return namedDatabasePath(dbPathOverride, create)
+	}
 	if dbPath := os.Getenv("GOREV_DB_PATH"); dbPath != "" {
-		// Clean the path and make it absolute if not already
-		cleanPath := filepath.Clean(dbPath)
-		if !filepath.IsAbs(cleanPath) {
-			if cwd, err := os.Getwd(); err == nil {
-				cleanPath = filepath.Join(cwd, cleanPath)
-			}
-		}
-		// The database the variable names is not there yet: only a command which
-		// makes one goes on to it
-		if !create {
-			if _, err := os.Stat(cleanPath); err != nil {
-				return ""
-			}
-			return cleanPath
-		}
-		// Ensure the directory exists
-		if dir := filepath.Dir(cleanPath); dir != "" {
-			if err := os.MkdirAll(dir, 0755); err == nil {
-				return cleanPath
-			}
-		}
-		return cleanPath
+		return namedDatabasePath(dbPath, create)
 	}
 
 	// Second priority: check for workspace database in current working directory
@@ -332,6 +345,7 @@ func newRootCommand() *cobra.Command {
 			}
 			if dbPathFlag != "" {
 				cfg.CentralizedDBPath = dbPathFlag
+				dbPathOverride = dbPathFlag
 			}
 			cfg.Port = apiPortFlag
 			cfg.AllowLocalPaths = cfg.Mode == config.ModeLocal
