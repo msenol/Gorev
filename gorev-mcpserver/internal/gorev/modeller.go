@@ -125,6 +125,9 @@ type GorevTemplate struct {
 	// Multi-language support
 	LanguageCode   string  `json:"language_code"`    // tr, en, etc.
 	BaseTemplateID *string `json:"base_template_id"` // Groups templates by language
+	// WorkspaceID is the workspace the template is stored under in the centralized
+	// mode; the built-in templates stand under the default workspace and belong to all
+	WorkspaceID string `json:"workspace_id,omitempty"`
 }
 
 // TemplateAlan template'deki özelleştirilebilir alanlar (customizable template fields)

@@ -691,13 +691,33 @@ func tamamlanmamisBekleyenler(ctx context.Context, vy VeriYoneticiInterface, tas
 	return bekleyenler, nil
 }
 
+// templateBelongsToWorkspace says whether a workspace may use the template: its own
+// templates, and the shared ones stored under the default workspace (the built-in
+// templates). A manager without a workspace (local mode) uses every template of its
+// database.
+func (iy *IsYonetici) templateBelongsToWorkspace(sablon *GorevTemplate) bool {
+	return iy.workspaceID == "" || sablon.WorkspaceID == "" ||
+		sablon.WorkspaceID == "default" || sablon.WorkspaceID == iy.workspaceID
+}
+
 // TemplateListele kullanılabilir template'leri listeler
 func (iy *IsYonetici) TemplateListele(ctx context.Context, kategori string) ([]*GorevTemplate, error) {
-	return iy.veriYonetici.TemplateListele(ctx, kategori)
+	templates, err := iy.veriYonetici.TemplateListele(ctx, kategori)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(templates, func(sablon *GorevTemplate) bool {
+		return !iy.templateBelongsToWorkspace(sablon)
+	}), nil
 }
 
 // TemplatedenGorevOlustur template kullanarak görev oluşturur
 func (iy *IsYonetici) TemplatedenGorevOlustur(ctx context.Context, templateID string, degerler map[string]string) (*Gorev, error) {
+	// A template of another workspace is not there for this manager. A template that
+	// cannot be read keeps the error of the read below.
+	if sablon, err := iy.veriYonetici.TemplateIDVeyaAliasIleGetir(ctx, templateID); err == nil && !iy.templateBelongsToWorkspace(sablon) {
+		return nil, &NotFoundError{Message: i18n.TWithLang(i18n.FromContext(ctx), "error.templateNotFoundId", map[string]interface{}{"Id": templateID})}
+	}
 	// Inject workspace_id for centralized mode
 	if iy.workspaceID != "" {
 		if degerler == nil {

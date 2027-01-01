@@ -270,3 +270,69 @@ func TestASummaryCountsOnlyItsOwnWorkspace(t *testing.T) {
 	assert.Equal(t, 2, ozetYerel.TotalProjects, "a manager without a workspace counts its whole database")
 	assert.Equal(t, 3, ozetYerel.TotalTasks)
 }
+
+// kaydetWorkspaceTemplate stores a template under the workspace it is given,
+// straight in the table, as a template of that workspace stands in the database.
+func kaydetWorkspaceTemplate(t *testing.T, vy *VeriYonetici, workspaceID, isim, alias string) *GorevTemplate {
+	t.Helper()
+	id := uuid.New().String()
+	_, err := vy.db.Exec(`INSERT INTO gorev_templateleri
+		(id, name, definition, alias, default_title, description_template, fields, sample_values, category, active, language_code, base_template_id, workspace_id)
+		VALUES (?, ?, '', ?, '{{title}}', '', '[]', '{}', 'Technical', 1, 'tr', ?, ?)`,
+		id, isim, alias, id, workspaceID)
+	require.NoError(t, err)
+	return &GorevTemplate{ID: id, Name: isim, Alias: alias}
+}
+
+// TestAWorkspaceListsOnlyItsOwnTemplates pins that in the centralized mode a
+// workspace lists its own templates and the shared ones stored under the default
+// workspace, and makes no task from a template of another workspace. A manager
+// without a workspace (local mode) lists its whole database.
+func TestAWorkspaceListsOnlyItsOwnTemplates(t *testing.T) {
+	setupTestI18n()
+	vy := openFileVeriYonetici(t)
+	ctx := context.Background()
+
+	alpha := YeniIsYoneticiWithWorkspaceID(vy, "alpha")
+	beta := YeniIsYoneticiWithWorkspaceID(vy, "beta")
+
+	kaydetWorkspaceTemplate(t, vy, "default", "shared template", "sharedws")
+	alphaTemplate := kaydetWorkspaceTemplate(t, vy, "alpha", "template of alpha", "alphaws")
+	betaTemplate := kaydetWorkspaceTemplate(t, vy, "beta", "template of beta", "betaws")
+
+	isimler := func(templates []*GorevTemplate) []string {
+		var adlar []string
+		for _, sablon := range templates {
+			adlar = append(adlar, sablon.Name)
+		}
+		return adlar
+	}
+
+	templates, err := alpha.TemplateListele(ctx, "")
+	require.NoError(t, err)
+	adlar := isimler(templates)
+	assert.Contains(t, adlar, "template of alpha", "alpha lists its own template")
+	assert.Contains(t, adlar, "shared template", "alpha lists the shared templates")
+	assert.NotContains(t, adlar, "template of beta", "alpha lists no template of beta")
+
+	templatesBeta, err := beta.TemplateListele(ctx, "")
+	require.NoError(t, err)
+	assert.Contains(t, isimler(templatesBeta), "template of beta", "beta lists its own template")
+
+	yerel := YeniIsYonetici(vy)
+	templatesYerel, err := yerel.TemplateListele(ctx, "")
+	require.NoError(t, err)
+	assert.Contains(t, isimler(templatesYerel), "template of beta",
+		"a manager without a workspace lists its whole database")
+
+	proje := &Proje{ID: uuid.New().String(), Name: "project of alpha", WorkspaceID: "alpha", CreatedAt: time.Now(), UpdatedAt: time.Now()}
+	require.NoError(t, vy.ProjeKaydet(ctx, proje))
+
+	_, err = alpha.TemplatedenGorevOlustur(ctx, betaTemplate.ID, map[string]string{"project_id": proje.ID})
+	var gone *NotFoundError
+	require.ErrorAs(t, err, &gone, "alpha makes no task from a template of beta")
+
+	olusturulan, err := alpha.TemplatedenGorevOlustur(ctx, alphaTemplate.ID, map[string]string{"project_id": proje.ID})
+	require.NoError(t, err, "alpha makes a task from its own template")
+	assert.Equal(t, "alpha", olusturulan.WorkspaceID)
+}
