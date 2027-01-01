@@ -129,6 +129,10 @@ func (vy *VeriYonetici) TransaksiyonBaslat(ctx context.Context) (VeriYoneticiInt
 	}
 	clone := *vy
 	clone.tx = tx
+	// The copy announces nothing: what it writes is not committed yet, and a
+	// rolled-back import must not have announced records which are not
+	// there. What a committed import wrote is read back by whoever asks.
+	clone.eventEmitter = nil
 	return &clone, tx.Commit, tx.Rollback, nil
 }
 
