@@ -75,54 +75,27 @@ func (vy *VeriYonetici) executor() dbExecutor {
 }
 
 // txHandle is a transaction a data method writes in: the one it began, or
-// the import's when the method runs inside it. Committing or rolling back a
-// joined handle is a no-op in the method: the import decides, once, for
-// every step it runs.
+// the import's when the method runs inside it. It embeds the transaction,
+// so every read and write is the transaction's own; what it adds is that
+// committing or rolling back a joined handle is a no-op in the method: the
+// import decides, once, for every step it runs.
 type txHandle struct {
-	tx     *sql.Tx
+	*sql.Tx
 	joined bool
-}
-
-func (h *txHandle) Exec(query string, args ...any) (sql.Result, error) {
-	return h.tx.Exec(query, args...)
-}
-
-func (h *txHandle) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
-	return h.tx.ExecContext(ctx, query, args...)
-}
-
-func (h *txHandle) Query(query string, args ...any) (*sql.Rows, error) {
-	return h.tx.Query(query, args...)
-}
-
-func (h *txHandle) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
-	return h.tx.QueryContext(ctx, query, args...)
-}
-
-func (h *txHandle) QueryRow(query string, args ...any) *sql.Row {
-	return h.tx.QueryRow(query, args...)
-}
-
-func (h *txHandle) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
-	return h.tx.QueryRowContext(ctx, query, args...)
-}
-
-func (h *txHandle) Prepare(query string) (*sql.Stmt, error) {
-	return h.tx.Prepare(query)
 }
 
 func (h *txHandle) Commit() error {
 	if h.joined {
 		return nil
 	}
-	return h.tx.Commit()
+	return h.Tx.Commit()
 }
 
 func (h *txHandle) Rollback() error {
 	if h.joined {
 		return nil
 	}
-	return h.tx.Rollback()
+	return h.Tx.Rollback()
 }
 
 // begin starts the transaction a data method writes in: a new one on the
@@ -130,19 +103,20 @@ func (h *txHandle) Rollback() error {
 // method neither commits nor rolls back what the caller owns
 func (vy *VeriYonetici) begin() (*txHandle, error) {
 	if vy.tx != nil {
-		return &txHandle{tx: vy.tx, joined: true}, nil
+		return &txHandle{Tx: vy.tx, joined: true}, nil
 	}
 	tx, err := vy.db.Begin()
 	if err != nil {
 		return nil, err
 	}
-	return &txHandle{tx: tx}, nil
+	return &txHandle{Tx: tx}, nil
 }
 
 // TransaksiyonBaslat begins a transaction and answers a copy of this manager
 // which reads and writes in it, with the functions which commit and roll it
-// back. The copy shares the pool, the emitter and the record of unsealed
-// keys with this manager; only the transaction is its own. An import runs
+// back. The copy is this manager with the transaction set: it shares the
+// pool, the emitter and the record of unsealed keys, and a field added to
+// the manager is carried by the copy without being named. An import runs
 // on the copy so that a step which fails leaves nothing behind. A manager
 // which already runs in a transaction cannot begin another.
 func (vy *VeriYonetici) TransaksiyonBaslat(ctx context.Context) (VeriYoneticiInterface, func() error, func() error, error) {
@@ -153,14 +127,9 @@ func (vy *VeriYonetici) TransaksiyonBaslat(ctx context.Context) (VeriYoneticiInt
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("begin the transaction: %w", err)
 	}
-	clone := &VeriYonetici{
-		db:           vy.db,
-		eventEmitter: vy.eventEmitter,
-		workspaceID:  vy.workspaceID,
-		tx:           tx,
-		keysInClear:  vy.keysInClear,
-	}
-	return clone, tx.Commit, tx.Rollback, nil
+	clone := *vy
+	clone.tx = tx
+	return &clone, tx.Commit, tx.Rollback, nil
 }
 
 // maxOpenConns is the size of the connection pool that every query shares
