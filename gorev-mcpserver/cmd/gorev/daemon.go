@@ -210,13 +210,15 @@ func daemonLogPath() string {
 	return filepath.Join(homedir.DaemonDir(), "daemon.log")
 }
 
-// openDaemonLog opens the log file of a forked daemon for appending, the
-// directory of the daemon made when it is not there
+// openDaemonLog opens the log file of a forked daemon, empty: it is opened
+// only after the lock file proved no daemon runs, so what it will hold is
+// this start's output alone, and a failure never names an earlier daemon's
+// last lines as its cause. The directory of the daemon is made when absent
 func openDaemonLog() (*os.File, error) {
 	if err := os.MkdirAll(homedir.DaemonDir(), 0755); err != nil {
 		return nil, fmt.Errorf("the directory of the daemon: %w", err)
 	}
-	logFile, err := os.OpenFile(daemonLogPath(), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0644)
+	logFile, err := os.OpenFile(daemonLogPath(), os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0644)
 	if err != nil {
 		return nil, fmt.Errorf("the log file of the daemon: %w", err)
 	}
@@ -224,15 +226,29 @@ func openDaemonLog() (*os.File, error) {
 }
 
 // daemonLogTail answers the end of the log file of the daemon: what a daemon
-// which did not come up last said. Empty when nothing was written there
+// which did not come up last said, read from its last bytes. Empty when
+// nothing was written there
 func daemonLogTail() string {
-	data, err := os.ReadFile(daemonLogPath())
+	logFile, err := os.Open(daemonLogPath())
 	if err != nil {
 		return ""
 	}
+	defer func() { _ = logFile.Close() }()
+
+	info, err := logFile.Stat()
+	if err != nil {
+		return ""
+	}
+	start := info.Size() - 4096
+	if start < 0 {
+		start = 0
+	}
+	data := make([]byte, info.Size()-start)
+	if _, err := logFile.ReadAt(data, start); err != nil && !errors.Is(err, io.EOF) {
+		return ""
+	}
 	tail := strings.TrimSpace(string(data))
-	if len(tail) > 4096 {
-		tail = tail[len(tail)-4096:]
+	if start > 0 {
 		if line := strings.IndexByte(tail, '\n'); line >= 0 {
 			tail = tail[line+1:]
 		}
