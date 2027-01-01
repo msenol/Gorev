@@ -22,7 +22,7 @@ func TestTheTimestampOfTheWebSocketStatsIsNow(t *testing.T) {
 	req := httptest.NewRequest("GET", "/api/v1/ws/stats", nil)
 	resp, err := server.app.Test(req, -1)
 	require.NoError(t, err)
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	var stats struct {
 		TotalClients int   `json:"total_clients"`
