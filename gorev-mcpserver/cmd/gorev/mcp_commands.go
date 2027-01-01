@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -172,6 +173,12 @@ func createMCPCreateTaskCommand() *cobra.Command {
 				degerler[name] = value
 			}
 
+			// A field the flags did not give takes the default of the
+			// template, as the Web UI submits the default it shows: the
+			// priority of the security template is yuksek, and a hard-coded
+			// orta was refused by it
+			fillTemplateDefaults(degerler, templateID)
+
 			return callMCPTool("templateden_gorev_olustur", map[string]interface{}{
 				constants.ParamTemplateID: templateID,
 				constants.ParamValues:     degerler,
@@ -182,10 +189,40 @@ func createMCPCreateTaskCommand() *cobra.Command {
 	cmd.Flags().StringVar(&templateID, "template", "", i18n.T("flags.templateIdOrAlias"))
 	cmd.Flags().StringVar(&title, "title", "", i18n.T("flags.title"))
 	cmd.Flags().StringVar(&description, "description", "", i18n.T("flags.taskDescription"))
-	cmd.Flags().StringVar(&priority, "priority", constants.PriorityMedium, i18n.T("flags.priority"))
+	cmd.Flags().StringVar(&priority, "priority", "", i18n.T("flags.priority"))
 	cmd.Flags().StringArrayVar(&values, "value", nil, i18n.T("flags.fieldValue"))
 
 	return cmd
+}
+
+// fillTemplateDefaults gives every field of the template that degerler does
+// not have the default the template gives it. It is a convenience before the
+// tool call, not a validation: the call itself checks the values and names
+// what is missing or wrong, so a template or a database this helper cannot
+// read leaves the values as they are and the call reports it
+func fillTemplateDefaults(degerler map[string]interface{}, templateID string) {
+	dbPath := findDatabasePath()
+	if dbPath == "" {
+		return
+	}
+	veriYonetici, err := openVeriYonetici(dbPath)
+	if err != nil {
+		return
+	}
+	defer func() { _ = veriYonetici.Kapat() }()
+
+	template, err := veriYonetici.TemplateIDVeyaAliasIleGetir(context.Background(), templateID)
+	if err != nil {
+		return
+	}
+	for _, alan := range template.Fields {
+		if alan.Default == "" {
+			continue
+		}
+		if _, given := degerler[alan.Name]; !given {
+			degerler[alan.Name] = alan.Default
+		}
+	}
 }
 
 func createMCPTaskDetailCommand() *cobra.Command {
