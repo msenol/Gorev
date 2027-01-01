@@ -479,8 +479,11 @@ func (iy *IsYonetici) OzetAl(ctx context.Context) (*Ozet, error) {
 	if err != nil {
 		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.tasksFetchFailed", map[string]interface{}{"Error": err}))
 	}
+	gorevler = slices.DeleteFunc(gorevler, func(gorev *Gorev) bool {
+		return !iy.belongsToWorkspace(gorev)
+	})
 
-	projeler, err := iy.veriYonetici.ProjeleriGetir(ctx)
+	projeler, err := iy.ProjeListele(ctx)
 	if err != nil {
 		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.projectListFailed", map[string]interface{}{"Error": err}))
 	}

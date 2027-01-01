@@ -218,3 +218,55 @@ func TestAWorkspaceSeesOnlyItsOwnProjects(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, projeler, 2, "a manager without a workspace lists its whole database")
 }
+
+// TestASummaryCountsOnlyItsOwnWorkspace pins that the summary of a workspace counts
+// its own tasks and projects only in the shared database, and that a manager
+// without a workspace (local mode) counts its whole database.
+func TestASummaryCountsOnlyItsOwnWorkspace(t *testing.T) {
+	setupTestI18n()
+	vy := openFileVeriYonetici(t)
+	ctx := context.Background()
+
+	alpha := YeniIsYoneticiWithWorkspaceID(vy, "alpha")
+	beta := YeniIsYoneticiWithWorkspaceID(vy, "beta")
+
+	projeKaydet := func(workspaceID, isim string) {
+		require.NoError(t, vy.ProjeKaydet(ctx, &Proje{
+			ID: uuid.New().String(), Name: isim, WorkspaceID: workspaceID,
+			CreatedAt: time.Now(), UpdatedAt: time.Now(),
+		}))
+	}
+	projeKaydet("alpha", "project of alpha")
+	projeKaydet("beta", "project of beta")
+
+	kaydet := func(workspaceID, baslik, durum, oncelik string) {
+		require.NoError(t, vy.GorevKaydet(ctx, &Gorev{
+			ID: uuid.New().String(), Title: baslik, Status: durum, Priority: oncelik,
+			WorkspaceID: workspaceID, CreatedAt: time.Now(), UpdatedAt: time.Now(),
+		}))
+	}
+	kaydet("alpha", "pending high of alpha", constants.TaskStatusPending, constants.PriorityHigh)
+	kaydet("alpha", "completed medium of alpha", constants.TaskStatusCompleted, constants.PriorityMedium)
+	kaydet("beta", "pending low of beta", constants.TaskStatusPending, constants.PriorityLow)
+
+	ozet, err := alpha.OzetAl(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, 1, ozet.TotalProjects, "alpha counts its project only")
+	assert.Equal(t, 2, ozet.TotalTasks, "alpha counts its tasks only")
+	assert.Equal(t, 1, ozet.PendingTasks)
+	assert.Equal(t, 1, ozet.CompletedTasks)
+	assert.Equal(t, 1, ozet.HighPriorityTasks)
+	assert.Equal(t, 0, ozet.LowPriorityTasks, "the low priority task of beta is not counted")
+
+	ozetBeta, err := beta.OzetAl(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, 1, ozetBeta.TotalProjects)
+	assert.Equal(t, 1, ozetBeta.TotalTasks)
+	assert.Equal(t, 1, ozetBeta.LowPriorityTasks)
+
+	yerel := YeniIsYonetici(vy)
+	ozetYerel, err := yerel.OzetAl(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, 2, ozetYerel.TotalProjects, "a manager without a workspace counts its whole database")
+	assert.Equal(t, 3, ozetYerel.TotalTasks)
+}
