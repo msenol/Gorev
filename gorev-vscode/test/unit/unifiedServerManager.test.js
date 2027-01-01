@@ -481,7 +481,7 @@ suite('UnifiedServerManager Test Suite', () => {
       assert.deepStrictEqual(spawn.firstCall.args.slice(0, 2), ['gorev', ['serve', '--debug']]);
     });
 
-    test('runs docker-compose with the file of gorev.dockerComposeFile in the docker mode, through a shell', async () => {
+    test('runs docker compose with the file of gorev.dockerComposeFile in the docker mode, through a shell', async () => {
       const port = await unusedPort();
       config.values['gorev.connectionMode'] = 'docker';
       // The path of the server is the one of the local mode: the docker mode has a setting of its own
@@ -495,13 +495,13 @@ suite('UnifiedServerManager Test Suite', () => {
       await ready;
 
       assert.deepStrictEqual(spawn.firstCall.args.slice(0, 2), [
-        'docker-compose',
-        ['-f', '/work/stack.yml', 'up', '-d'],
+        'docker',
+        ['compose', '-f', '/work/stack.yml', 'up', '-d'],
       ]);
       assert.strictEqual(spawn.firstCall.args[2].shell, true);
     });
 
-    test('runs docker-compose with the file of the directory when the setting names none', async () => {
+    test('runs docker compose with the file of the directory when the setting names none', async () => {
       const port = await unusedPort();
       config.values['gorev.connectionMode'] = 'docker';
       createManager(port);
@@ -512,8 +512,8 @@ suite('UnifiedServerManager Test Suite', () => {
       await ready;
 
       assert.deepStrictEqual(spawn.firstCall.args.slice(0, 2), [
-        'docker-compose',
-        ['-f', './docker-compose.yml', 'up', '-d'],
+        'docker',
+        ['compose', '-f', './docker-compose.yml', 'up', '-d'],
       ]);
     });
 
