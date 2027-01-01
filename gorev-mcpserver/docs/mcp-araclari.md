@@ -983,7 +983,7 @@ dosyayı olduğu gibi bırakır. Yeni dosya yalnızca sahibi tarafından okunabi
 **Parametreler**:
 
 - `file_path` (zorunlu): Sunucunun çalıştığı makinedeki bir JSON dışa aktarma dosyasının yolu
-- `import_mode` (opsiyonel): (merge), tek mod. Bir içe aktarma çalışma alanının verisini hiçbir zaman değiştirmez
+- `import_mode` (opsiyonel): (merge), tek mod. Bir içe aktarma çalışma alanının verisini hiçbir zaman değiştirmez ve atomiktir: tek bir işlemde çalışır, başarısız bir adım her adımı geri alır
 - `conflict_resolution` (opsiyonel): (skip|overwrite|prompt), varsayılan `skip`, aşağıya bakın
 - `preserve_ids` (opsiyonel): boolean (varsayılan: `false`). Dosyanın ID'leri korunsun. Verilmezse dosyadaki her
   şey yeni ID'ler alır, kayıtlar arasındaki başvurular bunları izler

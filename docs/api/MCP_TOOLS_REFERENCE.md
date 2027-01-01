@@ -2,7 +2,7 @@
 
 Complete reference for the **27 MCP tools** the registry registers: 11 core, 7 unified, 4 file watcher and 5 special.
 
-**Last Updated**: December 29, 2026
+**Last Updated**: January 1, 2027
 
 The registry (`gorev-mcpserver/internal/mcp/tool_registry.go`) defines the schema of every tool. This reference
 names the parameters the way the schemas do, with the values of their enums. A test,
@@ -1008,7 +1008,8 @@ owner only.
 
 - `file_path` (required): Path of a JSON export file on the machine the server runs on
 - `import_mode` (optional): (merge), the only mode. An import never replaces the
-  data of the workspace
+  data of the workspace, and it is atomic: it runs in one transaction, so a step
+  which fails rolls every step back and leaves nothing behind
 - `conflict_resolution` (optional): (skip|overwrite|prompt), `skip` by default, see below
 - `preserve_ids` (optional): boolean (default: `false`). Keep the IDs of the file. Without it
   everything in the file gets new IDs, and the references between the records follow
