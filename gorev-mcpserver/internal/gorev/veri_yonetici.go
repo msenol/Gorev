@@ -574,7 +574,7 @@ func (vy *VeriYonetici) GorevKaydet(ctx context.Context, gorev *Gorev) error {
 }
 
 // gorevSutunlari are the columns of a task, in the order gorevTara reads them
-const gorevSutunlari = "id, title, description, status, priority, project_id, parent_id, created_at, updated_at, due_date"
+const gorevSutunlari = "id, title, description, status, priority, project_id, parent_id, workspace_id, created_at, updated_at, due_date"
 
 // onekliGorevSutunlari names the columns of a task with the table in front of each, for a
 // query that joins gorevler with another table
@@ -595,8 +595,8 @@ type satirTara interface {
 // gorevDegerleri holds the columns of a task row as a query hands them out. Every one
 // of them is nullable, since the task of a LEFT JOIN is a row of NULLs when it is gone
 type gorevDegerleri struct {
-	id, title, description, status, priority, projeID, parentID sql.NullString
-	createdAt, updatedAt, dueDate                               sql.NullTime
+	id, title, description, status, priority, projeID, parentID, workspaceID sql.NullString
+	createdAt, updatedAt, dueDate                                            sql.NullTime
 }
 
 // taramaHedefleri is where the columns of a task row are read, in the order of
@@ -604,7 +604,7 @@ type gorevDegerleri struct {
 func (d *gorevDegerleri) taramaHedefleri() []interface{} {
 	return []interface{}{
 		&d.id, &d.title, &d.description, &d.status, &d.priority,
-		&d.projeID, &d.parentID, &d.createdAt, &d.updatedAt, &d.dueDate,
+		&d.projeID, &d.parentID, &d.workspaceID, &d.createdAt, &d.updatedAt, &d.dueDate,
 	}
 }
 
@@ -630,6 +630,9 @@ func (d gorevDegerleri) gorev() *Gorev {
 	}
 	if d.parentID.Valid {
 		gorev.ParentID = d.parentID.String
+	}
+	if d.workspaceID.Valid {
+		gorev.WorkspaceID = d.workspaceID.String
 	}
 	if d.dueDate.Valid {
 		sonTarih := d.dueDate.Time

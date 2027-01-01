@@ -52,6 +52,20 @@ func (iy *IsYonetici) addWorkspaceFilter(filters map[string]interface{}) map[str
 	return filters
 }
 
+// gorevGetir reads the task the ID names as GorevGetir does, and in the centralized
+// mode answers only the tasks of this manager's workspace: a task of another
+// workspace is reported as one that is not there, by its full ID or by its start.
+func (iy *IsYonetici) gorevGetir(ctx context.Context, id string) (*Gorev, error) {
+	gorev, err := iy.veriYonetici.GorevGetir(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if iy.workspaceID != "" && gorev.WorkspaceID != iy.workspaceID {
+		return nil, gorevYok(ctx, id)
+	}
+	return gorev, nil
+}
+
 // VeriYonetici returns the data manager interface
 func (iy *IsYonetici) VeriYonetici() VeriYoneticiInterface {
 	return iy.veriYonetici
@@ -253,7 +267,7 @@ func (iy *IsYonetici) ProjeOlustur(ctx context.Context, isim, tanim string) (*Pr
 // first constants.ShortIDLength or more characters of its ID when exactly one task has
 // them. A short ID that names more than one task is the mistake of the caller
 func (iy *IsYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, error) {
-	return iy.veriYonetici.GorevGetir(ctx, id)
+	return iy.gorevGetir(ctx, id)
 }
 
 func (iy *IsYonetici) ProjeGetir(ctx context.Context, id string) (*Proje, error) {
