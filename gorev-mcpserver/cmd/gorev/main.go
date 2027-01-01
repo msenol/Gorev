@@ -36,12 +36,18 @@ var (
 	noAPIFlag      bool
 	serverModeFlag string
 	dbPathFlag     string
-	// dbPathOverride is the database the --db-path flag of serve or daemon
-	// named: ahead of GOREV_DB_PATH and of every looked-for database, in the
-	// local mode too, where the flag only reached the centralized
-	// configuration and was otherwise ignored
-	dbPathOverride string
 )
+
+// applyDBPathFlag records the database a --db-path flag of serve or daemon
+// named, ahead of the GOREV_DB_PATH the environment already held: the
+// resolution reads the variable, as the extension sets it for the server it
+// starts. The flag is answered in the local mode too this way, where it
+// only reached the centralized configuration and was otherwise ignored
+func applyDBPathFlag(path string) {
+	if err := os.Setenv("GOREV_DB_PATH", path); err != nil {
+		log.Printf("Warning: the environment could not record the database path %s: %v", path, err)
+	}
+}
 
 // getDatabasePath returns the path of the database: one which is there (see
 // findDatabasePath), else the path where a new one is made, under GOREV_ROOT, in
@@ -76,22 +82,15 @@ func namedDatabasePath(dbPath string, create bool) string {
 		}
 		return cleanPath
 	}
-	if dir := filepath.Dir(cleanPath); dir != "" {
-		if err := os.MkdirAll(dir, 0755); err == nil {
-			return cleanPath
-		}
-	}
+	_ = os.MkdirAll(filepath.Dir(cleanPath), 0755)
 	return cleanPath
 }
 
 // databasePath looks for a database as findDatabasePath says. Without one it gives
 // where a new database is made when create is set, else ""
 func databasePath(create bool) string {
-	// First priority: the database --db-path named, else GOREV_DB_PATH
-	// (can be set by any MCP client)
-	if dbPathOverride != "" {
-		return namedDatabasePath(dbPathOverride, create)
-	}
+	// First priority: GOREV_DB_PATH (can be set by any MCP client, and by
+	// the --db-path flag ahead of it, see applyDBPathFlag)
 	if dbPath := os.Getenv("GOREV_DB_PATH"); dbPath != "" {
 		return namedDatabasePath(dbPath, create)
 	}
@@ -345,7 +344,7 @@ func newRootCommand() *cobra.Command {
 			}
 			if dbPathFlag != "" {
 				cfg.CentralizedDBPath = dbPathFlag
-				dbPathOverride = dbPathFlag
+				applyDBPathFlag(dbPathFlag)
 			}
 			cfg.Port = apiPortFlag
 			cfg.AllowLocalPaths = cfg.Mode == config.ModeLocal

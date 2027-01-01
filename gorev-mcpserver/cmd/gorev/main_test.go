@@ -52,9 +52,7 @@ func TestGetDatabasePath(t *testing.T) {
 	t.Run("the database --db-path names", func(t *testing.T) {
 		named := filepath.Join(t.TempDir(), "named.db")
 		t.Setenv("GOREV_DB_PATH", filepath.Join(t.TempDir(), "other.db"))
-		previous := dbPathOverride
-		dbPathOverride = named
-		t.Cleanup(func() { dbPathOverride = previous })
+		applyDBPathFlag(named)
 
 		assert.Equal(t, named, getDatabasePath(), "a database is made where the flag says")
 		assert.Equal(t, "", findDatabasePath(), "a reader finds none where the flag says and there is none yet")

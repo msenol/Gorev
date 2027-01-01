@@ -40,7 +40,7 @@ func createDaemonCommand() *cobra.Command {
 			}
 			if dbPath != "" {
 				cfg.CentralizedDBPath = dbPath
-				dbPathOverride = dbPath
+				applyDBPathFlag(dbPath)
 			}
 			cfg.Port = daemonPort
 			cfg.AllowLocalPaths = cfg.Mode == config.ModeLocal
