@@ -9,12 +9,14 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/msenol/gorev/internal/config"
 	"github.com/msenol/gorev/internal/daemon"
+	"github.com/msenol/gorev/internal/homedir"
 	"github.com/msenol/gorev/internal/i18n"
 	"github.com/spf13/cobra"
 )
@@ -170,26 +172,83 @@ func runDetachedDaemon(w io.Writer, port, mode, dbPath string) error {
 		return fmt.Errorf("%s: %w", i18n.T("error.executablePathFailed"), err)
 	}
 
+	// What the forked daemon prints goes to a log file by the lock file, not
+	// to the void: when it does not come up, what it last said is the cause
+	// of the failure, and while it runs the file is its log
+	daemonLog, err := openDaemonLog()
+	if err != nil {
+		return fmt.Errorf("%s: %w", i18n.T("error.daemonStartFailed"), err)
+	}
+
 	// Fork process and run in background
 	cmd := exec.Command(exePath, detachedDaemonArgs(port, mode, dbPath)...)
-	cmd.Stdout = nil
-	cmd.Stderr = nil
+	cmd.Stdout = daemonLog
+	cmd.Stderr = daemonLog
 	cmd.Stdin = nil
 
 	// Start detached process
 	if err := cmd.Start(); err != nil {
+		_ = daemonLog.Close()
 		return fmt.Errorf("%s: %w", i18n.T("error.daemonStartFailed"), err)
 	}
+	_ = daemonLog.Close() // The daemon keeps writing to its own copy of the file
 
 	// Wait a moment for daemon to initialize
 	time.Sleep(500 * time.Millisecond)
 
 	// Verify daemon is running: it has the time a daemon is given to answer
 	if err := waitForStartedDaemon(port); err != nil {
-		return fmt.Errorf("%s: %w", i18n.T("error.daemonStartFailed"), err)
+		return daemonStartFailure(err)
 	}
 
 	return reportDetachedDaemon(w, cmd.Process.Pid, mode)
+}
+
+// daemonLogPath is the file the output of a forked daemon goes to, by the
+// lock file of the daemon
+func daemonLogPath() string {
+	return filepath.Join(homedir.DaemonDir(), "daemon.log")
+}
+
+// openDaemonLog opens the log file of a forked daemon for appending, the
+// directory of the daemon made when it is not there
+func openDaemonLog() (*os.File, error) {
+	if err := os.MkdirAll(homedir.DaemonDir(), 0755); err != nil {
+		return nil, fmt.Errorf("the directory of the daemon: %w", err)
+	}
+	logFile, err := os.OpenFile(daemonLogPath(), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0644)
+	if err != nil {
+		return nil, fmt.Errorf("the log file of the daemon: %w", err)
+	}
+	return logFile, nil
+}
+
+// daemonLogTail answers the end of the log file of the daemon: what a daemon
+// which did not come up last said. Empty when nothing was written there
+func daemonLogTail() string {
+	data, err := os.ReadFile(daemonLogPath())
+	if err != nil {
+		return ""
+	}
+	tail := strings.TrimSpace(string(data))
+	if len(tail) > 4096 {
+		tail = tail[len(tail)-4096:]
+		if line := strings.IndexByte(tail, '\n'); line >= 0 {
+			tail = tail[line+1:]
+		}
+	}
+	return tail
+}
+
+// daemonStartFailure wraps the failure of a detached start with what the
+// forked daemon last said, when it said something: the cause of a start which
+// did not come up is in its last lines, not in the waiting which timed out
+func daemonStartFailure(err error) error {
+	if tail := daemonLogTail(); tail != "" {
+		return fmt.Errorf("%s: %w\n%s", i18n.T("error.daemonStartFailed"), err,
+			i18n.T("messages.commandOutput", map[string]interface{}{"Output": tail}))
+	}
+	return fmt.Errorf("%s: %w", i18n.T("error.daemonStartFailed"), err)
 }
 
 // reportDetachedDaemon reports the daemon which answers on the port by the lock
@@ -199,7 +258,7 @@ func runDetachedDaemon(w io.Writer, port, mode, dbPath string) error {
 func reportDetachedDaemon(w io.Writer, forked int, mode string) error {
 	lock, err := daemon.GetDaemonInfo()
 	if err != nil {
-		return fmt.Errorf("%s: %w", i18n.T("error.daemonStartFailed"), err)
+		return daemonStartFailure(err)
 	}
 	if lock.PID != forked {
 		return writeDaemonRunning(w, lock)
