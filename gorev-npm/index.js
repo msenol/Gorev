@@ -18,7 +18,13 @@ function getPlatform() {
 
     switch (platform) {
         case 'win32':
-            return arch === 'arm64' ? 'windows-arm64' : 'windows-amd64';
+            // No workflow builds windows-arm64: naming it would end in a
+            // missing binary. Refuse it as unsupported, like every other
+            // combination without a build.
+            if (arch === 'arm64') {
+                throw new Error(`Unsupported platform: ${platform}-${arch}`);
+            }
+            return 'windows-amd64';
         case 'darwin':
             return arch === 'arm64' ? 'darwin-arm64' : 'darwin-amd64';
         case 'linux':
