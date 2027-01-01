@@ -701,7 +701,7 @@ Required fields for this template:
 - priority (select [dusuk, orta, yuksek])
 ```
 
-The output ends with an example `templateden_gorev_olustur template_id='bug' degerler={...}`. A `select` value outside
+The output ends with an example `templateden_gorev_olustur template_id='bug' values={...}`. A `select` value outside
 its options fails on its own:
 
 ```text
