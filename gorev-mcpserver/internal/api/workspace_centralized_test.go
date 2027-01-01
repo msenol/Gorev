@@ -11,16 +11,23 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// aCentralizedManager gives a workspace manager of the centralized mode, whose
-// workspaces share one database in a temporary directory, and closes it when the
-// test ends
-func aCentralizedManager(t *testing.T) *WorkspaceManager {
+// inCentralizedMode puts the server in the centralized mode, whose workspaces share
+// one database in a temporary directory, until the test ends
+func inCentralizedMode(t *testing.T) {
 	t.Helper()
 	testinghelpers.Chdir(t, t.TempDir())
 	config.SetGlobalConfig(&config.ServerConfig{
 		Mode: config.ModeCentralized, CentralizedDBPath: filepath.Join(t.TempDir(), "shared", "gorev.db"),
 	})
 	t.Cleanup(func() { config.SetGlobalConfig(nil) })
+}
+
+// aCentralizedManager gives a workspace manager of the centralized mode, whose
+// workspaces share one database in a temporary directory, and closes it when the
+// test ends
+func aCentralizedManager(t *testing.T) *WorkspaceManager {
+	t.Helper()
+	inCentralizedMode(t)
 
 	manager := NewWorkspaceManager()
 	t.Cleanup(func() { _ = manager.CloseAll() })

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -528,14 +529,14 @@ func (s *APIServer) createTaskFromTemplate(c *fiber.Ctx) error {
 		projeID = req.ProjectID
 	}
 	if projeID != "" {
-		if _, err := vy.ProjeGetir(ctx, projeID); err != nil {
+		if _, err := iy.ProjeGetir(ctx, projeID); err != nil {
 			return fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("project %s does not exist", projeID))
 		}
 		if degerler == nil {
 			degerler = make(map[string]string)
 		}
 		degerler["project_id"] = projeID
-	} else if aktifProjeID, err := vy.AktifProjeGetir(ctx); err != nil || aktifProjeID == "" {
+	} else if aktifProje, err := iy.AktifProjeGetir(ctx); err != nil || aktifProje == nil {
 		return fiber.NewError(fiber.StatusBadRequest, "no project is active: activate a project or name one with proje_id")
 	}
 
@@ -720,8 +721,8 @@ func (s *APIServer) activateProject(c *fiber.Ctx) error {
 		return err
 	}
 	ctx := s.getContextFromRequest(c)
-	if _, err := iy.ProjeGetir(ctx, projeID); err != nil {
-		return fiber.NewError(fiber.StatusNotFound, fmt.Sprintf("project with ID %s not found", projeID))
+	if err := projectNotFound(ctx, iy, projeID); err != nil {
+		return err
 	}
 	if err := iy.AktifProjeAyarla(ctx, projeID); err != nil {
 		return fmt.Errorf("failed to activate project with ID %s: %w", projeID, err)
@@ -788,10 +789,27 @@ func (s *APIServer) getSummary(c *fiber.Ctx) error {
 	}
 	ctx := s.getContextFromRequest(c)
 
-	// Get the tasks of the workspace
-	allTasks, err := iy.GorevListele(ctx, nil)
+	// Get the tasks of the workspace: a plain read, filtered here, so the summary
+	// pays no subtask or link enrichment per task; the uncompleted link count of
+	// every task is read in one query
+	allTasks, err := iy.VeriYonetici().GorevleriGetir(ctx, "", "", "")
 	if err != nil {
 		return fmt.Errorf("failed to get tasks: %w", err)
+	}
+	if workspaceID := iy.GetWorkspaceID(); workspaceID != "" {
+		allTasks = slices.DeleteFunc(allTasks, func(task *gorev.Gorev) bool {
+			return task.WorkspaceID != workspaceID
+		})
+	}
+	if len(allTasks) > 0 {
+		ids := make([]string, len(allTasks))
+		for i, task := range allTasks {
+			ids[i] = task.ID
+		}
+		sayilar, _ := iy.VeriYonetici().BulkTamamlanmamiaBagimlilikSayilariGetir(ids)
+		for _, task := range allTasks {
+			task.UncompletedDependencyCount = sayilar[task.ID]
+		}
 	}
 
 	// Get the projects of the workspace

@@ -129,6 +129,16 @@ func gorevBul(ctx context.Context, iy *gorev.IsYonetici, taskID string) (*gorev.
 	}
 }
 
+// projectNotFound answers with 404 when the workspace does not hold the project
+// with the ID. The returned error is the answer of the handler; nil means the
+// project exists in the workspace.
+func projectNotFound(ctx context.Context, iy *gorev.IsYonetici, projeID string) error {
+	if _, err := iy.ProjeGetir(ctx, projeID); err != nil {
+		return fiber.NewError(fiber.StatusNotFound, fmt.Sprintf("project with ID %s not found", projeID))
+	}
+	return nil
+}
+
 // dependencyNotFound answers with 404 when the task does not depend on the source
 // task. The returned error is the answer of the handler; nil means it does.
 func dependencyNotFound(ctx context.Context, vy gorev.VeriYoneticiInterface, hedefID, kaynakID string) error {
