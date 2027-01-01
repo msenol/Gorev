@@ -1414,7 +1414,7 @@ func (vy *VeriYonetici) baglantilarSorgusu(sorgu string, args ...interface{}) ([
 
 // AltGorevleriGetir belirtilen görevin doğrudan alt görevlerini getirir
 func (vy *VeriYonetici) AltGorevleriGetir(ctx context.Context, parentID string) ([]*Gorev, error) {
-	sorgu := `SELECT id, title, description, status, priority, project_id, parent_id, created_at, updated_at, due_date
+	sorgu := `SELECT id, title, description, status, priority, project_id, parent_id, workspace_id, created_at, updated_at, due_date
 	          FROM gorevler WHERE parent_id = ? ORDER BY created_at`
 
 	rows, err := vy.db.Query(sorgu, parentID)
@@ -1426,7 +1426,7 @@ func (vy *VeriYonetici) AltGorevleriGetir(ctx context.Context, parentID string) 
 	var gorevler []*Gorev
 	for rows.Next() {
 		gorev := &Gorev{}
-		var projeID, parentID sql.NullString
+		var projeID, parentID, workspaceID sql.NullString
 
 		err := rows.Scan(
 			&gorev.ID,
@@ -1436,6 +1436,7 @@ func (vy *VeriYonetici) AltGorevleriGetir(ctx context.Context, parentID string) 
 			&gorev.Priority,
 			&projeID,
 			&parentID,
+			&workspaceID,
 			&gorev.CreatedAt,
 			&gorev.UpdatedAt,
 			&gorev.DueDate,
@@ -1449,6 +1450,9 @@ func (vy *VeriYonetici) AltGorevleriGetir(ctx context.Context, parentID string) 
 		}
 		if parentID.Valid {
 			gorev.ParentID = parentID.String
+		}
+		if workspaceID.Valid {
+			gorev.WorkspaceID = workspaceID.String
 		}
 
 		gorevler = append(gorevler, gorev)

@@ -52,6 +52,12 @@ func (iy *IsYonetici) addWorkspaceFilter(filters map[string]interface{}) map[str
 	return filters
 }
 
+// belongsToWorkspace says whether the task is stored under this manager's workspace.
+// A manager without a workspace (local mode) owns every task of its database.
+func (iy *IsYonetici) belongsToWorkspace(gorev *Gorev) bool {
+	return iy.workspaceID == "" || gorev.WorkspaceID == iy.workspaceID
+}
+
 // gorevGetir reads the task the ID names as GorevGetir does, and in the centralized
 // mode answers only the tasks of this manager's workspace: a task of another
 // workspace is reported as one that is not there, by its full ID or by its start.
@@ -60,7 +66,7 @@ func (iy *IsYonetici) gorevGetir(ctx context.Context, id string) (*Gorev, error)
 	if err != nil {
 		return nil, err
 	}
-	if iy.workspaceID != "" && gorev.WorkspaceID != iy.workspaceID {
+	if !iy.belongsToWorkspace(gorev) {
 		return nil, gorevYok(ctx, id)
 	}
 	return gorev, nil
@@ -114,8 +120,13 @@ func (iy *IsYonetici) GorevListele(ctx context.Context, filters map[string]inter
 		// Alt görevleri getir (parent_id null olan görevler için)
 		if gorev.ParentID == "" {
 			altGorevler, err := iy.veriYonetici.AltGorevleriGetir(ctx, gorev.ID)
-			if err == nil && len(altGorevler) > 0 {
-				gorev.Subtasks = altGorevler
+			if err == nil {
+				altGorevler = slices.DeleteFunc(altGorevler, func(alt *Gorev) bool {
+					return !iy.belongsToWorkspace(alt)
+				})
+				if len(altGorevler) > 0 {
+					gorev.Subtasks = altGorevler
+				}
 			}
 		}
 	}
@@ -139,7 +150,7 @@ func (iy *IsYonetici) GorevleriAtalariylaTamamla(ctx context.Context, kept []*Go
 	all := slices.Clone(kept)
 	for _, g := range kept {
 		for g.ParentID != "" && !met[g.ParentID] {
-			parent, err := iy.veriYonetici.GorevGetir(ctx, g.ParentID)
+			parent, err := iy.gorevGetir(ctx, g.ParentID)
 			// The parent was looked for, found or gone
 			met[g.ParentID] = true
 			var gone *NotFoundError
@@ -164,6 +175,9 @@ func (iy *IsYonetici) GorevGuncelle(ctx context.Context, gorev *Gorev, params ma
 	if len(params) == 0 {
 		return nil // Nothing to change
 	}
+	if !iy.belongsToWorkspace(gorev) {
+		return gorevYok(ctx, gorev.ID)
+	}
 
 	if durum, verilmis := params["status"]; verilmis {
 		durumStr := fmt.Sprint(durum)
@@ -182,7 +196,7 @@ func (iy *IsYonetici) GorevGuncelle(ctx context.Context, gorev *Gorev, params ma
 // GorevDurumGuncelle moves a task to a status through GorevGuncelle. The task is named
 // as every method names one, by a full or a short ID
 func (iy *IsYonetici) GorevDurumGuncelle(ctx context.Context, id, durum string) error {
-	gorev, err := iy.veriYonetici.GorevGetir(ctx, id)
+	gorev, err := iy.gorevGetir(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -284,7 +298,7 @@ func (iy *IsYonetici) ProjeGetir(ctx context.Context, id string) (*Proje, error)
 // mistake of the caller for a priority or a date it cannot use
 func (iy *IsYonetici) GorevDuzenle(ctx context.Context, id, baslik, aciklama, oncelik, projeID, sonTarihStr string, baslikVar, aciklamaVar, oncelikVar, projeVar, sonTarihVar bool) (*Gorev, error) {
 	// Önce görevin var olduğunu kontrol et
-	gorev, err := iy.veriYonetici.GorevGetir(ctx, id)
+	gorev, err := iy.gorevGetir(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -330,7 +344,7 @@ func (iy *IsYonetici) GorevDuzenle(ctx context.Context, id, baslik, aciklama, on
 
 func (iy *IsYonetici) GorevSil(ctx context.Context, id string) error {
 	// Önce görevin var olduğunu kontrol et
-	gorev, err := iy.veriYonetici.GorevGetir(ctx, id)
+	gorev, err := iy.gorevGetir(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -437,11 +451,11 @@ func (iy *IsYonetici) OzetAl(ctx context.Context) (*Ozet, error) {
 // link would close a circle in which no task could be started. A link refused for one
 // of these reasons is the mistake of the caller, and nothing is stored.
 func (iy *IsYonetici) GorevBagimlilikEkle(ctx context.Context, kaynakID, hedefID, baglantiTipi string) (*Baglanti, error) {
-	kaynakGorev, err := iy.veriYonetici.GorevGetir(ctx, kaynakID)
+	kaynakGorev, err := iy.gorevGetir(ctx, kaynakID)
 	if err != nil {
 		return nil, err
 	}
-	hedefGorev, err := iy.veriYonetici.GorevGetir(ctx, hedefID)
+	hedefGorev, err := iy.gorevGetir(ctx, hedefID)
 	if err != nil {
 		return nil, err
 	}
@@ -564,6 +578,9 @@ func (iy *IsYonetici) baglantiGrafigiYukle(ctx context.Context) (baglantiGrafigi
 // The second value lists the ones that are not. A link whose source task is gone is not
 // waited for.
 func (iy *IsYonetici) GorevBagimliMi(ctx context.Context, gorevID string) (bool, []string, error) {
+	if _, err := iy.gorevGetir(ctx, gorevID); err != nil {
+		return false, nil, err
+	}
 	bekleyenler, err := tamamlanmamisBekleyenler(ctx, iy.veriYonetici, gorevID)
 	if err != nil {
 		return false, nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.dependencyFetchFailed", map[string]interface{}{"Error": err}))
@@ -622,7 +639,7 @@ func (iy *IsYonetici) TemplatedenGorevOlustur(ctx context.Context, templateID st
 // AltGorevOlustur mevcut bir görevin altına yeni görev oluşturur
 func (iy *IsYonetici) AltGorevOlustur(ctx context.Context, parentID, baslik, aciklama, oncelik, sonTarihStr string, etiketIsimleri []string) (*Gorev, error) {
 	// Parent görevi kontrol et
-	parent, err := iy.veriYonetici.GorevGetir(ctx, parentID)
+	parent, err := iy.gorevGetir(ctx, parentID)
 	if err != nil {
 		return nil, err
 	}
@@ -674,14 +691,14 @@ func (iy *IsYonetici) AltGorevOlustur(ctx context.Context, parentID, baslik, aci
 // GorevUstDegistir bir görevin üst görevini değiştirir
 func (iy *IsYonetici) GorevUstDegistir(ctx context.Context, gorevID, yeniParentID string) error {
 	// Görevi kontrol et
-	gorev, err := iy.veriYonetici.GorevGetir(ctx, gorevID)
+	gorev, err := iy.gorevGetir(ctx, gorevID)
 	if err != nil {
 		return err
 	}
 
 	// Yeni parent varsa kontrol et
 	if yeniParentID != "" {
-		parent, err := iy.veriYonetici.GorevGetir(ctx, yeniParentID)
+		parent, err := iy.gorevGetir(ctx, yeniParentID)
 		if err != nil {
 			return err
 		}
@@ -700,7 +717,7 @@ func (iy *IsYonetici) GorevUstDegistir(ctx context.Context, gorevID, yeniParentI
 // GorevHiyerarsiGetir bir görevin tam hiyerarşi bilgilerini getirir. The task is named
 // as every method names one, by a full or a short ID
 func (iy *IsYonetici) GorevHiyerarsiGetir(ctx context.Context, gorevID string) (*GorevHiyerarsi, error) {
-	gorev, err := iy.veriYonetici.GorevGetir(ctx, gorevID)
+	gorev, err := iy.gorevGetir(ctx, gorevID)
 	if err != nil {
 		return nil, err
 	}
@@ -709,7 +726,16 @@ func (iy *IsYonetici) GorevHiyerarsiGetir(ctx context.Context, gorevID string) (
 
 // AltGorevleriGetir bir görevin doğrudan alt görevlerini getirir
 func (iy *IsYonetici) AltGorevleriGetir(ctx context.Context, parentID string) ([]*Gorev, error) {
-	return iy.veriYonetici.AltGorevleriGetir(ctx, parentID)
+	if _, err := iy.gorevGetir(ctx, parentID); err != nil {
+		return nil, err
+	}
+	altGorevler, err := iy.veriYonetici.AltGorevleriGetir(ctx, parentID)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(altGorevler, func(alt *Gorev) bool {
+		return !iy.belongsToWorkspace(alt)
+	}), nil
 }
 
 // FilterProfileKaydet stores the filters under the name in the workspace of the
