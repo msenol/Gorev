@@ -173,16 +173,37 @@ func createMCPCreateTaskCommand() *cobra.Command {
 				degerler[name] = value
 			}
 
-			// A field the flags did not give takes the default of the
-			// template, as the Web UI submits the default it shows: the
-			// priority of the security template is yuksek, and a hard-coded
-			// orta was refused by it
-			fillTemplateDefaults(degerler, templateID)
+			// The database is opened once: to read the template whose
+			// defaults fill what the flags did not give (the priority of
+			// the security template is yuksek; a hard-coded orta was
+			// refused by it), and to call the tool on the same manager
+			dbPath := findDatabasePath()
+			if dbPath == "" {
+				return errors.New(i18n.T("error.databaseNotFound"))
+			}
+			if debugMode {
+				fmt.Fprintf(os.Stderr, "Debug: Using database: %s\n", dbPath)
+			}
+			veriYonetici, err := openVeriYonetici(dbPath)
+			if err != nil {
+				return fmt.Errorf("%s: %w", i18n.T("error.dataManagerCreate"), err)
+			}
+			defer func() { _ = veriYonetici.Kapat() }()
 
-			return callMCPTool("templateden_gorev_olustur", map[string]interface{}{
+			fillTemplateDefaults(cmd.Context(), veriYonetici, degerler, templateID)
+
+			params := map[string]interface{}{
 				constants.ParamTemplateID: templateID,
 				constants.ParamValues:     degerler,
-			})
+			}
+			if debugMode {
+				fmt.Fprintf(os.Stderr, "Debug: Calling tool %s with params: %v\n", "templateden_gorev_olustur", params)
+			}
+			result, err := callToolOnManager(veriYonetici, "templateden_gorev_olustur", params)
+			if err != nil {
+				return err
+			}
+			return printToolResult(os.Stdout, result, false)
 		},
 	}
 
@@ -196,22 +217,13 @@ func createMCPCreateTaskCommand() *cobra.Command {
 }
 
 // fillTemplateDefaults gives every field of the template that degerler does
-// not have the default the template gives it. It is a convenience before the
-// tool call, not a validation: the call itself checks the values and names
-// what is missing or wrong, so a template or a database this helper cannot
-// read leaves the values as they are and the call reports it
-func fillTemplateDefaults(degerler map[string]interface{}, templateID string) {
-	dbPath := findDatabasePath()
-	if dbPath == "" {
-		return
-	}
-	veriYonetici, err := openVeriYonetici(dbPath)
-	if err != nil {
-		return
-	}
-	defer func() { _ = veriYonetici.Kapat() }()
-
-	template, err := veriYonetici.TemplateIDVeyaAliasIleGetir(context.Background(), templateID)
+// not have the default the template gives it, as the Web UI submits the
+// default it shows. It is a convenience before the tool call on the same
+// manager, not a validation: the call itself checks the values and names
+// what is missing or wrong, so a template this helper cannot read leaves
+// the values as they are and the call reports it
+func fillTemplateDefaults(ctx context.Context, veriYonetici *gorev.VeriYonetici, degerler map[string]interface{}, templateID string) {
+	template, err := veriYonetici.TemplateIDVeyaAliasIleGetir(ctx, templateID)
 	if err != nil {
 		return
 	}
@@ -268,6 +280,13 @@ func callTool(toolName string, params map[string]interface{}) (*mcpgo.CallToolRe
 	}
 	defer func() { _ = veriYonetici.Kapat() }()
 
+	return callToolOnManager(veriYonetici, toolName, params)
+}
+
+// callToolOnManager calls the tool on a data manager which is already open:
+// a command which reads the database itself before calling (create-task
+// reads its template to fill the defaults) opens it once and answers here
+func callToolOnManager(veriYonetici *gorev.VeriYonetici, toolName string, params map[string]interface{}) (*mcpgo.CallToolResult, error) {
 	handlers := mcp.YeniHandlers(gorev.YeniIsYonetici(veriYonetici))
 	result, err := handlers.CallTool(toolName, params)
 	if err != nil {
