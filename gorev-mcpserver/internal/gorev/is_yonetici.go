@@ -284,9 +284,49 @@ func (iy *IsYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, error)
 	return iy.gorevGetir(ctx, id)
 }
 
-func (iy *IsYonetici) ProjeGetir(ctx context.Context, id string) (*Proje, error) {
+// projectBelongsToWorkspace says whether the project is stored under this manager's
+// workspace. A manager without a workspace (local mode) owns every project of its
+// database.
+func (iy *IsYonetici) projectBelongsToWorkspace(proje *Proje) bool {
+	return iy.workspaceID == "" || proje.WorkspaceID == iy.workspaceID
+}
+
+// projeGetir reads the project the ID names, and in the centralized mode answers
+// only the projects of this manager's workspace: a project of another workspace is
+// reported as one that is not there.
+func (iy *IsYonetici) projeGetir(ctx context.Context, id string) (*Proje, error) {
 	proje, err := iy.veriYonetici.ProjeGetir(ctx, id)
 	if err != nil {
+		return nil, err
+	}
+	if !iy.projectBelongsToWorkspace(proje) {
+		return nil, &NotFoundError{Message: i18n.TWithLang(i18n.FromContext(ctx), "error.projectNotFoundId", map[string]interface{}{"Id": id})}
+	}
+	return proje, nil
+}
+
+// digerWorkspaceProjesiHatasi answers the error of a project which is stored under
+// another workspace, and nil for a project of this workspace. A project that is not
+// there is not another workspace's: the callers that only refuse the projects of
+// another workspace keep their earlier answer for a project that is not there.
+func (iy *IsYonetici) digerWorkspaceProjesiHatasi(ctx context.Context, id string) error {
+	proje, err := iy.veriYonetici.ProjeGetir(ctx, id)
+	if err != nil {
+		return nil
+	}
+	if !iy.projectBelongsToWorkspace(proje) {
+		return &NotFoundError{Message: i18n.TWithLang(i18n.FromContext(ctx), "error.projectNotFoundId", map[string]interface{}{"Id": id})}
+	}
+	return nil
+}
+
+func (iy *IsYonetici) ProjeGetir(ctx context.Context, id string) (*Proje, error) {
+	proje, err := iy.projeGetir(ctx, id)
+	if err != nil {
+		var gone *NotFoundError
+		if errors.As(err, &gone) {
+			return nil, err
+		}
 		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.projectNotFound", map[string]interface{}{"Error": err}))
 	}
 	return proje, nil
@@ -304,6 +344,11 @@ func (iy *IsYonetici) GorevDuzenle(ctx context.Context, id, baslik, aciklama, on
 	}
 
 	// Sadece belirtilen alanları güncelle
+	if projeVar && projeID != "" {
+		if err := iy.digerWorkspaceProjesiHatasi(ctx, projeID); err != nil {
+			return nil, err
+		}
+	}
 	updateParams := map[string]interface{}{
 		"updated_at": time.Now(),
 	}
@@ -363,14 +408,28 @@ func (iy *IsYonetici) GorevSil(ctx context.Context, id string) error {
 }
 
 func (iy *IsYonetici) ProjeListele(ctx context.Context) ([]*Proje, error) {
-	return iy.veriYonetici.ProjeleriGetir(ctx)
+	projeler, err := iy.veriYonetici.ProjeleriGetir(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(projeler, func(proje *Proje) bool {
+		return !iy.projectBelongsToWorkspace(proje)
+	}), nil
 }
 
 func (iy *IsYonetici) ProjeGorevleri(ctx context.Context, projeID string) ([]*Gorev, error) {
+	if projeID != "" {
+		if err := iy.digerWorkspaceProjesiHatasi(ctx, projeID); err != nil {
+			return nil, err
+		}
+	}
 	gorevler, err := iy.veriYonetici.ProjeGorevleriGetir(ctx, projeID)
 	if err != nil {
 		return nil, err
 	}
+	gorevler = slices.DeleteFunc(gorevler, func(gorev *Gorev) bool {
+		return !iy.belongsToWorkspace(gorev)
+	})
 
 	// The same three counts of links as in every other list of tasks
 	bagimlilikSayilariniIsaretle(iy.veriYonetici, gorevler)
@@ -379,7 +438,7 @@ func (iy *IsYonetici) ProjeGorevleri(ctx context.Context, projeID string) ([]*Go
 }
 
 func (iy *IsYonetici) ProjeGorevSayisi(ctx context.Context, projeID string) (int, error) {
-	gorevler, err := iy.veriYonetici.ProjeGorevleriGetir(ctx, projeID)
+	gorevler, err := iy.ProjeGorevleri(ctx, projeID)
 	if err != nil {
 		return 0, err
 	}
@@ -387,6 +446,9 @@ func (iy *IsYonetici) ProjeGorevSayisi(ctx context.Context, projeID string) (int
 }
 
 func (iy *IsYonetici) AktifProjeAyarla(ctx context.Context, projeID string) error {
+	if err := iy.digerWorkspaceProjesiHatasi(ctx, projeID); err != nil {
+		return err
+	}
 	return iy.veriYonetici.AktifProjeAyarla(ctx, projeID)
 }
 
@@ -398,7 +460,14 @@ func (iy *IsYonetici) AktifProjeGetir(ctx context.Context) (*Proje, error) {
 	if projeID == "" {
 		return nil, nil // Aktif proje yok
 	}
-	return iy.veriYonetici.ProjeGetir(ctx, projeID)
+	proje, err := iy.veriYonetici.ProjeGetir(ctx, projeID)
+	if err != nil {
+		return nil, err
+	}
+	if !iy.projectBelongsToWorkspace(proje) {
+		return nil, nil // The active project is the one of another workspace
+	}
+	return proje, nil
 }
 
 func (iy *IsYonetici) AktifProjeKaldir(ctx context.Context) error {

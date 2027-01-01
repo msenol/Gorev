@@ -1152,7 +1152,7 @@ func (vy *VeriYonetici) ProjeGuncelle(ctx context.Context, proje *Proje) error {
 }
 
 func (vy *VeriYonetici) ProjeGetir(ctx context.Context, id string) (*Proje, error) {
-	sorgu := `SELECT id, name, definition, created_at, updated_at
+	sorgu := `SELECT id, name, definition, workspace_id, created_at, updated_at
 	          FROM projeler WHERE id = ?`
 
 	proje := &Proje{}
@@ -1160,6 +1160,7 @@ func (vy *VeriYonetici) ProjeGetir(ctx context.Context, id string) (*Proje, erro
 		&proje.ID,
 		&proje.Name,
 		&proje.Definition,
+		&proje.WorkspaceID,
 		&proje.CreatedAt,
 		&proje.UpdatedAt,
 	)
@@ -1172,11 +1173,11 @@ func (vy *VeriYonetici) ProjeGetir(ctx context.Context, id string) (*Proje, erro
 }
 
 func (vy *VeriYonetici) ProjeleriGetir(ctx context.Context) ([]*Proje, error) {
-	sorgu := `SELECT p.id, p.name, p.definition, p.created_at, p.updated_at,
+	sorgu := `SELECT p.id, p.name, p.definition, p.workspace_id, p.created_at, p.updated_at,
 	          COUNT(g.id) as gorev_sayisi
 	          FROM projeler p
-	          LEFT JOIN gorevler g ON p.id = g.project_id
-	          GROUP BY p.id, p.name, p.definition, p.created_at, p.updated_at
+	          LEFT JOIN gorevler g ON p.id = g.project_id AND g.workspace_id = p.workspace_id
+	          GROUP BY p.id, p.name, p.definition, p.workspace_id, p.created_at, p.updated_at
 	          ORDER BY p.created_at DESC`
 
 	rows, err := vy.db.Query(sorgu)
@@ -1192,6 +1193,7 @@ func (vy *VeriYonetici) ProjeleriGetir(ctx context.Context) ([]*Proje, error) {
 			&proje.ID,
 			&proje.Name,
 			&proje.Definition,
+			&proje.WorkspaceID,
 			&proje.CreatedAt,
 			&proje.UpdatedAt,
 			&proje.TaskCount,
@@ -1261,11 +1263,11 @@ func (vy *VeriYonetici) ProjeGorevleriGetir(ctx context.Context, projeID string)
 
 	// Handle empty projeID as NULL search
 	if projeID == "" {
-		sorgu = `SELECT id, title, description, status, priority, project_id, created_at, updated_at
+		sorgu = `SELECT id, title, description, status, priority, project_id, workspace_id, created_at, updated_at
 		          FROM gorevler WHERE project_id IS NULL ORDER BY created_at DESC`
 		rows, err = vy.db.Query(sorgu)
 	} else {
-		sorgu = `SELECT id, title, description, status, priority, project_id, created_at, updated_at
+		sorgu = `SELECT id, title, description, status, priority, project_id, workspace_id, created_at, updated_at
 		          FROM gorevler WHERE project_id = ? ORDER BY created_at DESC`
 		rows, err = vy.db.Query(sorgu, projeID)
 	}
@@ -1277,7 +1279,7 @@ func (vy *VeriYonetici) ProjeGorevleriGetir(ctx context.Context, projeID string)
 	var gorevler []*Gorev
 	for rows.Next() {
 		gorev := &Gorev{}
-		var pID sql.NullString
+		var pID, wsID sql.NullString
 
 		err := rows.Scan(
 			&gorev.ID,
@@ -1286,6 +1288,7 @@ func (vy *VeriYonetici) ProjeGorevleriGetir(ctx context.Context, projeID string)
 			&gorev.Status,
 			&gorev.Priority,
 			&pID,
+			&wsID,
 			&gorev.CreatedAt,
 			&gorev.UpdatedAt,
 		)
@@ -1295,6 +1298,9 @@ func (vy *VeriYonetici) ProjeGorevleriGetir(ctx context.Context, projeID string)
 
 		if pID.Valid {
 			gorev.ProjeID = pID.String
+		}
+		if wsID.Valid {
+			gorev.WorkspaceID = wsID.String
 		}
 
 		gorevler = append(gorevler, gorev)
