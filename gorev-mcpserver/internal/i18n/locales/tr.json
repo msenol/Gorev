@@ -1152,6 +1152,7 @@
     "errors": "Hatalar",
     "warnings": "Uyarılar",
     "projectsFailed": "Projeler içe aktarılamadı: {{.Error}}",
+    "commitFailed": "İçe aktarma kaydedilemedi: {{.Error}}",
     "tagsFailed": "Etiketler içe aktarılamadı: {{.Error}}",
     "templatesFailed": "Template'ler içe aktarılamadı: {{.Error}}",
     "tasksFailed": "Görevler içe aktarılamadı: {{.Error}}",

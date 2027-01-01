@@ -41,10 +41,126 @@ type VeriYonetici struct {
 	eventEmitter EventEmitter
 	workspaceID  string // Workspace ID for event emission
 
+	// tx is the transaction this manager writes in, when it is the copy an
+	// import runs on (see TransaksiyonBaslat): nil writes on the pool, and
+	// every read and write of the manager goes through executor() so the
+	// two are never mixed
+	tx *sql.Tx
+
 	// keysInClear holds the records of AI providers which hold their key in
 	// clear and could not be sealed, once that was said in the log: once is
-	// enough for a record
-	keysInClear sync.Map
+	// enough for a record. A pointer, so the copy TransaksiyonBaslat makes
+	// shares the record instead of copying the map
+	keysInClear *sync.Map
+}
+
+// dbExecutor is what the data layer reads and writes with: the connection
+// pool, or the transaction an import runs in. Both answer the same calls.
+type dbExecutor interface {
+	Exec(query string, args ...any) (sql.Result, error)
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	Query(query string, args ...any) (*sql.Rows, error)
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRow(query string, args ...any) *sql.Row
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// executor answers where this manager reads and writes: its transaction
+// when it runs in one, else the pool
+func (vy *VeriYonetici) executor() dbExecutor {
+	if vy.tx != nil {
+		return vy.tx
+	}
+	return vy.db
+}
+
+// txHandle is a transaction a data method writes in: the one it began, or
+// the import's when the method runs inside it. Committing or rolling back a
+// joined handle is a no-op in the method: the import decides, once, for
+// every step it runs.
+type txHandle struct {
+	tx     *sql.Tx
+	joined bool
+}
+
+func (h *txHandle) Exec(query string, args ...any) (sql.Result, error) {
+	return h.tx.Exec(query, args...)
+}
+
+func (h *txHandle) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	return h.tx.ExecContext(ctx, query, args...)
+}
+
+func (h *txHandle) Query(query string, args ...any) (*sql.Rows, error) {
+	return h.tx.Query(query, args...)
+}
+
+func (h *txHandle) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	return h.tx.QueryContext(ctx, query, args...)
+}
+
+func (h *txHandle) QueryRow(query string, args ...any) *sql.Row {
+	return h.tx.QueryRow(query, args...)
+}
+
+func (h *txHandle) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
+	return h.tx.QueryRowContext(ctx, query, args...)
+}
+
+func (h *txHandle) Prepare(query string) (*sql.Stmt, error) {
+	return h.tx.Prepare(query)
+}
+
+func (h *txHandle) Commit() error {
+	if h.joined {
+		return nil
+	}
+	return h.tx.Commit()
+}
+
+func (h *txHandle) Rollback() error {
+	if h.joined {
+		return nil
+	}
+	return h.tx.Rollback()
+}
+
+// begin starts the transaction a data method writes in: a new one on the
+// pool, or the manager's own when it already runs in one, joined so the
+// method neither commits nor rolls back what the caller owns
+func (vy *VeriYonetici) begin() (*txHandle, error) {
+	if vy.tx != nil {
+		return &txHandle{tx: vy.tx, joined: true}, nil
+	}
+	tx, err := vy.db.Begin()
+	if err != nil {
+		return nil, err
+	}
+	return &txHandle{tx: tx}, nil
+}
+
+// TransaksiyonBaslat begins a transaction and answers a copy of this manager
+// which reads and writes in it, with the functions which commit and roll it
+// back. The copy shares the pool, the emitter and the record of unsealed
+// keys with this manager; only the transaction is its own. An import runs
+// on the copy so that a step which fails leaves nothing behind. A manager
+// which already runs in a transaction cannot begin another.
+func (vy *VeriYonetici) TransaksiyonBaslat(ctx context.Context) (VeriYoneticiInterface, func() error, func() error, error) {
+	if vy.tx != nil {
+		return nil, nil, nil, errors.New("a transaction is already running on this data manager")
+	}
+	tx, err := vy.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("begin the transaction: %w", err)
+	}
+	clone := &VeriYonetici{
+		db:           vy.db,
+		eventEmitter: vy.eventEmitter,
+		workspaceID:  vy.workspaceID,
+		tx:           tx,
+		keysInClear:  vy.keysInClear,
+	}
+	return clone, tx.Commit, tx.Rollback, nil
 }
 
 // maxOpenConns is the size of the connection pool that every query shares
@@ -133,6 +249,7 @@ func newVeriYonetici(dbYolu string, eventEmitter EventEmitter, workspaceID strin
 		db:           db,
 		eventEmitter: eventEmitter,
 		workspaceID:  workspaceID,
+		keysInClear:  &sync.Map{},
 	}
 
 	ready := false
@@ -189,7 +306,7 @@ func (vy *VeriYonetici) migrateDB(migrationsYolu string) error {
 	}
 
 	// Create schema_migrations table if it doesn't exist
-	_, err = vy.db.Exec(`
+	_, err = vy.executor().Exec(`
 		CREATE TABLE IF NOT EXISTS schema_migrations (
 			version INTEGER PRIMARY KEY,
 			dirty INTEGER NOT NULL DEFAULT 0
@@ -223,7 +340,7 @@ func (vy *VeriYonetici) migrateDB(migrationsYolu string) error {
 
 		// Check if migration is already applied
 		var exists int
-		err = vy.db.QueryRow("SELECT COUNT(*) FROM schema_migrations WHERE version = ?", version).Scan(&exists)
+		err = vy.executor().QueryRow("SELECT COUNT(*) FROM schema_migrations WHERE version = ?", version).Scan(&exists)
 		if err != nil {
 			log.Printf("ERROR: Failed to check migration status for version %d: %v", version, err)
 			return errors.New(i18n.T("error.migrationCheckFailed", map[string]interface{}{"Version": version, "Error": err}))
@@ -266,7 +383,7 @@ func (vy *VeriYonetici) migrateDB(migrationsYolu string) error {
 // A database with no migration applied answers "0"
 func (vy *VeriYonetici) SemaSurumu(ctx context.Context) (string, error) {
 	var version int
-	if err := vy.db.QueryRowContext(ctx, "SELECT COALESCE(MAX(version), 0) FROM schema_migrations").Scan(&version); err != nil {
+	if err := vy.executor().QueryRowContext(ctx, "SELECT COALESCE(MAX(version), 0) FROM schema_migrations").Scan(&version); err != nil {
 		return "", fmt.Errorf("schema version: %w", err)
 	}
 	return strconv.Itoa(version), nil
@@ -277,7 +394,7 @@ func (vy *VeriYonetici) SemaSurumu(ctx context.Context) (string, error) {
 // leaves nothing behind: the database stays at the version it was at, and the next start
 // runs the migration again
 func (vy *VeriYonetici) migrationCalistir(version int, migrationSQL string) error {
-	tx, err := vy.db.Begin()
+	tx, err := vy.begin()
 	if err != nil {
 		return err
 	}
@@ -429,7 +546,7 @@ func (vy *VeriYonetici) GorevBagimlilikGetir(ctx context.Context, taskID string)
 		INNER JOIN gorevler g ON g.id = b.source_id
 		WHERE b.target_id = ? AND ` + kosul
 
-	rows, err := vy.db.Query(sorgu, append([]interface{}{taskID}, kosulArgs...)...)
+	rows, err := vy.executor().Query(sorgu, append([]interface{}{taskID}, kosulArgs...)...)
 	if err != nil {
 		return nil, fmt.Errorf("the tasks task %s waits for: %w", taskID, err)
 	}
@@ -557,7 +674,7 @@ func (vy *VeriYonetici) GorevKaydet(ctx context.Context, gorev *Gorev) error {
 
 	// Use retry logic for better concurrent write handling
 	err := retryOnBusy(ctx, func() error {
-		_, err := vy.db.Exec(sorgu,
+		_, err := vy.executor().Exec(sorgu,
 			gorev.ID,
 			gorev.Title,
 			gorev.Description,
@@ -686,7 +803,7 @@ func (vy *VeriYonetici) GorevGetirWithWorkspace(ctx context.Context, id, workspa
 		args = append(args, workspaceID)
 	}
 	oku := `SELECT ` + gorevSutunlari + ` FROM gorevler WHERE ` + kosul
-	gorev, err := gorevTara(vy.db.QueryRow(oku, args...))
+	gorev, err := gorevTara(vy.executor().QueryRow(oku, args...))
 	if errors.Is(err, sql.ErrNoRows) {
 		// No task has exactly this ID: the task may be named by the start of its ID
 		var tamID string
@@ -694,7 +811,7 @@ func (vy *VeriYonetici) GorevGetirWithWorkspace(ctx context.Context, id, workspa
 			return nil, err
 		}
 		args[0] = tamID
-		gorev, err = gorevTara(vy.db.QueryRow(oku, args...))
+		gorev, err = gorevTara(vy.executor().QueryRow(oku, args...))
 	}
 	if err != nil {
 		return nil, fmt.Errorf("task %s: %w", id, err)
@@ -743,7 +860,7 @@ func (vy *VeriYonetici) GorevTamIDGetirWithWorkspace(ctx context.Context, id, wo
 		args = append(args, workspaceID)
 	}
 	var tamID string
-	err := vy.db.QueryRow(`SELECT id FROM gorevler WHERE `+kosul, args...).Scan(&tamID)
+	err := vy.executor().QueryRow(`SELECT id FROM gorevler WHERE `+kosul, args...).Scan(&tamID)
 	if err == nil {
 		return tamID, nil
 	}
@@ -787,7 +904,7 @@ func (vy *VeriYonetici) onekEslesenleri(onek, workspaceID string) ([]string, err
 		sorgu += " AND workspace_id = ?"
 		args = append(args, workspaceID)
 	}
-	rows, err := vy.db.Query(sorgu+` ORDER BY id`, args...)
+	rows, err := vy.executor().Query(sorgu+` ORDER BY id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("the tasks whose ID starts with %s: %w", onek, err)
 	}
@@ -862,7 +979,7 @@ func (vy *VeriYonetici) GorevleriGetirWithWorkspace(ctx context.Context, status,
 		sorgu += " ORDER BY created_at DESC"
 	}
 
-	rows, err := vy.db.Query(sorgu, args...)
+	rows, err := vy.executor().Query(sorgu, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -922,7 +1039,7 @@ func (vy *VeriYonetici) gorevEtiketleriniGetir(gorevID string) ([]*Etiket, error
 	sorgu := `SELECT e.id, e.name FROM etiketler e
 	          JOIN gorev_etiketleri ge ON e.id = ge.tag_id
 	          WHERE ge.task_id = ?`
-	rows, err := vy.db.Query(sorgu, gorevID)
+	rows, err := vy.executor().Query(sorgu, gorevID)
 	if err != nil {
 		// Muhtemelen tablo yok, boş dön
 		return []*Etiket{}, nil
@@ -974,7 +1091,7 @@ func (vy *VeriYonetici) gorevProjeAdiniYukle(ctx context.Context, gorev *Gorev) 
 
 func (vy *VeriYonetici) EtiketleriGetirVeyaOlustur(ctx context.Context, isimler []string) ([]*Etiket, error) {
 	etiketler := make([]*Etiket, 0, len(isimler))
-	tx, err := vy.db.Begin()
+	tx, err := vy.begin()
 	if err != nil {
 		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.transactionFailed", map[string]interface{}{"Error": err}))
 	}
@@ -1019,7 +1136,7 @@ func (vy *VeriYonetici) EtiketleriGetirVeyaOlustur(ctx context.Context, isimler 
 func (vy *VeriYonetici) GorevEtiketleriniAyarla(ctx context.Context, gorevID string, etiketler []*Etiket) error {
 	// Use retry logic for the entire transaction
 	return retryOnBusy(ctx, func() error {
-		tx, err := vy.db.Begin()
+		tx, err := vy.begin()
 		if err != nil {
 			return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.transactionFailed", map[string]interface{}{"Error": err}))
 		}
@@ -1066,7 +1183,7 @@ const altGorevlerSorgusu = `WITH RECURSIVE alt_gorevler AS (
 // altGorevleriTasi moves every task below a task to a project, inside the given
 // transaction, and returns the ids of the tasks it moved: those that were in another
 // project (a project that is not set counts as another one).
-func altGorevleriTasi(tx *sql.Tx, gorevID string, projeID interface{}, simdi time.Time) ([]string, error) {
+func altGorevleriTasi(tx dbExecutor, gorevID string, projeID interface{}, simdi time.Time) ([]string, error) {
 	rows, err := tx.Query(altGorevlerSorgusu+
 		` UPDATE gorevler SET project_id = ?, updated_at = ?
 		  WHERE id IN (SELECT id FROM alt_gorevler) AND project_id IS NOT ?
@@ -1131,7 +1248,7 @@ func (vy *VeriYonetici) GorevGuncelle(ctx context.Context, taskID string, params
 	var tasinan []string
 
 	err := retryOnBusy(ctx, func() error {
-		tx, err := vy.db.Begin()
+		tx, err := vy.begin()
 		if err != nil {
 			return err
 		}
@@ -1172,7 +1289,7 @@ func (vy *VeriYonetici) ProjeKaydet(ctx context.Context, proje *Proje) error {
 		workspaceID = "default"
 	}
 
-	_, err := vy.db.Exec(sorgu,
+	_, err := vy.executor().Exec(sorgu,
 		proje.ID,
 		proje.Name,
 		proje.Definition,
@@ -1190,7 +1307,7 @@ func (vy *VeriYonetici) ProjeKaydet(ctx context.Context, proje *Proje) error {
 func (vy *VeriYonetici) ProjeGuncelle(ctx context.Context, proje *Proje) error {
 	sorgu := `UPDATE projeler SET name = ?, definition = ?, updated_at = ? WHERE id = ?`
 
-	_, err := vy.db.Exec(sorgu, proje.Name, proje.Definition, proje.UpdatedAt, proje.ID)
+	_, err := vy.executor().Exec(sorgu, proje.Name, proje.Definition, proje.UpdatedAt, proje.ID)
 	if err != nil {
 		return errors.New(i18n.TUpdateFailed(i18n.FromContext(ctx), "project", err))
 	}
@@ -1203,7 +1320,7 @@ func (vy *VeriYonetici) ProjeGetir(ctx context.Context, id string) (*Proje, erro
 	          FROM projeler WHERE id = ?`
 
 	proje := &Proje{}
-	err := vy.db.QueryRow(sorgu, id).Scan(
+	err := vy.executor().QueryRow(sorgu, id).Scan(
 		&proje.ID,
 		&proje.Name,
 		&proje.Definition,
@@ -1227,7 +1344,7 @@ func (vy *VeriYonetici) ProjeleriGetir(ctx context.Context) ([]*Proje, error) {
 	          GROUP BY p.id, p.name, p.definition, p.workspace_id, p.created_at, p.updated_at
 	          ORDER BY p.created_at DESC`
 
-	rows, err := vy.db.Query(sorgu)
+	rows, err := vy.executor().Query(sorgu)
 	if err != nil {
 		return nil, err
 	}
@@ -1259,7 +1376,7 @@ func (vy *VeriYonetici) ProjeleriGetir(ctx context.Context) ([]*Proje, error) {
 
 func (vy *VeriYonetici) GorevSil(ctx context.Context, id string) error {
 	// Start a transaction to ensure atomic deletion
-	tx, err := vy.db.Begin()
+	tx, err := vy.begin()
 	if err != nil {
 		return err
 	}
@@ -1312,11 +1429,11 @@ func (vy *VeriYonetici) ProjeGorevleriGetir(ctx context.Context, projeID string)
 	if projeID == "" {
 		sorgu = `SELECT id, title, description, status, priority, project_id, workspace_id, created_at, updated_at
 		          FROM gorevler WHERE project_id IS NULL ORDER BY created_at DESC`
-		rows, err = vy.db.Query(sorgu)
+		rows, err = vy.executor().Query(sorgu)
 	} else {
 		sorgu = `SELECT id, title, description, status, priority, project_id, workspace_id, created_at, updated_at
 		          FROM gorevler WHERE project_id = ? ORDER BY created_at DESC`
-		rows, err = vy.db.Query(sorgu, projeID)
+		rows, err = vy.executor().Query(sorgu, projeID)
 	}
 	if err != nil {
 		return nil, err
@@ -1361,7 +1478,7 @@ func (vy *VeriYonetici) ProjeGorevleriGetir(ctx context.Context, projeID string)
 
 func (vy *VeriYonetici) BaglantiEkle(ctx context.Context, baglanti *Baglanti) error {
 	sorgu := `INSERT INTO baglantilar (id, source_id, target_id, connection_type) VALUES (?, ?, ?, ?)`
-	_, err := vy.db.Exec(sorgu, baglanti.ID, baglanti.SourceID, baglanti.TargetID, baglanti.ConnectionType)
+	_, err := vy.executor().Exec(sorgu, baglanti.ID, baglanti.SourceID, baglanti.TargetID, baglanti.ConnectionType)
 	return err
 }
 
@@ -1372,7 +1489,7 @@ func (vy *VeriYonetici) BaglantiEkleYoksa(ctx context.Context, baglanti *Baglant
 		SELECT ?, ?, ?, ? WHERE NOT EXISTS (
 			SELECT 1 FROM baglantilar WHERE source_id = ? AND target_id = ? AND connection_type = ?)`
 
-	_, err := vy.db.Exec(sorgu, baglanti.ID, baglanti.SourceID, baglanti.TargetID, baglanti.ConnectionType,
+	_, err := vy.executor().Exec(sorgu, baglanti.ID, baglanti.SourceID, baglanti.TargetID, baglanti.ConnectionType,
 		baglanti.SourceID, baglanti.TargetID, baglanti.ConnectionType)
 	if err != nil {
 		return errors.New(i18n.TAddFailed(i18n.FromContext(ctx), "dependency", err))
@@ -1384,7 +1501,7 @@ func (vy *VeriYonetici) BaglantiEkleYoksa(ctx context.Context, baglanti *Baglant
 // BaglantiSil removes a dependency relationship between two tasks
 func (vy *VeriYonetici) BaglantiSil(ctx context.Context, kaynakID, hedefID string) error {
 	sorgu := `DELETE FROM baglantilar WHERE source_id = ? AND target_id = ?`
-	result, err := vy.db.Exec(sorgu, kaynakID, hedefID)
+	result, err := vy.executor().Exec(sorgu, kaynakID, hedefID)
 	if err != nil {
 		return err
 	}
@@ -1418,7 +1535,7 @@ func (vy *VeriYonetici) BaglantilariGorevlerleGetir(ctx context.Context, gorevID
 		LEFT JOIN gorevler hedef ON hedef.id = b.target_id
 		WHERE b.source_id = ? OR b.target_id = ?`
 
-	rows, err := vy.db.Query(sorgu, gorevID, gorevID)
+	rows, err := vy.executor().Query(sorgu, gorevID, gorevID)
 	if err != nil {
 		return nil, fmt.Errorf("the links of task %s: %w", gorevID, err)
 	}
@@ -1448,7 +1565,7 @@ func (vy *VeriYonetici) EngelleyenBaglantilar(ctx context.Context) ([]*Baglanti,
 
 // baglantilarSorgusu runs a query of the columns of a link and reads its rows
 func (vy *VeriYonetici) baglantilarSorgusu(sorgu string, args ...interface{}) ([]*Baglanti, error) {
-	rows, err := vy.db.Query(sorgu, args...)
+	rows, err := vy.executor().Query(sorgu, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -1470,7 +1587,7 @@ func (vy *VeriYonetici) AltGorevleriGetir(ctx context.Context, parentID string) 
 	sorgu := `SELECT ` + gorevSutunlari + `
 	          FROM gorevler WHERE parent_id = ? ORDER BY created_at`
 
-	rows, err := vy.db.Query(sorgu, parentID)
+	rows, err := vy.executor().Query(sorgu, parentID)
 	if err != nil {
 		return nil, err
 	}
@@ -1516,7 +1633,7 @@ func (vy *VeriYonetici) UstGorevleriGetir(ctx context.Context, gorevID string) (
 		)
 		SELECT * FROM ust_gorevler`
 
-	rows, err := vy.db.Query(sorgu, gorevID)
+	rows, err := vy.executor().Query(sorgu, gorevID)
 	if err != nil {
 		return nil, err
 	}
@@ -1594,7 +1711,7 @@ func (vy *VeriYonetici) GorevHiyerarsiGetir(ctx context.Context, gorevID string)
 		FROM alt_gorevler`
 
 	var toplam, tamamlanan, devamEden, beklemede int
-	err = vy.db.QueryRow(sorgu, gorevID).Scan(&toplam, &tamamlanan, &devamEden, &beklemede)
+	err = vy.executor().QueryRow(sorgu, gorevID).Scan(&toplam, &tamamlanan, &devamEden, &beklemede)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
@@ -1636,10 +1753,10 @@ func (vy *VeriYonetici) ParentIDGuncelle(ctx context.Context, gorevID, yeniParen
 
 	if yeniParentID == "" {
 		sorgu = `UPDATE gorevler SET parent_id = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
-		_, err = vy.db.Exec(sorgu, gorevID)
+		_, err = vy.executor().Exec(sorgu, gorevID)
 	} else {
 		sorgu = `UPDATE gorevler SET parent_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
-		_, err = vy.db.Exec(sorgu, yeniParentID, gorevID)
+		_, err = vy.executor().Exec(sorgu, yeniParentID, gorevID)
 	}
 
 	return err
@@ -1668,7 +1785,7 @@ func (vy *VeriYonetici) DaireBagimliligiKontrolEt(ctx context.Context, gorevID, 
 		SELECT COUNT(*) FROM ust_gorevler WHERE id = ?`
 
 	var count int
-	err := vy.db.QueryRow(sorgu, hedefParentID, gorevID).Scan(&count)
+	err := vy.executor().QueryRow(sorgu, hedefParentID, gorevID).Scan(&count)
 	if err != nil {
 		return false, err
 	}
@@ -1692,7 +1809,7 @@ func (vy *VeriYonetici) BulkBagimlilikSayilariGetir(gorevIDs []string) (map[stri
 		GROUP BY target_id
 	`, isaretler, engelKosulu)
 
-	rows, err := vy.db.Query(sorgu, args...)
+	rows, err := vy.executor().Query(sorgu, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -1730,7 +1847,7 @@ func (vy *VeriYonetici) BulkTamamlanmamiaBagimlilikSayilariGetir(gorevIDs []stri
 		GROUP BY b.target_id
 	`, isaretler, engelKosulu)
 
-	rows, err := vy.db.Query(sorgu, args...)
+	rows, err := vy.executor().Query(sorgu, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -1768,7 +1885,7 @@ func (vy *VeriYonetici) BulkBuGoreveBagimliSayilariGetir(gorevIDs []string) (map
 		GROUP BY b.source_id
 	`, isaretler, engelKosulu)
 
-	rows, err := vy.db.Query(sorgu, args...)
+	rows, err := vy.executor().Query(sorgu, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -1799,7 +1916,7 @@ func (vy *VeriYonetici) AIContextGetir(ctx context.Context) (*AIContext, error) 
 	var lastUpdated time.Time
 
 	sorgu := `SELECT active_task_id, recent_tasks, session_data, last_updated FROM ai_context WHERE id = 1`
-	err := vy.db.QueryRow(sorgu).Scan(&activeTaskID, &recentTasksJSON, &sessionDataJSON, &lastUpdated)
+	err := vy.executor().QueryRow(sorgu).Scan(&activeTaskID, &recentTasksJSON, &sessionDataJSON, &lastUpdated)
 
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -1863,7 +1980,7 @@ func (vy *VeriYonetici) AIContextKaydet(ctx context.Context, context *AIContext)
 		INSERT OR REPLACE INTO ai_context (id, active_task_id, recent_tasks, session_data, last_updated)
 		VALUES (1, ?, ?, ?, ?)`
 
-	_, err = vy.db.Exec(sorgu, activeTaskID, string(recentTasksJSON), string(sessionDataJSON), time.Now())
+	_, err = vy.executor().Exec(sorgu, activeTaskID, string(recentTasksJSON), string(sessionDataJSON), time.Now())
 	if err != nil {
 		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.contextSaveFailed", map[string]interface{}{"Error": err}))
 	}
@@ -1876,7 +1993,7 @@ const aiInteraksiyonEklemeSorgusu = "INSERT INTO ai_interactions (task_id, actio
 
 // AIInteractionKaydet records an AI interaction
 func (vy *VeriYonetici) AIInteractionKaydet(ctx context.Context, interaction *AIInteraction) error {
-	_, err := vy.db.Exec(aiInteraksiyonEklemeSorgusu, interaction.GorevID, interaction.ActionType, interaction.Context, time.Now())
+	_, err := vy.executor().Exec(aiInteraksiyonEklemeSorgusu, interaction.GorevID, interaction.ActionType, interaction.Context, time.Now())
 	if err != nil {
 		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.interactionSaveFailed", map[string]interface{}{"Error": err}))
 	}
@@ -1911,7 +2028,7 @@ func (vy *VeriYonetici) AIInteractionlariGetir(ctx context.Context, limit int) (
 		limit = 10
 	}
 
-	rows, err := vy.db.Query(aiInteraksiyonSorgusu+" ORDER BY timestamp DESC LIMIT ?", limit)
+	rows, err := vy.executor().Query(aiInteraksiyonSorgusu+" ORDER BY timestamp DESC LIMIT ?", limit)
 	if err != nil {
 		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.interactionQueryFailed", map[string]interface{}{"Error": err}))
 	}
@@ -1925,7 +2042,7 @@ func (vy *VeriYonetici) AITodayInteractionlariGetir(ctx context.Context) ([]*AII
 	today := time.Now().Truncate(24 * time.Hour)
 	tomorrow := today.Add(24 * time.Hour)
 
-	rows, err := vy.db.Query(aiInteraksiyonSorgusu+" WHERE timestamp >= ? AND timestamp < ? ORDER BY timestamp DESC", today, tomorrow)
+	rows, err := vy.executor().Query(aiInteraksiyonSorgusu+" WHERE timestamp >= ? AND timestamp < ? ORDER BY timestamp DESC", today, tomorrow)
 	if err != nil {
 		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.todayInteractionQueryFailed", map[string]interface{}{"Error": err}))
 	}
@@ -1941,7 +2058,7 @@ func (vy *VeriYonetici) GorevAIInteraksiyonlariGetir(ctx context.Context, gorevI
 	}
 
 	isaretler, args := degerListesi(gorevIDleri)
-	rows, err := vy.db.Query(aiInteraksiyonSorgusu+fmt.Sprintf(" WHERE task_id IN (%s) ORDER BY timestamp", isaretler), args...)
+	rows, err := vy.executor().Query(aiInteraksiyonSorgusu+fmt.Sprintf(" WHERE task_id IN (%s) ORDER BY timestamp", isaretler), args...)
 	if err != nil {
 		return nil, errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.interactionQueryFailed", map[string]interface{}{"Error": err}))
 	}
@@ -1958,7 +2075,7 @@ func (vy *VeriYonetici) AIInteraksiyonlariEkle(ctx context.Context, interactions
 		return nil
 	}
 
-	tx, err := vy.db.Begin()
+	tx, err := vy.begin()
 	if err != nil {
 		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.transactionFailed", map[string]interface{}{"Error": err}))
 	}
@@ -2013,7 +2130,7 @@ func engelleyenBaglantiKosulu() (string, []interface{}) {
 func (vy *VeriYonetici) AILastInteractionGuncelle(ctx context.Context, taskID string, timestamp time.Time) error {
 	sorgu := `UPDATE gorevler SET last_ai_interaction = ? WHERE id = ?`
 
-	_, err := vy.db.Exec(sorgu, timestamp, taskID)
+	_, err := vy.executor().Exec(sorgu, timestamp, taskID)
 	if err != nil {
 		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.lastInteractionUpdateFailed", map[string]interface{}{"TaskID": taskID, "Error": err}))
 	}
@@ -2047,7 +2164,7 @@ func (vy *VeriYonetici) GorevDosyaYoluEkle(ctx context.Context, taskID string, p
 		VALUES (?, ?)
 		ON CONFLICT(task_id, file_path) DO UPDATE SET updated_at = CURRENT_TIMESTAMP
 	`
-	_, err := vy.db.Exec(query, taskID, path)
+	_, err := vy.executor().Exec(query, taskID, path)
 	if err != nil {
 		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.filePathAddFailed", map[string]interface{}{"Error": err}))
 	}
@@ -2061,7 +2178,7 @@ func (vy *VeriYonetici) GorevDosyaYoluSil(ctx context.Context, taskID string, pa
 		DELETE FROM task_file_paths
 		WHERE task_id = ? AND file_path = ?
 	`
-	result, err := vy.db.Exec(query, taskID, path)
+	result, err := vy.executor().Exec(query, taskID, path)
 	if err != nil {
 		return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.filePathRemoveFailed", map[string]interface{}{"Error": err}))
 	}
@@ -2084,7 +2201,7 @@ func (vy *VeriYonetici) GorevDosyaYollariGetir(taskID string) ([]string, error) 
 		ORDER BY created_at ASC
 	`
 
-	rows, err := vy.db.Query(query, taskID)
+	rows, err := vy.executor().Query(query, taskID)
 	if err != nil {
 		return nil, errors.New(i18n.T("error.filePathQueryFailed", map[string]interface{}{"Error": err}))
 	}
@@ -2116,7 +2233,7 @@ func (vy *VeriYonetici) DosyaYoluGorevleriGetir(path string) ([]string, error) {
 		ORDER BY created_at ASC
 	`
 
-	rows, err := vy.db.Query(query, path)
+	rows, err := vy.executor().Query(query, path)
 	if err != nil {
 		return nil, errors.New(i18n.T("error.tasksQueryFailed", map[string]interface{}{"Error": err}))
 	}
@@ -2144,7 +2261,7 @@ func (vy *VeriYonetici) DosyaYoluGorevleriGetir(path string) ([]string, error) {
 func (vy *VeriYonetici) repairMigrationStateIfNeeded() error {
 	var recorded int
 	// The records cannot be read: the migrations run as they would anyway
-	if err := vy.db.QueryRow("SELECT COUNT(*) FROM schema_migrations").Scan(&recorded); err != nil {
+	if err := vy.executor().QueryRow("SELECT COUNT(*) FROM schema_migrations").Scan(&recorded); err != nil {
 		log.Printf("DEBUG: Could not check migration count: %v", err)
 		return nil
 	}
@@ -2194,7 +2311,7 @@ func (vy *VeriYonetici) repairMigrationState() error {
 		if !vy.izGrubuVar(migration.izler) {
 			continue
 		}
-		if _, err := vy.db.Exec("INSERT OR IGNORE INTO schema_migrations (version) VALUES (?)", migration.version); err != nil {
+		if _, err := vy.executor().Exec("INSERT OR IGNORE INTO schema_migrations (version) VALUES (?)", migration.version); err != nil {
 			log.Printf("WARNING: Failed to record migration %d during repair: %v", migration.version, err)
 		} else {
 			log.Printf("DEBUG: Marked migration %d as applied during repair", migration.version)
@@ -2277,7 +2394,7 @@ func (config *AIProviderYap) OpenedAPIKey() (string, error) {
 func (vy *VeriYonetici) AISAProviderKaydet(ctx context.Context, projectID, provider, apiKey, model string, temperature float64, maxTokens int) error {
 	// Check if ai_providers table exists
 	var tableExists int
-	err := vy.db.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='ai_providers'").Scan(&tableExists)
+	err := vy.executor().QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='ai_providers'").Scan(&tableExists)
 	if err != nil || tableExists == 0 {
 		return fmt.Errorf("ai_providers table does not exist - migration 000014 may not have been applied")
 	}
@@ -2303,7 +2420,7 @@ func (vy *VeriYonetici) AISAProviderKaydet(ctx context.Context, projectID, provi
 			max_tokens = excluded.max_tokens,
 			updated_at = excluded.updated_at
 	`
-	_, err = vy.db.Exec(query, uuid.New().String(), projectID, provider, sealed, model, temperature, maxTokens, now, now)
+	_, err = vy.executor().Exec(query, uuid.New().String(), projectID, provider, sealed, model, temperature, maxTokens, now, now)
 	if err != nil {
 		return fmt.Errorf("failed to save AI provider config: %w", err)
 	}
@@ -2335,7 +2452,7 @@ func (vy *VeriYonetici) AISAProviderGetir(ctx context.Context, projectID string)
 		WHERE project_id = ?
 		LIMIT 1
 	`
-	err := vy.db.QueryRowContext(ctx, query, projectID).Scan(
+	err := vy.executor().QueryRowContext(ctx, query, projectID).Scan(
 		&config.ID,
 		&config.ProjectID,
 		&config.Provider,
@@ -2368,7 +2485,7 @@ func (vy *VeriYonetici) AISAProviderGetir(ctx context.Context, projectID string)
 // server goes on
 func (vy *VeriYonetici) sealClearAPIKeys(ctx context.Context) {
 	const query = "SELECT id, project_id, api_key_encrypted FROM ai_providers"
-	records, err := vy.db.QueryContext(ctx, query)
+	records, err := vy.executor().QueryContext(ctx, query)
 	if err != nil {
 		log.Printf("The keys of the AI providers could not be read to seal the ones held in clear: %v", err)
 		return
@@ -2407,7 +2524,7 @@ func (vy *VeriYonetici) sealClearAPIKey(ctx context.Context, config *AIProviderY
 	sealed, err := sealAPIKey(config.APIKey)
 	if err == nil {
 		const query = "UPDATE ai_providers SET api_key_encrypted = ? WHERE id = ?"
-		if _, err = vy.db.ExecContext(ctx, query, sealed, config.ID); err == nil {
+		if _, err = vy.executor().ExecContext(ctx, query, sealed, config.ID); err == nil {
 			config.APIKey = sealed
 			return
 		}

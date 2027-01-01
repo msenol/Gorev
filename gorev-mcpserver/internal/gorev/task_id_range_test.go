@@ -2,6 +2,7 @@ package gorev
 
 import (
 	"database/sql"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -61,7 +62,7 @@ func TestTheStartOfAnIDIsLookedForInTheIndexOfTheIDs(t *testing.T) {
 
 	// The read answers the IDs in the order of the IDs, and none when no ID starts
 	// with the text
-	vy := &VeriYonetici{db: db}
+	vy := &VeriYonetici{db: db, keysInClear: &sync.Map{}}
 	for _, id := range []string{"aaaabbbb-2", "aaaabbbb-1", "ccccdddd"} {
 		_, err := db.Exec(`INSERT INTO gorevler (id) VALUES (?)`, id)
 		require.NoError(t, err)

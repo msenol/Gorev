@@ -78,7 +78,7 @@ func (vy *VeriYonetici) TemplateOlustur(ctx context.Context, template *GorevTemp
 		(id, name, definition, alias, default_title, description_template, fields, sample_values, category, active, language_code, base_template_id, workspace_id)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
-	_, err = vy.db.Exec(sorgu, template.ID, template.Name, template.Definition, template.Alias,
+	_, err = vy.executor().Exec(sorgu, template.ID, template.Name, template.Definition, template.Alias,
 		template.DefaultTitle, template.DescriptionTemplate,
 		alanlar, ornekDegerler, template.Category, template.Active,
 		template.LanguageCode, template.BaseTemplateID, template.WorkspaceID)
@@ -102,7 +102,7 @@ func (vy *VeriYonetici) TemplateGuncelle(ctx context.Context, template *GorevTem
 			fields = ?, sample_values = ?, category = ?, active = ?, language_code = ?, base_template_id = ?
 		WHERE id = ?`
 
-	_, err = vy.db.Exec(sorgu, template.Name, template.Definition, template.Alias,
+	_, err = vy.executor().Exec(sorgu, template.Name, template.Definition, template.Alias,
 		template.DefaultTitle, template.DescriptionTemplate,
 		alanlar, ornekDegerler, template.Category, template.Active,
 		template.LanguageCode, template.BaseTemplateID, template.ID)
@@ -173,7 +173,7 @@ func (vy *VeriYonetici) TemplateListele(ctx context.Context, category string) ([
 		args = append(args, lang)
 	}
 
-	rows, err := vy.db.Query(sorgu, args...)
+	rows, err := vy.executor().Query(sorgu, args...)
 	if err != nil {
 		return nil, errors.New(i18n.TListFailed(i18n.FromContext(ctx), "template", err))
 	}
@@ -197,7 +197,7 @@ func (vy *VeriYonetici) TemplateListele(ctx context.Context, category string) ([
 
 // TemplateGetir belirli bir template'i getirir
 func (vy *VeriYonetici) TemplateGetir(ctx context.Context, templateID string) (*GorevTemplate, error) {
-	template, err := templateOku(ctx, vy.db.QueryRow(templateSorgusu+" WHERE id = ?", templateID),
+	template, err := templateOku(ctx, vy.executor().QueryRow(templateSorgusu+" WHERE id = ?", templateID),
 		&NotFoundError{Message: i18n.TWithLang(i18n.FromContext(ctx), "error.templateNotFoundId", map[string]interface{}{"Id": templateID})})
 	if err != nil {
 		return nil, err
@@ -210,7 +210,7 @@ func (vy *VeriYonetici) TemplateGetir(ctx context.Context, templateID string) (*
 // active or not: the database allows one such template. A template without a
 // language is Turkish.
 func (vy *VeriYonetici) TemplateAliasVeDilIleGetir(ctx context.Context, alias, languageCode string) (*GorevTemplate, error) {
-	template, err := templateOku(ctx, vy.db.QueryRow(templateSorgusu+" WHERE alias = ? AND language_code = ?", alias, sablonDili(languageCode)),
+	template, err := templateOku(ctx, vy.executor().QueryRow(templateSorgusu+" WHERE alias = ? AND language_code = ?", alias, sablonDili(languageCode)),
 		&NotFoundError{Message: i18n.TWithLang(i18n.FromContext(ctx), "error.templateNotFoundAlias", map[string]interface{}{"Alias": alias})})
 	if err != nil {
 		return nil, err

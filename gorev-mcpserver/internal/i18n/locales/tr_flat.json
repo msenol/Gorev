@@ -842,6 +842,7 @@
   "import.errors": "Hatalar",
   "import.warnings": "Uyarılar",
   "import.projectsFailed": "Projeler içe aktarılamadı: {{.Error}}",
+  "import.commitFailed": "İçe aktarma kaydedilemedi: {{.Error}}",
   "import.tagsFailed": "Etiketler içe aktarılamadı: {{.Error}}",
   "import.templatesFailed": "Template'ler içe aktarılamadı: {{.Error}}",
   "import.tasksFailed": "Görevler içe aktarılamadı: {{.Error}}",

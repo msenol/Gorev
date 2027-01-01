@@ -165,6 +165,10 @@ func (m *MockVeriYoneticiAI) SemaSurumu(ctx context.Context) (string, error) {
 	return args.String(0), args.Error(1)
 }
 
+func (m *MockVeriYoneticiAI) TransaksiyonBaslat(ctx context.Context) (VeriYoneticiInterface, func() error, func() error, error) {
+	return m, func() error { return nil }, func() error { return nil }, nil
+}
+
 func (m *MockVeriYoneticiAI) AktifProjeKaldir(ctx context.Context) error {
 	args := m.Called()
 	return args.Error(0)

@@ -842,6 +842,7 @@
   "import.errors": "Errors",
   "import.warnings": "Warnings",
   "import.projectsFailed": "The projects could not be imported: {{.Error}}",
+  "import.commitFailed": "The import could not be committed: {{.Error}}",
   "import.tagsFailed": "The tags could not be imported: {{.Error}}",
   "import.templatesFailed": "The templates could not be imported: {{.Error}}",
   "import.tasksFailed": "The tasks could not be imported: {{.Error}}",

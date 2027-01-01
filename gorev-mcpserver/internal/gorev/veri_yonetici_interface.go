@@ -37,6 +37,11 @@ type VeriYoneticiInterface interface {
 	// SemaSurumu answers the version of the schema of the database: the
 	// highest migration applied to it, as its text
 	SemaSurumu(ctx context.Context) (string, error)
+	// TransaksiyonBaslat begins a transaction and answers a copy of this
+	// manager which reads and writes in it, with the functions which commit
+	// and roll it back: an import runs on the copy, so a step which fails
+	// leaves nothing behind
+	TransaksiyonBaslat(ctx context.Context) (VeriYoneticiInterface, func() error, func() error, error)
 	BaglantiEkle(ctx context.Context, baglanti *Baglanti) error
 	BaglantiEkleYoksa(ctx context.Context, baglanti *Baglanti) error
 	BaglantiSil(ctx context.Context, kaynakID, hedefID string) error
