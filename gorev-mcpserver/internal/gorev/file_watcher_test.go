@@ -707,6 +707,11 @@ func (s *gorevGetirSayaci) GorevGetir(ctx context.Context, id string) (*Gorev, e
 	return s.MockVeriYonetici.GorevGetir(ctx, id)
 }
 
+func (s *gorevGetirSayaci) GorevGetirWithWorkspace(ctx context.Context, id, workspaceID string) (*Gorev, error) {
+	s.gorevGetirCagri.Add(1)
+	return s.MockVeriYonetici.GorevGetirWithWorkspace(ctx, id, workspaceID)
+}
+
 // TestFileWatcher_StopDiscardsPendingEvents verifies that an event still waiting
 // for its debounce is dropped once the watcher has been stopped: a late callback
 // would keep using the task store after the watcher's owner shut it down.

@@ -465,6 +465,22 @@ func (m *MockVeriYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, e
 	})}
 }
 
+// GorevGetirWithWorkspace hands the read to GorevGetir: the mock holds no shared
+// database, so a workspace names a task it holds by its ID only
+func (m *MockVeriYonetici) GorevGetirWithWorkspace(ctx context.Context, id, workspaceID string) (*Gorev, error) {
+	return m.GorevGetir(ctx, id)
+}
+
+// GorevTamIDGetirWithWorkspace hands the read to GorevTamIDGetir
+func (m *MockVeriYonetici) GorevTamIDGetirWithWorkspace(ctx context.Context, id, workspaceID string) (string, error) {
+	return m.GorevTamIDGetir(ctx, id)
+}
+
+// GorevleriGetirWithWorkspace hands the read to GorevleriGetir
+func (m *MockVeriYonetici) GorevleriGetirWithWorkspace(ctx context.Context, durum, sirala, filtre, workspaceID string) ([]*Gorev, error) {
+	return m.GorevleriGetir(ctx, durum, sirala, filtre)
+}
+
 // GorevTamIDGetir answers the full ID of the task that id names, as
 // VeriYonetici.GorevTamIDGetir does
 func (m *MockVeriYonetici) GorevTamIDGetir(ctx context.Context, id string) (string, error) {

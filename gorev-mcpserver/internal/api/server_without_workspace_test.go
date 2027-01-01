@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"io"
 	"net/http/httptest"
 	"slices"
 	"strings"
@@ -57,6 +58,29 @@ func ask(t *testing.T, server *APIServer, method, path, workspace string) (int, 
 	}
 	text, _ := answer.Error.(string)
 	return resp.StatusCode, text
+}
+
+// askRaw sends a request with an optional body to the server, naming workspace or
+// none, and gives the status and the raw text of the answer
+func askRaw(t *testing.T, server *APIServer, method, path, workspace, body string) (int, string) {
+	t.Helper()
+	var reader io.Reader
+	if body != "" {
+		reader = strings.NewReader(body)
+	}
+	req := httptest.NewRequest(method, path, reader)
+	if workspace != "" {
+		req.Header.Set("X-Workspace-Id", workspace)
+	}
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := server.app.Test(req, -1)
+	require.NoError(t, err)
+	data, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	require.NoError(t, resp.Body.Close())
+	return resp.StatusCode, string(data)
 }
 
 // TestADaemonAnswersARequestWhichNamesNoWorkspaceWithTheMistakeOfTheRequest pins

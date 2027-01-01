@@ -1787,7 +1787,7 @@ func (h *Handlers) GorevUstDegistir(params map[string]interface{}) (*mcp.CallToo
 
 	// The task is named as every tool names one, by a full or a short ID, and the record
 	// of the move holds its full ID
-	tamID, err := h.isYonetici.VeriYonetici().GorevTamIDGetir(ctx, taskID)
+	tamID, err := h.isYonetici.GorevTamIDGetir(ctx, taskID)
 	if err != nil {
 		return islemHatasi(lang, "fetch", "task", err), nil
 	}
@@ -2244,7 +2244,7 @@ func fileWatchUnavailable(lang string) *mcp.CallToolResult {
 
 // gorevAdiYazar answers the task with its title when the workspace has it, else with its ID only
 func (h *Handlers) gorevAdiYazar(ctx context.Context, lang, taskID string) string {
-	if task, err := h.isYonetici.VeriYonetici().GorevGetir(ctx, taskID); err == nil {
+	if task, err := h.isYonetici.GorevGetir(ctx, taskID); err == nil {
 		return i18n.TWithLang(lang, "messages.fileWatchTaskEntry", map[string]interface{}{"Title": task.Title, "Id": taskID})
 	}
 	return i18n.TWithLang(lang, "messages.taskId", map[string]interface{}{"Id": taskID})
@@ -3741,7 +3741,7 @@ func (h *Handlers) GorevAIAnalyze(params map[string]interface{}) (*mcp.CallToolR
 	}
 
 	// Get project details
-	proje, err := h.isYonetici.VeriYonetici().ProjeGetir(ctx, projectID)
+	proje, err := h.isYonetici.ProjeGetir(ctx, projectID)
 	if err != nil {
 		return aiFailure(lang, "error.projectNotFound", err), nil
 	}

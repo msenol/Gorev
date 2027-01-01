@@ -22,6 +22,11 @@ func (c *countingReads) GorevGetir(ctx context.Context, id string) (*Gorev, erro
 	return c.VeriYoneticiInterface.GorevGetir(ctx, id)
 }
 
+func (c *countingReads) GorevGetirWithWorkspace(ctx context.Context, id, workspaceID string) (*Gorev, error) {
+	c.reads[id]++
+	return c.VeriYoneticiInterface.GorevGetirWithWorkspace(ctx, id, workspaceID)
+}
+
 // storedTask stores a task which waits, under its parent when it has one
 func storedTask(t *testing.T, vy VeriYoneticiInterface, parentID string) *Gorev {
 	t.Helper()

@@ -73,14 +73,15 @@ func (vy *VeriYonetici) TemplateOlustur(ctx context.Context, template *GorevTemp
 		return err
 	}
 
+	template.WorkspaceID = storedWorkspaceID(template.WorkspaceID)
 	sorgu := `INSERT INTO gorev_templateleri
-		(id, name, definition, alias, default_title, description_template, fields, sample_values, category, active, language_code, base_template_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		(id, name, definition, alias, default_title, description_template, fields, sample_values, category, active, language_code, base_template_id, workspace_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
 	_, err = vy.db.Exec(sorgu, template.ID, template.Name, template.Definition, template.Alias,
 		template.DefaultTitle, template.DescriptionTemplate,
 		alanlar, ornekDegerler, template.Category, template.Active,
-		template.LanguageCode, template.BaseTemplateID)
+		template.LanguageCode, template.BaseTemplateID, template.WorkspaceID)
 
 	if err != nil {
 		return errors.New(i18n.TCreateFailed(i18n.FromContext(ctx), "template", err))
@@ -115,7 +116,7 @@ func (vy *VeriYonetici) TemplateGuncelle(ctx context.Context, template *GorevTem
 
 // templateSorgusu lists every column of a template
 const templateSorgusu = `SELECT id, name, definition, alias, default_title, description_template,
-	fields, sample_values, category, active, language_code, base_template_id
+	fields, sample_values, category, active, language_code, base_template_id, workspace_id
 	FROM gorev_templateleri`
 
 // rowScanner is what a single row and the rows of a query have in common
@@ -133,7 +134,7 @@ func templateOku(ctx context.Context, row rowScanner, notFound error) (*GorevTem
 		&template.ID, &template.Name, &template.Definition, &template.Alias,
 		&template.DefaultTitle, &template.DescriptionTemplate,
 		&alanlarJSON, &ornekDegerlerJSON, &template.Category, &template.Active,
-		&template.LanguageCode, &template.BaseTemplateID)
+		&template.LanguageCode, &template.BaseTemplateID, &template.WorkspaceID)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return nil, notFound
@@ -327,6 +328,14 @@ func (vy *VeriYonetici) TemplatedenGorevOlustur(ctx context.Context, templateID 
 	template, err := vy.TemplateIDVeyaAliasIleGetir(ctx, templateID)
 	if err != nil {
 		return nil, err
+	}
+
+	// The workspace the manager injected is the one the task is made in: a template
+	// stored under another workspace is not there for it, and the built-in templates
+	// stored under the default workspace work for every workspace
+	if calismaAlani, ok := degerler["_workspace_id"]; ok && calismaAlani != "" &&
+		template.WorkspaceID != "" && template.WorkspaceID != "default" && template.WorkspaceID != calismaAlani {
+		return nil, &NotFoundError{Message: i18n.TEntityNotFoundByID(i18n.FromContext(ctx), "template", templateID)}
 	}
 
 	// The rules of the fields of a template hold here, whichever way a task is made from

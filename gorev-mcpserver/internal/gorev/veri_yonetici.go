@@ -574,7 +574,7 @@ func (vy *VeriYonetici) GorevKaydet(ctx context.Context, gorev *Gorev) error {
 }
 
 // gorevSutunlari are the columns of a task, in the order gorevTara reads them
-const gorevSutunlari = "id, title, description, status, priority, project_id, parent_id, created_at, updated_at, due_date"
+const gorevSutunlari = "id, title, description, status, priority, project_id, parent_id, workspace_id, created_at, updated_at, due_date"
 
 // onekliGorevSutunlari names the columns of a task with the table in front of each, for a
 // query that joins gorevler with another table
@@ -595,8 +595,8 @@ type satirTara interface {
 // gorevDegerleri holds the columns of a task row as a query hands them out. Every one
 // of them is nullable, since the task of a LEFT JOIN is a row of NULLs when it is gone
 type gorevDegerleri struct {
-	id, title, description, status, priority, projeID, parentID sql.NullString
-	createdAt, updatedAt, dueDate                               sql.NullTime
+	id, title, description, status, priority, projeID, parentID, workspaceID sql.NullString
+	createdAt, updatedAt, dueDate                                            sql.NullTime
 }
 
 // taramaHedefleri is where the columns of a task row are read, in the order of
@@ -604,7 +604,7 @@ type gorevDegerleri struct {
 func (d *gorevDegerleri) taramaHedefleri() []interface{} {
 	return []interface{}{
 		&d.id, &d.title, &d.description, &d.status, &d.priority,
-		&d.projeID, &d.parentID, &d.createdAt, &d.updatedAt, &d.dueDate,
+		&d.projeID, &d.parentID, &d.workspaceID, &d.createdAt, &d.updatedAt, &d.dueDate,
 	}
 }
 
@@ -631,6 +631,9 @@ func (d gorevDegerleri) gorev() *Gorev {
 	if d.parentID.Valid {
 		gorev.ParentID = d.parentID.String
 	}
+	if d.workspaceID.Valid {
+		gorev.WorkspaceID = d.workspaceID.String
+	}
 	if d.dueDate.Valid {
 		sonTarih := d.dueDate.Time
 		gorev.DueDate = &sonTarih
@@ -655,15 +658,31 @@ func gorevTara(satir satirTara) (*Gorev, error) {
 // looked for. No such task is a *NotFoundError and a start that more than one task has
 // is an *InvalidInputError
 func (vy *VeriYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, error) {
-	const oku = `SELECT ` + gorevSutunlari + ` FROM gorevler WHERE id = ?`
-	gorev, err := gorevTara(vy.db.QueryRow(oku, id))
+	return vy.GorevGetirWithWorkspace(ctx, id, "")
+}
+
+// GorevGetirWithWorkspace answers the task that id names among the tasks of the
+// workspace it is given, as GorevGetir does: an empty workspace looks among every
+// task. The start of an ID is looked for only among those tasks, so a start another
+// workspace also has is not ambiguous here and the answer of an ambiguous start
+// names the tasks of this workspace only
+func (vy *VeriYonetici) GorevGetirWithWorkspace(ctx context.Context, id, workspaceID string) (*Gorev, error) {
+	kosul := "id = ?"
+	args := []interface{}{id}
+	if workspaceID != "" {
+		kosul += " AND workspace_id = ?"
+		args = append(args, workspaceID)
+	}
+	oku := `SELECT ` + gorevSutunlari + ` FROM gorevler WHERE ` + kosul
+	gorev, err := gorevTara(vy.db.QueryRow(oku, args...))
 	if errors.Is(err, sql.ErrNoRows) {
 		// No task has exactly this ID: the task may be named by the start of its ID
 		var tamID string
-		if tamID, err = vy.GorevTamIDGetir(ctx, id); err != nil {
+		if tamID, err = vy.GorevTamIDGetirWithWorkspace(ctx, id, workspaceID); err != nil {
 			return nil, err
 		}
-		gorev, err = gorevTara(vy.db.QueryRow(oku, tamID))
+		args[0] = tamID
+		gorev, err = gorevTara(vy.db.QueryRow(oku, args...))
 	}
 	if err != nil {
 		return nil, fmt.Errorf("task %s: %w", id, err)
@@ -698,8 +717,21 @@ func (vy *VeriYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, erro
 // the task. No task is a *NotFoundError, which is sql.ErrNoRows too and names the ID as
 // the caller gave it; more than one is a *InvalidInputError, the mistake of the caller
 func (vy *VeriYonetici) GorevTamIDGetir(ctx context.Context, id string) (string, error) {
+	return vy.GorevTamIDGetirWithWorkspace(ctx, id, "")
+}
+
+// GorevTamIDGetirWithWorkspace answers the full ID of the task that id names among
+// the tasks of the workspace it is given, as GorevTamIDGetir does: an empty
+// workspace looks among every task
+func (vy *VeriYonetici) GorevTamIDGetirWithWorkspace(ctx context.Context, id, workspaceID string) (string, error) {
+	kosul := "id = ?"
+	args := []interface{}{id}
+	if workspaceID != "" {
+		kosul += " AND workspace_id = ?"
+		args = append(args, workspaceID)
+	}
 	var tamID string
-	err := vy.db.QueryRow(`SELECT id FROM gorevler WHERE id = ?`, id).Scan(&tamID)
+	err := vy.db.QueryRow(`SELECT id FROM gorevler WHERE `+kosul, args...).Scan(&tamID)
 	if err == nil {
 		return tamID, nil
 	}
@@ -710,7 +742,7 @@ func (vy *VeriYonetici) GorevTamIDGetir(ctx context.Context, id string) (string,
 		return "", gorevYok(ctx, id)
 	}
 
-	eslesenler, err := vy.onekEslesenleri(id)
+	eslesenler, err := vy.onekEslesenleri(id, workspaceID)
 	if err != nil {
 		return "", err
 	}
@@ -734,10 +766,16 @@ func gorevYok(ctx context.Context, id string) error {
 }
 
 // onekEslesenleri answers the IDs of the tasks whose ID starts with the text, in the
-// order of their IDs
-func (vy *VeriYonetici) onekEslesenleri(onek string) ([]string, error) {
+// order of their IDs, among the tasks of the workspace it is given; an empty
+// workspace looks among every task
+func (vy *VeriYonetici) onekEslesenleri(onek, workspaceID string) ([]string, error) {
 	kosul, args := onekAraligi(onek)
-	rows, err := vy.db.Query(`SELECT id FROM gorevler WHERE `+kosul+` ORDER BY id`, args...)
+	sorgu := `SELECT id FROM gorevler WHERE ` + kosul
+	if workspaceID != "" {
+		sorgu += " AND workspace_id = ?"
+		args = append(args, workspaceID)
+	}
+	rows, err := vy.db.Query(sorgu+` ORDER BY id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("the tasks whose ID starts with %s: %w", onek, err)
 	}
@@ -1149,7 +1187,7 @@ func (vy *VeriYonetici) ProjeGuncelle(ctx context.Context, proje *Proje) error {
 }
 
 func (vy *VeriYonetici) ProjeGetir(ctx context.Context, id string) (*Proje, error) {
-	sorgu := `SELECT id, name, definition, created_at, updated_at
+	sorgu := `SELECT id, name, definition, workspace_id, created_at, updated_at
 	          FROM projeler WHERE id = ?`
 
 	proje := &Proje{}
@@ -1157,6 +1195,7 @@ func (vy *VeriYonetici) ProjeGetir(ctx context.Context, id string) (*Proje, erro
 		&proje.ID,
 		&proje.Name,
 		&proje.Definition,
+		&proje.WorkspaceID,
 		&proje.CreatedAt,
 		&proje.UpdatedAt,
 	)
@@ -1169,11 +1208,11 @@ func (vy *VeriYonetici) ProjeGetir(ctx context.Context, id string) (*Proje, erro
 }
 
 func (vy *VeriYonetici) ProjeleriGetir(ctx context.Context) ([]*Proje, error) {
-	sorgu := `SELECT p.id, p.name, p.definition, p.created_at, p.updated_at,
+	sorgu := `SELECT p.id, p.name, p.definition, p.workspace_id, p.created_at, p.updated_at,
 	          COUNT(g.id) as gorev_sayisi
 	          FROM projeler p
-	          LEFT JOIN gorevler g ON p.id = g.project_id
-	          GROUP BY p.id, p.name, p.definition, p.created_at, p.updated_at
+	          LEFT JOIN gorevler g ON p.id = g.project_id AND g.workspace_id = p.workspace_id
+	          GROUP BY p.id, p.name, p.definition, p.workspace_id, p.created_at, p.updated_at
 	          ORDER BY p.created_at DESC`
 
 	rows, err := vy.db.Query(sorgu)
@@ -1189,6 +1228,7 @@ func (vy *VeriYonetici) ProjeleriGetir(ctx context.Context) ([]*Proje, error) {
 			&proje.ID,
 			&proje.Name,
 			&proje.Definition,
+			&proje.WorkspaceID,
 			&proje.CreatedAt,
 			&proje.UpdatedAt,
 			&proje.TaskCount,
@@ -1258,11 +1298,11 @@ func (vy *VeriYonetici) ProjeGorevleriGetir(ctx context.Context, projeID string)
 
 	// Handle empty projeID as NULL search
 	if projeID == "" {
-		sorgu = `SELECT id, title, description, status, priority, project_id, created_at, updated_at
+		sorgu = `SELECT id, title, description, status, priority, project_id, workspace_id, created_at, updated_at
 		          FROM gorevler WHERE project_id IS NULL ORDER BY created_at DESC`
 		rows, err = vy.db.Query(sorgu)
 	} else {
-		sorgu = `SELECT id, title, description, status, priority, project_id, created_at, updated_at
+		sorgu = `SELECT id, title, description, status, priority, project_id, workspace_id, created_at, updated_at
 		          FROM gorevler WHERE project_id = ? ORDER BY created_at DESC`
 		rows, err = vy.db.Query(sorgu, projeID)
 	}
@@ -1274,7 +1314,7 @@ func (vy *VeriYonetici) ProjeGorevleriGetir(ctx context.Context, projeID string)
 	var gorevler []*Gorev
 	for rows.Next() {
 		gorev := &Gorev{}
-		var pID sql.NullString
+		var pID, wsID sql.NullString
 
 		err := rows.Scan(
 			&gorev.ID,
@@ -1283,6 +1323,7 @@ func (vy *VeriYonetici) ProjeGorevleriGetir(ctx context.Context, projeID string)
 			&gorev.Status,
 			&gorev.Priority,
 			&pID,
+			&wsID,
 			&gorev.CreatedAt,
 			&gorev.UpdatedAt,
 		)
@@ -1292,6 +1333,9 @@ func (vy *VeriYonetici) ProjeGorevleriGetir(ctx context.Context, projeID string)
 
 		if pID.Valid {
 			gorev.ProjeID = pID.String
+		}
+		if wsID.Valid {
+			gorev.WorkspaceID = wsID.String
 		}
 
 		gorevler = append(gorevler, gorev)
@@ -1411,7 +1455,7 @@ func (vy *VeriYonetici) baglantilarSorgusu(sorgu string, args ...interface{}) ([
 
 // AltGorevleriGetir belirtilen görevin doğrudan alt görevlerini getirir
 func (vy *VeriYonetici) AltGorevleriGetir(ctx context.Context, parentID string) ([]*Gorev, error) {
-	sorgu := `SELECT id, title, description, status, priority, project_id, parent_id, created_at, updated_at, due_date
+	sorgu := `SELECT ` + gorevSutunlari + `
 	          FROM gorevler WHERE parent_id = ? ORDER BY created_at`
 
 	rows, err := vy.db.Query(sorgu, parentID)
@@ -1422,32 +1466,10 @@ func (vy *VeriYonetici) AltGorevleriGetir(ctx context.Context, parentID string) 
 
 	var gorevler []*Gorev
 	for rows.Next() {
-		gorev := &Gorev{}
-		var projeID, parentID sql.NullString
-
-		err := rows.Scan(
-			&gorev.ID,
-			&gorev.Title,
-			&gorev.Description,
-			&gorev.Status,
-			&gorev.Priority,
-			&projeID,
-			&parentID,
-			&gorev.CreatedAt,
-			&gorev.UpdatedAt,
-			&gorev.DueDate,
-		)
+		gorev, err := gorevTara(rows)
 		if err != nil {
 			return nil, err
 		}
-
-		if projeID.Valid {
-			gorev.ProjeID = projeID.String
-		}
-		if parentID.Valid {
-			gorev.ParentID = parentID.String
-		}
-
 		gorevler = append(gorevler, gorev)
 	}
 	if err := rows.Err(); err != nil {

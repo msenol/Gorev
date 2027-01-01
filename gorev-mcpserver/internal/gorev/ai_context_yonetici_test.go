@@ -78,6 +78,18 @@ func (m *MockVeriYoneticiAI) GorevTamIDGetir(ctx context.Context, id string) (st
 	return args.String(0), args.Error(1)
 }
 
+func (m *MockVeriYoneticiAI) GorevGetirWithWorkspace(ctx context.Context, id, workspaceID string) (*Gorev, error) {
+	return m.GorevGetir(ctx, id)
+}
+
+func (m *MockVeriYoneticiAI) GorevTamIDGetirWithWorkspace(ctx context.Context, id, workspaceID string) (string, error) {
+	return m.GorevTamIDGetir(ctx, id)
+}
+
+func (m *MockVeriYoneticiAI) GorevleriGetirWithWorkspace(ctx context.Context, durum, sirala, filtre, workspaceID string) ([]*Gorev, error) {
+	return m.GorevleriGetir(ctx, durum, sirala, filtre)
+}
+
 func (m *MockVeriYoneticiAI) GorevGetir(ctx context.Context, id string) (*Gorev, error) {
 	args := m.Called(id)
 	if args.Get(0) == nil {

@@ -1,7 +1,7 @@
 # Multi-Workspace Support
 
 > **Version**: This documentation is valid for v0.19.0
-> **Last Updated**: December 23, 2026
+> **Last Updated**: January 1, 2027
 
 Gorev keeps its tasks in SQLite. One installation can serve several projects as **workspaces**: in local mode each
 project has its own `.gorev/gorev.db`, while in centralized mode all workspaces share one database and rows carry a
@@ -126,29 +126,19 @@ gorev daemon --mode centralized --db-path /path/to/central.db
 
 Migration `000013` adds `workspace_id` to `gorevler`, `projeler`, `baglantilar`, `etiketler`,
 `gorev_templateleri`, `ai_interactions`, `ai_context`, `aktif_proje`, `filter_profiles` and `search_history`;
-migration `000014` adds it to `ai_providers` and `ai_operations`. In v0.19.0:
+migration `000014` adds it to `ai_providers` and `ai_operations`. In the centralized mode:
 
-- Tasks and projects created through a workspace manager store its workspace ID.
-- Reads filtered by workspace ID are the task list (`gorev_listele`, `GET /api/v1/tasks`), filter profiles and
-  search history.
-- Other reads are not filtered: `proje_listele` lists every project in the shared database, `gorev_detay` finds a
-  task by ID from any workspace, and project task lists, subtasks, dependencies, templates and the active project
-  use the shared database as well.
-
-For example, `gorev serve --mode centralized` with `GOREV_WORKSPACE_ID=alpha` on `app-a`'s database (its tasks and
-project are stored under `default`) answered the task list with no tasks, but returned a task fetched by ID and the
-project from another workspace:
-
-```text
-GET /api/v1/tasks                      -> {"data":[],"success":true,"total":0}
-GET /api/v1/tasks/8cfcbb55-...         -> the task "Login page" from app-a
-GET /api/v1/projects                   -> Website returned (task_count: 2)
-```
-
-With a centralized daemon and two registered workspaces (from a pre-initialized shared database), a task created
-from the first workspace's proxy was listed by that workspace, while the second workspace's task list said
-`No tasks found in Central Project project yet.` Its `proje_listele` still showed `Central Project`, and
-`gorev_detay` returned the task created by the first workspace.
+- Tasks and projects created through a workspace manager store its workspace ID, and every read and write is
+  scoped by it: the task list and a task named by its ID, the project list and a project named by its ID, the
+  tasks of a project, subtasks and hierarchy, links, filter profiles, search history, the summary and the active
+  project. A record of another workspace is answered as one that is not there, and no task or project of another
+  workspace is changed or deleted through it.
+- Templates stand under the workspace that stored them; the built-in templates stand under `default` and are
+  listed and used by every workspace.
+- The active project is one row for the server: a workspace reads and clears it only when it is its own project,
+  and setting its own project overwrites the row.
+- Records stored under `default` (for example by a `gorev serve` of an earlier version) belong to the `default`
+  workspace: a registered workspace of the daemon does not see them in the shared database.
 
 ## One daemon for several clients
 
