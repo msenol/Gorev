@@ -330,6 +330,14 @@ func (vy *VeriYonetici) TemplatedenGorevOlustur(ctx context.Context, templateID 
 		return nil, err
 	}
 
+	// The workspace the manager injected is the one the task is made in: a template
+	// stored under another workspace is not there for it, and the built-in templates
+	// stored under the default workspace work for every workspace
+	if calismaAlani, ok := degerler["_workspace_id"]; ok && calismaAlani != "" &&
+		template.WorkspaceID != "" && template.WorkspaceID != "default" && template.WorkspaceID != calismaAlani {
+		return nil, &NotFoundError{Message: i18n.TEntityNotFoundByID(i18n.FromContext(ctx), "template", templateID)}
+	}
+
 	// The rules of the fields of a template hold here, whichever way a task is made from
 	// it, through a tool of the MCP server or through a route of the REST API
 	degerler, err = sablonunDegerleri(ctx, template, degerler)

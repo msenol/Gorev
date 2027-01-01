@@ -90,6 +90,12 @@ func (s *SayanVeriYonetici) GorevGetir(ctx context.Context, id string) (*gorev.G
 	return s.VeriYoneticiInterface.GorevGetir(ctx, id)
 }
 
+// GorevGetirWithWorkspace counts the read and hands it to the data manager
+func (s *SayanVeriYonetici) GorevGetirWithWorkspace(ctx context.Context, id, workspaceID string) (*gorev.Gorev, error) {
+	s.TaskReads++
+	return s.VeriYoneticiInterface.GorevGetirWithWorkspace(ctx, id, workspaceID)
+}
+
 // BaglantilariGorevlerleGetir counts the read and hands it to the data manager
 func (s *SayanVeriYonetici) BaglantilariGorevlerleGetir(ctx context.Context, gorevID string) ([]*gorev.BaglantiDetay, error) {
 	s.LinksWithTasksReads++

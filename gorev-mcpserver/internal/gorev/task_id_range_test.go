@@ -66,11 +66,11 @@ func TestTheStartOfAnIDIsLookedForInTheIndexOfTheIDs(t *testing.T) {
 		_, err := db.Exec(`INSERT INTO gorevler (id) VALUES (?)`, id)
 		require.NoError(t, err)
 	}
-	eslesenler, err := vy.onekEslesenleri("aaaabbbb")
+	eslesenler, err := vy.onekEslesenleri("aaaabbbb", "")
 	require.NoError(t, err)
 	assert.Equal(t, []string{"aaaabbbb-1", "aaaabbbb-2"}, eslesenler)
 
-	eslesenler, err = vy.onekEslesenleri("zzzzzzzz")
+	eslesenler, err = vy.onekEslesenleri("zzzzzzzz", "")
 	require.NoError(t, err)
 	assert.Empty(t, eslesenler)
 }

@@ -1787,7 +1787,7 @@ func (h *Handlers) GorevUstDegistir(params map[string]interface{}) (*mcp.CallToo
 
 	// The task is named as every tool names one, by a full or a short ID, and the record
 	// of the move holds its full ID
-	tamID, err := h.isYonetici.VeriYonetici().GorevTamIDGetir(ctx, taskID)
+	tamID, err := h.isYonetici.GorevTamIDGetir(ctx, taskID)
 	if err != nil {
 		return islemHatasi(lang, "fetch", "task", err), nil
 	}

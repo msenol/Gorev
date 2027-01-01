@@ -11,15 +11,32 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// kaydetWorkspaceTask stores a task under the workspace it is given, in the shared
-// database of the centralized mode
-func kaydetWorkspaceTask(t *testing.T, vy *VeriYonetici, workspaceID, baslik string) *Gorev {
+// ikiWorkspace opens the shared database of the centralized mode with the managers
+// of the workspaces alpha and beta over it
+func ikiWorkspace(t *testing.T) (*VeriYonetici, *IsYonetici, *IsYonetici) {
 	t.Helper()
+	setupTestI18n()
+	vy := openFileVeriYonetici(t)
+	return vy, YeniIsYoneticiWithWorkspaceID(vy, "alpha"), YeniIsYoneticiWithWorkspaceID(vy, "beta")
+}
+
+// kaydetWorkspaceTask stores a task under the workspace it is given, in the shared
+// database of the centralized mode; a status or priority not given is the pending
+// task of medium priority and a project not given is no project
+func kaydetWorkspaceTask(t *testing.T, vy *VeriYonetici, workspaceID, baslik, projeID, durum, oncelik string) *Gorev {
+	t.Helper()
+	if durum == "" {
+		durum = constants.TaskStatusPending
+	}
+	if oncelik == "" {
+		oncelik = constants.PriorityMedium
+	}
 	gorev := &Gorev{
 		ID:          uuid.New().String(),
 		Title:       baslik,
-		Status:      constants.TaskStatusPending,
-		Priority:    constants.PriorityMedium,
+		Status:      durum,
+		Priority:    oncelik,
+		ProjeID:     projeID,
 		WorkspaceID: workspaceID,
 		CreatedAt:   time.Now(),
 		UpdatedAt:   time.Now(),
@@ -28,24 +45,31 @@ func kaydetWorkspaceTask(t *testing.T, vy *VeriYonetici, workspaceID, baslik str
 	return gorev
 }
 
+// kaydetWorkspaceProje stores a project under the workspace it is given
+func kaydetWorkspaceProje(t *testing.T, vy *VeriYonetici, workspaceID, isim string) *Proje {
+	t.Helper()
+	proje := &Proje{
+		ID:          uuid.New().String(),
+		Name:        isim,
+		WorkspaceID: workspaceID,
+		CreatedAt:   time.Now(),
+		UpdatedAt:   time.Now(),
+	}
+	require.NoError(t, vy.ProjeKaydet(context.Background(), proje))
+	return proje
+}
+
 // TestAWorkspaceReadsATaskByIDOnlyInItsOwnWorkspace pins the isolation of the
 // centralized mode for a task named by its ID: a manager of one workspace does not
 // read a task of another workspace, by its full ID or by the start of it, and the
 // task is reported as one that is not there. A manager without a workspace (local
 // mode, one database per workspace) reads every task of its database.
 func TestAWorkspaceReadsATaskByIDOnlyInItsOwnWorkspace(t *testing.T) {
-	setupTestI18n()
-	vy := openFileVeriYonetici(t)
+	vy, alpha, beta := ikiWorkspace(t)
 	ctx := context.Background()
 
-	alpha := YeniIsYoneticiWithWorkspaceID(vy, "alpha")
-	beta := YeniIsYoneticiWithWorkspaceID(vy, "beta")
-
-	kaydet := func(workspaceID, baslik string) *Gorev {
-		return kaydetWorkspaceTask(t, vy, workspaceID, baslik)
-	}
-	alphaTask := kaydet("alpha", "a task of alpha")
-	betaTask := kaydet("beta", "a task of beta")
+	alphaTask := kaydetWorkspaceTask(t, vy, "alpha", "a task of alpha", "", "", "")
+	betaTask := kaydetWorkspaceTask(t, vy, "beta", "a task of beta", "", "", "")
 
 	okunan, err := alpha.GorevGetir(ctx, alphaTask.ID)
 	require.NoError(t, err)
@@ -71,14 +95,10 @@ func TestAWorkspaceReadsATaskByIDOnlyInItsOwnWorkspace(t *testing.T) {
 // task of another workspace, deletes none, and makes no subtask under one, no link
 // to one and no hierarchy of one. The task is reported as not there, as on a read.
 func TestAWorkspaceDoesNotWriteATaskOfAnotherWorkspace(t *testing.T) {
-	setupTestI18n()
-	vy := openFileVeriYonetici(t)
+	vy, alpha, beta := ikiWorkspace(t)
 	ctx := context.Background()
-
-	alpha := YeniIsYoneticiWithWorkspaceID(vy, "alpha")
-	beta := YeniIsYoneticiWithWorkspaceID(vy, "beta")
-	alphaTask := kaydetWorkspaceTask(t, vy, "alpha", "a task of alpha")
-	betaTask := kaydetWorkspaceTask(t, vy, "beta", "a task of beta")
+	alphaTask := kaydetWorkspaceTask(t, vy, "alpha", "a task of alpha", "", "", "")
+	betaTask := kaydetWorkspaceTask(t, vy, "beta", "a task of beta", "", "", "")
 
 	var gone *NotFoundError
 	degismedi := func() {
@@ -133,45 +153,15 @@ func TestAWorkspaceDoesNotWriteATaskOfAnotherWorkspace(t *testing.T) {
 // workspace cannot become the active project nor receive its task, and a manager
 // without a workspace (local mode) sees its whole database.
 func TestAWorkspaceSeesOnlyItsOwnProjects(t *testing.T) {
-	setupTestI18n()
-	vy := openFileVeriYonetici(t)
+	vy, alpha, beta := ikiWorkspace(t)
 	ctx := context.Background()
 
-	alpha := YeniIsYoneticiWithWorkspaceID(vy, "alpha")
-	beta := YeniIsYoneticiWithWorkspaceID(vy, "beta")
+	alphaProje := kaydetWorkspaceProje(t, vy, "alpha", "project of alpha")
+	betaProje := kaydetWorkspaceProje(t, vy, "beta", "project of beta")
 
-	kaydetProje := func(workspaceID, isim string) *Proje {
-		proje := &Proje{
-			ID:          uuid.New().String(),
-			Name:        isim,
-			WorkspaceID: workspaceID,
-			CreatedAt:   time.Now(),
-			UpdatedAt:   time.Now(),
-		}
-		require.NoError(t, vy.ProjeKaydet(ctx, proje))
-		return proje
-	}
-	alphaProje := kaydetProje("alpha", "project of alpha")
-	betaProje := kaydetProje("beta", "project of beta")
-
-	kaydetTask := func(workspaceID, baslik, projeID string) *Gorev {
-		gorev := &Gorev{
-			ID:          uuid.New().String(),
-			Title:       baslik,
-			Status:      constants.TaskStatusPending,
-			Priority:    constants.PriorityMedium,
-			ProjeID:     projeID,
-			WorkspaceID: workspaceID,
-			CreatedAt:   time.Now(),
-			UpdatedAt:   time.Now(),
-		}
-		require.NoError(t, vy.GorevKaydet(ctx, gorev))
-		return gorev
-	}
-	alphaTask := kaydetTask("alpha", "a task of alpha in its project", alphaProje.ID)
-	kaydetTask("beta", "a task of beta in the project of alpha", alphaProje.ID)
-	kaydetTask("beta", "a task of beta in its project", betaProje.ID)
-	_ = alphaTask
+	alphaTask := kaydetWorkspaceTask(t, vy, "alpha", "a task of alpha in its project", alphaProje.ID, "", "")
+	kaydetWorkspaceTask(t, vy, "beta", "a task of beta in the project of alpha", alphaProje.ID, "", "")
+	kaydetWorkspaceTask(t, vy, "beta", "a task of beta in its project", betaProje.ID, "", "")
 
 	okunan, err := alpha.ProjeGetir(ctx, alphaProje.ID)
 	require.NoError(t, err)
@@ -223,31 +213,15 @@ func TestAWorkspaceSeesOnlyItsOwnProjects(t *testing.T) {
 // its own tasks and projects only in the shared database, and that a manager
 // without a workspace (local mode) counts its whole database.
 func TestASummaryCountsOnlyItsOwnWorkspace(t *testing.T) {
-	setupTestI18n()
-	vy := openFileVeriYonetici(t)
+	vy, alpha, beta := ikiWorkspace(t)
 	ctx := context.Background()
 
-	alpha := YeniIsYoneticiWithWorkspaceID(vy, "alpha")
-	beta := YeniIsYoneticiWithWorkspaceID(vy, "beta")
+	kaydetWorkspaceProje(t, vy, "alpha", "project of alpha")
+	kaydetWorkspaceProje(t, vy, "beta", "project of beta")
 
-	projeKaydet := func(workspaceID, isim string) {
-		require.NoError(t, vy.ProjeKaydet(ctx, &Proje{
-			ID: uuid.New().String(), Name: isim, WorkspaceID: workspaceID,
-			CreatedAt: time.Now(), UpdatedAt: time.Now(),
-		}))
-	}
-	projeKaydet("alpha", "project of alpha")
-	projeKaydet("beta", "project of beta")
-
-	kaydet := func(workspaceID, baslik, durum, oncelik string) {
-		require.NoError(t, vy.GorevKaydet(ctx, &Gorev{
-			ID: uuid.New().String(), Title: baslik, Status: durum, Priority: oncelik,
-			WorkspaceID: workspaceID, CreatedAt: time.Now(), UpdatedAt: time.Now(),
-		}))
-	}
-	kaydet("alpha", "pending high of alpha", constants.TaskStatusPending, constants.PriorityHigh)
-	kaydet("alpha", "completed medium of alpha", constants.TaskStatusCompleted, constants.PriorityMedium)
-	kaydet("beta", "pending low of beta", constants.TaskStatusPending, constants.PriorityLow)
+	kaydetWorkspaceTask(t, vy, "alpha", "pending high of alpha", "", constants.TaskStatusPending, constants.PriorityHigh)
+	kaydetWorkspaceTask(t, vy, "alpha", "completed medium of alpha", "", constants.TaskStatusCompleted, constants.PriorityMedium)
+	kaydetWorkspaceTask(t, vy, "beta", "pending low of beta", "", constants.TaskStatusPending, constants.PriorityLow)
 
 	ozet, err := alpha.OzetAl(ctx)
 	require.NoError(t, err)
@@ -272,16 +246,15 @@ func TestASummaryCountsOnlyItsOwnWorkspace(t *testing.T) {
 }
 
 // kaydetWorkspaceTemplate stores a template under the workspace it is given,
-// straight in the table, as a template of that workspace stands in the database.
+// through the store path of a template
 func kaydetWorkspaceTemplate(t *testing.T, vy *VeriYonetici, workspaceID, isim, alias string) *GorevTemplate {
 	t.Helper()
-	id := uuid.New().String()
-	_, err := vy.db.Exec(`INSERT INTO gorev_templateleri
-		(id, name, definition, alias, default_title, description_template, fields, sample_values, category, active, language_code, base_template_id, workspace_id)
-		VALUES (?, ?, '', ?, '{{title}}', '', '[]', '{}', 'Technical', 1, 'tr', ?, ?)`,
-		id, isim, alias, id, workspaceID)
-	require.NoError(t, err)
-	return &GorevTemplate{ID: id, Name: isim, Alias: alias}
+	sablon := &GorevTemplate{
+		Name: isim, Alias: alias, DefaultTitle: "{{title}}", Category: "Technical",
+		Active: true, LanguageCode: "tr", WorkspaceID: workspaceID,
+	}
+	require.NoError(t, vy.TemplateOlustur(context.Background(), sablon))
+	return sablon
 }
 
 // TestAWorkspaceListsOnlyItsOwnTemplates pins that in the centralized mode a
@@ -289,12 +262,8 @@ func kaydetWorkspaceTemplate(t *testing.T, vy *VeriYonetici, workspaceID, isim, 
 // workspace, and makes no task from a template of another workspace. A manager
 // without a workspace (local mode) lists its whole database.
 func TestAWorkspaceListsOnlyItsOwnTemplates(t *testing.T) {
-	setupTestI18n()
-	vy := openFileVeriYonetici(t)
+	vy, alpha, beta := ikiWorkspace(t)
 	ctx := context.Background()
-
-	alpha := YeniIsYoneticiWithWorkspaceID(vy, "alpha")
-	beta := YeniIsYoneticiWithWorkspaceID(vy, "beta")
 
 	kaydetWorkspaceTemplate(t, vy, "default", "shared template", "sharedws")
 	alphaTemplate := kaydetWorkspaceTemplate(t, vy, "alpha", "template of alpha", "alphaws")
@@ -325,8 +294,7 @@ func TestAWorkspaceListsOnlyItsOwnTemplates(t *testing.T) {
 	assert.Contains(t, isimler(templatesYerel), "template of beta",
 		"a manager without a workspace lists its whole database")
 
-	proje := &Proje{ID: uuid.New().String(), Name: "project of alpha", WorkspaceID: "alpha", CreatedAt: time.Now(), UpdatedAt: time.Now()}
-	require.NoError(t, vy.ProjeKaydet(ctx, proje))
+	proje := kaydetWorkspaceProje(t, vy, "alpha", "project of alpha")
 
 	_, err = alpha.TemplatedenGorevOlustur(ctx, betaTemplate.ID, map[string]string{"project_id": proje.ID})
 	var gone *NotFoundError

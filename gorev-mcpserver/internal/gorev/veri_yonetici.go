@@ -658,15 +658,31 @@ func gorevTara(satir satirTara) (*Gorev, error) {
 // looked for. No such task is a *NotFoundError and a start that more than one task has
 // is an *InvalidInputError
 func (vy *VeriYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, error) {
-	const oku = `SELECT ` + gorevSutunlari + ` FROM gorevler WHERE id = ?`
-	gorev, err := gorevTara(vy.db.QueryRow(oku, id))
+	return vy.GorevGetirWithWorkspace(ctx, id, "")
+}
+
+// GorevGetirWithWorkspace answers the task that id names among the tasks of the
+// workspace it is given, as GorevGetir does: an empty workspace looks among every
+// task. The start of an ID is looked for only among those tasks, so a start another
+// workspace also has is not ambiguous here and the answer of an ambiguous start
+// names the tasks of this workspace only
+func (vy *VeriYonetici) GorevGetirWithWorkspace(ctx context.Context, id, workspaceID string) (*Gorev, error) {
+	kosul := "id = ?"
+	args := []interface{}{id}
+	if workspaceID != "" {
+		kosul += " AND workspace_id = ?"
+		args = append(args, workspaceID)
+	}
+	oku := `SELECT ` + gorevSutunlari + ` FROM gorevler WHERE ` + kosul
+	gorev, err := gorevTara(vy.db.QueryRow(oku, args...))
 	if errors.Is(err, sql.ErrNoRows) {
 		// No task has exactly this ID: the task may be named by the start of its ID
 		var tamID string
-		if tamID, err = vy.GorevTamIDGetir(ctx, id); err != nil {
+		if tamID, err = vy.GorevTamIDGetirWithWorkspace(ctx, id, workspaceID); err != nil {
 			return nil, err
 		}
-		gorev, err = gorevTara(vy.db.QueryRow(oku, tamID))
+		args[0] = tamID
+		gorev, err = gorevTara(vy.db.QueryRow(oku, args...))
 	}
 	if err != nil {
 		return nil, fmt.Errorf("task %s: %w", id, err)
@@ -701,8 +717,21 @@ func (vy *VeriYonetici) GorevGetir(ctx context.Context, id string) (*Gorev, erro
 // the task. No task is a *NotFoundError, which is sql.ErrNoRows too and names the ID as
 // the caller gave it; more than one is a *InvalidInputError, the mistake of the caller
 func (vy *VeriYonetici) GorevTamIDGetir(ctx context.Context, id string) (string, error) {
+	return vy.GorevTamIDGetirWithWorkspace(ctx, id, "")
+}
+
+// GorevTamIDGetirWithWorkspace answers the full ID of the task that id names among
+// the tasks of the workspace it is given, as GorevTamIDGetir does: an empty
+// workspace looks among every task
+func (vy *VeriYonetici) GorevTamIDGetirWithWorkspace(ctx context.Context, id, workspaceID string) (string, error) {
+	kosul := "id = ?"
+	args := []interface{}{id}
+	if workspaceID != "" {
+		kosul += " AND workspace_id = ?"
+		args = append(args, workspaceID)
+	}
 	var tamID string
-	err := vy.db.QueryRow(`SELECT id FROM gorevler WHERE id = ?`, id).Scan(&tamID)
+	err := vy.db.QueryRow(`SELECT id FROM gorevler WHERE `+kosul, args...).Scan(&tamID)
 	if err == nil {
 		return tamID, nil
 	}
@@ -713,7 +742,7 @@ func (vy *VeriYonetici) GorevTamIDGetir(ctx context.Context, id string) (string,
 		return "", gorevYok(ctx, id)
 	}
 
-	eslesenler, err := vy.onekEslesenleri(id)
+	eslesenler, err := vy.onekEslesenleri(id, workspaceID)
 	if err != nil {
 		return "", err
 	}
@@ -737,10 +766,16 @@ func gorevYok(ctx context.Context, id string) error {
 }
 
 // onekEslesenleri answers the IDs of the tasks whose ID starts with the text, in the
-// order of their IDs
-func (vy *VeriYonetici) onekEslesenleri(onek string) ([]string, error) {
+// order of their IDs, among the tasks of the workspace it is given; an empty
+// workspace looks among every task
+func (vy *VeriYonetici) onekEslesenleri(onek, workspaceID string) ([]string, error) {
 	kosul, args := onekAraligi(onek)
-	rows, err := vy.db.Query(`SELECT id FROM gorevler WHERE `+kosul+` ORDER BY id`, args...)
+	sorgu := `SELECT id FROM gorevler WHERE ` + kosul
+	if workspaceID != "" {
+		sorgu += " AND workspace_id = ?"
+		args = append(args, workspaceID)
+	}
+	rows, err := vy.db.Query(sorgu+` ORDER BY id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("the tasks whose ID starts with %s: %w", onek, err)
 	}
@@ -1420,7 +1455,7 @@ func (vy *VeriYonetici) baglantilarSorgusu(sorgu string, args ...interface{}) ([
 
 // AltGorevleriGetir belirtilen görevin doğrudan alt görevlerini getirir
 func (vy *VeriYonetici) AltGorevleriGetir(ctx context.Context, parentID string) ([]*Gorev, error) {
-	sorgu := `SELECT id, title, description, status, priority, project_id, parent_id, workspace_id, created_at, updated_at, due_date
+	sorgu := `SELECT ` + gorevSutunlari + `
 	          FROM gorevler WHERE parent_id = ? ORDER BY created_at`
 
 	rows, err := vy.db.Query(sorgu, parentID)
@@ -1431,36 +1466,10 @@ func (vy *VeriYonetici) AltGorevleriGetir(ctx context.Context, parentID string) 
 
 	var gorevler []*Gorev
 	for rows.Next() {
-		gorev := &Gorev{}
-		var projeID, parentID, workspaceID sql.NullString
-
-		err := rows.Scan(
-			&gorev.ID,
-			&gorev.Title,
-			&gorev.Description,
-			&gorev.Status,
-			&gorev.Priority,
-			&projeID,
-			&parentID,
-			&workspaceID,
-			&gorev.CreatedAt,
-			&gorev.UpdatedAt,
-			&gorev.DueDate,
-		)
+		gorev, err := gorevTara(rows)
 		if err != nil {
 			return nil, err
 		}
-
-		if projeID.Valid {
-			gorev.ProjeID = projeID.String
-		}
-		if parentID.Valid {
-			gorev.ParentID = parentID.String
-		}
-		if workspaceID.Valid {
-			gorev.WorkspaceID = workspaceID.String
-		}
-
 		gorevler = append(gorevler, gorev)
 	}
 	if err := rows.Err(); err != nil {

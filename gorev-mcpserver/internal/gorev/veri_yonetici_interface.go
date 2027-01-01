@@ -13,9 +13,17 @@ type VeriYoneticiInterface interface {
 	// ID, with a *NotFoundError when there is none and a *InvalidInputError when the
 	// start names more than one
 	GorevGetir(ctx context.Context, id string) (*Gorev, error)
+	// GorevGetirWithWorkspace answers the task that id names among the tasks of the
+	// workspace it is given, as GorevGetir does; an empty workspace looks among every task
+	GorevGetirWithWorkspace(ctx context.Context, id, workspaceID string) (*Gorev, error)
 	// GorevTamIDGetir answers the full ID of that task, with the same errors
 	GorevTamIDGetir(ctx context.Context, id string) (string, error)
+	// GorevTamIDGetirWithWorkspace answers the full ID of that task among the tasks
+	// of the workspace it is given, as GorevTamIDGetir does
+	GorevTamIDGetirWithWorkspace(ctx context.Context, id, workspaceID string) (string, error)
 	GorevleriGetir(ctx context.Context, durum, sirala, filtre string) ([]*Gorev, error)
+	// GorevleriGetirWithWorkspace retrieves tasks with the filter of a workspace
+	GorevleriGetirWithWorkspace(ctx context.Context, durum, sirala, filtre, workspaceID string) ([]*Gorev, error)
 	GorevGuncelle(ctx context.Context, taskID string, params interface{}) error
 	GorevSil(ctx context.Context, id string) error
 	ProjeKaydet(ctx context.Context, proje *Proje) error
