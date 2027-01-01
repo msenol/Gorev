@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	mcpgo "github.com/mark3labs/mcp-go/mcp"
@@ -354,7 +355,7 @@ func (s *APIServer) registerWebSocketRoutes() {
 	s.app.Get("/api/v1/ws/stats", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
 			"total_clients": s.wsHub.GetClientCount(),
-			"timestamp":     serverStartTime.Unix(),
+			"timestamp":     time.Now().Unix(),
 		})
 	})
 }
