@@ -101,7 +101,9 @@ func (e *unknownToolError) Error() string {
 // dispatchMCPTool dispatches MCP tool call to appropriate handler
 func (s *APIServer) dispatchMCPTool(ctx context.Context, handlers *mcp.Handlers, toolName string, params map[string]interface{}, wsCtx *WorkspaceContext) (interface{}, error) {
 	// Map tool name to handler method. Every tool the registry registers is
-	// dispatched here, in the order of the registry.
+	// dispatched here; the protocol methods of the bridge have their cases
+	// after the tools. TestTheThreeListsOfTheToolsAgree, reading this switch
+	// against the registry, keeps the two in step.
 	var result interface{}
 	var err error
 
