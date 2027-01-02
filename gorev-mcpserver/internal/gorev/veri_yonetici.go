@@ -192,15 +192,13 @@ func YeniVeriYoneticiWithMigrationsFS(dbYolu string, migrationsFS fs.FS) (*VeriY
 
 // YeniVeriYoneticiWithMigrationsFSAndEventEmitter creates a new VeriYonetici with optional event emitter and migrates it with the migrations of the given filesystem
 func YeniVeriYoneticiWithMigrationsFSAndEventEmitter(dbYolu string, migrationsFS fs.FS, eventEmitter EventEmitter, workspaceID string) (*VeriYonetici, error) {
-	return newVeriYonetici(dbYolu, eventEmitter, workspaceID, func(vy *VeriYonetici) error {
-		return vy.migrateFS(migrationsFS, "migrations")
-	})
+	return newVeriYonetici(dbYolu, migrationsFS, eventEmitter, workspaceID)
 }
 
 // newVeriYonetici opens the database at dbYolu, configures it for concurrent access,
 // migrates it and seals the keys of the AI providers which it holds in clear. When
 // the database cannot be opened, configured or migrated, it is closed again.
-func newVeriYonetici(dbYolu string, eventEmitter EventEmitter, workspaceID string, migrate func(*VeriYonetici) error) (*VeriYonetici, error) {
+func newVeriYonetici(dbYolu string, migrationsFS fs.FS, eventEmitter EventEmitter, workspaceID string) (*VeriYonetici, error) {
 	db, err := sql.Open("sqlite", dbYolu)
 	if err != nil {
 		return nil, errors.New(i18n.T("error.dbOpenFailed", map[string]interface{}{"Error": err}))
@@ -226,7 +224,7 @@ func newVeriYonetici(dbYolu string, eventEmitter EventEmitter, workspaceID strin
 	if err := configureSQLiteForConcurrency(db); err != nil {
 		return nil, errors.New(i18n.T("error.dbConfigureFailed", map[string]interface{}{"Error": err}))
 	}
-	if err := migrate(vy); err != nil {
+	if err := vy.migrateFS(migrationsFS); err != nil {
 		return nil, errors.New(i18n.T("error.migrationFailed", map[string]interface{}{"Error": err}))
 	}
 	vy.sealClearAPIKeys(context.Background())
@@ -240,14 +238,14 @@ func newVeriYonetici(dbYolu string, eventEmitter EventEmitter, workspaceID strin
 // as its statements. A filesystem which holds no migration file is refused:
 // the database would be opened without its tables. Progress is logged at
 // debug level; what the run could not do is returned as its error
-func (vy *VeriYonetici) migrateFS(migrationsFS fs.FS, source string) error {
+func (vy *VeriYonetici) migrateFS(migrationsFS fs.FS) error {
 	migrationFiles, err := fs.Glob(migrationsFS, "*.up.sql")
 	if err != nil {
 		return errors.New(i18n.T("error.migrationFileReadFailed", map[string]interface{}{"Error": err}))
 	}
-	slog.Debug("migration files found", "count", len(migrationFiles), "source", source)
+	slog.Debug("migration files found", "count", len(migrationFiles))
 	if len(migrationFiles) == 0 {
-		return errors.New(i18n.T("error.migrationFilesNotFound", map[string]interface{}{"Path": source}))
+		return errors.New(i18n.T("error.migrationFilesNotFound"))
 	}
 
 	// Create schema_migrations table if it doesn't exist

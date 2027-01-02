@@ -1,11 +1,11 @@
 package gorev
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -33,28 +33,25 @@ func TestNewVeriYoneticiFailsAtTheStepThatBreaks(t *testing.T) {
 		dbPath := filepath.Join(t.TempDir(), "not-a-database")
 		require.NoError(t, os.Mkdir(dbPath, 0o755))
 
-		migrated := false
-		vy, err := newVeriYonetici(dbPath, nil, "", func(*VeriYonetici) error {
-			migrated = true
-			return nil
-		})
+		vy, err := newVeriYonetici(dbPath, fstest.MapFS{}, nil, "")
 
 		assert.Nil(t, vy)
 		require.Error(t, err)
-		// The message names the configuration and keeps the cause: the WAL mode it could not enable
+		// The message names the configuration and keeps the cause: the WAL mode it could not enable.
+		// The configuration is the step before the migrations, so its failure is also the proof
+		// that no migration ran on a database which could not be configured
 		assert.True(t, strings.HasPrefix(err.Error(), messagePrefix(t, "error.dbConfigureFailed")), err.Error())
 		assert.Contains(t, err.Error(), messagePrefix(t, "error.walModeFailed"))
-		assert.False(t, migrated, "the migrations ran although the configuration failed")
 	})
 
 	t.Run("the migrations fail", func(t *testing.T) {
-		migrateErr := errors.New("the migrations broke")
-		vy, err := newVeriYonetici(filepath.Join(t.TempDir(), "gorev.db"), nil, "", func(*VeriYonetici) error {
-			return migrateErr
-		})
+		// An empty filesystem holds no migration to run
+		vy, err := newVeriYonetici(filepath.Join(t.TempDir(), "gorev.db"), fstest.MapFS{}, nil, "")
 
 		assert.Nil(t, vy)
 		require.Error(t, err)
-		assert.EqualError(t, err, i18n.T("error.migrationFailed", map[string]interface{}{"Error": migrateErr}))
+		assert.EqualError(t, err, i18n.T("error.migrationFailed", map[string]interface{}{
+			"Error": i18n.T("error.migrationFilesNotFound"),
+		}))
 	})
 }

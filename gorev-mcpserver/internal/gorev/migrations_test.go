@@ -148,7 +148,7 @@ func TestADatabaseIsNotOpenedWithoutMigrations(t *testing.T) {
 			_, err := YeniVeriYoneticiWithMigrationsFS(dbYolu, os.DirFS(tt.gocler))
 
 			assert.EqualError(t, err, i18n.T("error.migrationFailed", map[string]interface{}{
-				"Error": i18n.T("error.migrationFilesNotFound", map[string]interface{}{"Path": "migrations"}),
+				"Error": i18n.T("error.migrationFilesNotFound"),
 			}))
 
 			// Nothing was written: no table of a task, and no record of a migration
