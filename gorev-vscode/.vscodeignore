@@ -17,6 +17,7 @@ src/**
 .eslintrc.json
 eslint.config.js
 tsconfig.json
+esbuild.mjs
 webpack.config.js
 playwright.config.ts
 

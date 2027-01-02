@@ -49,3 +49,7 @@ jobs:
           grep '^node_modules/' packaged-files.txt | head
           exit 1
         fi
+        if ! grep -qx 'dist/extension.js' packaged-files.txt; then
+          echo 'dist/extension.js would not travel in the package'
+          exit 1
+        fi
