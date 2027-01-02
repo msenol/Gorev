@@ -185,27 +185,39 @@ func databasePath(create bool) string {
 		return filepath.Join(gorevRoot, "gorev.db")
 	}
 
-	// 2. Try to find project root by looking for internal/veri/migrations
+	// 2. Try to find project root by its go.mod
 	for _, path := range possiblePaths {
 		dir := filepath.Dir(path)
-		migrationsPath := filepath.Join(dir, "internal", "veri", "migrations")
-		if _, err := os.Stat(migrationsPath); err == nil {
+		if isGoModuleRoot(dir) {
 			// Found project root
 			return filepath.Join(dir, "gorev.db")
 		}
 	}
 
 	// 3. Fallback to current working directory
-	if cwd != "" {
-		// Check if we're in the project root
-		migrationsPath := filepath.Join(cwd, "internal", "veri", "migrations")
-		if _, err := os.Stat(migrationsPath); err == nil {
-			return filepath.Join(cwd, "gorev.db")
-		}
+	if cwd != "" && isGoModuleRoot(cwd) {
+		return filepath.Join(cwd, "gorev.db")
 	}
 
 	// Last resort: use current directory
 	return "gorev.db"
+}
+
+// isGoModuleRoot says whether dir is the gorev-mcpserver directory of this
+// repository, by the module its go.mod declares: a binary built from the
+// tree finds the database of the tree next to its sources, rather than in
+// the directory it runs from
+func isGoModuleRoot(dir string) bool {
+	raw, err := os.ReadFile(filepath.Join(dir, "go.mod"))
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		if strings.HasPrefix(line, "module github.com/msenol/gorev") {
+			return true
+		}
+	}
+	return false
 }
 
 // initWorkspaceDatabase initializes a database in the specified location

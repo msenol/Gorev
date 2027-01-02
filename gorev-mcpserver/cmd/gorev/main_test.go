@@ -105,6 +105,19 @@ func TestGetDatabasePath(t *testing.T) {
 		// Should return current directory path since temp dir doesn't have workspace .gorev/gorev.db
 		assert.Equal(t, "gorev.db", got)
 	})
+
+	// A binary built from the tree, run inside it, makes its database at the
+	// project root — found by the go.mod which declares the module, not by a
+	// directory of its sources
+	t.Run("the project root is found by its go.mod", func(t *testing.T) {
+		rootTempDir := t.TempDir()
+		require.NoError(t, os.WriteFile(
+			filepath.Join(rootTempDir, "go.mod"),
+			[]byte("module github.com/msenol/gorev\n\ngo 1.23\n"), 0644))
+		testinghelpers.Chdir(t, rootTempDir)
+
+		assert.Equal(t, filepath.Join(rootTempDir, "gorev.db"), getDatabasePath())
+	})
 }
 
 // TestRootCommandResolvesTheLanguage pins that the root command resolves the
