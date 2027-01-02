@@ -166,8 +166,8 @@ suite('L10n Test Suite', () => {
   });
 
   test('replaces a positional placeholder', () => {
-    assert.strictEqual(t('statusBar.tasksCount', 3), '3 tasks');
-    assert.strictEqual(t('progress.loadingTasks', 1, 4), 'Loading tasks (1 of 4)');
+    assert.strictEqual(t('grouping.taskCount', 3), '3 tasks');
+    assert.strictEqual(t('bulk.updatedTasks', 2, 'Done'), 'Updated 2 tasks to Done');
   });
 
   test('a count of one reads singular, every other count plural', () => {
@@ -206,8 +206,8 @@ suite('L10n Test Suite', () => {
   });
 
   test('takes the first value of an object given to a positional placeholder', () => {
-    assert.strictEqual(t('statusBar.tasksCount', { count: 7 }), '7 tasks');
-    assert.strictEqual(t('statusBar.tasksCount', {}), '{0} tasks');
+    assert.strictEqual(t('grouping.taskCount', { count: 7 }), '7 tasks');
+    assert.strictEqual(t('grouping.taskCount', {}), '{0} tasks');
   });
 
   test('leaves a placeholder that has no value', () => {
@@ -239,6 +239,24 @@ suite('L10n Test Suite', () => {
       .filter((key) => key.endsWith('.one'))
       .filter((key) => !(key.slice(0, -4) in ENGLISH_BUNDLE));
     assert.deepStrictEqual(orphanSingular, []);
+  });
+
+  test('every key of the bundles is named in the sources', () => {
+    // A key is named when its literal stands in a source of the extension
+    // or in a webview script. The singular forms are the exception: the
+    // manager addresses them as their base key with a `.one` suffix, so
+    // no source names them.
+    const texts = sources().map(([, text]) => text);
+    fs.readdirSync(path.join(ROOT, 'media'))
+      .filter((name) => name.endsWith('.js'))
+      .forEach((name) =>
+        texts.push(fs.readFileSync(path.join(ROOT, 'media', name), 'utf8'))
+      );
+    const haystack = texts.join('\n');
+    const unnamed = Object.keys(ENGLISH_BUNDLE).filter(
+      (key) => !key.endsWith('.one') && !haystack.includes(key)
+    );
+    assert.deepStrictEqual(unnamed, []);
   });
 
   test('both bundles give every key the same placeholders', () => {
