@@ -96,7 +96,7 @@ gorev/
   checks, `ClientTracker`), `internal/websocket` (hub and emitters `EmitTaskCreated`, `EmitTaskUpdated`, ...).
 - `internal/i18n`: `manager.go` (`Initialize`, `T`, `TWithLang`), `helpers.go` (`FromContext`, `SetLanguage`,
   `DetectLanguage`, `SupportedLanguages`, the typed helpers `TValidation`, `TInvalidValue`, `TCreated`,
-  `TFetchFailed`, ...), `locales_embed.go`, `locales/` (`tr.json`, `en.json`, `tr_flat.json`, `en_flat.json`).
+  `TFetchFailed`, ...), `locales_embed.go`, `locales/` (`tr.json`, `en.json`, flattened into the keys the runtime reads at load).
 - `internal/veri`: `embed.go` embeds `migrations/*.sql` (`MigrationsFS()`); `migrations/` holds `000001` to
   `000019`, each with a `.up.sql` and a `.down.sql` file.
 - `internal/testing`: `helpers.go` (`SetupTestDatabase`, `SetupTestEnvironmentBasic`, `SetupTestEnvironmentWithConfig`,
@@ -127,7 +127,7 @@ Rule 15 of `CLAUDE.md` is the standard of the project: zero tolerance for shortc
   `i18n.TWithLang(i18n.FromContext(ctx), "key", data)`; an MCP handler takes `lang := h.extractLanguage()` and
   passes it to the typed helpers (`i18n.TInvalidValue(lang, ...)`, `i18n.TCreateFailed(lang, ...)`).
   `i18n.T("key", data)` is for texts outside a request (command line, start-up, tool descriptions). A new key goes
-  into all four files in `internal/i18n/locales/` (`tr.json`, `en.json`, `tr_flat.json`, `en_flat.json`).
+  into the nested `tr.json` and `en.json` in `internal/i18n/locales/`.
 - Wrap errors with context: `fmt.Errorf("context: %w", err)`. Mistakes of the caller (a value outside an enum, a
   short ID naming two tasks, a start over an unfinished dependency, a completion over an unfinished subtask, a
   link closing a circle) are `InvalidInputError`; a missing record is a `NotFoundError` (`errors.go`).
@@ -181,9 +181,9 @@ Rule 15 of `CLAUDE.md` is the standard of the project: zero tolerance for shortc
    `/api/v1/mcp/*`, which the extension calls and which emits the WebSocket events). A tool missing from a switch
    is answered as an unknown tool.
 
-4. **Messages**: add the keys to all four files of `internal/i18n/locales/`: the nested `tr.json` and `en.json`
-   and the flat `tr_flat.json` and `en_flat.json` (the runtime loads the flat files). The tests of
-   `internal/i18n/locales_test.go` keep the four in line: `TestNestedAndFlatLocalesAgree`,
+4. **Messages**: add the keys to the nested `tr.json` and `en.json` of `internal/i18n/locales/` (the
+   loader flattens them into the keys the runtime reads, so there is no second file to keep in step). The
+   tests of `internal/i18n/locales_test.go` keep the two in line:
    `TestLocalesHaveTheSameKeys`, `TestLocalesHaveTheSamePlaceholders`, `TestNoLocaleKeyIsRepeated` and
    `TestEveryKeyTheCodeUsesIsTranslated`.
 
@@ -292,7 +292,7 @@ example `createMCPListCommand` (`mcp_commands.go`) or `createIDECommand` (`main.
   add the command to its table), `TestRootCommandResolvesTheLanguage`, `TestTemplateCommands`, `TestIDECommands`,
   `TestMCPListCommandListsTheRegisteredTools`, `TestMCPCommandsRefuseBadInput`, `TestSeedTestData`,
   `TestDaemonCommandsAnswerInTheLanguage`. A command that opens the database has its own test in the package.
-- `TestTheTextsNameCommandsTheBinaryHas` reads the flat locale files (`tr_flat.json`, `en_flat.json`) and requires
+- `TestTheTextsNameCommandsTheBinaryHas` reads the locale files (`tr.json`, `en.json`) and requires
   every command named in a text to exist with its subcommands and flags. `TestTheDocumentsNameCommandsTheBinaryHas`
   does the same for every Markdown and HTML page of the repository (outside `node_modules`, `.git`, `.claude`,
   `out`, `dist`, `binaries` and `.vscode-test`), reading the fenced blocks and the code spans; a tool after

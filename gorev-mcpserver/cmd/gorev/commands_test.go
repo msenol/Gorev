@@ -199,10 +199,12 @@ func TestTheTextsNameCommandsTheBinaryHas(t *testing.T) {
 	tree, tools := newCommandsOf(), toolNames()
 	for _, lang := range i18n.SupportedLanguages() {
 		t.Run(lang, func(t *testing.T) {
-			raw, err := os.ReadFile(filepath.Join(moduleRoot, "internal", "i18n", "locales", lang+"_flat.json"))
+			raw, err := os.ReadFile(filepath.Join(moduleRoot, "internal", "i18n", "locales", lang+".json"))
 			require.NoError(t, err)
-			var texts map[string]string
-			require.NoError(t, json.Unmarshal(raw, &texts))
+			var nested map[string]any
+			require.NoError(t, json.Unmarshal(raw, &nested))
+			texts, err := flattenLocale(t, nested)
+			require.NoError(t, err)
 			for key, text := range texts {
 				for n, line := range strings.Split(text, "\n") {
 					checkCommands(t, fmt.Sprintf("%s:%d (%s)", key, n+1, lang), line, tree, tools)
@@ -330,4 +332,36 @@ func codeOf(path, document string) []testinghelpers.Line {
 		}
 	}
 	return code
+}
+
+// flattenLocale turns a nested locale into the dotted keys of its messages,
+// as the loader of internal/i18n does at start-up
+func flattenLocale(t *testing.T, nested map[string]any) (map[string]string, error) {
+	t.Helper()
+
+	flat := map[string]string{}
+	var walk func(prefix string, value map[string]any) error
+	walk = func(prefix string, value map[string]any) error {
+		for key, item := range value {
+			id := key
+			if prefix != "" {
+				id = prefix + "." + key
+			}
+			switch v := item.(type) {
+			case map[string]any:
+				if err := walk(id, v); err != nil {
+					return err
+				}
+			case string:
+				flat[id] = v
+			default:
+				t.Fatalf("%s is a %T, not a message", id, item)
+			}
+		}
+		return nil
+	}
+	if err := walk("", nested); err != nil {
+		return nil, err
+	}
+	return flat, nil
 }

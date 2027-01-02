@@ -304,8 +304,8 @@ REST sunucusu iki sağlık ucu sunar:
 ## Çok Dillilik
 
 `internal/i18n` paketi `github.com/nicksnyder/go-i18n/v2/i18n` paketini kullanır. `internal/i18n/locales/`
-altındaki dört dosya (`tr.json`, `en.json`, `tr_flat.json`, `en_flat.json`) çalışma zamanında `tr_flat.json` ve
-`en_flat.json` olarak okunur; dosyalar çalışma dizininde ya da ikilinin yanında yoksa `locales_embed.go`
+altındaki iki dosya (`tr.json`, `en.json`) çalışma zamanında okunurken düz anahtarlara açılır; dosyalar
+çalışma dizininde ya da ikilinin yanında yoksa `locales_embed.go`
 içindeki `//go:embed locales/*.json` kopyası kullanılır. Varsayılan dil Türkçedir; desteklenen diller
 `SupportedLanguages()` ile `tr` ve `en` olarak listelenir.
 

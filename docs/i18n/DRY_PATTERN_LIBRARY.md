@@ -14,8 +14,8 @@ through these helpers (or through `i18n.TWithLang(i18n.FromContext(ctx), "key", 
 takes the language first and resolves its key from the locale files:
 
 - `internal/i18n/helpers.go`
-- `internal/i18n/locales/tr.json` and `internal/i18n/locales/tr_flat.json` (Turkish, nested and flat)
-- `internal/i18n/locales/en.json` and `internal/i18n/locales/en_flat.json` (English, nested and flat)
+- `internal/i18n/locales/tr.json` (Turkish, nested; flattened at load)
+- `internal/i18n/locales/en.json` (English, nested; flattened at load)
 
 **Rule**: A new key goes into all four files in `internal/i18n/locales/` (Turkish and English, nested and flat).
 
@@ -1048,8 +1048,8 @@ Before committing changes to request messages, verify:
 ## Additional Resources
 
 - **Translation Files**:
-  - `internal/i18n/locales/tr.json` and `internal/i18n/locales/tr_flat.json` (Turkish, nested and flat)
-  - `internal/i18n/locales/en.json` and `internal/i18n/locales/en_flat.json` (English, nested and flat)
+  - `internal/i18n/locales/tr.json` (Turkish, nested; flattened at load)
+  - `internal/i18n/locales/en.json` (English, nested; flattened at load)
 
 - **Helper Functions**:
   - `internal/i18n/helpers.go` (all DRY helpers)
