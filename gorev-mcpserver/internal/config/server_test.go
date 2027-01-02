@@ -16,54 +16,42 @@ func cleanGlobal(t *testing.T) {
 	t.Cleanup(func() { SetGlobalConfig(nil) })
 }
 
-func TestDefaultConfigWithoutEnvironment(t *testing.T) {
-	t.Setenv("GOREV_MODE", "")
-	t.Setenv("GOREV_DB_PATH", "")
-	t.Setenv("GOREV_API_PORT", "")
-
-	cfg := DefaultConfig()
-
-	assert.Equal(t, ModeLocal, cfg.Mode)
-	assert.Equal(t, "", cfg.CentralizedDBPath)
-	assert.Equal(t, constants.DefaultAPIPort, cfg.Port)
-	assert.True(t, cfg.AllowLocalPaths)
+// setEnv sets the three configuration variables, empty unless overridden
+func setEnv(t *testing.T, env map[string]string) {
+	t.Helper()
+	for _, key := range []string{"GOREV_MODE", "GOREV_DB_PATH", "GOREV_API_PORT"} {
+		t.Setenv(key, env[key])
+	}
 }
 
-func TestDefaultConfigCentralizedMode(t *testing.T) {
-	t.Setenv("GOREV_MODE", "centralized")
-	t.Setenv("GOREV_DB_PATH", "")
-	t.Setenv("GOREV_API_PORT", "")
+func TestDefaultConfig(t *testing.T) {
+	cases := []struct {
+		name string
+		env  map[string]string
+		want *ServerConfig
+	}{
+		{"local by default", nil, &ServerConfig{
+			Mode: ModeLocal, Port: constants.DefaultAPIPort, AllowLocalPaths: true,
+		}},
+		{"centralized gets the docker path", map[string]string{"GOREV_MODE": "centralized"}, &ServerConfig{
+			Mode: ModeCentralized, CentralizedDBPath: "/data/gorev.db", Port: constants.DefaultAPIPort,
+		}},
+		{"the environment wins", map[string]string{
+			"GOREV_MODE": "centralized", "GOREV_DB_PATH": "/srv/gorev/gorev.db", "GOREV_API_PORT": "9999",
+		}, &ServerConfig{
+			Mode: ModeCentralized, CentralizedDBPath: "/srv/gorev/gorev.db", Port: "9999",
+		}},
+		{"an unknown mode is neither", map[string]string{"GOREV_MODE": "bogus"}, &ServerConfig{
+			Mode: ServerMode("bogus"), Port: constants.DefaultAPIPort,
+		}},
+	}
 
-	cfg := DefaultConfig()
-
-	assert.Equal(t, ModeCentralized, cfg.Mode)
-	assert.Equal(t, "/data/gorev.db", cfg.CentralizedDBPath)
-	assert.False(t, cfg.AllowLocalPaths)
-}
-
-func TestDefaultConfigEnvironmentOverrides(t *testing.T) {
-	t.Setenv("GOREV_MODE", "centralized")
-	t.Setenv("GOREV_DB_PATH", "/srv/gorev/gorev.db")
-	t.Setenv("GOREV_API_PORT", "9999")
-
-	cfg := DefaultConfig()
-
-	assert.Equal(t, ModeCentralized, cfg.Mode)
-	assert.Equal(t, "/srv/gorev/gorev.db", cfg.CentralizedDBPath)
-	assert.Equal(t, "9999", cfg.Port)
-	assert.False(t, cfg.AllowLocalPaths)
-}
-
-func TestDefaultConfigUnknownMode(t *testing.T) {
-	t.Setenv("GOREV_MODE", "bogus")
-	t.Setenv("GOREV_DB_PATH", "")
-	t.Setenv("GOREV_API_PORT", "")
-
-	cfg := DefaultConfig()
-
-	assert.Equal(t, ServerMode("bogus"), cfg.Mode)
-	assert.Equal(t, "", cfg.CentralizedDBPath)
-	assert.False(t, cfg.AllowLocalPaths)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			setEnv(t, tc.env)
+			assert.Equal(t, tc.want, DefaultConfig())
+		})
+	}
 }
 
 func TestGlobalConfigRoundTrip(t *testing.T) {
@@ -79,9 +67,7 @@ func TestGlobalConfigRoundTrip(t *testing.T) {
 
 func TestGlobalConfigDefaultsWhenUnset(t *testing.T) {
 	cleanGlobal(t)
-	t.Setenv("GOREV_MODE", "local")
-	t.Setenv("GOREV_DB_PATH", "")
-	t.Setenv("GOREV_API_PORT", "")
+	setEnv(t, nil)
 
 	cfg := GetGlobalConfig()
 
