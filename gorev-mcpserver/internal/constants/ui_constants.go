@@ -19,8 +19,6 @@ const (
 	EmojiPriorityUnknown = "⚪" // bilinmeyen öncelik
 
 	// Alternative priority emojis
-	EmojiPriorityHighAlt = "🔥"  // yuksek (alternatif)
-	EmojiPriorityAlert   = "⚠️" // uyarı
 
 	// Suggestion priority emojis (for AI suggestions)
 	EmojiSuggestionHigh   = "🔥"  // yuksek oneri
@@ -34,86 +32,39 @@ const (
 	PrefixSuccess = "✓ "
 
 	// Error message prefix
-	PrefixError = "✗ "
 
 	// Warning message prefix
-	PrefixWarning = "⚠ "
 
 	// Info message prefix
-	PrefixInfo = "ℹ "
 
 	// Loading/Processing prefix
-	PrefixLoading = "⌛ "
 )
 
 // Formatting symbols
 const (
 	// Markdown formatting
-	MarkdownBold   = "**"
-	MarkdownItalic = "*"
-	MarkdownCode   = "`"
 
 	// List bullets
-	BulletPoint = "•"
-	BulletArrow = "→"
 	BulletCheck = "✓"
-	BulletCross = "✗"
 
 	// Separators
-	SeparatorDash  = " - "
-	SeparatorColon = ": "
-	SeparatorPipe  = " | "
-	SeparatorComma = ", "
 )
 
 // Icon constants for UI elements
 const (
-	// Common icons
-	IconTask     = "📋"
-	IconProject  = "📁"
-	IconTag      = "🏷️"
-	IconDate     = "📅"
-	IconTime     = "⏰"
-	IconUser     = "👤"
-	IconSettings = "⚙️"
-	IconHelp     = "❓"
-	IconSearch   = "🔍"
-	IconFilter   = "🔽"
-	IconSort     = "🔄"
-	IconAdd      = "➕"
-	IconEdit     = "✏️"
-	IconDelete   = "🗑️"
-	IconSave     = "💾"
-	IconCancel   = "❌"
-	IconRefresh  = "🔄"
-	IconExport   = "📤"
-	IconImport   = "📥"
+// Common icons
 )
 
 // Progress indicators
 const (
-	// Progress bars
-	ProgressEmpty = "░"
-	ProgressFull  = "█"
-	ProgressHalf  = "▌"
+// Progress bars
 
-	// Spinner characters
-	SpinnerChars = "|/-\\"
+// Spinner characters
 )
 
 // Template emoji constants for different template types
 const (
-	// Template category emojis
-	EmojiTemplateBug        = "🐛"
-	EmojiTemplateFeature    = "✨"
-	EmojiTemplateTask       = "📋"
-	EmojiTemplateMeeting    = "👥"
-	EmojiTemplateResearch   = "🔬"
-	EmojiTemplateSecurity   = "🔒"
-	EmojiTemplateRefactor   = "🔧"
-	EmojiTemplateDoc        = "📚"
-	EmojiTemplateTest       = "🧪"
-	EmojiTemplateDeployment = "🚀"
+// Template category emojis
 )
 
 // Status indicator combinations
