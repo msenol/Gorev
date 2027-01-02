@@ -106,10 +106,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the postinstall, `windows-arm64` refused among them
 - The Playwright suite (`sends the default a field shows when it is left untouched`): a task from the Web UI
   form with its priority select untouched is created with the default shown
-- The l10n suite names the singular (`a count of one reads singular, every other count plural`), reads
-  every bundle key against the sources (`every key of the bundles is named in the sources`), and reads the
-  activation of the extension through the public API of the host (`Extension activation (public API)`),
-  which holds for the packaged bundle and the compiled sources alike
+- The l10n suite names the singular (`a count of one reads singular, every other count plural`) and reads
+  every bundle key against the sources (`every key of the bundles is named in the sources`)
 - `gorev-web` has unit tests (`fieldValue.test.ts`, under its test script and `make test`): the value a
   field shows is the value the submit sends, typed else the template default, a field cleared back to
   empty included

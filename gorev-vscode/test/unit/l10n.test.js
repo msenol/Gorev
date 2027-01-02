@@ -10,8 +10,12 @@ const ROOT = path.resolve(__dirname, '../..');
 const ENGLISH_BUNDLE = require('../../l10n/bundle.l10n.json');
 const TURKISH_BUNDLE = require('../../l10n/bundle.l10n.tr.json');
 
-/** The TypeScript sources of the extension, as [file, text] */
+/** The TypeScript sources of the extension, as [file, text], read once */
+let cachedSources;
 function sources() {
+  if (cachedSources) {
+    return cachedSources;
+  }
   const found = [];
   const walk = (dir) =>
     fs.readdirSync(dir, { withFileTypes: true }).forEach((entry) => {
@@ -23,7 +27,20 @@ function sources() {
       }
     });
   walk(path.join(ROOT, 'src'));
+  cachedSources = found;
   return found;
+}
+
+/** The sources with the webview scripts of media/ among them */
+function sourcesWithMedia() {
+  const media = fs
+    .readdirSync(path.join(ROOT, 'media'))
+    .filter((name) => name.endsWith('.js'))
+    .map((name) => {
+      const full = path.join(ROOT, 'media', name);
+      return [full, fs.readFileSync(full, 'utf8')];
+    });
+  return sources().concat(media);
 }
 
 const NOTIFICATIONS = new Set(['showInformationMessage', 'showErrorMessage', 'showWarningMessage']);
@@ -152,6 +169,16 @@ function placeholders(text) {
   return (text.match(/\{\w+\}/g) || []).sort();
 }
 
+/** Whether a bundle key is the singular form of another key */
+function isSingular(key) {
+  return key.endsWith('.one');
+}
+
+/** The key a singular form is the singular of */
+function baseKey(key) {
+  return key.slice(0, -'.one'.length);
+}
+
 suite('L10n Test Suite', () => {
   setup(async () => {
     await initializeL10n({ extensionPath: ROOT });
@@ -231,13 +258,13 @@ suite('L10n Test Suite', () => {
     assert.deepStrictEqual(
       Object.keys(TURKISH_BUNDLE).sort(),
       Object.keys(ENGLISH_BUNDLE)
-        .filter((key) => !key.endsWith('.one'))
+        .filter((key) => !isSingular(key))
         .sort()
     );
     // And every singular form belongs to a key of the English bundle
     const orphanSingular = Object.keys(ENGLISH_BUNDLE)
-      .filter((key) => key.endsWith('.one'))
-      .filter((key) => !(key.slice(0, -4) in ENGLISH_BUNDLE));
+      .filter(isSingular)
+      .filter((key) => !(baseKey(key) in ENGLISH_BUNDLE));
     assert.deepStrictEqual(orphanSingular, []);
   });
 
@@ -246,15 +273,11 @@ suite('L10n Test Suite', () => {
     // or in a webview script. The singular forms are the exception: the
     // manager addresses them as their base key with a `.one` suffix, so
     // no source names them.
-    const texts = sources().map(([, text]) => text);
-    fs.readdirSync(path.join(ROOT, 'media'))
-      .filter((name) => name.endsWith('.js'))
-      .forEach((name) =>
-        texts.push(fs.readFileSync(path.join(ROOT, 'media', name), 'utf8'))
-      );
-    const haystack = texts.join('\n');
+    const haystack = sourcesWithMedia()
+      .map(([, text]) => text)
+      .join('\n');
     const unnamed = Object.keys(ENGLISH_BUNDLE).filter(
-      (key) => !key.endsWith('.one') && !haystack.includes(key)
+      (key) => !isSingular(key) && !haystack.includes(key)
     );
     assert.deepStrictEqual(unnamed, []);
   });
@@ -266,11 +289,11 @@ suite('L10n Test Suite', () => {
     assert.deepStrictEqual(differing, []);
     // A singular form takes the placeholders of the form it is singular for
     const differingSingular = Object.keys(ENGLISH_BUNDLE)
-      .filter((key) => key.endsWith('.one'))
+      .filter(isSingular)
       .filter(
         (key) =>
           placeholders(ENGLISH_BUNDLE[key]).join() !==
-          placeholders(ENGLISH_BUNDLE[key.slice(0, -4)]).join()
+          placeholders(ENGLISH_BUNDLE[baseKey(key)]).join()
       );
     assert.deepStrictEqual(differingSingular, []);
   });
