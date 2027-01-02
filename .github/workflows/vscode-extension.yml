@@ -36,3 +36,16 @@ jobs:
     # downloads VS Code, which needs a display: xvfb gives it one. The suite starts no server
     - name: Compile, lint and test
       run: xvfb-run -a npm test
+
+    # The package ships one bundle, not the compiled sources and not the
+    # dependencies: build it the way a publication does (vscode:prepublish)
+    # and check that no node_modules file would travel in it
+    - name: Bundle the package and check its contents
+      run: |
+        npm run vscode:prepublish
+        npx @vscode/vsce ls > packaged-files.txt
+        if grep -q '^node_modules/' packaged-files.txt; then
+          echo 'node_modules would travel in the package:'
+          grep '^node_modules/' packaged-files.txt | head
+          exit 1
+        fi

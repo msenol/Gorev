@@ -1126,7 +1126,8 @@
     ]
   },
   "scripts": {
-    "vscode:prepublish": "npm run compile",
+    "vscode:prepublish": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\" && npm run bundle",
+    "bundle": "esbuild src/extension.ts --bundle --platform=node --format=cjs --external:vscode --external:bufferutil --external:utf-8-validate --sourcemap --outfile=dist/extension.js",
     "compile": "node_modules/typescript/bin/tsc -p ./",
     "watch": "node_modules/typescript/bin/tsc -watch -p ./",
     "format": "prettier --write .",
@@ -1150,6 +1151,7 @@
     "@types/node": "20.x",
     "@types/sinon": "^17.0.2",
     "@types/vscode": "^1.95.0",
+    "@types/ws": "^8.18.2",
     "@typescript-eslint/eslint-plugin": "^8.0.0",
     "@typescript-eslint/parser": "^8.0.0",
     "@vscode/test-cli": "^0.0.10",
@@ -1157,6 +1159,7 @@
     "@vscode/vsce": "^3.0.0",
     "axios-mock-adapter": "^2.1.0",
     "c8": "^9.0.0",
+    "esbuild": "^0.28.2",
     "eslint": "^9.0.0",
     "express": "^5.1.0",
     "glob": "^10.3.10",
@@ -1166,7 +1169,6 @@
     "typescript": "^5.8.3"
   },
   "dependencies": {
-    "@types/ws": "^8.18.1",
     "@vscode/l10n": "^0.0.18",
     "axios": "^1.12.2",
     "vscode-languageclient": "^9.0.1",
