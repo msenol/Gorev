@@ -1284,9 +1284,7 @@ export class TaskDetailPanel {
 
   /** How many tasks a dependency line counts: one task, or a number of them */
   private dependentTasksLabel(count: number): string {
-    return count === 1
-      ? t('taskDetail.dependentTask', '1')
-      : t('taskDetail.dependentTasks', count.toString());
+    return t('taskDetail.dependentTasks', count.toString());
   }
 
   private getDepStatusClass(durum: string): string {
