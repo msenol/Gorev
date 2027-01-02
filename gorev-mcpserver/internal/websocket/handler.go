@@ -26,13 +26,7 @@ func HandleWebSocket(hub *Hub) fiber.Handler {
 		}
 
 		// Create new client
-		client := &Client{
-			ID:          uuid.New().String(),
-			WorkspaceID: workspaceID,
-			Conn:        c,
-			Send:        make(chan *ChangeEvent, 256),
-			done:        make(chan struct{}),
-		}
+		client := NewClient(uuid.New().String(), workspaceID, c)
 
 		// Register client
 		hub.register <- client
@@ -56,9 +50,7 @@ func HandleWebSocket(hub *Hub) fiber.Handler {
 		go client.WritePump()
 		client.ReadPump(hub)
 		<-client.done
-		if err := c.Close(); err != nil {
-			log.Printf("[WebSocket Handler] Failed to close connection: %v", err)
-		}
+		client.shutdown()
 	})
 }
 
