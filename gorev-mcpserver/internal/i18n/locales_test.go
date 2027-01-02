@@ -49,7 +49,7 @@ func readLocale(t *testing.T, name string) map[string]any {
 func stringLocale(t *testing.T, lang string) map[string]string {
 	t.Helper()
 
-	flat, err := flattenLocale(readLocale(t, localeFiles[lang]))
+	flat, err := FlattenLocale(readLocale(t, localeFiles[lang]))
 	require.NoError(t, err)
 	return flat
 }

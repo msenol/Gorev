@@ -70,16 +70,18 @@ func flattenLocaleData(data []byte) ([]byte, error) {
 	if err := json.Unmarshal(data, &nested); err != nil {
 		return nil, err
 	}
-	flat, err := flattenLocale(nested)
+	flat, err := FlattenLocale(nested)
 	if err != nil {
 		return nil, err
 	}
 	return json.Marshal(flat)
 }
 
-// flattenLocale turns a nested locale into the map of its dotted keys to its
-// messages; a leaf which is not a message is an error, not a dropped key
-func flattenLocale(nested map[string]any) (map[string]string, error) {
+// FlattenLocale turns a nested locale into the map of its dotted keys to its
+// messages; a leaf which is not a message is an error, not a dropped key. The
+// loader reads the bundles through it, and the tests which read the locale
+// files do too, so the flattening exists once.
+func FlattenLocale(nested map[string]any) (map[string]string, error) {
 	flat := map[string]string{}
 	var walk func(prefix string, value map[string]any) error
 	walk = func(prefix string, value map[string]any) error {

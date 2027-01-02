@@ -203,7 +203,7 @@ func TestTheTextsNameCommandsTheBinaryHas(t *testing.T) {
 			require.NoError(t, err)
 			var nested map[string]any
 			require.NoError(t, json.Unmarshal(raw, &nested))
-			texts, err := flattenLocale(t, nested)
+			texts, err := i18n.FlattenLocale(nested)
 			require.NoError(t, err)
 			for key, text := range texts {
 				for n, line := range strings.Split(text, "\n") {
@@ -332,36 +332,4 @@ func codeOf(path, document string) []testinghelpers.Line {
 		}
 	}
 	return code
-}
-
-// flattenLocale turns a nested locale into the dotted keys of its messages,
-// as the loader of internal/i18n does at start-up
-func flattenLocale(t *testing.T, nested map[string]any) (map[string]string, error) {
-	t.Helper()
-
-	flat := map[string]string{}
-	var walk func(prefix string, value map[string]any) error
-	walk = func(prefix string, value map[string]any) error {
-		for key, item := range value {
-			id := key
-			if prefix != "" {
-				id = prefix + "." + key
-			}
-			switch v := item.(type) {
-			case map[string]any:
-				if err := walk(id, v); err != nil {
-					return err
-				}
-			case string:
-				flat[id] = v
-			default:
-				t.Fatalf("%s is a %T, not a message", id, item)
-			}
-		}
-		return nil
-	}
-	if err := walk("", nested); err != nil {
-		return nil, err
-	}
-	return flat, nil
 }
