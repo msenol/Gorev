@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -100,172 +101,14 @@ func (e *unknownToolError) Error() string {
 
 // dispatchMCPTool dispatches MCP tool call to appropriate handler
 func (s *APIServer) dispatchMCPTool(ctx context.Context, handlers *mcp.Handlers, toolName string, params map[string]interface{}, wsCtx *WorkspaceContext) (interface{}, error) {
-	// Map tool name to handler method. Every tool the registry registers is
-	// dispatched here; the protocol methods of the bridge have their cases
-	// after the tools. TestTheThreeListsOfTheToolsAgree, reading this switch
-	// against the registry, keeps the two in step.
-	var result interface{}
-	var err error
-
+	// The protocol methods of the bridge itself; the tools go through
+	// CallTool, the one switch the server of the binary dispatches by too,
+	// and this bridge only adds the events a tool's success announces
 	switch toolName {
-	// Task management tools (6)
-	case "gorev_listele":
-		result, err = handlers.GorevListele(params)
-	case "gorev_detay":
-		result, err = handlers.GorevDetay(params)
-	case "gorev_guncelle":
-		result, err = handlers.GorevGuncelle(params)
-		if err == nil {
-			// Emit task updated event
-			if taskID, ok := params["id"].(string); ok {
-				wsCtx.EventEmitter.EmitTaskUpdated(wsCtx.ID, taskID, params)
-			}
-		}
-	case "gorev_duzenle":
-		result, err = handlers.GorevDuzenle(params)
-		if err == nil {
-			// Emit task updated event
-			if taskID, ok := params["id"].(string); ok {
-				wsCtx.EventEmitter.EmitTaskUpdated(wsCtx.ID, taskID, params)
-			}
-		}
-	case "gorev_sil":
-		result, err = handlers.GorevSil(params)
-		if err == nil {
-			// Emit task deleted event
-			if taskID, ok := params["id"].(string); ok {
-				wsCtx.EventEmitter.EmitTaskDeleted(wsCtx.ID, taskID)
-			}
-		}
-
-	// Unified hierarchy handler
-	case "gorev_hierarchy":
-		result, err = handlers.GorevHierarchy(params)
-		if err == nil {
-			action, _ := params["action"].(string)
-			if action == "create_subtask" {
-				// Extract subtask ID and emit task created event
-				if taskID := extractTaskIDFromResult(result); taskID != "" {
-					wsCtx.EventEmitter.EmitTaskCreated(wsCtx.ID, taskID, params)
-				} else {
-					wsCtx.EventEmitter.EmitWorkspaceSync(wsCtx.ID)
-				}
-			} else {
-				wsCtx.EventEmitter.EmitWorkspaceSync(wsCtx.ID)
-			}
-		}
-
-	// Dependency (kept separate - frequently used)
-	case "gorev_bagimlilik_ekle":
-		result, err = handlers.GorevBagimlilikEkle(params)
-		if err == nil {
-			wsCtx.EventEmitter.EmitWorkspaceSync(wsCtx.ID)
-		}
-
-	// Template tools (2)
-	case "template_listele":
-		result, err = handlers.TemplateListele(params)
-	case "templateden_gorev_olustur":
-		result, err = handlers.TemplatedenGorevOlustur(params)
-		if err == nil {
-			// Extract task ID from result and emit task created event
-			if taskID := extractTaskIDFromResult(result); taskID != "" {
-				wsCtx.EventEmitter.EmitTaskCreated(wsCtx.ID, taskID, params)
-			} else {
-				// Fallback to workspace sync if ID extraction fails
-				wsCtx.EventEmitter.EmitWorkspaceSync(wsCtx.ID)
-			}
-		}
-
-	// Project tools (6)
-	case "proje_olustur":
-		result, err = handlers.ProjeOlustur(params)
-		if err == nil {
-			// Extract project ID and emit project created event
-			if projectID := extractTaskIDFromResult(result); projectID != "" {
-				wsCtx.EventEmitter.EmitProjectCreated(wsCtx.ID, projectID, params)
-			} else {
-				wsCtx.EventEmitter.EmitWorkspaceSync(wsCtx.ID)
-			}
-		}
-	case "proje_listele":
-		result, err = handlers.ProjeListele(params)
-	case "proje_gorevleri":
-		result, err = handlers.ProjeGorevleri(params)
-
-	// Unified active project handler
-	case "aktif_proje":
-		result, err = handlers.AktifProje(params)
-		if err == nil {
-			action, _ := params["action"].(string)
-			if action == "set" || action == "clear" {
-				wsCtx.EventEmitter.EmitWorkspaceSync(wsCtx.ID)
-			}
-		}
-
-	// Summary tool (1)
-	case "ozet_goster":
-		result, err = handlers.OzetGoster(params)
-
-	// Unified bulk operations handler
-	case "gorev_bulk":
-		result, err = handlers.GorevBulk(params)
-		if err == nil {
-			wsCtx.EventEmitter.EmitWorkspaceSync(wsCtx.ID)
-		}
-
-	// Unified filter profile handler
-	case "gorev_filter_profile":
-		result, err = handlers.GorevFilterProfile(params)
-
-	// File watch tools
-	case "gorev_file_watch_add":
-		result, err = handlers.GorevFileWatchAdd(params)
-	case "gorev_file_watch_remove":
-		result, err = handlers.GorevFileWatchRemove(params)
-	case "gorev_file_watch_list":
-		result, err = handlers.GorevFileWatchList(params)
-	case "gorev_file_watch_stats":
-		result, err = handlers.GorevFileWatchStats(params)
-
-	// Unified IDE management handler
-	case "gorev_ide":
-		result, err = handlers.IDEManage(params)
-
-	// Unified AI context handler
-	case "gorev_context":
-		result, err = handlers.GorevContext(params)
-		if err == nil {
-			action, _ := params["action"].(string)
-			if action == "set_active" {
-				wsCtx.EventEmitter.EmitWorkspaceSync(wsCtx.ID)
-			}
-		}
-
-	// Unified search handler
-	case "gorev_search":
-		result, err = handlers.GorevSearch(params)
-
-	// Data export/import (kept separate - distinct operations)
-	case "gorev_export":
-		result, err = handlers.GorevExport(params)
-	case "gorev_import":
-		result, err = handlers.GorevImport(params)
-		if err == nil {
-			wsCtx.EventEmitter.EmitWorkspaceSync(wsCtx.ID)
-		}
-
-	// AI advanced (kept separate - complex operations)
-	case "gorev_ai":
-		result, err = handlers.GorevAI(params)
-	case "gorev_suggestions":
-		result, err = handlers.GorevSuggestions(params)
-
-	// MCP Protocol methods
 	case "initialize":
 		// What the server tells of itself: the protocol version of its library, and
 		// the version of its build, as the health check names it
-		result = map[string]interface{}{
+		return map[string]interface{}{
 			"protocolVersion": mcpgo.LATEST_PROTOCOL_VERSION,
 			"capabilities": map[string]interface{}{
 				"tools": map[string]interface{}{},
@@ -274,32 +117,27 @@ func (s *APIServer) dispatchMCPTool(ctx context.Context, handlers *mcp.Handlers,
 				"name":    "gorev",
 				"version": s.buildVersion(),
 			},
-		}
-		err = nil
+		}, nil
 
 	case "tools/list":
 		// The tools the registry registers, as the MCP server lists them
-		result = map[string]interface{}{"tools": mcp.ListTools()}
-		err = nil
+		return map[string]interface{}{"tools": mcp.ListTools()}, nil
 
 	case "notifications/initialized":
 		// Client notification that initialization is complete
-		result = map[string]interface{}{}
-		err = nil
+		return map[string]interface{}{}, nil
 
 	case "resources/list":
 		// Return empty resources list (we don't support resources yet)
-		result = map[string]interface{}{
+		return map[string]interface{}{
 			"resources": []interface{}{},
-		}
-		err = nil
+		}, nil
 
 	case "resources/templates/list":
 		// Return empty resource templates list
-		result = map[string]interface{}{
+		return map[string]interface{}{
 			"resourceTemplates": []interface{}{},
-		}
-		err = nil
+		}, nil
 
 	case "tools/call":
 		// Execute a tool call - body should have "name" and "arguments"
@@ -319,12 +157,84 @@ func (s *APIServer) dispatchMCPTool(ctx context.Context, handlers *mcp.Handlers,
 		// Recursively call dispatchMCPTool with the actual tool name
 		slog.Debug("MCP bridge tool call", "tool", toolCallName, "workspace_id", wsCtx.ID)
 		return s.dispatchMCPTool(ctx, handlers, toolCallName, toolArgs, wsCtx)
+	}
 
-	default:
+	if !registeredToolNames()[toolName] {
 		return nil, &unknownToolError{i18n.TWithLang(i18n.FromContext(ctx), "error.unknownTool", map[string]interface{}{"Tool": toolName})}
 	}
 
+	result, err := handlers.CallTool(toolName, params)
+	if err == nil {
+		emitForTool(toolName, result, params, wsCtx)
+	}
 	return result, err
+}
+
+// registeredToolNames are the names of the tools the registry registers,
+// read once: the registry defines them at start-up and they do not change
+var registeredToolNames = sync.OnceValue(func() map[string]bool {
+	names := map[string]bool{}
+	for _, tool := range mcp.ListTools() {
+		names[tool.Name] = true
+	}
+	return names
+})
+
+// emitForTool announces the success of a tool the bridge dispatched to the
+// clients of the workspace: most tools announce nothing; the ones which
+// change a task, a project or the workspace ask for the event of the change
+// or, where the event has no subject of its own, for a sync of the workspace
+func emitForTool(toolName string, result interface{}, params map[string]interface{}, wsCtx *WorkspaceContext) {
+	emitter := wsCtx.EventEmitter
+	switch toolName {
+	case "gorev_guncelle", "gorev_duzenle":
+		// Emit task updated event
+		if taskID, ok := params["id"].(string); ok {
+			emitter.EmitTaskUpdated(wsCtx.ID, taskID, params)
+		}
+	case "gorev_sil":
+		// Emit task deleted event
+		if taskID, ok := params["id"].(string); ok {
+			emitter.EmitTaskDeleted(wsCtx.ID, taskID)
+		}
+	case "gorev_hierarchy":
+		action, _ := params["action"].(string)
+		if action == "create_subtask" {
+			// Extract subtask ID and emit task created event
+			if taskID := extractTaskIDFromResult(result); taskID != "" {
+				emitter.EmitTaskCreated(wsCtx.ID, taskID, params)
+				return
+			}
+		}
+		emitter.EmitWorkspaceSync(wsCtx.ID)
+	case "gorev_bagimlilik_ekle", "gorev_bulk", "gorev_import":
+		emitter.EmitWorkspaceSync(wsCtx.ID)
+	case "templateden_gorev_olustur":
+		// Extract task ID from result and emit task created event
+		if taskID := extractTaskIDFromResult(result); taskID != "" {
+			emitter.EmitTaskCreated(wsCtx.ID, taskID, params)
+		} else {
+			// Fallback to workspace sync if ID extraction fails
+			emitter.EmitWorkspaceSync(wsCtx.ID)
+		}
+	case "proje_olustur":
+		// Extract project ID and emit project created event
+		if projectID := extractTaskIDFromResult(result); projectID != "" {
+			emitter.EmitProjectCreated(wsCtx.ID, projectID, params)
+		} else {
+			emitter.EmitWorkspaceSync(wsCtx.ID)
+		}
+	case "aktif_proje":
+		action, _ := params["action"].(string)
+		if action == "set" || action == "clear" {
+			emitter.EmitWorkspaceSync(wsCtx.ID)
+		}
+	case "gorev_context":
+		action, _ := params["action"].(string)
+		if action == "set_active" {
+			emitter.EmitWorkspaceSync(wsCtx.ID)
+		}
+	}
 }
 
 // extractTaskIDFromResult extracts task ID from MCP tool result

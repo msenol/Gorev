@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"slices"
 	"sort"
 	"strconv"
 	"testing"
@@ -12,24 +13,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// protocolMethods are the methods the bridge answers besides the tools: the
-// handshake and the listings of the MCP protocol itself
-var protocolMethods = map[string]bool{
-	"initialize":                true,
-	"notifications/initialized": true,
-	"resources/list":            true,
-	"resources/templates/list":  true,
-	"tools/call":                true,
-	"tools/list":                true,
-}
-
-// TestTheThreeListsOfTheToolsAgree reads the tools of the registry against
-// the switches which dispatch them: CallTool, which the server of the binary
-// calls, and dispatchMCPTool, which the REST bridge calls. A tool the
-// registry registers but a switch does not dispatch is answered as unknown
-// on that path, and a case of a switch the registry does not register is
-// dead code which looks reachable.
-func TestTheThreeListsOfTheToolsAgree(t *testing.T) {
+// TestCallToolDispatchesEveryRegisteredTool reads the tools of the registry
+// against the switch which dispatches them, CallTool: a tool the registry
+// registers but the switch does not dispatch is answered as unknown, and a
+// case of the switch the registry does not register is dead code which
+// looks reachable. (The REST bridge dispatches through this same switch.)
+func TestCallToolDispatchesEveryRegisteredTool(t *testing.T) {
 	s := server.NewMCPServer("test", "1.0.0")
 	NewToolRegistry(&Handlers{}).RegisterAllTools(s)
 	registered := registeredTools(t, s)
@@ -37,7 +26,7 @@ func TestTheThreeListsOfTheToolsAgree(t *testing.T) {
 	called := switchCases(t, "handlers.go", "CallTool")
 	var missing, extra []string
 	for name := range registered {
-		if !contains(called, name) {
+		if !slices.Contains(called, name) {
 			missing = append(missing, name)
 		}
 	}
@@ -52,27 +41,6 @@ func TestTheThreeListsOfTheToolsAgree(t *testing.T) {
 		t.Errorf("CallTool dispatches other tools than the registry registers: missing %v, extra %v",
 			missing, extra)
 	}
-
-	dispatched := switchCases(t, "../api/mcp_bridge.go", "dispatchMCPTool")
-	for name := range registered {
-		if !contains(dispatched, name) {
-			t.Errorf("dispatchMCPTool dispatches no case for the registered tool %s", name)
-		}
-	}
-	for _, name := range dispatched {
-		if _, ok := registered[name]; !ok && !protocolMethods[name] {
-			t.Errorf("dispatchMCPTool dispatches %s, which is neither a registered tool nor a protocol method of the bridge", name)
-		}
-	}
-}
-
-func contains(names []string, name string) bool {
-	for _, candidate := range names {
-		if candidate == name {
-			return true
-		}
-	}
-	return false
 }
 
 // switchCases returns the labels of the first switch of the named function
