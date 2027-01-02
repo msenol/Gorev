@@ -31,6 +31,7 @@ func HandleWebSocket(hub *Hub) fiber.Handler {
 			WorkspaceID: workspaceID,
 			Conn:        c,
 			Send:        make(chan *ChangeEvent, 256),
+			done:        make(chan struct{}),
 		}
 
 		// Register client
@@ -48,9 +49,16 @@ func HandleWebSocket(hub *Hub) fiber.Handler {
 		}
 		client.Send <- welcomeEvent
 
-		// Start read and write pumps
+		// Start read and write pumps. The read pump unregisters the
+		// client on exit, which closes Send and ends the write pump;
+		// only then is the connection closed and this handler free to
+		// return it to the pool.
 		go client.WritePump()
 		client.ReadPump(hub)
+		<-client.done
+		if err := c.Close(); err != nil {
+			log.Printf("[WebSocket Handler] Failed to close connection: %v", err)
+		}
 	})
 }
 

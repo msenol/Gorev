@@ -39,6 +39,15 @@ type Client struct {
 	WorkspaceID string
 	Conn        *websocket.Conn
 	Send        chan *ChangeEvent
+
+	// writeMu serializes writes to Conn: the write pump sends broadcasts
+	// while the read pump answers a ping, and the connection allows one
+	// writer at a time
+	writeMu sync.Mutex
+
+	// done is closed when the write pump exits, so the handler can close
+	// the connection only after the pump stopped touching it
+	done chan struct{}
 }
 
 // Hub manages WebSocket connections and broadcasting
@@ -148,11 +157,11 @@ func (h *Hub) GetWorkspaceClientCount(workspaceID string) int {
 
 // ReadPump reads messages from the WebSocket connection
 func (c *Client) ReadPump(hub *Hub) {
+	// Unregistering closes Send, which ends the write pump; the handler
+	// waits for the pump and then closes the connection. Closing it here
+	// would race the pump's writes.
 	defer func() {
 		hub.unregister <- c
-		if err := c.Conn.Close(); err != nil {
-			log.Printf("[WebSocket Client] Failed to close connection: %v", err)
-		}
 	}()
 
 	for {
@@ -173,7 +182,10 @@ func (c *Client) ReadPump(hub *Hub) {
 					"type":      "pong",
 					"timestamp": msg["timestamp"],
 				}
-				if err := c.Conn.WriteJSON(pong); err != nil {
+				c.writeMu.Lock()
+				err := c.Conn.WriteJSON(pong)
+				c.writeMu.Unlock()
+				if err != nil {
 					log.Printf("[WebSocket Client] Failed to send pong: %v", err)
 				}
 			}
@@ -181,10 +193,14 @@ func (c *Client) ReadPump(hub *Hub) {
 	}
 }
 
-// WritePump writes messages to the WebSocket connection
+// WritePump writes messages to the WebSocket connection. It owns no
+// lifecycle: it ends when the hub closes Send and signals done; the
+// handler that started it closes the connection afterwards.
 func (c *Client) WritePump() {
 	defer func() {
-		_ = c.Conn.Close()
+		if c.done != nil {
+			close(c.done)
+		}
 	}()
 
 	for event := range c.Send {
@@ -194,7 +210,10 @@ func (c *Client) WritePump() {
 			continue
 		}
 
-		if err := c.Conn.WriteMessage(websocket.TextMessage, data); err != nil {
+		c.writeMu.Lock()
+		err = c.Conn.WriteMessage(websocket.TextMessage, data)
+		c.writeMu.Unlock()
+		if err != nil {
 			log.Printf("[WebSocket Client] ⚠ Write error: %v", err)
 			return
 		}
