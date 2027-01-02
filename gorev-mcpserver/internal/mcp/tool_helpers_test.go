@@ -259,7 +259,7 @@ func TestCommonValidators(t *testing.T) {
 
 	t.Run("NewCommonValidators", func(t *testing.T) {
 		assert.NotNil(t, validators)
-		assert.NotNil(t, validators.paramValidator)
+		assert.NotNil(t, validators.ParameterValidator)
 	})
 
 	t.Run("ValidateTaskID - valid", func(t *testing.T) {

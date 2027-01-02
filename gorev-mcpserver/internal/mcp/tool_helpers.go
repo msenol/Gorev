@@ -157,43 +157,45 @@ func (tf *TaskFormatter) GetPriorityEmoji(oncelik string) string {
 	}
 }
 
-// CommonValidators contains common validation logic
+// CommonValidators contains common validation logic: the compositions over
+// specific fields, over the parameter validator it embeds — whose methods it
+// answers as its own, so a caller asks one object for both
 type CommonValidators struct {
-	paramValidator *ParameterValidator
+	*ParameterValidator
 }
 
 // NewCommonValidators creates a new common validators instance
 func NewCommonValidators() *CommonValidators {
-	return &CommonValidators{paramValidator: NewParameterValidator()}
+	return &CommonValidators{ParameterValidator: NewParameterValidator()}
 }
 
 // ValidateTaskID validates task ID parameter
 func (cv *CommonValidators) ValidateTaskID(params map[string]interface{}) (string, *mcp.CallToolResult) {
-	return cv.paramValidator.ValidateRequiredString(params, "id")
+	return cv.ValidateRequiredString(params, "id")
 }
 
 // ValidateTaskIDField validates task ID with custom field name
 func (cv *CommonValidators) ValidateTaskIDField(params map[string]interface{}, fieldName string) (string, *mcp.CallToolResult) {
-	return cv.paramValidator.ValidateRequiredString(params, fieldName)
+	return cv.ValidateRequiredString(params, fieldName)
 }
 
 // ValidateTaskStatus validates task status
 func (cv *CommonValidators) ValidateTaskStatus(params map[string]interface{}, required bool) (string, *mcp.CallToolResult) {
 	validStatuses := constants.GetValidTaskStatuses()
-	return cv.paramValidator.ValidateEnum(params, "status", validStatuses, required)
+	return cv.ValidateEnum(params, "status", validStatuses, required)
 }
 
 // ValidateTaskPriority validates task priority
 func (cv *CommonValidators) ValidateTaskPriority(params map[string]interface{}, required bool) (string, *mcp.CallToolResult) {
 	validPriorities := constants.GetValidPriorities()
-	return cv.paramValidator.ValidateEnum(params, "priority", validPriorities, required)
+	return cv.ValidateEnum(params, "priority", validPriorities, required)
 }
 
 // ValidateEnumWhenGiven validates a parameter of the schema that the call may leave
 // out but not give empty, nor with a value outside validValues. The second result is
 // the answer of the tool when it is
 func (cv *CommonValidators) ValidateEnumWhenGiven(params map[string]interface{}, paramName string, validValues []string) (string, *mcp.CallToolResult) {
-	value, result := cv.paramValidator.ValidateEnum(params, paramName, validValues, false)
+	value, result := cv.ValidateEnum(params, paramName, validValues, false)
 	if result == nil && value == "" && params[paramName] != nil {
 		result = mcp.NewToolResultError(i18n.TInvalidValue(i18n.FromContext(context.Background()), paramName, fmt.Sprint(params[paramName]), validValues))
 	}
@@ -202,8 +204,8 @@ func (cv *CommonValidators) ValidateEnumWhenGiven(params map[string]interface{},
 
 // ValidatePagination validates pagination parameters
 func (cv *CommonValidators) ValidatePagination(params map[string]interface{}) (limit, offset int) {
-	limit = cv.paramValidator.ValidateNumber(params, "limit", constants.DefaultTaskLimit)
-	offset = cv.paramValidator.ValidateNumber(params, "offset", constants.DefaultPaginationOffset)
+	limit = cv.ValidateNumber(params, "limit", constants.DefaultTaskLimit)
+	offset = cv.ValidateNumber(params, "offset", constants.DefaultPaginationOffset)
 
 	// Ensure reasonable limits
 	if limit > constants.MaxTaskLimit {
@@ -217,31 +219,6 @@ func (cv *CommonValidators) ValidatePagination(params map[string]interface{}) (l
 	}
 
 	return limit, offset
-}
-
-// ValidateRequiredString validates a required string parameter
-func (cv *CommonValidators) ValidateRequiredString(params map[string]interface{}, paramName string) (string, *mcp.CallToolResult) {
-	return cv.paramValidator.ValidateRequiredString(params, paramName)
-}
-
-// ValidateEnum validates an enum parameter
-func (cv *CommonValidators) ValidateEnum(params map[string]interface{}, paramName string, validValues []string, required bool) (string, *mcp.CallToolResult) {
-	return cv.paramValidator.ValidateEnum(params, paramName, validValues, required)
-}
-
-// ValidateNumber validates a number parameter
-func (cv *CommonValidators) ValidateNumber(params map[string]interface{}, paramName string, defaultValue int) int {
-	return cv.paramValidator.ValidateNumber(params, paramName, defaultValue)
-}
-
-// ValidateBool validates a boolean parameter
-func (cv *CommonValidators) ValidateBool(params map[string]interface{}, paramName string) bool {
-	return cv.paramValidator.ValidateBool(params, paramName)
-}
-
-// ValidateOptionalString validates an optional string parameter
-func (cv *CommonValidators) ValidateOptionalString(params map[string]interface{}, paramName string) string {
-	return cv.paramValidator.ValidateOptionalString(params, paramName)
 }
 
 // ToolHelpers provides common functionality for handlers
