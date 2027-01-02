@@ -97,7 +97,9 @@ func (h *Hub) Run() {
 			h.mu.Unlock()
 
 		case event := <-h.broadcast:
-			h.mu.RLock()
+			// The write lock: a full buffer disconnects its client, which
+			// deletes from the map the counters read.
+			h.mu.Lock()
 			if clients, ok := h.clients[event.WorkspaceID]; ok {
 				for client := range clients {
 					select {
@@ -111,7 +113,7 @@ func (h *Hub) Run() {
 					}
 				}
 			}
-			h.mu.RUnlock()
+			h.mu.Unlock()
 		}
 	}
 }
