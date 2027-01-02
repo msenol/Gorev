@@ -17,7 +17,9 @@ takes the language first and resolves its key from the locale files:
 - `internal/i18n/locales/tr.json` (Turkish, nested; flattened at load)
 - `internal/i18n/locales/en.json` (English, nested; flattened at load)
 
-**Rule**: A new key goes into all four files in `internal/i18n/locales/` (Turkish and English, nested and flat).
+**Rule**: A new key goes into the nested `internal/i18n/locales/tr.json` and
+`internal/i18n/locales/en.json` (Turkish and English); the loader flattens them at load, so there is
+no second file to keep in step.
 
 ---
 

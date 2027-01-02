@@ -258,8 +258,8 @@ göçlerin bıraktığı izleri hâlâ taşır; bulunan her iz, o göçün `sche
 
 `serve`, `init`, `gorev daemon` ve doğrudan veritabanı açan komutlar göçleri ikiliye gömülü `internal/veri`
 dosyalarından alır; sunucu her çalışma alanının veritabanını ve merkezî veritabanını `WorkspaceManager.openDatabase`
-içinde `YeniVeriYoneticiWithEmbeddedMigrationsAndEventEmitter` ile açar. Çalışma dizini nerede olursa olsun göçler
-kullanılabilir: `migrateDB` hiç `.up.sql` dosyası bulamazsa boş bir veritabanı oluşturmak yerine
+içinde `YeniVeriYoneticiWithMigrationsFSAndEventEmitter` ile açar. Çalışma dizini nerede olursa olsun göçler
+kullanılabilir: `migrateFS` hiç `.up.sql` dosyası bulamazsa boş bir veritabanı oluşturmak yerine
 `error.migrationFilesNotFound` ile hata döner. Çalışma alanlarının nasıl bulunduğu
 [Çok Çalışma Alanlı Destek](../guides/features/multi-workspace.md) sayfasındadır.
 

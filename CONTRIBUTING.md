@@ -73,7 +73,7 @@ gorev/
 - `cmd/gorev`: the CLI. `main.go` (`newRootCommand`, `resolveLanguage`, `writeError`, `runServer`, the `serve`,
   `version`, `init`, `template` and `ide` commands), `mcp_commands.go` (`mcp` commands), `daemon.go` (`daemon`,
   `daemon-stop`, `daemon-status`), `mcp_proxy.go` (`mcp-proxy`), `process_manager.go`, `seed.go` (`seed-test-data`),
-  `web_embed.go` (`WebDistFS` from `web/dist`) and `migrations_embed.go` (`getEmbeddedMigrationsFS`).
+  `web_embed.go` (`WebDistFS` from `web/dist`).
 - `internal/mcp`: `tool_registry.go` (`ToolRegistry`, `NewToolRegistry`, `RegisterAllTools`, the 27 tools and their
   handler bindings), `handlers.go` (`Handlers`, `YeniHandlers`, `YeniHandlersWithDebug`), `tool_helpers.go`
   (`ParameterValidator`, `CommonValidators`, formatters), `result.go` (`TextOf`), `server.go` (`YeniMCPSunucu`,
@@ -316,14 +316,12 @@ example `createMCPListCommand` (`mcp_commands.go`) or `createIDECommand` (`main.
 The schema lives in `gorev-mcpserver/internal/veri/migrations/`. A migration is a pair `NNNNNN_name.up.sql` and
 `NNNNNN_name.down.sql` with a six-digit version, numbered from 1 without a gap. This directory is the only copy:
 `internal/veri/embed.go` embeds `migrations/*.sql` with `//go:embed` and exposes `MigrationsFS()`. The commands
-get it through `getEmbeddedMigrationsFS` (`cmd/gorev/migrations_embed.go`); the server gets it in
-`openDatabase` (`internal/api/workspace_manager.go`), which opens the database of every workspace with it, wherever
-the binary runs. The tests carry it in the `MigrationsFS` field of `TestDatabaseConfig`
-(`internal/testing/helpers.go`); the tests of package `test` fill that field with their own
-`getEmbeddedMigrationsFS` (`test/migrations_embed.go`). Nothing else lists a new file. There is no separate
-migration command: a database is migrated when it is opened (`gorev init`, `serve`, the MCP commands,
-`seed-test-data`, and each workspace a daemon or `serve` registers). The runner is `migrateDB` / `migrateDBWithFS`
-in `internal/gorev/veri_yonetici.go`:
+The commands and the server open every database
+with it (`openVeriYonetici` in `cmd/gorev/main.go`, `openDatabase` in `internal/api/workspace_manager.go`),
+wherever the binary runs, and the tests open theirs with `gorev.YeniVeriYonetici`, which carries the same
+migrations. Nothing else lists a new file. There is no separate migration command: a database is migrated
+when it is opened (`gorev init`, `serve`, the MCP commands, `seed-test-data`, and each workspace a daemon
+or `serve` registers). The runner is `migrateFS` in `internal/gorev/veri_yonetici.go`:
 
 - It globs the `*.up.sql` files and refuses a directory which holds none (`error.migrationFilesNotFound`;
   `TestADatabaseIsNotOpenedWithoutMigrations` in `internal/gorev/migrations_test.go`), so that no database is
@@ -427,7 +425,7 @@ mocked transport, so the test checks the request the extension makes.
 - The root `test/` package (`gorev-mcpserver/test`, package `test`) holds the integration tests
   (`integration_test.go`, `mcp_server_integration_test.go`, `export_import_integration_test.go`,
   `ide_integration_test.go`). There is no integration build tag; run `go test ./test -v` in `gorev-mcpserver`. They
-  use embedded migrations through `getEmbeddedMigrationsFS` (`test/migrations_embed.go`) and
+  open their databases with `gorev.YeniVeriYonetici`, which carries the embedded migrations, and
   `SetupTestEnvironmentWithConfig`, so they exercise the MCP handlers against a real database.
 
 ## Before a Commit and a Pull Request
