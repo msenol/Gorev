@@ -142,34 +142,3 @@ func (p *BaseProvider) Supports(feature string) bool {
 
 	return supportedFeatures[feature]
 }
-
-// SetTimeout sets the HTTP client timeout for the provider
-func (p *BaseProvider) SetTimeout(timeout interface{}) {
-	// Type assertion for time.Duration
-	// This is a placeholder - actual implementation would use proper timeout
-}
-
-// ModelCost calculates the cost of a chat completion based on token usage
-func (p *BaseProvider) ModelCost(modelID string, usage ChatUsage) (float64, error) {
-	// Get model info to find pricing
-	ctx := context.Background()
-	models, err := p.ListModels(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("get model info: %w", err)
-	}
-
-	var pricing Pricing
-	for _, m := range models {
-		if m.ID == modelID {
-			pricing = m.Pricing
-			break
-		}
-	}
-
-	// Calculate cost
-	inputCost := float64(usage.PromptTokens) / 1000000 * float64(pricing.Input)
-	outputCost := float64(usage.CompletionTokens) / 1000000 * float64(pricing.Output)
-	totalCost := inputCost + outputCost
-
-	return totalCost, nil
-}
