@@ -62,6 +62,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   mode runs `docker compose` in the proxy and in the extension, where the separate `docker-compose` binary
   current Docker no longer installs was run. The npm package refuses `windows-arm64` as unsupported in the
   wrapper and in its postinstall, where it named a binary no workflow builds
+- In English the extension read counts with a plural noun for every count, a count of one among them
+  ("1 tasks" in the status bar, the tree groups and the detail panel), and two tests pinned the grammar.
+  A counted key carries its singular under a `.one` suffix now, and a count of one takes it; the Turkish
+  bundle needs none, as Turkish has no plural of its own
+- The l10n bundles carried 146 keys no source names — the `wizard.*` keys of a setup flow which no longer
+  exists, one of them linking to a document which does not exist, `statusBar.tasksCount` beside the
+  `statusBar.taskCount` the status bar uses, and whole families of an earlier UI. They are gone, and a test
+  reads the bundles against the sources, so a key which stops being named fails instead of shipping in
+  the package
+- The extension package shipped its dependencies: 657 of its 800 files were `node_modules`, layouts and
+  test suites of packages the extension does not run. It ships one bundle now, built by the
+  `vscode:prepublish` step with esbuild, and `@types/ws` — a types package — is a devDependency like the
+  types it always was. The package is 32 files, and the extension workflow fails if a `node_modules` file
+  would travel in it again
 
 ### Tests
 
@@ -92,6 +106,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the postinstall, `windows-arm64` refused among them
 - The Playwright suite (`sends the default a field shows when it is left untouched`): a task from the Web UI
   form with its priority select untouched is created with the default shown
+- The l10n suite names the singular (`a count of one reads singular, every other count plural`), reads
+  every bundle key against the sources (`every key of the bundles is named in the sources`), and reads the
+  activation of the extension through the public API of the host (`Extension activation (public API)`),
+  which holds for the packaged bundle and the compiled sources alike
+- `gorev-web` has unit tests (`fieldValue.test.ts`, under its test script and `make test`): the value a
+  field shows is the value the submit sends, typed else the template default, a field cleared back to
+  empty included
 
 ## [v0.19.0] - 2026-12-29
 
