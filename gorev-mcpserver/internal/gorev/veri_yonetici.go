@@ -187,7 +187,9 @@ func retryOnBusy(ctx context.Context, operation func() error, maxRetries int) er
 }
 
 // YeniVeriYonetici creates a new VeriYonetici and migrates it with the
-// migrations the binary carries
+// migrations the binary carries. A ":memory:" path opens a named
+// shared-cache database unique to this manager, so the whole connection
+// pool shares one database instead of one per connection.
 func YeniVeriYonetici(dbYolu string) (*VeriYonetici, error) {
 	return YeniVeriYoneticiWithMigrationsFS(dbYolu, veri.MigrationsFS())
 }

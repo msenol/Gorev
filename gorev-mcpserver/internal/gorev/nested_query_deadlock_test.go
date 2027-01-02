@@ -124,9 +124,8 @@ func runConcurrently(t *testing.T, count int, op func() ([]*Gorev, error)) {
 	}
 }
 
-// openFileVeriYonetici opens a workspace database on disk, as in real use, so that
-// every pooled connection works on the same database. The database is closed when
-// the test ends.
+// openFileVeriYonetici opens a workspace database on disk, as in real use. The
+// database is closed when the test ends.
 func openFileVeriYonetici(t *testing.T) *VeriYonetici {
 	t.Helper()
 	return openVeriYoneticiAt(t, filepath.Join(t.TempDir(), "gorev.db"))

@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// setupSearchEngine creates a search engine on a workspace database on disk, so
-// that every pooled connection sees the same tasks. It returns the engine, the
+// setupSearchEngine creates a search engine on a workspace database on disk, as in
+// real use. It returns the engine, the
 // data layer of that database and the IDs of the tasks it holds.
 func setupSearchEngine(t *testing.T) (*SearchEngine, *VeriYonetici, map[string]string) {
 	t.Helper()

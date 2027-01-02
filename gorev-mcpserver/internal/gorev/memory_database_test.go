@@ -14,9 +14,7 @@ import (
 // plain ":memory:" database gives every connection a database of its own,
 // so the second connection sees an empty database instead.
 func TestMemoryDatabaseIsSharedByThePool(t *testing.T) {
-	vy, err := YeniVeriYonetici(":memory:")
-	require.NoError(t, err)
-	defer func() { _ = vy.Kapat() }()
+	vy := openVeriYoneticiAt(t, ":memory:")
 
 	ctx := context.Background()
 	first, err := vy.db.Conn(ctx)
@@ -41,15 +39,10 @@ func TestMemoryDatabaseIsSharedByThePool(t *testing.T) {
 func TestMemoryDatabaseInstancesAreIsolated(t *testing.T) {
 	ctx := context.Background()
 
-	a, err := YeniVeriYonetici(":memory:")
-	require.NoError(t, err)
-	defer func() { _ = a.Kapat() }()
+	a := openVeriYoneticiAt(t, ":memory:")
+	b := openVeriYoneticiAt(t, ":memory:")
 
-	b, err := YeniVeriYonetici(":memory:")
-	require.NoError(t, err)
-	defer func() { _ = b.Kapat() }()
-
-	_, err = a.db.ExecContext(ctx, "CREATE TABLE only_on_a (id INTEGER)")
+	_, err := a.db.ExecContext(ctx, "CREATE TABLE only_on_a (id INTEGER)")
 	require.NoError(t, err)
 
 	var name string

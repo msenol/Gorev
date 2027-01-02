@@ -788,8 +788,7 @@ func TestVeriYonetici_Kapat(t *testing.T) {
 }
 
 func TestVeriYonetici_ConcurrentAccess(t *testing.T) {
-	// Use a temporary file database for concurrent access testing
-	// as :memory: databases don't support true concurrency in SQLite
+	// Use a temporary file database for concurrent access testing, as in real use
 	vy := openFileVeriYonetici(t)
 
 	// Test concurrent writes
