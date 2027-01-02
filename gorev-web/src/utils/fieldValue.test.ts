@@ -20,26 +20,58 @@ const title: Field = {
 
 // The rule the create-task form lives by: what a field shows is what the
 // submit sends — the typed value, else the default the template gives
+const cases: {
+  name: string;
+  field: Field;
+  formData: Record<string, string>;
+  expected: string;
+}[] = [
+  {
+    name: 'takes the value that was typed over the default',
+    field: priority,
+    formData: { priority: 'dusuk' },
+    expected: 'dusuk',
+  },
+  {
+    name: 'takes the default of a field left untouched',
+    field: priority,
+    formData: {},
+    expected: 'yuksek',
+  },
+  {
+    name: 'takes the default of a field cleared back to empty',
+    field: priority,
+    formData: { priority: '' },
+    expected: 'yuksek',
+  },
+  {
+    name: 'takes nothing for a field with neither a value nor a default',
+    field: title,
+    formData: {},
+    expected: '',
+  },
+  {
+    name: 'takes nothing for a field typed back to empty without a default',
+    field: title,
+    formData: { title: '' },
+    expected: '',
+  },
+  {
+    name: 'reads only its own field out of the form data',
+    field: title,
+    formData: { priority: 'dusuk' },
+    expected: '',
+  },
+  {
+    name: 'does not take another field value for its default',
+    field: priority,
+    formData: { title: 'Fix the login button' },
+    expected: 'yuksek',
+  },
+];
+
 describe('fieldValue', () => {
-  it('takes the value that was typed over the default', () => {
-    expect(fieldValue(priority, { priority: 'dusuk' })).toBe('dusuk');
-  });
-
-  it('takes the default of a field left untouched', () => {
-    expect(fieldValue(priority, {})).toBe('yuksek');
-  });
-
-  it('takes the default of a field cleared back to empty', () => {
-    expect(fieldValue(priority, { priority: '' })).toBe('yuksek');
-  });
-
-  it('takes nothing for a field with neither a value nor a default', () => {
-    expect(fieldValue(title, {})).toBe('');
-    expect(fieldValue(title, { title: '' })).toBe('');
-  });
-
-  it('reads only its own field out of the form data', () => {
-    expect(fieldValue(title, { priority: 'dusuk' })).toBe('');
-    expect(fieldValue(priority, { title: 'Fix the login button' })).toBe('yuksek');
+  it.each(cases)('$name', ({ field, formData, expected }) => {
+    expect(fieldValue(field, formData)).toBe(expected);
   });
 });
