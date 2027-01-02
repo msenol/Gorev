@@ -3,6 +3,9 @@ import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { Logger } from './logger';
 
+/** What a t() call may be given: positional values and named objects */
+type L10nArgument = string | number | boolean | Record<string, unknown>;
+
 /**
  * Enhanced L10n manager for Gorev VS Code extension
  * Provides robust localization with proper fallback mechanisms
@@ -11,6 +14,7 @@ class L10nManager {
   private static instance: L10nManager;
   private initialized = false;
   private bundles: Map<string, Record<string, string>> = new Map();
+  private singularBases: Map<string, Set<string>> = new Map();
   private currentLocale = 'en';
 
   // Private constructor prevents external instantiation (singleton pattern)
@@ -63,6 +67,7 @@ class L10nManager {
         const content = readFileSync(enBundlePath, 'utf8');
         const bundle = JSON.parse(content);
         this.bundles.set('en', bundle);
+        this.singularBases.set('en', this.basesWithSingular(bundle));
         Logger.debug('[GOREV-L10N] 10. EN bundle loaded with', Object.keys(bundle).length, 'keys');
       } catch (error) {
         Logger.debug(
@@ -80,6 +85,7 @@ class L10nManager {
         const content = readFileSync(trBundlePath, 'utf8');
         const bundle = JSON.parse(content);
         this.bundles.set('tr', bundle);
+        this.singularBases.set('tr', this.basesWithSingular(bundle));
         Logger.debug('[GOREV-L10N] 12. TR bundle loaded with', Object.keys(bundle).length, 'keys');
       } catch (error) {
         Logger.debug(
@@ -93,7 +99,7 @@ class L10nManager {
   /**
    * Translate a key with arguments
    */
-  public t(key: string, ...args: (string | number | boolean | Record<string, unknown>)[]): string {
+  public t(key: string, ...args: L10nArgument[]): string {
     if (!this.initialized) {
       Logger.debug('[GOREV-L10N] 13. Manager not initialized, returning key:', key);
       return key;
@@ -108,20 +114,21 @@ class L10nManager {
    */
   private manualLookup(
     key: string,
-    args: (string | number | boolean | Record<string, unknown>)[]
+    args: L10nArgument[]
   ): string {
     const simpleLocale = this.getSimpleLocale(this.currentLocale);
     Logger.debug('[GOREV-L10N] 15. Looking up key:', key, 'for locale:', simpleLocale);
 
     // Simple fallback chain: current locale → English → key
-    const bundle = this.bundles.get(simpleLocale) || this.bundles.get('en');
+    const bundleLocale = this.bundles.has(simpleLocale) ? simpleLocale : 'en';
+    const bundle = this.bundles.get(bundleLocale);
 
     if (!bundle) {
       Logger.debug('[GOREV-L10N] 16. No bundle found, returning key:', key);
       return key;
     }
 
-    const translation = this.pluralForm(bundle, key, args);
+    const translation = this.pluralForm(bundleLocale, bundle, key, args);
     Logger.debug('[GOREV-L10N] 17. Translation result:', translation);
 
     // Replace placeholders if needed
@@ -141,11 +148,15 @@ class L10nManager {
    * stays: Turkish has no plural of its own, so it carries no `.one` keys.
    */
   private pluralForm(
+    bundleLocale: string,
     bundle: Record<string, string>,
     key: string,
-    args: (string | number | boolean | Record<string, unknown>)[]
+    args: L10nArgument[]
   ): string {
-    if (this.pluralCount(args) === 1) {
+    // Only a key which has a singular form is ever asked for its count:
+    // of the keys in a bundle that is a few dozen, and t() runs per item
+    // of every tree the extension draws
+    if (this.singularBases.get(bundleLocale)?.has(key) && this.pluralCount(args) === 1) {
       const singular = bundle[`${key}.one`];
       if (singular !== undefined) {
         return singular;
@@ -154,28 +165,45 @@ class L10nManager {
     return bundle[key] || key;
   }
 
+  /** The keys of a bundle which carry a singular form, without the `.one` suffix */
+  private basesWithSingular(bundle: Record<string, string>): Set<string> {
+    const bases = new Set<string>();
+    for (const key of Object.keys(bundle)) {
+      if (key.endsWith('.one')) {
+        bases.add(key.slice(0, -'.one'.length));
+      }
+    }
+    return bases;
+  }
+
   /**
    * The count of a call: the `count` of a named argument when there is one,
    * else the first positional argument that is a number (the callers pass
    * counts as numbers and as numeric strings alike)
    */
-  private pluralCount(
-    args: (string | number | boolean | Record<string, unknown>)[]
-  ): number | undefined {
+  private pluralCount(args: L10nArgument[]): number | undefined {
+    let positional: number | undefined;
     for (const arg of args) {
-      if (typeof arg === 'object' && arg !== null && 'count' in arg) {
-        return Number(arg.count);
+      if (typeof arg === 'object' && arg !== null) {
+        if ('count' in arg) {
+          return Number(arg.count);
+        }
+      } else if (positional === undefined) {
+        if (typeof arg === 'number') {
+          positional = arg;
+        } else if (typeof arg === 'string' && /^-?\d+$/.test(arg.trim())) {
+          positional = Number(arg);
+        }
       }
     }
-    for (const arg of args) {
-      if (typeof arg === 'number') {
-        return arg;
-      }
-      if (typeof arg === 'string' && /^-?\d+$/.test(arg.trim())) {
-        return Number(arg);
-      }
-    }
-    return undefined;
+    return positional;
+  }
+
+  /** The named arguments of a call, the objects among what it was given */
+  private namedArguments(args: L10nArgument[]): Record<string, unknown>[] {
+    return args.filter(
+      (arg): arg is Record<string, unknown> => typeof arg === 'object' && arg !== null
+    );
   }
 
   /**
@@ -184,11 +212,9 @@ class L10nManager {
    */
   private replacePlaceholders(
     text: string,
-    args: (string | number | boolean | Record<string, unknown>)[]
+    args: L10nArgument[]
   ): string {
-    const namedArgs = args.filter(
-      (arg): arg is Record<string, unknown> => typeof arg === 'object' && arg !== null
-    );
+    const namedArgs = this.namedArguments(args);
 
     return text.replace(/\{(\w+)\}/g, (match, placeholder: string) => {
       const arg = /^\d+$/.test(placeholder)
@@ -230,7 +256,7 @@ export async function initializeL10n(context: vscode.ExtensionContext): Promise<
  */
 export function t(
   key: string,
-  ...args: (string | number | boolean | Record<string, unknown>)[]
+  ...args: L10nArgument[]
 ): string {
   if (!globalManager) {
     Logger.warn('L10n not initialized, returning key');
