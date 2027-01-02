@@ -371,9 +371,9 @@ The Go tests live next to the code (`*_test.go`). They use `stretchr/testify` (`
   database (`UseMemoryDB`), creates the default templates and initializes i18n. `SetupTestEnvironmentBasic(t)` wraps
   it into a `*gorev.IsYonetici`; `SetupTestEnvironmentWithConfig(t, config)` adds a custom config and optional
   seeding with `TestDataSeeder` (`SeedTestData`).
-- Every pooled connection of an in-memory database gets a database of its own (`helpers.go`). A test that works
-  from several goroutines or connections uses `UseTempFile: true` (a file in `t.TempDir()`) or `CustomPath`; prefer
-  `MigrationsFS` over `MigrationsPath` when the config carries it.
+- The in-memory database is shared by the manager's pooled connections (`helpers.go`): the manager opens
+  `:memory:` as a named shared-cache database, so a test may work from several goroutines. A test that must
+  inspect the database file itself uses `UseTempFile: true` (a file in `t.TempDir()`) or `CustomPath`.
 - Fixtures: `internal/testing/fixtures/sample_data.go` holds the sample projects, tasks, subtasks, dependencies and
   tags used by `TestDataSeeder` (`NewTestDataSeeder`, `SeedAll`), which `gorev seed-test-data` also uses. For one
   task without the template flow there is `StoreTask` (`tasks.go`); shared ID starts, `SeedShortIDTasks` and the

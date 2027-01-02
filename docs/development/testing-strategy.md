@@ -842,7 +842,7 @@ func BenchmarkVeriYonetici_GorevKaydet(b *testing.B) {
 #### Database Under Concurrent Load
 
 `internal/gorev/veri_yonetici_test.go` holds the load tests. They open a temporary file database with
-`openFileVeriYonetici(t)`, since `:memory:` gives every pooled connection a database of its own, and skip in
+`openFileVeriYonetici(t)`, and skip in
 `-short` mode. `TestVeriYonetici_HighConcurrencyAccess` and `TestVeriYonetici_ConnectionPoolStress` also read the
 database back at the end to check it is not corrupted.
 
@@ -999,8 +999,8 @@ func StoreTask(ctx context.Context, iy *gorev.IsYonetici, baslik, aciklama, once
     sonTarihStr string, etiketIsimleri []string) (*gorev.Gorev, error)
 ```
 
-`:memory:` gives every pooled connection a database of its own: a test that works from several goroutines uses
-`UseTempFile` or `CustomPath`. `UseTempHome`, `Chdir`, `FreePort`, `HoldsTable` and `InTheLanguages` cover the
+An in-memory database is shared between the manager's pooled connections, so a test may work from several
+goroutines on it; `UseTempFile` or `CustomPath` give it a file instead. `UseTempHome`, `Chdir`, `FreePort`, `HoldsTable` and `InTheLanguages` cover the
 other needs of the tests.
 
 ### 📊 Test Data Management
@@ -1226,8 +1226,8 @@ go tool pprof mem.prof
 
 #### Test Optimization
 
-Tests that share one database do not call `t.Parallel`: `:memory:` gives every pooled connection its own
-database, so concurrency tests open a temporary file with `openFileVeriYonetici(t)` instead. A suite with an
+Tests that share one database do not call `t.Parallel`. The load tests open a temporary file with
+`openFileVeriYonetici(t)` so they measure a database on disk. A suite with an
 expensive setup calls it once and runs its sub-tests under it:
 
 ```go
