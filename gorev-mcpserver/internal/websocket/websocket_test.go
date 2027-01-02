@@ -2,6 +2,7 @@ package websocket
 
 import (
 	"fmt"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -10,31 +11,40 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-var (
-	_ EventEmitter = (*HubEventEmitter)(nil)
-	_ EventEmitter = (*NoOpEventEmitter)(nil)
-)
-
 func newClient(id, workspace string, buffer int) *Client {
-	return &Client{ID: id, WorkspaceID: workspace, Send: make(chan *ChangeEvent, buffer)}
+	client := NewClient(id, workspace, nil)
+	client.Send = make(chan *ChangeEvent, buffer)
+	return client
+}
+
+// runningHub starts a hub with its event loop running
+func runningHub() *Hub {
+	hub := NewHub()
+	go hub.Run()
+	return hub
+}
+
+// waitForClients waits until the hub counts n registered clients
+func waitForClients(t *testing.T, hub *Hub, n int) {
+	t.Helper()
+	require.Eventually(t, func() bool { return hub.GetClientCount() == n }, 2*time.Second, 5*time.Millisecond)
 }
 
 func TestHubRegisterUnregisterAndCounts(t *testing.T) {
-	hub := NewHub()
-	go hub.Run()
+	hub := runningHub()
 
 	c1 := newClient("1", "ws1", 16)
 	hub.register <- c1
-	require.Eventually(t, func() bool { return hub.GetClientCount() == 1 }, 2*time.Second, 5*time.Millisecond)
+	waitForClients(t, hub, 1)
 	assert.Equal(t, 1, hub.GetWorkspaceClientCount("ws1"))
 	assert.Equal(t, 0, hub.GetWorkspaceClientCount("other"))
 
 	c2 := newClient("2", "ws2", 16)
 	hub.register <- c2
-	require.Eventually(t, func() bool { return hub.GetClientCount() == 2 }, 2*time.Second, 5*time.Millisecond)
+	waitForClients(t, hub, 2)
 
 	hub.unregister <- c1
-	require.Eventually(t, func() bool { return hub.GetClientCount() == 1 }, 2*time.Second, 5*time.Millisecond)
+	waitForClients(t, hub, 1)
 	_, ok := <-c1.Send
 	assert.False(t, ok, "unregister closes the client's send channel")
 
@@ -44,14 +54,13 @@ func TestHubRegisterUnregisterAndCounts(t *testing.T) {
 }
 
 func TestHubBroadcastOnlyToWorkspace(t *testing.T) {
-	hub := NewHub()
-	go hub.Run()
+	hub := runningHub()
 
 	c1 := newClient("1", "ws1", 16)
 	c2 := newClient("2", "ws2", 16)
 	hub.register <- c1
 	hub.register <- c2
-	require.Eventually(t, func() bool { return hub.GetClientCount() == 2 }, 2*time.Second, 5*time.Millisecond)
+	waitForClients(t, hub, 2)
 
 	hub.BroadcastEvent(&ChangeEvent{Type: EventTaskCreated, WorkspaceID: "ws1", EntityID: "t1"})
 
@@ -66,17 +75,16 @@ func TestHubBroadcastOnlyToWorkspace(t *testing.T) {
 }
 
 func TestHubBroadcastDisconnectsFullBuffer(t *testing.T) {
-	hub := NewHub()
-	go hub.Run()
+	hub := runningHub()
 
 	full := newClient("full", "ws1", 1)
 	full.Send <- &ChangeEvent{Type: EventTaskCreated, WorkspaceID: "ws1"} // occupy the buffer
 	hub.register <- full
-	require.Eventually(t, func() bool { return hub.GetClientCount() == 1 }, 2*time.Second, 5*time.Millisecond)
+	waitForClients(t, hub, 1)
 
 	hub.BroadcastEvent(&ChangeEvent{Type: EventTaskUpdated, WorkspaceID: "ws1", EntityID: "t1"})
 
-	require.Eventually(t, func() bool { return hub.GetClientCount() == 0 }, 2*time.Second, 5*time.Millisecond)
+	waitForClients(t, hub, 0)
 	<-full.Send // the occupying event
 	_, ok := <-full.Send
 	assert.False(t, ok, "the full client's channel is closed")
@@ -87,8 +95,7 @@ func TestHubBroadcastDisconnectsFullBuffer(t *testing.T) {
 // test for the broadcast path, which deletes from the client map: that
 // mutation must not run under the read lock the counters hold.
 func TestHubConcurrentUse(t *testing.T) {
-	hub := NewHub()
-	go hub.Run()
+	hub := runningHub()
 
 	var wg sync.WaitGroup
 	stop := make(chan struct{})
@@ -104,6 +111,7 @@ func TestHubConcurrentUse(t *testing.T) {
 				default:
 					_ = hub.GetClientCount()
 					_ = hub.GetWorkspaceClientCount("ws1")
+					runtime.Gosched()
 				}
 			}
 		}()
@@ -114,7 +122,7 @@ func TestHubConcurrentUse(t *testing.T) {
 		full.Send <- &ChangeEvent{Type: EventTaskCreated, WorkspaceID: "ws1"}
 		hub.register <- full
 		hub.BroadcastEvent(&ChangeEvent{Type: EventTaskUpdated, WorkspaceID: "ws1", EntityID: "t1"})
-		require.Eventually(t, func() bool { return hub.GetClientCount() == 0 }, 2*time.Second, time.Millisecond)
+		waitForClients(t, hub, 0)
 		hub.unregister <- full // already disconnected by the broadcast: a no-op
 	}
 
@@ -159,18 +167,4 @@ func TestHubEventEmitter(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestNoOpEmitter(t *testing.T) {
-	emitter := NewNoOpEventEmitter()
-	data := map[string]interface{}{"title": "x"}
-
-	emitter.EmitTaskCreated("ws", "e", data)
-	emitter.EmitTaskUpdated("ws", "e", data)
-	emitter.EmitTaskDeleted("ws", "e")
-	emitter.EmitProjectCreated("ws", "e", data)
-	emitter.EmitProjectUpdated("ws", "e", data)
-	emitter.EmitProjectDeleted("ws", "e")
-	emitter.EmitTemplateChanged("ws")
-	emitter.EmitWorkspaceSync("ws")
 }

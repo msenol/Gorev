@@ -28,8 +28,7 @@ func TestWebSocketUpgradeMiddlewareRejectsPlainHTTP(t *testing.T) {
 // loopback: the registration, the welcome event, ping/pong, a broadcast and
 // the unregistration when the client goes away.
 func TestHandleWebSocketLive(t *testing.T) {
-	hub := NewHub()
-	go hub.Run()
+	hub := runningHub()
 
 	app := fiber.New()
 	app.Get("/ws", WebSocketUpgradeMiddleware(), HandleWebSocket(hub))
@@ -63,7 +62,7 @@ func TestHandleWebSocketLive(t *testing.T) {
 	require.True(t, ok)
 	assert.NotEmpty(t, data["client_id"])
 
-	require.Eventually(t, func() bool { return hub.GetClientCount() == 1 }, 2*time.Second, 5*time.Millisecond)
+	waitForClients(t, hub, 1)
 	assert.Equal(t, 1, hub.GetWorkspaceClientCount("ws42"))
 
 	// Ping is answered with pong, echoing the timestamp.
@@ -82,5 +81,5 @@ func TestHandleWebSocketLive(t *testing.T) {
 
 	// When the client goes away the hub unregisters it.
 	_ = conn.Close()
-	require.Eventually(t, func() bool { return hub.GetClientCount() == 0 }, 2*time.Second, 5*time.Millisecond)
+	waitForClients(t, hub, 0)
 }
