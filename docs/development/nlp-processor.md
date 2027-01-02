@@ -4,7 +4,7 @@
 **Last Updated**: December 28, 2026  
 **Status**: Production Ready  
 **Languages**: Turkish 🇹🇷 | English 🇺🇸  
-**Coverage**: the server is at 70.7% of its statements (`make test-coverage`; goal 80%+)
+**Coverage**: the server is at 76.7% of its statements (`make test-coverage`; goal 80%+)
 
 ---
 
@@ -273,7 +273,7 @@ covers `AIContextYonetici.NLPQuery`, `internal/gorev/ai_context_query_rules_test
 as it asks, and `internal/gorev/ai_context_search_test.go` that such a query changes no task.
 `internal/gorev/search_engine_fts_test.go` covers the FTS5 search and the filters the processor reads from a query.
 
-The repository reports the coverage of the whole server: 70.7% of its statements (`make test-coverage`, goal 80%+).
+The repository reports the coverage of the whole server: 76.7% of its statements (`make test-coverage`, goal 80%+).
 No separate figure for the NLP processor is reported.
 
 ### 🏗️ Test Structure

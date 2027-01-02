@@ -415,7 +415,7 @@ mocked transport, so the test checks the request the extension makes.
 
 ### Coverage and the Root `test` Package
 
-- The server is at 70.7% of its statements (`CLAUDE.md`); the goal is 80%+. `make test-coverage` in
+- The server is at 76.7% of its statements (`CLAUDE.md`); the goal is 80%+. `make test-coverage` in
   `gorev-mcpserver` runs `go test -v -coverprofile=coverage.out ./...` and writes `coverage.html`
   (`make server-coverage` at the root); the CI runs
   `go test -race -p 1 -coverprofile=coverage.txt -covermode=atomic -timeout 60m ./...` and keeps `coverage.txt`.

@@ -2,7 +2,7 @@
 
 **Version**: v0.19.0
 **Last Updated**: January 2, 2027
-**Coverage**: Server 70.7% of statements (goal 80%+) | VS Code extension: no coverage report
+**Coverage**: Server 76.7% of statements (goal 80%+) | VS Code extension: no coverage report
 **Status**: Production Ready
 **Compliance**: Rule 15 Compliant
 
@@ -25,7 +25,7 @@
 ## 📝 Overview
 
 Gorev v0.14.0 introduced a **comprehensive testing infrastructure expansion** with 8 critical test suites. Today the
-Go server is at **70.7% of its statements** (`make test-coverage`; goal 80%+), and the VS Code extension has no
+Go server is at **76.7% of its statements** (`make test-coverage`; goal 80%+), and the VS Code extension has no
 coverage report: its suite runs inside the extension host, where no collector is attached. This document outlines our
 testing strategy, methodologies, and best practices following **Rule 15 compliance** principles.
 
@@ -42,7 +42,7 @@ testing strategy, methodologies, and best practices following **Rule 15 complian
 
 | Area | Coverage | Where the tests live |
 |------|----------|----------------------|
-| **Go server** | 70.7% of statements (`make test-coverage`; goal 80%+) | `gorev-mcpserver/internal`, `cmd/gorev` and `test/` |
+| **Go server** | 76.7% of statements (`make test-coverage`; goal 80%+) | `gorev-mcpserver/internal`, `cmd/gorev` and `test/` |
 | **VS Code extension** | No coverage report (runs inside the extension host) | `gorev-vscode/test/unit/` and `test/integration/playwright/` |
 
 ---
@@ -152,7 +152,7 @@ gorev-mcpserver/
 
 - **Scope**: Individual function/method testing
 - **Purpose**: Validate core business logic in isolation
-- **Coverage**: the server is at 70.7% of its statements (`make test-coverage`; goal 80%+)
+- **Coverage**: the server is at 76.7% of its statements (`make test-coverage`; goal 80%+)
 
 #### 2. **Integration Tests** (`test/*_test.go`)
 
@@ -728,8 +728,8 @@ display, which `xvfb-run -a` gives it. The documentation workflow checks the Mar
 
 #### Quality Gates Configuration
 
-The workflows have no coverage threshold: the server is at 70.7% of its statements and the goal of 80%+ is a rule
-of `CLAUDE.md`, not a failing check in CI. The gates that run are:
+`go-test.yml` fails below a coverage floor: the server is at 76.7% of its statements, the floor is 76%,
+and the goal of 80%+ stays a rule of `CLAUDE.md`. The gates that run are:
 
 - `go-test.yml` fails on a lint or test failure and uploads `coverage.txt` as an artifact
 - `vscode-extension.yml` fails when compile, lint or the extension-host suite fails
@@ -1260,7 +1260,7 @@ v0.14.0, together with the shared helpers and the CI workflows, provide:
 
 ### 🏆 Key Achievements
 
-1. **70.7% Server Statement Coverage** - measured with `make test-coverage`; the goal is 80%+ (`CLAUDE.md`);
+1. **76.7% Server Statement Coverage** - measured with `make test-coverage`; the goal is 80%+ (`CLAUDE.md`);
    the extension has no coverage report
 2. **Race Detector in CI** - the server suite runs with `go test -race -p 1 -timeout 60m ./...`, one package at a
    time

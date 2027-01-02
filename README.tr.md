@@ -25,7 +25,7 @@
 ![Go Version](https://img.shields.io/badge/Go-1.23+-00ADD8?style=flat-square&logo=go)
 ![MCP](https://img.shields.io/badge/MCP-Compatible-4A154B?style=flat-square&logo=anthropic)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
-![Test Coverage](https://img.shields.io/badge/Coverage-70.7%25-yellow?style=flat-square)
+![Test Coverage](https://img.shields.io/badge/Coverage-76.7%25-yellow?style=flat-square)
 ![Platform](https://img.shields.io/badge/Platform-Linux%20|%20macOS%20|%20Windows-blue?style=flat-square)
 
 **MCP uyumlu AI asistanları (Claude, VS Code, Windsurf, Cursor) için Türkçe ve İngilizce görev yönetimi**

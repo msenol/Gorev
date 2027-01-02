@@ -91,6 +91,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with them by tests alone. The loader flattens the nested files at start-up now — the flattening the
   agreement test proved equal to the flat files, key for key — and the `*_flat.json` files are gone,
   with seven dead migration error keys of the removed temp-directory runner
+- `internal/websocket` carried two races: a broadcast which disconnected a client with a full buffer deleted
+  from the client map under the read lock, and the read pump answered a ping by writing to the connection
+  while the write pump broadcast on it, both pumps closing a connection the handler had already taken back.
+  Writes are serialized now, the broadcast holds the write lock, and the handler closes the connection only
+  after the write pump ended
+- An in-memory database gave every pooled connection a database of its own, so a manager which served
+  several goroutines scattered its data over the pool. `YeniVeriYonetici` opens `:memory:` as a named
+  shared-cache database now: one manager, one database, still isolated from every other manager
 
 ### Tests
 
@@ -132,6 +140,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TestMigrationsRunFromTheGivenFilesystem` (package `gorev`) and the `the project root is found by its
   go.mod` subtest of `TestGetDatabasePath` (package `main`): the runner applies the migrations of the
   filesystem it is given, and the root is found by its module
+- `internal/config`, `internal/ai/providers` and `internal/websocket` have tests for the first time: the
+  server configuration and its environment, the providers against a local fake API (no network, no real
+  provider), and the hub, the emitter and the handler over a real socket. The tests found the providers'
+  two timeout setters and `ModelCost` dead code, and the websocket races above
+- The Go workflow refuses a drop of the statement coverage below 76% (the suite stands at 76.7%; the goal
+  of 80%+ is unchanged). The documents name the measured coverage instead of the 70.7% of December 2026
 
 ## [v0.19.0] - 2026-12-29
 
