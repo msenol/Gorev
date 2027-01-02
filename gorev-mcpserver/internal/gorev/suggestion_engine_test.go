@@ -31,7 +31,7 @@ func TestDaysUntilDue(t *testing.T) {
 // so a task due in three days stopped being a risk in the first hours of the day east
 // of UTC, and one due today was "0 days overdue" from midnight on
 func TestDeadlineSuggestionsCountCalendarDays(t *testing.T) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYonetici(":memory:")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
 

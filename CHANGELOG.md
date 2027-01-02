@@ -76,6 +76,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `vscode:prepublish` step with esbuild, and `@types/ws` — a types package — is a devDependency like the
   types it always was. The package is 32 files, and the extension workflow fails if a `node_modules` file
   would travel in it again
+- 61 of the 94 named string constants of `internal/constants` were read nowhere outside their file — 24
+  of the 27 tool names, most of them tools the unified registry replaced, and the whole response-field
+  and database-field blocks. They are gone, and a test reads the declarations against the module
+  sources, so a constant which stops being read fails instead of standing in the file looking used.
+  `CommonValidators` embeds its parameter validator now instead of forwarding five of its methods
+- The migration runner copied the embedded migrations into a `gorev-migrations-*` temporary directory
+  on every database open and printed DEBUG lines to stderr while doing it, and tests opened databases
+  through a path-based constructor no production code used. One runner applies the `*.up.sql` files of
+  the filesystem it is given, logging progress at debug level; the constructors take an `fs.FS`,
+  `veri.MigrationsFS()` returns it without an error `fs.Sub` cannot give, and the project root is found
+  by the `go.mod` which declares the module, not by a directory of migrations
+- The runtime read only the flat locale bundles, and the nested `tr.json`/`en.json` were kept in step
+  with them by tests alone. The loader flattens the nested files at start-up now — the flattening the
+  agreement test proved equal to the flat files, key for key — and the `*_flat.json` files are gone,
+  with seven dead migration error keys of the removed temp-directory runner
 
 ### Tests
 
@@ -111,6 +126,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `gorev-web` has unit tests (`fieldValue.test.ts`, under its test script and `make test`): the value a
   field shows is the value the submit sends, typed else the template default, a field cleared back to
   empty included
+- `TestEveryNamedConstantIsUsed` (package `constants`) and `TestTheThreeListsOfTheToolsAgree` (package
+  `mcp`): the named constants are read, and the registry, `CallTool` and the bridge dispatch agree on
+  the tools
+- `TestMigrationsRunFromTheGivenFilesystem` (package `gorev`) and the `the project root is found by its
+  go.mod` subtest of `TestGetDatabasePath` (package `main`): the runner applies the migrations of the
+  filesystem it is given, and the root is found by its module
 
 ## [v0.19.0] - 2026-12-29
 

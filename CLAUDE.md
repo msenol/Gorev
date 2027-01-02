@@ -91,8 +91,9 @@ git commit -m "feat: your message"
 4. **i18n Strings**: A message built for a request uses
    `i18n.TWithLang(i18n.FromContext(ctx), "key", data)` (in an MCP handler: `lang`);
    `i18n.T("key", data)` is for a message outside a request (command line, start-up, tool
-   descriptions). A new key goes into all four files in `internal/i18n/locales/` (Turkish
-   and English, nested and flat)
+   descriptions). A new key goes into the nested `tr.json` and `en.json` in
+   `internal/i18n/locales/`; the flat keys the runtime reads are flattened from
+   them at load, so there is no second file to keep in step
 5. **Rule 15 Compliance**: NO workarounds, NO technical debt, NO quick fixes
 6. **Test Coverage**: All new code must have tests (the server is at 70.7% of its statements,
    goal 80%+; the extension has no coverage report)

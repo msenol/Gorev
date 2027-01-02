@@ -14,7 +14,7 @@ import (
 )
 
 func TestAltGorevOperations(t *testing.T) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYonetici(":memory:")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
 
@@ -300,7 +300,7 @@ func TestIsYonetici_AltGorevOperations(t *testing.T) {
 // hierarchy end when the table holds a circle, which a file imported with its IDs
 // kept can write: with UNION ALL they never returned
 func TestHierarchyQueriesEndOnACircleInTheTable(t *testing.T) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYonetici(":memory:")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
 

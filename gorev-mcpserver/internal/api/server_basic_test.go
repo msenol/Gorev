@@ -22,7 +22,7 @@ func newInMemoryTestServer(t *testing.T) (*APIServer, *gorev.VeriYonetici) {
 	t.Helper()
 	require.NoError(t, i18n.Initialize())
 
-	veriYonetici, err := gorev.YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	veriYonetici, err := gorev.YeniVeriYonetici(":memory:")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, veriYonetici.Kapat()) })
 

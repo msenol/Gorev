@@ -14,8 +14,7 @@ import (
 // skips the versions it recorded before. A gap in the numbers or an up file without a
 // down file would leave a database at a version the runner never reaches or cannot leave.
 func TestMigrationsFS(t *testing.T) {
-	migrations, err := MigrationsFS()
-	require.NoError(t, err)
+	migrations := MigrationsFS()
 
 	entries, err := fs.ReadDir(migrations, ".")
 	require.NoError(t, err)

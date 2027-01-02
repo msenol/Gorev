@@ -1,7 +1,7 @@
 # 🧪 Gorev Testing Strategy - Comprehensive Test Infrastructure
 
 **Version**: v0.19.0
-**Last Updated**: December 29, 2026
+**Last Updated**: January 2, 2027
 **Coverage**: Server 70.7% of statements (goal 80%+) | VS Code extension: no coverage report
 **Status**: Production Ready
 **Compliance**: Rule 15 Compliant
@@ -814,7 +814,7 @@ func BenchmarkNLPProcessor_ParseTimeExpressions(b *testing.B) {
 
 ```go
 func BenchmarkVeriYonetici_GorevKaydet(b *testing.B) {
-    vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+    vy, err := YeniVeriYoneticiWithMigrationsFS(":memory:", veri.MigrationsFS())
     if err != nil {
         b.Fatalf("failed to create VeriYonetici: %v", err)
     }

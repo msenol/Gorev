@@ -992,7 +992,7 @@ func TestAFileWatcherHoldsNoInotifyInstanceUntilItWatches(t *testing.T) {
 // whose directory is gone, is not one of the paths of its task: it was listed
 // although the file system did not watch it
 func TestAFileWatcherWatchesAgainThePathsSavedBefore(t *testing.T) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYonetici(":memory:")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
 	ctx := context.Background()

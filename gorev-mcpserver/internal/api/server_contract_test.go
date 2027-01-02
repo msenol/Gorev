@@ -79,7 +79,7 @@ func setupContractTestServer(t *testing.T) (*APIServer, *gorev.VeriYonetici) {
 	t.Helper()
 
 	_ = i18n.Initialize()
-	vy, err := gorev.YeniVeriYonetici(filepath.Join(t.TempDir(), "gorev.db"), "file://../../internal/veri/migrations")
+	vy, err := gorev.YeniVeriYonetici(filepath.Join(t.TempDir(), "gorev.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		require.NoError(t, vy.Kapat())

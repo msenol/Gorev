@@ -95,7 +95,7 @@ func SetupTestEnvironment(t *testing.T) *TestEnvironment {
 	}
 
 	// Create in-memory database
-	dataManager, err := gorev.YeniVeriYonetici(constants.TestDatabaseURI, constants.TestMigrationsPath)
+	dataManager, err := gorev.YeniVeriYonetici(constants.TestDatabaseURI)
 	if err != nil {
 		t.Fatalf("Failed to create test data manager: %v", err)
 	}

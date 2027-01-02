@@ -3,7 +3,9 @@ package gorev
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -30,7 +32,7 @@ func TestYeniVeriYonetici(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			vy, err := YeniVeriYonetici(tc.dbYolu, "file://../../internal/veri/migrations")
+			vy, err := YeniVeriYonetici(tc.dbYolu)
 			if tc.wantErr {
 				if err == nil {
 					t.Error("expected error but got nil")
@@ -46,7 +48,7 @@ func TestYeniVeriYonetici(t *testing.T) {
 }
 
 func TestVeriYonetici_GorevKaydet(t *testing.T) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYonetici(":memory:")
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
@@ -135,7 +137,7 @@ func TestVeriYonetici_GorevKaydet(t *testing.T) {
 }
 
 func TestVeriYonetici_GorevGetir(t *testing.T) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYonetici(":memory:")
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
@@ -201,7 +203,7 @@ func TestVeriYonetici_GorevGetir(t *testing.T) {
 }
 
 func TestVeriYonetici_GorevleriGetir(t *testing.T) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYonetici(":memory:")
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
@@ -296,7 +298,7 @@ func TestVeriYonetici_GorevleriGetir(t *testing.T) {
 }
 
 func TestVeriYonetici_GorevGuncelle(t *testing.T) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYonetici(":memory:")
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
@@ -395,7 +397,7 @@ func TestVeriYonetici_GorevGuncelle(t *testing.T) {
 }
 
 func TestVeriYonetici_GorevSil(t *testing.T) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYonetici(":memory:")
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
@@ -460,7 +462,7 @@ func TestVeriYonetici_GorevSil(t *testing.T) {
 }
 
 func TestVeriYonetici_ProjeKaydet(t *testing.T) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYonetici(":memory:")
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
@@ -521,7 +523,7 @@ func TestVeriYonetici_ProjeKaydet(t *testing.T) {
 }
 
 func TestVeriYonetici_ProjeGetir(t *testing.T) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYonetici(":memory:")
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
@@ -585,7 +587,7 @@ func TestVeriYonetici_ProjeGetir(t *testing.T) {
 }
 
 func TestVeriYonetici_ProjeleriGetir(t *testing.T) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYonetici(":memory:")
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
@@ -640,7 +642,7 @@ func TestVeriYonetici_ProjeleriGetir(t *testing.T) {
 }
 
 func TestVeriYonetici_ProjeGorevleriGetir(t *testing.T) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYonetici(":memory:")
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
@@ -767,7 +769,7 @@ func TestVeriYonetici_ProjeGorevleriGetir(t *testing.T) {
 }
 
 func TestVeriYonetici_Kapat(t *testing.T) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYonetici(":memory:")
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
@@ -833,7 +835,7 @@ func TestVeriYonetici_ConcurrentAccess(t *testing.T) {
 }
 
 func TestVeriYonetici_SQLInjection(t *testing.T) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYonetici(":memory:")
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
@@ -886,7 +888,7 @@ func TestVeriYonetici_SQLInjection(t *testing.T) {
 }
 
 func TestVeriYonetici_NullHandling(t *testing.T) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYonetici(":memory:")
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
@@ -941,7 +943,7 @@ func TestVeriYonetici_NullHandling(t *testing.T) {
 }
 
 func TestVeriYonetici_Etiketleme(t *testing.T) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYonetici(":memory:")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
 
@@ -1005,7 +1007,7 @@ func TestVeriYonetici_Etiketleme(t *testing.T) {
 
 // TestVeriYonetici_BulkDependencyCounts tests the new bulk dependency count methods
 func TestVeriYonetici_BulkDependencyCounts(t *testing.T) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYonetici(":memory:")
 	if err != nil {
 		t.Fatalf("failed to create VeriYonetici: %v", err)
 	}
@@ -1179,7 +1181,7 @@ func TestVeriYonetici_BulkDependencyCounts(t *testing.T) {
 
 // Benchmark functions for performance testing
 func BenchmarkVeriYonetici_GorevKaydet(b *testing.B) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYonetici(":memory:")
 	if err != nil {
 		b.Fatalf("failed to create VeriYonetici: %v", err)
 	}
@@ -1204,7 +1206,7 @@ func BenchmarkVeriYonetici_GorevKaydet(b *testing.B) {
 }
 
 func BenchmarkVeriYonetici_GorevleriGetir(b *testing.B) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYonetici(":memory:")
 	if err != nil {
 		b.Fatalf("failed to create VeriYonetici: %v", err)
 	}
@@ -1233,7 +1235,7 @@ func BenchmarkVeriYonetici_GorevleriGetir(b *testing.B) {
 }
 
 func BenchmarkVeriYonetici_ProjeKaydet(b *testing.B) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYonetici(":memory:")
 	if err != nil {
 		b.Fatalf("failed to create VeriYonetici: %v", err)
 	}
@@ -1256,7 +1258,7 @@ func BenchmarkVeriYonetici_ProjeKaydet(b *testing.B) {
 }
 
 func BenchmarkVeriYonetici_GorevGuncelle(b *testing.B) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYonetici(":memory:")
 	if err != nil {
 		b.Fatalf("failed to create VeriYonetici: %v", err)
 	}
@@ -1650,4 +1652,31 @@ func TestVeriYonetici_LongRunningConcurrency(t *testing.T) {
 		t.Logf("Test passed with %d errors (%.2f%%), within acceptable 1%% error rate for stress test",
 			len(errors), float64(len(errors))/float64(totalOps)*100)
 	}
+}
+
+// TestMigrationsRunFromTheGivenFilesystem: the runner reads the migrations
+// from the fs.FS it is given — here an in-memory one with two of its own —
+// applies them in name order and records their versions; a second open of
+// the same database applies none of them again
+func TestMigrationsRunFromTheGivenFilesystem(t *testing.T) {
+	migrations := fstest.MapFS{
+		"000001_create_notes.up.sql": {Data: []byte("CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT);")},
+		"000002_create_tags.up.sql":  {Data: []byte("CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT);")},
+	}
+	dbPath := filepath.Join(t.TempDir(), "test.db")
+
+	vy, err := YeniVeriYoneticiWithMigrationsFS(dbPath, migrations)
+	require.NoError(t, err)
+	version, err := vy.SemaSurumu(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, "2", version)
+	require.NoError(t, vy.Kapat())
+
+	// A second open finds both recorded and applies nothing again
+	vy, err = YeniVeriYoneticiWithMigrationsFS(dbPath, migrations)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
+	version, err = vy.SemaSurumu(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, "2", version)
 }

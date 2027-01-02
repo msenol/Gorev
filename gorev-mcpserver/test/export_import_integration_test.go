@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
-	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/gorev"
 	mcphandlers "github.com/msenol/gorev/internal/mcp"
 	testinghelpers "github.com/msenol/gorev/internal/testing"
@@ -21,7 +20,6 @@ import (
 func setupTestDB(t *testing.T) *gorev.VeriYonetici {
 	config := &testinghelpers.TestDatabaseConfig{
 		UseMemoryDB:     true,
-		MigrationsPath:  constants.TestMigrationsPathIntegration,
 		CreateTemplates: true,
 		InitializeI18n:  true,
 	}
@@ -36,7 +34,6 @@ func setupTestDB(t *testing.T) *gorev.VeriYonetici {
 func setupTestDBOnFile(t *testing.T) *gorev.VeriYonetici {
 	config := &testinghelpers.TestDatabaseConfig{
 		UseTempFile:     true,
-		MigrationsPath:  constants.TestMigrationsPathIntegration,
 		CreateTemplates: true,
 		InitializeI18n:  true,
 	}

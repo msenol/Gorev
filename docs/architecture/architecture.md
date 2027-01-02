@@ -1,7 +1,7 @@
 # Sistem Mimarisi
 
 > **Sürüm**: v0.19.0
-> **Son Güncelleme**: 27 Aralık 2026
+> **Son Güncelleme**: 2 Ocak 2027
 
 Bu sayfa, Gorev v0.19.0 kodunun bileşenlerini ve bir isteğin bileşenler arasında nasıl ilerlediğini anlatır.
 Araçların, rotaların ve komutların ayrıntısı için bağlantılı sayfalara bakın.
@@ -232,10 +232,9 @@ Veritabanı SQLite'tır. Sürücü saf Go olan `modernc.org/sqlite` (`sql.Open("
 
 Göçler `internal/veri/migrations/` altındadır (`000001`–`000019`, her biri `.up.sql` ve `.down.sql`) ve
 `internal/veri/embed.go` içindeki `//go:embed migrations/*.sql` ile ikiliye gömülür; `MigrationsFS()` bu dosyaları
-döndürür. `cmd/gorev/migrations_embed.go` içindeki `getEmbeddedMigrationsFS` bunu `openVeriYonetici`'ye taşır; sunucu
-ise her çalışma alanının veritabanını `WorkspaceManager.openDatabase` ile doğrudan bununla açar. `migrateDBWithFS`
-gömülü dosyaları geçici bir dizine çıkarır ve dosya tabanlı göçü çalıştırır: `migrateDB` önce `*.up.sql` dosyalarını
-arar ve hiçbirini bulamazsa `error.migrationFilesNotFound` ile döner; sonra `schema_migrations(version, dirty)`
+döndürür. `openVeriYonetici` ve sunucunun `WorkspaceManager.openDatabase`ı veritabanlarını bununla açar.
+`migrateFS` verilen dosya sistemindeki `*.up.sql` dosyalarını arar ve hiçbirini bulamazsa
+`error.migrationFilesNotFound` ile döner; sonra `schema_migrations(version, dirty)`
 tablosunu kurar ve uygulanmamış her `.up.sql` sürümü sırasıyla `migrationCalistir` içinde tek bir işlemde (transaction)
 çalıştırıp sürümü kaydeder. Tablo boşsa `repairMigrationStateIfNeeded` devreye girer: kayıtları silinmiş bir veritabanı,
 göçlerin bıraktığı izleri hâlâ taşır; bulunan her iz, o göçün `schema_migrations` kaydı olarak yazılır. Göçlerden sonra
@@ -259,8 +258,8 @@ göçlerin bıraktığı izleri hâlâ taşır; bulunan her iz, o göçün `sche
 
 `serve`, `init`, `gorev daemon` ve doğrudan veritabanı açan komutlar göçleri ikiliye gömülü `internal/veri`
 dosyalarından alır; sunucu her çalışma alanının veritabanını ve merkezî veritabanını `WorkspaceManager.openDatabase`
-içinde `YeniVeriYoneticiWithEmbeddedMigrationsAndEventEmitter` ile açar. Çalışma dizini nerede olursa olsun göçler
-kullanılabilir: `migrateDB` hiç `.up.sql` dosyası bulamazsa boş bir veritabanı oluşturmak yerine
+içinde `YeniVeriYoneticiWithMigrationsFSAndEventEmitter` ile açar. Çalışma dizini nerede olursa olsun göçler
+kullanılabilir: `migrateFS` hiç `.up.sql` dosyası bulamazsa boş bir veritabanı oluşturmak yerine
 `error.migrationFilesNotFound` ile hata döner. Çalışma alanlarının nasıl bulunduğu
 [Çok Çalışma Alanlı Destek](../guides/features/multi-workspace.md) sayfasındadır.
 
@@ -304,8 +303,8 @@ REST sunucusu iki sağlık ucu sunar:
 ## Çok Dillilik
 
 `internal/i18n` paketi `github.com/nicksnyder/go-i18n/v2/i18n` paketini kullanır. `internal/i18n/locales/`
-altındaki dört dosya (`tr.json`, `en.json`, `tr_flat.json`, `en_flat.json`) çalışma zamanında `tr_flat.json` ve
-`en_flat.json` olarak okunur; dosyalar çalışma dizininde ya da ikilinin yanında yoksa `locales_embed.go`
+altındaki iki dosya (`tr.json`, `en.json`) çalışma zamanında okunurken düz anahtarlara açılır; dosyalar
+çalışma dizininde ya da ikilinin yanında yoksa `locales_embed.go`
 içindeki `//go:embed locales/*.json` kopyası kullanılır. Varsayılan dil Türkçedir; desteklenen diller
 `SupportedLanguages()` ile `tr` ve `en` olarak listelenir.
 

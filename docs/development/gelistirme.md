@@ -208,8 +208,8 @@ type Gorev struct {
 - İstek için üretilen mesaj: `i18n.TWithLang(i18n.FromContext(ctx), "key", data)` (MCP işleyicisi `lang`
   kullanır).
 - İstek dışındaki mesajlar (komut satırı, açılış, araç açıklamaları): `i18n.T("key", data)`.
-- Yeni anahtar `internal/i18n/locales/` altındaki dört dosyaya eklenir: `tr.json`, `en.json`, `tr_flat.json`,
-  `en_flat.json`.
+- Yeni anahtar `internal/i18n/locales/` altındaki iki dosyaya eklenir: `tr.json`, `en.json`. Çalışma anında
+  okunan düz anahtarlar bu dosyalar yüklenirken üretilir; ayrıca bakılacak `*_flat.json` dosyası yoktur.
 
 ```go
 // İstek içinde

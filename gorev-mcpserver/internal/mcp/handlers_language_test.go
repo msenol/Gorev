@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
 	testinghelpers "github.com/msenol/gorev/internal/testing"
@@ -24,7 +23,6 @@ func setupLanguageHandlers(t *testing.T) (*Handlers, testinghelpers.LinksOfATask
 
 	vy, cleanup := testinghelpers.SetupTestDatabase(t, &testinghelpers.TestDatabaseConfig{
 		UseTempFile:     true,
-		MigrationsPath:  constants.TestMigrationsPathMCP,
 		CreateTemplates: true,
 	})
 	t.Cleanup(cleanup)

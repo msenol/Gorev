@@ -16,12 +16,9 @@ import (
 
 // getTestConfigWithEmbeddedMigrations returns a test config with embedded migrations
 func getTestConfigWithEmbeddedMigrations(t *testing.T) *testinghelpers.TestDatabaseConfig {
-	migrationsFS, err := getEmbeddedMigrationsFS()
-	require.NoError(t, err, "Failed to get embedded migrations FS")
 
 	return &testinghelpers.TestDatabaseConfig{
 		UseMemoryDB:     true,
-		MigrationsFS:    migrationsFS,
 		CreateTemplates: true,
 		InitializeI18n:  true,
 	}
@@ -409,7 +406,6 @@ func TestProjeListele(t *testing.T) {
 	// Create test environment using standardized helpers
 	config := &testinghelpers.TestDatabaseConfig{
 		UseMemoryDB:     true,
-		MigrationsPath:  constants.TestMigrationsPathIntegration,
 		CreateTemplates: true,
 		InitializeI18n:  true,
 	}

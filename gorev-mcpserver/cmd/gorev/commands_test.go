@@ -199,10 +199,12 @@ func TestTheTextsNameCommandsTheBinaryHas(t *testing.T) {
 	tree, tools := newCommandsOf(), toolNames()
 	for _, lang := range i18n.SupportedLanguages() {
 		t.Run(lang, func(t *testing.T) {
-			raw, err := os.ReadFile(filepath.Join(moduleRoot, "internal", "i18n", "locales", lang+"_flat.json"))
+			raw, err := os.ReadFile(filepath.Join(moduleRoot, "internal", "i18n", "locales", lang+".json"))
 			require.NoError(t, err)
-			var texts map[string]string
-			require.NoError(t, json.Unmarshal(raw, &texts))
+			var nested map[string]any
+			require.NoError(t, json.Unmarshal(raw, &nested))
+			texts, err := i18n.FlattenLocale(nested)
+			require.NoError(t, err)
 			for key, text := range texts {
 				for n, line := range strings.Split(text, "\n") {
 					checkCommands(t, fmt.Sprintf("%s:%d (%s)", key, n+1, lang), line, tree, tools)

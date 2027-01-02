@@ -137,7 +137,7 @@ func openFileVeriYonetici(t *testing.T) *VeriYonetici {
 func openVeriYoneticiAt(t *testing.T, path string) *VeriYonetici {
 	t.Helper()
 
-	vy, err := YeniVeriYonetici(path, constants.TestMigrationsPath)
+	vy, err := YeniVeriYonetici(path)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		require.NoError(t, vy.Kapat())

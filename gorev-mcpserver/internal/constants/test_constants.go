@@ -4,21 +4,6 @@ package constants
 const (
 	// TestDatabaseURI for in-memory test database
 	TestDatabaseURI = ":memory:"
-
-	// TestMigrationsPath for test database migrations
-	TestMigrationsPath = "file://../../internal/veri/migrations"
-
-	// TestMigrationsPathShort for tests in internal/veri
-	TestMigrationsPathShort = "file://migrations"
-
-	// TestMigrationsPathLong for deeply nested test files
-	TestMigrationsPathLong = "file://../../../internal/veri/migrations"
-
-	// TestMigrationsPathIntegration for integration test files
-	TestMigrationsPathIntegration = "file://../internal/veri/migrations"
-
-	// TestMigrationsPathMCP for MCP package tests (2 levels up)
-	TestMigrationsPathMCP = "file://../../internal/veri/migrations"
 )
 
 // Test data constants for consistent test values
@@ -27,13 +12,10 @@ const (
 	TestTaskID = "12345678-1234-1234-1234-123456789012"
 
 	// TestProjectID common test project UUID
-	TestProjectID = "87654321-4321-4321-4321-210987654321"
 
 	// TestUserID common test user identifier
-	TestUserID = "test-user-001"
 
 	// TestTemplateID common test template UUID
-	TestTemplateID = "template-1234-5678-9012-345678901234"
 
 	// TestTaskShortID common test task short ID (8 chars)
 	TestTaskShortID = "12345678"
@@ -64,11 +46,9 @@ const (
 
 // Test language and localization constants
 const (
-	// DefaultTestLanguage for i18n testing
-	DefaultTestLanguage = "tr"
+// DefaultTestLanguage for i18n testing
 
-	// AlternateTestLanguage for i18n testing
-	AlternateTestLanguage = "en"
+// AlternateTestLanguage for i18n testing
 )
 
 // Test iteration and limit constants
@@ -80,19 +60,14 @@ const (
 	TestIterationMedium = 50
 
 	// TestIterationLarge for large test loops
-	TestIterationLarge = 100
 
 	// TestIterationStress for stress testing
-	TestIterationStress = 1000
 
 	// TestTimeoutShort for quick operations (milliseconds)
-	TestTimeoutShort = 100
 
 	// TestTimeoutMedium for medium operations (milliseconds)
-	TestTimeoutMedium = 500
 
 	// TestTimeoutLong for long operations (milliseconds)
-	TestTimeoutLong = 1000
 
 	// TestConcurrencySmall for small concurrent tests
 	TestConcurrencySmall = 5
@@ -116,7 +91,6 @@ const (
 	TestTimeoutLongSeconds = 15
 
 	// TestTimeoutStressSeconds for stress test timeouts (seconds)
-	TestTimeoutStressSeconds = 25
 
 	// TestTimeoutLargeSeconds for large operation timeouts (seconds)
 	TestTimeoutLargeSeconds = 30
@@ -125,7 +99,6 @@ const (
 	TestCallTimeoutMs = 10
 
 	// TestRaceMicroseconds small delay for race condition tests (microseconds)
-	TestRaceMicroseconds = 1
 )
 
 // Test success rate and threshold constants
@@ -143,25 +116,21 @@ const (
 // Test string constants for common test values
 const (
 	// TestTaskTitle common test task title (Turkish)
-	TestTaskTitle = "Test Görev"
 
 	// TestTaskTitleEN common test task title (English)
 	TestTaskTitleEN = "Test Task"
 
 	// TestTaskDescription common test task description (Turkish)
-	TestTaskDescription = "Test görev açıklaması"
 
 	// TestTaskDescriptionEN common test task description (English)
 	TestTaskDescriptionEN = "Test task description"
 
 	// TestProjectName common test project name (Turkish)
-	TestProjectName = "Test Projesi"
 
 	// TestProjectNameEN common test project name (English)
 	TestProjectNameEN = "Test Project"
 
 	// TestProjectDescription common test project description (Turkish)
-	TestProjectDescription = "Test proje açıklaması"
 
 	// TestProjectDescriptionEN common test project description (English)
 	TestProjectDescriptionEN = "Test project description"
@@ -180,13 +149,10 @@ const (
 	TestResearchTopic = "testing"
 
 	// TestTagName common test tag name
-	TestTagName = "test-tag"
 
 	// TestInvalidID invalid ID for negative testing
-	TestInvalidID = "invalid-id"
 
 	// TestEmptyString empty string for testing
-	TestEmptyString = ""
 
 	// TestPerformanceImprovement common test performance improvement text
 	TestPerformanceImprovement = "50% reduction in page load time"
@@ -195,10 +161,8 @@ const (
 // Test date constants
 const (
 	// TestDateString standardized test date
-	TestDateString = "2025-01-15"
 
 	// TestDateTimeString standardized test datetime
-	TestDateTimeString = "2025-01-15 10:30:00"
 
 	// TestFutureDateString standardized future test date
 	TestFutureDateString = "2025-12-31"
@@ -225,10 +189,8 @@ const (
 	TestPaginationLimit = 10
 
 	// TestLargeOffset for testing pagination with large offset
-	TestLargeOffset = 1000
 
 	// TestStressIterations for stress testing
-	TestStressIterations = 1000
 
 	// TestLongTitleLength for testing very long titles
 	TestLongTitleLength = 200

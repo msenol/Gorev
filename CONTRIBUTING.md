@@ -73,7 +73,7 @@ gorev/
 - `cmd/gorev`: the CLI. `main.go` (`newRootCommand`, `resolveLanguage`, `writeError`, `runServer`, the `serve`,
   `version`, `init`, `template` and `ide` commands), `mcp_commands.go` (`mcp` commands), `daemon.go` (`daemon`,
   `daemon-stop`, `daemon-status`), `mcp_proxy.go` (`mcp-proxy`), `process_manager.go`, `seed.go` (`seed-test-data`),
-  `web_embed.go` (`WebDistFS` from `web/dist`) and `migrations_embed.go` (`getEmbeddedMigrationsFS`).
+  `web_embed.go` (`WebDistFS` from `web/dist`).
 - `internal/mcp`: `tool_registry.go` (`ToolRegistry`, `NewToolRegistry`, `RegisterAllTools`, the 27 tools and their
   handler bindings), `handlers.go` (`Handlers`, `YeniHandlers`, `YeniHandlersWithDebug`), `tool_helpers.go`
   (`ParameterValidator`, `CommonValidators`, formatters), `result.go` (`TextOf`), `server.go` (`YeniMCPSunucu`,
@@ -96,7 +96,8 @@ gorev/
   checks, `ClientTracker`), `internal/websocket` (hub and emitters `EmitTaskCreated`, `EmitTaskUpdated`, ...).
 - `internal/i18n`: `manager.go` (`Initialize`, `T`, `TWithLang`), `helpers.go` (`FromContext`, `SetLanguage`,
   `DetectLanguage`, `SupportedLanguages`, the typed helpers `TValidation`, `TInvalidValue`, `TCreated`,
-  `TFetchFailed`, ...), `locales_embed.go`, `locales/` (`tr.json`, `en.json`, `tr_flat.json`, `en_flat.json`).
+  `TFetchFailed`, ...), `locales_embed.go`, `locales/` (`tr.json`, `en.json`, flattened into the keys the
+  runtime reads at load).
 - `internal/veri`: `embed.go` embeds `migrations/*.sql` (`MigrationsFS()`); `migrations/` holds `000001` to
   `000019`, each with a `.up.sql` and a `.down.sql` file.
 - `internal/testing`: `helpers.go` (`SetupTestDatabase`, `SetupTestEnvironmentBasic`, `SetupTestEnvironmentWithConfig`,
@@ -127,7 +128,7 @@ Rule 15 of `CLAUDE.md` is the standard of the project: zero tolerance for shortc
   `i18n.TWithLang(i18n.FromContext(ctx), "key", data)`; an MCP handler takes `lang := h.extractLanguage()` and
   passes it to the typed helpers (`i18n.TInvalidValue(lang, ...)`, `i18n.TCreateFailed(lang, ...)`).
   `i18n.T("key", data)` is for texts outside a request (command line, start-up, tool descriptions). A new key goes
-  into all four files in `internal/i18n/locales/` (`tr.json`, `en.json`, `tr_flat.json`, `en_flat.json`).
+  into the nested `tr.json` and `en.json` in `internal/i18n/locales/`.
 - Wrap errors with context: `fmt.Errorf("context: %w", err)`. Mistakes of the caller (a value outside an enum, a
   short ID naming two tasks, a start over an unfinished dependency, a completion over an unfinished subtask, a
   link closing a circle) are `InvalidInputError`; a missing record is a `NotFoundError` (`errors.go`).
@@ -181,9 +182,9 @@ Rule 15 of `CLAUDE.md` is the standard of the project: zero tolerance for shortc
    `/api/v1/mcp/*`, which the extension calls and which emits the WebSocket events). A tool missing from a switch
    is answered as an unknown tool.
 
-4. **Messages**: add the keys to all four files of `internal/i18n/locales/`: the nested `tr.json` and `en.json`
-   and the flat `tr_flat.json` and `en_flat.json` (the runtime loads the flat files). The tests of
-   `internal/i18n/locales_test.go` keep the four in line: `TestNestedAndFlatLocalesAgree`,
+4. **Messages**: add the keys to the nested `tr.json` and `en.json` of `internal/i18n/locales/` (the
+   loader flattens them into the keys the runtime reads, so there is no second file to keep in step). The
+   tests of `internal/i18n/locales_test.go` keep the two in line:
    `TestLocalesHaveTheSameKeys`, `TestLocalesHaveTheSamePlaceholders`, `TestNoLocaleKeyIsRepeated` and
    `TestEveryKeyTheCodeUsesIsTranslated`.
 
@@ -292,7 +293,7 @@ example `createMCPListCommand` (`mcp_commands.go`) or `createIDECommand` (`main.
   add the command to its table), `TestRootCommandResolvesTheLanguage`, `TestTemplateCommands`, `TestIDECommands`,
   `TestMCPListCommandListsTheRegisteredTools`, `TestMCPCommandsRefuseBadInput`, `TestSeedTestData`,
   `TestDaemonCommandsAnswerInTheLanguage`. A command that opens the database has its own test in the package.
-- `TestTheTextsNameCommandsTheBinaryHas` reads the flat locale files (`tr_flat.json`, `en_flat.json`) and requires
+- `TestTheTextsNameCommandsTheBinaryHas` reads the locale files (`tr.json`, `en.json`) and requires
   every command named in a text to exist with its subcommands and flags. `TestTheDocumentsNameCommandsTheBinaryHas`
   does the same for every Markdown and HTML page of the repository (outside `node_modules`, `.git`, `.claude`,
   `out`, `dist`, `binaries` and `.vscode-test`), reading the fenced blocks and the code spans; a tool after
@@ -315,14 +316,12 @@ example `createMCPListCommand` (`mcp_commands.go`) or `createIDECommand` (`main.
 The schema lives in `gorev-mcpserver/internal/veri/migrations/`. A migration is a pair `NNNNNN_name.up.sql` and
 `NNNNNN_name.down.sql` with a six-digit version, numbered from 1 without a gap. This directory is the only copy:
 `internal/veri/embed.go` embeds `migrations/*.sql` with `//go:embed` and exposes `MigrationsFS()`. The commands
-get it through `getEmbeddedMigrationsFS` (`cmd/gorev/migrations_embed.go`); the server gets it in
-`openDatabase` (`internal/api/workspace_manager.go`), which opens the database of every workspace with it, wherever
-the binary runs. The tests carry it in the `MigrationsFS` field of `TestDatabaseConfig`
-(`internal/testing/helpers.go`); the tests of package `test` fill that field with their own
-`getEmbeddedMigrationsFS` (`test/migrations_embed.go`). Nothing else lists a new file. There is no separate
-migration command: a database is migrated when it is opened (`gorev init`, `serve`, the MCP commands,
-`seed-test-data`, and each workspace a daemon or `serve` registers). The runner is `migrateDB` / `migrateDBWithFS`
-in `internal/gorev/veri_yonetici.go`:
+The commands and the server open every database
+with it (`openVeriYonetici` in `cmd/gorev/main.go`, `openDatabase` in `internal/api/workspace_manager.go`),
+wherever the binary runs, and the tests open theirs with `gorev.YeniVeriYonetici`, which carries the same
+migrations. Nothing else lists a new file. There is no separate migration command: a database is migrated
+when it is opened (`gorev init`, `serve`, the MCP commands, `seed-test-data`, and each workspace a daemon
+or `serve` registers). The runner is `migrateFS` in `internal/gorev/veri_yonetici.go`:
 
 - It globs the `*.up.sql` files and refuses a directory which holds none (`error.migrationFilesNotFound`;
   `TestADatabaseIsNotOpenedWithoutMigrations` in `internal/gorev/migrations_test.go`), so that no database is
@@ -426,7 +425,7 @@ mocked transport, so the test checks the request the extension makes.
 - The root `test/` package (`gorev-mcpserver/test`, package `test`) holds the integration tests
   (`integration_test.go`, `mcp_server_integration_test.go`, `export_import_integration_test.go`,
   `ide_integration_test.go`). There is no integration build tag; run `go test ./test -v` in `gorev-mcpserver`. They
-  use embedded migrations through `getEmbeddedMigrationsFS` (`test/migrations_embed.go`) and
+  open their databases with `gorev.YeniVeriYonetici`, which carries the embedded migrations, and
   `SetupTestEnvironmentWithConfig`, so they exercise the MCP handlers against a real database.
 
 ## Before a Commit and a Pull Request

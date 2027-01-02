@@ -19,7 +19,6 @@ func TestServeSunucu(t *testing.T) {
 	// Create a test server
 	config := &testinghelpers.TestDatabaseConfig{
 		UseMemoryDB:     true,
-		MigrationsPath:  constants.TestMigrationsPath,
 		CreateTemplates: false,
 		InitializeI18n:  true,
 	}
@@ -77,7 +76,6 @@ func TestYeniMCPSunucu_EdgeCases(t *testing.T) {
 			setupFunc: func() *gorev.IsYonetici {
 				config := &testinghelpers.TestDatabaseConfig{
 					UseMemoryDB:     true,
-					MigrationsPath:  constants.TestMigrationsPath,
 					CreateTemplates: false,
 					InitializeI18n:  true,
 				}
@@ -124,7 +122,6 @@ func TestServerToolRegistration(t *testing.T) {
 	// Create handlers
 	config := &testinghelpers.TestDatabaseConfig{
 		UseMemoryDB:     true,
-		MigrationsPath:  constants.TestMigrationsPath,
 		CreateTemplates: false,
 		InitializeI18n:  true,
 	}
@@ -162,7 +159,6 @@ func toolsOf(t *testing.T, sunucu *server.MCPServer) []mcp.Tool {
 func TestServersCreatedConcurrentlyHoldEveryTool(t *testing.T) {
 	config := &testinghelpers.TestDatabaseConfig{
 		UseMemoryDB:     true,
-		MigrationsPath:  constants.TestMigrationsPath,
 		CreateTemplates: false,
 		InitializeI18n:  true,
 	}
@@ -196,9 +192,9 @@ func TestAServerListsEveryToolOverEitherKindOfDatabase(t *testing.T) {
 		config *testinghelpers.TestDatabaseConfig
 	}{
 		{"an in-memory database", &testinghelpers.TestDatabaseConfig{
-			UseMemoryDB: true, MigrationsPath: constants.TestMigrationsPath, InitializeI18n: true}},
+			UseMemoryDB: true, InitializeI18n: true}},
 		{"a file database", &testinghelpers.TestDatabaseConfig{
-			UseTempFile: true, MigrationsPath: constants.TestMigrationsPath, InitializeI18n: true}},
+			UseTempFile: true, InitializeI18n: true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			isYonetici, cleanup := testinghelpers.SetupTestEnvironmentWithConfig(t, tc.config)

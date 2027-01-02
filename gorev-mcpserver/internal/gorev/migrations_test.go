@@ -15,8 +15,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const tumGocler = "file://../../internal/veri/migrations"
-
 // gocYollari answers the up migrations of the repository, the first version first
 func gocYollari(t *testing.T) []string {
 	t.Helper()
@@ -73,7 +71,7 @@ func TestADatabaseWhichLostItsMigrationRecordsOpensAgain(t *testing.T) {
 	for son := 1; son <= sonuncu; son++ {
 		t.Run(fmt.Sprintf("version %d", son), func(t *testing.T) {
 			dbYolu := filepath.Join(t.TempDir(), "gorev.db")
-			vy, err := YeniVeriYonetici(dbYolu, "file://"+goclerKadar(t, son))
+			vy, err := YeniVeriYoneticiWithMigrationsFS(dbYolu, os.DirFS(goclerKadar(t, son)))
 			require.NoError(t, err)
 
 			// Migration 000010 makes the search table which nothing reads, and migration
@@ -85,7 +83,7 @@ func TestADatabaseWhichLostItsMigrationRecordsOpensAgain(t *testing.T) {
 			require.NoError(t, err)
 			require.NoError(t, vy.Kapat())
 
-			vy, err = YeniVeriYonetici(dbYolu, tumGocler)
+			vy, err = YeniVeriYonetici(dbYolu)
 			require.NoError(t, err)
 			defer func() { _ = vy.Kapat() }()
 
@@ -110,7 +108,7 @@ THIS IS NOT SQL;
 `), 0644))
 
 	dbYolu := filepath.Join(t.TempDir(), "gorev.db")
-	_, err := YeniVeriYonetici(dbYolu, "file://"+dir)
+	_, err := YeniVeriYoneticiWithMigrationsFS(dbYolu, os.DirFS(dir))
 	require.ErrorContains(t, err, "2")
 
 	db, err := sql.Open("sqlite", dbYolu)
@@ -124,7 +122,7 @@ THIS IS NOT SQL;
 
 	// The migration repaired, the next start runs it
 	require.NoError(t, os.WriteFile(yarim, []byte("CREATE TABLE yarim (id INTEGER);"), 0644))
-	vy, err := YeniVeriYonetici(dbYolu, "file://"+dir)
+	vy, err := YeniVeriYoneticiWithMigrationsFS(dbYolu, os.DirFS(dir))
 	require.NoError(t, err)
 	defer func() { _ = vy.Kapat() }()
 
@@ -146,10 +144,10 @@ func TestADatabaseIsNotOpenedWithoutMigrations(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			dbYolu := filepath.Join(t.TempDir(), "gorev.db")
 
-			_, err := YeniVeriYonetici(dbYolu, "file://"+tt.gocler)
+			_, err := YeniVeriYoneticiWithMigrationsFS(dbYolu, os.DirFS(tt.gocler))
 
 			assert.EqualError(t, err, i18n.T("error.migrationFailed", map[string]interface{}{
-				"Error": i18n.T("error.migrationFilesNotFound", map[string]interface{}{"Path": tt.gocler}),
+				"Error": i18n.T("error.migrationFilesNotFound"),
 			}))
 
 			// Nothing was written: no table of a task, and no record of a migration
@@ -167,7 +165,7 @@ func TestADatabaseIsNotOpenedWithoutMigrations(t *testing.T) {
 func TestASubtaskWhoseParentIsGoneBecomesARootTask(t *testing.T) {
 	ctx := context.Background()
 	dbYolu := filepath.Join(t.TempDir(), "gorev.db")
-	vy, err := YeniVeriYonetici(dbYolu, "file://"+goclerKadar(t, 18))
+	vy, err := YeniVeriYoneticiWithMigrationsFS(dbYolu, os.DirFS(goclerKadar(t, 18)))
 	require.NoError(t, err)
 
 	now := time.Now()
@@ -180,7 +178,7 @@ func TestASubtaskWhoseParentIsGoneBecomesARootTask(t *testing.T) {
 	require.NoError(t, vy.GorevSil(ctx, parent.ID))
 	require.NoError(t, vy.Kapat())
 
-	vy, err = YeniVeriYonetici(dbYolu, tumGocler)
+	vy, err = YeniVeriYonetici(dbYolu)
 	require.NoError(t, err)
 	defer func() { _ = vy.Kapat() }()
 

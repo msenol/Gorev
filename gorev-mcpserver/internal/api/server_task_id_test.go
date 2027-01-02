@@ -26,8 +26,7 @@ func setupTaskIDServer(t *testing.T) (*APIServer, *gorev.VeriYonetici) {
 	t.Cleanup(func() { _ = i18n.SetLanguage("") })
 
 	vy, cleanup := testinghelpers.SetupTestDatabase(t, &testinghelpers.TestDatabaseConfig{
-		UseTempFile:    true,
-		MigrationsPath: constants.TestMigrationsPath,
+		UseTempFile: true,
 	})
 	t.Cleanup(cleanup)
 	testinghelpers.SeedShortIDTasks(t, vy)
@@ -201,7 +200,7 @@ func TestAStartThatNamesNoTaskIsNotFoundForEveryRoute(t *testing.T) {
 // the cause
 func TestALookupThatFailsIsNotATaskThatIsNotThere(t *testing.T) {
 	_ = i18n.Initialize()
-	vy, err := gorev.YeniVeriYonetici(filepath.Join(t.TempDir(), "kapali.db"), constants.TestMigrationsPath)
+	vy, err := gorev.YeniVeriYonetici(filepath.Join(t.TempDir(), "kapali.db"))
 	require.NoError(t, err)
 	require.NoError(t, vy.Kapat())
 	server := NewAPIServer("8080", gorev.YeniIsYonetici(vy))

@@ -122,7 +122,6 @@ func setupConcurrencyTestEnvironment(t *testing.T) (*Handlers, func()) {
 	// Use temp file instead of memory database for better concurrency support
 	config := &testinghelpers.TestDatabaseConfig{
 		UseTempFile:     true,
-		MigrationsPath:  constants.TestMigrationsPath,
 		CreateTemplates: true, // Templates needed for concurrency tests
 		InitializeI18n:  true,
 	}
@@ -141,7 +140,6 @@ func TestConcurrentToolRegistration(t *testing.T) {
 	// Use temp file instead of memory database for better concurrency support
 	config := &testinghelpers.TestDatabaseConfig{
 		UseTempFile:     true,
-		MigrationsPath:  constants.TestMigrationsPath,
 		CreateTemplates: true,
 		InitializeI18n:  true,
 	}

@@ -24,10 +24,11 @@ import (
 // them, and the sources that use the keys, from there.
 const moduleRoot = "../.."
 
-// localeFiles names the nested and the flat file of each language
-var localeFiles = map[string][2]string{
-	"tr": {"tr.json", "tr_flat.json"},
-	"en": {"en.json", "en_flat.json"},
+// localeFiles names the nested locale file of each language: the only
+// copy, flattened by the loader into the keys the bundle is read by
+var localeFiles = map[string]string{
+	"tr": "tr.json",
+	"en": "en.json",
 }
 
 // placeholder matches a template field such as {{.Name}}
@@ -43,36 +44,14 @@ func readLocale(t *testing.T, name string) map[string]any {
 	return messages
 }
 
-// stringLocale reads a flat locale file as the map of keys to messages
+// stringLocale reads a locale file flattened, as the map of keys to messages
+// the loader reads them by
 func stringLocale(t *testing.T, lang string) map[string]string {
 	t.Helper()
 
-	raw, err := os.ReadFile(filepath.Join(moduleRoot, "internal", "i18n", "locales", localeFiles[lang][1]))
+	flat, err := FlattenLocale(readLocale(t, localeFiles[lang]))
 	require.NoError(t, err)
-	var messages map[string]string
-	require.NoError(t, json.Unmarshal(raw, &messages))
-	return messages
-}
-
-// flattenLocale turns a nested locale into the dotted keys that the flat files use
-func flattenLocale(nested map[string]any, prefix string, out map[string]string) error {
-	for key, value := range nested {
-		id := key
-		if prefix != "" {
-			id = prefix + "." + key
-		}
-		switch v := value.(type) {
-		case map[string]any:
-			if err := flattenLocale(v, id, out); err != nil {
-				return err
-			}
-		case string:
-			out[id] = v
-		default:
-			return fmt.Errorf("%s is a %T, not a message", id, value)
-		}
-	}
-	return nil
+	return flat
 }
 
 func sortedKeys(messages map[string]string) []string {
@@ -92,16 +71,6 @@ func placeholders(message string) []string {
 	}
 	sort.Strings(names)
 	return names
-}
-
-func TestNestedAndFlatLocalesAgree(t *testing.T) {
-	for lang, files := range localeFiles {
-		t.Run(lang, func(t *testing.T) {
-			nested := map[string]string{}
-			require.NoError(t, flattenLocale(readLocale(t, files[0]), "", nested))
-			assert.Equal(t, nested, stringLocale(t, lang))
-		})
-	}
 }
 
 func TestLocalesHaveTheSameKeys(t *testing.T) {
@@ -132,16 +101,14 @@ func TestLocalesHaveTheSamePlaceholders(t *testing.T) {
 }
 
 func TestNoLocaleKeyIsRepeated(t *testing.T) {
-	for _, files := range localeFiles {
-		for _, name := range files {
-			t.Run(name, func(t *testing.T) {
-				raw, err := os.ReadFile(filepath.Join(moduleRoot, "internal", "i18n", "locales", name))
-				require.NoError(t, err)
-				repeated, err := repeatedKeys(raw)
-				require.NoError(t, err)
-				assert.Empty(t, repeated, "of a repeated key only the last message is read")
-			})
-		}
+	for _, name := range localeFiles {
+		t.Run(name, func(t *testing.T) {
+			raw, err := os.ReadFile(filepath.Join(moduleRoot, "internal", "i18n", "locales", name))
+			require.NoError(t, err)
+			repeated, err := repeatedKeys(raw)
+			require.NoError(t, err)
+			assert.Empty(t, repeated, "of a repeated key only the last message is read")
+		})
 	}
 }
 

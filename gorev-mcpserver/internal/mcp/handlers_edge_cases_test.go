@@ -26,7 +26,6 @@ func setupTestEnvironmentWithTemplate(t *testing.T) (*server.MCPServer, *Handler
 	config := &testinghelpers.TestDatabaseConfig{
 		UseMemoryDB:     false, // Use temp file for edge cases
 		UseTempFile:     true,
-		MigrationsPath:  constants.TestMigrationsPath,
 		CreateTemplates: false, // We'll create our own template
 		InitializeI18n:  true,
 	}
@@ -641,7 +640,6 @@ func TestTemplatedenGorevOlustur_EdgeCases(t *testing.T) {
 	config := &testinghelpers.TestDatabaseConfig{
 		UseMemoryDB:     false, // Use temp file for edge cases
 		UseTempFile:     true,
-		MigrationsPath:  constants.TestMigrationsPath,
 		CreateTemplates: true, // Create default templates
 		InitializeI18n:  true,
 	}
@@ -817,7 +815,7 @@ func TestErrorPropagation(t *testing.T) {
 
 		// Try to create VeriYonetici directly with read-only database
 		// This should fail during configuration or migration
-		veriYonetici, err := gorev.YeniVeriYonetici(dbPath, constants.TestMigrationsPath)
+		veriYonetici, err := gorev.YeniVeriYonetici(dbPath)
 		if err != nil {
 			// This is expected for read-only database
 			t.Logf("Expected error with read-only database: %v", err)

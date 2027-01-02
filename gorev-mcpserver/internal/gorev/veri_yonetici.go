@@ -8,9 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
-	"os"
-	"path/filepath"
-	"runtime"
+	"log/slog"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,6 +18,7 @@ import (
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/i18n"
 	"github.com/msenol/gorev/internal/secret"
+	"github.com/msenol/gorev/internal/veri"
 	_ "modernc.org/sqlite"
 )
 
@@ -187,33 +186,26 @@ func retryOnBusy(ctx context.Context, operation func() error, maxRetries int) er
 	return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.operationRetryFailed", map[string]interface{}{"Retries": maxRetries, "Error": err}))
 }
 
-func YeniVeriYonetici(dbYolu string, migrationsYolu string) (*VeriYonetici, error) {
-	return YeniVeriYoneticiWithEventEmitter(dbYolu, migrationsYolu, nil, "")
+// YeniVeriYonetici creates a new VeriYonetici and migrates it with the
+// migrations the binary carries
+func YeniVeriYonetici(dbYolu string) (*VeriYonetici, error) {
+	return YeniVeriYoneticiWithMigrationsFS(dbYolu, veri.MigrationsFS())
 }
 
-// YeniVeriYoneticiWithEventEmitter creates a new VeriYonetici with optional event emitter
-func YeniVeriYoneticiWithEventEmitter(dbYolu string, migrationsYolu string, eventEmitter EventEmitter, workspaceID string) (*VeriYonetici, error) {
-	return newVeriYonetici(dbYolu, eventEmitter, workspaceID, func(vy *VeriYonetici) error {
-		return vy.migrateDB(migrationsYolu)
-	})
+// YeniVeriYoneticiWithMigrationsFS creates a new VeriYonetici and migrates it with the migrations of the given filesystem
+func YeniVeriYoneticiWithMigrationsFS(dbYolu string, migrationsFS fs.FS) (*VeriYonetici, error) {
+	return YeniVeriYoneticiWithMigrationsFSAndEventEmitter(dbYolu, migrationsFS, nil, "")
 }
 
-// YeniVeriYoneticiWithEmbeddedMigrations creates a new VeriYonetici with embedded migrations
-func YeniVeriYoneticiWithEmbeddedMigrations(dbYolu string, migrationsFS fs.FS) (*VeriYonetici, error) {
-	return YeniVeriYoneticiWithEmbeddedMigrationsAndEventEmitter(dbYolu, migrationsFS, nil, "")
-}
-
-// YeniVeriYoneticiWithEmbeddedMigrationsAndEventEmitter creates a new VeriYonetici with embedded migrations and optional event emitter
-func YeniVeriYoneticiWithEmbeddedMigrationsAndEventEmitter(dbYolu string, migrationsFS fs.FS, eventEmitter EventEmitter, workspaceID string) (*VeriYonetici, error) {
-	return newVeriYonetici(dbYolu, eventEmitter, workspaceID, func(vy *VeriYonetici) error {
-		return vy.migrateDBWithFS(migrationsFS)
-	})
+// YeniVeriYoneticiWithMigrationsFSAndEventEmitter creates a new VeriYonetici with optional event emitter and migrates it with the migrations of the given filesystem
+func YeniVeriYoneticiWithMigrationsFSAndEventEmitter(dbYolu string, migrationsFS fs.FS, eventEmitter EventEmitter, workspaceID string) (*VeriYonetici, error) {
+	return newVeriYonetici(dbYolu, migrationsFS, eventEmitter, workspaceID)
 }
 
 // newVeriYonetici opens the database at dbYolu, configures it for concurrent access,
 // migrates it and seals the keys of the AI providers which it holds in clear. When
 // the database cannot be opened, configured or migrated, it is closed again.
-func newVeriYonetici(dbYolu string, eventEmitter EventEmitter, workspaceID string, migrate func(*VeriYonetici) error) (*VeriYonetici, error) {
+func newVeriYonetici(dbYolu string, migrationsFS fs.FS, eventEmitter EventEmitter, workspaceID string) (*VeriYonetici, error) {
 	db, err := sql.Open("sqlite", dbYolu)
 	if err != nil {
 		return nil, errors.New(i18n.T("error.dbOpenFailed", map[string]interface{}{"Error": err}))
@@ -239,7 +231,7 @@ func newVeriYonetici(dbYolu string, eventEmitter EventEmitter, workspaceID strin
 	if err := configureSQLiteForConcurrency(db); err != nil {
 		return nil, errors.New(i18n.T("error.dbConfigureFailed", map[string]interface{}{"Error": err}))
 	}
-	if err := migrate(vy); err != nil {
+	if err := vy.migrateFS(migrationsFS); err != nil {
 		return nil, errors.New(i18n.T("error.migrationFailed", map[string]interface{}{"Error": err}))
 	}
 	vy.sealClearAPIKeys(context.Background())
@@ -248,103 +240,78 @@ func newVeriYonetici(dbYolu string, eventEmitter EventEmitter, workspaceID strin
 	return vy, nil
 }
 
-func (vy *VeriYonetici) migrateDB(migrationsYolu string) error {
-	log.Printf("DEBUG: migrateDB called with path: %s", migrationsYolu)
-
-	// Parse migration path and remove file:// prefix if present
-	migrationsPath := migrationsYolu
-	if strings.HasPrefix(migrationsPath, "file://") {
-		migrationsPath = strings.TrimPrefix(migrationsPath, "file://")
-		// Make relative paths absolute
-		if !filepath.IsAbs(migrationsPath) {
-			if abs, err := filepath.Abs(migrationsPath); err == nil {
-				migrationsPath = abs
-			}
-		}
-	}
-	log.Printf("DEBUG: Using filesystem path: %s", migrationsPath)
-
-	// Read migration files from directory
-	migrationFiles, err := filepath.Glob(filepath.Join(migrationsPath, "*.up.sql"))
+// migrateFS applies the up migrations an fs.FS holds, in the order of their
+// file names, and records each in schema_migrations in the same transaction
+// as its statements. A filesystem which holds no migration file is refused:
+// the database would be opened without its tables. Progress is logged at
+// debug level; what the run could not do is returned as its error
+func (vy *VeriYonetici) migrateFS(migrationsFS fs.FS) error {
+	migrationFiles, err := fs.Glob(migrationsFS, "*.up.sql")
 	if err != nil {
-		log.Printf("ERROR: Failed to read migration files from %s: %v", migrationsYolu, err)
 		return errors.New(i18n.T("error.migrationFileReadFailed", map[string]interface{}{"Error": err}))
 	}
-	log.Printf("DEBUG: Found %d migration files", len(migrationFiles))
-
-	// Nothing is written to a database which has no migration to run: it would
-	// be opened without its tables
+	slog.Debug("migration files found", "count", len(migrationFiles))
 	if len(migrationFiles) == 0 {
-		return errors.New(i18n.T("error.migrationFilesNotFound", map[string]interface{}{"Path": migrationsPath}))
+		return errors.New(i18n.T("error.migrationFilesNotFound"))
 	}
 
 	// Create schema_migrations table if it doesn't exist
-	_, err = vy.executor().Exec(`
+	if _, err := vy.executor().Exec(`
 		CREATE TABLE IF NOT EXISTS schema_migrations (
 			version INTEGER PRIMARY KEY,
 			dirty INTEGER NOT NULL DEFAULT 0
 		)
-	`)
-	if err != nil {
-		log.Printf("ERROR: Failed to create schema_migrations table: %v", err)
+	`); err != nil {
 		return errors.New(i18n.T("error.migrationTableFailed", map[string]interface{}{"Error": err}))
 	}
-	log.Printf("DEBUG: Schema migrations table ready")
 
 	// Check if database needs migration state repair
 	if err := vy.repairMigrationStateIfNeeded(); err != nil {
-		log.Printf("WARNING: Migration state repair failed: %v", err)
+		slog.Warn("migration state repair failed", "error", err)
 		// Continue with normal migration process
 	}
 
-	for _, migrationFile := range migrationFiles {
+	applied := 0
+	for _, filename := range migrationFiles {
 		// Extract version from filename (e.g., 000001_initial_schema.up.sql -> 1)
-		filename := filepath.Base(migrationFile)
 		parts := strings.Split(filename, "_")
 		if len(parts) < 2 {
 			continue
 		}
-		versionStr := parts[0]
-		version := 0
-		if _, parseErr := fmt.Sscanf(versionStr, "%d", &version); parseErr != nil {
-			log.Printf("WARNING: Could not parse version from %s: %v", filename, parseErr)
+		version, parseErr := strconv.Atoi(parts[0])
+		if parseErr != nil {
+			slog.Warn("could not parse migration version", "file", filename, "error", parseErr)
 			continue
 		}
 
 		// Check if migration is already applied
 		var exists int
-		err = vy.executor().QueryRow("SELECT COUNT(*) FROM schema_migrations WHERE version = ?", version).Scan(&exists)
-		if err != nil {
-			log.Printf("ERROR: Failed to check migration status for version %d: %v", version, err)
+		if err := vy.executor().QueryRow("SELECT COUNT(*) FROM schema_migrations WHERE version = ?", version).Scan(&exists); err != nil {
 			return errors.New(i18n.T("error.migrationCheckFailed", map[string]interface{}{"Version": version, "Error": err}))
 		}
-
 		if exists > 0 {
-			log.Printf("DEBUG: Migration %d already applied, skipping", version)
+			slog.Debug("migration already applied, skipping", "version", version)
 			continue
 		}
 
 		// Read and execute migration file
-		migrationSQL, err := os.ReadFile(migrationFile)
+		migrationSQL, err := fs.ReadFile(migrationsFS, filename)
 		if err != nil {
-			log.Printf("ERROR: Failed to read migration file %s: %v", migrationFile, err)
-			return errors.New(i18n.T("error.migrationFileReadFailed", map[string]interface{}{"File": migrationFile, "Error": err}))
+			return errors.New(i18n.T("error.migrationFileReadFailed", map[string]interface{}{"File": filename, "Error": err}))
 		}
 
-		log.Printf("DEBUG: Applying migration %d from %s", version, filename)
+		slog.Debug("applying migration", "version", version, "file", filename)
 		if err := vy.migrationCalistir(version, string(migrationSQL)); err != nil {
-			log.Printf("ERROR: Failed to execute migration %d: %v", version, err)
 			return errors.New(i18n.T("error.migrationExecuteFailed", map[string]interface{}{"Version": version, "Error": err}))
 		}
-
-		log.Printf("DEBUG: Migration %d applied successfully", version)
+		applied++
 	}
 
-	log.Println("SUCCESS: Database migrated successfully")
+	slog.Debug("migration run finished", "files", len(migrationFiles), "applied", applied)
 
 	// Varsayılan template'leri oluştur
 	if err := vy.VarsayilanTemplateleriOlustur(context.Background()); err != nil {
-		log.Printf("WARNING: Failed to create default templates: %v", err)
+		slog.Warn("default templates could not be created", "error", err)
 		// Hata durumunda devam et, kritik değil
 	}
 
@@ -380,64 +347,6 @@ func (vy *VeriYonetici) migrationCalistir(version int, migrationSQL string) erro
 		return fmt.Errorf("record migration %d: %w", version, err)
 	}
 	return tx.Commit()
-}
-
-// migrateDBWithFS migrates database using embedded filesystem
-func (vy *VeriYonetici) migrateDBWithFS(migrationsFS fs.FS) error {
-	log.Printf("DEBUG: migrateDBWithFS called for platform: %s", runtime.GOOS)
-
-	// Extract embedded migrations to temporary directory
-	tempDir, err := os.MkdirTemp("", "gorev-migrations-*")
-	if err != nil {
-		log.Printf("ERROR: Failed to create temp dir: %v", err)
-		return errors.New(i18n.T("error.migrationDirCreateFailed", map[string]interface{}{"Error": err}))
-	}
-	log.Printf("DEBUG: Created temp dir: %s", tempDir)
-	defer func() {
-		// The migrations have run by now; a directory left behind is worth a log line, not an error
-		if err := os.RemoveAll(tempDir); err != nil {
-			log.Printf("WARNING: Failed to remove the temporary migration directory %s: %v", tempDir, err)
-		}
-	}()
-
-	// Copy all migration files from embedded FS to temp directory
-	fileCount := 0
-	err = fs.WalkDir(migrationsFS, ".", func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			log.Printf("ERROR: WalkDir error for %s: %v", path, err)
-			return err
-		}
-		if d.IsDir() {
-			log.Printf("DEBUG: Skipping directory: %s", path)
-			return nil
-		}
-
-		// Read file from embedded FS
-		content, err := fs.ReadFile(migrationsFS, path)
-		if err != nil {
-			log.Printf("ERROR: Failed to read embedded file %s: %v", path, err)
-			return err
-		}
-
-		// Write to temp directory
-		destPath := filepath.Join(tempDir, path)
-		log.Printf("DEBUG: Writing file %s to %s", path, destPath)
-		if err := os.WriteFile(destPath, content, 0644); err != nil {
-			log.Printf("ERROR: Failed to write file %s: %v", destPath, err)
-			return errors.New(i18n.T("error.migrationFileWriteFailed", map[string]interface{}{"Error": err}))
-		}
-		fileCount++
-		return nil
-	})
-	if err != nil {
-		log.Printf("ERROR: Failed to extract migrations: %v", err)
-		return errors.New(i18n.T("error.migrationExtractFailed", map[string]interface{}{"Error": err}))
-	}
-	log.Printf("DEBUG: Extracted %d migration files to %s", fileCount, tempDir)
-
-	// Now use regular file-based migration with the temp directory
-	log.Printf("DEBUG: Using temp directory for migrations: %s", tempDir)
-	return vy.migrateDB(tempDir)
 }
 
 // GorevListele retrieves tasks based on filters

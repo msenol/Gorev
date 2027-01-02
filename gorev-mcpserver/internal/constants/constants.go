@@ -122,10 +122,8 @@ const (
 	RecentlyCreatedCount = 5
 
 	// MaxCommonWordsDisplay is the maximum common words to display before "and X more"
-	MaxCommonWordsDisplay = 3
 
 	// MaxEstimatedHours is the maximum hours for task estimation
-	MaxEstimatedHours = 40
 )
 
 // Date format constants to eliminate hardcoded date formats
@@ -158,10 +156,8 @@ const (
 	ConfidenceLow = 0.6
 
 	// ConfidenceVeryLow for minimal confidence suggestions
-	ConfidenceVeryLow = 0.3
 
 	// DefaultConfidence when no specific confidence can be calculated
-	DefaultConfidence = 0.5
 )
 
 // Limit and threshold constants for various operations
@@ -182,22 +178,16 @@ const (
 	ConfidenceNormalizer = 10.0
 
 	// MaxSubtasksAuto maximum subtasks to auto-generate
-	MaxSubtasksAuto = 5
 
 	// WordsPerHourEstimate words per hour for time estimation
-	WordsPerHourEstimate = 20.0
 
 	// ComplexityWordCountHigh word count threshold for high complexity
-	ComplexityWordCountHigh = 100
 
 	// ComplexityWordCountMedium word count threshold for medium complexity
-	ComplexityWordCountMedium = 30
 
 	// ComplexityIndicatorMinimum minimum indicators for complexity detection
-	ComplexityIndicatorMinimum = 3
 
 	// MinimumTaskTimeHours minimum hours for task estimation
-	MinimumTaskTimeHours = 0.5
 )
 
 // Priority scoring constants for suggestion ranking
@@ -315,46 +305,33 @@ const (
 	ErrorFormatTool = "tool error: %v"
 
 	// ErrorFormatDatabase for database operation errors
-	ErrorFormatDatabase = "database error: %v"
 
 	// ErrorFormatMigration for migration errors
-	ErrorFormatMigration = "migration failed: %v"
 
 	// ErrorFormatTemplate for template errors
-	ErrorFormatTemplate = "template error: %v"
 
 	// ErrorFormatParamRequired for required parameter errors
-	ErrorFormatParamRequired = "required parameter missing: %s"
 
 	// ErrorFormatParamInvalid for invalid parameter errors
-	ErrorFormatParamInvalid = "invalid parameter value: %s = %v"
 
 	// ErrorFormatTaskNotFound for task not found errors
-	ErrorFormatTaskNotFound = "task not found: %s"
 
 	// ErrorFormatProjectNotFound for project not found errors
-	ErrorFormatProjectNotFound = "project not found: %s"
 
 	// ErrorFormatUnauthorized for authorization errors
-	ErrorFormatUnauthorized = "unauthorized operation: %s"
 
 	// ErrorFormatTimeout for timeout errors
-	ErrorFormatTimeout = "operation timeout: %s"
 
 	// ErrorFormatUnexpected for unexpected errors
-	ErrorFormatUnexpected = "unexpected error in %s: %v"
 )
 
 // Common error prefix patterns
 const (
-	// ErrorPrefixFailed for "Failed to..." patterns
-	ErrorPrefixFailed = "Failed to %s"
+// ErrorPrefixFailed for "Failed to..." patterns
 
-	// ErrorPrefixCannot for "Cannot..." patterns
-	ErrorPrefixCannot = "Cannot %s"
+// ErrorPrefixCannot for "Cannot..." patterns
 
-	// ErrorPrefixUnable for "Unable to..." patterns
-	ErrorPrefixUnable = "Unable to %s"
+// ErrorPrefixUnable for "Unable to..." patterns
 )
 
 // ============================================================================
@@ -371,10 +348,7 @@ const (
 	ActionLoad   = "load"
 	ActionList   = "list"
 	ActionDelete = "delete"
-	ActionAdd    = "add"
-	ActionRemove = "remove"
 	ActionShow   = "show"
-	ActionStats  = "stats"
 
 	// IDE management actions
 	ActionDetect    = "detect"

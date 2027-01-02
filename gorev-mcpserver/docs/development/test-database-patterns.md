@@ -39,7 +39,7 @@ Creates complete test environment with business logic layer.
 **Current Pattern** (40+ occurrences):
 
 ```go
-veriYonetici, err := gorev.YeniVeriYonetici(constants.TestDatabaseURI, constants.TestMigrationsPath)
+veriYonetici, err := gorev.YeniVeriYonetici(constants.TestDatabaseURI)
 require.NoError(t, err)
 defer veriYonetici.Kapat()
 

@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -30,8 +29,6 @@ type TestDatabaseConfig struct {
 	UseMemoryDB     bool          // Use :memory: database
 	UseTempFile     bool          // Use temporary file database
 	CustomPath      string        // Use custom database path
-	MigrationsPath  string        // Path to migration files (used if MigrationsFS is nil)
-	MigrationsFS    fs.FS         // Embedded migrations filesystem (preferred over MigrationsPath)
 	CreateTemplates bool          // Create default templates
 	InitializeI18n  bool          // Initialize i18n system
 	SeedTestData    bool          // Seed test data after database setup
@@ -42,7 +39,6 @@ type TestDatabaseConfig struct {
 func DefaultTestDatabaseConfig() *TestDatabaseConfig {
 	return &TestDatabaseConfig{
 		UseMemoryDB:     true,
-		MigrationsPath:  constants.TestMigrationsPathMCP, // internal/testing is same level as internal/gorev
 		CreateTemplates: true,
 		InitializeI18n:  true,
 	}
@@ -74,14 +70,7 @@ func SetupTestDatabase(t testing.TB, config *TestDatabaseConfig) (*gorev.VeriYon
 		}
 	}
 
-	// Use embedded migrations if available, otherwise use file path
-	var veriYonetici *gorev.VeriYonetici
-	var err error
-	if config.MigrationsFS != nil {
-		veriYonetici, err = gorev.YeniVeriYoneticiWithEmbeddedMigrations(dbPath, config.MigrationsFS)
-	} else {
-		veriYonetici, err = gorev.YeniVeriYonetici(dbPath, config.MigrationsPath)
-	}
+	veriYonetici, err := gorev.YeniVeriYonetici(dbPath)
 	require.NoError(t, err)
 
 	// Create default templates if requested
