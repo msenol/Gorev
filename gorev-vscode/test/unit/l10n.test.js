@@ -170,6 +170,27 @@ suite('L10n Test Suite', () => {
     assert.strictEqual(t('progress.loadingTasks', 1, 4), 'Loading tasks (1 of 4)');
   });
 
+  test('a count of one reads singular, every other count plural', () => {
+    assert.strictEqual(t('grouping.taskCount', 1), '1 task');
+    assert.strictEqual(t('grouping.taskCount', 2), '2 tasks');
+    assert.strictEqual(t('grouping.taskCount', 0), '0 tasks');
+    assert.strictEqual(t('statusBar.taskCount', '1', ''), '$(checklist) Gorev: 1 task');
+    assert.strictEqual(
+      t('statusBar.taskCount', '3', ' in X'),
+      '$(checklist) Gorev: 3 tasks in X'
+    );
+    assert.strictEqual(t('taskDetail.minutesAgo', 1), '1 minute ago');
+    assert.strictEqual(t('taskDetail.minutesAgo', 2), '2 minutes ago');
+    assert.strictEqual(
+      t('selectAll.currentlySelected', { count: '1' }),
+      '1 task selected'
+    );
+    assert.strictEqual(
+      t('selectAll.currentlySelected', { count: '5' }),
+      '5 tasks selected'
+    );
+  });
+
   test('replaces a named placeholder', () => {
     assert.strictEqual(
       t('error.importFailed', { error: 'database is locked' }),
@@ -205,14 +226,35 @@ suite('L10n Test Suite', () => {
     const missing = [...used].filter((key) => !(key in ENGLISH_BUNDLE));
     assert(used.size > 0);
     assert.deepStrictEqual(missing, []);
-    assert.deepStrictEqual(Object.keys(TURKISH_BUNDLE).sort(), Object.keys(ENGLISH_BUNDLE).sort());
+    // The Turkish bundle holds every key of the English one but its
+    // singular forms: Turkish has no plural, so it needs no `.one` keys
+    assert.deepStrictEqual(
+      Object.keys(TURKISH_BUNDLE).sort(),
+      Object.keys(ENGLISH_BUNDLE)
+        .filter((key) => !key.endsWith('.one'))
+        .sort()
+    );
+    // And every singular form belongs to a key of the English bundle
+    const orphanSingular = Object.keys(ENGLISH_BUNDLE)
+      .filter((key) => key.endsWith('.one'))
+      .filter((key) => !(key.slice(0, -4) in ENGLISH_BUNDLE));
+    assert.deepStrictEqual(orphanSingular, []);
   });
 
   test('both bundles give every key the same placeholders', () => {
-    const differing = Object.keys(ENGLISH_BUNDLE).filter(
+    const differing = Object.keys(TURKISH_BUNDLE).filter(
       (key) => placeholders(ENGLISH_BUNDLE[key]).join() !== placeholders(TURKISH_BUNDLE[key]).join()
     );
     assert.deepStrictEqual(differing, []);
+    // A singular form takes the placeholders of the form it is singular for
+    const differingSingular = Object.keys(ENGLISH_BUNDLE)
+      .filter((key) => key.endsWith('.one'))
+      .filter(
+        (key) =>
+          placeholders(ENGLISH_BUNDLE[key]).join() !==
+          placeholders(ENGLISH_BUNDLE[key.slice(0, -4)]).join()
+      );
+    assert.deepStrictEqual(differingSingular, []);
   });
 
   test('no notification or quick pick shows a literal', () => {

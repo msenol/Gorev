@@ -121,7 +121,7 @@ class L10nManager {
       return key;
     }
 
-    const translation = bundle[key] || key;
+    const translation = this.pluralForm(bundle, key, args);
     Logger.debug('[GOREV-L10N] 17. Translation result:', translation);
 
     // Replace placeholders if needed
@@ -130,6 +130,52 @@ class L10nManager {
     }
 
     return translation;
+  }
+
+  /**
+   * The text of a key for the count a call gives: a bundle may carry the
+   * singular of a key under the key with a `.one` suffix ("grouping.taskCount"
+   * and "grouping.taskCount.one"), and a count of one takes it. Every other
+   * count, a call without a count, and a bundle without the singular form
+   * take the text of the key itself — which is also how the Turkish bundle
+   * stays: Turkish has no plural of its own, so it carries no `.one` keys.
+   */
+  private pluralForm(
+    bundle: Record<string, string>,
+    key: string,
+    args: (string | number | boolean | Record<string, unknown>)[]
+  ): string {
+    if (this.pluralCount(args) === 1) {
+      const singular = bundle[`${key}.one`];
+      if (singular !== undefined) {
+        return singular;
+      }
+    }
+    return bundle[key] || key;
+  }
+
+  /**
+   * The count of a call: the `count` of a named argument when there is one,
+   * else the first positional argument that is a number (the callers pass
+   * counts as numbers and as numeric strings alike)
+   */
+  private pluralCount(
+    args: (string | number | boolean | Record<string, unknown>)[]
+  ): number | undefined {
+    for (const arg of args) {
+      if (typeof arg === 'object' && arg !== null && 'count' in arg) {
+        return Number(arg.count);
+      }
+    }
+    for (const arg of args) {
+      if (typeof arg === 'number') {
+        return arg;
+      }
+      if (typeof arg === 'string' && /^-?\d+$/.test(arg.trim())) {
+        return Number(arg);
+      }
+    }
+    return undefined;
   }
 
   /**

@@ -324,7 +324,7 @@ suite('TreeProviders Test Suite', () => {
       assert.deepStrictEqual(await descriptions(GroupingStrategy.ByPriority), {
         yuksek: '1/2 tasks',
         orta: '1/3 tasks',
-        dusuk: '1 tasks',
+        dusuk: '1 task',
       });
       assert.deepStrictEqual(await descriptions(GroupingStrategy.ByDueDate), {
         overdue: '1/2 tasks • Overdue!',
