@@ -3,7 +3,9 @@ package gorev
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -1650,4 +1652,31 @@ func TestVeriYonetici_LongRunningConcurrency(t *testing.T) {
 		t.Logf("Test passed with %d errors (%.2f%%), within acceptable 1%% error rate for stress test",
 			len(errors), float64(len(errors))/float64(totalOps)*100)
 	}
+}
+
+// TestMigrationsRunFromTheGivenFilesystem: the runner reads the migrations
+// from the fs.FS it is given — here an in-memory one with two of its own —
+// applies them in name order and records their versions; a second open of
+// the same database applies none of them again
+func TestMigrationsRunFromTheGivenFilesystem(t *testing.T) {
+	migrations := fstest.MapFS{
+		"000001_create_notes.up.sql": {Data: []byte("CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT);")},
+		"000002_create_tags.up.sql":  {Data: []byte("CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT);")},
+	}
+	dbPath := filepath.Join(t.TempDir(), "test.db")
+
+	vy, err := YeniVeriYoneticiWithEmbeddedMigrations(dbPath, migrations)
+	require.NoError(t, err)
+	version, err := vy.SemaSurumu(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, "2", version)
+	require.NoError(t, vy.Kapat())
+
+	// A second open finds both recorded and applies nothing again
+	vy, err = YeniVeriYoneticiWithEmbeddedMigrations(dbPath, migrations)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
+	version, err = vy.SemaSurumu(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, "2", version)
 }
