@@ -39,6 +39,52 @@ type Client struct {
 	WorkspaceID string
 	Conn        *websocket.Conn
 	Send        chan *ChangeEvent
+
+	// writeMu serializes writes to Conn: the write pump sends broadcasts
+	// while the read pump answers a ping, and the connection allows one
+	// writer at a time
+	writeMu sync.Mutex
+
+	// done is closed when the write pump exits, so the handler can
+	// return the connection to its pool only after the pump stopped
+	// touching it
+	done chan struct{}
+
+	// closeOnce makes shutdown close the connection exactly once
+	closeOnce sync.Once
+}
+
+// NewClient creates a client with its channels ready for the pumps
+func NewClient(id, workspaceID string, conn *websocket.Conn) *Client {
+	return &Client{
+		ID:          id,
+		WorkspaceID: workspaceID,
+		Conn:        conn,
+		Send:        make(chan *ChangeEvent, 256),
+		done:        make(chan struct{}),
+	}
+}
+
+// shutdown closes the connection exactly once. Closing it is the signal
+// which unblocks the sibling pump, so whichever pump ends first calls it.
+func (c *Client) shutdown() {
+	c.closeOnce.Do(func() {
+		_ = c.Conn.Close()
+	})
+}
+
+// writeMessage sends one message under the write lock
+func (c *Client) writeMessage(messageType int, data []byte) error {
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+	return c.Conn.WriteMessage(messageType, data)
+}
+
+// writeJSON sends one JSON message under the write lock
+func (c *Client) writeJSON(v interface{}) error {
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+	return c.Conn.WriteJSON(v)
 }
 
 // Hub manages WebSocket connections and broadcasting
@@ -84,36 +130,54 @@ func (h *Hub) Run() {
 
 		case client := <-h.unregister:
 			h.mu.Lock()
-			if clients, ok := h.clients[client.WorkspaceID]; ok {
-				if _, exists := clients[client]; exists {
-					delete(clients, client)
-					close(client.Send)
-					if len(clients) == 0 {
-						delete(h.clients, client.WorkspaceID)
-					}
-					log.Printf("[WebSocket Hub] ✗ Client unregistered: %s (workspace: %s)", client.ID, client.WorkspaceID)
-				}
-			}
+			removed := h.removeLocked(client)
 			h.mu.Unlock()
+			if removed {
+				log.Printf("[WebSocket Hub] ✗ Client unregistered: %s (workspace: %s)", client.ID, client.WorkspaceID)
+			}
 
 		case event := <-h.broadcast:
-			h.mu.RLock()
+			// The write lock: a full buffer disconnects its client, which
+			// deletes from the map the counters read.
+			h.mu.Lock()
+			var disconnected []*Client
 			if clients, ok := h.clients[event.WorkspaceID]; ok {
 				for client := range clients {
 					select {
 					case client.Send <- event:
 						// Event sent successfully
 					default:
-						// Client's send buffer is full, close connection
-						close(client.Send)
-						delete(clients, client)
-						log.Printf("[WebSocket Hub] ⚠ Client send buffer full, disconnecting: %s", client.ID)
+						// Client's send buffer is full, disconnect it below
+						h.removeLocked(client)
+						disconnected = append(disconnected, client)
 					}
 				}
 			}
-			h.mu.RUnlock()
+			h.mu.Unlock()
+			for _, client := range disconnected {
+				log.Printf("[WebSocket Hub] ⚠ Client send buffer full, disconnecting: %s", client.ID)
+			}
 		}
 	}
+}
+
+// removeLocked deletes the client from its workspace and closes its Send
+// channel, ending its write pump. The hub lock must be held. It reports
+// whether the client was registered.
+func (h *Hub) removeLocked(client *Client) bool {
+	clients, ok := h.clients[client.WorkspaceID]
+	if !ok {
+		return false
+	}
+	if _, exists := clients[client]; !exists {
+		return false
+	}
+	delete(clients, client)
+	close(client.Send)
+	if len(clients) == 0 {
+		delete(h.clients, client.WorkspaceID)
+	}
+	return true
 }
 
 // BroadcastEvent sends an event to all clients in a workspace
@@ -146,11 +210,12 @@ func (h *Hub) GetWorkspaceClientCount(workspaceID string) int {
 
 // ReadPump reads messages from the WebSocket connection
 func (c *Client) ReadPump(hub *Hub) {
+	// Closing the connection unblocks the write pump; unregistering
+	// closes Send, which ends it for good. The handler waits for the
+	// pump before returning the connection to its pool.
 	defer func() {
+		c.shutdown()
 		hub.unregister <- c
-		if err := c.Conn.Close(); err != nil {
-			log.Printf("[WebSocket Client] Failed to close connection: %v", err)
-		}
 	}()
 
 	for {
@@ -171,7 +236,8 @@ func (c *Client) ReadPump(hub *Hub) {
 					"type":      "pong",
 					"timestamp": msg["timestamp"],
 				}
-				if err := c.Conn.WriteJSON(pong); err != nil {
+				err := c.writeJSON(pong)
+				if err != nil {
 					log.Printf("[WebSocket Client] Failed to send pong: %v", err)
 				}
 			}
@@ -179,10 +245,13 @@ func (c *Client) ReadPump(hub *Hub) {
 	}
 }
 
-// WritePump writes messages to the WebSocket connection
+// WritePump writes messages to the WebSocket connection. A failed write
+// shuts the connection down, which unblocks the read pump; either pump
+// ending thus ends both, and done tells the handler the pump is over.
 func (c *Client) WritePump() {
 	defer func() {
-		_ = c.Conn.Close()
+		c.shutdown()
+		close(c.done)
 	}()
 
 	for event := range c.Send {
@@ -192,7 +261,8 @@ func (c *Client) WritePump() {
 			continue
 		}
 
-		if err := c.Conn.WriteMessage(websocket.TextMessage, data); err != nil {
+		err = c.writeMessage(websocket.TextMessage, data)
+		if err != nil {
 			log.Printf("[WebSocket Client] ⚠ Write error: %v", err)
 			return
 		}

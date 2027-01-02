@@ -371,9 +371,9 @@ The Go tests live next to the code (`*_test.go`). They use `stretchr/testify` (`
   database (`UseMemoryDB`), creates the default templates and initializes i18n. `SetupTestEnvironmentBasic(t)` wraps
   it into a `*gorev.IsYonetici`; `SetupTestEnvironmentWithConfig(t, config)` adds a custom config and optional
   seeding with `TestDataSeeder` (`SeedTestData`).
-- Every pooled connection of an in-memory database gets a database of its own (`helpers.go`). A test that works
-  from several goroutines or connections uses `UseTempFile: true` (a file in `t.TempDir()`) or `CustomPath`; prefer
-  `MigrationsFS` over `MigrationsPath` when the config carries it.
+- The in-memory database is shared by the manager's pooled connections (`helpers.go`): the manager opens
+  `:memory:` as a named shared-cache database, so a test may work from several goroutines. A test that must
+  inspect the database file itself uses `UseTempFile: true` (a file in `t.TempDir()`) or `CustomPath`.
 - Fixtures: `internal/testing/fixtures/sample_data.go` holds the sample projects, tasks, subtasks, dependencies and
   tags used by `TestDataSeeder` (`NewTestDataSeeder`, `SeedAll`), which `gorev seed-test-data` also uses. For one
   task without the template flow there is `StoreTask` (`tasks.go`); shared ID starts, `SeedShortIDTasks` and the
@@ -415,7 +415,7 @@ mocked transport, so the test checks the request the extension makes.
 
 ### Coverage and the Root `test` Package
 
-- The server is at 70.7% of its statements (`CLAUDE.md`); the goal is 80%+. `make test-coverage` in
+- The server is at 76.7% of its statements (`CLAUDE.md`); the goal is 80%+. `make test-coverage` in
   `gorev-mcpserver` runs `go test -v -coverprofile=coverage.out ./...` and writes `coverage.html`
   (`make server-coverage` at the root); the CI runs
   `go test -race -p 1 -coverprofile=coverage.txt -covermode=atomic -timeout 60m ./...` and keeps `coverage.txt`.

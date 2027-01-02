@@ -28,26 +28,12 @@ func setupTestDB(t *testing.T) *gorev.VeriYonetici {
 	return veriYonetici
 }
 
-// setupTestDBOnFile creates a test database on disk and closes it when the test
-// ends. An import reads back what it wrote from several pooled connections,
-// which a ":memory:" database gives a database of their own.
-func setupTestDBOnFile(t *testing.T) *gorev.VeriYonetici {
-	config := &testinghelpers.TestDatabaseConfig{
-		UseTempFile:     true,
-		CreateTemplates: true,
-		InitializeI18n:  true,
-	}
-	veriYonetici, cleanup := testinghelpers.SetupTestDatabase(t, config)
-	t.Cleanup(cleanup)
-	return veriYonetici
-}
-
 // TestGorevImportWithNewIDsKeepsTheShapeOfTheFile imports, through the import
 // tool and with its default options, a file the export tool wrote: the tasks
 // are in their project, the subtask under its parent, the tags on their tasks
 // and the dependency between the two, and no ID of the file is used again.
 func TestGorevImportWithNewIDsKeepsTheShapeOfTheFile(t *testing.T) {
-	source := setupTestDBOnFile(t)
+	source := setupTestDB(t)
 	shape := testinghelpers.SeedExportShape(t, source)
 	exportPath := filepath.Join(t.TempDir(), "shape_export.json")
 
@@ -55,7 +41,7 @@ func TestGorevImportWithNewIDsKeepsTheShapeOfTheFile(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, result.IsError, result.Content)
 
-	target := setupTestDBOnFile(t)
+	target := setupTestDB(t)
 	result, err = mcphandlers.YeniHandlers(gorev.YeniIsYonetici(target)).GorevImport(map[string]interface{}{"file_path": exportPath})
 	require.NoError(t, err)
 	require.False(t, result.IsError, result.Content)

@@ -48,6 +48,14 @@ jobs:
     - name: Run tests
       run: go test -race -p 1 -coverprofile=coverage.txt -covermode=atomic -timeout 60m ./...
 
+    # A floor, not the goal: the suite stands at 76.7% and the goal stays 80%+ (CLAUDE.md). The
+    # floor only refuses a drop; raising it belongs with the tests which lift the coverage
+    - name: Coverage floor
+      run: |
+        total=$(go tool cover -func=coverage.txt | tail -1 | awk '{print $NF}' | tr -d %)
+        echo "Statement coverage: ${total}% (floor: 76%)"
+        awk -v total="$total" 'BEGIN { exit !(total + 0 >= 76) }'
+
     - name: Keep the coverage profile with the run
       uses: actions/upload-artifact@v4
       with:

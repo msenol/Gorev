@@ -26,12 +26,7 @@ func HandleWebSocket(hub *Hub) fiber.Handler {
 		}
 
 		// Create new client
-		client := &Client{
-			ID:          uuid.New().String(),
-			WorkspaceID: workspaceID,
-			Conn:        c,
-			Send:        make(chan *ChangeEvent, 256),
-		}
+		client := NewClient(uuid.New().String(), workspaceID, c)
 
 		// Register client
 		hub.register <- client
@@ -48,9 +43,14 @@ func HandleWebSocket(hub *Hub) fiber.Handler {
 		}
 		client.Send <- welcomeEvent
 
-		// Start read and write pumps
+		// Start read and write pumps. The read pump unregisters the
+		// client on exit, which closes Send and ends the write pump;
+		// only then is the connection closed and this handler free to
+		// return it to the pool.
 		go client.WritePump()
 		client.ReadPump(hub)
+		<-client.done
+		client.shutdown()
 	})
 }
 

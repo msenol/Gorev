@@ -73,8 +73,8 @@ func callTasks(t *testing.T, server *APIServer, method, path string, body interf
 	return status, tasks, envelope.Total
 }
 
-// setupContractTestServer creates a server on a workspace database on disk, so that
-// every pooled connection works on the same database, with the default templates.
+// setupContractTestServer creates a server on a workspace database on disk, with
+// the default templates.
 func setupContractTestServer(t *testing.T) (*APIServer, *gorev.VeriYonetici) {
 	t.Helper()
 

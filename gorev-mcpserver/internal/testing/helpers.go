@@ -23,9 +23,10 @@ import (
 
 // TestDatabaseConfig configures test database setup
 type TestDatabaseConfig struct {
-	// UseMemoryDB serves the test from a ":memory:" database. Every pooled connection
-	// gets a database of its own, so a test that works from several goroutines needs a
-	// file (UseTempFile or CustomPath) instead.
+	// UseMemoryDB serves the test from an in-memory database. The manager
+	// opens ":memory:" as a named shared-cache database, so every pooled
+	// connection sees the same data and a test may work from several
+	// goroutines; each manager's database is its own and dies with it.
 	UseMemoryDB     bool          // Use :memory: database
 	UseTempFile     bool          // Use temporary file database
 	CustomPath      string        // Use custom database path

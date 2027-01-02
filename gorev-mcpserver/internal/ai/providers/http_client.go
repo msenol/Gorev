@@ -34,11 +34,6 @@ func NewOpenAICompatibleClient(baseURL, apiKey string) *OpenAICompatibleClient {
 	}
 }
 
-// SetTimeout sets the HTTP client timeout
-func (c *OpenAICompatibleClient) SetTimeout(timeout time.Duration) {
-	c.httpClient.Timeout = timeout
-}
-
 // Do executes an HTTP request with proper headers and error handling
 func (c *OpenAICompatibleClient) Do(ctx context.Context, method, endpoint string, body, result interface{}) error {
 	// Build full URL

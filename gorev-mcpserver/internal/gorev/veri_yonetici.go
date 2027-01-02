@@ -187,7 +187,9 @@ func retryOnBusy(ctx context.Context, operation func() error, maxRetries int) er
 }
 
 // YeniVeriYonetici creates a new VeriYonetici and migrates it with the
-// migrations the binary carries
+// migrations the binary carries. A ":memory:" path opens a named
+// shared-cache database unique to this manager, so the whole connection
+// pool shares one database instead of one per connection.
 func YeniVeriYonetici(dbYolu string) (*VeriYonetici, error) {
 	return YeniVeriYoneticiWithMigrationsFS(dbYolu, veri.MigrationsFS())
 }
@@ -206,6 +208,15 @@ func YeniVeriYoneticiWithMigrationsFSAndEventEmitter(dbYolu string, migrationsFS
 // migrates it and seals the keys of the AI providers which it holds in clear. When
 // the database cannot be opened, configured or migrated, it is closed again.
 func newVeriYonetici(dbYolu string, migrationsFS fs.FS, eventEmitter EventEmitter, workspaceID string) (*VeriYonetici, error) {
+	// An in-memory database is opened under a name of its own with a
+	// shared cache: a plain ":memory:" gives every pooled connection a
+	// database of its own, so a manager serving several goroutines would
+	// scatter its data over up to maxOpenConns databases. The name is
+	// unique per manager, and the database dies with its last connection.
+	if dbYolu == ":memory:" {
+		dbYolu = "file:gorev-" + uuid.NewString() + "?mode=memory&cache=shared"
+	}
+
 	db, err := sql.Open("sqlite", dbYolu)
 	if err != nil {
 		return nil, errors.New(i18n.T("error.dbOpenFailed", map[string]interface{}{"Error": err}))

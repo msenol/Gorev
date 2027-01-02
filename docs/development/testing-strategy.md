@@ -2,7 +2,7 @@
 
 **Version**: v0.19.0
 **Last Updated**: January 2, 2027
-**Coverage**: Server 70.7% of statements (goal 80%+) | VS Code extension: no coverage report
+**Coverage**: Server 76.7% of statements (goal 80%+) | VS Code extension: no coverage report
 **Status**: Production Ready
 **Compliance**: Rule 15 Compliant
 
@@ -25,7 +25,7 @@
 ## 📝 Overview
 
 Gorev v0.14.0 introduced a **comprehensive testing infrastructure expansion** with 8 critical test suites. Today the
-Go server is at **70.7% of its statements** (`make test-coverage`; goal 80%+), and the VS Code extension has no
+Go server is at **76.7% of its statements** (`make test-coverage`; goal 80%+), and the VS Code extension has no
 coverage report: its suite runs inside the extension host, where no collector is attached. This document outlines our
 testing strategy, methodologies, and best practices following **Rule 15 compliance** principles.
 
@@ -42,7 +42,7 @@ testing strategy, methodologies, and best practices following **Rule 15 complian
 
 | Area | Coverage | Where the tests live |
 |------|----------|----------------------|
-| **Go server** | 70.7% of statements (`make test-coverage`; goal 80%+) | `gorev-mcpserver/internal`, `cmd/gorev` and `test/` |
+| **Go server** | 76.7% of statements (`make test-coverage`; goal 80%+) | `gorev-mcpserver/internal`, `cmd/gorev` and `test/` |
 | **VS Code extension** | No coverage report (runs inside the extension host) | `gorev-vscode/test/unit/` and `test/integration/playwright/` |
 
 ---
@@ -152,7 +152,7 @@ gorev-mcpserver/
 
 - **Scope**: Individual function/method testing
 - **Purpose**: Validate core business logic in isolation
-- **Coverage**: the server is at 70.7% of its statements (`make test-coverage`; goal 80%+)
+- **Coverage**: the server is at 76.7% of its statements (`make test-coverage`; goal 80%+)
 
 #### 2. **Integration Tests** (`test/*_test.go`)
 
@@ -728,8 +728,8 @@ display, which `xvfb-run -a` gives it. The documentation workflow checks the Mar
 
 #### Quality Gates Configuration
 
-The workflows have no coverage threshold: the server is at 70.7% of its statements and the goal of 80%+ is a rule
-of `CLAUDE.md`, not a failing check in CI. The gates that run are:
+`go-test.yml` fails below a coverage floor: the server is at 76.7% of its statements, the floor is 76%,
+and the goal of 80%+ stays a rule of `CLAUDE.md`. The gates that run are:
 
 - `go-test.yml` fails on a lint or test failure and uploads `coverage.txt` as an artifact
 - `vscode-extension.yml` fails when compile, lint or the extension-host suite fails
@@ -842,7 +842,7 @@ func BenchmarkVeriYonetici_GorevKaydet(b *testing.B) {
 #### Database Under Concurrent Load
 
 `internal/gorev/veri_yonetici_test.go` holds the load tests. They open a temporary file database with
-`openFileVeriYonetici(t)`, since `:memory:` gives every pooled connection a database of its own, and skip in
+`openFileVeriYonetici(t)`, and skip in
 `-short` mode. `TestVeriYonetici_HighConcurrencyAccess` and `TestVeriYonetici_ConnectionPoolStress` also read the
 database back at the end to check it is not corrupted.
 
@@ -999,9 +999,9 @@ func StoreTask(ctx context.Context, iy *gorev.IsYonetici, baslik, aciklama, once
     sonTarihStr string, etiketIsimleri []string) (*gorev.Gorev, error)
 ```
 
-`:memory:` gives every pooled connection a database of its own: a test that works from several goroutines uses
-`UseTempFile` or `CustomPath`. `UseTempHome`, `Chdir`, `FreePort`, `HoldsTable` and `InTheLanguages` cover the
-other needs of the tests.
+An in-memory database is shared between the manager's pooled connections, so a test may work from several
+goroutines on it; `UseTempFile` or `CustomPath` give it a file instead. `UseTempHome`, `Chdir`, `FreePort`,
+`HoldsTable` and `InTheLanguages` cover the other needs of the tests.
 
 ### 📊 Test Data Management
 
@@ -1226,8 +1226,8 @@ go tool pprof mem.prof
 
 #### Test Optimization
 
-Tests that share one database do not call `t.Parallel`: `:memory:` gives every pooled connection its own
-database, so concurrency tests open a temporary file with `openFileVeriYonetici(t)` instead. A suite with an
+Tests that share one database do not call `t.Parallel`. The load tests open a temporary file with
+`openFileVeriYonetici(t)` so they measure a database on disk. A suite with an
 expensive setup calls it once and runs its sub-tests under it:
 
 ```go
@@ -1260,7 +1260,7 @@ v0.14.0, together with the shared helpers and the CI workflows, provide:
 
 ### 🏆 Key Achievements
 
-1. **70.7% Server Statement Coverage** - measured with `make test-coverage`; the goal is 80%+ (`CLAUDE.md`);
+1. **76.7% Server Statement Coverage** - measured with `make test-coverage`; the goal is 80%+ (`CLAUDE.md`);
    the extension has no coverage report
 2. **Race Detector in CI** - the server suite runs with `go test -race -p 1 -timeout 60m ./...`, one package at a
    time
