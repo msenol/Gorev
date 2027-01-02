@@ -1000,8 +1000,8 @@ func StoreTask(ctx context.Context, iy *gorev.IsYonetici, baslik, aciklama, once
 ```
 
 An in-memory database is shared between the manager's pooled connections, so a test may work from several
-goroutines on it; `UseTempFile` or `CustomPath` give it a file instead. `UseTempHome`, `Chdir`, `FreePort`, `HoldsTable` and `InTheLanguages` cover the
-other needs of the tests.
+goroutines on it; `UseTempFile` or `CustomPath` give it a file instead. `UseTempHome`, `Chdir`, `FreePort`,
+`HoldsTable` and `InTheLanguages` cover the other needs of the tests.
 
 ### 📊 Test Data Management
 
