@@ -18,7 +18,7 @@ import (
 // sent, so the tests never reach the network.
 type fakeAPI struct {
 	mu       sync.Mutex
-	headers  map[string]string
+	headers  http.Header
 	lastBody string
 	models   string
 	modelsSt int
@@ -30,13 +30,7 @@ func (f *fakeAPI) handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		f.mu.Lock()
-		f.headers = map[string]string{
-			"Authorization": r.Header.Get("Authorization"),
-			"User-Agent":    r.Header.Get("User-Agent"),
-			"Content-Type":  r.Header.Get("Content-Type"),
-			"HTTP-Referer":  r.Header.Get("HTTP-Referer"),
-			"X-Title":       r.Header.Get("X-Title"),
-		}
+		f.headers = r.Header.Clone()
 		f.lastBody = string(body)
 		models, modelsSt, chat, chatSt := f.models, f.modelsSt, f.chat, f.chatSt
 		f.mu.Unlock()
@@ -58,13 +52,29 @@ func (f *fakeAPI) handler() http.Handler {
 func (f *fakeAPI) header(name string) string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.headers[name]
+	return f.headers.Get(name)
 }
 
 func (f *fakeAPI) body() string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.lastBody
+}
+
+// setModels changes what the models endpoint answers
+func (f *fakeAPI) setModels(status int, body string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.modelsSt = status
+	f.models = body
+}
+
+// setChat changes what the chat endpoint answers
+func (f *fakeAPI) setChat(status int, body string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.chatSt = status
+	f.chat = body
 }
 
 const oneModel = `{"data":[{"id":"m1","context_window":1000,"pricing":{"prompt":"0.5","completion":2}}]}`
@@ -79,33 +89,19 @@ func newFakeAPI(t *testing.T) (*httptest.Server, *fakeAPI) {
 	return srv, f
 }
 
+// pointAt aims a provider's client at the fake API
+func pointAt(p *BaseProvider, url string) *BaseProvider {
+	p.client = NewOpenAICompatibleClient(url, "test-key")
+	return p
+}
+
 // openRouterAt builds an OpenRouter provider whose client talks to the fake API
 func openRouterAt(url string) *OpenRouterProvider {
-	p := NewOpenRouterProvider("test-key")
-	p.BaseProvider.client = NewOpenAICompatibleClient(url, "test-key")
-	return p
+	return &OpenRouterProvider{BaseProvider: pointAt(NewBaseProvider(ProviderOpenRouter, "test-key"), url)}
 }
 
 func anannasAt(url string) *AnannasProvider {
-	p := NewAnannasProvider("test-key")
-	p.BaseProvider.client = NewOpenAICompatibleClient(url, "test-key")
-	return p
-}
-
-var (
-	_ Provider = (*OpenRouterProvider)(nil)
-	_ Provider = (*AnannasProvider)(nil)
-)
-
-func TestProviderBaseURL(t *testing.T) {
-	cases := map[ProviderType]string{
-		ProviderOpenRouter:   "https://openrouter.ai/api/v1",
-		ProviderAnannas:      "https://api.anannas.ai/v1",
-		ProviderType("nope"): "",
-	}
-	for provider, want := range cases {
-		assert.Equal(t, want, ProviderBaseURL(provider), "provider %s", provider)
-	}
+	return &AnannasProvider{BaseProvider: pointAt(NewBaseProvider(ProviderAnannas, "test-key"), url)}
 }
 
 func TestIsValidProvider(t *testing.T) {
@@ -138,6 +134,8 @@ func TestProviderAccessors(t *testing.T) {
 	assert.Equal(t, "anannas", an.Name())
 	assert.Equal(t, ProviderAnannas, an.Type())
 	assert.Equal(t, "https://api.anannas.ai/v1", an.BaseURL())
+
+	assert.Equal(t, "", ProviderBaseURL(ProviderType("nope")))
 }
 
 func TestChatCompletionValidation(t *testing.T) {
@@ -232,9 +230,7 @@ func TestClientChatCompletion(t *testing.T) {
 
 func TestClientChatCompletionAPIError(t *testing.T) {
 	srv, fake := newFakeAPI(t)
-	fake.mu.Lock()
-	fake.chat = `{"error":{"message":"bad model","type":"invalid_request","code":"model_not_found"}}`
-	fake.mu.Unlock()
+	fake.setChat(http.StatusOK, `{"error":{"message":"bad model","type":"invalid_request","code":"model_not_found"}}`)
 
 	client := NewOpenAICompatibleClient(srv.URL, "test-key")
 	_, err := client.ChatCompletion(context.Background(), ChatRequest{Model: "m1"})
@@ -244,10 +240,7 @@ func TestClientChatCompletionAPIError(t *testing.T) {
 
 func TestClientNonOKStatus(t *testing.T) {
 	srv, fake := newFakeAPI(t)
-	fake.mu.Lock()
-	fake.modelsSt = http.StatusInternalServerError
-	fake.models = "boom"
-	fake.mu.Unlock()
+	fake.setModels(http.StatusInternalServerError, "boom")
 
 	client := NewOpenAICompatibleClient(srv.URL, "test-key")
 	_, err := client.ListModels(context.Background())
@@ -257,9 +250,7 @@ func TestClientNonOKStatus(t *testing.T) {
 
 func TestClientInvalidJSONResponse(t *testing.T) {
 	srv, fake := newFakeAPI(t)
-	fake.mu.Lock()
-	fake.models = "not json"
-	fake.mu.Unlock()
+	fake.setModels(http.StatusOK, "not json")
 
 	client := NewOpenAICompatibleClient(srv.URL, "test-key")
 	_, err := client.ListModels(context.Background())
@@ -288,9 +279,7 @@ func TestValidateModel(t *testing.T) {
 
 func TestValidateModelListFailure(t *testing.T) {
 	srv, fake := newFakeAPI(t)
-	fake.mu.Lock()
-	fake.modelsSt = http.StatusInternalServerError
-	fake.mu.Unlock()
+	fake.setModels(http.StatusInternalServerError, oneModel)
 
 	provider := openRouterAt(srv.URL)
 	require.ErrorContains(t, provider.ValidateModel(context.Background(), "m1"), "list models")
@@ -302,9 +291,7 @@ func TestValidateAPIKey(t *testing.T) {
 	require.NoError(t, openRouterAt(srv.URL).ValidateAPIKey(context.Background()))
 	require.NoError(t, anannasAt(srv.URL).ValidateAPIKey(context.Background()))
 
-	fake.mu.Lock()
-	fake.modelsSt = http.StatusUnauthorized
-	fake.mu.Unlock()
+	fake.setModels(http.StatusUnauthorized, oneModel)
 
 	require.ErrorContains(t, openRouterAt(srv.URL).ValidateAPIKey(context.Background()), "invalid OpenRouter API key")
 	require.ErrorContains(t, anannasAt(srv.URL).ValidateAPIKey(context.Background()), "invalid Anannas API key")
@@ -316,9 +303,7 @@ func TestHealthCheck(t *testing.T) {
 
 	require.NoError(t, provider.HealthCheck(context.Background()))
 
-	fake.mu.Lock()
-	fake.modelsSt = http.StatusInternalServerError
-	fake.mu.Unlock()
+	fake.setModels(http.StatusInternalServerError, oneModel)
 
 	require.Error(t, provider.HealthCheck(context.Background()))
 }
