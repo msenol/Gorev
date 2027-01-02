@@ -11,7 +11,6 @@ import (
 
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/i18n"
-	"github.com/msenol/gorev/internal/veri"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -84,7 +83,7 @@ func TestADatabaseWhichLostItsMigrationRecordsOpensAgain(t *testing.T) {
 			require.NoError(t, err)
 			require.NoError(t, vy.Kapat())
 
-			vy, err = YeniVeriYoneticiWithMigrationsFS(dbYolu, veri.MigrationsFS())
+			vy, err = YeniVeriYonetici(dbYolu)
 			require.NoError(t, err)
 			defer func() { _ = vy.Kapat() }()
 
@@ -179,7 +178,7 @@ func TestASubtaskWhoseParentIsGoneBecomesARootTask(t *testing.T) {
 	require.NoError(t, vy.GorevSil(ctx, parent.ID))
 	require.NoError(t, vy.Kapat())
 
-	vy, err = YeniVeriYoneticiWithMigrationsFS(dbYolu, veri.MigrationsFS())
+	vy, err = YeniVeriYonetici(dbYolu)
 	require.NoError(t, err)
 	defer func() { _ = vy.Kapat() }()
 

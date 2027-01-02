@@ -5,7 +5,6 @@ import (
 
 	"github.com/msenol/gorev/internal/gorev"
 	testinghelpers "github.com/msenol/gorev/internal/testing"
-	"github.com/msenol/gorev/internal/veri"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -104,7 +103,7 @@ func TestMCPServerErrorConditions(t *testing.T) {
 
 	t.Run("Invalid Database Path", func(t *testing.T) {
 		// Test with invalid database path
-		_, err := gorev.YeniVeriYoneticiWithMigrationsFS("/invalid/path/db.sqlite", veri.MigrationsFS())
+		_, err := gorev.YeniVeriYonetici("/invalid/path/db.sqlite")
 		assert.Error(t, err)
 
 		// Ensure this doesn't cause issues in server creation

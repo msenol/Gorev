@@ -15,7 +15,6 @@ import (
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
-	"github.com/msenol/gorev/internal/veri"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -80,7 +79,7 @@ func setupContractTestServer(t *testing.T) (*APIServer, *gorev.VeriYonetici) {
 	t.Helper()
 
 	_ = i18n.Initialize()
-	vy, err := gorev.YeniVeriYoneticiWithMigrationsFS(filepath.Join(t.TempDir(), "gorev.db"), veri.MigrationsFS())
+	vy, err := gorev.YeniVeriYonetici(filepath.Join(t.TempDir(), "gorev.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		require.NoError(t, vy.Kapat())

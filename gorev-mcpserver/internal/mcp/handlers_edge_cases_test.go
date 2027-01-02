@@ -17,7 +17,6 @@ import (
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
 	testinghelpers "github.com/msenol/gorev/internal/testing"
-	"github.com/msenol/gorev/internal/veri"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -816,7 +815,7 @@ func TestErrorPropagation(t *testing.T) {
 
 		// Try to create VeriYonetici directly with read-only database
 		// This should fail during configuration or migration
-		veriYonetici, err := gorev.YeniVeriYoneticiWithMigrationsFS(dbPath, veri.MigrationsFS())
+		veriYonetici, err := gorev.YeniVeriYonetici(dbPath)
 		if err != nil {
 			// This is expected for read-only database
 			t.Logf("Expected error with read-only database: %v", err)

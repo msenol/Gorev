@@ -12,7 +12,6 @@ import (
 	"github.com/msenol/gorev/internal/gorev"
 	mcphandlers "github.com/msenol/gorev/internal/mcp"
 	testinghelpers "github.com/msenol/gorev/internal/testing"
-	"github.com/msenol/gorev/internal/veri"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -181,11 +180,9 @@ func TestMCPServerWithFileDatabase(t *testing.T) {
 	dbPath := filepath.Join(tempDir, "test.db")
 
 	// Get embedded migrations config and set custom path
-	migrationsFS := veri.MigrationsFS()
 
 	config := &testinghelpers.TestDatabaseConfig{
 		CustomPath:      dbPath,
-		MigrationsFS:    migrationsFS,
 		CreateTemplates: true,
 		InitializeI18n:  true,
 	}
@@ -307,11 +304,9 @@ func TestMCPServerErrorHandling(t *testing.T) {
 	t.Run("operations with invalid database", func(t *testing.T) {
 		// Create a test with an invalid database scenario
 		// Note: This is a simplified test since we can't easily create corrupted databases
-		migrationsFS := veri.MigrationsFS()
 
 		config := &testinghelpers.TestDatabaseConfig{
 			UseMemoryDB:     true,
-			MigrationsFS:    migrationsFS,
 			CreateTemplates: false, // Skip templates to test error scenarios
 			InitializeI18n:  true,
 		}
@@ -394,11 +389,9 @@ func TestMCPServerInitializationSequence(t *testing.T) {
 	// Test step-by-step initialization
 	t.Run("database initialization", func(t *testing.T) {
 		// Initialize database
-		migrationsFS := veri.MigrationsFS()
 
 		config := &testinghelpers.TestDatabaseConfig{
 			CustomPath:      dbPath,
-			MigrationsFS:    migrationsFS,
 			CreateTemplates: true,
 			InitializeI18n:  true,
 		}
@@ -413,9 +406,8 @@ func TestMCPServerInitializationSequence(t *testing.T) {
 
 	t.Run("manager initialization", func(t *testing.T) {
 		// Create manager with existing database
-		migrationsFS := veri.MigrationsFS()
 
-		vy, err := gorev.YeniVeriYoneticiWithMigrationsFS(dbPath, migrationsFS)
+		vy, err := gorev.YeniVeriYonetici(dbPath)
 		require.NoError(t, err)
 		defer func() {
 			// Note: VeriYonetici doesn't have Close method, cleanup is handled by test framework
@@ -432,9 +424,8 @@ func TestMCPServerInitializationSequence(t *testing.T) {
 
 	t.Run("handlers initialization", func(t *testing.T) {
 		// Create manager
-		migrationsFS := veri.MigrationsFS()
 
-		vy, err := gorev.YeniVeriYoneticiWithMigrationsFS(dbPath, migrationsFS)
+		vy, err := gorev.YeniVeriYonetici(dbPath)
 		require.NoError(t, err)
 		defer func() {
 			// Note: VeriYonetici doesn't have Close method, cleanup is handled by test framework
@@ -455,9 +446,8 @@ func TestMCPServerInitializationSequence(t *testing.T) {
 
 	t.Run("server initialization", func(t *testing.T) {
 		// Create manager
-		migrationsFS := veri.MigrationsFS()
 
-		vy, err := gorev.YeniVeriYoneticiWithMigrationsFS(dbPath, migrationsFS)
+		vy, err := gorev.YeniVeriYonetici(dbPath)
 		require.NoError(t, err)
 		defer func() {
 			// Note: VeriYonetici doesn't have Close method, cleanup is handled by test framework

@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -18,7 +17,6 @@ import (
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
-	"github.com/msenol/gorev/internal/veri"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -31,7 +29,6 @@ type TestDatabaseConfig struct {
 	UseMemoryDB     bool          // Use :memory: database
 	UseTempFile     bool          // Use temporary file database
 	CustomPath      string        // Use custom database path
-	MigrationsFS    fs.FS         // Migrations filesystem; the embedded migrations of veri when nil
 	CreateTemplates bool          // Create default templates
 	InitializeI18n  bool          // Initialize i18n system
 	SeedTestData    bool          // Seed test data after database setup
@@ -73,12 +70,7 @@ func SetupTestDatabase(t testing.TB, config *TestDatabaseConfig) (*gorev.VeriYon
 		}
 	}
 
-	// The migrations of the repository, unless the config brings its own filesystem
-	migrationsFS := config.MigrationsFS
-	if migrationsFS == nil {
-		migrationsFS = veri.MigrationsFS()
-	}
-	veriYonetici, err := gorev.YeniVeriYoneticiWithMigrationsFS(dbPath, migrationsFS)
+	veriYonetici, err := gorev.YeniVeriYonetici(dbPath)
 	require.NoError(t, err)
 
 	// Create default templates if requested

@@ -22,7 +22,6 @@ import (
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
 	"github.com/msenol/gorev/internal/mcp"
-	"github.com/msenol/gorev/internal/veri"
 	"github.com/spf13/cobra"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
@@ -563,7 +562,7 @@ func runServer() error {
 // openVeriYonetici opens the database at dbPath with the migrations the binary
 // carries
 func openVeriYonetici(dbPath string) (*gorev.VeriYonetici, error) {
-	return gorev.YeniVeriYoneticiWithMigrationsFS(dbPath, veri.MigrationsFS())
+	return gorev.YeniVeriYonetici(dbPath)
 }
 
 // newAPIServer builds the REST API with the Web UI. isYonetici serves the routes

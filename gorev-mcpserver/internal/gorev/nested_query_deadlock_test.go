@@ -8,7 +8,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/msenol/gorev/internal/constants"
-	"github.com/msenol/gorev/internal/veri"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -138,7 +137,7 @@ func openFileVeriYonetici(t *testing.T) *VeriYonetici {
 func openVeriYoneticiAt(t *testing.T, path string) *VeriYonetici {
 	t.Helper()
 
-	vy, err := YeniVeriYoneticiWithMigrationsFS(path, veri.MigrationsFS())
+	vy, err := YeniVeriYonetici(path)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		require.NoError(t, vy.Kapat())

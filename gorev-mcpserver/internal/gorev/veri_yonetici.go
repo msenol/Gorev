@@ -18,6 +18,7 @@ import (
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/i18n"
 	"github.com/msenol/gorev/internal/secret"
+	"github.com/msenol/gorev/internal/veri"
 	_ "modernc.org/sqlite"
 )
 
@@ -183,6 +184,12 @@ func retryOnBusy(ctx context.Context, operation func() error, maxRetries int) er
 		return err
 	}
 	return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.operationRetryFailed", map[string]interface{}{"Retries": maxRetries, "Error": err}))
+}
+
+// YeniVeriYonetici creates a new VeriYonetici and migrates it with the
+// migrations the binary carries
+func YeniVeriYonetici(dbYolu string) (*VeriYonetici, error) {
+	return YeniVeriYoneticiWithMigrationsFS(dbYolu, veri.MigrationsFS())
 }
 
 // YeniVeriYoneticiWithMigrationsFS creates a new VeriYonetici and migrates it with the migrations of the given filesystem

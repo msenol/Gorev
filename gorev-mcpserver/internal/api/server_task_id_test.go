@@ -11,7 +11,6 @@ import (
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
 	testinghelpers "github.com/msenol/gorev/internal/testing"
-	"github.com/msenol/gorev/internal/veri"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -201,7 +200,7 @@ func TestAStartThatNamesNoTaskIsNotFoundForEveryRoute(t *testing.T) {
 // the cause
 func TestALookupThatFailsIsNotATaskThatIsNotThere(t *testing.T) {
 	_ = i18n.Initialize()
-	vy, err := gorev.YeniVeriYoneticiWithMigrationsFS(filepath.Join(t.TempDir(), "kapali.db"), veri.MigrationsFS())
+	vy, err := gorev.YeniVeriYonetici(filepath.Join(t.TempDir(), "kapali.db"))
 	require.NoError(t, err)
 	require.NoError(t, vy.Kapat())
 	server := NewAPIServer("8080", gorev.YeniIsYonetici(vy))

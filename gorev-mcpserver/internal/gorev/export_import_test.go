@@ -9,12 +9,11 @@ import (
 	"time"
 
 	"github.com/msenol/gorev/internal/constants"
-	"github.com/msenol/gorev/internal/veri"
 )
 
 func TestExportData(t *testing.T) {
 	// Test için geçici database
-	vy, err := YeniVeriYoneticiWithMigrationsFS(":memory:", veri.MigrationsFS())
+	vy, err := YeniVeriYonetici(":memory:")
 	if err != nil {
 		t.Fatalf("Failed to create test database: %v", err)
 	}
@@ -135,7 +134,7 @@ func TestExportData(t *testing.T) {
 
 func TestSaveExportToFile(t *testing.T) {
 	// Test için geçici database
-	vy, err := YeniVeriYoneticiWithMigrationsFS(":memory:", veri.MigrationsFS())
+	vy, err := YeniVeriYonetici(":memory:")
 	if err != nil {
 		t.Fatalf("Failed to create test database: %v", err)
 	}
@@ -245,7 +244,7 @@ func TestSaveExportToFile(t *testing.T) {
 
 func TestImportData(t *testing.T) {
 	// Test için geçici database
-	vy, err := YeniVeriYoneticiWithMigrationsFS(":memory:", veri.MigrationsFS())
+	vy, err := YeniVeriYonetici(":memory:")
 	if err != nil {
 		t.Fatalf("Failed to create test database: %v", err)
 	}
@@ -267,7 +266,7 @@ func TestImportData(t *testing.T) {
 	}
 
 	// Test için yeni database (temiz import testi)
-	vy2, err2 := YeniVeriYoneticiWithMigrationsFS(":memory:", veri.MigrationsFS())
+	vy2, err2 := YeniVeriYonetici(":memory:")
 	if err2 != nil {
 		t.Fatalf("Failed to create target database: %v", err2)
 	}
