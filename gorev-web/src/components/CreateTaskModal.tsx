@@ -2,19 +2,13 @@ import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import { createTaskFromTemplate } from '@/api/client';
+import { fieldValue } from '@/utils/fieldValue';
 import type { Template, Project } from '@/types';
 
 // The names a template gives its description: the templates name it in English,
 // and did in Turkish before that. The description is a long text: its field has
 // four rows, where every other text field has two
 const DESCRIPTION_FIELDS = ['description', 'aciklama'];
-
-// The value a field shows, and therefore the value the submit sends: what
-// was typed, else the default the template gives the field. One expression
-// for the inputs and the submit, so what is shown stays what is sent.
-function fieldValue(field: Template['fields'][number], formData: Record<string, string>): string {
-  return formData[field.name] || field.default || '';
-}
 
 interface CreateTaskModalProps {
   isOpen: boolean;

@@ -169,7 +169,7 @@ suite('DecorationProvider Test Suite', () => {
         locked.tooltip,
         [
           ENGLISH['decoration.mediumPriority'],
-          text('decoration.incompleteDependencies', 1),
+          text('decoration.incompleteDependencies.one', 1),
           text('decoration.tasksWaiting', 3),
         ].join('\n')
       );

@@ -169,7 +169,7 @@ suite('GroupingStrategy Test Suite', () => {
     test('counts the tasks and flags the due date buckets', () => {
       assert.strictEqual(provider.getGroupDescription('beklemede', 3, 0), '3 tasks');
       assert.strictEqual(provider.getGroupDescription('overdue', 2, 0), '2 tasks • Overdue!');
-      assert.strictEqual(provider.getGroupDescription('today', 1, 0), '1 tasks • Today');
+      assert.strictEqual(provider.getGroupDescription('today', 1, 0), '1 task • Today');
       assert.strictEqual(provider.getGroupDescription('this-week', 4, 0), '4 tasks • This week');
     });
 

@@ -1,6 +1,6 @@
 # Web UI Development Guide
 
-**Last Updated:** 29 December 2026
+**Last Updated:** 2 January 2027
 **Module:** gorev-web (v0.16.0+)
 **Tech Stack:** React 18 + TypeScript + Vite + Tailwind CSS
 
@@ -335,8 +335,9 @@ automatically available at `http://localhost:5082`, listing the workspaces regis
 
 ## 🧪 Testing
 
-There is no unit-test runner or Storybook setup in `gorev-web`: `package.json` defines only `dev`, `build`,
-`preview` and `lint`. The Web UI is covered by the Playwright suite of the VS Code extension:
+`gorev-web` has unit tests with vitest (`npm test`): the pure rules of the UI, like the value a field shows
+(`src/utils/fieldValue.test.ts`). There is no Storybook setup. The Web UI is also covered by the Playwright
+suite of the VS Code extension:
 
 ```bash
 cd gorev-vscode
@@ -432,10 +433,10 @@ There is no pre-commit hook. Before committing, run `npm run lint` (or `make web
 
 ### CI/CD Pipeline
 
-CI builds the Web UI with the composite action `.github/actions/web-ui/action.yml` (Node 22, `npm install` and
-`npm run build` in `gorev-web`) before the Go build and test steps: it is used by
-`.github/workflows/go-test.yml`, `npm-publish.yml` and `build-release.yml`. There is no `web-ui.yml` workflow and
-`npm run test` does not exist.
+CI builds the Web UI with the composite action `.github/actions/web-ui/action.yml` (Node 22, `npm install`,
+`npm test` and `npm run build` in `gorev-web`) before the Go build and test steps: it is used by
+`.github/workflows/go-test.yml`, `npm-publish.yml` and `build-release.yml`. The unit tests run inside the
+action, before the build. There is no `web-ui.yml` workflow.
 
 ## 📖 Additional Resources
 

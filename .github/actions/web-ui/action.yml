@@ -1,6 +1,6 @@
 name: Build the Web UI
 description: >-
-  Installs the dependencies of the Web UI and builds it into
+  Installs the dependencies of the Web UI, runs its unit tests and builds it into
   gorev-mcpserver/cmd/gorev/web/dist, which the Go binary embeds and which is not in the
   repository. Run it before any step which builds or tests the Go module
 inputs:
@@ -22,4 +22,5 @@ runs:
       working-directory: ./gorev-web
       run: |
         npm install
+        npm test
         npm run build

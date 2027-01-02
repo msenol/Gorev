@@ -1,7 +1,7 @@
 # Gorev Project Root Makefile
 # Manages gorev-mcpserver (Go), gorev-vscode (TypeScript) and gorev-web (React) modules
 
-.PHONY: all build clean test run install lint fmt deps server-build server-test server-run extension-build extension-test web-deps web-lint docker-build help
+.PHONY: all build clean test run install lint fmt deps server-build server-test server-run extension-build extension-test web-deps web-lint web-test docker-build help
 
 # Default target
 all: deps build test
@@ -41,7 +41,7 @@ docker-build:
 # Combined targets
 build: server-build extension-build
 
-test: server-test extension-test
+test: server-test extension-test web-test
 
 clean: server-clean extension-clean
 
@@ -104,6 +104,9 @@ web-deps:
 
 web-lint:
 	cd gorev-web && npm run lint
+
+web-test:
+	cd gorev-web && npm test
 
 # Release targets
 release-build:

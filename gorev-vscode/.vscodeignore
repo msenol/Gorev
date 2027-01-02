@@ -5,11 +5,9 @@
 test/**
 test-workspace/**
 
-# Source files (dist is used)
+# Source files (the bundle in dist is used)
 src/**
 **/*.ts
-!dist/**/*.d.ts
-!node_modules/**/*.d.ts
 **/*.map
 
 # Config files
@@ -19,6 +17,7 @@ src/**
 .eslintrc.json
 eslint.config.js
 tsconfig.json
+esbuild.mjs
 webpack.config.js
 playwright.config.ts
 
@@ -44,14 +43,6 @@ coverage/**
 .nyc_output/**
 test-results/**
 
-# Node modules cleanup
-node_modules/**/test/**
-node_modules/**/*.md
-node_modules/**/*.txt
-node_modules/**/LICENSE
-node_modules/**/license
-node_modules/**/.github/**
-node_modules/**/CHANGELOG*
-node_modules/**/.travis.yml
-node_modules/**/.eslintrc*
-node_modules/**/tsconfig.json
+# The extension ships as one bundle (the bundle script in package.json),
+# so no dependency travels in the package
+node_modules/**
