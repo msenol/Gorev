@@ -96,7 +96,8 @@ gorev/
   checks, `ClientTracker`), `internal/websocket` (hub and emitters `EmitTaskCreated`, `EmitTaskUpdated`, ...).
 - `internal/i18n`: `manager.go` (`Initialize`, `T`, `TWithLang`), `helpers.go` (`FromContext`, `SetLanguage`,
   `DetectLanguage`, `SupportedLanguages`, the typed helpers `TValidation`, `TInvalidValue`, `TCreated`,
-  `TFetchFailed`, ...), `locales_embed.go`, `locales/` (`tr.json`, `en.json`, flattened into the keys the runtime reads at load).
+  `TFetchFailed`, ...), `locales_embed.go`, `locales/` (`tr.json`, `en.json`, flattened into the keys the
+  runtime reads at load).
 - `internal/veri`: `embed.go` embeds `migrations/*.sql` (`MigrationsFS()`); `migrations/` holds `000001` to
   `000019`, each with a `.up.sql` and a `.down.sql` file.
 - `internal/testing`: `helpers.go` (`SetupTestDatabase`, `SetupTestEnvironmentBasic`, `SetupTestEnvironmentWithConfig`,

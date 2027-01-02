@@ -1,7 +1,7 @@
 # Sistem Mimarisi
 
 > **Sürüm**: v0.19.0
-> **Son Güncelleme**: 27 Aralık 2026
+> **Son Güncelleme**: 2 Ocak 2027
 
 Bu sayfa, Gorev v0.19.0 kodunun bileşenlerini ve bir isteğin bileşenler arasında nasıl ilerlediğini anlatır.
 Araçların, rotaların ve komutların ayrıntısı için bağlantılı sayfalara bakın.
@@ -232,10 +232,9 @@ Veritabanı SQLite'tır. Sürücü saf Go olan `modernc.org/sqlite` (`sql.Open("
 
 Göçler `internal/veri/migrations/` altındadır (`000001`–`000019`, her biri `.up.sql` ve `.down.sql`) ve
 `internal/veri/embed.go` içindeki `//go:embed migrations/*.sql` ile ikiliye gömülür; `MigrationsFS()` bu dosyaları
-döndürür. `cmd/gorev/migrations_embed.go` içindeki `getEmbeddedMigrationsFS` bunu `openVeriYonetici`'ye taşır; sunucu
-ise her çalışma alanının veritabanını `WorkspaceManager.openDatabase` ile doğrudan bununla açar. `migrateDBWithFS`
-gömülü dosyaları geçici bir dizine çıkarır ve dosya tabanlı göçü çalıştırır: `migrateDB` önce `*.up.sql` dosyalarını
-arar ve hiçbirini bulamazsa `error.migrationFilesNotFound` ile döner; sonra `schema_migrations(version, dirty)`
+döndürür. `openVeriYonetici` ve sunucunun `WorkspaceManager.openDatabase`ı veritabanlarını bununla açar.
+`migrateFS` verilen dosya sistemindeki `*.up.sql` dosyalarını arar ve hiçbirini bulamazsa
+`error.migrationFilesNotFound` ile döner; sonra `schema_migrations(version, dirty)`
 tablosunu kurar ve uygulanmamış her `.up.sql` sürümü sırasıyla `migrationCalistir` içinde tek bir işlemde (transaction)
 çalıştırıp sürümü kaydeder. Tablo boşsa `repairMigrationStateIfNeeded` devreye girer: kayıtları silinmiş bir veritabanı,
 göçlerin bıraktığı izleri hâlâ taşır; bulunan her iz, o göçün `schema_migrations` kaydı olarak yazılır. Göçlerden sonra
