@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
+	"github.com/msenol/gorev/internal/veri"
 	"github.com/stretchr/testify/require"
 )
 
@@ -189,7 +189,7 @@ func loadBuiltInTemplates(t *testing.T) map[string]map[string]*gorev.GorevTempla
 	t.Helper()
 
 	ctx := context.Background()
-	vy, err := gorev.YeniVeriYonetici(filepath.Join(t.TempDir(), "gorev.db"), constants.TestMigrationsPath)
+	vy, err := gorev.YeniVeriYoneticiWithMigrationsFS(filepath.Join(t.TempDir(), "gorev.db"), veri.MigrationsFS())
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		require.NoError(t, vy.Kapat())

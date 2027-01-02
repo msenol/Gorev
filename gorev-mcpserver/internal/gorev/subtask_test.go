@@ -9,12 +9,13 @@ import (
 	"github.com/google/uuid"
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/i18n"
+	"github.com/msenol/gorev/internal/veri"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func TestAltGorevOperations(t *testing.T) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYoneticiWithMigrationsFS(":memory:", veri.MigrationsFS())
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
 
@@ -300,7 +301,7 @@ func TestIsYonetici_AltGorevOperations(t *testing.T) {
 // hierarchy end when the table holds a circle, which a file imported with its IDs
 // kept can write: with UNION ALL they never returned
 func TestHierarchyQueriesEndOnACircleInTheTable(t *testing.T) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYoneticiWithMigrationsFS(":memory:", veri.MigrationsFS())
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
 

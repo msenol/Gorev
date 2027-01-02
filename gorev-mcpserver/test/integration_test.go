@@ -10,14 +10,14 @@ import (
 	"github.com/msenol/gorev/internal/i18n"
 	mcphandlers "github.com/msenol/gorev/internal/mcp"
 	testinghelpers "github.com/msenol/gorev/internal/testing"
+	"github.com/msenol/gorev/internal/veri"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 // getTestConfigWithEmbeddedMigrations returns a test config with embedded migrations
 func getTestConfigWithEmbeddedMigrations(t *testing.T) *testinghelpers.TestDatabaseConfig {
-	migrationsFS, err := getEmbeddedMigrationsFS()
-	require.NoError(t, err, "Failed to get embedded migrations FS")
+	migrationsFS := veri.MigrationsFS()
 
 	return &testinghelpers.TestDatabaseConfig{
 		UseMemoryDB:     true,
@@ -409,7 +409,6 @@ func TestProjeListele(t *testing.T) {
 	// Create test environment using standardized helpers
 	config := &testinghelpers.TestDatabaseConfig{
 		UseMemoryDB:     true,
-		MigrationsPath:  constants.TestMigrationsPathIntegration,
 		CreateTemplates: true,
 		InitializeI18n:  true,
 	}

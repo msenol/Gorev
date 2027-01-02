@@ -25,10 +25,6 @@ func TestDefaultTestDatabaseConfig(t *testing.T) {
 		t.Error("Expected UseMemoryDB to be true for test config")
 	}
 
-	// Test that migrations path is set
-	if config.MigrationsPath == "" {
-		t.Error("Expected MigrationsPath to be set")
-	}
 }
 
 func TestSetupTestEnvironmentBasic(t *testing.T) {
@@ -94,7 +90,6 @@ func TestMultipleTestEnvironmentCreation(t *testing.T) {
 func TestSetupTestDatabase_UseTempFile(t *testing.T) {
 	config := &TestDatabaseConfig{
 		UseTempFile:     true,
-		MigrationsPath:  "file://../../internal/veri/migrations",
 		CreateTemplates: true,
 		InitializeI18n:  false, // Already initialized
 	}
@@ -115,7 +110,6 @@ func TestSetupTestDatabase_UseTempFile(t *testing.T) {
 func TestSetupTestDatabase_CustomPath(t *testing.T) {
 	config := &TestDatabaseConfig{
 		CustomPath:      "/tmp/test_custom.db",
-		MigrationsPath:  "file://../../internal/veri/migrations",
 		CreateTemplates: false,
 		InitializeI18n:  false,
 	}
@@ -135,7 +129,6 @@ func TestSetupTestDatabase_CustomPath(t *testing.T) {
 func TestSetupTestDatabase_NoTemplates(t *testing.T) {
 	config := &TestDatabaseConfig{
 		UseMemoryDB:     true,
-		MigrationsPath:  "file://../../internal/veri/migrations",
 		CreateTemplates: false,
 		InitializeI18n:  false,
 	}
@@ -165,7 +158,6 @@ func TestSetupTestDatabase_NoTemplates(t *testing.T) {
 func TestSetupTestDatabase_WithI18n(t *testing.T) {
 	config := &TestDatabaseConfig{
 		UseMemoryDB:     true,
-		MigrationsPath:  "file://../../internal/veri/migrations",
 		CreateTemplates: false,
 		InitializeI18n:  true,
 	}
@@ -184,7 +176,6 @@ func TestSetupTestDatabase_DefaultPath(t *testing.T) {
 		UseMemoryDB:     false,
 		UseTempFile:     false,
 		CustomPath:      "",
-		MigrationsPath:  "file://../../internal/veri/migrations",
 		CreateTemplates: false,
 		InitializeI18n:  false,
 	}

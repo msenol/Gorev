@@ -58,7 +58,6 @@ func RunConcurrentBenchmark(b *testing.B, config BenchmarkConfig) {
 func setupBenchmarkEnvironment(b *testing.B) *Handlers {
 	config := &testinghelpers.TestDatabaseConfig{
 		UseTempFile:     true,
-		MigrationsPath:  constants.TestMigrationsPath,
 		CreateTemplates: false,
 		InitializeI18n:  true,
 	}

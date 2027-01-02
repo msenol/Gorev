@@ -12,6 +12,7 @@ import (
 	"github.com/msenol/gorev/internal/gorev"
 	mcphandlers "github.com/msenol/gorev/internal/mcp"
 	testinghelpers "github.com/msenol/gorev/internal/testing"
+	"github.com/msenol/gorev/internal/veri"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -180,8 +181,7 @@ func TestMCPServerWithFileDatabase(t *testing.T) {
 	dbPath := filepath.Join(tempDir, "test.db")
 
 	// Get embedded migrations config and set custom path
-	migrationsFS, err := getEmbeddedMigrationsFS()
-	require.NoError(t, err)
+	migrationsFS := veri.MigrationsFS()
 
 	config := &testinghelpers.TestDatabaseConfig{
 		CustomPath:      dbPath,
@@ -307,8 +307,7 @@ func TestMCPServerErrorHandling(t *testing.T) {
 	t.Run("operations with invalid database", func(t *testing.T) {
 		// Create a test with an invalid database scenario
 		// Note: This is a simplified test since we can't easily create corrupted databases
-		migrationsFS, err := getEmbeddedMigrationsFS()
-		require.NoError(t, err)
+		migrationsFS := veri.MigrationsFS()
 
 		config := &testinghelpers.TestDatabaseConfig{
 			UseMemoryDB:     true,
@@ -324,7 +323,7 @@ func TestMCPServerErrorHandling(t *testing.T) {
 		t.Cleanup(func() { require.NoError(t, handlers.Close()) })
 
 		// Test operations with invalid parameters to verify error handling
-		_, err = handlers.GorevDetay(map[string]interface{}{"id": "invalid-uuid"})
+		_, err := handlers.GorevDetay(map[string]interface{}{"id": "invalid-uuid"})
 		// This should not crash and should handle invalid input gracefully
 		if err != nil {
 			t.Logf("Gracefully handled invalid parameter: %v", err)
@@ -395,8 +394,7 @@ func TestMCPServerInitializationSequence(t *testing.T) {
 	// Test step-by-step initialization
 	t.Run("database initialization", func(t *testing.T) {
 		// Initialize database
-		migrationsFS, err := getEmbeddedMigrationsFS()
-		require.NoError(t, err)
+		migrationsFS := veri.MigrationsFS()
 
 		config := &testinghelpers.TestDatabaseConfig{
 			CustomPath:      dbPath,
@@ -409,16 +407,15 @@ func TestMCPServerInitializationSequence(t *testing.T) {
 		defer cleanup()
 
 		// Verify database is accessible
-		_, err = isYonetici.ProjeListele(context.Background())
+		_, err := isYonetici.ProjeListele(context.Background())
 		assert.NoError(t, err, "Should be able to access database after initialization")
 	})
 
 	t.Run("manager initialization", func(t *testing.T) {
 		// Create manager with existing database
-		migrationsFS, err := getEmbeddedMigrationsFS()
-		require.NoError(t, err)
+		migrationsFS := veri.MigrationsFS()
 
-		vy, err := gorev.YeniVeriYoneticiWithEmbeddedMigrations(dbPath, migrationsFS)
+		vy, err := gorev.YeniVeriYoneticiWithMigrationsFS(dbPath, migrationsFS)
 		require.NoError(t, err)
 		defer func() {
 			// Note: VeriYonetici doesn't have Close method, cleanup is handled by test framework
@@ -435,10 +432,9 @@ func TestMCPServerInitializationSequence(t *testing.T) {
 
 	t.Run("handlers initialization", func(t *testing.T) {
 		// Create manager
-		migrationsFS, err := getEmbeddedMigrationsFS()
-		require.NoError(t, err)
+		migrationsFS := veri.MigrationsFS()
 
-		vy, err := gorev.YeniVeriYoneticiWithEmbeddedMigrations(dbPath, migrationsFS)
+		vy, err := gorev.YeniVeriYoneticiWithMigrationsFS(dbPath, migrationsFS)
 		require.NoError(t, err)
 		defer func() {
 			// Note: VeriYonetici doesn't have Close method, cleanup is handled by test framework
@@ -459,10 +455,9 @@ func TestMCPServerInitializationSequence(t *testing.T) {
 
 	t.Run("server initialization", func(t *testing.T) {
 		// Create manager
-		migrationsFS, err := getEmbeddedMigrationsFS()
-		require.NoError(t, err)
+		migrationsFS := veri.MigrationsFS()
 
-		vy, err := gorev.YeniVeriYoneticiWithEmbeddedMigrations(dbPath, migrationsFS)
+		vy, err := gorev.YeniVeriYoneticiWithMigrationsFS(dbPath, migrationsFS)
 		require.NoError(t, err)
 		defer func() {
 			// Note: VeriYonetici doesn't have Close method, cleanup is handled by test framework

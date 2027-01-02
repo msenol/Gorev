@@ -15,12 +15,12 @@ import (
 // protocolMethods are the methods the bridge answers besides the tools: the
 // handshake and the listings of the MCP protocol itself
 var protocolMethods = map[string]bool{
-	"initialize":                 true,
-	"notifications/initialized":  true,
-	"resources/list":             true,
-	"resources/templates/list":   true,
-	"tools/call":                 true,
-	"tools/list":                 true,
+	"initialize":                true,
+	"notifications/initialized": true,
+	"resources/list":            true,
+	"resources/templates/list":  true,
+	"tools/call":                true,
+	"tools/list":                true,
 }
 
 // TestTheThreeListsOfTheToolsAgree reads the tools of the registry against

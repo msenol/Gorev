@@ -20,8 +20,7 @@ func setupLinkTestServer(t *testing.T) (*APIServer, *gorev.VeriYonetici, *gorev.
 	t.Helper()
 
 	vy, cleanup := testinghelpers.SetupTestDatabase(t, &testinghelpers.TestDatabaseConfig{
-		UseTempFile:    true,
-		MigrationsPath: constants.TestMigrationsPath,
+		UseTempFile: true,
 	})
 	t.Cleanup(cleanup)
 

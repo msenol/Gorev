@@ -3,9 +3,9 @@ package mcp
 import (
 	"testing"
 
-	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/gorev"
 	testinghelpers "github.com/msenol/gorev/internal/testing"
+	"github.com/msenol/gorev/internal/veri"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -14,7 +14,6 @@ func TestYeniMCPSunucu(t *testing.T) {
 	// Create test environment using standardized helpers with MCP path
 	config := &testinghelpers.TestDatabaseConfig{
 		UseTempFile:     true,
-		MigrationsPath:  constants.TestMigrationsPathMCP, // MCP package path
 		CreateTemplates: true,
 		InitializeI18n:  true,
 	}
@@ -36,7 +35,6 @@ func TestMCPServerIntegration(t *testing.T) {
 	// Create test environment using standardized helpers with MCP path
 	config := &testinghelpers.TestDatabaseConfig{
 		UseTempFile:     true,
-		MigrationsPath:  constants.TestMigrationsPathMCP, // MCP package path
 		CreateTemplates: true,
 		InitializeI18n:  true,
 	}
@@ -65,7 +63,6 @@ func TestMCPServerMetadata(t *testing.T) {
 	// Create test environment using standardized helpers with MCP path
 	config := &testinghelpers.TestDatabaseConfig{
 		UseTempFile:     true,
-		MigrationsPath:  constants.TestMigrationsPathMCP, // MCP package path
 		CreateTemplates: true,
 		InitializeI18n:  true,
 	}
@@ -84,7 +81,6 @@ func TestHandlerCreation(t *testing.T) {
 	// Create test environment using standardized helpers with MCP path
 	config := &testinghelpers.TestDatabaseConfig{
 		UseTempFile:     true,
-		MigrationsPath:  constants.TestMigrationsPathMCP, // MCP package path
 		CreateTemplates: true,
 		InitializeI18n:  true,
 	}
@@ -108,7 +104,7 @@ func TestMCPServerErrorConditions(t *testing.T) {
 
 	t.Run("Invalid Database Path", func(t *testing.T) {
 		// Test with invalid database path
-		_, err := gorev.YeniVeriYonetici("/invalid/path/db.sqlite", "file://../../internal/veri/migrations")
+		_, err := gorev.YeniVeriYoneticiWithMigrationsFS("/invalid/path/db.sqlite", veri.MigrationsFS())
 		assert.Error(t, err)
 
 		// Ensure this doesn't cause issues in server creation

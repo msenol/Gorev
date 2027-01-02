@@ -4,21 +4,6 @@ package constants
 const (
 	// TestDatabaseURI for in-memory test database
 	TestDatabaseURI = ":memory:"
-
-	// TestMigrationsPath for test database migrations
-	TestMigrationsPath = "file://../../internal/veri/migrations"
-
-	// TestMigrationsPathShort for tests in internal/veri
-	TestMigrationsPathShort = "file://migrations"
-
-	// TestMigrationsPathLong for deeply nested test files
-	TestMigrationsPathLong = "file://../../../internal/veri/migrations"
-
-	// TestMigrationsPathIntegration for integration test files
-	TestMigrationsPathIntegration = "file://../internal/veri/migrations"
-
-	// TestMigrationsPathMCP for MCP package tests (2 levels up)
-	TestMigrationsPathMCP = "file://../../internal/veri/migrations"
 )
 
 // Test data constants for consistent test values

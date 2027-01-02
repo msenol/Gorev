@@ -14,6 +14,7 @@ import (
 	"github.com/fsnotify/fsnotify"
 	"github.com/google/uuid"
 	"github.com/msenol/gorev/internal/constants"
+	"github.com/msenol/gorev/internal/veri"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -992,7 +993,7 @@ func TestAFileWatcherHoldsNoInotifyInstanceUntilItWatches(t *testing.T) {
 // whose directory is gone, is not one of the paths of its task: it was listed
 // although the file system did not watch it
 func TestAFileWatcherWatchesAgainThePathsSavedBefore(t *testing.T) {
-	vy, err := YeniVeriYonetici(":memory:", "file://../../internal/veri/migrations")
+	vy, err := YeniVeriYoneticiWithMigrationsFS(":memory:", veri.MigrationsFS())
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, vy.Kapat()) })
 	ctx := context.Background()

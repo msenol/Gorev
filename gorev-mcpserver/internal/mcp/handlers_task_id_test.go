@@ -34,8 +34,7 @@ func setupTaskIDHandlers(t *testing.T) (*Handlers, *gorev.VeriYonetici) {
 	t.Cleanup(func() { _ = i18n.SetLanguage("") })
 
 	vy, cleanup := testinghelpers.SetupTestDatabase(t, &testinghelpers.TestDatabaseConfig{
-		UseTempFile:    true,
-		MigrationsPath: constants.TestMigrationsPathMCP,
+		UseTempFile: true,
 	})
 	t.Cleanup(cleanup)
 

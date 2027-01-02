@@ -24,8 +24,7 @@ import (
 func setupTestEnvironment(t *testing.T) (*server.MCPServer, *Handlers, func()) {
 	// Create test environment using standardized helpers with temp file database
 	config := &testinghelpers.TestDatabaseConfig{
-		UseTempFile:     true,                            // Use temp file for handlers_test.go compatibility
-		MigrationsPath:  constants.TestMigrationsPathMCP, // Correct path for MCP tests
+		UseTempFile:     true, // Use temp file for handlers_test.go compatibility
 		CreateTemplates: true,
 		InitializeI18n:  true,
 	}
@@ -158,7 +157,6 @@ func TestMCPHandlers_Integration(t *testing.T) {
 	// Create test environment using standardized helpers with temp file
 	config := &testinghelpers.TestDatabaseConfig{
 		UseTempFile:     true, // Use temp file for this specific test
-		MigrationsPath:  constants.TestMigrationsPath,
 		CreateTemplates: true,
 		InitializeI18n:  true,
 	}
@@ -451,7 +449,6 @@ func TestMCPHandlers_ProjectManagement(t *testing.T) {
 	config := &testinghelpers.TestDatabaseConfig{
 		UseMemoryDB:     false, // Use temp file
 		UseTempFile:     true,
-		MigrationsPath:  constants.TestMigrationsPath,
 		CreateTemplates: true, // Initialize default templates
 		InitializeI18n:  true,
 	}
@@ -549,7 +546,6 @@ func TestMCPHandlers_TaskDependencies(t *testing.T) {
 	config := &testinghelpers.TestDatabaseConfig{
 		UseMemoryDB:     false, // Use temp file
 		UseTempFile:     true,
-		MigrationsPath:  constants.TestMigrationsPath,
 		CreateTemplates: true, // Initialize default templates
 		InitializeI18n:  true,
 	}
@@ -692,7 +688,6 @@ func TestMCPHandlers_Performance(t *testing.T) {
 	config := &testinghelpers.TestDatabaseConfig{
 		UseMemoryDB:     false, // Use temp file for performance testing
 		UseTempFile:     true,
-		MigrationsPath:  constants.TestMigrationsPath,
 		CreateTemplates: true, // Initialize default templates
 		InitializeI18n:  true,
 	}
@@ -780,7 +775,6 @@ func TestTemplateHandlers(t *testing.T) {
 		config := &testinghelpers.TestDatabaseConfig{
 			UseMemoryDB:     false,
 			UseTempFile:     true,
-			MigrationsPath:  constants.TestMigrationsPath,
 			CreateTemplates: false, // Don't initialize default templates
 			InitializeI18n:  true,
 		}
@@ -807,7 +801,6 @@ func TestTemplateHandlers(t *testing.T) {
 		config := &testinghelpers.TestDatabaseConfig{
 			UseMemoryDB:     false,
 			UseTempFile:     true,
-			MigrationsPath:  constants.TestMigrationsPath,
 			CreateTemplates: true, // Initialize default templates
 			InitializeI18n:  true,
 		}
@@ -837,7 +830,6 @@ func TestTemplateHandlers(t *testing.T) {
 		config := &testinghelpers.TestDatabaseConfig{
 			UseMemoryDB:     false,
 			UseTempFile:     true,
-			MigrationsPath:  constants.TestMigrationsPath,
 			CreateTemplates: true, // Initialize default templates
 			InitializeI18n:  true,
 		}
@@ -865,7 +857,6 @@ func TestTemplateHandlers(t *testing.T) {
 		config := &testinghelpers.TestDatabaseConfig{
 			UseMemoryDB:     false,
 			UseTempFile:     true,
-			MigrationsPath:  constants.TestMigrationsPath,
 			CreateTemplates: true, // Initialize default templates
 			InitializeI18n:  true,
 		}
@@ -961,7 +952,6 @@ func TestTemplateHandlers(t *testing.T) {
 		config := &testinghelpers.TestDatabaseConfig{
 			UseMemoryDB:     false,
 			UseTempFile:     true,
-			MigrationsPath:  constants.TestMigrationsPath,
 			CreateTemplates: true, // Initialize default templates
 			InitializeI18n:  true,
 		}
@@ -1023,7 +1013,6 @@ func TestTemplateHandlers(t *testing.T) {
 		config := &testinghelpers.TestDatabaseConfig{
 			UseMemoryDB:     false,
 			UseTempFile:     true,
-			MigrationsPath:  constants.TestMigrationsPath,
 			CreateTemplates: true, // Initialize default templates
 			InitializeI18n:  true,
 		}
@@ -1104,7 +1093,6 @@ func TestTemplateHandlers(t *testing.T) {
 		config := &testinghelpers.TestDatabaseConfig{
 			UseMemoryDB:     false,
 			UseTempFile:     true,
-			MigrationsPath:  constants.TestMigrationsPath,
 			CreateTemplates: true, // Initialize default templates
 			InitializeI18n:  true,
 		}
@@ -1186,7 +1174,6 @@ func TestTemplateHandlers(t *testing.T) {
 		config := &testinghelpers.TestDatabaseConfig{
 			UseMemoryDB:     false,
 			UseTempFile:     true,
-			MigrationsPath:  constants.TestMigrationsPath,
 			CreateTemplates: true, // Initialize default templates
 			InitializeI18n:  true,
 		}
@@ -1248,7 +1235,6 @@ func TestTemplateConcurrency(t *testing.T) {
 	config := &testinghelpers.TestDatabaseConfig{
 		UseMemoryDB:     false,
 		UseTempFile:     true,
-		MigrationsPath:  constants.TestMigrationsPath,
 		CreateTemplates: true, // Initialize default templates
 		InitializeI18n:  true,
 	}
@@ -1361,7 +1347,6 @@ func TestTemplateMandatoryWorkflow(t *testing.T) {
 	config := &testinghelpers.TestDatabaseConfig{
 		UseMemoryDB:     false,
 		UseTempFile:     true,
-		MigrationsPath:  constants.TestMigrationsPath,
 		CreateTemplates: true, // Initialize default templates
 		InitializeI18n:  true,
 	}

@@ -340,11 +340,7 @@ func generateWorkspaceID(path string) string {
 // each workspace and the shared file of the centralized mode, wherever the binary
 // runs: next to a source tree or not
 func openDatabase(dbPath, workspaceID string, eventEmitter ws.EventEmitter) (*gorev.VeriYonetici, error) {
-	migrationsFS, err := veri.MigrationsFS()
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", i18n.T("error.embeddedMigrationsFailed"), err)
-	}
-	return gorev.YeniVeriYoneticiWithEmbeddedMigrationsAndEventEmitter(dbPath, migrationsFS, eventEmitter, workspaceID)
+	return gorev.YeniVeriYoneticiWithMigrationsFSAndEventEmitter(dbPath, veri.MigrationsFS(), eventEmitter, workspaceID)
 }
 
 // getTaskCount gets the total task count for a workspace

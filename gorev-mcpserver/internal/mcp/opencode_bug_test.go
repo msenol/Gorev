@@ -19,8 +19,7 @@ func TestOpenCodeAIIDSerializationBug(t *testing.T) {
 	// Setup test environment
 	isYonetici, cleanup := testingHelpers.SetupTestEnvironmentWithConfig(t, &testingHelpers.TestDatabaseConfig{
 		UseMemoryDB:     true,
-		MigrationsPath:  "../../internal/veri/migrations", // Correct path to migrations
-		CreateTemplates: false,                            // Skip templates for this test
+		CreateTemplates: false, // Skip templates for this test
 		InitializeI18n:  true,
 	})
 	defer cleanup()
@@ -149,7 +148,6 @@ func TestGorevListeleWithTasks(t *testing.T) {
 	// Setup test environment
 	isYonetici, cleanup := testingHelpers.SetupTestEnvironmentWithConfig(t, &testingHelpers.TestDatabaseConfig{
 		UseMemoryDB:     true,
-		MigrationsPath:  "../../internal/veri/migrations",
 		CreateTemplates: false,
 		InitializeI18n:  true,
 	})

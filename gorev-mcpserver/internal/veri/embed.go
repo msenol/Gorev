@@ -14,6 +14,12 @@ var migrationsFS embed.FS
 
 // MigrationsFS returns the embedded migrations, with every file directly at its name
 // under the root.
-func MigrationsFS() (fs.FS, error) {
-	return fs.Sub(migrationsFS, "migrations")
+func MigrationsFS() fs.FS {
+	migrations, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		// fs.Sub fails only on an invalid path, and "migrations" is a valid
+		// path the embed declares above: unreachable
+		panic("veri: the embedded migrations: " + err.Error())
+	}
+	return migrations
 }

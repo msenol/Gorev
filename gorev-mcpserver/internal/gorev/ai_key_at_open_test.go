@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/secret"
+	"github.com/msenol/gorev/internal/veri"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -33,7 +33,7 @@ func databaseOfAnOlderServer(t *testing.T, key string, projects ...string) (stri
 	t.Helper()
 	nameAKeyFile(t)
 	path := filepath.Join(t.TempDir(), "gorev.db")
-	vy, err := YeniVeriYonetici(path, constants.TestMigrationsPath)
+	vy, err := YeniVeriYoneticiWithMigrationsFS(path, veri.MigrationsFS())
 	require.NoError(t, err)
 
 	ids := make([]string, 0, len(projects))

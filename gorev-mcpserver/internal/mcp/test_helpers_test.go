@@ -9,6 +9,7 @@ import (
 	"github.com/msenol/gorev/internal/constants"
 	"github.com/msenol/gorev/internal/gorev"
 	"github.com/msenol/gorev/internal/i18n"
+	"github.com/msenol/gorev/internal/veri"
 )
 
 // DRY test helper structures and functions
@@ -95,7 +96,7 @@ func SetupTestEnvironment(t *testing.T) *TestEnvironment {
 	}
 
 	// Create in-memory database
-	dataManager, err := gorev.YeniVeriYonetici(constants.TestDatabaseURI, constants.TestMigrationsPath)
+	dataManager, err := gorev.YeniVeriYoneticiWithMigrationsFS(constants.TestDatabaseURI, veri.MigrationsFS())
 	if err != nil {
 		t.Fatalf("Failed to create test data manager: %v", err)
 	}

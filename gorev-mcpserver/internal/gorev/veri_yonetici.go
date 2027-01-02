@@ -9,7 +9,6 @@ import (
 	"io/fs"
 	"log"
 	"log/slog"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -186,26 +185,13 @@ func retryOnBusy(ctx context.Context, operation func() error, maxRetries int) er
 	return errors.New(i18n.TWithLang(i18n.FromContext(ctx), "error.operationRetryFailed", map[string]interface{}{"Retries": maxRetries, "Error": err}))
 }
 
-func YeniVeriYonetici(dbYolu string, migrationsYolu string) (*VeriYonetici, error) {
-	return YeniVeriYoneticiWithEventEmitter(dbYolu, migrationsYolu, nil, "")
+// YeniVeriYoneticiWithMigrationsFS creates a new VeriYonetici and migrates it with the migrations of the given filesystem
+func YeniVeriYoneticiWithMigrationsFS(dbYolu string, migrationsFS fs.FS) (*VeriYonetici, error) {
+	return YeniVeriYoneticiWithMigrationsFSAndEventEmitter(dbYolu, migrationsFS, nil, "")
 }
 
-// YeniVeriYoneticiWithEventEmitter creates a new VeriYonetici with optional event emitter
-func YeniVeriYoneticiWithEventEmitter(dbYolu string, migrationsYolu string, eventEmitter EventEmitter, workspaceID string) (*VeriYonetici, error) {
-	return newVeriYonetici(dbYolu, eventEmitter, workspaceID, func(vy *VeriYonetici) error {
-		// The path form the tests give: a directory of migration files
-		migrationsPath := strings.TrimPrefix(migrationsYolu, "file://")
-		return vy.migrateFS(os.DirFS(migrationsPath), migrationsPath)
-	})
-}
-
-// YeniVeriYoneticiWithEmbeddedMigrations creates a new VeriYonetici with embedded migrations
-func YeniVeriYoneticiWithEmbeddedMigrations(dbYolu string, migrationsFS fs.FS) (*VeriYonetici, error) {
-	return YeniVeriYoneticiWithEmbeddedMigrationsAndEventEmitter(dbYolu, migrationsFS, nil, "")
-}
-
-// YeniVeriYoneticiWithEmbeddedMigrationsAndEventEmitter creates a new VeriYonetici with embedded migrations and optional event emitter
-func YeniVeriYoneticiWithEmbeddedMigrationsAndEventEmitter(dbYolu string, migrationsFS fs.FS, eventEmitter EventEmitter, workspaceID string) (*VeriYonetici, error) {
+// YeniVeriYoneticiWithMigrationsFSAndEventEmitter creates a new VeriYonetici with optional event emitter and migrates it with the migrations of the given filesystem
+func YeniVeriYoneticiWithMigrationsFSAndEventEmitter(dbYolu string, migrationsFS fs.FS, eventEmitter EventEmitter, workspaceID string) (*VeriYonetici, error) {
 	return newVeriYonetici(dbYolu, eventEmitter, workspaceID, func(vy *VeriYonetici) error {
 		return vy.migrateFS(migrationsFS, "migrations")
 	})
