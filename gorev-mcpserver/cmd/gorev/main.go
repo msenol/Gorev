@@ -185,8 +185,13 @@ func databasePath(create bool) string {
 	}
 
 	// 2. Try to find project root by its go.mod
+	checked := map[string]bool{}
 	for _, path := range possiblePaths {
-		dir := filepath.Dir(path)
+		dir := filepath.Clean(filepath.Dir(path))
+		if checked[dir] {
+			continue
+		}
+		checked[dir] = true
 		if isGoModuleRoot(dir) {
 			// Found project root
 			return filepath.Join(dir, "gorev.db")
@@ -212,7 +217,9 @@ func isGoModuleRoot(dir string) bool {
 		return false
 	}
 	for _, line := range strings.Split(string(raw), "\n") {
-		if strings.HasPrefix(line, "module github.com/msenol/gorev") {
+		if line == "module github.com/msenol/gorev" ||
+			strings.HasPrefix(line, "module github.com/msenol/gorev ") ||
+			strings.HasPrefix(line, "module github.com/msenol/gorev\t") {
 			return true
 		}
 	}
